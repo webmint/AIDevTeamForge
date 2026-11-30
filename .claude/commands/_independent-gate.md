@@ -31,7 +31,8 @@ Referenced by `/specify` (spec-gate), `/plan` (plan-gate) and `/breakdown` (brea
 
 Fill `<…>`; add only the gate's inputs, and paste these lines verbatim, never paraphrased:
 - spec-gate: the lines of "Spec-gate checks" step 2.
-- plan-gate: from `.claude/commands/_plan-checks.md`, the "Runtime" section into the architect lens's prompt and "CI-unrun tests" into the QA lens's.
+- plan-gate: from `.claude/commands/_plan-checks.md`, the "Runtime" and "Reuse wording" sections into the architect lens's prompt and "CI-unrun tests" into the QA lens's.
+- breakdown-gate: the "Reuse wording" section of `.claude/commands/_plan-checks.md`.
 - breakdown-gate: `A task's Done When that restates a rule of constitution.md or contracts.md cites it (file and section). One narrower than the rule it restates is a Warning.`
 - breakdown-gate: `A task that tells the implementer to repeat a block of logic from a neighbour file (its shape, pattern or structure) is checked by counting that block's copies: python3 scripts/forge/ratchet.py copies --min-copies 2 --files followed by the neighbour file, or a search for the block's most distinctive line when that command lists no group for it (no groupsCommand in ratchets, no quality profile, or no group for that block). When the task's code would be the third copy or later and no shared definition exists, that is Critical. The fix is a "Copies and Hubs" row in the plan (seam task before the copying task), a Reuse Map row for the shared definition, File Impact rows for the copies the seam moves, and the seam task ordered before the copying task. A one-entry registration (a route, a DI binding, an export line) and a pointer for naming or file layout pass.`
 

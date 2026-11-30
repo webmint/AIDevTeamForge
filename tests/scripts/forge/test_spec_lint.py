@@ -988,5 +988,113 @@ class Hash(Base):
         self.assertEqual(self.run_cli("hash", FEATURE, "--unreviewed", "  ")[0], 2)
 
 
+REUSE_PLAN = """# Plan: Widget spinner
+
+## Reuse Map
+
+| New symbol or concept | Search (query · scope) | Hits (file:line) | Registry row | Decision |
+|-----------------------|------------------------|------------------|--------------|----------|
+| `SPIN_TABLE` | `ROTOR_TABLE` · src | `src/rotor.ts:10` | — | reuse the pattern (same table type) |
+| `spinLabel` | `rotorLabel` · src | `src/rotor.ts:40` | — | reuse `rotorLabel` |
+| `wobble` | `wobble` · src | none | — | new, because nothing computes it |
+| `tilt` | `tilt` · src | `src/tilt.ts:5` | — | extend `tilt` |
+
+### Copies and Hubs
+
+| Group or hub | Copies or edits | Touched by | Decision |
+|--------------|-----------------|------------|----------|
+| hub 5/10 `src/rotor.ts` | 1 | task 2 | hub edit stays: one registration line |
+| `brakeRow` in `src/brake.ts` | 2 | task 3 | 2 copies, below the threshold |
+
+## File Impact
+"""
+
+
+class Reuse(Base):
+    def task(self, name, reuse):
+        os.makedirs(os.path.join(self.feature, "tasks"), exist_ok=True)
+        return self.write("tasks/" + name, "### Task 1: Spin\n\n**Agent**: frontend-engineer\n**Reuse**: " + reuse + "\n")
+
+    def lines(self, out):
+        return [line for line in out.splitlines() if not line.startswith("reuse-wording:")]
+
+    def test_plan_row_worded_as_a_copy_is_undecided(self):
+        self.write("plan.md", REUSE_PLAN)
+        code, out, _err = self.run_cli("reuse", FEATURE)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.lines(out), ["specs/900-widget/plan.md:7 undecided reuse the pattern (same table type)"])
+        self.assertIn("reuse-wording: 1 undecided, 0 stated, 0 decided of 4 Reuse Map rows and task entries", out)
+        self.assertIn("words: pattern 1; no task files", out)
+
+    def test_copy_word_in_a_path_or_code_span_is_not_flagged(self):
+        self.write("plan.md", REUSE_PLAN.replace("reuse the pattern (same table type)", "reuse `ROTOR_TABLE`"))
+        self.task("001-spin.md", "reuse `shapeOf` at `src/mirror/shape.ts`; extend the list in src/pattern/list.ts")
+        code, out, _err = self.run_cli("reuse", FEATURE)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.lines(out), [])
+
+    def test_a_copies_row_that_names_the_symbol_decides_the_entry(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.task("001-spin.md", "reuse the `brakeRow` shape of `src/brake.ts`")
+        code, out, _err = self.run_cli("reuse", FEATURE, "--tasks-only")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.lines(out), ["specs/900-widget/tasks/001-spin.md:4 decided reuse the `brakeRow` shape of `src/brake.ts`"])
+        self.assertIn("of 1 task entries", out)
+
+    def test_a_copies_row_that_only_names_the_file_does_not_decide(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.task("001-spin.md", "reuse `ROTOR_TABLE` pattern at `src/rotor.ts` (new `SPIN_TABLE`)")
+        code, out, _err = self.run_cli("reuse", FEATURE, "--tasks-only")
+        self.assertEqual(code, 1)
+        self.assertIn("undecided reuse `ROTOR_TABLE` pattern", out)
+
+    def test_not_a_copy_after_a_semicolon_stays_with_its_entry(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.task("001-spin.md", "reuse the `isZero` pattern; not a copy: one call of the shared test")
+        code, out, _err = self.run_cli("reuse", FEATURE, "--tasks-only")
+        self.assertEqual(code, 0)
+        self.assertIn("stated reuse the `isZero` pattern; not a copy: one call of the shared test", out)
+
+    def test_a_count_in_words_is_stated(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.task("001-spin.md", "extend the loop (two copies of a structure, extracted at a third)")
+        self.assertIn(" stated extend the loop", self.run_cli("reuse", FEATURE, "--tasks-only")[1])
+
+    def test_a_copy_word_in_a_later_segment_is_caught(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.task("001-spin.md", "reuse unchanged; the builder maps `actorName` like the others; new `wobble`")
+        code, out, _err = self.run_cli("reuse", FEATURE, "--tasks-only")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.lines(out), [
+            "specs/900-widget/tasks/001-spin.md:4 undecided reuse unchanged; the builder maps `actorName` like the others"])
+
+    def test_whole_entry_code_span_is_read_as_text(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.task("001-spin.md", "`reuse the rotor pattern at src/rotor.ts`")
+        self.assertIn(" undecided reuse the rotor pattern", self.run_cli("reuse", FEATURE, "--tasks-only")[1])
+
+    def test_extend_like_a_path_line_is_flagged_on_the_word(self):
+        self.write("plan.md", REUSE_PLAN.replace("reuse the pattern (same table type)", "reuse `ROTOR_TABLE`")
+                   .replace("extend `tilt` |", "extend `tilt` like `src/rotor.ts:40` |"))
+        code, out, _err = self.run_cli("reuse", FEATURE)
+        self.assertEqual(code, 1)
+        self.assertIn("plan.md:10 undecided extend `tilt` like `src/rotor.ts:40`", out)
+
+    def test_no_spec_needed_and_missing_plan_is_exit_2(self):
+        self.write("plan.md", REUSE_PLAN)
+        self.assertFalse(os.path.exists(os.path.join(self.feature, "spec.md")))
+        self.assertEqual(self.run_cli("reuse", FEATURE)[0], 1)
+        os.remove(os.path.join(self.feature, "plan.md"))
+        code, _out, err = self.run_cli("reuse", FEATURE)
+        self.assertEqual(code, 2)
+        self.assertIn("no plan.md", err)
+
+    def test_writes_nothing(self):
+        self.write("plan.md", REUSE_PLAN)
+        before = sorted(os.listdir(os.path.join(self.feature, "gates")))
+        self.run_cli("reuse", FEATURE)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.feature, "gates"))), before)
+
+
 if __name__ == "__main__":
     unittest.main()

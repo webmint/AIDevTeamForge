@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Mechanical checks of a feature's spec.md, and the hash that tells /plan whether the spec changed after its review.
+"""Mechanical checks of a feature's spec.md, and the hash that tells /plan whether the spec changed after its review;
+also a check of the reuse decisions in its plan.md and task files.
 
-Four verbs. `lint` runs the blocking checks B1-B5 and the advisory checks A1-A4; `labels` runs the label checks B5 and
+Five verbs. `lint` runs the blocking checks B1-B5 and the advisory checks A1-A4; `labels` runs the label checks B5 and
 A4 (and B4) on one file, a Format 2 `plan.md`; `scope` prints the size signals of a Format 2 spec; `hash` computes,
 records and checks the spec hash kept in the spec-gate report (the hash leaves out the `**Status**:` and
-`Self-approved (autonomous mode` header lines).
+`Self-approved (autonomous mode` header lines); `reuse` lists the reuse decisions of `plan.md` and the task files that
+are worded as a copy.
 
 Usage:
   python3 scripts/forge/spec_lint.py lint <feature-dir> [--root <dir>]
   python3 scripts/forge/spec_lint.py labels <file> [--root <dir>]
   python3 scripts/forge/spec_lint.py scope <feature-dir> [--root <dir>]
   python3 scripts/forge/spec_lint.py hash <feature-dir> [--root <dir>] [--record | --unreviewed "<ids>" | --check]
+  python3 scripts/forge/spec_lint.py reuse <feature-dir> [--tasks-only] [--root <dir>]
       --root <dir>   project root; the feature dir (`specs/<KEY|NNN>-name`) or the file is resolved against it, and its
                      `.claude/project-config.json` gives the ticket keys of B5 and A4 (default: the current dir)
   `hash` takes at most one of its three flags; without one it prints `sha256:<hex>` and writes nothing.
@@ -84,10 +87,21 @@ Output: `lint` writes `<feature-dir>/gates/spec-lint.txt` (a BLOCKING and an ADV
 the same form, ending `labels: B<n> A<n>` (line numbers of its file), and writes nothing; a file without the Format line
 prints `labels: not checked (...)`. `scope` prints one line per signal and ends `scope: <signals> fired` or
 `scope: no counted signal fired`, or prints `scope: not checked (...)` for a spec without the Format line; it writes
-nothing.
+nothing. `reuse` prints `<path>:<line> <state> <entry>` per flagged entry, then `reuse-wording: <n> undecided, <n> stated,
+<n> decided of <n> <sources>; words: <word counts>[; no task files]`; it needs no spec.md and writes nothing.
+Reuse wording (`reuse`; read by the plan-gate and the breakdown-gate, `_plan-checks.md` -> "Reuse wording"). Entries:
+the Decision cell of each `## Reuse Map` row of `plan.md` (skipped with --tasks-only) and the `**Reuse**:` line of each
+`tasks/*.md` (README.md excluded), split at a `;` outside code spans only before a segment that starts with `reuse`,
+`extend` or `new` (bold markers dropped, case-insensitive); a whole entry in one code span is read as text. An entry
+starting with one of those words is flagged when its text outside code spans and bare paths has a copy word (pattern,
+shape, structure, template, mirror, modelled on, like, as in, following, same <one or two words> as). A flagged entry is
+`decided` when a `### Copies and Hubs` row names one of its symbols (code spans that are not paths; for a Reuse Map row
+also its first cell) and that row's Decision cell holds a seam, `not a copy`, a count or "below the threshold";
+`stated` when the entry itself says `not a copy` or gives a count (`2 copies`, `two copies`); else `undecided`.
+
 Exit codes: lint and labels 0 no blocking finding (or not checked), 1 at least one; scope 0 whatever the signals; hash
 --check 0 unchanged, 1
-changed; every verb 2 for bad arguments or an unreadable or unwritable file, and --check 2 when there is no spec-gate
+changed; reuse 0 no undecided entry, 1 at least one (2 when plan.md is missing); every verb 2 for bad arguments or an unreadable or unwritable file, and --check 2 when there is no spec-gate
 report or no recorded hash.
 Stdlib only; Python 3.9+.
 """
@@ -905,11 +919,161 @@ def check_hash(spec_path: str, gate_path: str) -> Tuple[int, str]:
 
 
 # ---------------------------------------------------------------------------
+# Reuse wording (plan.md Reuse Map, task Reuse fields)
+# ---------------------------------------------------------------------------
+
+_COPY_WORD_RE = re.compile(
+    r"\b(patterns?|shapes?|structures?|templates?|mirror(?:s|ed|ing)?|modell?ed on|like|as in|following|same(?: [\w-]+){1,2} as)\b",
+    re.I)
+_ENTRY_KEYWORD_RE = re.compile(r"(reuse|extend|new)\b", re.I)
+_COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+_STATED_RE = re.compile(r"\bnot a copy\b|\b" + _COUNT + r" (?:\w+ )?cop(?:y|ies)\b", re.I)
+_COPIES_DECISION_RE = re.compile(r"\bseam\b|\bnot a copy\b|\b" + _COUNT + r" (?:\w+ )?cop(?:y|ies)\b|\bbelow the threshold\b",
+                                 re.I)
+_BARE_PATH_RE = re.compile(r"\S*/\S*|\S+\.[A-Za-z]{1,5}\b(?::[\d,-]+)?")
+_PATH_LIKE_RE = re.compile(r"/|\.[A-Za-z]{1,5}(?::|$)|:\d")
+
+
+class ReuseEntry(NamedTuple):
+    path: str  # relative to the root
+    line: int
+    text: str  # the entry as written
+    symbols: List[str]  # non-path code spans of the entry (and of a Reuse Map row's first cell)
+    words: List[str]  # copy words found outside code spans
+
+
+def _entry_text(segment: str) -> str:
+    """The entry with bold markers dropped; the breakdown template's whole-entry span (`` `reuse X at path` ``) is
+    unwrapped so its words are read as text."""
+    text = segment.replace("**", "").strip()
+    spans = spec_refs.code_spans(text)
+    if spans and spans[0][0] == 0 and _ENTRY_KEYWORD_RE.match(spans[0][2].strip()):
+        start, end, content = spans[0]
+        text = content.strip() + text[end:]
+    return text
+
+
+def _split_entries(field: str) -> List[str]:
+    """Entries of a Reuse field or Decision cell: split at a `;` outside code spans only when the next segment starts
+    with reuse, extend or new; any other segment stays with the entry before it."""
+    protected = [(s, e) for s, e, _c in spec_refs.code_spans(field)]
+    parts: List[str] = []
+    start = 0
+    for i, ch in enumerate(field):
+        if ch == ";" and not any(s <= i < e for s, e in protected):
+            parts.append(field[start:i])
+            start = i + 1
+    parts.append(field[start:])
+    entries: List[str] = []
+    for part in parts:
+        head = part.replace("**", "").strip().lstrip("`")
+        if entries and not _ENTRY_KEYWORD_RE.match(head):
+            entries[-1] += ";" + part
+        else:
+            entries.append(part)
+    return [_entry_text(e) for e in entries if e.strip()]
+
+
+def _symbols(text: str) -> List[str]:
+    return [c.strip() for _s, _e, c in spec_refs.code_spans(text)
+            if c.strip() and not _PATH_LIKE_RE.search(c.strip()) and not _ENTRY_KEYWORD_RE.match(c.strip())]
+
+
+def _section_rows(lines: List[str], title_re: "re.Pattern[str]") -> List[Tuple[int, List[str]]]:
+    """(line number, cells) of the table rows under the first heading matching title_re, up to the next heading;
+    the header row and the separator row are skipped."""
+    rows: List[Tuple[int, List[str]]] = []
+    inside, seen_separator = False, False
+    for number, raw in enumerate(lines, 1):
+        if _HEADING_LINE_RE.match(raw):
+            if inside:
+                break
+            inside = bool(title_re.match(raw))
+            continue
+        if not inside or not raw.strip().startswith("|"):
+            continue
+        cells = _table_cells(raw)
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+            seen_separator = True
+            continue
+        if seen_separator:
+            rows.append((number, cells))
+    return rows
+
+
+def reuse_entries(root: str, feature: str, tasks_only: bool) -> Tuple[List[ReuseEntry], List[Tuple[str, str]], bool]:
+    """(the reuse, extend and new entries of the plan's Reuse Map and of every task's Reuse field, the plan's
+    "Copies and Hubs" rows as (first cell, Decision cell), whether any task file was found)."""
+    plan_path = os.path.join(feature, "plan.md")
+    if not os.path.isfile(plan_path):
+        raise SpecError("no plan.md at {}".format(plan_path))
+    plan_lines = _read_text(plan_path).replace("\r\n", "\n").split("\n")
+    copies = [(cells[0], cells[-1]) for _n, cells in
+              _section_rows(plan_lines, re.compile(r"#{2,4}\s+Copies and Hubs\b", re.I)) if len(cells) >= 2]
+    entries: List[ReuseEntry] = []
+
+    def add(path: str, number: int, field: str, extra: List[str]) -> None:
+        for text in _split_entries(field):
+            if not _ENTRY_KEYWORD_RE.match(text):
+                continue
+            prose = _BARE_PATH_RE.sub(lambda m: " " * len(m.group(0)), _without_code(text))
+            words = [m.group(1).lower() for m in _COPY_WORD_RE.finditer(prose)]
+            entries.append(ReuseEntry(os.path.relpath(path, root), number, text, _symbols(text) + extra, words))
+
+    if not tasks_only:
+        for number, cells in _section_rows(plan_lines, re.compile(r"##\s+Reuse Map\b", re.I)):
+            if len(cells) < 2:
+                continue
+            first = cells[0]
+            extra = _symbols(first) or ([first.strip()] if re.fullmatch(r"[\w.]+", first.strip()) else [])
+            add(plan_path, number, cells[-1], extra)
+    task_dir = os.path.join(feature, "tasks")
+    names = sorted(n for n in os.listdir(task_dir) if n.endswith(".md")) if os.path.isdir(task_dir) else []
+    task_files = [n for n in names if n.lower() != "readme.md"]
+    for name in task_files:
+        path = os.path.join(task_dir, name)
+        for number, raw in enumerate(_read_text(path).split("\n"), 1):
+            m = re.match(r"\*\*Reuse\*\*:\s*(.*)$", raw)
+            if m:
+                add(path, number, m.group(1), [])
+                break
+    return entries, copies, bool(task_files)
+
+
+def reuse_state(entry: ReuseEntry, copies: List[Tuple[str, str]]) -> str:
+    for first, decision in copies:
+        if _COPIES_DECISION_RE.search(decision) and any(s in first for s in entry.symbols):
+            return "decided"
+    return "stated" if _STATED_RE.search(entry.text) else "undecided"
+
+
+def render_reuse(entries: List[ReuseEntry], copies: List[Tuple[str, str]], tasks_found: bool,
+                 tasks_only: bool) -> Tuple[str, int]:
+    out: List[str] = []
+    counts = {"undecided": 0, "stated": 0, "decided": 0}
+    words: Dict[str, int] = {}
+    for entry in entries:
+        if not entry.words:
+            continue
+        state = reuse_state(entry, copies)
+        counts[state] += 1
+        for w in sorted(set(entry.words)):
+            words[w] = words.get(w, 0) + 1
+        out.append("{}:{} {} {}".format(entry.path, entry.line, state, " ".join(entry.text.split())))
+    sources = "task entries" if tasks_only else "Reuse Map rows and task entries"
+    tail = "" if tasks_found else "; no task files"
+    word_list = ", ".join("{} {}".format(w, n) for w, n in sorted(words.items())) or "none"
+    out.append("reuse-wording: {} undecided, {} stated, {} decided of {} {}; words: {}{}".format(
+        counts["undecided"], counts["stated"], counts["decided"], len(entries), sources, word_list, tail))
+    return "\n".join(out) + "\n", (1 if counts["undecided"] else 0)
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="spec_lint.py", description="Mechanical checks and hash of a spec.md")
+    parser = argparse.ArgumentParser(prog="spec_lint.py", description="Mechanical checks and hash of a spec.md; reuse wording of its plan and tasks")
     sub = parser.add_subparsers(dest="verb", required=True)
     lint_p = sub.add_parser("lint", help="run the blocking B1-B5 and advisory A1-A4 checks")
     lint_p.add_argument("feature_dir")
@@ -923,7 +1087,10 @@ def _parser() -> argparse.ArgumentParser:
     group.add_argument("--record", action="store_true", help="record the hash in gates/spec-gate.md")
     group.add_argument("--unreviewed", metavar="IDS", help="record the ids of fixes made after the recorded hash")
     group.add_argument("--check", action="store_true", help="compare the spec with the recorded hash")
-    for p in (lint_p, labels_p, scope_p, hash_p):
+    reuse_p = sub.add_parser("reuse", help="list reuse decisions of plan.md and the task files worded as a copy")
+    reuse_p.add_argument("feature_dir")
+    reuse_p.add_argument("--tasks-only", action="store_true", help="read only the task files' Reuse fields")
+    for p in (lint_p, labels_p, scope_p, hash_p, reuse_p):
         p.add_argument("--root", default=".", help="project root (default: the current directory)")
     return parser
 
@@ -951,6 +1118,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             sys.stderr.write("spec_lint: {}\n".format(err))
             return 2
     feature = os.path.join(root, args.feature_dir)
+    if args.verb == "reuse":
+        try:
+            entries, copies, tasks_found = reuse_entries(root, feature, args.tasks_only)
+        except (SpecError, OSError) as err:
+            sys.stderr.write("spec_lint: {}\n".format(err))
+            return 2
+        report, code = render_reuse(entries, copies, tasks_found, args.tasks_only)
+        sys.stdout.write(report)
+        return code
     spec_path = os.path.join(feature, "spec.md")
     gate_path = os.path.join(feature, "gates", "spec-gate.md")
     try:
