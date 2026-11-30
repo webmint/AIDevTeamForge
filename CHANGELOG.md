@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.51.0] - 2026-11-30
 
-The plan-gate and the breakdown-gate count the copies behind a reuse decision worded as a copy, and `/review` reads every registry concept against the spec's diff.
+The plan-gate and the breakdown-gate count the copies behind a reuse decision worded as a copy, `/review` reads every registry concept against the spec's diff, and a registry row can carry the forbidden form of its bypass.
 
 ### Fixed
 - **A reuse decision worded as a copy passed every gate as reuse** (`scripts/forge/spec_lint.py reuse`; `_plan-checks.md` → "Reuse wording"; `_independent-gate.md` → "Reviewer Prompt"; `.claude/checklists/plan-gate.md` PG-A15, `.claude/checklists/breakdown-gate.md` BG-13): in a field project, Reuse Map rows and task `Reuse` fields read "reuse the pattern", "in the pattern of X", "following X", and no step counted the block behind them. The clone detector misses short blocks, the 1.49.0 breakdown-gate copy rule keys on a task that tells the implementer to repeat a block, and "reuse" read as a call. Across the field project's 87 plans, 204 reuse, extend or new entries carry such a word.
@@ -20,9 +20,15 @@ The plan-gate and the breakdown-gate count the copies behind a reuse decision wo
   - Measured on that field spec (7 replays of the phase, about $0.40 each): the shipped text found neither audit finding (1 run); reading every concept found the local constant in 1 of 2 runs, as an older-code follow-up; with the changed-line sentence, 2 of 2 runs raised it as a Critical in the spec, with no false Critical.
   - Not covered: a hand-written digit-count validator that the same registry row forbids in words ("never a decimal regex or `split('.')` parse outside" the shared module) was found in 0 of 5 runs of the new text.
 
+### Added
+- **A Forbidden form per canonical sources row** (`scripts/forge/check-canonical-sources.py --forbidden [--base <rev>]`; optional registry column "Forbidden form"; `/review` → "PHASE 4.5: Adoption Check"; `/onboard` registry columns): a row can hold `re:` patterns for what a bypass of its single definition looks like, with `in:<glob>` / `in:!<glob>` file globs and paths where the form is allowed. `--forbidden` greps the search scopes outside the allowed paths; `--base` limits it to the files a change touches and tags each match `added` or `kept` (an older line the change may wrap). The check compiles every pattern; a `|` in a pattern is written `\|`, as in any table cell.
+  - `/review` passes the `--base` output to the adoption check: an `added` line, or a `kept` line inside code the spec changed or wraps, is a bypass in the spec. A bypass with a literal shape (a literal, a name, one call) of a row with no pattern, or a matched line that is not the concept, makes the fix write or narrow the row's pattern; `--forbidden` then lists that bypass before the fix and no false line after it.
+  - Measured on a field audit's 9 registry-bypass Criticals: patterns a model wrote for all 126 rows without seeing the bypasses caught 1 of 9 (it skipped the rows' own "never X" clauses); patterns taken from those clauses caught 3 of 9 (a redeclared scale constant, RPC names spelled outside the operations registry, a hand-written digit counter). The other six (an ordering expression, presentation logic, proxy decisions) have no literal shape. On one field spec, the review replays saw both bypasses in the listing every time; the reviewer raised the digit counter in 1 of 2 runs and, in the other run, two formatter lines the broad `split('.')` pattern also matches. That is why a pattern is written against a found bypass and narrowed when a line is shown false, not filled in for every row up front.
+  - Nothing fills the column for existing rows: a project adds patterns as reviews and audits find bypasses, or seeds them from its last audit.
+
 ### Changed
-- `DEVELOPMENT-STATUS.md`: `_plan-checks.md` and the consolidation decision name the reuse wording check and the adoption check.
-- **For existing projects**: no migration. `_plan-checks.md`, `_independent-gate.md`, `review.md` and `spec_lint.py` are template-owned, so `update.sh` replaces them. Checklists are copy-if-missing: without PG-A15 and BG-13 a failure is reported as `new`; copying them into `.claude/checklists/plan-gate.md` and `breakdown-gate.md` (under the next free ids) is optional.
+- `DEVELOPMENT-STATUS.md`: `_plan-checks.md` and the consolidation decision name the reuse wording check, the adoption check and the forbidden forms.
+- **For existing projects**: no migration. `_plan-checks.md`, `_independent-gate.md`, `review.md`, `onboard.md`, `spec_lint.py` and `check-canonical-sources.py` are template-owned, so `update.sh` replaces them. Checklists are copy-if-missing: without PG-A15 and BG-13 a failure is reported as `new`; copying them into `.claude/checklists/plan-gate.md` and `breakdown-gate.md` (under the next free ids) is optional.
 - Template version: 1.50.0 → 1.51.0
 
 ## [1.50.0] - 2026-11-26
