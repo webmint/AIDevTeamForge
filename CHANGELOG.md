@@ -5,6 +5,22 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.51.0] - 2026-11-30
+
+The plan-gate and the breakdown-gate count the copies behind a reuse decision worded as a copy.
+
+### Fixed
+- **A reuse decision worded as a copy passed every gate as reuse** (`scripts/forge/spec_lint.py reuse`; `_plan-checks.md` → "Reuse wording"; `_independent-gate.md` → "Reviewer Prompt"; `.claude/checklists/plan-gate.md` PG-A15, `.claude/checklists/breakdown-gate.md` BG-13): in a field project, Reuse Map rows and task `Reuse` fields read "reuse the pattern", "in the pattern of X", "following X", and no step counted the block behind them. The clone detector misses short blocks, the 1.49.0 breakdown-gate copy rule keys on a task that tells the implementer to repeat a block, and "reuse" read as a call. Across the field project's 87 plans, 204 reuse, extend or new entries carry such a word.
+  - `spec_lint.py reuse <feature-dir> [--tasks-only]` lists those entries from the plan's Reuse Map and the task files, each `decided` (a "Copies and Hubs" row names its symbol with a seam, a count or `not a copy`), `stated` (the entry gives a count or a reason) or `undecided`; it needs no spec.md and writes nothing. Exit 1 when any entry is undecided.
+  - "Reuse wording" is pasted into the plan-gate architect lens and the breakdown-gate (task entries only): for every undecided or stated line the reviewer counts the block's copies; a third copy or later without a shared definition is Critical (a seam task before the copying task, with "Copies and Hubs", Reuse Map and File Impact rows); below that, an undecided line is a Warning fixed by a "Copies and Hubs" row with the count or `not a copy:`.
+  - Measured: a random 20 of the flagged field entries held 3 false flags (2 causes fixed), and a random 20 of the unflagged held 1 copy (its word, "following", added). Two plan-gate architect-lens replays of a field plan both raised the same two real copies the field gate had missed (a seventh copy of a test-data claims block, a fourth copy of a load-probe prelude) and no false Critical.
+  - Not covered: the field case that started this, a six-line function already copied three times in a file the plan rewrites, was not raised in either replay. The new code does not repeat that block, and the clone detector does not see it.
+
+### Changed
+- `DEVELOPMENT-STATUS.md`: `_plan-checks.md` and the consolidation decision name the reuse wording check.
+- **For existing projects**: no migration. `_plan-checks.md`, `_independent-gate.md` and `spec_lint.py` are template-owned, so `update.sh` replaces them. Checklists are copy-if-missing: without PG-A15 and BG-13 a failure is reported as `new`; copying them into `.claude/checklists/plan-gate.md` and `breakdown-gate.md` (under the next free ids) is optional.
+- Template version: 1.50.0 → 1.51.0
+
 ## [1.50.0] - 2026-11-26
 
 `/research` counts the copies of a block the new feature would repeat.
