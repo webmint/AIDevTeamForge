@@ -5,6 +5,21 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.54.0] - 2026-11-30
+
+A task cannot be completed without a code review of its final code.
+
+### Fixed
+- **`/execute-task` could complete a task without its code review** (`scripts/forge/task-review.py`, new; `.claude/hooks/forge/task-review-guard.py`, new; `check-task-evidence.py`; `/execute-task` Phase 3.3 and 4.2): in a measurement of the review steps, one of about 20 `/execute-task` runs marked its task Complete without launching the code reviewer (on a Haiku orchestrator), and nothing noticed. `check-task-evidence.py` asked a Complete task only for Completion Notes and a commit naming it.
+  - The code reviewer ends its review with `task-review.py record --verdict APPROVE|WARNINGS|BLOCK`. It writes `specs/<feature>/reviews/task-<NNN>.md` with a hash of the reviewed code: the paths changed since the task's rollback commit (tracked or untracked, `specs/` left out) with their blob hashes; in wrapper mode, the source repository against its checkpoint. A Warning fix confirmed by the Phase 3.2 checks alone adds a `repair` block with the new hash.
+  - The task review guard (PreToolUse, Bash, both delivery modes) refuses the commit `[WIP] Task <N>: <title> — complete` unless the record's last block covers the code being committed and its verdict is not BLOCK. It is off without `.claude/wip.md` or with `FORGE_REVIEW_GUARD=0`.
+  - `check-task-evidence.py` (run by `/finalize` and in CI) asks every newly Complete task for its review record, with a last verdict other than BLOCK.
+  - Known gap: the orchestrator could run `record` itself instead of the reviewer; the hash makes a record of stale code fail, not prove who reviewed.
+
+### Changed
+- **For existing projects**: `update.sh` installs the new script and hook and merges the hook into `.claude/settings.json`. A feature branch with tasks completed before the update has no review records for them: `check-task-evidence.py` then reports those tasks. Finish such a branch on 1.53.0, or record a review for each of its tasks.
+- Template version: 1.53.0 → 1.54.0
+
 ## [1.53.0] - 2026-11-30
 
 The user approves every spec and plan, in both delivery modes, by answering its items one at a time after reading a reader's version of it; copies need a shared definition from the second copy.

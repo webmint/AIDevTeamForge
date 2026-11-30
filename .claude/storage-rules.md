@@ -28,6 +28,7 @@ specs/
     data-model.md                  # Entity definitions (/plan) — optional
     contracts.md                   # API contracts (/plan) — optional
     tasks/                         # Task breakdown (/breakdown)
+    reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py)
       README.md                    # Task index: status, dependencies, waves
       001-short-task-title.md      # Individual task files
       002-short-task-title.md

@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Task review record: proof that the code reviewer saw a task's final code.
+
+`/execute-task` Phase 3.3 has the code reviewer end its review with `record`; a Warning fix that is confirmed by the
+Phase 3.2 checks alone, without a new review, is followed by `repair`. The hook
+`.claude/hooks/forge/task-review-guard.py` runs `check` before the task's complete commit, and
+`check-task-evidence.py` asks every newly Complete task for its record.
+
+The record is `specs/<feature>/reviews/task-<NNN>.md`, one block per review or repair:
+
+  ## Review 1 (2026-11-30T12:00:00Z)          or  ## Repair 1 (...)
+  **Verdict**: APPROVE | WARNINGS | BLOCK      (a repair block repeats the last review's verdict)
+  **Base**: <the task's rollback commit, or the source checkpoint in wrapper mode>
+  **Tree**: sha256:<hex>
+
+The feature, the task number and the base come from `.claude/wip.md` (`Feature:`, `Task:`, `## Rollback Point` →
+`Commit:`, `## Source Repo Checkpoint` → `Commit:`). The tree hash is SHA-256 over the sorted lines
+`<path>\\t<blob hash or deleted>` of every path that differs from the base, tracked or untracked (`git diff
+--name-only <base>` and `git ls-files --others --exclude-standard`), leaving out `specs/` and `.claude/wip.md`. With
+a source root other than `.` (`--source-root`, default `SOURCE_ROOT` of `.claude/project-config.json`), the hash is
+computed in that repository against the source checkpoint.
+
+Usage:
+  python3 scripts/forge/task-review.py record --verdict APPROVE|WARNINGS|BLOCK [--wip <path>] [--source-root <dir>]
+  python3 scripts/forge/task-review.py repair [--wip <path>] [--source-root <dir>]
+  python3 scripts/forge/task-review.py check [--wip <path>] [--source-root <dir>]
+  python3 scripts/forge/task-review.py hash [--wip <path>] [--source-root <dir>]
+
+Exit codes: 0 done (check: the last block's tree is the current tree and its verdict is not BLOCK); 1 check failed
+(one line saying why); 2 bad input (no wip.md, no task in it, no base, git failed).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+VERDICTS = ("APPROVE", "WARNINGS", "BLOCK")
+EXCLUDED = ("specs/", ".claude/wip.md")
+
+
+class ReviewError(Exception):
+    """Bad input: the exit code is 2."""
+
+
+def git(repo: str, *args: str) -> str:
+    try:
+        done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        detail = getattr(exc, "stderr", "") or str(exc)
+        raise ReviewError(f"git {' '.join(args)} failed: {detail.strip()}") from exc
+    return done.stdout
+
+
+def read_wip(path: str) -> dict[str, str]:
+    """Feature, task number and the two checkpoint commits from `.claude/wip.md`."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as exc:
+        raise ReviewError(f"no work-in-progress file at {path}") from exc
+    feature = re.search(r"(?m)^Feature:\s*\[?([^\]\n]+?)\]?\s*$", text)
+    task = re.search(r"(?m)^Task:\s*\[?(\d+)", text)
+    if not feature or not task:
+        raise ReviewError(f"{path} names no Feature or Task")
+
+    def commit(section: str) -> str:
+        found = re.search(r"(?ms)^## " + section + r"\s*$.*?^Commit:\s*\[?([0-9a-fA-F]{7,40})", text)
+        return found.group(1) if found else ""
+
+    return {"feature": feature.group(1).strip().removeprefix("specs/").strip("/"), "task": task.group(1),
+            "base": commit("Rollback Point"), "source_base": commit("Source Repo Checkpoint")}
+
+
+def tree_hash(repo: str, base: str) -> str:
+    """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ left out."""
+    changed = set(git(repo, "diff", "--name-only", base).splitlines())
+    changed |= set(git(repo, "ls-files", "--others", "--exclude-standard").splitlines())
+    lines = []
+    for path in sorted(p for p in changed if p and not p.startswith(EXCLUDED)):
+        full = os.path.join(repo, path)
+        blob = git(repo, "hash-object", "--", path).strip() if os.path.isfile(full) else "deleted"
+        lines.append(f"{path}\t{blob}")
+    return "sha256:" + hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def configured_source_root(top: str) -> str:
+    """`SOURCE_ROOT` of `.claude/project-config.json` (`.` when it is missing or unreadable)."""
+    try:
+        with open(os.path.join(top, ".claude", "project-config.json"), encoding="utf-8") as handle:
+            value = json.load(handle).get("SOURCE_ROOT", ".")
+    except (OSError, ValueError, AttributeError):
+        return "."
+    return value if isinstance(value, str) and value.strip() else "."
+
+
+def context(args: argparse.Namespace) -> tuple[dict[str, str], str, str, str]:
+    """(wip fields, the record path, the repository to hash, its base commit)."""
+    wip = read_wip(args.wip)
+    top = git(os.path.dirname(os.path.abspath(args.wip)) or ".", "rev-parse", "--show-toplevel").strip()
+    source_root = args.source_root if args.source_root is not None else configured_source_root(top)
+    if source_root and source_root != ".":
+        repo, base = os.path.join(top, source_root), wip["source_base"]
+    else:
+        repo, base = top, wip["base"]
+    if not base:
+        raise ReviewError(f"{args.wip} has no checkpoint commit for {'the source repo' if repo != top else 'the task'}")
+    record = os.path.join(top, "specs", wip["feature"], "reviews", f"task-{int(wip['task']):03d}.md")
+    return wip, record, repo, base
+
+
+def blocks(record: str) -> list[dict[str, str]]:
+    """The record's blocks in order: kind (Review or Repair), verdict, tree."""
+    try:
+        with open(record, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError:
+        return []
+    out = []
+    for part in re.split(r"(?m)^## ", text)[1:]:
+        verdict = re.search(r"(?m)^\*\*Verdict\*\*:\s*(\S+)", part)
+        tree = re.search(r"(?m)^\*\*Tree\*\*:\s*(sha256:[0-9a-f]{64})", part)
+        out.append({"kind": part.split()[0], "verdict": verdict.group(1) if verdict else "",
+                    "tree": tree.group(1) if tree else ""})
+    return out
+
+
+def append(record: str, kind: str, verdict: str, base: str, tree: str) -> None:
+    os.makedirs(os.path.dirname(record), exist_ok=True)
+    number = sum(1 for b in blocks(record) if b["kind"] == kind) + 1
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with open(record, "a", encoding="utf-8") as handle:
+        handle.write(f"## {kind} {number} ({stamp})\n**Verdict**: {verdict}\n**Base**: {base}\n**Tree**: {tree}\n\n")
+
+
+def check(record: str, current: str) -> str:
+    """Empty when the record covers the current tree with a verdict other than BLOCK; else the reason."""
+    found = blocks(record)
+    if not any(b["kind"] == "Review" for b in found):
+        return f"no code review recorded for this task ({os.path.relpath(record)}): run the code reviewer (Phase 3.3)"
+    last = found[-1]
+    if last["verdict"] == "BLOCK":
+        return "the last review is BLOCK: fix the Critical findings and review again (Phase 3.3)"
+    if last["tree"] != current:
+        return ("the code changed after its last review: review it again, or run `task-review.py repair` after a "
+                "Warning fix confirmed by the Phase 3.2 checks")
+    return ""
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("verb", choices=("record", "repair", "check", "hash"))
+    parser.add_argument("--verdict", choices=VERDICTS)
+    parser.add_argument("--wip", default=".claude/wip.md")
+    parser.add_argument("--source-root", default=None, help="the source root (default: SOURCE_ROOT of .claude/project-config.json)")
+    args = parser.parse_args(argv)
+    try:
+        if args.verb == "record" and not args.verdict:
+            raise ReviewError("record needs --verdict")
+        _wip, record, repo, base = context(args)
+        current = tree_hash(repo, base)
+        if args.verb == "hash":
+            print(current)
+        elif args.verb == "record":
+            append(record, "Review", args.verdict, base, current)
+            print(f"task-review: recorded {args.verdict} for {current} in {os.path.relpath(record)}")
+        elif args.verb == "repair":
+            reviews = [b for b in blocks(record) if b["kind"] == "Review"]
+            if not reviews:
+                raise ReviewError(f"no review to repair in {record}")
+            append(record, "Repair", reviews[-1]["verdict"], base, current)
+            print(f"task-review: recorded a repair for {current} in {os.path.relpath(record)}")
+        else:
+            reason = check(record, current)
+            print(f"task-review: {reason or 'the last review covers the current code'}")
+            return 1 if reason else 0
+        return 0
+    except ReviewError as exc:
+        print(f"task-review: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

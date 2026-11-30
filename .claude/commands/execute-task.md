@@ -314,7 +314,7 @@ Provide the agent with:
 7. **Copies**: the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint commit>` (`ratchets` → `groupsCommand`; when unset, skip this item and rely on the search of item 6). Instruction: "Each listed group is logic with two or more copies that this task added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer)."
 8. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint commit>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each such line in the task's Completion Notes.
 
-The agent will check: constitution compliance, architecture & patterns, type safety, security basics, code quality (including the comment rule), reuse of existing code (the new exports and copies), memory pitfalls, and the checklist items.
+9. **Record**: "End the review with `python3 scripts/forge/task-review.py record --verdict APPROVE|WARNINGS|BLOCK`." It writes `reviews/task-<NNN>.md` with a hash of the reviewed code.
 
 **If verdict is APPROVE or warnings only** → proceed to Phase 4. Include warnings in the task report.
 
@@ -322,17 +322,9 @@ The agent will check: constitution compliance, architecture & patterns, type saf
 
 ```
 ⚠️ Code review for Task [N] found issues:
-
-#### Critical (blocks completion)
-- [file:line] — [description]
-
-#### Warning (should fix)
-- [file:line] — [description]
-
-Options:
-1. **Address now** — fix the issues, then re-run review
-2. **Continue** — proceed despite warnings (Critical issues CANNOT be skipped)
-3. **Stop** — halt execution, keep WIP state for manual handling
+Critical (blocks completion): [file:line] — [description]
+Warning (should fix): [file:line] — [description]
+Options: 1. Address now (fix, then re-review) · 2. Continue (warnings only; Critical cannot be skipped) · 3. Stop (keep WIP state)
 ```
 
 **Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning. When the Phase 3.2 checks that confirm a Warning fix fail, revert that fix and record the Warning in the Completion Notes; this is not a STOP, and neither the 3-attempt self-repair loop nor RULES 4 applies.
@@ -340,7 +332,7 @@ Options:
 Wait for user response:
 - **Address now**: Launch a repair agent to fix the review issues. Review effort follows severity:
   - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/execute-task [N]`."
-  - **Warning** (no Critical left): the fix is confirmed by re-running the Phase 3.2 checks (type check, lint, tests), without another review.
+  - **Warning** (no Critical left): the fix is confirmed by re-running the Phase 3.2 checks (type check, lint, tests), without another review; then run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
   - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md` or `.claude/project-config.json` is reported to the user, not fixed.
@@ -368,7 +360,7 @@ Update `.claude/wip.md` — change Phase to `4 (Complete)`.
 
 ### 4.2: Commit & Cleanup
 
-Commit all changes (source files, task files, any review fixes) in a single `[WIP]` commit:
+Commit all changes (source files, task files, the review record, any review fixes) in one `[WIP]` commit; the task-review guard hook refuses it unless the review record covers this code:
 ```
 git add [changed source files] specs/ && git commit -m "[WIP] Task [N]: [title] — complete"
 ```
