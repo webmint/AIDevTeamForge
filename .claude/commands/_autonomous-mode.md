@@ -4,14 +4,14 @@ user-invocable: false
 ---
 # Autonomous Mode: Rules for Conductor Runs
 
-Referenced by `/conduct` and by every command that has an interactive point. Interactive delivery is the default: every command waits for the user at its gates and questions. Autonomous delivery is opt-in. In it, `/conduct` runs the spec cycle one subagent per phase, and the runners decide where the commands would ask, within the rules below. The user is consulted only for STOP conditions and for the points the project keeps interactive.
+Referenced by `/conduct` and by every command that has an interactive point. Interactive delivery is the default: every command waits for the user at its gates and questions. Autonomous delivery is opt-in. In it, `/conduct` runs the spec cycle one subagent per phase, and the runners decide where the commands would ask, within the rules below. The user approves every spec and plan (`_approval.md`) and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
 
 ## When It Applies
 
 All of these hold:
 1. `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous` (a missing key means `interactive`).
 2. The command runs as a conductor runner: its prompt starts with `Forge conductor mode,` (see `/conduct` → "Reference Prompts").
-3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify` and `plan` are always the user's), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
+3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify` and `plan` pairs are ignored: those points always run `_approval.md`), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
 
 When rule 1 or 2 fails, the command keeps its interactive form, even when the user runs it by hand in an autonomous project. At a point kept interactive (rule 3), the runner stops there: it writes its run report, returns `status: blocked (user gate <point>)` with the summary it would have shown the user, and the conductor asks the user and resumes the runner with the answer.
 
@@ -74,7 +74,7 @@ Stop, report, and wait for the user:
 3. Credentials, accounts, paid or external services: a push other than the routine one under "Pull Requests", any force push, merging a pull request or any merge into a remote branch, a deploy, a change to repository, CI or cloud settings or secrets. A local fast-forward of the default branch to its remote (`git merge --ff-only`) is routine.
 4. A system-level install (a package manager, a runtime, a global tool), or an environment problem the agent cannot fix. Project-local installs justified in `plan.md` or by a task's boundary done condition are routine.
 5. A destructive or irreversible operation outside the spec branch (rewriting the default branch's history, deleting user files).
-6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a gate Critical after its loop).
+6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item).
 7. The context guard's stop message in the conductor session, or its phase-boundary `--report` above ~250k tokens (`/conduct` → "Context Limit").
 8. The audit gate is closed (an audit is due, or its blocking themes are unfixed): an audit and its triage need the user.
 

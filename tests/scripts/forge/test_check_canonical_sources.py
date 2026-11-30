@@ -293,6 +293,7 @@ class PlanRowTests(RegistryBase):
         self.write("src/decimal.ts", "export const DECIMAL_TEXT_PRESETS = {}; export function parseDecimalText() {} order\n")
         self.set_rows(PLAN_REGISTRY.split("\n", 2)[2], header="| Concept | Kind | Single definition | Status |\n|---|---|---|---|\n")
         self.write("specs/plan.md", PLAN_MAP)
+        self.write("specs/history.md", "### Q-1 Keep the wrappers? (/plan HARD GATE, 2026-11-30)\nA: keep\n")
 
     def run_plan(self, path: str) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()
@@ -326,6 +327,26 @@ class PlanRowTests(RegistryBase):
         self.assertNotIn("weight preset", out)
         self.assertNotIn("volume parse", out)
         self.assertNotIn("typed weight", out)
+
+    def test_a_user_marker_without_a_recorded_answer_does_not_count(self) -> None:
+        os.remove(os.path.join(self.repo, "specs/history.md"))
+        _code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))
+        self.assertIn("weight digits", out)
+        self.assertIn("per-type wrappers | 4 copies kept", out)
+
+    def test_copy_count_and_skip_edges(self) -> None:
+        rows = ("| new-hub `routes.ts` | 3 edits | task 2 | hub edit stays |\n"
+                "| second | 1 → 2 (this plan adds the second) | task 1 | accepted |\n"
+                "| sum | 1 existing + 1 new | task 1 | accepted |\n"
+                "| words | five | task 1 | accepted |\n"
+                "| guard | 5 | task 1 | accepted copies: a layer guard, which is not edited |\n"
+                "| no reuse | 2 | task 1 | reuse not possible: different layer |\n")
+        self.write("specs/edge.md", "# Plan\n\n### Copies and Hubs\n\n| Group | Copies | Touched by | Decision |\n"
+                   "|---|---|---|---|\n" + rows)
+        _code, out = self.run_plan(os.path.join(self.repo, "specs/edge.md"))
+        self.assertNotIn("new-hub", out)
+        for listed in ("second | 2 copies", "sum | 2 copies", "words | 5 copies", "guard | 5 copies", "no reuse | 2 copies"):
+            self.assertIn(listed, out)
 
     def test_copy_rows_need_no_registry(self) -> None:
         self.write("specs/plain.md", "# Plan\n\n### Copies and Hubs\n\n| Group | Copies | Touched by | Decision |\n"

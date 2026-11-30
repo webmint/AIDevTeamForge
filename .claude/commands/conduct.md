@@ -34,7 +34,7 @@ This session runs only the loop:
 3. Accept its result block. Open the run report only when `status` is not `done` or `blockers:` is not `none`, and then read only the part that names the blocker.
 4. Update the ledger. Runners commit their own output and run reports; the conductor commits nothing else.
 
-- It never reads sources, specs, plans or task files, never loads other commands, and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge".
+- It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` and the items it asks excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge".
 - Its messages to the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
 - It does only conducting: side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
 - Target: the conductor's own context grows by at most ~40k tokens per spec; when a spec exceeds it, name the cause in its ledger row.
@@ -58,7 +58,7 @@ This session runs only the loop:
 
 - Every runner is a `general-purpose` subagent (it needs the Skill and Agent tools; nested agents work). Specialist agents the commands launch keep their own definitions.
 - A structural spec (`**Type**: structural`) skips the breakdown-gate, as `_independent-gate.md` says; the phases are the same.
-- A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the user gate is answered by resuming the authoring runner, and the gate phase is skipped.
+- A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the authoring runner returns the user gate itself (`_approval.md`).
 - `/plan` always runs in a fresh runner after the spec-gate, or after `/specify` when its gate is off; it never resumes the `/specify` runner.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher (a wave after `failed` or `blocked`: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
 
@@ -95,7 +95,7 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 
 ## Runner Outcomes
 
-- **Gate Critical still open** (a runner returns `blocked`, STOP 6): park the spec.
+- **Breakdown-gate Critical still open** (STOP 6): park the spec.
 - **`paused (context)`**: a wave runner stopped at a context guard message; launch a fresh wave runner for the tasks its `next` names (pre-wave check first).
 - **`/review` Criticals** (listed under `blockers:`): run one `fix` runner per Critical (`fix "<finding id>: <one line> — see specs/<KEY|NNN>-*/review.md"`), sequentially, then `/review` again. Still Critical after 3 rounds: STOP 6.
 - **`blocked (existing spec …)`** from research: resume that spec instead.
@@ -122,7 +122,7 @@ When two specs in flight (parallel sessions, git worktrees) overlap in files, se
 
 ## Park and Continue
 
-A blocker confined to one spec (STOP 1, 3, 4 or 6) parks it:
+A blocker confined to one spec (STOP 1, 3, 4 or 6, or a spec or plan awaiting the user) parks it:
 - Add it to "Parked" in the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/conduct specs/<KEY|NNN>-*`).
 - Return to `DEFAULT_BRANCH` and continue with the next eligible item: the next `ROADMAP_FILE` item, in order, whose dependencies are all merged into `DEFAULT_BRANCH`. Without a roadmap there is nothing to continue with: report and stop.
 
@@ -154,7 +154,7 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 **Current**: [specs/<KEY|NNN>-feature] — [phase] — next: [exact command] | none
 
 ## Parked
-| Spec | Reason (STOP n) | Phase reached | Branch | Resume |
+| Spec | Reason | Phase reached | Branch | Resume |
 |------|-----------------|---------------|--------|--------|
 
 ## Completed

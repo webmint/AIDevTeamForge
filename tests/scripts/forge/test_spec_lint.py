@@ -1007,7 +1007,7 @@ REUSE_PLAN = """# Plan: Widget spinner
 | Group or hub | Copies or edits | Touched by | Decision |
 |--------------|-----------------|------------|----------|
 | hub 5/10 `src/rotor.ts` | 1 | task 2 | hub edit stays: one registration line |
-| `brakeRow` in `src/brake.ts` | 2 | task 3 | 2 copies, below the threshold |
+| `brakeRow` in `src/brake.ts` | 2 | task 3 | seam task before task 3 |
 
 ## File Impact
 """
@@ -1149,7 +1149,7 @@ class Reader(Base):
         self.assertEqual(code, 1)
         self.assertIn("R1 reader:1 code `DEC-1` outside brackets", out)
         self.assertIn("R2 reader:1 file and line `src/a.ts:12`", out)
-        self.assertNotIn("`a.ts:3`", out)
+        self.assertIn("R2 reader:1 file and line `a.ts:3`", out)
         self.assertIn("R3 reader: no mention of 1 of the plan (DEC-2)", out)
 
     def test_items_need_a_default_an_axis_and_two_statements(self):
@@ -1157,7 +1157,7 @@ class Reader(Base):
         self.write("gates/plan-items.md", READER_ITEMS.split("## S2")[0] + "## Q1\nKind: copy\nContext: c\nAsk: a\n- keep\n- one\n")
         code, out, _err = self.run_cli("reader", FEATURE, "plan")
         self.assertEqual(code, 1)
-        self.assertIn("R4 items `Q1`: at least two options, the default first", out)
+        self.assertIn("R4 items `Q1`: two to four options, the default first", out)
         self.assertIn("R4 items `Q1`: a copy question names its axis", out)
         self.assertIn("R5 items: 1 statement(s)", out)
 

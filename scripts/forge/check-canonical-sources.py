@@ -49,9 +49,12 @@ of that row nor its concept, and each row whose Registry row cell names a regist
 registry symbol only to turn it down ("not `X`", "instead of `X`", "`X` is not reused"). It then prints `<plan>:<line> <first
 cell> | <n> copies kept; decision: <decision>` for each row of the plan's "Copies and Hubs" table that keeps 2 or more copies
 (the Copies cell's first number) in code the plan touches (a Touched by cell other than empty or `—`), is not a hub, and
-whose Decision neither starts with a seam (`seam task`, `seam first`, `reuse`, `registration seam`, `consolidated`, `extracted`) nor says the plan adds
-no copy to it (`not extended`, `not edited`, `not a new copy`, an edit outside the copied lines, copies left unchanged). A row whose Decision holds the
-user's answer (`user: <answer>`) is skipped in both lists. The copy rows need no registry. Then a count line; exit 1 when
+whose Decision neither starts with a seam (`seam task`, `seam first`, `reuse`, `registration seam`, `consolidated`, `extracted`;
+not "reuse not possible" or "extracted later") nor says the plan adds no copy to it (`not extended`, `not edited`, `not a new
+copy`, an edit outside the copied lines, copies left unchanged) without also keeping copies (`accept`, `keep`, `by design`,
+`deliberate`, `exception`). The count is the cell's `N copies` / `copies=N`, a sum for `a + b`, else its largest number.
+A row whose Decision holds the user's answer (`user: <answer>` at a clause start) is skipped in both lists, but only
+when the plan's `history.md` records an answer from the plan's HARD GATE (`(/plan HARD GATE,`). The copy rows need no registry. Then a count line; exit 1 when
 a row is listed.
 
 Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex> |
@@ -311,14 +314,41 @@ def plan_rows(plan_path: str, title: str = "reuse map") -> list[tuple[int, list[
     return out
 
 
-USER_ANSWER = re.compile(r"(?i)\buser:\s*\S")
-SEAM_DECISION = re.compile(r"(?i)^[\s`*_]*(?:seam task|seam first|reuse|registration seam|consolidated|extracted)\b")
+USER_ANSWER = re.compile(r"(?i)(?:^|[.;]\s*)user:\s*\S")
+SEAM_DECISION = re.compile(r"(?i)^[\s`*_]*(?:seam task|seam first|reuse|registration seam|consolidated|extracted)\b"
+                           r"(?![^.;]*\b(?:not possible|impossible|later|follow-up)\b)")
 NOT_EXTENDED = re.compile(r"(?i)\bnot (?:extended|edited|copied|touched)\b|\bnot a new copy\b|\bno new copy\b"
                           r"|\boutside the cop(?:y|ied) lines\b|\b(?:leaves|left|stays?) [^;.]*\bunchanged\b")
+KEPT = re.compile(r"(?i)\baccept|\bkeep|\bkept\b|\bby design\b|\bdeliberate\b|\bexception\b")
+NUMBER_WORDS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
+
+
+def user_answered(plan_path: str) -> bool:
+    """True when the plan's `history.md` records an answer given at the plan's HARD GATE (`_approval.md`)."""
+    history = os.path.join(os.path.dirname(os.path.abspath(plan_path)), "history.md")
+    try:
+        with open(history, encoding="utf-8") as handle:
+            return re.search(r"\(/plan HARD GATE,", handle.read()) is not None
+    except OSError:
+        return False
+
+
+def copy_count(cell: str) -> int:
+    """The copies a Copies cell states: `N copies` or `copies=N` first, a sum for `a + b`, else its largest number."""
+    stated = re.search(r"(?i)\b(\d+|" + "|".join(NUMBER_WORDS) + r")\s+(?:\w+\s+)?cop(?:y|ies)\b|copies=(\d+)", cell)
+    if stated:
+        token = (stated.group(1) or stated.group(2)).lower()
+        return int(token) if token.isdigit() else NUMBER_WORDS[token]
+    numbers = [int(n) for n in re.findall(r"\d+", cell)] + [NUMBER_WORDS[w] for w in re.findall(
+        r"(?i)\b(" + "|".join(NUMBER_WORDS) + r")\b", cell.lower())]
+    if re.search(r"\d+\s*\w*\s*\+\s*\d+", cell):
+        return sum(int(n) for n in re.findall(r"\d+", cell))
+    return max(numbers, default=0)
 
 
 def copies_kept(plan_path: str) -> list[str]:
     """One line per "Copies and Hubs" row that keeps 2 or more copies the plan touches without a seam or a user's answer."""
+    answered = user_answered(plan_path)
     out: list[str] = []
     for number, head, cells in plan_rows(plan_path, "copies and hubs"):
         names = [h.lower() for h in head]
@@ -327,13 +357,13 @@ def copies_kept(plan_path: str) -> list[str]:
         if count_i is None or count_i >= len(cells) or len(cells) < 2:
             continue
         decision = cells[-1]
-        count = re.search(r"\d+", cells[count_i])
+        count = copy_count(cells[count_i])
         touched = cells[touched_i].strip(" `*") if touched_i is not None and touched_i < len(cells) else ""
-        if re.match(r"(?i)[\s`*]*hub\b", cells[0]) or not count or int(count.group()) < 2 \
-                or touched in ("", "-", "—") or SEAM_DECISION.match(decision) or NOT_EXTENDED.search(decision) \
-                or USER_ANSWER.search(decision):
+        untouched = NOT_EXTENDED.search(decision) and not KEPT.search(decision)
+        if re.match(r"(?i)[\s`*]*(?:new-)?hub\b", cells[0]) or count < 2 or touched in ("", "-", "—") \
+                or SEAM_DECISION.match(decision) or untouched or (answered and USER_ANSWER.search(decision)):
             continue
-        out.append(f"{os.path.relpath(plan_path)}:{number} {cells[0][:80]} | {count.group()} copies kept; "
+        out.append(f"{os.path.relpath(plan_path)}:{number} {cells[0][:80]} | {count} copies kept; "
                    f"decision: {' '.join(decision.split())[:160]}")
     return out
 
@@ -352,6 +382,7 @@ def rejects(decision: str, symbol: str) -> bool:
 def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> list[str]:
     """One line per Reuse Map row whose Hits name a registered symbol that its Decision does not use."""
     symbols = registry_symbols(header, rows)
+    answered = user_answered(plan_path)
     concepts = sorted({concept for concept, _family in symbols.values()}, key=len, reverse=True)
     out: list[str] = []
     for number, head, cells in plan_rows(plan_path):
@@ -360,7 +391,7 @@ def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> lis
         if hits_i is None or hits_i >= len(cells):
             continue
         decision = cells[-1]
-        if USER_ANSWER.search(decision):
+        if answered and USER_ANSWER.search(decision):
             continue  # the user answered this row at the HARD GATE
         hits = cells[hits_i]
         reg_i = next((i for i, h in enumerate(names) if "registry" in h), None)

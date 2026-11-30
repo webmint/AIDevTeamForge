@@ -5,7 +5,7 @@ also a check of the reuse decisions in its plan.md and task files.
 Six verbs. `lint` runs the blocking checks B1-B5 and the advisory checks A1-A4; `labels` runs the label checks B5 and
 A4 (and B4) on one file, a Format 2 `plan.md`; `scope` prints the size signals of a Format 2 spec; `hash` computes,
 records and checks the spec hash kept in the spec-gate report (the hash leaves out the `**Status**:` and
-`Self-approved (autonomous mode` header lines); `reuse` lists the reuse decisions of `plan.md` and the task files that
+`Self-approved (autonomous mode` and `Approved by user (` header lines); `reuse` lists the reuse decisions of `plan.md` and the task files that
 are worded as a copy; `reader` checks the reader's version of the spec or the plan and its approval items
 (`_approval.md`).
 
@@ -98,7 +98,7 @@ the Decision cell of each `## Reuse Map` row of `plan.md` (skipped with --tasks-
 starting with one of those words is flagged when its text outside code spans and bare paths has a copy word (pattern,
 shape, structure, template, mirror, modelled on, like, as in, following, same <one or two words> as). A flagged entry is
 `decided` when a `### Copies and Hubs` row names one of its symbols (code spans that are not paths; for a Reuse Map row
-also its first cell) and that row's Decision cell holds a seam, `not a copy`, a count or "below the threshold";
+also its first cell) and that row's Decision cell holds a seam, `not a copy` or the user's answer (`user: …`);
 `stated` when the entry itself says `not a copy` or gives a count (`2 copies`, `two copies`); else `undecided`.
 
 Exit codes: lint and labels 0 no blocking finding (or not checked), 1 at least one; scope 0 whatever the signals; hash
@@ -932,8 +932,7 @@ _COPY_WORD_RE = re.compile(
 _ENTRY_KEYWORD_RE = re.compile(r"(reuse|extend|new)\b", re.I)
 _COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
 _STATED_RE = re.compile(r"\bnot a copy\b|\b" + _COUNT + r" (?:\w+ )?cop(?:y|ies)\b", re.I)
-_COPIES_DECISION_RE = re.compile(r"\bseam\b|\bnot a copy\b|\b" + _COUNT + r" (?:\w+ )?cop(?:y|ies)\b|\bbelow the threshold\b",
-                                 re.I)
+_COPIES_DECISION_RE = re.compile(r"\bseam\b|\bnot a copy\b|(?:^|[.;]\s*)user:\s*\S", re.I)
 _BARE_PATH_RE = re.compile(r"\S*/\S*|\S+\.[A-Za-z]{1,5}\b(?::[\d,-]+)?")
 _PATH_LIKE_RE = re.compile(r"/|\.[A-Za-z]{1,5}(?::|$)|:\d")
 
@@ -1104,8 +1103,10 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
     plain = _outside_code(reader)
     depth_at = []
     depth = 0
-    for char in plain:
+    for index, char in enumerate(plain):
         depth_at.append(depth)
+        if char == "\n" and plain[index + 1:index + 2] == "\n":
+            depth = 0  # an unclosed bracket ends with its paragraph
         depth += 1 if char == "(" else -1 if char == ")" and depth else 0
     for match in _CODE_RE.finditer(plain):
         token, prefix = match.group(0), match.group(1)
@@ -1114,8 +1115,9 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
             continue
         line = plain.count("\n", 0, match.start()) + 1
         problems.append("R1 reader:{} code `{}` outside brackets: say the thing in words, the code after it in brackets".format(line, token))
-    for match in _FILE_LINE_RE.finditer(plain):
-        line = plain.count("\n", 0, match.start()) + 1
+    unfenced = re.sub(r"(?ms)^```.*?^```", lambda m: " " * len(m.group()), reader)
+    for match in _FILE_LINE_RE.finditer(unfenced):
+        line = unfenced.count("\n", 0, match.start()) + 1
         problems.append("R2 reader:{} file and line `{}`: name the thing instead".format(line, match.group(0)))
     defined = {a or b for a, b in _DEFINED_RE.findall(_read_text(source))}
     present = {m.group(0) for m in _CODE_RE.finditer(reader)}
@@ -1136,11 +1138,15 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
         for field in ("context", "ask"):
             if not fields.get(field):
                 problems.append("R4 items `{}`: no {} line; the item stands on its own".format(title, field.capitalize()))
+            bare = [m.group(0) for m in _CODE_RE.finditer(_outside_code(re.sub(r"\([^)]*\)", "", fields.get(field, ""))))
+                    if not (own is not None and m.group(0) == own.group()) and not (key is not None and key.fullmatch(m.group(0)))]
+            if bare:
+                problems.append("R4 items `{}`: code `{}` outside brackets in {}".format(title, bare[0], field.capitalize()))
         if kind == "statement":
             statements += 1
             continue
-        if len(options) < 2 or "(Recommended)" not in options[0]:
-            problems.append("R4 items `{}`: at least two options, the default first, marked (Recommended)".format(title))
+        if not 2 <= len(options) <= 4 or "(Recommended)" not in options[0]:
+            problems.append("R4 items `{}`: two to four options, the default first, marked (Recommended)".format(title))
         if kind == "copy" and not fields.get("axis"):
             problems.append("R4 items `{}`: a copy question names its axis of change (Axis:)".format(title))
     if statements < 2:
