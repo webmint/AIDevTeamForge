@@ -67,7 +67,7 @@ Flow: `/setup-wizard` → `/constitute` (once each) → `/onboard` (once, existi
 - **Post-execution**: type check + lint + build on all changed files after each task
 
 ### Structural Checks
-- The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/review`'s Structural Check: a grown ratchet or a third copy the plan did not decide is Critical.
+- The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/review`'s Structural Check: a grown ratchet or a copy the plan did not decide is Critical.
 
 ## Talking to the User
 
@@ -90,7 +90,7 @@ Every message to the user (a summary, a HARD GATE, a question, a report, a relay
 8. **Lint everything** — linting must pass on all changed files before task completion
 9. **Handle both paths** — every fallible operation must handle success AND error cases
 10. **Validate at boundaries** — validate external input (user input, API responses, env vars); trust internal code
-11. **SOLID, DRY, KISS** — single responsibility, no copied logic (a business rule's second copy, a repeated pattern's third, constitution §3.6; see Always 3), keep it simple
+11. **SOLID, DRY, KISS** — single responsibility, no copied logic (any logic at its second copy, constitution §3.6; see Always 3), keep it simple
 12. **Search before building** — before writing anything generic/reusable, search the codebase for existing utilities, helpers, or components that already do it
 13. **Session state** — after each `/execute-task`, overwrite `.claude/session-state.md` with a fixed-size snapshot of current progress. At session start, read it first if it exists.
 14. **Crash recovery** — `/execute-task` writes a WIP marker before execution and creates git checkpoints at each phase. If interrupted, the next run detects it and offers resume/rollback/skip options.

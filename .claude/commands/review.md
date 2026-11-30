@@ -99,12 +99,12 @@ Findings:
 The gates above measure correctness, and a copied block looks clean in a per-task diff. This phase reads the same ratchets as `/audit`, so the spec cannot add what the next audit would flag. It is mechanical: run it yourself (no agent) while the agents run, with the same `<base>` as PHASE 4.5. It reads the project binding: `ratchets` (counts and the clone ratchets' `groupsCommand`) and `hubFiles`.
 
 1. **Ratchets**: `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check`. A `GREW` line is **Critical** (the spec added duplication, a suppression or a layer breach). A `LOWER` line is recorded for `/finalize`'s baseline update.
-2. **Third copies**: `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 3 --added-since <base>`. Each listed group is a block of logic with three or more copies to which this spec added or changed lines. It is **Critical** unless the plan's "Copies and Hubs" decided it (`not a copy: <reason>` that the code bears out); a seam task that landed leaves no such group. This also covers logic that is not a new export (a copied body inside an existing function).
+2. **Copies**: `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <base>`. Each listed group is a block of logic with two or more copies to which this spec added or changed lines. It is **Critical** unless the plan's "Copies and Hubs" decided it (`not a copy: <reason>` that the code bears out, or the user's answer); a seam task that landed leaves no such group. This also covers logic that is not a new export (a copied body inside an existing function).
 3. **Hubs**: `python3 scripts/forge/hub-files.py check --base <base>`. Each `hub` or `new-hub` file the spec edited is checked against the plan's "Copies and Hubs" decision: an edit the plan did not decide is a **Warning**; a `new-hub` that no decision covers is a seam-first follow-up.
 4. **Placement and layers**: the layer and file-placement checks of the lint (the binding's `layers`) ran in the task gates; a suppression they added shows in step 1.
 5. **Comments**: `python3 scripts/forge/comment_lint.py --base <base>`. A `C` line is **Critical** (TR-27 in `.claude/checklists/task-review.md`), except a line a task's Completion Notes record as `false positive: <reason>`: list it with that reason. `A` lines are not reported.
 
-When a key is unset, run the step by hand (the clone detector on the changed files, `git log` on the hub candidates) and say so. Record the counts in the report: ratchets grown, third copies, hub edits decided / undecided, comment-lint `C` lines.
+When a key is unset, run the step by hand (the clone detector on the changed files, `git log` on the hub candidates) and say so. Record the counts in the report: ratchets grown, copies, hub edits decided / undecided, comment-lint `C` lines.
 
 ## PHASE 5: Write Review Report
 
@@ -166,7 +166,7 @@ _Skipped — test-lens checklist off or missing._
 
 ## Structural Check
 
-- Ratchets grown: [N] (Critical) | lowered: [names] | Third copies added: [N] (Critical unless decided) | Hub edits: [N decided / M undecided]
+- Ratchets grown: [N] (Critical) | lowered: [names] | Copies added: [N] (Critical unless decided) | Hub edits: [N decided / M undecided]
 
 [For each finding:]
 - **[Critical / Warning / follow-up]** — [ratchet name, copy group regions, or hub path]: [what grew or was copied] — plan decision: [row or "none"]
@@ -192,7 +192,7 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 **Performance**: [summary, "covered by the code reviewer", or "skipped"]
 **Test Coverage**: [verdict or "skipped"]
 **Adoption**: [bypasses in this spec / in older code, or "skipped (no registry)"]
-**Structure**: [ratchets grown / third copies added / hub edits undecided]
+**Structure**: [ratchets grown / copies added / hub edits undecided]
 
 Full report: specs/[feature]/review.md
 

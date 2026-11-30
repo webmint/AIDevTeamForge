@@ -67,7 +67,7 @@ most subtrees (Type-3). `kind-pairs` counts the pairs of a kind (the number of p
 decision to merge or leave, and the count does not depend on function size); `kind-rows` lists them as
 `<lines> <similarity> <file> <start> <file> <start>`, largest first. `<formats>` is optional there.
 
-Copy groups (the third-copy trigger): a jscpd report lists pairs, so one piece of logic copied three times shows as
+Copy groups (the copy trigger): a jscpd report lists pairs, so one piece of logic copied three times shows as
 two or three pairs. `clone-groups` joins pairs that share a side (sides that overlap in the same file are one copy)
 into groups and prints one line per group, most copies first: the number of copies (distinct regions), the longest
 pair in lines, then every region as `<file>:<start>-<end>` (file names as jscpd prints them, relative to the scanned
