@@ -45,7 +45,8 @@ registered <symbol> (<concept>) in the hits; decision: <decision>` for each row 
 registry row's Single definition cell (a backticked token that is not a path, 4 characters or more, not one lowercase
 word) while its Decision (last cell, plus the Registry row cell when that cell does not decline the row) names neither a symbol
 of that row nor its concept, and each row whose Registry row cell names a registered concept together with "not this", "not the same" or
-"another concept" (the plan declares the registered definition not this concept); then a count line. Exit 1 when a row is listed.
+"another concept" (the plan declares the registered definition not this concept), and each row whose Decision names a
+registry symbol only to turn it down ("not `X`", "instead of `X`", "`X` is not reused"); then a count line. Exit 1 when a row is listed.
 
 Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex> |
        --forbidden [--base <rev>] | --plan <plan.md>]
@@ -304,6 +305,17 @@ def plan_rows(plan_path: str) -> list[tuple[int, list[str], list[str]]]:
     return out
 
 
+def rejects(decision: str, symbol: str) -> bool:
+    """True when every mention of `symbol` in `decision` turns it down ("not `X`", "instead of `X`", "`X` is not reused")."""
+    sym = r"`?" + re.escape(symbol) + r"(?:\(\))?`?"
+    mentions = list(re.finditer(r"(?<![\w.])" + sym + r"(?![\w])", decision))
+    if not mentions:
+        return False
+    before = re.compile(r"(?i)\b(?:not|instead of|rather than|without)\s+(?:the\s+|a\s+)?$")
+    after = re.compile(r"(?i)^\s*(?:is|are|was)\s+(?:not|rejected|declined)\b")
+    return all(before.search(decision[:m.start()]) or after.search(decision[m.end():]) for m in mentions)
+
+
 def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> list[str]:
     """One line per Reuse Map row whose Hits name a registered symbol that its Decision does not use."""
     symbols = registry_symbols(header, rows)
@@ -326,6 +338,12 @@ def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> lis
                 continue
         elif reg:
             decision = decision + " " + reg  # the row extends the registry row it names
+        rejected = next(((symbol, concept) for symbol, (concept, _family) in sorted(symbols.items())
+                         if rejects(cells[-1], symbol)), None)
+        if rejected:  # the decision names a registered definition only to turn it down
+            out.append(f"{os.path.relpath(plan_path)}:{number} {cells[0][:80]} | registered `{rejected[0]}` ({rejected[1]}) "
+                       f"turned down; decision: {' '.join(cells[-1].split())[:160]}")
+            continue
         for symbol, (concept, family) in sorted(symbols.items()):
             if not re.search(r"(?<![\w.])" + re.escape(symbol) + r"(?![\w])", hits):
                 continue
