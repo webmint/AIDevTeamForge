@@ -40,8 +40,15 @@ nothing does or the registry has no Forbidden form column.
 When `canonicalSources` is unset (absent or `{}`) there is no registry: the check and both lookups print one line
 saying so and exit 0.
 
+Plan rows: `--plan <plan.md>` reads the plan's `## Reuse Map` table and prints `<plan>:<line> <first cell> |
+registered <symbol> (<concept>) in the hits; decision: <decision>` for each row whose Hits column names a symbol of a
+registry row's Single definition cell (a backticked token that is not a path, 4 characters or more, not one lowercase
+word) while its Decision (last cell, plus the Registry row cell when that cell does not decline the row) names neither a symbol
+of that row nor its concept, and each row whose Registry row cell names a registered concept together with "not this", "not the same" or
+"another concept" (the plan declares the registered definition not this concept); then a count line. Exit 1 when a row is listed.
+
 Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex> |
-       --forbidden [--base <rev>]]
+       --forbidden [--base <rev>] | --plan <plan.md>]
 Exit codes: 0 the registry holds, or `canonicalSources` is unset (lookup: printed, possibly nothing); 1 problems (one
 line each), or forbidden-form matches; 2 the profile or the document is unusable, the regex is invalid, or git fails.
 A missing binding file counts as every key unset: one line (`no .claude/quality-profile.json; run python3
@@ -255,6 +262,82 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
     return out
 
 
+def registry_symbols(header: list[str], rows: list[list[str]]) -> dict[str, tuple[str, set[str]]]:
+    """Each symbol of a Single definition cell (a backticked token that is not a path, at least 4 characters) with its
+    concept and all the symbols of that concept."""
+    columns = {name.lower(): index for index, name in enumerate(header)}
+    out: dict[str, tuple[str, set[str]]] = {}
+    if "concept" not in columns or "single definition" not in columns:
+        return out
+    for row in rows:
+        if columns["single definition"] >= len(row):
+            continue
+        concept = row[columns["concept"]].strip()
+        symbols = {t.strip().rstrip("()") for t in TOKEN.findall(row[columns["single definition"]])
+                   if path_of(t) is None and len(t.strip().rstrip("()")) >= 4
+                   and not re.fullmatch(r"[a-z]+", t.strip().rstrip("()"))}  # a plain word (`order`) is no symbol
+        for symbol in symbols:
+            out.setdefault(symbol, (concept, symbols))
+    return out
+
+
+def plan_rows(plan_path: str) -> list[tuple[int, list[str], list[str]]]:
+    """(line, header cells, cells) of the plan's `## Reuse Map` table rows (header and separator skipped)."""
+    with open(plan_path, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    out: list[tuple[int, list[str], list[str]]] = []
+    inside, header = False, None
+    for number, line in enumerate(lines, 1):
+        text = line.strip()
+        if text.startswith("#"):
+            if inside and (header is not None or text.startswith("## ")):
+                break
+            inside = text.lower().startswith("## reuse map")
+            continue
+        if not inside or not text.startswith("|"):
+            continue
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", text.strip("|"))]
+        if header is None:
+            header = cells
+        elif not set("".join(cells)) <= set("-: "):
+            out.append((number, header, cells))
+    return out
+
+
+def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> list[str]:
+    """One line per Reuse Map row whose Hits name a registered symbol that its Decision does not use."""
+    symbols = registry_symbols(header, rows)
+    concepts = sorted({concept for concept, _family in symbols.values()}, key=len, reverse=True)
+    out: list[str] = []
+    for number, head, cells in plan_rows(plan_path):
+        names = [h.lower() for h in head]
+        hits_i = next((i for i, h in enumerate(names) if h.startswith("hits")), None)
+        if hits_i is None or hits_i >= len(cells):
+            continue
+        decision = cells[-1]
+        hits = cells[hits_i]
+        reg_i = next((i for i, h in enumerate(names) if "registry" in h), None)
+        reg = cells[reg_i] if reg_i is not None and reg_i < len(cells) - 1 else ""
+        if reg and re.search(r"(?i)\bnot (?:this|the same|that)\b|\b(?:another|different|other) concept\b", reg):
+            named = [c for c in concepts if c.lower() in reg.lower()]
+            if named:  # the plan names a registered concept and declares it not this one
+                out.append(f"{os.path.relpath(plan_path)}:{number} {cells[0][:80]} | registered concept ({named[0]}) "
+                           f"named as not this one: {' '.join(reg.split())[:80]}; decision: {' '.join(decision.split())[:120]}")
+                continue
+        elif reg:
+            decision = decision + " " + reg  # the row extends the registry row it names
+        for symbol, (concept, family) in sorted(symbols.items()):
+            if not re.search(r"(?<![\w.])" + re.escape(symbol) + r"(?![\w])", hits):
+                continue
+            if any(re.search(r"(?<![\w.])" + re.escape(f) + r"(?![\w])", decision) for f in family) \
+                    or concept.lower() in decision.lower():
+                continue
+            out.append(f"{os.path.relpath(plan_path)}:{number} {cells[0][:80]} | registered `{symbol}` ({concept}) "
+                       f"in the hits; decision: {' '.join(decision.split())[:160]}")
+            break
+    return out
+
+
 def lookup(header: list[str], rows: list[list[str]], pattern: str | None) -> list[str]:
     """Return the lookup lines: `<concept> | <kind>` per row when `pattern` is None, else the matching rows in full.
 
@@ -273,7 +356,7 @@ def lookup(header: list[str], rows: list[list[str]], pattern: str | None) -> lis
 
 
 def run(profile_path: str, concepts: bool = False, pattern: str | None = None, forbid: bool = False,
-        base: str | None = None) -> int:
+        base: str | None = None, plan: str | None = None) -> int:
     """Check the registry named by the profile, or print a lookup (`concepts`, `pattern`); return the exit code."""
     try:
         profile = quality_profile.load_valid(profile_path)
@@ -290,6 +373,17 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
     except (quality_profile.ProfileError, OSError, ValueError, KeyError) as exc:
         print(f"canonical-sources: {exc}", file=sys.stderr)
         return 2
+    if plan is not None:
+        if not os.path.isfile(plan):
+            print(f"canonical-sources: no plan at {plan}", file=sys.stderr)
+            return 2
+        lines = plan_passes(header, rows, plan)
+        for line in lines:
+            print(line)
+        found = len(plan_rows(plan))
+        tail = "" if found else "; the plan has no Reuse Map table"
+        print(f"canonical-sources: {len(lines)} Reuse Map row(s) of {found} pass over a registered definition{tail}")
+        return 1 if lines else 0
     if forbid:
         try:
             lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile), base)
@@ -336,11 +430,14 @@ def main(argv: list[str]) -> int:
     mode.add_argument("--concepts", action="store_true", help="print `<concept> | <kind>` per row")
     mode.add_argument("--rows", metavar="REGEX", help="print the rows whose concept matches (case-insensitive)")
     mode.add_argument("--forbidden", action="store_true", help="grep the search scopes for the rows' Forbidden forms")
+    mode.add_argument("--plan", metavar="PLAN", help="list the plan's Reuse Map rows whose hits name a registered "
+                      "symbol that the decision does not use")
     parser.add_argument("--base", metavar="REV", help="with --forbidden: only the lines added since REV")
     args = parser.parse_args(argv)
     if args.base and not args.forbidden:
         parser.error("--base needs --forbidden")
-    return run(args.profile, concepts=args.concepts, pattern=args.rows, forbid=args.forbidden, base=args.base)
+    return run(args.profile, concepts=args.concepts, pattern=args.rows, forbid=args.forbidden, base=args.base,
+               plan=args.plan)
 
 
 if __name__ == "__main__":

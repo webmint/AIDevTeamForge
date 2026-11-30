@@ -46,7 +46,7 @@ This session runs only the loop:
 | research | `research "<topic>"` (the topic: the roadmap row or the description, as given; saved without asking) | `MODEL_THINK` | high |
 | specify | `specify specs/<KEY|NNN>-*` (the directory research created); stops before its gate when the gate is on | `MODEL_THINK` | xhigh |
 | spec-gate | no command: `_independent-gate.md` (spec-gate) on the spec, then `/specify` from its gate step (inputs: the specify run report's `## Sources read` and `## HARD GATE notes`) | `MODEL_THINK` | high |
-| plan | `plan specs/<KEY|NNN>-*`; stops before its gate when the gate is on | `MODEL_THINK` | xhigh |
+| plan | `plan specs/<KEY|NNN>-*`; stops before its gate when the gate is on | `MODEL_THINK` | high |
 | plan-gate | the same for the plan (`/plan` from its gate step) | `MODEL_THINK` | high |
 | breakdown | `breakdown specs/<KEY|NNN>-*`; runs the breakdown-gate itself | `MODEL_DO` | medium |
 | wave | `execute-task W<n>` (one runner per wave, in order; `next` names the wave) | `MODEL_LIGHT` | medium |

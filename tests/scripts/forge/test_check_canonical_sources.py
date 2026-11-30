@@ -249,6 +249,61 @@ class ForbiddenFormTests(RegistryBase):
         self.assertIn("git diff", out)
 
 
+PLAN_REGISTRY = (
+    "| Concept | Kind | Single definition | Status |\n|---|---|---|---|\n"
+    "| Typed decimal text | shared helper | `src/decimal.ts` `parseDecimalText` `DECIMAL_TEXT_PRESETS` `order` | single |\n"
+)
+PLAN_MAP = """# Plan
+
+## Reuse Map
+
+| New symbol or concept | Search | Hits (file:line) | Registry row | Decision |
+|---|---|---|---|---|
+| `fitsDigits` | digits | `decimal.ts:28` `DECIMAL_TEXT_PRESETS` | — | new, because the presets parse typed text |
+| weight preset | presets | `DECIMAL_TEXT_PRESETS` | — | extend `DECIMAL_TEXT_PRESETS` with a weight entry |
+| volume parse | presets | `parseDecimalText` | Typed decimal text | new adapter in the row |
+| limits | limits | `productForm.ts:148` | "Typed decimal text" (not this concept) | extend `isPriceWithinLimits` |
+| sort | sort | `order` in `list.ts:3` | — | new sort helper |
+
+### Copies and Hubs
+"""
+
+
+class PlanRowTests(RegistryBase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("src/decimal.ts", "export const DECIMAL_TEXT_PRESETS = {}; export function parseDecimalText() {} order\n")
+        self.set_rows(PLAN_REGISTRY.split("\n", 2)[2], header="| Concept | Kind | Single definition | Status |\n|---|---|---|---|\n")
+        self.write("specs/plan.md", PLAN_MAP)
+
+    def run_plan(self, path: str) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = checker.run(self.profile, plan=path)
+        return code, out.getvalue() + err.getvalue()
+
+    def test_lists_a_registered_hit_the_decision_passes_over_and_a_declined_concept(self) -> None:
+        code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))
+        self.assertEqual(code, 1, out)
+        lines = out.splitlines()
+        self.assertIn("registered `DECIMAL_TEXT_PRESETS` (Typed decimal text) in the hits; decision: new, because", lines[0])
+        self.assertIn("registered concept (Typed decimal text) named as not this one", lines[1])
+        self.assertEqual(lines[-1], "canonical-sources: 2 Reuse Map row(s) of 5 pass over a registered definition")
+
+    def test_a_plain_word_is_no_symbol_and_a_named_row_counts_as_use(self) -> None:
+        _code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))
+        self.assertNotIn("sort", out)
+        self.assertNotIn("weight preset", out)
+        self.assertNotIn("volume parse", out)
+
+    def test_no_reuse_map_and_a_missing_plan(self) -> None:
+        self.write("specs/empty.md", "# Plan\n\nNo map.\n")
+        code, out = self.run_plan(os.path.join(self.repo, "specs/empty.md"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("the plan has no Reuse Map table", out)
+        self.assertEqual(self.run_plan(os.path.join(self.repo, "specs/none.md"))[0], 2)
+
+
 class ProfileKeyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.repo = tempfile.mkdtemp()
