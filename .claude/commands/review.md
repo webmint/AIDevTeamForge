@@ -84,14 +84,15 @@ A shared source helps only when it is consumed. This phase reads the project bin
 `<base>` is the branch's merge base with the binding's `integrationRef` (else `origin/[DEFAULT_BRANCH]`, from `.claude/project-config.json`): `git merge-base HEAD <ref>`.
 
 Launch the **code-reviewer** agent (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._) with:
-1. The registry rows this spec added or changed (diff of the registry document against `<base>`) and the plan's Reuse Map, when it has one.
-2. The spec's new exports: `python3 scripts/forge/new-exports.py --base <base>`.
-3. Instruction: "For every registry row the spec added or changed, search the scopes by name, signature and meaning for other derivations of the same concept, outside its single definition. For every `reuse` or `extend` row of the Reuse Map, confirm the code consumes the named source. Where the per-task code reviews already searched a new export (their new-exports check), reuse that result; search the rest. Report each hit with file:line and whether the hit is in this spec's changed files or in older code."
+1. The registry's concepts, one line each: `python3 scripts/forge/check-canonical-sources.py --concepts`; the registry rows this spec added or changed (diff of the registry document against `<base>`); and the plan's Reuse Map, when it has one.
+2. The spec's new exports: `python3 scripts/forge/new-exports.py --base <base>`, and the registry's forbidden forms in the files the spec changes: `python3 scripts/forge/check-canonical-sources.py --forbidden --base <base>` (an `added` line is a bypass in this spec, and so is a `kept` line inside code the spec changed or wraps; another `kept` line is older code; any line may be shown not to be that concept).
+3. Instruction: "Read the spec's diff (`git diff <base>` over the search scopes). For every registry concept that the diff's added or changed lines compute, decide, enumerate, bound or format, in exported and file-local code alike, read its row (`python3 scripts/forge/check-canonical-sources.py --rows '<concept>'`) and confirm that code goes through the row's single definition; another derivation, a redeclared constant or literal, or a copy of its rule is a bypass. A line the diff adds or changes is this spec's code, also when it extends, generalizes or keeps using older code: a changed line that calls a local copy of a registered helper, or reads a local copy of a registered constant, is a bypass in this spec, not in older code. List the concepts you matched to the diff. For every registry row the spec added or changed, also search the scopes by name, signature and meaning for other derivations of the same concept, outside its single definition. For every `reuse` or `extend` row of the Reuse Map, confirm the code consumes the named source. Where the per-task code reviews already searched a new export (their new-exports check), reuse that result; search the rest. Report each hit with file:line and whether the hit is in this spec's changed files or in older code."
 
 Findings:
 - A bypass in this spec's code (a derivation outside the single definition, a Reuse Map `reuse` row the code does not follow, a new export that duplicates an older source): **Critical**, fixed before `/verify`.
 - A bypass in older code: one follow-up per concept (seam first, for a later spec), never one per site.
-- Record the counts in the report: rows checked, bypasses in this spec, bypasses in older code.
+- A bypass with a literal shape (a literal, a name, one call) of a row with no Forbidden form, or a forbidden-form line that is not the concept: the fix also writes or narrows the row's `re:` pattern, and `--forbidden` lists that bypass before the fix and no false line after it.
+- Record the counts in the report: concepts matched to the diff, rows checked, bypasses in this spec, bypasses in older code.
 
 ## PHASE 4.6: Structural Check
 
@@ -157,7 +158,7 @@ _Skipped — test-lens checklist off or missing._
 
 [If PHASE 4.5 noted a `_Skipped …_` or `_Covered by …_` line, it goes first]
 
-- Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
+- Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
 - Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
 
 [For each bypass:]

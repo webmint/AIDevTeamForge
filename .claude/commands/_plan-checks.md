@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Plan Checks: What Every Plan Asks Before It Is Written
 
-Referenced by `/plan` ("The /research Report" in Phase 0, "Open Decisions" in 1.7, the other sections in Phase 2) and `_independent-gate.md` → "Reviewer Prompt", which pastes two sections verbatim into the plan-gate lenses' prompts: "Runtime" into the architect lens's, "CI-unrun tests" into the QA lens's. A lens reads only its own checklist section, so a rule here reaches it only through that paste; the first two sections are not pasted.
+Referenced by `/plan` ("The /research Report" in Phase 0, "Open Decisions" in 1.7, the other sections in Phase 2) and `_independent-gate.md` → "Reviewer Prompt", which pastes three sections verbatim into gate prompts: "Runtime" and "Reuse wording" into the plan-gate architect lens's, "CI-unrun tests" into the QA lens's, and "Reuse wording" into the breakdown-gate's. A lens reads only its own checklist section, so a rule here reaches it only through that paste; the first two sections are not pasted.
 
 ## The /research Report
 
@@ -99,3 +99,13 @@ The QA lens checks the test the plan names as each criterion's proof against the
 - A test that is a criterion's only proof and that no CI job runs is a Warning. The finding names the criterion, the test, and the CI file and command that leave it out.
 - A standing project decision that CI runs only some suites (a constitution rule, or a recorded decision) does not lift this Warning; the finding cites the decision.
 - A repository with no CI configuration is one Note that says so, not a Warning per test.
+
+## Reuse wording
+
+Run `python3 scripts/forge/spec_lint.py reuse` followed by the feature folder (`specs/` and its name); at the breakdown-gate add `--tasks-only`. Each line it prints is a reuse, extend or new decision worded as a copy. Reuse means calling the named definition; "the pattern of X", "X's shape", "like X" and "following X" mean writing a block of X again.
+
+- For every `undecided` and every `stated` line, find the block the new code would repeat (the logic, not only the declaration around it) and count its copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files` followed by X's file, or a search for the block's most distinctive line when that command lists no group for it. A `stated` count or `not a copy` reason that the code does not bear out is treated as `undecided`.
+- When the new code would be the third copy or later and no shared definition exists, the line is Critical. The fix is a "Copies and Hubs" row with a seam task ordered before the copying task, a Reuse Map row for the shared definition, and File Impact rows for the copies the seam moves. When that fix would overturn an answer the user gave on sharing, it goes back to the user ("Open Decisions" → "They hold").
+- Below the third copy, an `undecided` line is a Warning; its fix is a "Copies and Hubs" row that names the entry's symbol with the count (`2 copies, below the threshold`), or `not a copy:` and a reason (for example a type or table declaration that holds no logic).
+- A line the script got wrong (the copy word is not about the code) is rejected with the reason. A task finding here and under the breakdown-gate copy rule for the same block is reported once.
+- At the plan-gate: a canonical sources row the plan adds or changes whose "How to consume" forbids a literal form ("never X", "no other module spells Y") writes that form in the row's Forbidden form as `re:` patterns, and the plan records what `python3 scripts/forge/check-canonical-sources.py --forbidden` lists for them: the copies the plan migrates, or nothing. A missing pattern is a Warning.

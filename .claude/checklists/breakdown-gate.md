@@ -25,3 +25,4 @@
 - **BG-10** Every reuse decision in the plan (reuse, extend or new) lands in the task that writes the consumer or creates the new definition. A task that creates an exported symbol the plan does not list is Critical. — seed
 - **BG-11** A task's Done When meets the restatement rule pasted into this prompt; a failure there is reported under this id. — field
 - **BG-12** A task that points the implementer at a neighbour's block meets the copy rule pasted into this prompt; a failure there is reported under this id. — field
+- **BG-13** Every reuse, extend or new decision of a task's `Reuse` field meets `_plan-checks.md` → "Reuse wording" (pasted into this prompt); a failure there is reported under this id, once with BG-12 for the same block. — field
