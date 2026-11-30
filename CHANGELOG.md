@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.51.0] - 2026-11-30
 
-The plan-gate and the breakdown-gate count the copies behind a reuse decision worded as a copy.
+The plan-gate and the breakdown-gate count the copies behind a reuse decision worded as a copy, and `/review` reads every registry concept against the spec's diff.
 
 ### Fixed
 - **A reuse decision worded as a copy passed every gate as reuse** (`scripts/forge/spec_lint.py reuse`; `_plan-checks.md` → "Reuse wording"; `_independent-gate.md` → "Reviewer Prompt"; `.claude/checklists/plan-gate.md` PG-A15, `.claude/checklists/breakdown-gate.md` BG-13): in a field project, Reuse Map rows and task `Reuse` fields read "reuse the pattern", "in the pattern of X", "following X", and no step counted the block behind them. The clone detector misses short blocks, the 1.49.0 breakdown-gate copy rule keys on a task that tells the implementer to repeat a block, and "reuse" read as a call. Across the field project's 87 plans, 204 reuse, extend or new entries carry such a word.
@@ -15,10 +15,14 @@ The plan-gate and the breakdown-gate count the copies behind a reuse decision wo
   - "Reuse wording" is pasted into the plan-gate architect lens and the breakdown-gate (task entries only): for every undecided or stated line the reviewer counts the block's copies; a third copy or later without a shared definition is Critical (a seam task before the copying task, with "Copies and Hubs", Reuse Map and File Impact rows); below that, an undecided line is a Warning fixed by a "Copies and Hubs" row with the count or `not a copy:`.
   - Measured: a random 20 of the flagged field entries held 3 false flags (2 causes fixed), and a random 20 of the unflagged held 1 copy (its word, "following", added). Two plan-gate architect-lens replays of a field plan both raised the same two real copies the field gate had missed (a seventh copy of a test-data claims block, a fourth copy of a load-probe prelude) and no false Critical.
   - Not covered: the field case that started this, a six-line function already copied three times in a file the plan rewrites, was not raised in either replay. The new code does not repeat that block, and the clone detector does not see it.
+- **`/review`'s adoption check read only the registry rows a spec added or changed** (`/review` → "PHASE 4.5: Adoption Check"): a spec that re-derived an unchanged registered concept in file-local code passed. In the field, a review checked 3 of 122 registry rows while the spec kept a local money-scale constant beside the shared one it had just registered; the next audit raised it as Critical.
+  - The code reviewer now gets the registry's concepts (`check-canonical-sources.py --concepts`) with the spec's diff. For every concept the added or changed lines compute, decide, enumerate, bound or format, in exported and file-local code alike, it reads the row and confirms the code goes through the single definition. A changed line that calls a local copy of a registered helper, or reads a local copy of a registered constant, is a bypass in this spec, not in older code. The report adds "Concepts matched to the diff".
+  - Measured on that field spec (7 replays of the phase, about $0.40 each): the shipped text found neither audit finding (1 run); reading every concept found the local constant in 1 of 2 runs, as an older-code follow-up; with the changed-line sentence, 2 of 2 runs raised it as a Critical in the spec, with no false Critical.
+  - Not covered: a hand-written digit-count validator that the same registry row forbids in words ("never a decimal regex or `split('.')` parse outside" the shared module) was found in 0 of 5 runs of the new text.
 
 ### Changed
-- `DEVELOPMENT-STATUS.md`: `_plan-checks.md` and the consolidation decision name the reuse wording check.
-- **For existing projects**: no migration. `_plan-checks.md`, `_independent-gate.md` and `spec_lint.py` are template-owned, so `update.sh` replaces them. Checklists are copy-if-missing: without PG-A15 and BG-13 a failure is reported as `new`; copying them into `.claude/checklists/plan-gate.md` and `breakdown-gate.md` (under the next free ids) is optional.
+- `DEVELOPMENT-STATUS.md`: `_plan-checks.md` and the consolidation decision name the reuse wording check and the adoption check.
+- **For existing projects**: no migration. `_plan-checks.md`, `_independent-gate.md`, `review.md` and `spec_lint.py` are template-owned, so `update.sh` replaces them. Checklists are copy-if-missing: without PG-A15 and BG-13 a failure is reported as `new`; copying them into `.claude/checklists/plan-gate.md` and `breakdown-gate.md` (under the next free ids) is optional.
 - Template version: 1.50.0 → 1.51.0
 
 ## [1.50.0] - 2026-11-26
