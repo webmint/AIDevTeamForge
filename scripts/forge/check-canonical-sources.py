@@ -10,6 +10,13 @@ One row per concept that must have a single definition. Required columns (matche
   Status              single, or the copies and the tracking item (an issue, a planned item); required for a "none" row
 Optional columns the check reads when present:
   Actor / axis of change   required for a `variation point` row: the evidence that the axis is confirmed
+  Forbidden form           what a bypass of the single definition looks like, as one or more backticked Python
+                           regular expressions prefixed `re:` (matched per line; write a pipe as a backslash and a pipe,
+                           as in any table cell), optional `in:<glob>` tokens that limit the files searched
+                           (`in:packages/ui/src/*.ts`; `*` also crosses `/`) and `in:!<glob>` tokens that leave
+                           files out (`in:!*.spec.ts`), and any backticked path where the
+                           form is also allowed; empty when the concept has no literal shape. The check compiles
+                           every pattern
 Every backticked token that looks like a repository path (contains `/`; a trailing `:<line>[-<line>]` or `#<anchor>` is
 ignored) must exist, anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
 backticked token in the Single definition cell is a symbol and must occur in at least one of the paths of that cell,
@@ -22,20 +29,31 @@ Lookup: per-task agents consult the registry by concept instead of reading the w
 matches the regular expression (case-insensitive). Both resolve the registry through the binding, so the agent does
 not read the binding itself, and neither runs the check.
 
+Forbidden forms: `--forbidden` greps the files of the search scopes (`searchScopes` minus `generatedDirs`; every file
+when unset; tracked and untracked, not ignored) for each row's `re:` patterns, outside the paths of its Single
+definition cell and the paths of its Forbidden form cell, and prints `<path>:<line> <concept> | <line text>` per match,
+then a count line. `--base <rev>` limits it to the files the working tree changes against that revision (a review or
+a CI run of one change), every line of them, and tags each match `added` (a line the change adds) or `kept` (an older
+line of a changed file, which the change may have wrapped or generalized). Exit 1 when anything matches; 0 when
+nothing does or the registry has no Forbidden form column.
+
 When `canonicalSources` is unset (absent or `{}`) there is no registry: the check and both lookups print one line
 saying so and exit 0.
 
-Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex>]
+Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex> |
+       --forbidden [--base <rev>]]
 Exit codes: 0 the registry holds, or `canonicalSources` is unset (lookup: printed, possibly nothing); 1 problems (one
-line each); 2 the profile or the document is unusable, or the regex is invalid.
+line each), or forbidden-form matches; 2 the profile or the document is unusable, the regex is invalid, or git fails.
 A missing binding file counts as every key unset: one line (`no .claude/quality-profile.json; run python3
 scripts/forge/quality_profile.py init`) and exit 0.
 """
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -66,7 +84,7 @@ def parse_table(lines: list[str], heading: str) -> tuple[list[str], list[list[st
             if table:
                 break
             continue
-        table.append([cell.strip() for cell in text.strip("|").split("|")])
+        table.append([cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", text.strip("|"))])
     if len(table) < 2:
         raise ValueError(f"no registry table under: {heading}")
     header, rows = table[0], [row for row in table[1:] if not set("".join(row)) <= set("-: ")]
@@ -129,6 +147,12 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
         if not existing:
             problems.append(f"{concept}: no existing path cited as evidence")
 
+        for pattern in forbidden_patterns(cell(forbidden_column(columns))):
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                problems.append(f"{concept}: forbidden form `re:{pattern}` is not a valid regex: {exc}")
+
         definition = cell(columns["single definition"])
         if definition.lower().startswith("none"):
             if not cell(columns["status"]).strip(" -—"):
@@ -152,6 +176,85 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
     return problems
 
 
+def forbidden_column(columns: dict[str, int]) -> int | None:
+    return next((i for name, i in columns.items() if name.startswith("forbidden")), None)
+
+
+def forbidden_patterns(cell: str, prefix: str = "re:") -> list[str]:
+    """The `re:` patterns (or, with `prefix="in:"`, the file globs) of a Forbidden form cell."""
+    return [t.strip()[len(prefix):] for t in TOKEN.findall(cell) if t.strip().startswith(prefix)]
+
+
+def _git(repo: str, *args: str) -> str:
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise OSError(f"git {' '.join(args[:2])} failed: {done.stderr.strip()}")
+    return done.stdout
+
+
+def added_lines(repo: str, base: str) -> dict[str, set[int] | None]:
+    """The changed files against `base` with the line numbers the working tree adds (a file with only deletions maps to
+    an empty set); None for an untracked file (every line is added)."""
+    added: dict[str, set[int] | None] = {}
+    path = None
+    for line in _git(repo, "diff", "--no-color", "--unified=0", "--no-renames", base, "--").splitlines():
+        if line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+            if path:
+                added.setdefault(path, set())
+        elif line.startswith("@@") and path:
+            m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
+            if m and int(m.group(2) or "1") > 0:
+                start, count = int(m.group(1)), int(m.group(2) or "1")
+                added.setdefault(path, set()).update(range(start, start + count))
+    for path in _git(repo, "ls-files", "--others", "--exclude-standard").splitlines():
+        added[path] = None
+    return added
+
+
+def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: list[str],
+              base: str | None) -> list[str]:
+    """One line per match of a row's Forbidden form outside its allowed paths."""
+    columns = {name.lower(): index for index, name in enumerate(header)}
+    column = forbidden_column(columns)
+    if column is None:
+        return []
+    files = _git(repo, "ls-files", "--cached", "--others", "--exclude-standard", "--", *pathspecs).splitlines()
+    scope = added_lines(repo, base) if base else None
+    out: list[str] = []
+    for row in rows:
+        cell = row[column] if column < len(row) else ""
+        patterns = [re.compile(p) for p in forbidden_patterns(cell)]
+        if not patterns:
+            continue
+        concept = row[columns["concept"]] if columns.get("concept", 0) < len(row) else "<empty concept>"
+        definition = row[columns["single definition"]] if columns.get("single definition", 0) < len(row) else ""
+        allowed = [p.rstrip("/") for p in (path_of(t) for t in TOKEN.findall(definition + " " + cell)) if p]
+        globs = forbidden_patterns(cell, "in:")
+        for rel in sorted(set(files)):
+            if any(rel == a or rel.startswith(a + "/") for a in allowed):
+                continue
+            keep = [g for g in globs if not g.startswith("!")]
+            if keep and not any(fnmatch.fnmatch(rel, g) for g in keep):
+                continue
+            if any(fnmatch.fnmatch(rel, g[1:]) for g in globs if g.startswith("!")):
+                continue
+            if scope is not None and rel not in scope:
+                continue
+            try:
+                with open(os.path.join(repo, rel), encoding="utf-8") as handle:
+                    text = handle.read().splitlines()
+            except (OSError, UnicodeDecodeError):
+                continue
+            for number, line in enumerate(text, 1):
+                if any(p.search(line) for p in patterns):
+                    tag = ""
+                    if scope is not None:
+                        tag = "added " if scope[rel] is None or number in scope[rel] else "kept "
+                    out.append(f"{rel}:{number} {tag}{concept} | {line.strip()[:160]}")
+    return out
+
+
 def lookup(header: list[str], rows: list[list[str]], pattern: str | None) -> list[str]:
     """Return the lookup lines: `<concept> | <kind>` per row when `pattern` is None, else the matching rows in full.
 
@@ -169,7 +272,8 @@ def lookup(header: list[str], rows: list[list[str]], pattern: str | None) -> lis
     return [head, *hits] if hits else []
 
 
-def run(profile_path: str, concepts: bool = False, pattern: str | None = None) -> int:
+def run(profile_path: str, concepts: bool = False, pattern: str | None = None, forbid: bool = False,
+        base: str | None = None) -> int:
     """Check the registry named by the profile, or print a lookup (`concepts`, `pattern`); return the exit code."""
     try:
         profile = quality_profile.load_valid(profile_path)
@@ -186,6 +290,24 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None) -
     except (quality_profile.ProfileError, OSError, ValueError, KeyError) as exc:
         print(f"canonical-sources: {exc}", file=sys.stderr)
         return 2
+    if forbid:
+        try:
+            lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile), base)
+        except re.error as exc:
+            print(f"canonical-sources: invalid forbidden form: {exc}", file=sys.stderr)
+            return 2
+        except OSError as exc:
+            print(f"canonical-sources: {exc}", file=sys.stderr)
+            return 2
+        for line in lines:
+            print(line)
+        with_form = 0
+        column = forbidden_column({name.lower(): i for i, name in enumerate(header)})
+        if column is not None:
+            with_form = sum(1 for row in rows if column < len(row) and forbidden_patterns(row[column]))
+        where = f" in the files changed since {base}" if base else ""
+        print(f"canonical-sources: forbidden forms: {len(lines)} match(es){where}; {with_form} of {len(rows)} rows have a form")
+        return 1 if lines else 0
     if concepts or pattern is not None:
         try:
             lines = lookup(header, rows, pattern)
@@ -213,8 +335,12 @@ def main(argv: list[str]) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--concepts", action="store_true", help="print `<concept> | <kind>` per row")
     mode.add_argument("--rows", metavar="REGEX", help="print the rows whose concept matches (case-insensitive)")
+    mode.add_argument("--forbidden", action="store_true", help="grep the search scopes for the rows' Forbidden forms")
+    parser.add_argument("--base", metavar="REV", help="with --forbidden: only the lines added since REV")
     args = parser.parse_args(argv)
-    return run(args.profile, concepts=args.concepts, pattern=args.rows)
+    if args.base and not args.forbidden:
+        parser.error("--base needs --forbidden")
+    return run(args.profile, concepts=args.concepts, pattern=args.rows, forbid=args.forbidden, base=args.base)
 
 
 if __name__ == "__main__":

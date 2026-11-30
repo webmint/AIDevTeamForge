@@ -42,7 +42,7 @@ GOOD = (
 )
 
 
-class RegistryCase(unittest.TestCase):
+class RegistryBase(unittest.TestCase):
     def setUp(self) -> None:
         self.repo = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.repo)
@@ -70,6 +70,8 @@ class RegistryCase(unittest.TestCase):
             code = checker.run(self.profile)
         return code, out.getvalue() + err.getvalue()
 
+
+class RegistryCase(RegistryBase):
     def test_a_resolving_registry_passes(self) -> None:
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
@@ -169,6 +171,82 @@ class RegistryCase(unittest.TestCase):
     def test_lookup_does_not_run_the_check(self) -> None:
         self.set_rows(GOOD.replace("src/report/view.ts", "src/report/gone.ts", 1))
         self.assertEqual(self.run_lookup(concepts=True)[0], 0)
+
+
+FORM_HEADER = (
+    "| Concept | Kind | Single definition | Status | Forbidden form |\n|---|---|---|---|---|\n"
+)
+FORM_ROWS = (
+    "| Money scale | shared helper | `src/money.ts` `MONEY_SCALE` | single | "
+    "`re:\\bround\\([^)]*, 2\\)` `re:SCALE = 2\\|toFixed\\(2\\)` `in:src/*.ts` `in:!*.spec.ts` `src/legacy/` |\n"
+    "| Invoice total | derived figure | `src/billing/total.ts` `invoiceTotal` | single | |\n"
+)
+
+
+class ForbiddenFormTests(RegistryBase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("src/money.ts", "export const MONEY_SCALE = 2;\n")
+        self.write("src/price.ts", "const a = 1;\nconst b = round(x, 2);\n")
+        self.write("src/price.spec.ts", "expect(round(x, 2)).toBe('1.00');\n")
+        self.write("src/legacy/old.ts", "const PRICE_SCALE = 2;\n")
+        self.write("docs/notes.ts", "round(x, 2)\n")
+        self.set_rows(FORM_ROWS, header=FORM_HEADER)
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+
+    def git(self, *args: str) -> None:
+        import subprocess
+        subprocess.run(["git", "-C", self.repo, *args], check=True, capture_output=True)
+
+    def run_forbidden(self, base: str | None = None) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = checker.run(self.profile, forbid=True, base=base)
+        return code, out.getvalue() + err.getvalue()
+
+    def test_the_check_accepts_the_column_and_an_escaped_pipe(self) -> None:
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+
+    def test_an_invalid_pattern_fails_the_check(self) -> None:
+        self.set_rows(FORM_ROWS.replace("`re:SCALE", "`re:(SCALE"), header=FORM_HEADER)
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("Money scale: forbidden form `re:(SCALE = 2|toFixed\\(2\\)` is not a valid regex", out)
+
+    def test_matches_outside_the_definition_and_the_allowed_paths(self) -> None:
+        code, out = self.run_forbidden()
+        self.assertEqual(code, 1)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "src/price.ts:2 Money scale | const b = round(x, 2);")
+        self.assertEqual(lines[-1], "canonical-sources: forbidden forms: 1 match(es); 1 of 2 rows have a form")
+        self.assertEqual(len(lines), 2)  # not money.ts (definition), legacy/ (allowed), *.spec.ts, docs/ (in:)
+
+    def test_base_limits_the_scan_to_changed_files_and_tags_the_lines(self) -> None:
+        self.write("src/price.ts", "const a = 1;\nconst b = round(x, 2);\nconst c = n.toFixed(2);\n")
+        self.write("src/new.ts", "const s = PRICE_SCALE = 2;\n")
+        self.write("src/other.ts", "const d = round(y, 2);\n")  # untracked at base too: every line added
+        self.git("add", "src/other.ts")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "other")
+        code, out = self.run_forbidden(base="HEAD")
+        self.assertEqual(code, 1)
+        self.assertEqual(out.splitlines()[:3], ["src/new.ts:1 added Money scale | const s = PRICE_SCALE = 2;",
+                                                "src/price.ts:2 kept Money scale | const b = round(x, 2);",
+                                                "src/price.ts:3 added Money scale | const c = n.toFixed(2);"])
+        self.assertIn("3 match(es) in the files changed since HEAD", out)
+
+    def test_no_column_and_no_match_pass(self) -> None:
+        self.set_rows(GOOD)
+        code, out = self.run_forbidden()
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 match(es); 0 of 2 rows have a form", out)
+
+    def test_a_bad_base_is_unusable(self) -> None:
+        code, out = self.run_forbidden(base="nope")
+        self.assertEqual(code, 2)
+        self.assertIn("git diff", out)
 
 
 class ProfileKeyTests(unittest.TestCase):
