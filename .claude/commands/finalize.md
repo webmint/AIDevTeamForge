@@ -124,7 +124,7 @@ Records where each defect of this feature came from and which gate should have s
 Skip when `.claude/quality-profile.json` does not set `ratchets` and `specs/[<KEY|NNN>-feature]/review.md` has no "Structural Check" section.
 
 1. **Baselines** (a catch-up: a structural spec lowers its baselines in its last task; any feature may lower one by accident): when the binding sets `ratchets`, run `python3 scripts/forge/ratchet.py check`; for each ratchet it reports `LOWER`, run `python3 scripts/forge/ratchet.py update <name>`. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
-2. **Follow-ups**: from `review.md` → "Structural Check" and "Follow-ups", list the undecided hub edits and third copies as seam-first follow-ups for a later spec, in the Phase 4 output.
+2. **Follow-ups**: from `review.md` → "Structural Check" and "Follow-ups", list the undecided hub edits and copies as seam-first follow-ups for a later spec, in the Phase 4 output.
 
 ## PHASE 2: Feature Documentation
 
@@ -240,7 +240,7 @@ In words (`CLAUDE.md` → "Talking to the User"):
 **Quality**: [the `quality:` line from escapes.md, or "escape analysis skipped — no checklists"]
 **Checklists**: [items added / origins added per checklist, or "no escapes"]
 **Ratchets lowered**: [names, or "none"]
-**Structural follow-ups**: [undecided hub edits and third copies from review.md, seam first, or "none"]
+**Structural follow-ups**: [undecided hub edits and copies from review.md, seam first, or "none"]
 **Session state**: [closed (no active feature) / skipped (no file) / skipped (autonomous runner)]
 
 Feature is ready for PR.

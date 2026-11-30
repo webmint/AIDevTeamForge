@@ -46,7 +46,16 @@ registry row's Single definition cell (a backticked token that is not a path, 4 
 word) while its Decision (last cell, plus the Registry row cell when that cell does not decline the row) names neither a symbol
 of that row nor its concept, and each row whose Registry row cell names a registered concept together with "not this", "not the same" or
 "another concept" (the plan declares the registered definition not this concept), and each row whose Decision names a
-registry symbol only to turn it down ("not `X`", "instead of `X`", "`X` is not reused"); then a count line. Exit 1 when a row is listed.
+registry symbol only to turn it down ("not `X`", "instead of `X`", "`X` is not reused"). It then prints `<plan>:<line> <first
+cell> | <n> copies kept; decision: <decision>` for each row of the plan's "Copies and Hubs" table that keeps 2 or more copies
+(the Copies cell's first number) in code the plan touches (a Touched by cell other than empty or `—`), is not a hub, and
+whose Decision neither starts with a seam (`seam task`, `seam first`, `reuse`, `registration seam`, `consolidated`, `extracted`;
+not "reuse not possible" or "extracted later") nor says the plan adds no copy to it (`not extended`, `not edited`, `not a new
+copy`, an edit outside the copied lines, copies left unchanged) without also keeping copies (`accept`, `keep`, `by design`,
+`deliberate`, `exception`). The count is the cell's `N copies` / `copies=N`, a sum for `a + b`, else its largest number.
+A row whose Decision holds the user's answer (`user: <answer>` at a clause start) is skipped in both lists, but only
+when the plan's `history.md` records an answer from the plan's HARD GATE (`(/plan HARD GATE,`). The copy rows need no registry. Then a count line; exit 1 when
+a row is listed.
 
 Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex> |
        --forbidden [--base <rev>] | --plan <plan.md>]
@@ -282,8 +291,8 @@ def registry_symbols(header: list[str], rows: list[list[str]]) -> dict[str, tupl
     return out
 
 
-def plan_rows(plan_path: str) -> list[tuple[int, list[str], list[str]]]:
-    """(line, header cells, cells) of the plan's `## Reuse Map` table rows (header and separator skipped)."""
+def plan_rows(plan_path: str, title: str = "reuse map") -> list[tuple[int, list[str], list[str]]]:
+    """(line, header cells, cells) of the rows of the plan's table under the heading `title` (header and separator skipped)."""
     with open(plan_path, encoding="utf-8") as handle:
         lines = handle.read().splitlines()
     out: list[tuple[int, list[str], list[str]]] = []
@@ -293,7 +302,7 @@ def plan_rows(plan_path: str) -> list[tuple[int, list[str], list[str]]]:
         if text.startswith("#"):
             if inside and (header is not None or text.startswith("## ")):
                 break
-            inside = text.lower().startswith("## reuse map")
+            inside = text.lstrip("#").strip().lower().startswith(title)
             continue
         if not inside or not text.startswith("|"):
             continue
@@ -302,6 +311,60 @@ def plan_rows(plan_path: str) -> list[tuple[int, list[str], list[str]]]:
             header = cells
         elif not set("".join(cells)) <= set("-: "):
             out.append((number, header, cells))
+    return out
+
+
+USER_ANSWER = re.compile(r"(?i)(?:^|[.;]\s*)user:\s*\S")
+SEAM_DECISION = re.compile(r"(?i)^[\s`*_]*(?:seam task|seam first|reuse|registration seam|consolidated|extracted)\b"
+                           r"(?![^.;]*\b(?:not possible|impossible|later|follow-up)\b)")
+NOT_EXTENDED = re.compile(r"(?i)\bnot (?:extended|edited|copied|touched)\b|\bnot a new copy\b|\bno new copy\b"
+                          r"|\boutside the cop(?:y|ied) lines\b|\b(?:leaves|left|stays?) [^;.]*\bunchanged\b")
+KEPT = re.compile(r"(?i)\baccept|\bkeep|\bkept\b|\bby design\b|\bdeliberate\b|\bexception\b")
+NUMBER_WORDS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
+
+
+def user_answered(plan_path: str) -> bool:
+    """True when the plan's `history.md` records an answer given at the plan's HARD GATE (`_approval.md`)."""
+    history = os.path.join(os.path.dirname(os.path.abspath(plan_path)), "history.md")
+    try:
+        with open(history, encoding="utf-8") as handle:
+            return re.search(r"\(/plan HARD GATE,", handle.read()) is not None
+    except OSError:
+        return False
+
+
+def copy_count(cell: str) -> int:
+    """The copies a Copies cell states: `N copies` or `copies=N` first, a sum for `a + b`, else its largest number."""
+    stated = re.search(r"(?i)\b(\d+|" + "|".join(NUMBER_WORDS) + r")\s+(?:\w+\s+)?cop(?:y|ies)\b|copies=(\d+)", cell)
+    if stated:
+        token = (stated.group(1) or stated.group(2)).lower()
+        return int(token) if token.isdigit() else NUMBER_WORDS[token]
+    numbers = [int(n) for n in re.findall(r"\d+", cell)] + [NUMBER_WORDS[w] for w in re.findall(
+        r"(?i)\b(" + "|".join(NUMBER_WORDS) + r")\b", cell.lower())]
+    if re.search(r"\d+\s*\w*\s*\+\s*\d+", cell):
+        return sum(int(n) for n in re.findall(r"\d+", cell))
+    return max(numbers, default=0)
+
+
+def copies_kept(plan_path: str) -> list[str]:
+    """One line per "Copies and Hubs" row that keeps 2 or more copies the plan touches without a seam or a user's answer."""
+    answered = user_answered(plan_path)
+    out: list[str] = []
+    for number, head, cells in plan_rows(plan_path, "copies and hubs"):
+        names = [h.lower() for h in head]
+        count_i = next((i for i, h in enumerate(names) if h.startswith("copies")), None)
+        touched_i = next((i for i, h in enumerate(names) if h.startswith("touched")), None)
+        if count_i is None or count_i >= len(cells) or len(cells) < 2:
+            continue
+        decision = cells[-1]
+        count = copy_count(cells[count_i])
+        touched = cells[touched_i].strip(" `*") if touched_i is not None and touched_i < len(cells) else ""
+        untouched = NOT_EXTENDED.search(decision) and not KEPT.search(decision)
+        if re.match(r"(?i)[\s`*]*(?:new-)?hub\b", cells[0]) or count < 2 or touched in ("", "-", "—") \
+                or SEAM_DECISION.match(decision) or untouched or (answered and USER_ANSWER.search(decision)):
+            continue
+        out.append(f"{os.path.relpath(plan_path)}:{number} {cells[0][:80]} | {count} copies kept; "
+                   f"decision: {' '.join(decision.split())[:160]}")
     return out
 
 
@@ -319,6 +382,7 @@ def rejects(decision: str, symbol: str) -> bool:
 def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> list[str]:
     """One line per Reuse Map row whose Hits name a registered symbol that its Decision does not use."""
     symbols = registry_symbols(header, rows)
+    answered = user_answered(plan_path)
     concepts = sorted({concept for concept, _family in symbols.values()}, key=len, reverse=True)
     out: list[str] = []
     for number, head, cells in plan_rows(plan_path):
@@ -327,6 +391,8 @@ def plan_passes(header: list[str], rows: list[list[str]], plan_path: str) -> lis
         if hits_i is None or hits_i >= len(cells):
             continue
         decision = cells[-1]
+        if answered and USER_ANSWER.search(decision):
+            continue  # the user answered this row at the HARD GATE
         hits = cells[hits_i]
         reg_i = next((i for i, h in enumerate(names) if "registry" in h), None)
         reg = cells[reg_i] if reg_i is not None and reg_i < len(cells) - 1 else ""
@@ -373,9 +439,44 @@ def lookup(header: list[str], rows: list[list[str]], pattern: str | None) -> lis
     return [head, *hits] if hits else []
 
 
+def run_plan(profile_path: str, plan: str) -> int:
+    """`--plan`: the Reuse Map rows that pass over a registered definition, then the copy rows; exit 1 when any is listed."""
+    if not os.path.isfile(plan):
+        print(f"canonical-sources: no plan at {plan}", file=sys.stderr)
+        return 2
+    header: list[str] = []
+    rows: list[list[str]] = []
+    note = ""
+    try:
+        profile = quality_profile.load_valid(profile_path)
+        section = profile.get("canonicalSources")
+        if section is None or quality_profile.is_unset("canonicalSources", section):
+            note = "; no registry (canonicalSources is unset)"
+        else:
+            repo = os.path.dirname(os.path.dirname(os.path.abspath(profile_path)))
+            with open(os.path.join(repo, section["doc"]), encoding="utf-8") as handle:
+                header, rows = parse_table(handle.read().splitlines(), section["heading"])
+    except quality_profile.MissingProfile:
+        note = "; no registry (no quality profile)"
+    except (quality_profile.ProfileError, OSError, ValueError, KeyError) as exc:
+        print(f"canonical-sources: {exc}", file=sys.stderr)
+        return 2
+    passes = plan_passes(header, rows, plan) if rows else []
+    copies = copies_kept(plan)
+    for line in passes + copies:
+        print(line)
+    found = len(plan_rows(plan))
+    tail = "" if found else "; the plan has no Reuse Map table"
+    print(f"canonical-sources: {len(passes)} Reuse Map row(s) of {found} pass over a registered definition{note}{tail}; "
+          f"{len(copies)} Copies and Hubs row(s) keep copies")
+    return 1 if passes or copies else 0
+
+
 def run(profile_path: str, concepts: bool = False, pattern: str | None = None, forbid: bool = False,
         base: str | None = None, plan: str | None = None) -> int:
     """Check the registry named by the profile, or print a lookup (`concepts`, `pattern`); return the exit code."""
+    if plan is not None:
+        return run_plan(profile_path, plan)
     try:
         profile = quality_profile.load_valid(profile_path)
         section = profile.get("canonicalSources")
@@ -391,17 +492,6 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
     except (quality_profile.ProfileError, OSError, ValueError, KeyError) as exc:
         print(f"canonical-sources: {exc}", file=sys.stderr)
         return 2
-    if plan is not None:
-        if not os.path.isfile(plan):
-            print(f"canonical-sources: no plan at {plan}", file=sys.stderr)
-            return 2
-        lines = plan_passes(header, rows, plan)
-        for line in lines:
-            print(line)
-        found = len(plan_rows(plan))
-        tail = "" if found else "; the plan has no Reuse Map table"
-        print(f"canonical-sources: {len(lines)} Reuse Map row(s) of {found} pass over a registered definition{tail}")
-        return 1 if lines else 0
     if forbid:
         try:
             lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile), base)
@@ -448,8 +538,8 @@ def main(argv: list[str]) -> int:
     mode.add_argument("--concepts", action="store_true", help="print `<concept> | <kind>` per row")
     mode.add_argument("--rows", metavar="REGEX", help="print the rows whose concept matches (case-insensitive)")
     mode.add_argument("--forbidden", action="store_true", help="grep the search scopes for the rows' Forbidden forms")
-    mode.add_argument("--plan", metavar="PLAN", help="list the plan's Reuse Map rows whose hits name a registered "
-                      "symbol that the decision does not use")
+    mode.add_argument("--plan", metavar="PLAN", help="list the plan's Reuse Map rows that pass over a registered "
+                      "definition and its Copies and Hubs rows that keep copies")
     parser.add_argument("--base", metavar="REV", help="with --forbidden: only the lines added since REV")
     args = parser.parse_args(argv)
     if args.base and not args.forbidden:

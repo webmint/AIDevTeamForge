@@ -98,7 +98,7 @@ RATCHET = {
 }
 # Optional ratchet keys: `locationsCommand` prints the locations behind the count, one per line, largest first
 # (the duplicate detector's clone list, the suppression entries); the audit's structural lens reports them.
-# `groupsCommand` (the third-copy trigger) prints one line per copy group of a clone-detector ratchet,
+# `groupsCommand` (the copy trigger) prints one line per copy group of a clone-detector ratchet,
 # `<copies> <lines> <file>:<start>-<end> ...` (`scripts/forge/count-tools.py clone-groups`); `ratchet.py copies`
 # reads it.
 RATCHET_OPTIONAL = {

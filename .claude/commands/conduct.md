@@ -19,7 +19,7 @@ Runs the whole spec cycle (`/research` → `/specify` → spec-gate → `/plan` 
 ## PHASE 0: Preconditions
 
 1. Read `.claude/project-config.json`. When `DELIVERY_MODE` is not `autonomous`, stop: "⛔ /conduct needs `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (re-run `/setup-wizard` or edit the file). Interactive mode: run the commands one by one." Note `DEFAULT_BRANCH`, `DELIVERY_GATES`, `ROADMAP_FILE`, `MERGE_MODE` (missing = `local`), `PUSH_REMOTE` (missing = `origin`), `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` (missing = `haiku`).
-2. `constitution.md` must be populated (no `_Run /constitute to populate_`), and the five gate checklists should exist with `**Gate**: on`: a gate that is off makes its HARD GATE interactive (`_autonomous-mode.md` → "Self-Approval").
+2. `constitution.md` must be populated (no `_Run /constitute to populate_`), and the five gate checklists should exist with `**Gate**: on`: a breakdown-gate that is off makes its HARD GATE interactive (`_autonomous-mode.md` → "Self-Approval").
 3. `MERGE_MODE` `pr`: `gh auth status` must succeed; otherwise STOP 3.
 4. The push guard and the hand-back guard are active in autonomous mode: confirm `.claude/settings.json` lists `.claude/hooks/forge/push-guard.py` and `.claude/hooks/forge/nested-wait-guard.py` under `PreToolUse`; when either is missing, say so in one line (an older install: run `update.sh`) and continue only after the user confirms.
 5. Read the ledger `.claude/delivery-status.md` (create it from the template under "Status Ledger" when missing). It is local state of this working tree, never committed: add its path once to `$(git rev-parse --git-path info/exclude)` (a local ignore, no tracked change), so it survives branch switches, stays out of squashes and pull requests, and never makes the tree dirty.
@@ -34,7 +34,7 @@ This session runs only the loop:
 3. Accept its result block. Open the run report only when `status` is not `done` or `blockers:` is not `none`, and then read only the part that names the blocker.
 4. Update the ledger. Runners commit their own output and run reports; the conductor commits nothing else.
 
-- It never reads sources, specs, plans or task files, never loads other commands, and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge".
+- It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` and the items it asks excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge".
 - Its messages to the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
 - It does only conducting: side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
 - Target: the conductor's own context grows by at most ~40k tokens per spec; when a spec exceeds it, name the cause in its ledger row.
@@ -58,7 +58,7 @@ This session runs only the loop:
 
 - Every runner is a `general-purpose` subagent (it needs the Skill and Agent tools; nested agents work). Specialist agents the commands launch keep their own definitions.
 - A structural spec (`**Type**: structural`) skips the breakdown-gate, as `_independent-gate.md` says; the phases are the same.
-- A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the user gate is answered by resuming the authoring runner, and the gate phase is skipped.
+- A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the authoring runner returns the user gate itself (`_approval.md`).
 - `/plan` always runs in a fresh runner after the spec-gate, or after `/specify` when its gate is off; it never resumes the `/specify` runner.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher (a wave after `failed` or `blocked`: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
 
@@ -95,12 +95,12 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 
 ## Runner Outcomes
 
-- **Gate Critical still open** (a runner returns `blocked`, STOP 6): park the spec.
+- **Breakdown-gate Critical still open** (STOP 6): park the spec.
 - **`paused (context)`**: a wave runner stopped at a context guard message; launch a fresh wave runner for the tasks its `next` names (pre-wave check first).
 - **`/review` Criticals** (listed under `blockers:`): run one `fix` runner per Critical (`fix "<finding id>: <one line> — see specs/<KEY|NNN>-*/review.md"`), sequentially, then `/review` again. Still Critical after 3 rounds: STOP 6.
 - **`blocked (existing spec …)`** from research: resume that spec instead.
 - **`blocked (crash marker …)`**: a marker of another command or task is in the tree; STOP 6 for the spec, with the marker summary in the report.
-- **`blocked (user gate <point>)`**: show the user the runner's summary and the point, take the answer, and resume the same runner with it.
+- **`blocked (user gate <point>)`**: `specify` and `plan`: park the spec, resumed as `_approval.md` → "Conductor Mode" says. Other points: show the user the runner's summary and the point, take the answer, and resume the same runner with it.
 - **`follow-ups:`** (the other parts of a split, point `scope`): tell the user each request in one line, to start as its own feature; never queue or start them.
 - **`blocked (intent: <n> questions)`** from verify (STOP 1): park the spec, with the questions in its ledger row. On resume (`/conduct specs/<KEY|NNN>-*`), show the user each surface with its Include/Exclude options, take the answers verbatim, and launch a fresh `/verify` runner whose Inputs carry each question with its answer, verbatim (`_intent-check.md` records them before its auditor runs).
 - **`blocked (write refused: <path>)`**: save the content the runner returned verbatim to that path, commit it as `[WIP] Docs: <feature> — <file>`, and resume the runner.
@@ -122,7 +122,7 @@ When two specs in flight (parallel sessions, git worktrees) overlap in files, se
 
 ## Park and Continue
 
-A blocker confined to one spec (STOP 1, 3, 4 or 6) parks it:
+A blocker confined to one spec (STOP 1, 3, 4 or 6, or a spec or plan awaiting the user) parks it:
 - Add it to "Parked" in the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/conduct specs/<KEY|NNN>-*`).
 - Return to `DEFAULT_BRANCH` and continue with the next eligible item: the next `ROADMAP_FILE` item, in order, whose dependencies are all merged into `DEFAULT_BRANCH`. Without a roadmap there is nothing to continue with: report and stop.
 
@@ -154,7 +154,7 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 **Current**: [specs/<KEY|NNN>-feature] — [phase] — next: [exact command] | none
 
 ## Parked
-| Spec | Reason (STOP n) | Phase reached | Branch | Resume |
+| Spec | Reason | Phase reached | Branch | Resume |
 |------|-----------------|---------------|--------|--------|
 
 ## Completed
@@ -172,6 +172,6 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 1. **Opt-in only**: without `DELIVERY_MODE: autonomous` this command does nothing.
 2. **The conductor orchestrates, runners work**: no discovery, no artifact writing in this session.
 3. **One writer per tree**: the pre-wave check runs before every writing runner, with no exception for "it looked finished".
-4. **Self-approval needs the gate**: a HARD GATE whose independent gate is off or ended with an open Critical never self-approves.
+4. **The user approves specs and plans**; a breakdown self-approves only after its gate, with no open Critical.
 5. **Only the user merges**: no merge, no force push, no push of the default branch, no settings changes (STOP 3).
 6. **Resume before relaunch**, and stage by explicit path.

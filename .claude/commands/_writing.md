@@ -27,7 +27,7 @@ A spec with the header line `**Format**: 2` holds in each section only what the 
 - **8. Open Questions**: numbered as `_intent-check.md` → "The Request Record" says. Once answered, the answer goes to `history.md` and the line goes.
 - **9. Risks**: numbered after the highest `RISK` in the spec and its plan.
 
-The request, answers, gate findings and amendments live in `research-report.md`, `history.md` and `gates/`, and the spec does not copy them. The header's `**Status**:` and `Self-approved …` lines stay.
+The request, answers, gate findings and amendments live in `research-report.md`, `history.md` and `gates/`, and the spec does not copy them. The header's `**Status**:`, `Approved by user …` and `Self-approved …` lines stay.
 
 ## Plans
 

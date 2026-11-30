@@ -4,14 +4,14 @@ user-invocable: false
 ---
 # Autonomous Mode: Rules for Conductor Runs
 
-Referenced by `/conduct` and by every command that has an interactive point. Interactive delivery is the default: every command waits for the user at its gates and questions. Autonomous delivery is opt-in. In it, `/conduct` runs the spec cycle one subagent per phase, and the runners decide where the commands would ask, within the rules below. The user is consulted only for STOP conditions and for the points the project keeps interactive.
+Referenced by `/conduct` and by every command that has an interactive point. Interactive delivery is the default: every command waits for the user at its gates and questions. Autonomous delivery is opt-in. In it, `/conduct` runs the spec cycle one subagent per phase, and the runners decide where the commands would ask, within the rules below. The user approves every spec and plan (`_approval.md`) and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
 
 ## When It Applies
 
 All of these hold:
 1. `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous` (a missing key means `interactive`).
 2. The command runs as a conductor runner: its prompt starts with `Forge conductor mode,` (see `/conduct` → "Reference Prompts").
-3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"specify=interactive fix=interactive"`; empty or missing = none), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
+3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify` and `plan` pairs are ignored: those points always run `_approval.md`), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
 
 When rule 1 or 2 fails, the command keeps its interactive form, even when the user runs it by hand in an autonomous project. At a point kept interactive (rule 3), the runner stops there: it writes its run report, returns `status: blocked (user gate <point>)` with the summary it would have shown the user, and the conductor asks the user and resumes the runner with the answer.
 
@@ -26,8 +26,8 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 | `scope` | `/research` Phase 5 and `/specify` Phase 4 "Size Check", a size signal fires and no choice is recorded (`.claude/storage-rules.md` → "Feature Size") | Never chosen autonomously: return `blocked (user gate scope)` with the signals, their numbers and the options. After a split, the runner that took the answer lists the other parts under `follow-ups:` |
 | `existing-spec` | `/research` Phase 1, an existing spec covers the topic | Return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec |
 | `clarify` | `/specify` Phase 2, `/plan` questions, `/fix` questions | Answer from the sources of truth. When they do not answer, take the recommended option and record it as a decision. A question that falls under STOP 1 or 2 is a STOP |
-| `specify` | `/specify` Phase 5 HARD GATE | Self-approval (below) |
-| `plan` | `/plan` Phase 3 HARD GATE | Self-approval |
+| `specify` | `/specify` Phase 5 HARD GATE | Never self-approved: the user answers the items (`_approval.md` → "Conductor Mode") |
+| `plan` | `/plan` Phase 3 HARD GATE | Never self-approved, as `specify` |
 | `breakdown` | `/breakdown` Phase 5 HARD GATE | Self-approval |
 | `task-review` | `/execute-task` and `/fix` code review options | Critical: "Address now", then one re-review; still BLOCK = STOP 6. Warning: "Address now"; one repair run covers all of the task's Warnings and starts only after any Critical repair has passed its re-review (never folded into it). Before it starts, commit that Critical repair and any uncommitted work (explicit paths, `[WIP]` like the command's other repair commits). When the checks that confirm it fail (`/execute-task` Phase 3.2, `/fix` Phase 5), return to the commit the Warning repair run started from (`git revert` the commits it made, restore its uncommitted changes and delete the files it created; wrapper mode: in the Source Root repository) and record every one of those Warnings in the task's Completion Notes (`/fix`: the fix report); not a STOP. Suggestion and Info: record only |
 | `checkpoint` | `_multi-task-continuation.md` review checkpoint | "Continue" |
@@ -44,7 +44,7 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 
 ## Self-Approval at a HARD GATE
 
-A HARD GATE self-approves only after its independent gate (`_independent-gate.md`); for the spec and the plan, the `spec-gate` / `plan-gate` phase runner self-approves, not the authoring runner (`_independent-gate.md` → "When It Runs"):
+Only the breakdown self-approves; the user approves the spec and the plan (`_approval.md`). The breakdown's HARD GATE self-approves only after its independent gate (`_independent-gate.md`):
 - The gate must run. When its checklist says `**Gate**: off` (or the file is missing), the point is interactive: stop as at a point kept interactive. A breakdown-gate that `_independent-gate.md` skips for a structural spec is not off: the runner checks itself that every copy the plan lists and every Reuse Map row lands in a task, records that in its run report, and self-approves.
 - The gate's loop ends with no open Critical. In autonomous mode a Critical the author `rejected` stays open unless the fresh re-check reviewer (`_independent-gate.md` → "Loop" step 1) accepts the rejection. A Critical still open after the loop, or a finding that Loop step 2 or 5 or "Spec-gate checks" step 3 (an `unverified` Critical) or step 5 (a security-floor disposition that fails the script) sends to the HARD GATE as open, is STOP 6 (the conductor parks the spec).
 - Then set the artifact's `**Status**: Approved`, add `Self-approved (autonomous mode, <date>): <checks performed>; gate <gate> C<n> W<n> N<n>, open Critical: none` under the header, and continue.
@@ -74,7 +74,7 @@ Stop, report, and wait for the user:
 3. Credentials, accounts, paid or external services: a push other than the routine one under "Pull Requests", any force push, merging a pull request or any merge into a remote branch, a deploy, a change to repository, CI or cloud settings or secrets. A local fast-forward of the default branch to its remote (`git merge --ff-only`) is routine.
 4. A system-level install (a package manager, a runtime, a global tool), or an environment problem the agent cannot fix. Project-local installs justified in `plan.md` or by a task's boundary done condition are routine.
 5. A destructive or irreversible operation outside the spec branch (rewriting the default branch's history, deleting user files).
-6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a gate Critical after its loop).
+6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item).
 7. The context guard's stop message in the conductor session, or its phase-boundary `--report` above ~250k tokens (`/conduct` → "Context Limit").
 8. The audit gate is closed (an audit is due, or its blocking themes are unfixed): an audit and its triage need the user.
 

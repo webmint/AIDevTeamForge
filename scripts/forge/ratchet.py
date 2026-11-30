@@ -15,7 +15,7 @@ Usage:
       # the previous audit's Structure section and the trend, then the top <n> locations of every ratchet with a
       # `locationsCommand`; exit 1 when a command fails
   python3 scripts/forge/ratchet.py copies [name ...] --files <path>... [--min-copies <n>] [--added-since <rev>] [--fail]
-      # third-copy trigger: the copy groups (`groupsCommand` of the clone ratchets) with at least <n> copies
+      # copy trigger: the copy groups (`groupsCommand` of the clone ratchets) with at least <n> copies
       # (default 2) that have a copy in one of the given files. --added-since keeps only the groups whose copy in a
       # given file overlaps lines added since <rev> (the diff, untracked files whole). --fail exits 1 when any group
       # is listed. A plan runs it on its File Impact files; `/review` and task reviews run it on the diff. The files

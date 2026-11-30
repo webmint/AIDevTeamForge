@@ -267,8 +267,23 @@ PLAN_MAP = """# Plan
 | price digits | digits | `parseDecimalText` | Typed decimal text | extend `decimal.ts`. `parseDecimalText` is not reused, because a preset rejects `1.500` |
 | column fit | split | `productForm.ts:150` | — | Not `parseDecimalText`: the value is already a decimal string |
 | typed weight | presets | `parseDecimalText` | — | reuse `parseDecimalText()`, not a new parser |
+| weight digits | digits | `DECIMAL_TEXT_PRESETS` | — | new local check. user: keep it, the column is not typed text (2026-11-30) |
 
 ### Copies and Hubs
+
+| Group or hub | Copies or edits | Touched by | Decision |
+|---|---|---|---|
+| the five `save_and_post_<type>` bodies | 5 new copies of one template | database task | accepted copies: a layer guard |
+| hub 7/10 `guards.sql` | 2 edits | database task | hub edit stays: hand-kept list |
+| `repostAvailable` and its refusal | 2 copies | core task | not a copy: below the threshold |
+| e2e setup | 7 | — | not edited |
+| page object finders | 3 | e2e task | seam task before the e2e task |
+| status binding | 1 copy edited | view task | not a copy |
+| per-type wrappers | 4 | view task | accepted. user: keep the copies (2026-11-30) |
+| card errors | 4 | view task | consolidated: `fieldError` |
+| test clones | 2 copies | test task | 2 copies; the edit lies outside the copied lines |
+
+### Next
 """
 
 
@@ -278,6 +293,7 @@ class PlanRowTests(RegistryBase):
         self.write("src/decimal.ts", "export const DECIMAL_TEXT_PRESETS = {}; export function parseDecimalText() {} order\n")
         self.set_rows(PLAN_REGISTRY.split("\n", 2)[2], header="| Concept | Kind | Single definition | Status |\n|---|---|---|---|\n")
         self.write("specs/plan.md", PLAN_MAP)
+        self.write("specs/history.md", "### Q-1 Keep the wrappers? (/plan HARD GATE, 2026-11-30)\nA: keep\n")
 
     def run_plan(self, path: str) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()
@@ -293,7 +309,17 @@ class PlanRowTests(RegistryBase):
         self.assertIn("registered concept (Typed decimal text) named as not this one", lines[1])
         self.assertIn("price digits | registered `parseDecimalText` (Typed decimal text) turned down", lines[2])
         self.assertIn("column fit | registered `parseDecimalText` (Typed decimal text) turned down", lines[3])
-        self.assertEqual(lines[-1], "canonical-sources: 4 Reuse Map row(s) of 8 pass over a registered definition")
+        self.assertIn("the five `save_and_post_<type>` bodies | 5 copies kept; decision: accepted copies", lines[4])
+        self.assertIn("`repostAvailable` and its refusal | 2 copies kept", lines[5])
+        self.assertEqual(lines[-1], "canonical-sources: 4 Reuse Map row(s) of 9 pass over a registered definition; "
+                                    "2 Copies and Hubs row(s) keep copies")
+        self.assertNotIn("weight digits", out)
+        self.assertNotIn("per-type wrappers", out)
+        self.assertNotIn("hub 7/10", out)
+        self.assertNotIn("e2e setup", out)
+        self.assertNotIn("page object finders", out)
+        self.assertNotIn("card errors", out)
+        self.assertNotIn("test clones", out)
 
     def test_a_plain_word_is_no_symbol_and_a_named_row_counts_as_use(self) -> None:
         _code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))
@@ -301,6 +327,35 @@ class PlanRowTests(RegistryBase):
         self.assertNotIn("weight preset", out)
         self.assertNotIn("volume parse", out)
         self.assertNotIn("typed weight", out)
+
+    def test_a_user_marker_without_a_recorded_answer_does_not_count(self) -> None:
+        os.remove(os.path.join(self.repo, "specs/history.md"))
+        _code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))
+        self.assertIn("weight digits", out)
+        self.assertIn("per-type wrappers | 4 copies kept", out)
+
+    def test_copy_count_and_skip_edges(self) -> None:
+        rows = ("| new-hub `routes.ts` | 3 edits | task 2 | hub edit stays |\n"
+                "| second | 1 → 2 (this plan adds the second) | task 1 | accepted |\n"
+                "| sum | 1 existing + 1 new | task 1 | accepted |\n"
+                "| words | five | task 1 | accepted |\n"
+                "| guard | 5 | task 1 | accepted copies: a layer guard, which is not edited |\n"
+                "| no reuse | 2 | task 1 | reuse not possible: different layer |\n")
+        self.write("specs/edge.md", "# Plan\n\n### Copies and Hubs\n\n| Group | Copies | Touched by | Decision |\n"
+                   "|---|---|---|---|\n" + rows)
+        _code, out = self.run_plan(os.path.join(self.repo, "specs/edge.md"))
+        self.assertNotIn("new-hub", out)
+        for listed in ("second | 2 copies", "sum | 2 copies", "words | 5 copies", "guard | 5 copies", "no reuse | 2 copies"):
+            self.assertIn(listed, out)
+
+    def test_copy_rows_need_no_registry(self) -> None:
+        self.write("specs/plain.md", "# Plan\n\n### Copies and Hubs\n\n| Group | Copies | Touched by | Decision |\n"
+                   "|---|---|---|---|\n| two forms | 2 copies | form task | not a copy: different screens |\n")
+        os.remove(self.profile)
+        code, out = self.run_plan(os.path.join(self.repo, "specs/plain.md"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("two forms | 2 copies kept", out)
+        self.assertIn("no registry (no quality profile)", out)
 
     def test_no_reuse_map_and_a_missing_plan(self) -> None:
         self.write("specs/empty.md", "# Plan\n\nNo map.\n")

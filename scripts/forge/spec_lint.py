@@ -2,11 +2,12 @@
 """Mechanical checks of a feature's spec.md, and the hash that tells /plan whether the spec changed after its review;
 also a check of the reuse decisions in its plan.md and task files.
 
-Five verbs. `lint` runs the blocking checks B1-B5 and the advisory checks A1-A4; `labels` runs the label checks B5 and
+Six verbs. `lint` runs the blocking checks B1-B5 and the advisory checks A1-A4; `labels` runs the label checks B5 and
 A4 (and B4) on one file, a Format 2 `plan.md`; `scope` prints the size signals of a Format 2 spec; `hash` computes,
 records and checks the spec hash kept in the spec-gate report (the hash leaves out the `**Status**:` and
-`Self-approved (autonomous mode` header lines); `reuse` lists the reuse decisions of `plan.md` and the task files that
-are worded as a copy.
+`Self-approved (autonomous mode` and `Approved by user (` header lines); `reuse` lists the reuse decisions of `plan.md` and the task files that
+are worded as a copy; `reader` checks the reader's version of the spec or the plan and its approval items
+(`_approval.md`).
 
 Usage:
   python3 scripts/forge/spec_lint.py lint <feature-dir> [--root <dir>]
@@ -14,6 +15,7 @@ Usage:
   python3 scripts/forge/spec_lint.py scope <feature-dir> [--root <dir>]
   python3 scripts/forge/spec_lint.py hash <feature-dir> [--root <dir>] [--record | --unreviewed "<ids>" | --check]
   python3 scripts/forge/spec_lint.py reuse <feature-dir> [--tasks-only] [--root <dir>]
+  python3 scripts/forge/spec_lint.py reader <feature-dir> spec|plan [--root <dir>]
       --root <dir>   project root; the feature dir (`specs/<KEY|NNN>-name`) or the file is resolved against it, and its
                      `.claude/project-config.json` gives the ticket keys of B5 and A4 (default: the current dir)
   `hash` takes at most one of its three flags; without one it prints `sha256:<hex>` and writes nothing.
@@ -68,8 +70,8 @@ Parts (feature, SCOPE_MIN_PARTS or more) and layers (structural, SCOPE_MIN_LAYER
 the verb names them and does not count them. It also prints the spec's `**Scope**:` header line as recorded.
 
 Spec hash: SHA-256 of spec.md without two header lines, both only before the first `## ` heading: the `**Status**:`
-line and any line starting `Self-approved (autonomous mode` (the HARD GATE approval and the autonomous self-approval
-add or edit them). A `**Status**:` line in the body counts.
+line and any line starting `Self-approved (autonomous mode` or `Approved by user (` (the HARD GATE approval and the
+autonomous self-approval add or edit them). A `**Status**:` line in the body counts.
   --record            write or replace `**Spec hash**: sha256:<hex>` in `gates/spec-gate.md` (after its header lines)
                       and drop any `**Unreviewed changes**:` line; keep a byte copy of the spec as reviewed,
                       `gates/spec.reviewed-<first 12 hex of the hash>.md` (kept once per hash; a damaged one is rewritten), which
@@ -96,7 +98,7 @@ the Decision cell of each `## Reuse Map` row of `plan.md` (skipped with --tasks-
 starting with one of those words is flagged when its text outside code spans and bare paths has a copy word (pattern,
 shape, structure, template, mirror, modelled on, like, as in, following, same <one or two words> as). A flagged entry is
 `decided` when a `### Copies and Hubs` row names one of its symbols (code spans that are not paths; for a Reuse Map row
-also its first cell) and that row's Decision cell holds a seam, `not a copy`, a count or "below the threshold";
+also its first cell) and that row's Decision cell holds a seam, `not a copy` or the user's answer (`user: …`);
 `stated` when the entry itself says `not a copy` or gives a count (`2 copies`, `two copies`); else `undecided`.
 
 Exit codes: lint and labels 0 no blocking finding (or not checked), 1 at least one; scope 0 whatever the signals; hash
@@ -193,6 +195,7 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 _NFR_SECTIONS = ("desired behavior", "acceptance criteria", "technical constraints")
 _STATUS_PREFIX = b"**Status**:"
 _SELF_APPROVED_PREFIX = b"Self-approved (autonomous mode"
+_USER_APPROVED_PREFIX = b"Approved by user ("
 _H2_BYTES_RE = re.compile(rb"^ {0,3}##[ \t]")
 _HASH_PREFIX = "**Spec hash**:"
 _UNREVIEWED_PREFIX = "**Unreviewed changes**:"
@@ -807,7 +810,8 @@ def spec_hash(spec_path: str, raw: Optional[bytes] = None) -> str:
     for line in raw.splitlines(keepends=True):
         if in_header and _H2_BYTES_RE.match(line):
             in_header = False
-        if in_header and ((not dropped and line.startswith(_STATUS_PREFIX)) or line.startswith(_SELF_APPROVED_PREFIX)):
+        if in_header and ((not dropped and line.startswith(_STATUS_PREFIX)) or line.startswith(_SELF_APPROVED_PREFIX)
+                          or line.startswith(_USER_APPROVED_PREFIX)):
             dropped = dropped or line.startswith(_STATUS_PREFIX)
             continue
         kept.append(line)
@@ -928,8 +932,7 @@ _COPY_WORD_RE = re.compile(
 _ENTRY_KEYWORD_RE = re.compile(r"(reuse|extend|new)\b", re.I)
 _COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
 _STATED_RE = re.compile(r"\bnot a copy\b|\b" + _COUNT + r" (?:\w+ )?cop(?:y|ies)\b", re.I)
-_COPIES_DECISION_RE = re.compile(r"\bseam\b|\bnot a copy\b|\b" + _COUNT + r" (?:\w+ )?cop(?:y|ies)\b|\bbelow the threshold\b",
-                                 re.I)
+_COPIES_DECISION_RE = re.compile(r"\bseam\b|\bnot a copy\b|(?:^|[.;]\s*)user:\s*\S", re.I)
 _BARE_PATH_RE = re.compile(r"\S*/\S*|\S+\.[A-Za-z]{1,5}\b(?::[\d,-]+)?")
 _PATH_LIKE_RE = re.compile(r"/|\.[A-Za-z]{1,5}(?::|$)|:\d")
 
@@ -1068,6 +1071,88 @@ def render_reuse(entries: List[ReuseEntry], copies: List[Tuple[str, str]], tasks
     return "\n".join(out) + "\n", (1 if counts["undecided"] else 0)
 
 
+
+# ---------------------------------------------------------------------------
+# reader: the reader's version of the spec or the plan and its approval items (`_approval.md`)
+# ---------------------------------------------------------------------------
+
+_CODE_RE = re.compile(r"(?<![\w-])([A-Z]{1,5})-(\d+)[a-z]?(?![\w-])")
+_FILE_LINE_RE = re.compile(r"(?<![\w/])[\w./-]*\w\.[A-Za-z]{1,5}:\d+")
+_DEFINED_RE = re.compile(r"^\|\s*\**((?:DEC|D|RISK)-\d+)\**\s*\||\*\*((?:AC|DEC|D|RISK)-\d+)\*\*", re.MULTILINE)
+_ITEM_KINDS = ("question", "copy", "statement")
+
+
+def _outside_code(text: str) -> str:
+    """`text` with fenced blocks and code spans blanked (same length)."""
+    text = re.sub(r"(?ms)^```.*?^```", lambda m: " " * len(m.group()), text)
+    return re.sub(r"`[^`\n]*`", lambda m: " " * len(m.group()), text)
+
+
+def reader_check(root: str, feature: str, artifact: str) -> List[str]:
+    """Blocking problems of `gates/<artifact>-reader.md` and `gates/<artifact>-items.md` (empty when both pass)."""
+    source = os.path.join(feature, "{}.md".format(artifact))
+    reader_path = os.path.join(feature, "gates", "{}-reader.md".format(artifact))
+    items_path = os.path.join(feature, "gates", "{}-items.md".format(artifact))
+    for path in (source, reader_path, items_path):
+        if not os.path.isfile(path):
+            raise SpecError("no file at {}".format(path))
+    problems: List[str] = []
+    key = project_key(root)
+    own = re.match(r"[A-Z]+-\d+", os.path.basename(os.path.normpath(feature)))  # the feature's own ticket key
+    reader = _read_text(reader_path)
+    plain = _outside_code(reader)
+    depth_at = []
+    depth = 0
+    for index, char in enumerate(plain):
+        depth_at.append(depth)
+        if char == "\n" and plain[index + 1:index + 2] == "\n":
+            depth = 0  # an unclosed bracket ends with its paragraph
+        depth += 1 if char == "(" else -1 if char == ")" and depth else 0
+    for match in _CODE_RE.finditer(plain):
+        token, prefix = match.group(0), match.group(1)
+        if depth_at[match.start()] or (key is not None and key.fullmatch(token)) or prefix in _LABEL_STANDARD_PREFIXES \
+                or (own is not None and token == own.group()):
+            continue
+        line = plain.count("\n", 0, match.start()) + 1
+        problems.append("R1 reader:{} code `{}` outside brackets: say the thing in words, the code after it in brackets".format(line, token))
+    unfenced = re.sub(r"(?ms)^```.*?^```", lambda m: " " * len(m.group()), reader)
+    for match in _FILE_LINE_RE.finditer(unfenced):
+        line = unfenced.count("\n", 0, match.start()) + 1
+        problems.append("R2 reader:{} file and line `{}`: name the thing instead".format(line, match.group(0)))
+    defined = {a or b for a, b in _DEFINED_RE.findall(_read_text(source))}
+    present = {m.group(0) for m in _CODE_RE.finditer(reader)}
+    missing = sorted(defined - present, key=lambda t: (t.split("-")[0], int(re.sub(r"\D", "", t.split("-")[1]) or 0)))
+    if missing:
+        problems.append("R3 reader: no mention of {} of the {} ({}); each item appears in brackets after its words".format(
+            len(missing), artifact, ", ".join(missing)))
+    blocks = re.split(r"(?m)^## ", _read_text(items_path))[1:]
+    statements = 0
+    for block in blocks:
+        title = block.splitlines()[0].strip()
+        fields = dict((m.group(1).lower(), m.group(2).strip()) for m in re.finditer(r"(?m)^(Kind|Context|Ask|Axis):[ \t]*(.*)$", block))
+        options = re.findall(r"(?m)^- (.+)$", block)
+        kind = fields.get("kind", "").lower()
+        if kind not in _ITEM_KINDS:
+            problems.append("R4 items `{}`: Kind is one of {}".format(title, ", ".join(_ITEM_KINDS)))
+            continue
+        for field in ("context", "ask"):
+            if not fields.get(field):
+                problems.append("R4 items `{}`: no {} line; the item stands on its own".format(title, field.capitalize()))
+            bare = [m.group(0) for m in _CODE_RE.finditer(_outside_code(re.sub(r"\([^)]*\)", "", fields.get(field, ""))))
+                    if not (own is not None and m.group(0) == own.group()) and not (key is not None and key.fullmatch(m.group(0)))]
+            if bare:
+                problems.append("R4 items `{}`: code `{}` outside brackets in {}".format(title, bare[0], field.capitalize()))
+        if kind == "statement":
+            statements += 1
+            continue
+        if not 2 <= len(options) <= 4 or "(Recommended)" not in options[0]:
+            problems.append("R4 items `{}`: two to four options, the default first, marked (Recommended)".format(title))
+        if kind == "copy" and not fields.get("axis"):
+            problems.append("R4 items `{}`: a copy question names its axis of change (Axis:)".format(title))
+    if statements < 2:
+        problems.append("R5 items: {} statement(s); at least 2 statements for the user to confirm or correct".format(statements))
+    return problems
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -1090,7 +1175,10 @@ def _parser() -> argparse.ArgumentParser:
     reuse_p = sub.add_parser("reuse", help="list reuse decisions of plan.md and the task files worded as a copy")
     reuse_p.add_argument("feature_dir")
     reuse_p.add_argument("--tasks-only", action="store_true", help="read only the task files' Reuse fields")
-    for p in (lint_p, labels_p, scope_p, hash_p, reuse_p):
+    reader_p = sub.add_parser("reader", help="check the reader's version of the spec or the plan and its approval items")
+    reader_p.add_argument("feature_dir")
+    reader_p.add_argument("artifact", choices=("spec", "plan"))
+    for p in (lint_p, labels_p, scope_p, hash_p, reuse_p, reader_p):
         p.add_argument("--root", default=".", help="project root (default: the current directory)")
     return parser
 
@@ -1127,6 +1215,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         report, code = render_reuse(entries, copies, tasks_found, args.tasks_only)
         sys.stdout.write(report)
         return code
+    if args.verb == "reader":
+        try:
+            problems = reader_check(root, feature, args.artifact)
+        except (SpecError, OSError) as err:
+            sys.stderr.write("spec_lint: {}\n".format(err))
+            return 2
+        for problem in problems:
+            print(problem)
+        print("reader: {} problem(s) in the {} reader's version and its items".format(len(problems), args.artifact))
+        return 1 if problems else 0
     spec_path = os.path.join(feature, "spec.md")
     gate_path = os.path.join(feature, "gates", "spec-gate.md")
     try:

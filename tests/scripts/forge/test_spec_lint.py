@@ -837,6 +837,9 @@ class Hash(Base):
         approved = GOOD_SPEC.replace("**Status**: Draft", "**Status**: Approved\nSelf-approved (autonomous mode, 2026-01-01): ok")
         self.write("spec.md", approved)
         self.assertEqual(self.run_cli("hash", FEATURE)[1], base)
+        by_user = GOOD_SPEC.replace("**Status**: Draft", "**Status**: Approved\nApproved by user (2026-01-01): 5 answers")
+        self.write("spec.md", by_user)
+        self.assertEqual(self.run_cli("hash", FEATURE)[1], base)
         late = GOOD_SPEC + "\nSelf-approved (autonomous mode, 2026-01-01): ok\n"
         self.write("spec.md", late)
         self.assertNotEqual(self.run_cli("hash", FEATURE)[1], base)
@@ -1004,7 +1007,7 @@ REUSE_PLAN = """# Plan: Widget spinner
 | Group or hub | Copies or edits | Touched by | Decision |
 |--------------|-----------------|------------|----------|
 | hub 5/10 `src/rotor.ts` | 1 | task 2 | hub edit stays: one registration line |
-| `brakeRow` in `src/brake.ts` | 2 | task 3 | 2 copies, below the threshold |
+| `brakeRow` in `src/brake.ts` | 2 | task 3 | seam task before task 3 |
 
 ## File Impact
 """
@@ -1094,6 +1097,74 @@ class Reuse(Base):
         before = sorted(os.listdir(os.path.join(self.feature, "gates")))
         self.run_cli("reuse", FEATURE)
         self.assertEqual(sorted(os.listdir(os.path.join(self.feature, "gates"))), before)
+
+
+
+READER_PLAN = """# Plan
+
+## Decisions
+
+| Id | Decision |
+|---|---|
+| DEC-1 | one routine |
+| DEC-2 | the cache |
+
+| RISK-1 | slow |
+"""
+READER_ITEMS = """## S1
+Kind: statement
+Context: A failed post saves nothing.
+Ask: Nothing is saved after a refusal: correct?
+
+## S2
+Kind: statement
+Context: Save posts when the box is ticked.
+Ask: Save posts the document: correct?
+
+## Q1
+Kind: copy
+Context: Five routines repeat one order of steps; the roadmap adds four more types.
+Axis: the order of steps, shared by every type
+Ask: Five copies or one definition?
+- One definition keyed by the type registry (Recommended): one seam task first
+- Five copies: each later change edits five places
+"""
+
+
+class Reader(Base):
+    def setUp(self):
+        super().setUp()
+        self.write("plan.md", READER_PLAN)
+        self.write("gates/plan-items.md", READER_ITEMS)
+
+    def test_a_clean_reader_and_items_pass(self):
+        self.write("gates/plan-reader.md", "One routine per type is kept (DEC-1); a cache (DEC-2); slow (RISK-1). Ticket 900-widget.\n")
+        code, out, _err = self.run_cli("reader", FEATURE, "plan")
+        self.assertEqual(code, 0, out)
+        self.assertIn("reader: 0 problem(s)", out)
+
+    def test_bare_codes_file_lines_and_missing_items(self):
+        self.write("gates/plan-reader.md", "DEC-1 keeps one routine, see `a.ts:3` and src/a.ts:12 (RISK-1).\n")
+        code, out, _err = self.run_cli("reader", FEATURE, "plan")
+        self.assertEqual(code, 1)
+        self.assertIn("R1 reader:1 code `DEC-1` outside brackets", out)
+        self.assertIn("R2 reader:1 file and line `src/a.ts:12`", out)
+        self.assertIn("R2 reader:1 file and line `a.ts:3`", out)
+        self.assertIn("R3 reader: no mention of 1 of the plan (DEC-2)", out)
+
+    def test_items_need_a_default_an_axis_and_two_statements(self):
+        self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
+        self.write("gates/plan-items.md", READER_ITEMS.split("## S2")[0] + "## Q1\nKind: copy\nContext: c\nAsk: a\n- keep\n- one\n")
+        code, out, _err = self.run_cli("reader", FEATURE, "plan")
+        self.assertEqual(code, 1)
+        self.assertIn("R4 items `Q1`: two to four options, the default first", out)
+        self.assertIn("R4 items `Q1`: a copy question names its axis", out)
+        self.assertIn("R5 items: 1 statement(s)", out)
+
+    def test_missing_files_exit_2(self):
+        code, _out, err = self.run_cli("reader", FEATURE, "spec")
+        self.assertEqual(code, 2)
+        self.assertIn("no file at", err)
 
 
 if __name__ == "__main__":

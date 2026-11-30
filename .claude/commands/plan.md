@@ -172,7 +172,7 @@ Every plan, feature or structural, has a Reuse Map: no later gate asks "does thi
    - `python3 scripts/forge/ratchet.py copies --files <files> --min-copies 2`: every copy group (exact, renamed or similar clones) with a copy in a touched file;
    - `python3 scripts/forge/hub-files.py check --files <files>`: every touched file that most feature changes edit (`hub`) or that this plan makes one (`new-hub`).
 
-   For each listed group whose logic the plan extends, changes or copies again: a group that would reach its third copy (or has more already) gets a **seam task** ordered before the task that would add the copy (extract the shared definition or reuse it: the consolidation exception of `/execute-task` rule 1), or the row says `not a copy: <reason>` (the same tokens, different concepts). A two-copy group that the plan does not copy needs no task. For each `hub` or `new-hub` the plan edits to register a feature (a route, a menu entry, a composition-root line, a seed block): the entry goes through a registration seam (a self-registering manifest of the module, a compile-time link), or the row records why the hub edit stays. When `ratchets` has no `groupsCommand` or `hubFiles` is unset, run the clone detector and `git log` by hand on the touched files and say so in the plan.
+   For each listed group whose logic the plan extends, changes or copies again: a group that would reach its second copy (or has more) gets a **seam task** ordered before the task that would add the copy (extract the shared definition or reuse it: the consolidation exception of `/execute-task` rule 1), or the row says `not a copy: <reason>` (the same tokens, different concepts). For each `hub` or `new-hub` the plan edits to register a feature (a route, a menu entry, a composition-root line, a seed block): the entry goes through a registration seam (a self-registering manifest of the module, a compile-time link), or the row records why the hub edit stays. When `ratchets` has no `groupsCommand` or `hubFiles` is unset, run the clone detector and `git log` by hand on the touched files and say so in the plan.
 
 ### 1.6: Open Themes Touched (touch rule)
 
@@ -316,7 +316,7 @@ Before presenting the plan to the user, verify completeness:
    - If you cannot determine the implementation path, add it to the plan's Risk Assessment as: "AC-[N] has no clear implementation path — requires clarification during breakdown"
 4. Check the reverse: a File Impact file NOT in the spec's Affected Areas gets a note in File Impact as an addition discovered during planning.
 5. Every new symbol or concept in File Impact, the data model and the contracts has a Reuse Map row with its search; every "Prior art" candidate of the spec decided `reuse` or `extend` has its row (1.5 step 0); every theme of 1.6 whose files the plan touches has a decision in "Open Themes Touched".
-6. Every copy group and hub that 1.5 step 5 listed for a touched file has a row in "Copies and Hubs", and every group the plan would bring to a third copy has a seam task ordered before the copy.
+6. Every copy group and hub that 1.5 step 5 listed for a touched file has a row in "Copies and Hubs", and every group the plan would bring to a second copy has a seam task before the copy, or a copy item (`_approval.md`).
 7. Every Key Design Decisions row with an Alternatives Rejected entry names as its why the source that rules them out, the user's answer, or `recommended, not settled (autonomous)` (1.7).
 8. Run `python3 scripts/forge/spec_lint.py labels specs/[feature-name]/plan.md` and fix its blocking findings.
 
@@ -328,22 +328,7 @@ Read `.claude/commands/_independent-gate.md` and run the **plan-gate** on the pl
 
 **HARD GATE**: The plan MUST be approved before `/breakdown` can generate tasks.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `plan`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting. A question for the user is answered as point `clarify` says.
-
-Present a summary (`CLAUDE.md` → "Talking to the User"):
-
-"I've created the technical plan at `specs/[feature-name]/plan.md`.
-
-[A `**Format**: 2` plan: its `## Summary` in place of the next four lines]
-**Approach**: [1-2 sentences]
-**Files affected**: [count] ([N] new, [M] modified)
-**Key decisions**: [list the most important ones]
-**Risks**: [high-risk items if any]
-**Supporting docs**: [list what was generated]
-**Spec since review**: [Prerequisites step 2, in words]
-[the gate result from `_independent-gate.md` → "At the HARD GATE"]
-
-Please review and approve. Once approved, run `/breakdown` to generate tasks."
+Read `.claude/commands/_approval.md` and run it: the user approves the plan by answering its items, one at a time, in both delivery modes (a `/conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words the plan's path, the supporting documents written, and whether the spec changed since its review (Prerequisites step 2). Once approved, the user runs `/breakdown`.
 
 ## IMPORTANT RULES
 
