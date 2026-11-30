@@ -59,7 +59,7 @@ Flow: `/setup-wizard` → `/constitute` (once each) → `/onboard` (once, existi
 
 ### Delivery Mode
 - **Interactive** (default): every command stops at its gates and questions.
-- **Autonomous** (opt-in, `DELIVERY_MODE: autonomous`): `/conduct` runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` (self-approval after a clean independent gate, decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
+- **Autonomous** (opt-in, `DELIVERY_MODE: autonomous`): `/conduct` runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
 
 ### Automated Guards (run automatically)
 - **PostToolUse hook**: Type Check Command runs automatically after every file Edit/Write (Lint Command runs during explicit verification phases, not per-edit — this is intentional to avoid noise)

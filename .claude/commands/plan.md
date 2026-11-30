@@ -328,22 +328,7 @@ Read `.claude/commands/_independent-gate.md` and run the **plan-gate** on the pl
 
 **HARD GATE**: The plan MUST be approved before `/breakdown` can generate tasks.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `plan`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting. A question for the user is answered as point `clarify` says.
-
-Present a summary (`CLAUDE.md` → "Talking to the User"):
-
-"I've created the technical plan at `specs/[feature-name]/plan.md`.
-
-[A `**Format**: 2` plan: its `## Summary` in place of the next four lines]
-**Approach**: [1-2 sentences]
-**Files affected**: [count] ([N] new, [M] modified)
-**Key decisions**: [list the most important ones]
-**Risks**: [high-risk items if any]
-**Supporting docs**: [list what was generated]
-**Spec since review**: [Prerequisites step 2, in words]
-[the gate result from `_independent-gate.md` → "At the HARD GATE"]
-
-Please review and approve. Once approved, run `/breakdown` to generate tasks."
+Read `.claude/commands/_approval.md` and run it: the user approves the plan by answering its items, one at a time, in both delivery modes (a `/conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words the plan's path, the supporting documents written, and whether the spec changed since its review (Prerequisites step 2). Once approved, the user runs `/breakdown`.
 
 ## IMPORTANT RULES
 

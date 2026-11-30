@@ -1,0 +1,70 @@
+---
+disable-model-invocation: true
+user-invocable: false
+---
+# Approval: the User Approves a Spec or a Plan From Its Reader's Version
+
+Referenced by `/specify` Phase 5, `/plan` Phase 3, `_autonomous-mode.md`, `_independent-gate.md` → "When It Runs" and `/conduct`. It runs at the spec's and the plan's HARD GATE, in both delivery modes, after the gate (`_independent-gate.md`) and its Loop. A spec or a plan is never self-approved: the user approves it by answering its items, one at a time. Below, `<a>` is `spec` or `plan`, and `<dir>` the feature directory.
+
+## 1. The Items
+
+Write them to `<dir>/gates/<a>-items.md` before the reader's version. They are what the user decides, so they are gathered first:
+
+- **Plan, reuse and copies**: run `python3 scripts/forge/check-canonical-sources.py --plan <dir>/plan.md`. Each listed line is an item:
+  - a Reuse Map row that passes over a registered definition is a `question`. The default is to reuse or extend that definition, naming the extension; the alternative is to keep the decision, with the plan's reason;
+  - a Copies and Hubs row that keeps copies is a `copy` item ("Copy Items" below).
+- **Open at the gate**: an open Critical (default: fix it now), a repeated deferral, and every choice the artifact records as `recommended, not settled (autonomous)` or as the user's to make.
+- **Spec, destructive behaviour**: each behaviour the spec states that deletes, overwrites, unticks or clears what the user entered or saved, or moves money or stock, and that no user answer in `history.md` already decided. The default is the option that loses none of the user's data.
+- **2 or 3 statements** about the behaviour, chosen where a wrong reading costs the most: a destructive behaviour, money or stock, a reversal of earlier behaviour. Each is phrased as a fact ending "…: correct?".
+
+Format, one block per item, keys in English and the text in the user's language:
+
+```
+## Q1
+Kind: question | copy | statement
+Context: <two or three sentences: what happens, to what, and why it is asked; the reader's version section in brackets>
+Axis: <copy items only: the axis of change and its evidence>
+Ask: <the question, or the statement>
+- <the default> (Recommended)
+- <the alternative, with its cost>
+```
+
+Each item stands on its own: the user answers it without the reader's version open. Every `question` and `copy` item has a default.
+
+### Copy Items
+
+A plan that creates or keeps copies of one rule, figure, operation or block (2 or more) puts the choice to the user:
+- **Both options with their cost.** The copies: how many now; how many the planning sources' items add later (`planningSources`, the roadmap), and what a change of the shared logic then costs (places to edit, tests). One definition: where it lives; the seam task it needs (files, size); what stands in the way (a layer guard, a different signature) and the work that removes it.
+- **The default follows the axis of change.** One definition when the copies change together for one reason (the same rule, contract or order of steps; copies that differ only by the kind or type they serve, where a new kind adds a copy). The copies when each changes for its own reason and only the shape is shared. The evidence is the spec's and the planning sources' own words; without evidence of independent change, the default is one definition.
+
+## 2. The Reader's Version
+
+Write `<dir>/gates/<a>-reader.md`, in the language the user writes in. It is what the user reads, so it holds the artifact's whole substance, for a person rather than for the next agent:
+
+- **Complete**: every acceptance criterion, decision and the option not taken, exclusion, risk and kept copy. Nothing is left out because it is technical; it is explained instead.
+- **Words first**: an item's code (`AC-3`, `DEC-14`) comes only in brackets after the words it stands for. No `file:line`; a code name only where the reader needs it to recognise the thing, after a word saying what it is. Each term the reader may not know is explained once.
+- **Why with what**: each decision says what was chosen, what else was possible, and why, in one or two sentences.
+- **Spec sections**: what a user can do after this; every behaviour, grouped by screen or flow; what it does not do; dangerous actions (every behaviour that deletes, overwrites, unticks or moves money or stock, one line each, with its consequence); decisions and choices (the user's earlier answers marked as theirs); risks.
+- **Plan sections**: the shape of the change (the modules and how they connect); what is reused and what is new, and why; the copies it keeps, with their count; every design decision with the option not taken; the order of the work; risks.
+- **No list of questions**: the items are asked in the dialog (section 3). The last line says how many items follow.
+
+Run `python3 scripts/forge/spec_lint.py reader <dir> <a>` and fix the reader's version and the items until it exits 0 (exit 2: note the message in the HARD GATE summary and go on).
+
+## 3. Asking
+
+Tell the user, in words: the gate result (`_independent-gate.md` → "At the HARD GATE"), the reader's version's path, and the number of items. Then ask the items **one at a time**: one `AskUserQuestion` call per item, the next only after its answer, the item's `Context` and `Ask` as the question, its options in order with the default first. A statement's options are "Correct" and "Not quite"; the free-text option takes a correction. There is no "all defaults" shortcut.
+
+Record each answer verbatim in `history.md` under `### Approval: <a>, <date>` (the item id, its Ask, the answer).
+
+## 4. The Answers Are the Approval
+
+- **A change request** is a correction to a statement, an answer that is not the artifact's current choice, or a default that changes the design (reuse or extend a definition, one definition instead of copies). Apply each one. Then re-run the gate on the changed parts as `_independent-gate.md` → "At the HARD GATE" says, rebuild the items for the changed parts only, and ask those.
+- **A plan row the user answered** gets `user: <answer> (<date>)` in its Decision cell, so `--plan` no longer lists it.
+- **When every item is answered** and no change is pending, set `**Status**: Approved` and add `Approved by user (<date>): <n> answers in history.md` under the header. Never before: an artifact with an unanswered item is not approved.
+
+## 5. Conductor Mode
+
+In a `/conduct` run (`_autonomous-mode.md`), the user is asked by the conductor, not by a runner:
+- **The spec-gate or plan-gate runner**, after the Loop, writes the items and the reader's version, runs the check, commits them with the gate reports and its run report, and returns `status: blocked (user gate <specify|plan>)` with both paths. It never sets `**Status**: Approved`. When the gate is off, the authoring runner does the same at its HARD GATE.
+- **The conductor** parks the spec (`/conduct` → "Park and Continue"). On resume, it tells the user the reader's version's path, asks the items as section 3 says, and launches a fresh gate runner whose Inputs carry `User answers at the HARD GATE:` and each item id with its answer, verbatim.
+- **That runner** records the answers in `history.md` and applies section 4: it approves and commits, or returns `blocked (user gate <specify|plan>)` again with the new items.

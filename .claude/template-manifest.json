@@ -37,6 +37,7 @@
       ".claude/commands/_specify-checks.md",
       ".claude/commands/_test-rules.md",
       ".claude/commands/_decompose-parts.md",
+      ".claude/commands/_approval.md",
       ".claude/commands/conduct.md",
       ".claude/template-manifest.json",
       ".claude/storage-rules.md",

@@ -32,7 +32,8 @@ specs/
       001-short-task-title.md      # Individual task files
       002-short-task-title.md
       003-short-task-title.md
-    gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md
+    gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md;
+                                   # approval: <spec|plan>-reader.md and <spec|plan>-items.md (`_approval.md`)
     escapes.md                     # Escape analysis (/finalize): every defect, the gate that should have caught it
     runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n>].md
 
@@ -155,8 +156,8 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 
 ```
 /research     → displays report in console; when saved, creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
-/specify      → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md; history.md for a Format 2 spec)
-/plan         → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md)
+/specify      → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
+/plan         → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
 /breakdown    → creates specs/<KEY|NNN>-name/tasks/001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
 /execute-task → updates individual task file status + completion notes
 /review       → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)

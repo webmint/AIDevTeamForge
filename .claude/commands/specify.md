@@ -255,22 +255,12 @@ Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs
 
 **HARD GATE**: The spec MUST be approved before proceeding to `/breakdown`.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `specify`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting.
+Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
+- the spec's path and, for a `**Format**: 2` spec, its `## 1. Summary`;
+- each value the run picked within an answer or the request, with the answer it came from (its `Q-N` in brackets) or "the request";
+- after a Size Check split, each other part as `/research "<request>"`.
 
-Present the spec to the user (`CLAUDE.md` → "Talking to the User"):
-
-"I've created the specification at `specs/<KEY|NNN>-[feature-name]/spec.md`.
-[A `**Format**: 2` spec: its `## 1. Summary` as written. An older spec: these key points]
-- **What changes**: [1-2 sentences]
-- **Files affected**: [count] files across [areas]
-- **Acceptance criteria**: [count] testable criteria
-- **Out of scope**: [key exclusions]
-[When the run picked a value within an answer or the request: each value, and the answer it came from in words with its `Q-N` in brackets, or "the request"]
-
-[the gate result from `_independent-gate.md` → "At the HARD GATE"]
-[After a Size Check split: each other part as `/research "<request>"`]
-
-Please review and either approve or request changes. Once approved, run `/plan` to create the technical implementation plan."
+Once approved, the user runs `/plan`.
 
 A change request that adds or excludes scope is appended to the request record, verbatim and dated.
 
