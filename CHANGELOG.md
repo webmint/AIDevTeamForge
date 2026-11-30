@@ -5,6 +5,21 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.52.0] - 2026-11-30
+
+The plan-gate gets a listing of the Reuse Map rows that pass over a registered definition, and `/conduct` runs `/plan` at effort high.
+
+### Fixed
+- **A plan could find the registered definition in its own search and decide against it** (`scripts/forge/check-canonical-sources.py --plan <plan.md>`; `_plan-checks.md` → "Reuse wording", read by the plan-gate architect lens): in a field project, 9 of 11 audit findings traced back to the plan or a task, and in headless replays of `/plan` on four of its specs, 5 design defects came back in every run. In two of them the Reuse Map's Hits held the registered helper or constant, and the decision was "new".
+  - `--plan` lists each Reuse Map row whose Hits name a registry symbol (a backticked non-path token of a Single definition cell) that its Decision does not use, each row whose Registry row cell declares a registered concept "not this one", and each row whose Decision names a registry symbol only to turn it down ("not `X`", "`X` is not reused"). Exit 1 when a row is listed; 0 when the plan has no Reuse Map or the project no registry.
+  - The architect lens runs it. A listed decision stands only when the plan names a concrete case the registered definition, extended (a new preset, entry or parameter), still could not serve; otherwise it is Critical, fixed by reusing or extending the definition.
+  - Measured: 8 replays at high on the four specs. The pass line (3 of the 5 defects gone in both runs) was **not** met: 0 of 5. The listing raised a true Critical once and true Warnings twice, and no false Critical. It was blind where the plan did not name the symbol in its Hits, and a decision that named the symbol to reject it counted as use; the second is fixed here and lists that defect's row in 4 of the 5 replay plans of its spec. Two more rules were measured in the same runs and left out: making copies per document type Critical unless a registry row accepts them (both runs wrote that row themselves), and sending a gate fix that adds a site through the Reuse Map (not applied, since the re-check reads only the Critical fixes).
+
+### Changed
+- **`/conduct` runs `/plan` at effort high** (was xhigh; `conduct.md` phase table). In 12 replays on the four specs, high matched xhigh on every key defect, the spread between two xhigh runs was as large as the gap to high, and high cost 25 to 50% less. `/specify` stays at xhigh: it was not measured.
+- **For existing projects**: no migration. `_plan-checks.md`, `conduct.md` and `check-canonical-sources.py` are template-owned, so `update.sh` replaces them.
+- Template version: 1.51.0 → 1.52.0
+
 ## [1.51.0] - 2026-11-30
 
 The plan-gate and the breakdown-gate count the copies behind a reuse decision worded as a copy, `/review` reads every registry concept against the spec's diff, and a registry row can carry the forbidden form of its bypass.
