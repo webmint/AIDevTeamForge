@@ -1,0 +1,150 @@
+"""Tests for scripts/forge/task-review.py and .claude/hooks/forge/task-review-guard.py (stdlib unittest)."""
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SCRIPT = os.path.join(REPO, "scripts", "forge", "task-review.py")
+HOOK = os.path.join(REPO, ".claude", "hooks", "forge", "task-review-guard.py")
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+review = load("task_review", SCRIPT)
+guard = load("task_review_guard", HOOK)
+
+WIP = """# Work In Progress
+
+## Command
+execute-task
+
+## Task
+Feature: [GH-7-widget]
+Task: [3] — Spin the widget
+Task file: specs/GH-7-widget/tasks/003-spin.md
+
+## Rollback Point
+Commit: {base}
+
+## Source Repo Checkpoint
+Commit: N/A
+Branch: N/A
+"""
+COMPLETE = 'git add src specs/ && git commit -m "[WIP] Task 3: Spin the widget — complete"'
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo)
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write("src/a.ts", "export const a = 1;\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "init")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write(".claude/wip.md", WIP.format(base=base))
+        self.wip = os.path.join(self.repo, ".claude", "wip.md")
+        self.record = os.path.join(self.repo, "specs", "GH-7-widget", "reviews", "task-003.md")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.repo, *args], capture_output=True, text=True, check=True).stdout
+
+    def write(self, name, text):
+        path = os.path.join(self.repo, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def run_script(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = review.main([*argv, "--wip", self.wip])
+        return code, out.getvalue() + err.getvalue()
+
+
+class TaskReview(Base):
+    def test_hash_follows_source_edits_and_untracked_files_but_not_specs(self):
+        first = self.run_script("hash")[1].strip()
+        self.write("specs/GH-7-widget/tasks/003-spin.md", "**Status**: Complete\n")
+        self.assertEqual(self.run_script("hash")[1].strip(), first)
+        self.write("src/b.ts", "export const b = 2;\n")
+        second = self.run_script("hash")[1].strip()
+        self.assertNotEqual(second, first)
+        self.write("src/a.ts", "export const a = 3;\n")
+        self.assertNotEqual(self.run_script("hash")[1].strip(), second)
+
+    def test_record_then_check_and_a_later_edit_fails(self):
+        self.write("src/a.ts", "export const a = 2;\n")
+        self.assertEqual(self.run_script("check")[0], 1)
+        self.assertEqual(self.run_script("record", "--verdict", "WARNINGS")[0], 0)
+        self.assertEqual(self.run_script("check")[0], 0)
+        self.write("src/a.ts", "export const a = 4;\n")
+        code, out = self.run_script("check")
+        self.assertEqual(code, 1)
+        self.assertIn("the code changed after its last review", out)
+        self.assertEqual(self.run_script("repair")[0], 0)
+        self.assertEqual(self.run_script("check")[0], 0)
+        with open(self.record, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("## Review 1", text)
+        self.assertIn("## Repair 1", text)
+        self.assertEqual(text.count("**Verdict**: WARNINGS"), 2)
+
+    def test_block_fails_and_repair_needs_a_review(self):
+        self.assertEqual(self.run_script("repair")[0], 2)
+        self.run_script("record", "--verdict", "BLOCK")
+        code, out = self.run_script("check")
+        self.assertEqual(code, 1)
+        self.assertIn("the last review is BLOCK", out)
+        self.run_script("record", "--verdict", "APPROVE")
+        self.assertEqual(self.run_script("check")[0], 0)
+
+    def test_bad_input_exits_2(self):
+        os.remove(self.wip)
+        self.assertEqual(self.run_script("check")[0], 2)
+        self.assertEqual(self.run_script("record")[0], 2)
+
+
+class Guard(Base):
+    def setUp(self):
+        super().setUp()
+        os.makedirs(os.path.join(self.repo, "scripts", "forge"))
+        shutil.copy(SCRIPT, os.path.join(self.repo, "scripts", "forge", "task-review.py"))
+        self.env = {"CLAUDE_PROJECT_DIR": self.repo}
+
+    def decide(self, command, **env):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": self.repo})
+        return guard.decide(payload, {**self.env, **env})
+
+    def test_complete_commit_is_refused_without_a_record_and_allowed_with_one(self):
+        self.write("src/a.ts", "export const a = 2;\n")
+        code, line = self.decide(COMPLETE)
+        self.assertEqual(code, 2)
+        self.assertIn("no code review recorded", line)
+        self.run_script("record", "--verdict", "APPROVE")
+        self.assertEqual(self.decide(COMPLETE), (0, ""))
+
+    def test_other_commands_and_the_switch_pass(self):
+        self.assertEqual(self.decide('git commit -m "[checkpoint] Pre-task 3: Spin"'), (0, ""))
+        self.assertEqual(self.decide("echo Task 3: complete"), (0, ""))
+        self.assertEqual(self.decide('git commit -m "[WIP] Task 3: Spin — agent execution complete"'), (0, ""))
+        self.assertEqual(self.decide(COMPLETE, FORGE_REVIEW_GUARD="0"), (0, ""))
+        os.remove(self.wip)
+        self.assertEqual(self.decide(COMPLETE), (0, ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

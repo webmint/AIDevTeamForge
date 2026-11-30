@@ -12,6 +12,8 @@ marked Complete while the index row is not, and the reverse). For each such task
   - a filled "Completion Notes" section in its task file: at least one line that
     is not the template's placeholder text (a whole-line `[...]` placeholder, or a `**Field**:` line whose value is
     empty or still holds a `[...]` placeholder, as `/breakdown` writes it);
+  - a code review record, `specs/<feature>/reviews/task-<NNN>.md` (written by `scripts/forge/task-review.py` from
+    `/execute-task` Phase 3.3), whose last verdict is not BLOCK;
   - while the branch still holds its task commits (more than one non-merge commit since the merge base), a commit whose
     subject names the task: `Task N:` or `TN` (the `[WIP] Task N: <title> — complete` form of `/execute-task`).
 
@@ -161,6 +163,19 @@ def check(repo: str, base: str) -> tuple[list[str], int]:
     return problems, len(readme_new | file_new)
 
 
+def review_verdict(path: str) -> str | None:
+    """The verdict of the last block of a task's review record (`task-review.py`); None without a review block."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    if not re.search(r"(?m)^## Review \d+", text):
+        return None
+    verdicts = re.findall(r"(?m)^\*\*Verdict\*\*:\s*(\S+)", text)
+    return verdicts[-1] if verdicts else None
+
+
 def task_problems(repo: str, base: str, feature: str, number: str, subjects: list[str]) -> list[str]:
     """The evidence problems of one newly Complete task (index row and task file status must agree)."""
     problems: list[str] = []
@@ -184,6 +199,12 @@ def task_problems(repo: str, base: str, feature: str, number: str, subjects: lis
                             f"'{row}'")
         if not completion_notes(text):
             problems.append(f"{feature} task {number}: marked Complete without filled Completion Notes")
+        verdict = review_verdict(os.path.join(repo, "specs", feature, "reviews", f"task-{number}.md"))
+        if verdict is None:
+            problems.append(f"{feature} task {number}: marked Complete without a code review record "
+                            f"(specs/{feature}/reviews/task-{number}.md, scripts/forge/task-review.py)")
+        elif verdict == "BLOCK":
+            problems.append(f"{feature} task {number}: marked Complete while its last code review is BLOCK")
     if len(subjects) > 1 and not any(names_task(s, number) for s in subjects):
         problems.append(f"{feature} task {number}: marked Complete but no commit since {base} names the task")
     return problems

@@ -36,6 +36,9 @@ TEMPLATE_NOTES = (
 )
 
 
+REVIEWED = "## Review 1 (2026-01-02T10:00:00Z)\n**Verdict**: APPROVE\n**Base**: abc1234\n**Tree**: sha256:" + "0" * 64 + "\n"
+
+
 class EvidenceRepo(unittest.TestCase):
     """The throwaway repository and its helpers; it holds no tests of its own."""
 
@@ -46,6 +49,7 @@ class EvidenceRepo(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.write("specs/900-x/tasks/README.md", OPEN)
         self.write("specs/900-x/tasks/001-one.md", "# Task\n")
+        self.write("specs/900-x/reviews/task-001.md", REVIEWED)
         self.commit("base")
         self.git("branch", "base")
         self.git("checkout", "-q", "-b", "work")
@@ -90,6 +94,18 @@ class EvidenceCase(EvidenceRepo):
     def commit_extra(self):
         self.write("docs/b.md", "y")
         self.commit("[WIP] Task 2: Two — agent execution complete")
+
+    def test_a_missing_or_blocking_review_record_fails(self):
+        self.write("specs/900-x/tasks/README.md", DONE_1)
+        self.write("specs/900-x/tasks/001-one.md", NOTES)
+        os.remove(os.path.join(self.repo, "specs/900-x/reviews/task-001.md"))
+        self.commit("[WIP] Task 1: One — complete")
+        problems, _ = self.run_check()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("without a code review record", problems[0])
+        self.write("specs/900-x/reviews/task-001.md", REVIEWED.replace("APPROVE", "BLOCK"))
+        self.commit("[WIP] Task 1: One — review")
+        self.assertIn("last code review is BLOCK", self.run_check()[0][0])
 
     def test_missing_notes_fails(self):
         self.write("specs/900-x/tasks/README.md", DONE_1)
