@@ -106,6 +106,14 @@ The gates above measure correctness, and a copied block looks clean in a per-tas
 
 When a key is unset, run the step by hand (the clone detector on the changed files, `git log` on the hub candidates) and say so. Record the counts in the report: ratchets grown, copies, hub edits decided / undecided, comment-lint `C` lines.
 
+## PHASE 4.7: Comment and Document Truth
+
+A comment that names other code (its readers, callers, targets, the rule it follows) is true when its task writes it and goes false when a later task changes that code; the per-task review saw only its own task. Run `python3 scripts/forge/comment-claims.py --base <base>` (the `<base>` of PHASE 4.5). It lists, in the files the spec changed, each comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the spec created or changed in another file. When it lists none, record 0 and skip the launch.
+
+Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and say so in the report), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
+
+Each false sentence is a **Warning**, fixed before `/verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
+
 ## PHASE 5: Write Review Report
 
 Read `.claude/commands/_writing.md` → "Reports", then save the structured review report to `specs/[feature]/review.md`:
@@ -171,6 +179,13 @@ _Skipped — test-lens checklist off or missing._
 [For each finding:]
 - **[Critical / Warning / follow-up]** — [ratchet name, copy group regions, or hub path]: [what grew or was copied] — plan decision: [row or "none"]
 
+## Comment and Document Truth
+
+- Blocks listed: [N] | False sentences: [N] (Warning)
+
+[For each false sentence:]
+- **Warning** — [file:line]: "[the claim]" — the code: [what it does, file]
+
 ## Follow-ups
 
 [Seam-first items for a later spec: bypasses in older code (one per concept) and undecided `new-hub` files. "None" when empty.]
@@ -193,6 +208,7 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 **Test Coverage**: [verdict or "skipped"]
 **Adoption**: [bypasses in this spec / in older code, or "skipped (no registry)"]
 **Structure**: [ratchets grown / copies added / hub edits undecided]
+**Comments and documents**: [false sentences] of [blocks listed]
 
 Full report: specs/[feature]/review.md
 
@@ -204,6 +220,6 @@ Next: Run `/verify` to validate acceptance criteria and render verdict.
 1. **Review does not render a verdict** — it produces findings with severity levels. The verdict is `/verify`'s job, which incorporates these findings
 2. **Review does not fix code** — it identifies issues, not patches
 3. **Idempotent** — running `/review` again overwrites `review.md` with fresh findings
-4. **All agents run in parallel when possible** — launch security, performance, test assessment and the adoption check concurrently to minimize execution time; run the structural check yourself meanwhile
+4. **All agents run in parallel when possible** — launch security, performance, test assessment, the adoption check and the comment truth check concurrently to minimize execution time; run the structural check yourself meanwhile
 5. **Constitution violations are always Critical** — never downgrade a constitution-related security finding
 6. **No check is skipped silently** — a phase that did not run, or that another agent covered, gets its one line in the report; `/finalize` carries it to `summary.md`

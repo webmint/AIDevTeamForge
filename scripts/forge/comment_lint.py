@@ -36,6 +36,8 @@ Blocking (a TR-27 Critical, unless the reviewer marks the line `false positive: 
       `spec/<KEY>-`)
   C4  a new doc comment of more than 6 description lines (tag lines such as `@param` and the lines after the first
       tag, and docstring sections such as `Args:`, do not count); in a TypeScript file, `@param {...}` with a type
+  C5  process text about work still to come: `later`, `follow-up` or `subsequent` before `task`, `spec`, `PR` or
+      `ticket`; `later`, `follow-up` or `future` before `work`; `in a later task|spec|PR|change|release` (TR-05)
 Advisory (the reviewer judges):
   A1  a doc comment of 3-6 description lines: it must state a contract or invariant
   A2  a file whose added lines (at least 20 non-blank) are more than --ratio percent comment lines (default 35,
@@ -50,6 +52,8 @@ Product Markdown (wrapper mode only, where the specs live outside the source rep
 file is judged for C1 without the project key (a product CHANGELOG or README may name tickets), C2 for a document name
 with a section number, and A8; nothing else (no length checks). Its lines say they are in a product document. In a
 standalone project `.md` is skipped.
+SQL `COMMENT ON ... IS '...'` strings are stored documentation and are judged like comments for C1-C3 and C5 (not for
+the length checks C4, A1, A5, A6).
 Doc comments: `/** */` (JS, TS, Java, Kotlin, PHP, Scala, Dart, Swift, and the `<script>` part of Vue and Svelte),
 `///` (C#, Rust, Swift, Dart), `//!` (Rust), a whole-line `//` block on the line directly above a Go `func`, `type`,
 `var` or `const`, a Python docstring (the first statement of a module, or of a `def`/`class` body, decorators and
@@ -130,6 +134,10 @@ STANDARD_NAMES = frozenset("SHA UTF ISO RFC CVE ECMA ES TLS SSL HTTP IEEE ASCII 
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 PROVENANCE_WORDS = frozenset(("verified", "since", "checked", "updated", "on", "until"))
 BRANCH = re.compile(r"\b(?:feature|bugfix|hotfix|release)/[A-Za-z]*-?\d+|\bspec/(?:\d{3}|[A-Z][A-Z0-9]+-\d+)-")
+FORWARD = re.compile(r"\b(?:later|follow-up|subsequent)\s+(?:tasks?|specs?|PRs?|tickets?)\b|"
+                     r"\b(?:later|follow-up|future)\s+work\b|\bin\s+a\s+later\s+(?:task|spec|PR|change|release)s?\b",
+                     re.IGNORECASE)
+SQL_COMMENT_ON = re.compile(r"\bCOMMENT\s+ON\b[^;']*?\bIS\s+'", re.IGNORECASE)
 HISTORY = re.compile(r"\b(?:previously|was changed|review round|no longer|refactored)\b", re.IGNORECASE)
 DEPENDENCY = re.compile(r"(?:node_modules|site-packages|vendor)/")
 LICENCE = re.compile(r"copyright|licen[cs]e|spdx", re.IGNORECASE)
@@ -540,7 +548,28 @@ def comment_blocks(path: str, text: str) -> Tuple[List[Block], bool]:
                 flush()
         current.append(piece)
     flush()
+    if ext == "sql":
+        blocks.extend(sql_comment_strings(path, text))
+        blocks.sort(key=lambda b: b.start)
     return blocks, ts
+
+
+def sql_comment_strings(path: str, text: str) -> List[Block]:
+    """The `COMMENT ON ... IS '...'` strings of a SQL file, one block each (not doc, not whole: no length checks)."""
+    out: List[Block] = []
+    for found in SQL_COMMENT_ON.finditer(text):
+        i = j = found.end()
+        while j < len(text):
+            if text[j] == "'":
+                if text.startswith("''", j):
+                    j += 2
+                    continue
+                break
+            j += 1
+        start = text.count("\n", 0, i) + 1
+        lines = [(start + k, segment.replace("''", "'")) for k, segment in enumerate(text[i:j].split("\n"))]
+        out.append(Block(path, start, lines, False, False))
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -625,6 +654,9 @@ def line_findings(text: str, key: Optional[re.Pattern], wrapper: bool = False
         branch = BRANCH.search(text)
         if branch:
             blocking.append(("C3", branch.group(0)))
+    forward = FORWARD.search(text)
+    if forward:
+        blocking.append(("C5", forward.group(0)))
     history = HISTORY.search(text)
     if history:
         advisory.append(("A3", history.group(0)))

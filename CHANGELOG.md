@@ -5,6 +5,24 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.55.0] - 2026-12-01
+
+`/review` and `/review-pr` re-read the comments and documents that name code the change edited elsewhere, and `comment_lint.py` reads SQL `COMMENT ON` text and blocks process text about work still to come.
+
+### Fixed
+- **No step caught a comment or document that a later edit made false** (`scripts/forge/comment-claims.py`, new; `/review` PHASE 4.7, `/review-pr` PHASE 2.5): in a measurement of the review steps, 8 of the 20 key items of one payments feature were false comments, false documents or a copy, and no run of `/review`, `/review-pr` or the per-task review caught any of them. Most were true when their task wrote them; another task of the same feature then changed the readers, callers or rule they name. The per-task review sees only its own task.
+  - `comment-claims.py --base <rev> [--head <rev>]` lists, in the files the change touched (outside `specs/` and `.claude/`), each comment block, SQL `COMMENT ON ... IS '...'` string and Markdown paragraph that names a definition the change created or edited in another file (names after `CREATE FUNCTION|VIEW|TABLE|...`, `function`, `class`, `const`, `def` and the like on changed lines, plus the definition git names in a changed hunk's header). A text kept in a schema file and its migration is listed once. It judges nothing.
+  - `/review` gives the list to a separate code-reviewer launch, which reads each named definition in its final form and reports every false sentence with the true one. Each is a Warning, fixed before `/verify`. `/review-pr` runs the same check against the pull request head.
+  - Measured on the payments feature (171 listed blocks): two checker runs found 5 and 4 of its 7 false comments and documents, plus dozens of other stale reader, caller and target lists; 21 report lines read by hand were all true. The plan's bar was 5 of 7. Known gaps: two long document paragraphs were found by neither run; a document the change did not touch is not listed; a comment that names only its own file's code is left to the per-task review.
+- **`comment_lint.py` did not see SQL `COMMENT ON` text**: those strings are stored documentation and are now judged like comments for C1-C3 and C5 (ids, `§`, dates, branches), not for the length checks C4, A1, A5 and A6.
+
+### Added
+- **`comment_lint.py` C5, blocking: process text about work still to come**: `later`, `follow-up` or `subsequent` before `task`, `spec`, `PR` or `ticket`; `later`, `follow-up` or `future` before `work`; `in a later task|spec|PR|change|release`. It makes TR-05's "no process text" mechanical. On the full code of a field project it hit 17 lines, 16 of them process text; on three other projects, none. TR-27 and the code-reviewer template name it.
+
+### Changed
+- **For existing projects**: no migration. The new script and the changed commands and scripts are template-owned, so `update.sh` installs or replaces them. The task-review checklist is copy-if-missing: TR-27's new sentence on C5 and `COMMENT ON` is added by hand, as is the C5 note in a code-reviewer agent generated from the template before this release.
+- Template version: 1.54.0 → 1.55.0
+
 ## [1.54.0] - 2026-11-30
 
 A task cannot be completed without a code review of its final code.
