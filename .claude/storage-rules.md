@@ -79,6 +79,7 @@ A large spec is a strong signal that the work should be split into several featu
 |---|---|
 | Feature | `SCOPE_MIN_PARTS` (3) or more parts that can be delivered and checked separately, or more than `SCOPE_MAX_CRITERIA` (20) acceptance criteria |
 | Structural | more than `SCOPE_MAX_AREA_ROWS` (15) rows in "Affected Areas" (a row naming many files counts once), or `SCOPE_MIN_LAYERS` (3) or more layers at once (database, API, interface, another module) |
+| Change | none: a change spec has no Size Check (it passed the small-change signal, `_specify-checks.md` → "Small Change") |
 
 The thresholds are starting values, kept as constants in `scripts/forge/spec_lint.py`; the numbers here follow them. The script counts criteria and rows; the agent judges parts and layers.
 
@@ -165,7 +166,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 /verify       → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates spec.md status to Complete; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
 /finalize     → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
 /report-bug   → creates bugs/NNN-description.md
-/fix          → updates bugs/NNN-description.md status to Fixed (when given a bug file)
+/fix          → updates bugs/NNN-description.md status to Fixed (when given a bug file); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
 /audit        → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain)
 /decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
 /conduct      → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md

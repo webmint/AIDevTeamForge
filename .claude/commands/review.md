@@ -30,6 +30,8 @@ Launches specialist review agents (security, performance, test assessment) on co
 Proceeding with review of current state.
 ```
 
+**Change spec** (`**Type**: change`, built by `/fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2, 3 and 6 and the completeness warning. The changed files are `git diff --name-only <base>` (`<base>` as in Phase 4.5; in the Source Root in wrapper mode). A check that compares against the plan (a hub edit, a planned copy) reports what it finds without that comparison. `/fix` Phase 6 was the code review.
+
 ## PHASE 2: Security Review
 
 If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent on all files changed across the feature's tasks.

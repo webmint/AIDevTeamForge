@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Specify Checks: What Every Spec Asks Before It Is Saved
 
-Referenced by `/specify` Phase 2 and Phase 4: "Decision Points" runs in Phase 2, and again for the points found later, through Phase 4, before the spec is saved. No section is pasted into a gate prompt.
+Referenced by `/specify` Phase 1.6, Phase 2 and Phase 4: "Small Change" runs in Phase 1.6; "Decision Points" runs in Phase 2, and again for the points found later, through Phase 4, before the spec is saved. No section is pasted into a gate prompt.
 
 ## Decision Points
 
@@ -52,3 +52,18 @@ A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing co
 **Answers.** Each user answer is reflected in the spec as `_intent-check.md` → "The Request Record" says: in the criterion it decides or the Out of Scope line it gives, with a `DEC` line only when no criterion or Out of Scope line states it. A value picked within an answer's or the request's words, and a stated try count or interval, still get a `DEC` line, as "One number, not a range" says; so does every autonomous answer (Autonomous mode).
 
 **Autonomous mode** (`_autonomous-mode.md`, point `clarify`): each open point is answered as that point says, from the sources of truth as `_autonomous-mode.md` → "Sources of Truth" lists them, the code included. A point that falls under STOP 1 or 2 is a STOP. A point that takes the recommended option has a Decision whose why is `recommended, not settled (autonomous)`. These answers are decisions, never request-record entries.
+
+## Small Change
+
+Runs once Prior art is recorded (`/specify` Phase 1.6), before the questions. Skip it when the directory already has a `spec.md`, or when `history.md` already records an answer with source `small-change check`.
+
+The signal holds when all four do, judged from the request, the research report and Prior art:
+1. At most 5 source files change (tests, docs, specs, generated files and locale files not counted).
+2. No new source file.
+3. No new table, endpoint or dependency.
+4. The request changes existing behaviour and adds no new part of the product (a page, screen, flow or entity).
+
+When it holds, show the user the four facts with their numbers (the files by path) and ask: "A change spec, built by `/fix` (recommended)" or "A full spec". The user decides; autonomous point `small-change`. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
+
+- **Change spec**: `**Type**: change` (`/specify` → "Spec type"). Phase 2 asks its Decision Points as for any spec.
+- **Full spec**: the run goes on as before. When the signal does not hold, nothing is asked.

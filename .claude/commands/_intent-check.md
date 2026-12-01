@@ -25,7 +25,7 @@ Rules:
 - After the spec is approved, entries are only appended (items 5 and 6); nothing is edited or removed.
 - **`history.md` entries** (Format 2), each dated and sourced:
   - The request (items 1–3): `### Request (<source>, YYYY-MM-DD)` over its block; `<source>` is `/specify arguments` (or the reply when they were empty), `conductor Inputs`, the path of the report or file it comes from, or `research Topic line, not verbatim`.
-  - A question with its answer (items 4–6): `### Q-N <question as asked> (<source>, YYYY-MM-DD)`, then `A: <answer as given>`. `<source>` is `/specify Phase 2`, `/specify HARD GATE`, `/verify intent` or `size check`. A HARD GATE change request's question is the gate's own.
+  - A question with its answer (items 4–6): `### Q-N <question as asked> (<source>, YYYY-MM-DD)`, then `A: <answer as given>`. `<source>` is `/specify Phase 2`, `/specify HARD GATE`, `/verify intent`, `size check` or `small-change check`. A HARD GATE change request's question is the gate's own.
   - **Numbers**: the command that asks takes the highest `Q-N` in the spec and `history.md`, plus one. An Open Question of the spec (`- **Q-N** …`) keeps its number: once answered, the answer goes under `### Q-N` and the spec drops the open line.
   - **The spec records what was decided**: each answer from Phase 2 or a HARD GATE, change requests included, is reflected in the spec as a `DEC` line, an Out of Scope line or an AC, so the spec hash changes and the gate reviews it; `history.md` keeps the words.
 - **A split**: the request is never rewritten. The user's split answer (source `size check`) is an Exclude answer for the parts it leaves to other features, for every reader of the request record.

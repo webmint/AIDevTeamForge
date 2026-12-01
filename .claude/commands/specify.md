@@ -96,7 +96,7 @@ Before doing ANY analysis, read these files for context:
    - `docs/features/*.md` — scan for features related to the request
    - `docs/api/*.md` — if the request involves API changes
    - If `docs/` doesn't exist or is empty, skip — rely on codebase analysis in Phase 3
-5. The `/research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when the user names one or `$ARGUMENTS` is its path. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Its recommendation is weighed in Phase 2. Check it is not stale: after `git fetch origin`, run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale.
+5. The `/research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when the user names one or `$ARGUMENTS` is its path. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin`, run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale.
 
 ## PHASE 1.5: Prior Art
 
@@ -108,6 +108,10 @@ Answers "does the product already do this, or something that overlaps or contrad
 4. **Record** the section "2a. Prior art" (template below): one row per candidate. A candidate that is unrelated after reading is listed as such. "None: no candidate for <need>; searched <scopes and terms>, read <docs>" is a valid entry.
 
 Prior art is behavioural: it records what the product already does and whether this spec reuses, extends or replaces that behaviour. How to reuse it (which symbol to call) is decided in `/plan`. A spec that re-specifies an existing capability as new behaviour, or states an AC that contradicts a candidate's behaviour without saying so, is the defect this step prevents.
+
+### 1.6: Small Change
+
+Read `.claude/commands/_specify-checks.md` → "Small Change" and apply it.
 
 ## PHASE 2: Clarify Requirements
 
@@ -162,9 +166,11 @@ git checkout -b spec/<directory name>
 ```
 Inform the user: `Created and switched to branch spec/<directory name>`. This ensures the branch and directory always share the same name.
 
-### Spec type: feature or structural
+### Spec type: feature, structural or change
 
-A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change goes through `/fix` or its own feature spec) or stays a feature spec.
+A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change goes through a change spec or its own feature spec) or stays a feature spec.
+
+A spec is a **change** spec when the user chose it at 1.6. Its Current State is Now, quoted from the code; its acceptance criteria are After; its Affected Areas lists the files. It runs no gate (`_independent-gate.md`), no `/plan` and no `/breakdown`, and no Size Check: once approved, `/fix` builds it, then `/review`, `/verify` and `/finalize` run as for any spec.
 
 A structural spec runs a lean pipeline: the plan-gate runs the architect lens only (plus the security lens when the spec touches access control, privileged code, permissions or authentication), and the breakdown-gate is skipped. Everything else runs as for a feature spec.
 
@@ -184,7 +190,7 @@ A new spec takes this template. Read `.claude/commands/_writing.md` → "Specs" 
 **Date**: [YYYY-MM-DD]
 **Status**: Draft | Approved | In Progress | Complete
 **Author**: Claude + [User]
-**Type**: feature | structural
+**Type**: feature | structural | change
 **Format**: 2
 [The `Audit gate: …` line from Phase 0.4, verbatim; omit when `auditGate` is unset]
 
@@ -245,11 +251,11 @@ A new spec takes this template. Read `.claude/commands/_writing.md` → "Specs" 
 
 ### Size Check
 
-A `**Format**: 2` spec, once its criteria are written: run `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*` and apply `.claude/storage-rules.md` → "Feature Size".
+A `**Format**: 2` feature or structural spec, once its criteria are written: run `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*` and apply `.claude/storage-rules.md` → "Feature Size".
 
 ## PHASE 4.5: Independent Gate (spec-gate)
 
-Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs/<KEY|NNN>-[feature-name]/spec.md`. Apply its loop before presenting the spec.
+Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs/<KEY|NNN>-[feature-name]/spec.md`. Apply its loop before presenting the spec. A change spec skips it.
 
 ## PHASE 5: User Approval
 
@@ -260,7 +266,7 @@ Read `.claude/commands/_approval.md` and run it: the user approves the spec by a
 - each value the run picked within an answer or the request, with the answer it came from (its `Q-N` in brackets) or "the request";
 - after a Size Check split, each other part as `/research "<request>"`.
 
-Once approved, the user runs `/plan`.
+Once approved, the user runs `/plan` (a change spec: `/fix specs/<KEY|NNN>-*`).
 
 A change request that adds or excludes scope is appended to the request record, verbatim and dated.
 

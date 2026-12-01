@@ -24,6 +24,7 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 | `audit-gate` | `/specify` 0.4: exit 1 (an audit is due); exit 2 on a remediation request after the retry; spec type unsure | Exit 1 and the remediation exit 2: STOP 8, return `blocked (audit due)`; never "start anyway". Spec type: `structural` only when the request remediates audit themes or names no behaviour change; record the choice |
 | `ticket` | `/research` Phase 5 and `/specify` Phase 4, the request holds several ticket keys (`.claude/storage-rules.md` → "Feature Directories") | Never chosen autonomously: return `blocked (user gate ticket)` with the keys found |
 | `scope` | `/research` Phase 5 and `/specify` Phase 4 "Size Check", a size signal fires and no choice is recorded (`.claude/storage-rules.md` → "Feature Size") | Never chosen autonomously: return `blocked (user gate scope)` with the signals, their numbers and the options. After a split, the runner that took the answer lists the other parts under `follow-ups:` |
+| `small-change` | `/specify` 1.6, the small-change signal holds (`_specify-checks.md` → "Small Change") | Never chosen autonomously: return `blocked (user gate small-change)` with the four facts and the two options |
 | `existing-spec` | `/research` Phase 1, an existing spec covers the topic | Return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec |
 | `clarify` | `/specify` Phase 2, `/plan` questions, `/fix` questions | Answer from the sources of truth. When they do not answer, take the recommended option and record it as a decision. A question that falls under STOP 1 or 2 is a STOP |
 | `specify` | `/specify` Phase 5 HARD GATE | Never self-approved: the user answers the items (`_approval.md` → "Conductor Mode") |
@@ -36,7 +37,7 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 | `intent` | `/verify` Phase 3.5, the intent check lists DIRECT surfaces the request record (`_intent-check.md`) does not answer yet | STOP 1: write the run report and return `blocked (intent: <n> questions)` with the surfaces as questions; never answer them from the sources of truth or the spec. The answers come back on resume (`/conduct` → "Runner Outcomes") |
 | `bugs` | `/verify` 9.3 bug filing | "Yes": file every issue. The runner never fixes product code; the conductor runs one `/fix` per bug |
 | `fix-scope` | `/fix` Phase 1, "larger than expected" | STOP 1: return `blocked`; the conductor parks it and proposes a `/specify` |
-| `fix` | `/fix` Phase 2 diagnosis HARD GATE | Self-confirm the root cause once the evidence shows it (a reproduction, a failing test or a quoted code path), and record it. Without such evidence: STOP 6 after 3 attempts |
+| `fix` | `/fix` Phase 2 diagnosis HARD GATE | Self-confirm the root cause once the evidence shows it (a reproduction, a failing test or a quoted code path), and record it. Without such evidence: STOP 6 after 3 attempts. A change spec's gate (`_fix-change.md`): self-confirm and record it. A direct change never runs in a runner |
 | `commit` | `/finalize` and `/fix` source-repo squash message (wrapper mode) | Use the proposed message |
 | `research-save` | `/research` "Save this research as feature …?" | Yes: create the feature directory and its spec branch, commit the report; the result block names the directory |
 

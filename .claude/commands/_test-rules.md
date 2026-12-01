@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Test Rules: What a Test Must Prove
 
-Referenced by `/execute-task` (the implementer prompt's Rules and the task review's input 5), by `/breakdown` for the boundary done condition, and by the agents that write tests. Five rules a test can fail, each reported by its name, then how reviewers apply them.
+Referenced by `/execute-task` (the implementer prompt's Rules and the task review's input 5), by `/fix` for a change (`_fix-change.md`), by `/breakdown` for the boundary done condition, and by the agents that write tests. Five rules a test can fail, each reported by its name, then how reviewers apply them.
 
 ## Purpose
 

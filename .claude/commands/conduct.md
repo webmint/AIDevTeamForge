@@ -52,12 +52,12 @@ This session runs only the loop:
 | wave | `execute-task W<n>` (one runner per wave, in order; `next` names the wave) | `MODEL_LIGHT` | medium |
 | review | `review specs/<KEY|NNN>-*` | `MODEL_DO` | medium |
 | verify | `verify specs/<KEY|NNN>-*` | `MODEL_THINK` | high |
-| fix | `fix bugs/NNN-*.md` (one runner per bug) | `MODEL_DO` when the bug names its root cause, else `MODEL_THINK` | medium / high |
+| fix | `fix bugs/NNN-*.md` (one runner per bug), or `fix specs/<KEY|NNN>-*` (a change spec) | `MODEL_DO` when the bug names its root cause or for a change spec, else `MODEL_THINK` | medium / high |
 | closing | `finalize specs/<KEY|NNN>-*` (the feature summary is its Phase 1.4, the escape analysis its Phase 1.5), then the pull request when `MERGE_MODE` is `pr` | `MODEL_DO` | medium |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" (only in `MERGE_MODE` `pr`, after a red CI fix or a rebase) | `MODEL_DO` | medium |
 
 - Every runner is a `general-purpose` subagent (it needs the Skill and Agent tools; nested agents work). Specialist agents the commands launch keep their own definitions.
-- A structural spec (`**Type**: structural`) skips the breakdown-gate, as `_independent-gate.md` says; the phases are the same.
+- A structural spec (`**Type**: structural`) skips the breakdown-gate, as `_independent-gate.md` says. A change spec runs specify, fix, review, verify, closing.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the authoring runner returns the user gate itself (`_approval.md`).
 - `/plan` always runs in a fresh runner after the spec-gate, or after `/specify` when its gate is off; it never resumes the `/specify` runner.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher (a wave after `failed` or `blocked`: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
@@ -73,7 +73,7 @@ Wait for your nested agents by their completion notifications: never with sleep 
 Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md. Return only the result block (`_autonomous-mode.md` → "Result block").
 ```
 
-- **Branch**: the spec branch the runner works on; the default branch for `research`, which creates the spec branch (`spec-cost.py` then counts those calls under the branch each was made on).
+- **Branch**: the spec branch the runner works on; the default branch for `research`, which creates the spec branch.
 - **research**: starts on the default branch and creates the feature directory and its spec branch (`_autonomous-mode.md`, point `research-save`). Later runners get that `Feature:` and `Branch:`.
 - **spec-gate**, **plan-gate**: the `Invoke Skill` sentence reads "Read .claude/commands/_independent-gate.md, run the <gate> on <the spec or the plan>, then follow .claude/commands/<specify|plan>.md from its gate step to its end."
 - **closing** adds to its prompt, when `MERGE_MODE` is `pr`: "After /finalize, open the pull request as `_autonomous-mode.md` → "Pull Requests" says, and put its URL in `artifacts:`."
