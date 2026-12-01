@@ -52,7 +52,7 @@ Find only what the slicing needs:
 
 **Scope**: when `CLAUDE.md` specifies a Source Root other than `.`, search only inside it. When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`). Read at most 10 files in all.
 
-No feasibility verdict, no comparison of approaches, no web research: each leaf's own `/research` does that.
+No search of the code, no web research: each leaf's own `/research` does that.
 
 **An unfamiliar technology**: when slicing needs facts this look cannot give (a technology neither the project nor you know well enough to name the steps of its path), say so and stop. Recommend `/research "<the intent>"` on the whole intent first, then `/decompose` with an intent that names the chosen approach.
 

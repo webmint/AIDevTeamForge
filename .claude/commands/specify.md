@@ -102,7 +102,7 @@ Before doing ANY analysis, read these files for context:
 
 Answers "does the product already do this, or something that overlaps or contradicts it?" before the questions of Phase 2 are asked, because prior art changes them.
 
-1. **Search.** Start from the research report's "Reuse or Extend" rows, when there is one. Scan the feature docs related to the request (Phase 1 step 4) and search the search scopes for the request's concepts by name and meaning. The search scopes are `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json` (`python3 scripts/forge/quality_profile.py scopes` prints them; the source directories when unset).
+1. **Search.** Start from the research report's "Definitions and Copies" rows, when there is one. Scan the feature docs related to the request (Phase 1 step 4) and search the search scopes for the request's concepts by name and meaning. The search scopes are `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json` (`python3 scripts/forge/quality_profile.py scopes` prints them; the source directories when unset).
 2. **Pick 0-5 candidates by meaning**: code or documented behaviour that the request needs, extends, re-specifies or may contradict.
 3. **Open only the candidates.** Read the entry point's declaration and doc comment, and the candidate's section of its feature doc. When the spec may change shared behaviour, search the scopes for its callers.
 4. **Record** the section "2a. Prior art" (template below): one row per candidate. A candidate that is unrelated after reading is listed as such. "None: no candidate for <need>; searched <scopes and terms>, read <docs>" is a valid entry.

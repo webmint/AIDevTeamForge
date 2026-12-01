@@ -5,6 +5,23 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.56.0] - 2026-12-01
+
+`/research` finds all the code a request touches, with each concept's registered definition and its copies, and decides nothing: `/specify` decides what, `/plan` decides how.
+
+### Changed
+- **`/research` reports facts only** (`research.md`): in a field audit, one design defect (a local validator widened beside the registered presets) started as a `/research` recommendation that the plan adopted and the task prescribed; in plan replays on the same reports it came back every run.
+  - Removed: the `**Verdict**` line, the Approaches with their `**Recommended approach**`, the `## Recommendation` section, the "Reuse / extend / replace" column and the "extract a shared definition before adding a copy" advice on a repeated block.
+  - "Reuse or Extend" becomes **Definitions and Copies**: per concept, its definition (with its registry row, or "not registered"), its copies with their count and paths, and what it does. External Research lists each library's facts without a pick; Constitution Constraints say what each rule requires of the code the request touches.
+  - The search covers the code the request touches and its direct callers and callees, the code a new piece would sit beside or copy, and each concept's registered definition (`check-canonical-sources.py --concepts`/`--rows`) and copies; it stops when each concept has its definition and copies located. The limit of 10 files read is gone.
+  - The Feature Size question stays: the user decides a split, and it sets the feature directories `/research` creates.
+- **`/plan` carries the report's copies into its design** (`_plan-checks.md` → "The /research Report"): each Definitions and Copies row the plan's code uses, changes or copies gets a Reuse Map row, and its copies a "Copies and Hubs" row decided by the plan's copy rules. A report from before 1.56.0 is read through its Reuse or Extend rows, whose advice settles nothing.
+- `/specify` no longer takes the report's recommendations as its default options (`_specify-checks.md`); its prior-art search starts from the Definitions and Copies rows.
+- An agreement leaf of `/decompose` reads the proposed interface from the report's new `## Proposed interface` section, written only for such a leaf.
+- Measured on the 1.50 fixtures: three `/research` runs had no verdict or advice; on the copy fixture both named all 9 key classes and the repeated call block with its count (9), at $0.81-1.38 a run. One `/specify` → `/plan` chain on that report: the plan extracted the block into a shared definition with a seam task before the new feature, without the report saying "extract".
+- **For existing projects**: no migration. The changed commands are template-owned, so `update.sh` replaces them.
+- Template version: 1.55.0 → 1.56.0
+
 ## [1.55.0] - 2026-12-01
 
 `/review` and `/review-pr` re-read the comments and documents that name code the change edited elsewhere, and `comment_lint.py` reads SQL `COMMENT ON` text and blocks process text about work still to come.

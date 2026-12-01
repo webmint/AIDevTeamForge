@@ -22,7 +22,7 @@ No choice is asked by both commands.
 **Settled, not asked.** A choice that one of these decides. The first three decide it only by naming the case, not by implying it or allowing two readings:
 - the whole request record (`_intent-check.md` → "The Request Record", items 1–6): the request and every answer recorded so far;
 - `constitution.md` and `CLAUDE.md`;
-- a fresh `/research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer, and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its "Reuse / extend / replace" column, its Approaches and its `**Recommended approach**` line settle nothing: they give the recommended option;
+- a fresh `/research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer, and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its Codebase Findings (the Definitions and Copies table included) are facts, as below;
 - an existing convention, only for a new instance of itself (the form of a new message, error, exit status or output format), when it applies with one outcome.
 
 A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing convention gets no `DEC` line of its own; answers and stated or picked numbers are recorded as "Answers" and "One number, not a range" say. Facts about what exists (the code, Prior art, the report's Codebase Findings) are read, not asked: they state what exists today and never decide an outcome, except an existing convention as above.
