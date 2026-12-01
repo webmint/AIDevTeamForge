@@ -69,8 +69,7 @@ Tests that assert Now are updated. After gets a test decision with reasoning, un
 
 ## Documentation (replaces Phase 7.5)
 
-- **Change spec**: skip it: `/finalize` Phase 2 documents the feature. Report `**Documentation**: at /finalize`.
-- **Direct change**: in the tech-writer prompt, "A change of behaviour changed these files", `## Change Context` with Now and After instead of Bug Context, and step 3 reads: "If the change touches no documented behaviour or public API: report "No doc update needed" with justification." Documented Now is updated to After.
+Both kinds run it: `/verify` checks a change spec's documentation criteria before `/finalize`, as it checks a feature's docs task. In the tech-writer prompt: "A change of behaviour changed these files", `## Change Context` with Now and After (a change spec adds its criteria) instead of Bug Context, and step 3 reads: "If the change touches no documented behaviour or public API: report "No doc update needed" with justification." Documented Now is updated to After.
 
 ## Commit and Close (replaces 8.1, 8.1.1 and 8.1.5)
 
