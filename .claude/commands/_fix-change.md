@@ -14,7 +14,7 @@ For a change spec, the description is the spec's Summary, 1.2's files are its Af
 
 ## Scope (adds to 1.3)
 
-1.3's prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency. Same prompt, same autonomous point.
+1.3's prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
 ## What Changes (replaces 2.1, 2.2 and 2.2a)
 

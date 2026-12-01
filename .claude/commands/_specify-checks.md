@@ -57,13 +57,14 @@ A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing co
 
 Runs once Prior art is recorded (`/specify` Phase 1.6), before the questions. Skip it when the directory already has a `spec.md`, or when `history.md` already records an answer with source `small-change check`.
 
-The signal holds when all four do, judged from the request, the research report and Prior art:
+The signal holds when all five do, judged from the request, the research report and Prior art:
 1. At most 5 source files change (tests, docs, specs, generated files and locale files not counted).
 2. No new source file.
 3. No new table, endpoint or dependency.
 4. The request changes existing behaviour and adds no new part of the product (a page, screen, flow or entity).
+5. At most two layers change (the layers of `.claude/storage-rules.md` → "Feature Size": database, API, interface, another module). A change through the database, the API and the interface needs a plan for the contract between them.
 
-When it holds, show the user the four facts with their numbers (the files by path) and ask: "A change spec, built by `/fix` (recommended)" or "A full spec". The user decides; autonomous point `small-change`. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
+When it holds, show the user the five facts with their numbers (the files by path) and ask: "A change spec, built by `/fix` (recommended)" or "A full spec". The user decides; autonomous point `small-change`. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
 
 - **Change spec**: `**Type**: change` (`/specify` → "Spec type"). Phase 2 asks its Decision Points as for any spec.
 - **Full spec**: the run goes on as before. When the signal does not hold, nothing is asked.

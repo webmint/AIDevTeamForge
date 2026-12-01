@@ -20,7 +20,7 @@ Use `/fix` when:
 - The bug is small and localized (1-5 files affected)
 - The root cause is likely a single mistake (wrong value, missing check, typo, null reference)
 - No architectural changes are needed
-- Or a small change: different behaviour, at most 5 files, no new module, table, endpoint or dependency
+- Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
 
 Use `/specify` instead when:
 - A change larger than that, or one whose request leaves a product decision open
