@@ -21,7 +21,7 @@ Verifies completed tasks against the original specification's acceptance criteri
    - **Guard**: If `constitution.md` contains `_Run /constitute to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/verify`."
 5. Read `.claude/memory/MEMORY.md`
 
-**Change spec** (`**Type**: change`, built by `/fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/review` Phase 4.5. Where a step names `/execute-task`, `/plan` or `/breakdown` to fix a gap, read `/fix specs/<KEY|NNN>-*`.
+**Change spec** (`**Type**: change`, built by `/fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/review` Phase 4.5, in the Source Root in wrapper mode. Where a step names `/execute-task`, `/plan` or `/breakdown` to fix a gap, read `/fix specs/<KEY|NNN>-*`.
 
 ## PHASE 2: Read Review Report
 

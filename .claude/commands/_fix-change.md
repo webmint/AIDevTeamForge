@@ -8,13 +8,17 @@ Read by `/fix` when its input is a change (`fix.md` 1.0), and by `_recovery.md` 
 - **Change spec**: the argument is a spec directory whose `spec.md` says `**Type**: change` (written by `/specify`, approved by the user). Its Current State is Now, its acceptance criteria are After.
 - **Direct change**: the user asks for different behaviour in words, or gives a bug file that asks for it.
 
+## Input (1.0 to 1.3)
+
+For a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
+
 ## Scope (adds to 1.3)
 
 1.3's prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency. Same prompt, same autonomous point.
 
 ## What Changes (replaces 2.1, 2.2 and 2.2a)
 
-- **Change spec**: Now, After (the criteria), the files (Affected Areas) and the user's answers (`history.md`) come from the spec. Read the code they name. A reading of the request that the spec does not settle and that leads to different code is a spec gap: stop, name it, and recommend `/specify specs/<KEY|NNN>-*` to revise the spec.
+- **Change spec**: its `**Status**` must be `Approved`; otherwise stop: "⛔ The change spec is not approved. Finish `/specify` first." Now, After (the criteria), the files (Affected Areas) and the user's answers (`history.md`) come from the spec. Read the code they name. A reading of the request that the spec does not settle and that leads to different code is a spec gap: stop, name it, and recommend `/specify specs/<KEY|NNN>-*` to revise the spec (autonomous: STOP 1, return `blocked (spec gap: <the reading>)`).
 - **Direct change**: state Now (the current behaviour, with the code path quoted), After, and the files. List the defensible readings of the request (as `_intent-check.md` uses the term) that lead to different code, and ask each one, one at a time, with a recommended option. A behaviour that deletes, overwrites, unticks or clears what the user entered or saved, or moves money or stock, is asked as such, with the option that loses none of the user's data as the default. When the answers open a product decision beyond the request, stop and recommend `/specify`.
 - **Copies** (replaces IMPORTANT RULES 2's consolidation exception): when the logic being changed is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; a search when `ratchets` has no `groupsCommand`), the spec decides which copies change; for a direct change, ask it as a reading, recommended "every copy that implements the same rule". When every copy changes, rule 2's two forms apply.
 - No class sweep: it searches for a defect class.
