@@ -86,6 +86,10 @@ Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and i
 4. The checklist `.claude/checklists/task-review.md`, when it exists and its `**Gate**:` line does not say `off`: report every failed item by its id.
 5. Instruction: "Run your whole checklist at maximum strictness. The author's skill level is unknown: verify every claim against the file content at the PR head, not against the diff's framing. For architecture and patterns, search the rest of the repository (not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds. A new way of doing something the repository already has a pattern for is at least a Warning, even when the new code works. A hand-written type that overlaps a generated or shared type is Critical. Constitution violations are Critical."
 
+## PHASE 2.5: Comment and Document Truth
+
+When step 5 fetched the PR head, run `/review` → PHASE 4.7 with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`, telling the agent to read the final code at that ref (`git show refs/forge/review-pr/<N>:<path>`). Each false sentence is a **Warning** under Constitution & Architecture. Without the PR head, list the check under "Not reviewed".
+
 ## PHASE 3: Security Review
 
 If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent (its full content opens the prompt). Give it the diff, the changed files and how to read them at the PR head, the issue or PR description, the constitution's security rules and the relevant MEMORY.md entries. Instruction: "Constitution violations are Critical regardless of other severity factors. The author's skill level is unknown: verify, do not trust the diff's intent."

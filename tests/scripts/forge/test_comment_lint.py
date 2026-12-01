@@ -312,6 +312,41 @@ class DocComments(Case):
         code, out, _e = self.run_lint()
         self.assertEqual(self.codes(out), [(1, "C3")])
 
+    def test_sql_comment_on_strings_are_judged_without_length_checks(self):
+        long_text = " ".join(f"Sentence {i} of the stored description." for i in range(40))
+        self.write("db/f.sql", "\n".join([
+            "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;",
+            "COMMENT ON FUNCTION f() IS 'The single definition (spec 054 LD-5); it''s read by g.';",  # 2 C1
+            "COMMENT ON COLUMN t.c IS 'First line,",
+            "readers move to h in later work.';",                                                    # 4 C5
+            f"COMMENT ON TABLE t IS '{long_text}';",                                                # 5 nothing
+            "SELECT 'COMMENT ON x IS' AS y;",
+            "",
+        ]))
+        code, out, _e = self.run_lint()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.codes(out), [(2, "C1"), (4, "C5")])
+
+    def test_forward_looking_process_text_blocks(self):
+        self.write("src/w.ts", "\n".join([
+            "// The callers move here in a later task.",         # 1 C5
+            "const a = 1;",
+            "// Wired by the follow-up spec.",                    # 3 C5
+            "const b = 2;",
+            "// Reserved for future work.",                       # 5 C5
+            "const c = 3;",
+            "// The next step of the parser reads the header.",   # 7 nothing
+            "const d = 4;",
+            "// Retries the task later if the queue is full.",    # 9 nothing
+            "const e = 5;",
+            "// Future changes to the format stay in this file.",  # 11 nothing
+            "const f = 6;",
+            "",
+        ]))
+        code, out, _e = self.run_lint()
+        self.assertEqual(code, 1)
+        self.assertEqual(self.codes(out), [(1, "C5"), (3, "C5"), (5, "C5")])
+
     def test_licence_header_is_skipped(self):
         self.write("src/f.js", "/*\n * Copyright 2026 Example. Licensed under MIT.\n * See AC-1 nowhere.\n"
                    + "".join(" * filler\n" for _ in range(8)) + " */\nconst a = 1;\n")
