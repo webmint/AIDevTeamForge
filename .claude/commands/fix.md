@@ -1,16 +1,18 @@
-# /fix — Small Bug Fix Workflow
+# /fix — Small Bug Fix or Small Change
 
-Lightweight workflow for diagnosing and fixing small bugs. Uses the project's agents and enforces all constitution rules without the overhead of the full spec→plan→breakdown pipeline.
+Lightweight workflow for diagnosing and fixing small bugs, and for building small changes. Uses the project's agents and enforces all constitution rules without the overhead of the full spec→plan→breakdown pipeline.
 
 ## Usage
 ```
 /fix "description of the bug"
 /fix "description" --file path/to/suspected/file.ts
 /fix bugs/NNN-short-description.md
+/fix specs/<KEY|NNN>-*              (a change spec)
+/fix "a small change"
 ```
 
 ## Arguments
-- `$ARGUMENTS` — Either a path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), or a description of the bug with an optional `--file` flag. If empty, ask the user to describe the bug.
+- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
 
 ## When to Use /fix vs /specify
 
@@ -18,14 +20,13 @@ Use `/fix` when:
 - The bug is small and localized (1-5 files affected)
 - The root cause is likely a single mistake (wrong value, missing check, typo, null reference)
 - No architectural changes are needed
+- Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
 
 Use `/specify` instead when:
-- The "bug" is actually a missing feature or behavior change
+- A change larger than that, or one whose request leaves a product decision open
 - Multiple components need coordinated changes
 - The fix requires architectural decisions or trade-offs
 - You're unsure of the scope
-
-If during diagnosis (Phase 2) the bug turns out to be larger than expected, STOP and recommend the user run `/specify` instead. Do not attempt large fixes through `/fix`.
 
 ## Source Repo Auto-Commit (Wrapper Mode)
 
@@ -62,6 +63,8 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 ### 1.0: Input Detection
 
 Determine whether `$ARGUMENTS` is a bug file path or a plain description.
+
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name. A conductor runner's `/fix` is a bug or a change spec.
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
 1. Read the bug file
@@ -397,8 +400,6 @@ git add [test files you modified] && git commit -m "[WIP] Fix: [short descriptio
 
 Update `.claude/wip.md` — change Phase to `7.5 (Documentation)`.
 
-Always invoke the tech-writer — let it decide whether documentation changes are needed.
-
 ### 7.5.1: Load Tech-Writer Agent
 
 Read `.claude/agents/tech-writer.md` and include its **full content** as the opening section of the agent prompt. If the file does not exist, proceed with the inline prompt alone.
@@ -520,7 +521,6 @@ If anything noteworthy happened during the fix, update `.claude/memory/MEMORY.md
 
 Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md (Known Pitfalls, What Worked, What Failed, External API Quirks, etc.).
 
-Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work — not every bug fix needs a memory entry.
 
 ## PHASE 10: Session State Update
 
@@ -532,7 +532,6 @@ If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWR
 4. Update "Files Modified Recently" with the files changed in this fix
 5. Re-estimate context load based on the new task count
 
-If `.claude/session-state.md` does not exist, skip this phase — session state is only initialized by `/execute-task` or `/specify`.
 
 After writing, verify the file is under 40 lines. If over, trim oldest entries from "Key Decisions" and "Files Modified Recently."
 
@@ -541,11 +540,11 @@ After writing, verify the file is under 40 lines. If over, trim oldest entries f
 1. **Diagnose before fixing** — never apply a fix without understanding the root cause. Guessing wastes time and can introduce new bugs
 2. **Minimal changes only** — fix the bug, nothing else. No refactoring, no improvements, no "while I'm here" changes. Consolidation exception: when the defect sits in logic that is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), the fix either extracts the shared definition and fixes it once (within the 5-file limit of rule 6) or fixes every copy and lists the copies in the report; a fix in one copy only leaves the defect in the others
 3. **Constitution is law** — all fixes must comply with constitution rules. Constitution violations are always critical
-4. **Hard gate on diagnosis** — the user must confirm the diagnosis before any code is changed
-5. **Self-repair before escalation** — when verification fails, attempt automatic repair (up to 3 times) before stopping
+4. **Hard gate on diagnosis** — 2.4
+5. **Self-repair before escalation** — Phase 5
 6. **Scope discipline** — if the fix grows beyond 5 files, stop and recommend `/specify`. Small bugs get `/fix`, big bugs get the full pipeline
 7. **Crash safety** — always write `wip.md` before making changes and delete it only after the final commit. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
-8. **Verify everything** — even if hooks ran, run explicit verification after the fix
+8. **Verify everything** — Phase 5, even after hooks
 9. **Test intentionally** — not every fix needs a test, but every fix needs a test *decision* with reasoning
 10. **Memory is selective** — only record genuinely useful patterns and pitfalls, not routine fixes
 11. **Review agents are not optional** — Phase 6 (code-reviewer) and Phase 7 (qa-engineer) run as separate agents every time. Never replace either with a self-review, even when the change looks trivial. The Phase 8 report states both verdicts.

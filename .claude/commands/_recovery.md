@@ -71,6 +71,8 @@ Wait for user to choose.
 
 First, check the Phase field in wip.md to determine where execution was interrupted:
 
+For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/fix`: in Phase 8 it commits as that file's "Commit and Close" says.
+
 - **Phase 4 (Complete)** — for `execute-task`: the task was verified, reviewed, and marked complete. Code is committed. Delete wip.md and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix` and `refactor`: check whether the squash already happened. If wip.md says "Squash Applied", retry the commit only. If squash hasn't happened, run the squash from the start.
 

@@ -706,6 +706,11 @@ class Scope(Base):
         self.assertIn("agent's judgement: 3 or more layers", out)
         self.assertTrue(out.rstrip().endswith("scope: rows fired"))
 
+    def test_change_spec_reads_as_feature_and_fires_nothing_when_small(self):
+        result = spec_lint.scope(scope_spec(criteria=3, rows=2, kind="change"))
+        self.assertEqual((result.kind, result.criteria, result.fired), ("feature", 3, []))
+        self.assertEqual(spec_lint.lint(scope_spec(criteria=3, rows=2, kind="change"))[0], [])
+
     def test_list_items_count_as_rows_only_without_a_table(self):
         text = scope_spec(rows=2, kind="structural")
         text = text.replace("## 5. Out of Scope", "- `src/list/a.py`\n- `src/list/b.py`\n\n## 5. Out of Scope")

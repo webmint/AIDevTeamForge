@@ -22,7 +22,7 @@ Use `/refactor` when:
 - No new features or behavior changes are needed
 
 Use `/specify` instead when:
-- The refactoring requires behavior changes or new features
+- The refactoring requires behavior changes (a small one goes to `/fix`) or new features
 - Multiple components need coordinated architectural changes
 - More than 5 files are affected
 - The restructuring requires design decisions or trade-offs

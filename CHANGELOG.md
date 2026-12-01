@@ -5,6 +5,24 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.57.0] - 2026-12-01
+
+A small change that is not a bug gets a short path: `/specify` offers a change spec, which `/fix` builds without gates, `/plan` or `/breakdown`, and `/review`, `/verify` and `/finalize` close as for any spec. `/fix` also takes a small change asked directly.
+
+### Added
+- **Change spec** (`**Type**: change`; `specify.md` Phase 1.6, `_specify-checks.md` → "Small Change"): a field survey of 9 workspaces found 28 of 343 specs (8%; 10-12% of client product work) were small changes that are not bugs, and every one ran the full chain. Where cost was recorded, a 1-file change cost $30.40, of which the code was $0.37 and its review $0.29; most of the rest went to the spec and plan gates and `/plan`.
+  - `/specify` asks once, after Prior art, when all five hold: at most 5 source files change (tests, docs, specs, generated and locale files not counted); no new source file; no new table, endpoint or dependency; the request changes existing behaviour and adds no page, screen, flow or entity; at most two layers change (database, API, interface, another module). The user chooses "a change spec, built by `/fix`" or "a full spec"; the answer is a `small-change check` entry in `history.md`. Autonomous point `small-change`: never chosen by a runner.
+  - A change spec: Current State is Now, quoted from the code; the criteria are After; Affected Areas lists the files. Its Decision Points and the approval items run as for any spec. It runs no spec-gate (`Gate spec-gate: skipped (change spec)`), no `/plan` and no `/breakdown`, and its next command is `/fix specs/<dir>`.
+- **`/fix` builds a change** (`_fix-change.md`, a new partial; `fix.md` 1.0 names three kinds: bug, change spec, change asked directly). For a change, the partial's sections replace the bug steps: Now/After instead of a root cause, no class sweep, a gate on Files/Approach/Agent/Risk (a change asked directly also states Now/After and asks each reading of the request one at a time, a destructive behaviour with the option that loses no data as the default), `feat` instead of `fix` for a direct change. Code review, test assessment and documentation run for both kinds. A change spec's `/fix` checks the spec is Approved, leaves its WIP commits for `/finalize`, and names `/review` next.
+- **`/review`, `/verify` and `/finalize` on a change spec**: no `plan.md` and no `tasks/`; the changed files are the branch diff against the review base (in the Source Root in wrapper mode). `/review` takes the spec's decisions where it compares copies against the plan; `/verify` skips the cross-task check and sends its issues through `/fix bugs/NNN`; `/finalize`'s summary has one change row and no plan deviations. `/conduct` runs a change spec as specify, fix, review, verify and closing.
+
+### Changed
+- `/fix` scope: "a missing feature or behavior change" no longer always goes to `/specify`; a change larger than the signal, or one whose request leaves a product decision open, still does. `/refactor` sends a small behaviour change to `/fix`.
+- `/specify` no longer weighs a `/research` recommendation in Phase 2 (the 1.56.0 report has none).
+- Measured on six field cases replayed from their original requests (`/research` → `/finalize`, headless): the three small changes became change specs and delivered the merged behaviour (one identical line; one identical removal; one core rule identical, with two extra parts the original never decided, each asked before approval), at $7.67, $5.78 and $14.81 against a recorded $30.40 for the third ticket's full chain. The third exceeded the $12 target: `/verify` found an impossible case in one criterion, a false doc comment and test gaps, and the three `/fix bugs` rounds cost $6.5. A 3-file change across the database, the API and the screen passed the first four conditions, and `/fix` left its migration ungenerated, which led to the fifth; rerun, it went to a full spec. The same request given straight to `/fix` stopped at its scope check, and a 7-file change was never offered the short path.
+- **For existing projects**: no migration. The changed commands and the new partial are template-owned, so `update.sh` installs or replaces them.
+- Template version: 1.56.0 → 1.57.0
+
 ## [1.56.0] - 2026-12-01
 
 `/research` finds all the code a request touches, with each concept's registered definition and its copies, and decides nothing: `/specify` decides what, `/plan` decides how.

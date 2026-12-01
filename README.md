@@ -128,6 +128,8 @@ With `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (Question 10 o
 
 ```
 /fix "bug description"         ← small bugs (1-5 files)
+/fix "small change"            ← a small behaviour change, asked directly (1-5 files)
+/fix specs/012-change          ← build a change spec (from /specify's small-change check)
 /fix bugs/003-null-check.md   ← fix from bug backlog
 /refactor path/to/file.ts     ← behavior-preserving restructuring
 /security src/api/             ← security review (file, dir, or --full for codebase)
@@ -139,7 +141,7 @@ With `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (Question 10 o
 /research "topic or idea"      ← what exists: code, definitions, copies
 ```
 
-- **`/fix`** — Diagnose → delegate to agent → verify → code review → test assessment → doc update. Accepts enriched bug files with AC/expected/actual behavior context. Self-contained (own squash, own docs). Escalates to `/specify` if scope > 5 files.
+- **`/fix`** — Diagnose → delegate to agent → verify → code review → test assessment → doc update. Accepts enriched bug files with AC/expected/actual behavior context. Self-contained (own squash, own docs). Escalates to `/specify` if scope > 5 files. Also builds a small change (`_fix-change.md`): asked directly, with its readings asked one at a time and a Now/After gate; or a change spec, which `/specify` offers when the change touches at most 5 files and at most two layers, and adds no module, table, endpoint or dependency. A change spec skips the gates, `/plan` and `/breakdown`: `/fix` builds it, then `/review`, `/verify` and `/finalize` run as for any spec.
 - **`/refactor`** — Analyze 9 categories → propose (partial approval supported) → delegate to agent → verify → code review → test assessment → doc update. Auto-selects agent by file layer. Self-contained. Escalates to `/specify` if scope > 5 files.
 - **`/security`** — On-demand security review. Target a file, directory, uncommitted changes, or full codebase (`--full`). Launches security-reviewer agent with constitution context. Reports Critical/High/Medium/Info with CWE identifiers and remediation. Read-only.
 - **`/audit`** — Standalone adversarial whole-codebase audit for periodic "second opinion" quality reviews. Launches code-reviewer, architect, qa-engineer, and security-reviewer in **adversarial mode** with a structured Mislogic Hunt Checklist (naming lies, lying comments, off-by-one, cross-file contradictions, dead branches, contradictory configs, etc.). Reads recent `specs/*/review.md` to track recurring/unresolved issues across features. Anti-hallucination grounding: every finding must include a verbatim quote from the actual code; ungrounded findings are discarded by Phase 4 validation. Writes dated reports to `audits/YYYY-MM-DD-audit.md`. A broad audit also runs a structural lens (ratchets, concepts, variation points, placement), tracks themes with a machine check each, drafts a `## Theme triage` table for the user, and adds one checklist item per root cause; `--since-last` audits what changed since the previous report. Read-only for source code, not auto-committed, **not part of any workflow chain** — the audit gate makes it due after every 3 finished features.
