@@ -136,7 +136,7 @@ With `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (Question 10 o
 /decompose "intent"            ← a large intent into a tree of tickets, each ready for /research
 /report-bug "description"     ← log a bug for later
 /refresh-docs                  ← update stale documentation
-/research "topic or idea"      ← quick feasibility check
+/research "topic or idea"      ← what exists: code, definitions, copies
 ```
 
 - **`/fix`** — Diagnose → delegate to agent → verify → code review → test assessment → doc update. Accepts enriched bug files with AC/expected/actual behavior context. Self-contained (own squash, own docs). Escalates to `/specify` if scope > 5 files.

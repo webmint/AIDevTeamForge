@@ -13,8 +13,9 @@ Read in Phase 0, before Step 1.
 1. **Which report**: the feature directory's `research-report.md`; otherwise the `research/YYYY-MM-DD-<slug>.md` report the request record names (the source of a `### Request` entry in `history.md`, or an older spec's Request section). None: Phase 0 runs without one.
 2. **Fresh or stale**: `git fetch origin`, then `git diff --name-only <Investigated at> <ref> -- <Scoped paths>`, `<ref>` being the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]` (as `/specify` Phase 1 step 5). A failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is. Any output, or no `**Investigated at**:` line: the report is stale. It is read for leads only; it settles nothing and is not cited.
 3. **A fresh report**:
-   - Step 1 starts from its Codebase Findings and Reuse or Extend rows. Where they and the spec's "Prior art" disagree, Prior art wins (1.5 step 0).
-   - A signal it answers (its Approaches, External Research and `**Recommended approach**` line) is not researched again: the Key Design Decisions row cites the report and quotes the finding it uses, in a line or two.
+   - Step 1 starts from its Codebase Findings and Definitions and Copies rows (a report older than 1.56.0: its Reuse or Extend rows, whose advice settles nothing). Where they and the spec's "Prior art" disagree, Prior art wins (1.5 step 0).
+   - Each Definitions and Copies row whose concept the plan's code uses, changes or copies gets a Reuse Map row (1.5), and its copies a "Copies and Hubs" row decided by 1.5 step 5: the report lists them and decides nothing.
+   - A signal it answers (its External Research) is not researched again: the Key Design Decisions row cites the report and quotes the finding it uses, in a line or two.
    - A version, API or limit it states is checked again (Context7 first), because the report may predate a release; a difference goes into `research.md`.
    - `research.md` holds only the signals the report does not answer and those differences. With none, there is no `research.md`, and Supporting Documents lists the report.
 

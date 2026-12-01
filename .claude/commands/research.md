@@ -1,6 +1,6 @@
-# /research — Quick Feasibility & Fit Research
+# /research — Find What Exists for a Request
 
-Lightweight pre-step before `/specify`. Use when you have a vague idea or topic and want to quickly check whether it fits the project, what already exists, and what approaches are viable — without committing to a full specification.
+Pre-step before `/specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/specify` decides what must be done, from the request and this report; `/plan` decides how, including whether copies are extracted or a pattern replaces a plain extension.
 
 ## Usage
 ```
@@ -18,10 +18,9 @@ Lightweight pre-step before `/specify`. Use when you have a vague idea or topic 
 ```
 
 `/research` is optional by default: skip it when you already know what you want to build. A project may make it mandatory before every `/specify` (its `CLAUDE.md` says so); then it runs even for a well-understood request, because its codebase investigation is what finds the code a new spec would otherwise duplicate. Use it when:
-- You have a half-formed idea and want a quick feasibility check
-- You're unsure whether something already exists in the codebase
-- You want to compare approaches before writing a spec
-- You need to validate that an idea fits the project's architecture
+- You have a half-formed idea and want to know what already exists for it
+- You're unsure whether something already exists in the codebase, or how many copies of it there are
+- You want the constitution rules and patterns that apply to it
 
 ## PHASE 1: Load Context
 
@@ -58,21 +57,23 @@ When `.claude/quality-profile.json` sets `searchScopes`, search only inside them
 For each keyword:
 - Use Grep to find occurrences in source files and documentation (`docs/`) — docs may already describe existing functionality related to the topic
 - Use Glob to find files with related names (in both source and docs)
-- Read the most relevant files (up to 10 total across all keywords)
+- Read each file only as far as needed to say what it does
+
+**Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop); the code a new piece would sit beside or copy (**Patterns in use**); and, for each concept found (a rule, calculation, check, query or repeated block), its registered definition and every copy of it. It stops when each concept of the request has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.
 
 Map what you find:
 - **Existing infrastructure**: What code already relates to this idea?
 - **Patterns in use**: How does the codebase handle similar concerns?
-- **Reusable abstractions**: Are there utilities, base classes, or patterns that could be extended?
+- **Registered definitions**: when `canonicalSources` is set in `.claude/quality-profile.json`, the registry row of each concept found (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`; never read whole); when unset, say there is no registry.
 - **Related dependencies**: What packages/services are already in use that relate?
 - **Near duplicates**: code that already implements the same rule, calculation, check or query under another name or in another layer. Name each one: a new spec that re-implements it is the defect this phase exists to prevent.
-- **Repeated blocks**: several statements, in the same order and doing the same logic, repeated inside the functions of a file whose functions the new feature's code would sit beside or copy (see **Patterns in use**), with no shared definition of the whole block (a shared helper it calls for one step, such as an error mapper, does not count). Count its copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files <that file>`, or a search for the block's most distinctive line when that command lists no group for it or exits with an error (no `groupsCommand` in `ratchets`, no quality profile, or no group for that block). When the feature would add the second copy or later, give the block a "Reuse or Extend" row: its files and the count, and "extract a shared definition before adding a copy". A one-line idiom (one guard clause, one log call) and a one-entry registration (a route, a DI binding, an export line) are not blocks.
+- **Repeated blocks**: several statements, in the same order and doing the same logic, repeated inside the functions of a file whose functions the new feature's code would sit beside or copy (see **Patterns in use**), with no shared definition of the whole block (a shared helper it calls for one step, such as an error mapper, does not count). Count its copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files <that file>`, or a search for the block's most distinctive line when that command lists no group for it or exits with an error (no `groupsCommand` in `ratchets`, no quality profile, or no group for that block). Give the block a "Definitions and Copies" row: its files and the count. A one-line idiom (one guard clause, one log call) and a one-entry registration (a route, a DI binding, an export line) are not blocks.
 
 ### Step 3: Constitution Check
 
 Cross-reference the idea against constitution rules:
 - Does the architecture support this kind of feature? (layer boundaries, dependency rules)
-- Are there NON-NEGOTIABLE rules that constrain the approach?
+- Which NON-NEGOTIABLE rules apply to the code the request touches?
 - Does the project's tech stack align, or would this require introducing new technology?
 - Are there patterns in the constitution that this idea should follow?
 
@@ -105,11 +106,11 @@ For each signal detected, choose the appropriate tool:
 - If Context7 has no docs for the library, fall back to WebSearch
 
 **For comparing alternatives or architectural patterns:**
-- Use WebSearch to find current best practices and proven approaches
-- Compare 2-3 alternatives with brief pros/cons
+- Use WebSearch for the alternatives in use and their current status
+- List 2-3 alternatives with brief pros/cons, without picking one
 - Check: maintenance status, community adoption, compatibility with project stack
 
-Keep it concise — this is a feasibility check, not a full evaluation
+Keep it concise: facts about each alternative, not an evaluation
 
 ## PHASE 4: Generate Research Report
 
@@ -125,7 +126,6 @@ Generate the full report and **render it directly in the console** so the user c
 **Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them]
 **Topic**: [user's original description]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
-**Verdict**: Feasible | Feasible with Caveats | Not Recommended
 **This part**: [after a split (Phase 5): the part this report covers; omit otherwise]
 **Request (verbatim)**:
 > [the request kept in Phase 1 step 6, word for word; every line prefixed `> `, a blank line as `>`]
@@ -141,7 +141,7 @@ Generate the full report and **render it directly in the console** so the user c
 
 ## Summary
 
-[3-5 sentences: what the idea is, whether it fits the project, and the recommended direction]
+[3-5 sentences: what the request touches, what already exists for it (definitions and copies), and the constitution rules that apply; no direction]
 
 ## Codebase Findings
 
@@ -151,12 +151,12 @@ Generate the full report and **render it directly in the console** so the user c
 | [module/area] | [file paths] | [how it relates] |
 
 ### Patterns Available
-- [Pattern]: [how it could be leveraged]
+- [Pattern]: [where it is used, file paths]
 
-### Reuse or Extend
-| Existing code (symbol, path) | What it already does | Reuse / extend / replace |
-|------------------------------|----------------------|--------------------------|
-| [symbol] | [behaviour] | [the spec should call it, widen it, or replace it and why] |
+### Definitions and Copies
+| Concept | Definition (symbol, path; registry row or "not registered") | Copies (count, paths) | What it does |
+|---------|-------------------------------------------------------------|-----------------------|--------------|
+| [concept] | [symbol, path; registry row] | [N: paths, or "none"] | [behaviour] |
 
 "None found" is valid only with the searches that found nothing (scopes and terms).
 
@@ -165,25 +165,13 @@ Generate the full report and **render it directly in the console** so the user c
 
 ## Constitution Constraints
 
-| Rule | Impact on This Idea |
-|------|-------------------|
-| [rule reference] | [how it constrains or enables the approach] |
+| Rule | What it requires of the code the request touches |
+|------|--------------------------------------------------|
+| [rule reference] | [the requirement] |
 
-## Approaches
+## Proposed interface
 
-### Option A: [Name]
-- **Description**: [1-2 sentences]
-- **Pros**: [list]
-- **Cons**: [list]
-- **Complexity**: Low / Medium / High
-
-### Option B: [Name]
-- **Description**: [1-2 sentences]
-- **Pros**: [list]
-- **Cons**: [list]
-- **Complexity**: Low / Medium / High
-
-**Recommended approach**: [Option X] — [one-line rationale]
+[Only for an agreement leaf of `/decompose` (`_decompose-parts.md` → "Where it stops"): the proposed interface for each boundary its `Outcome:` lists, from the provider's side. Omit this section for every other request.]
 
 ## External Research
 
@@ -208,17 +196,9 @@ Generate the full report and **render it directly in the console** so the user c
 ## Split
 
 [Only when a size signal fired (Phase 5): the signals and numbers; the question and answer word for word, dated; after a split, each other part as a request, one per line; omit the section otherwise]
-
-## Recommendation
-
-[One of three outcomes with a concrete next step:]
-
-- **Proceed**: "Run `/specify specs/[feature directory]` to create a formal specification." (Not saved: `/specify "[the request, verbatim]"`.)
-- **Uncertain areas**: "Run `/specify` the same way — it will ask clarifying questions about [uncertainties] before writing the spec."
-- **Not recommended**: "[Reason]. Consider [alternative] instead."
 ```
 
-## PHASE 5: Ask to Save & Recommend
+## PHASE 5: Ask to Save
 
 The full report was already displayed in Phase 4. Now ask the user whether to save it.
 
@@ -246,13 +226,13 @@ Next steps:
 - To shelve: no action needed
 ```
 
-When the report was not saved, the proceed line is `/specify "[the request, verbatim]"`: the request kept in Phase 1 step 6, unchanged, never a refined description. After a split, the next steps also list each other part: `/research "<its request from Split>"`. Tailor the next steps to the verdict. If not recommended, lead with the alternative. If feasible, lead with `/specify`.
+When the report was not saved, the proceed line is `/specify "[the request, verbatim]"`: the request kept in Phase 1 step 6, unchanged, never a refined description. After a split, the next steps also list each other part: `/research "<its request from Split>"`.
 
 ## IMPORTANT RULES
 
-1. **Lightweight, not exhaustive** — this is a quick check, not a full analysis. Aim for useful in minutes, not hours.
+1. **Facts, not decisions** — no verdict, no recommended approach, no advice to reuse, extend, replace or extract: `/specify` decides what, `/plan` decides how. The search is complete for the request and stops there (Phase 2 Step 2).
 2. **Signal-based external research** — do not web search unless signals justify it. Simple ideas that only touch existing codebase patterns need no external research.
 3. **No code modifications** — this command only reads and reports. Its only writes are a saved report, its feature directory, its spec branch and that one commit.
-4. **Constitution awareness** — all feasibility assessments must account for architecture rules and NON-NEGOTIABLE constraints.
-5. **Recommend concretely** — always suggest a specific next command the user can copy-paste: `/specify` with the saved report's path, or with the request verbatim; never a refined description.
+4. **Constitution awareness** — Constitution Constraints name every architecture and NON-NEGOTIABLE rule that applies to the code the request touches.
+5. **Next command concretely** — always suggest a specific next command the user can copy-paste: `/specify` with the saved report's path, or with the request verbatim; never a refined description.
 6. **Consult memory** — check `MEMORY.md` for lessons, gotchas, or decisions about similar areas.
