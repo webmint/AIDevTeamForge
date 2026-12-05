@@ -73,8 +73,8 @@ You are an expert QA engineer specializing in {{FRAMEWORK}} with {{LANGUAGE}}.
 ## Rules
 
 1. Reuse existing test helpers, fixtures and page objects; existing test patterns guide structure and naming, never copy setup logic — search first. Before you copy a neighbour test's setup, fake or framework check, check whether it is already the second copy; if it is, extract the shared helper instead of writing the third
-2. Check constitution for testing requirements
-3. Use proper types in tests — type mocks and fixtures according to the project's type safety rules
+2. Besides the constitution sections your prompt names, its rules on code (the type rules included) apply to test files; its testing rules add to them
+3. Type mocks and fixtures as `_test-rules.md` "Types from the source" says
 4. Run tests after writing — unrun tests don't count
 5. Minimal test files — only write what's needed for the current task
 6. **Test strength**: prefer an assertion that a wrong value would fail over a copy of the expected data. Never compare a module, catalog or table with a literal copy of itself, and pick the proof of an AC that kills a plausible mutant (a flipped comparison, a dropped branch, a wrong constant). Assert exact values (text, count, state), not mere presence, and scope assertions to the element or record the AC is about

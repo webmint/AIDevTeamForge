@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Test Rules: What a Test Must Prove
 
-Referenced by `/execute-task` (the implementer prompt's Rules and the task review's input 5), by `/fix` for a change (`_fix-change.md`), by `/breakdown` for the boundary done condition, and by the agents that write tests. Five rules a test can fail, each reported by its name, then how reviewers apply them.
+Referenced by `/execute-task` (the implementer prompt's Rules and the task review's input 5), by `/fix` for a change (`_fix-change.md`), by `/breakdown` for the boundary done condition, and by the agents that write tests. Six rules a test can fail, each reported by its name, then how reviewers apply them.
 
 ## Purpose
 
@@ -55,8 +55,12 @@ Not written:
 
 A guard the task or a checklist names (a catalog test, a lint rule, a ratchet, PG-Q07's permanent guard) is not a copy, and neither is an expected value taken from the spec, the contract or the design, even when it equals a constant in the code (TL-19's pinned defaults and messages).
 
+## Types from the source
+
+A test types its mocks, fixtures and factory parameters from the generated or shared types (a narrower type derived from them, such as a `Pick` or `Partial`); a hand-written type that overlaps one (its fields, its keys) is not written, whether named or inline.
+
 ## How reviewers apply it
 
-A failed rule is reported by its name, on the review's own scale and in its own sections (the test-lens scale in the task review). A test that fails both a rule and a checklist item (for example "Not tests" and TL-24) is reported once. The boundary test is enforced by its done condition, which `/execute-task` checks in Phase 3.2 before the review, not by a severity of its own.
+A failed rule is reported by its name, on the review's own scale and in its own sections (the test-lens scale in the task review). A test that fails both a rule and a checklist item (for example "Not tests" and TL-24) is reported once. A type that fails "Types from the source" is Critical on every scale and is reported once, with the code-reviewer's finding on the same type. The boundary test is enforced by its done condition, which `/execute-task` checks in Phase 3.2 before the review, not by a severity of its own.
 
 Like every Forge text, this partial yields to the project's constitution: where a constitution rule conflicts with a rule here, the constitution's rule is followed and the rule here is not reported as failed. A rule that mocks external calls in unit tests does not conflict with "The real boundary". A rule that bans the real service in tests conflicts only with the forms that send the request to the remote service; the forms that stay on the machine are used instead. A rule that allows only unit tests does conflict.
