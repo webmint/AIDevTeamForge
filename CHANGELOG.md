@@ -5,6 +5,24 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.58.0] - 2026-12-05
+
+`/review-pr` takes its acceptance criteria from the issue's description and its reporter's comments, never from another developer's comment or the PR's own description, and reports what the criteria leave open as questions, not defects.
+
+### Changed
+- **Where `/review-pr` takes its criteria** (`review-pr.md` PHASE 1 step 6a, new): three reviews of one client pull request whose ticket had a second pull request by another developer. The ticket's comments held the reporter's answers ("pending" on which organization supplies the values) and the other developer's summary of their own implementation, marked "temporary". One review read the summary as "the PR author's dev summary" and filed a Critical; a clean run of the 1.57 command filed it as a Warning after reading the comments on its own, with a fix that aligned the code with the other implementation. The command said nothing about comments, the PR's author, or an open requirement.
+  - The criteria are the issue's summary and description and the reporter's comments that answer or settle a point, each quoted with author and date, written as a numbered list C1…Cn before the agents run; the agents get this list in place of "the issue or PR description". Every other comment is context: never a criterion and never by itself the ground of a finding.
+  - A comment describing an implementation is a claim about this PR only when its author is the PR's author (the tracker and code-host names plainly agree); otherwise it describes another implementation. A text marked provisional ("temporary", "pending", "until … is answered") is an open question. With an issue, the PR description is the author's claim to verify.
+  - The reporter and comments are read in step 6a only, so `/research` (which reads the issue "the way step 6 does") still reads the summary and description. On the Atlassian server the reporter comes with `getJiraIssue` `view: "evidence"`; without a reporter no comment is a criterion.
+- **The PR's author comes from the code host**: the GitHub preset of `PR_VIEW_COMMAND` adds `author` (`review-pr.md`, `setup-wizard.md`); the report header names it. Without it the author is "unknown", never inferred from the issue's assignee, a commenter or a commit.
+- **"Open questions"** (new report section): a point the criteria do not settle, criteria that disagree, or code that takes a side on an open question, with each side quoted. No severity, no fix, outside the verdict; the verdict line names their count. An agent finding filed on an open point keeps its severity (rule 2) and gets a note.
+- **A fix that reads a value from another source** names each place that writes that source, or says "unverified": a review proposed a field that the main selection path fills with another kind of value.
+- In `/review-pr`, TL-05 does not apply (the PR's author never had the list's ids), and an AC id in a test title is not a defect.
+- `setup-wizard.md` Question 11: the Jira server also reads an issue's reporter and comments.
+- Measured on the same pull request (two runs) and the other developer's (one run), headless, with Jira: every run took the author from the code host, read the comments, built the list from the description and the reporter's comments only, put the organization question under "Open questions" with the reporter's "pending" answer, and named the other developer's summary another implementation (or context, when the names did not plainly agree). The verdicts stayed BLOCK on a constitution rule (hand-written types in a test file).
+- **For existing projects**: `review-pr.md` and `setup-wizard.md` are template-owned, so `update.sh` replaces them. `project-config.json` is project-owned: until `PR_VIEW_COMMAND` adds `author`, the report names the author "unknown" and every implementation comment counts as another implementation.
+- Template version: 1.57.0 → 1.58.0
+
 ## [1.57.0] - 2026-12-01
 
 A small change that is not a bug gets a short path: `/specify` offers a change spec, which `/fix` builds without gates, `/plan` or `/breakdown`, and `/review`, `/verify` and `/finalize` close as for any spec. `/fix` also takes a small change asked directly.
