@@ -5,6 +5,20 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.59.0] - 2026-12-05
+
+A hand-written type that overlaps a generated or shared type is now a Critical in test files as well as in source: the per-task review passed one, and the test writers were never told that the constitution's type rules apply to tests.
+
+### Changed
+- **The code-reviewer template states it** (`code-reviewer.template.md` → "Constitution Compliance"): "Test files are code: the constitution applies to them too. A hand-written type that overlaps a generated or shared type (its fields, its keys) is **critical**, in a test file as in source, unless the constitution allows it". A client feature's test task wrote three local fixture types that restated fields and keys of generated types. The per-task review read the constitution whole and approved. Replayed on that commit, the reviewer missed them with the command's own prompt (0/2), with the orchestrator's prompt (0/2) and on Opus (0/2). With this one sentence, in the prompt or only in the agent definition, it filed them as Critical (2/2 each). Until now only `/review-pr`'s instruction stated the rule; it is now Forge's rule for every code-reviewer launch and yields to the constitution like every Forge text.
+- **`_test-rules.md` gains a sixth rule, "Types from the source"**: a test types its mocks, fixtures and factory parameters from the generated or shared types (a narrower type derived from them, such as a `Pick` or `Partial`); a hand-written type that overlaps one is not written, named or inline. A type that fails it is Critical on every scale and is reported once, with the code-reviewer's finding on the same type.
+- **The qa-engineer template**: rule 2 says the constitution's rules on code, the type rules included, apply to test files beside the sections the prompt names (the writer's prompt had named the testing section only); rule 3 points at "Types from the source".
+- Measured on the same task, Sonnet as in the field, the new texts delivered by `update.sh`: the reviewer filed the three types as Critical in 2 of 2 runs and filed no type finding on the same file with derived types. The test writer went from three overlapping types (control, old texts) to one in each of two runs; the reviewer blocked each remaining one.
+- **For existing projects**: `_test-rules.md` is template-owned, so `update.sh` replaces it. The two agent files are three-way merged; when a merge cannot land (no baseline, a conflict, a project value missing from `project-config.json`) the file stays unchanged. Then add by hand:
+  - to `.claude/agents/code-reviewer.md`, under "Constitution Compliance", before "Constitution violations are always **critical**": the bullet quoted above;
+  - to `.claude/agents/qa-engineer.md`, "## Rules": rule 2 "Besides the constitution sections your prompt names, its rules on code (the type rules included) apply to test files; its testing rules add to them"; rule 3 "Type mocks and fixtures as `_test-rules.md` "Types from the source" says".
+- Template version: 1.58.0 → 1.59.0
+
 ## [1.58.0] - 2026-12-05
 
 `/review-pr` takes its acceptance criteria from the issue's description and its reporter's comments, never from another developer's comment or the PR's own description, and reports what the criteria leave open as questions, not defects.
