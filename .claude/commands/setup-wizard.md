@@ -284,7 +284,7 @@ Used by `/review-pr` (review of a PR with no spec), `/research` (reads an issue 
 
 "Which issue tracker does the team use?"
 - **None** (default) — `ISSUE_TRACKER: "none"`.
-- **Jira** — an MCP server with a tool that reads one issue by key (the Atlassian server's `getJiraIssue`) and, for `/decompose`, tools that create an issue, list a project's issue types, search issues (an epic's children), create an issue link and list link types. Ask for the server name as it appears in its tool names `mcp__<server>__…` (default `atlassian`; propose a connected server that has the read tool) → `JIRA_MCP_SERVER`, and for the site when the account has several (`acme.atlassian.net`) → `JIRA_SITE`. Key pattern default `[A-Z][A-Z0-9]+-[0-9]+`.
+- **Jira** — an MCP server with tools that read one issue by key, its reporter and its comments (the Atlassian server's `getJiraIssue`, `listJiraIssueComments`) and, for `/decompose`, tools that create an issue, list a project's issue types, search issues (an epic's children), create an issue link and list link types. Ask for the server name as it appears in its tool names `mcp__<server>__…` (default `atlassian`; propose a connected server with the read tool) → `JIRA_MCP_SERVER`, and for the site when the account has several (`acme.atlassian.net`) → `JIRA_SITE`. Key pattern default `[A-Z][A-Z0-9]+-[0-9]+`.
 - **GitHub Issues** — read with `gh issue view`. Key pattern default `#[0-9]+`; with the GitHub preset, propose `in:title,body` in `PR_SEARCH_COMMAND` (PRs name issues in the description: `Closes #123`).
 
 Show the key pattern default and let the user replace it → `ISSUE_KEY_PATTERN`.
@@ -534,7 +534,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
   "DEFAULT_BRANCH": "main",
   "TYPE_SAFETY_RULES": "- No `any` types without documented justification\n- Null/undefined properly handled (optional chaining, null checks)\n- Generic types used correctly\n- No unsafe type assertions",
   "DELIVERY_MODE": "interactive",
-  "PR_VIEW_COMMAND": "gh pr view <N> --json number,title,body,headRefName,headRefOid,baseRefName,url,closingIssuesReferences",
+  "PR_VIEW_COMMAND": "gh pr view <N> --json number,title,body,author,headRefName,headRefOid,baseRefName,url,closingIssuesReferences",
   "PR_DIFF_COMMAND": "gh pr diff <N>",
   "PR_SEARCH_COMMAND": "gh pr list --search \"<KEY> in:title\" --state all --json number,title,url",
   "PR_HEAD_REF": "pull/<N>/head",
@@ -553,7 +553,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
 
 **Optional delivery keys** (Question 10; a missing key means its default, so older configs need no migration): `DELIVERY_MODE` (`interactive` | `autonomous`), and in autonomous mode `DELIVERY_GATES`, `MERGE_MODE`, `ROADMAP_FILE`, `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`. Every value is a JSON string, as for the other keys.
 
-**Optional review keys** (Question 11; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 11 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). The example above shows the GitHub preset with no tracker. Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
+**Optional review keys** (Question 11; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 11 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
 
 **Optional parts key** (Question 12): `RELATED_WORKSPACES`, written as one string on **Yes** and as `""` on **No**, like the skipped Question 11 keys. `""` and `"N/A"` mean off.
 
