@@ -505,6 +505,25 @@ BACKUP_DIR="$TARGET_DIR/.claude/.update-backup/${TARGET_VERSION}-to-${TEMPLATE_V
 HOOK_SRC="$(jq -r '.hookFragments.source // empty' "$MANIFEST")"
 HOOK_TGT="$(jq -r '.hookFragments.target // empty' "$MANIFEST")"
 HOOK_PREFIX="$(jq -r '.hookFragments.ownedPrefix // empty' "$MANIFEST")"
+
+# Attribution off in settings.json when CLAUDE.md forbids AI attribution. /setup-wizard writes the key on a "No"
+# answer; installs set up before it did lack it. Prints `add` (settings.json has no `attribution` key and the
+# CLAUDE.md "### Attribution" section forbids attribution), `invalid` (settings.json is not a JSON object), or
+# nothing. An existing `attribution` key is never changed; no Attribution section changes nothing.
+ATTR_SETTINGS="$TARGET_DIR/.claude/settings.json"
+attribution_action() {
+  local section has_key
+  [ -f "$ATTR_SETTINGS" ] && [ -f "$TARGET_DIR/CLAUDE.md" ] || return 0
+  section="$(awk '/^### Attribution/{found=1; next} /^### /{found=0} found{print}' "$TARGET_DIR/CLAUDE.md")"
+  case "$section" in *"Do NOT include any AI or Claude attribution"*) ;; *) return 0 ;; esac
+  if ! has_key="$(jq 'if type == "object" then has("attribution") else error("not an object") end' \
+      "$ATTR_SETTINGS" 2>/dev/null)"; then
+    echo invalid
+  elif [ "$has_key" = false ]; then
+    echo add
+  fi
+  return 0
+}
 COPY_IF_MISSING_FILES="$(echo "$COPY_IF_MISSING_PATTERNS" | expand_patterns "$TEMPLATE_DIR")"
 
 # Build templateDerived file list: source → target pairs (tab-separated)
@@ -602,6 +621,11 @@ if [ -n "$HOOK_SRC" ] && [ -f "$TEMPLATE_DIR/$HOOK_SRC" ]; then
   else
     skipped "SKIP (forge hooks)  $HOOK_TGT does not exist yet — /setup-wizard merges them"
   fi
+fi
+
+# Attribution
+if [ "$(attribution_action)" = add ]; then
+  merged "MERGE (attribution)  .claude/settings.json"
 fi
 
 # Merge
@@ -739,6 +763,22 @@ if [ -n "$HOOK_SRC" ] && [ -f "$TEMPLATE_DIR/$HOOK_SRC" ] && [ -f "$TARGET_DIR/$
     warn "Could not merge Forge hooks into $HOOK_TGT (invalid JSON?) — file unchanged"
   fi
 fi
+
+# ── Execute: attribution off → settings.json ───────────────────────────────
+# The value /setup-wizard writes on a "No" answer; see attribution_action.
+case "$(attribution_action)" in
+  add)
+    if attr_result="$(jq '. + {attribution: {commit: "", pr: "", sessionUrl: false}}' "$ATTR_SETTINGS")"; then
+      echo "$attr_result" > "$ATTR_SETTINGS"
+      merged "Merged: attribution off in .claude/settings.json (CLAUDE.md forbids AI attribution)"
+    else
+      warn "Could not add attribution to .claude/settings.json (invalid JSON?) — file unchanged"
+    fi
+    ;;
+  invalid)
+    warn "Could not add attribution to .claude/settings.json (invalid JSON?) — file unchanged"
+    ;;
+esac
 
 # ── Execute: templateDerived (update generated files from templates) ───────
 # Three-way merge for template-derived files:

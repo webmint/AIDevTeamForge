@@ -496,9 +496,11 @@ def theme_remediation(state: dict, remediation: str, themes: list[str]) -> tuple
     return wanted, problems
 
 
-def start_line(state: dict, remediation: str | None, themes: list[str] | None = None) -> int:
+def start_line(state: dict, remediation: str | None, themes: list[str] | None = None,
+               labels: list[str] | None = None) -> int:
     """Print the start line of a new spec and return 0, or print the reasons it may not start and return 1.
-    `themes` are the blocking themes of the last audit (`blocking_themes`), read without an issue tracker."""
+    `themes` are the blocking themes of the last audit (`blocking_themes`), read without an issue tracker; `labels`
+    are `auditGate.blockingIssues.labels`, read with one, and named when a remediation issue is refused."""
     report = state["lastAudit"]["report"] if state["lastAudit"] else "none"
     for note in unknown_note(state):
         print(f"audit-gate: {note}", file=sys.stderr)
@@ -515,14 +517,17 @@ def start_line(state: dict, remediation: str | None, themes: list[str] | None = 
         return 0
     if remediation is not None:
         wanted = sorted({int(n) for n in re.findall(r"\d+", remediation)})
-        problems = []
+        problems, not_blocking = [], []
         if state["triage"] is False:
             problems.append("the last audit is not triaged yet")
         if not wanted:
             problems.append("--remediation names no issue")
         if state["blockingIssuesUnknown"] is None:
             open_numbers = {issue["number"] for issue in state["blockingIssues"]}
-            problems += [f"#{n} is not an open blocking issue" for n in wanted if n not in open_numbers]
+            not_blocking = [n for n in wanted if n not in open_numbers]
+            required = ", ".join(labels or [])
+            problems += [f"#{n} is not an open blocking issue (open, with every label of "
+                         f"auditGate.blockingIssues.labels: {required})" for n in not_blocking]
         elif wanted:
             print(f"audit-gate: {', '.join(f'#{n}' for n in wanted)} not verified as open blocking issues",
                   file=sys.stderr)
@@ -530,6 +535,9 @@ def start_line(state: dict, remediation: str | None, themes: list[str] | None = 
             print(status_line(state))
             for problem in problems:
                 print(f"refused: {problem}")
+            if not_blocking:
+                print("to remediate it, give the issue those labels (as the /audit triage files a blocking theme) "
+                      "and run again; otherwise start without --remediation")
             return 1
         print(f"Audit gate: remediation of {report} ({', '.join(f'#{n}' for n in wanted)})")
         return 0
@@ -606,7 +614,8 @@ def main(argv: list[str]) -> int:
             state = compute(repo, gate, ref)
             themes = (blocking_themes(repo, gate, state)
                       if args.remediation is not None and not has_tracker(gate) else None)
-            return start_line(state, args.remediation, themes)
+            labels = gate["blockingIssues"]["labels"] if has_tracker(gate) else None
+            return start_line(state, args.remediation, themes, labels)
 
         passed, state, notes = check_pr(repo, gate, args.base, args.head)
         print(status_line(state))

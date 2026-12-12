@@ -279,6 +279,17 @@ class FixesTest(unittest.TestCase):
         self.assertEqual(wrong.returncode, 1)
         self.assertIn("refused: #9 is not an open blocking issue", wrong.stdout)
 
+    def test_a_refused_remediation_names_the_labels_and_the_way_out(self) -> None:
+        self.repo.issues([{"number": 7, "title": "theme", "labels": BLOCKING[:1]}])
+        result = self.repo.run("start-line", "--remediation", "#7")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("refused: #7 is not an open blocking issue (open, with every label of "
+                      "auditGate.blockingIssues.labels: source:audit, severity:critical)", result.stdout)
+        way_out = ("to remediate it, give the issue those labels (as the /audit triage files a blocking theme) "
+                   "and run again; otherwise start without --remediation")
+        self.assertEqual(result.stdout.count(way_out), 1)
+        self.assertTrue(result.stdout.rstrip().endswith(way_out), result.stdout)
+
     def test_remediation_refused_before_triage(self) -> None:
         self.repo.audit("2026-01-20", triage=False)
         self.repo.issues([{"number": 7, "title": "theme", "labels": BLOCKING}])
