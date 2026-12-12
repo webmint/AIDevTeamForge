@@ -5,6 +5,18 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.60.0] - 2026-12-12
+
+Three fixes from field use: a remediation spec that changes behaviour is no longer forced to be structural, the audit gate says why it refuses a remediation issue, and `update.sh` turns Claude Code's own commit attribution off in installs whose CLAUDE.md forbids it.
+
+### Fixed
+- **A remediation spec's type follows "Spec type" like any spec's** (`/specify` 0.4 and the autonomous `audit-gate` point). 0.4 said a remediation "is structural", while "Spec type" says a spec that changes behaviour is split or stays a feature spec; for an audit theme that widens input bounds the two conflicted. Now a remediation is structural only when it preserves behaviour; a behaviour change is split or goes through a change spec or a feature spec. It still runs `start-line --remediation`, and the audit gate treats it as before: allowed while the gate is blocked, and not counted toward the next audit, whatever its type.
+- **The audit gate names what a blocking issue needs** (`audit-gate.py start-line --remediation "#n"`). An open issue that lacked one required label was refused with only "#n is not an open blocking issue", and the cause had to be found in the binding. The refusal now names the labels of `auditGate.blockingIssues.labels`, then one line: give the issue those labels and run again, or start without `--remediation`. It does not point at a "started while blocked" header: `check-pr` rejects that header while the gate is blocked.
+- **`update.sh` adds the attribution key when CLAUDE.md forbids attribution.** `/setup-wizard` writes `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` to `.claude/settings.json` on a "No" answer since 1.29.0, but `update.sh` never added it, so older installs kept Claude Code's own `Co-Authored-By` trailer against their CLAUDE.md rule; a worker's pushed branch had to be replaced. On update, when `settings.json` has no `attribution` key and the CLAUDE.md "### Attribution" section says "Do NOT include any AI or Claude attribution", the key is added (`MERGE (attribution)` in `--dry-run`). An existing key is never changed; no Attribution section, or one that allows attribution, changes nothing; invalid JSON is warned about and left unchanged.
+
+### Changed
+- Template version: 1.59.0 → 1.60.0
+
 ## [1.59.0] - 2026-12-05
 
 A hand-written type that overlaps a generated or shared type is now a Critical in test files as well as in source: the per-task review passed one, and the test writers were never told that the constitution's type rules apply to tests.

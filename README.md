@@ -63,6 +63,7 @@ When the template is improved, you can push updates to projects that already use
 | **Merge files** | Smart-merged (union of keys/lines) | `.mcp.json` (new servers added), `.gitignore` (new entries added) |
 | **Copy if missing** | Copied only if absent | New files added to the template that projects don't have yet; `.claude/checklists/` |
 | **Forge hooks** | Forge entries in `.claude/settings.json` replaced, project entries untouched | Hook entries pointing into `.claude/hooks/forge/` |
+| **Attribution key** | Added to `.claude/settings.json` when `CLAUDE.md` forbids AI attribution and the key is absent; an existing key is never changed | `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` |
 
 Everything else under `scripts/` and `.claude/hooks/` belongs to the project and is never touched; `update.sh` only reports a same-named local copy of a Forge hook or script (`DUPLICATE`), it never removes one.
 
