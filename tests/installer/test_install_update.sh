@@ -204,6 +204,26 @@ check "deleted checklist restored" '[ -f "$P1/.claude/checklists/test-lens.md" ]
 check "project hook group still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | select((.command? // \"\") | contains(\"project-guard\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 
+echo "== attribution off in settings.json when CLAUDE.md forbids AI attribution"
+P3="$WORK/attribution"; mkdir -p "$P3"
+"$TPL/install.sh" "$P3" >/dev/null
+printf '# Demo\n\n### Attribution\n\nDo NOT include any AI or Claude attribution in commits. Specifically:\n- No `Co-Authored-By` trailers\n\n### Other\n\ntext\n' > "$P3/CLAUDE.md"
+echo '{"permissions": {"allow": ["Read"]}}' > "$P3/.claude/settings.json"
+before="$(tree_sum "$P3")"
+"$TPL/update.sh" --dry-run "$P3" < /dev/null > "$WORK/attr-dry.txt" 2>&1
+check "dry run previews the attribution key" 'grep -q "MERGE (attribution)  .claude/settings.json" "$WORK/attr-dry.txt"'
+check "dry run leaves the tree unchanged" '[ "$before" = "$(tree_sum "$P3")" ]'
+"$TPL/update.sh" --force "$P3" < /dev/null > "$WORK/attr-add.txt" 2>&1; rc=$?
+check "no-attribution CLAUDE.md and no key: key added" '[ $rc -eq 0 ] && [ "$(jq -c .attribution "$P3/.claude/settings.json")" = "{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}" ] && grep -q "Merged: attribution off in .claude/settings.json (CLAUDE.md forbids AI attribution)" "$WORK/attr-add.txt"'
+check "other settings keys kept beside the attribution key" '[ "$(jq -c .permissions.allow "$P3/.claude/settings.json")" = "[\"Read\"]" ]'
+echo '{"attribution": {"commit": "project trailer"}}' > "$P3/.claude/settings.json"
+"$TPL/update.sh" --force "$P3" < /dev/null > "$WORK/attr-kept.txt" 2>&1
+check "an existing attribution key is kept" '[ "$(jq -c .attribution "$P3/.claude/settings.json")" = "{\"commit\":\"project trailer\"}" ] && ! grep -q "attribution off" "$WORK/attr-kept.txt"'
+printf '# Demo\n\n### Attribution\n\nInclude AI attribution in every commit by appending this trailer.\n' > "$P3/CLAUDE.md"
+echo '{"permissions": {"allow": ["Read"]}}' > "$P3/.claude/settings.json"
+"$TPL/update.sh" --force "$P3" < /dev/null > "$WORK/attr-allowed.txt" 2>&1
+check "a CLAUDE.md that allows attribution: no key added" '[ "$(jq "has(\"attribution\")" "$P3/.claude/settings.json")" = false ] && ! grep -qE "MERGE \(attribution\)|attribution off" "$WORK/attr-allowed.txt"'
+
 echo ""
 echo "passed: $PASS  failed: $FAIL"
 [ "$FAIL" -eq 0 ]
