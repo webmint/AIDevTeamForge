@@ -290,6 +290,15 @@ class ConsumerTests(RepoCase):
         self.assertTrue(listed)
         self.assertEqual(sorted(f for f in listed if not os.path.isfile(os.path.join(REPO, f))), [])
 
+    def test_the_existing_types_rule_reads_the_generated_dirs(self) -> None:
+        # "Existing types" sends the search for a type to the generated type files, so it names the binding and key.
+        rel = ".claude/commands/_plan-checks.md"
+        self.assertIn(rel, quality_profile.CONSUMERS["generatedDirs"])
+        with open(os.path.join(REPO, rel), encoding="utf-8") as handle:
+            section = handle.read().split("\n## Existing types\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn(quality_profile.BINDING_NAME, section)
+        self.assertIn("`generatedDirs`", section)
+
 
 class MissingBindingTests(unittest.TestCase):
     """A project updated from an older Forge has no binding file: every script a command calls treats that as every

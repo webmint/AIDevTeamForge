@@ -5,6 +5,20 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.61.0] - 2026-12-13
+
+A type whose shape an existing type already describes (a generated type, a shared one, or one the plan's own schema change adds) is named or derived from it, never spelled again: in the plan, the contracts, the tasks and the code.
+
+### Changed
+- **New section "Existing types" in `_plan-checks.md`**: a type written anywhere (a declaration, a field, a parameter, a union; in `data-model.md`, `contracts.md`, the plan, a task or the code) whose shape an existing type describes is named or derived from it (`Pick`, `Omit`, `Extract`, an indexed access). A literal union of values that a generated enum holds, or will hold once the plan's own schema or migration change lands, is `Extract` of that enum; a field-table row whose shape exists gives the type's name. The search includes the generated type files (`generatedDirs`, otherwise the codegen config). The plan's own statement of its schema, migration or codegen change is the source of that type, not a copy. At the plan-gate and the breakdown-gate a spelled shape is Critical; for types this rule decides the severity, not PG-A08.
+  - In the field, a plan stated that its shapes come from the generated types, then spelled an object type field by field and a literal union of a generated enum's values. The breakdown carried them into the task, the implementer wrote them in the code, and the per-task review approved; only a wide review caught them. On another project two gates raised the same class at low severity.
+- **Where the plan meets it**: `/plan` 1.1 and 1.2 point at the section, and the Reuse Map's entries include a type. `_independent-gate.md` pastes it, next to "Reuse wording", into the plan-gate architect lens and the breakdown-gate. The "Reuse wording" `not a copy:` exemption for a type holds unless "Existing types" applies.
+- **Implementers and the code-reviewer** (`/execute-task`, `/fix`, `/refactor`): a new prompt rule points the implementer at the section and asks it to report each existing type it used; in `/execute-task`, a type the task's `Reuse` field decided `new` stops the task instead. The `## Reuse` section lists the generated type files, which the reuse searches skip. The code-reviewer gets the same files and the section, and checks every type the diff adds, inline included, not only new exports.
+- `quality_profile.py`: `_plan-checks.md` reads `generatedDirs`.
+- `plan.md`, `execute-task.md`, `fix.md` and `refactor.md` stay within their size ceilings by rewording their own sentences; no rule moved out.
+- **For existing projects**: every edited file is template-owned and replaced by `update.sh`; no agent file or checklist changes, so nothing is added by hand.
+- Template version: 1.60.0 → 1.61.0
+
 ## [1.60.0] - 2026-12-12
 
 Three fixes from field use: a remediation spec that changes behaviour is no longer forced to be structural, the audit gate says why it refuses a remediation issue, and `update.sh` turns Claude Code's own commit attribution off in installs whose CLAUDE.md forbids it.

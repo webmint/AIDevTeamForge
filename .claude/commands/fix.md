@@ -1,6 +1,6 @@
 # /fix — Small Bug Fix or Small Change
 
-Lightweight workflow for diagnosing and fixing small bugs, and for building small changes. Uses the project's agents and enforces all constitution rules without the overhead of the full spec→plan→breakdown pipeline.
+Lightweight workflow for diagnosing and fixing small bugs, and for building small changes. Uses the project's agents and enforces all constitution rules, without the full spec→plan→breakdown pipeline.
 
 ## Usage
 ```
@@ -75,12 +75,9 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 6. Note the bug file path for later update in Phase 8
 7. Continue with Phase 1.1 using the extracted description and file
 
-**If `$ARGUMENTS` refers to a `bugs/` path that does NOT exist**:
-- Warn: "Bug file not found: [path]. Treating input as a bug description."
-- Continue with existing behavior
+**If `$ARGUMENTS` refers to a `bugs/` path that does NOT exist**: warn "Bug file not found: [path]. Treating input as a bug description." and go on as below.
 
-**If `$ARGUMENTS` does NOT match a bug file path**:
-- Proceed with existing behavior (parse description and optional `--file` flag)
+**If `$ARGUMENTS` does NOT match a bug file path**: parse the description and the optional `--file` flag.
 
 ### 1.1: Read Project Rules
 
@@ -91,13 +88,12 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 
 ### 1.1.5: AC Verification Readiness Check
 
-Read `AC_VERIFICATION` from `.claude/project-config.json`. If the value is `"off"` or the key does not exist, skip this check entirely.
+Read `AC_VERIFICATION` from `.claude/project-config.json`. When it is `"off"` or missing, skip this check.
 
 If `AC_VERIFICATION` is `"auto"` or `"browser-only"`:
 1. Attempt to call `mcp__chrome-devtools__list_pages` as a lightweight probe.
 2. If it **fails** (MCP not available):
-   - Display: "Note: Chrome DevTools MCP is not running. When `/verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/verify`."
-   - This is informational only — do not block execution.
+   - Display: "Note: Chrome DevTools MCP is not running. When `/verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/verify`." It is informational only: never block execution.
 3. If it **succeeds**: no message needed.
 
 ### 1.2: Locate Affected Code
@@ -105,18 +101,14 @@ If `AC_VERIFICATION` is `"auto"` or `"browser-only"`:
 Based on the bug description (and `--file` flag if provided):
 
 1. **If `--file` is provided**: Read that file as the starting point
-2. **If no file specified**: Use Grep and Glob to search for code related to the bug description — error messages, function names, component names, etc.
-3. Read all files that appear related (up to 10 files for initial scan)
-4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user: "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution." This is a warning only — do not block the fix.
-5. **Read related documentation**: Search `docs/` for files that reference the affected source files or their parent module (use Grep on `docs/` for the file names or directory names). Read up to 2 matching doc files — these describe the intended behavior for the affected area and help the fix agent understand what "correct" looks like. If no matches or `docs/` doesn't exist, skip.
+2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
+3. Read all files that appear related (up to 10 in the first scan)
+4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user (a warning only; never block the fix): "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
+5. **Read related documentation**: Grep `docs/` for the affected files' names or their module's directory name and read up to 2 matching doc files: they describe the intended behavior, what "correct" means for the fix agent. No match or no `docs/`: skip.
 
 ### 1.3: Scope Check
 
-Estimate the scope of the bug:
-- **How many files are likely affected?**
-- **Does this require architectural changes?**
-
-If the bug affects more than 5 files or requires architectural changes:
+Estimate the scope of the bug: how many files it likely affects, and whether it requires architectural changes. If more than 5 files or architectural changes:
 ```
 This bug appears larger than expected:
 - Estimated files affected: [N]
@@ -126,7 +118,7 @@ Recommend running `/specify "[bug description]"` instead for proper planning.
 Proceed with /fix anyway? (not recommended)
 ```
 
-Wait for user decision. If they say proceed, continue. If not, stop.
+Wait for the user to decide: proceed or stop.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1 — return `blocked` with the scope estimate; never proceed.
 
@@ -138,13 +130,10 @@ Identify the root cause BEFORE writing any code.
 
 **If the bug is a runtime error** (console errors, crashes, white screens, API failures, rendering issues):
 - Launch the **runtime-debugger** agent with the bug description
-- The agent will: take screenshots (if browser available), check console/logs, trace the error to source code, and report the root cause
-- Do NOT ask the agent to fix anything yet — diagnosis only
-- Agent prompt should include: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
+- It takes screenshots (if a browser is available), checks console/logs, traces the error to source code and reports the root cause; it fixes nothing yet. Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
 
 **If the bug is a logic error** (wrong behavior, incorrect calculations, missing validation, data issues):
-- Trace the code path manually using Read and Grep
-- Follow the data flow from input to output
+- Trace the code path manually (Read, Grep), following the data flow from input to output
 - Identify where the actual behavior diverges from expected behavior
 - Check type definitions for mismatches
 
@@ -178,7 +167,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Risk**: [what could go wrong with this fix]
 ```
 
-Present this to the user. **HARD GATE**: Wait for user confirmation before applying the fix. The user must agree with the diagnosis.
+Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path) and record it in the fix report; the code-review and test-assessment steps stay mandatory.
 
@@ -261,7 +250,7 @@ You are fixing a diagnosed bug.
 [Content from related docs/ files found in Phase 1.2 step 5, if any. Describes intended behavior for this area. Omit if no docs were found.]
 
 ## Reuse
-[The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`) and write the list here (when unset: the source directories). A new exported symbol gets a Reuse check (search the scopes by name, signature and meaning before adding it); when `canonicalSources` is set, the registry is consulted by concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`), never read whole.]
+[The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`; when unset: the source directories), and the generated type files: the `generatedDirs` entries, or "none listed: find them from the codegen config"; write both here. A new exported symbol gets a Reuse check (search the scopes by name, signature and meaning before adding it); when `canonicalSources` is set, the registry is consulted by concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`), never read whole.]
 
 ## Rules
 1. Make the smallest possible change that fixes the bug — nothing more
@@ -276,6 +265,7 @@ You are fixing a diagnosed bug.
 10. Handle both success and error paths
 11. Every file you change must pass the project's type checker (see Type Check Command in CLAUDE.md)
 12. Every file you change must pass the project's linter (see Lint Command in CLAUDE.md)
+13. Types: `.claude/commands/_plan-checks.md` → "Existing types". When your change would spell a shape that an existing type describes, use the existing type and say so in your report
 
 ## Do NOT
 - Refactor surrounding code
@@ -335,6 +325,7 @@ Provide the agent with:
 2. The bug description and root cause
 3. The constitution
 4. Relevant entries from `.claude/memory/MEMORY.md`
+5. **Types**: the generated type files from the agent's `## Reuse` section, and `.claude/commands/_plan-checks.md` → "Existing types". Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union)."
 
 The agent will check: constitution compliance, architecture & patterns, type safety, security basics, code quality, and memory pitfalls.
 
@@ -366,7 +357,7 @@ Wait for user response:
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
   - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md` or `.claude/project-config.json` is reported to the user, not fixed.
-- **Continue**: Only allowed if there are no Critical issues (warnings only). Proceed to Phase 7 with warnings noted.
+- **Continue**: Only allowed with no Critical issues. Proceed to Phase 7 with warnings noted.
 - **Stop**: Keep WIP marker and commits. Report state for manual handling.
 
 ## PHASE 7: Test Assessment
@@ -402,7 +393,7 @@ Update `.claude/wip.md` — change Phase to `7.5 (Documentation)`.
 
 ### 7.5.1: Load Tech-Writer Agent
 
-Read `.claude/agents/tech-writer.md` and include its **full content** as the opening section of the agent prompt. If the file does not exist, proceed with the inline prompt alone.
+Read `.claude/agents/tech-writer.md`: its **full content** opens the agent prompt (Part 1). Without the file, Part 2 alone is the prompt.
 
 ### 7.5.2: Launch Tech-Writer
 
@@ -515,12 +506,11 @@ Delete `.claude/wip.md`.
 
 If anything noteworthy happened during the fix, update `.claude/memory/MEMORY.md`:
 
-- **Bug pattern**: If this bug represents a pattern that could recur (e.g., "null checks missing on API responses in the cart module"), record it under Known Pitfalls
-- **What caused it**: If the root cause reveals a systemic issue (e.g., "type definitions don't enforce required fields"), note it
-- **Fix approach**: If the diagnosis or fix involved a non-obvious technique, record it under What Worked
+- **Bug pattern**: a pattern that could recur (e.g., "null checks missing on API responses in the cart module"): record it under Known Pitfalls
+- **What caused it**: a root cause that reveals a systemic issue (e.g., "type definitions don't enforce required fields"): note it
+- **Fix approach**: a non-obvious technique in the diagnosis or fix: record it under What Worked
 
 Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md (Known Pitfalls, What Worked, What Failed, External API Quirks, etc.).
-
 
 ## PHASE 10: Session State Update
 
@@ -532,8 +522,7 @@ If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWR
 4. Update "Files Modified Recently" with the files changed in this fix
 5. Re-estimate context load based on the new task count
 
-
-After writing, verify the file is under 40 lines. If over, trim oldest entries from "Key Decisions" and "Files Modified Recently."
+Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Files Modified Recently."
 
 ## IMPORTANT RULES
 

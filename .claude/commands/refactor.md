@@ -1,6 +1,6 @@
 # /refactor — Focused Code Refactoring Workflow
 
-Lightweight workflow for restructuring code without changing behavior. Uses the project's agents, enforces all constitution rules, and requires approval before applying changes.
+Lightweight workflow for restructuring code without changing behavior: the project's agents, all constitution rules, and approval before applying changes.
 
 ## Usage
 ```
@@ -27,7 +27,7 @@ Use `/specify` instead when:
 - More than 5 files are affected
 - The restructuring requires design decisions or trade-offs
 
-If during analysis (Phase 2) the refactoring turns out to be larger than expected, STOP and recommend the user run `/specify` instead. Do not attempt large refactors through `/refactor`.
+If the analysis (Phase 2) finds the refactoring larger than expected, STOP and recommend `/specify` instead; never attempt a large refactor through `/refactor`.
 
 ## Source Repo Auto-Commit (Wrapper Mode)
 
@@ -69,13 +69,12 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 ### 1.1.5: AC Verification Readiness Check
 
-Read `AC_VERIFICATION` from `.claude/project-config.json`. If the value is `"off"` or the key does not exist, skip this check entirely.
+Read `AC_VERIFICATION` from `.claude/project-config.json`. When it is `"off"` or missing, skip this check.
 
 If `AC_VERIFICATION` is `"auto"` or `"browser-only"`:
 1. Attempt to call `mcp__chrome-devtools__list_pages` as a lightweight probe.
 2. If it **fails** (MCP not available):
-   - Display: "Note: Chrome DevTools MCP is not running. When `/verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/verify`."
-   - This is informational only — do not block execution.
+   - Display: "Note: Chrome DevTools MCP is not running. When `/verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/verify`." It is informational only: never block execution.
 3. If it **succeeds**: no message needed.
 
 ### 1.2: Parse Arguments
@@ -98,16 +97,12 @@ If the file does not exist, stop with an error.
 ### 1.4: Identify Related Files
 
 1. Use Grep to find files that import from or are imported by the target file
-2. Read the most closely related files (up to 5) — you need to know what utilities, types, and patterns already exist before proposing extractions
+2. Read the most closely related files (up to 5): know the existing utilities, types and patterns before proposing extractions
 3. Check `.claude/memory/MEMORY.md` for known pitfalls in this area
 
 ### 1.5: Scope Check
 
-Estimate how many files the refactoring will touch:
-- **How many files will need changes?** (imports, shared types, etc.)
-- **Does this require architectural decisions?**
-
-If the refactoring would affect more than 5 files or requires architectural changes:
+Estimate how many files the refactoring will touch (imports, shared types, etc.) and whether it requires architectural decisions. If more than 5 files or architectural changes:
 ```
 This refactoring appears larger than expected:
 - Estimated files affected: [N]
@@ -117,7 +112,7 @@ Recommend running `/specify "[refactoring description]"` instead for proper plan
 Proceed with /refactor anyway? (not recommended)
 ```
 
-Wait for user decision. If they say proceed, continue. If not, stop.
+Wait for the user to decide: proceed or stop.
 
 ## PHASE 2: Analyze
 
@@ -148,7 +143,7 @@ For each opportunity found, note: the category, affected lines, what's wrong, wh
 
 ### 2.3: Select Agent
 
-Read `.claude/commands/_agent-assignment.md` and select the agent based on the target file's layer and the code characteristics from 2.1. Cross-reference with `CLAUDE.md` project structure to confirm the selection. If the selected agent doesn't exist in `.claude/agents/`, fall back to `architect`.
+Read `.claude/commands/_agent-assignment.md` and select the agent based on the target file's layer and the code characteristics from 2.1. Confirm it against the `CLAUDE.md` project structure. If the selected agent doesn't exist in `.claude/agents/`, fall back to `architect`.
 
 ### 2.4: Present Refactoring Proposal
 
@@ -190,9 +185,9 @@ Approve this proposal to proceed? You can also:
 - **Cancel** — exit with no changes
 ```
 
-Wait for user response. Record which items were approved. If the user cancels, exit cleanly with no changes (no WIP marker has been created yet).
+Wait for user response and record the approved items. On cancel, exit cleanly with no changes (no WIP marker exists yet).
 
-**Bugs noticed during analysis**: If actual bugs are discovered (not structural issues), note them separately as "Bugs noticed (out of scope — use `/fix` for these)" and do NOT include them in the refactoring plan.
+**Bugs noticed during analysis** (not structural issues): note them separately as "Bugs noticed (out of scope — use `/fix` for these)" and do NOT include them in the refactoring plan.
 
 ## PHASE 3: Pre-Flight Check
 
@@ -269,7 +264,7 @@ You are executing an approved refactoring plan.
 [List of related files the agent should read for context]
 
 ## Reuse
-[The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`) and write the list here (when unset: the source directories). A new exported symbol gets a Reuse check (search the scopes by name, signature and meaning before adding it); when `canonicalSources` is set, the registry is consulted by concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`), never read whole.]
+[The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`; when unset: the source directories), and the generated type files: the `generatedDirs` entries, or "none listed: find them from the codegen config"; write both here. A new exported symbol gets a Reuse check (search the scopes by name, signature and meaning before adding it); when `canonicalSources` is set, the registry is consulted by concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`), never read whole.]
 
 ## Rules
 1. Make ONLY the approved refactoring changes — nothing more
@@ -280,6 +275,7 @@ You are executing an approved refactoring plan.
 6. Every file you change must pass linting
 7. Preserve all existing public API signatures unless the refactoring explicitly changes them
 8. Update imports in consuming files if you move or rename exports
+9. Types: `.claude/commands/_plan-checks.md` → "Existing types". When your change would spell a shape that an existing type describes, use the existing type and say so in your report
 
 ## Do NOT
 - Change behavior or functionality
@@ -340,6 +336,7 @@ Provide the agent with:
 2. The refactoring description and rationale
 3. The constitution
 4. Relevant entries from `.claude/memory/MEMORY.md`
+5. **Types**: the generated type files from the agent's `## Reuse` section, and `.claude/commands/_plan-checks.md` → "Existing types". Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union)."
 
 The agent will check: constitution compliance, architecture & patterns, type safety, security basics, code quality, and memory pitfalls.
 
@@ -371,7 +368,7 @@ Wait for user response:
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
   - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md` or `.claude/project-config.json` is reported to the user, not fixed.
-- **Continue**: Only allowed if there are no Critical issues (warnings only). Proceed to Phase 7 with warnings noted.
+- **Continue**: Only allowed with no Critical issues. Proceed to Phase 7 with warnings noted.
 - **Stop**: Keep WIP marker and commits. Report state for manual handling.
 
 ## PHASE 7: Test Assessment
@@ -387,9 +384,9 @@ Provide the agent with:
 
 The agent should:
 1. **Check if existing tests still pass** — since this is behavior-preserving, they should pass without assertion changes
-2. **Check if test imports need updating** — if files were moved or exports renamed, test imports may need adjustment
+2. **Check if test imports need updating** — after moved files or renamed exports
 3. **Assess if the refactoring improves testability** — note if the restructured code is now easier to test
-4. **If tests fail**: This indicates the refactoring broke something. Diagnose whether the test failure is due to an import change (fixable) or a behavior change (must rollback that specific change)
+4. **If tests fail**: the refactoring broke something. Diagnose whether an import change (fixable) or a behavior change (roll that change back) caused it
 
 **Rules for test decisions:**
 - Refactoring should not break tests. If tests fail, something went wrong with the refactoring
@@ -410,7 +407,7 @@ Always invoke the tech-writer — let it decide whether documentation changes ar
 
 ### 7.5.1: Load Tech-Writer Agent
 
-Read `.claude/agents/tech-writer.md` and include its **full content** as the opening section of the agent prompt. If the file does not exist, proceed with the inline prompt alone.
+Read `.claude/agents/tech-writer.md`: its **full content** opens the agent prompt (Part 1). Without the file, Part 2 alone is the prompt.
 
 ### 7.5.2: Launch Tech-Writer
 
@@ -515,9 +512,9 @@ Delete `.claude/wip.md`.
 
 If anything noteworthy happened during the refactoring, update `.claude/memory/MEMORY.md`:
 
-- **Refactoring pattern**: If a specific restructuring approach worked well in this area, record it
-- **Complex area**: If the code was especially tangled or hard to restructure safely, note it as a caution for future work
-- **Gotcha discovered**: If the refactoring revealed a hidden coupling or unexpected dependency, record it
+- **Refactoring pattern**: a restructuring approach that worked well in this area
+- **Complex area**: code especially tangled or hard to restructure safely, as a caution for future work
+- **Gotcha discovered**: a hidden coupling or unexpected dependency the refactoring revealed
 
 Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md (Known Pitfalls, What Worked, What Failed, External API Quirks, etc.).
 
@@ -535,7 +532,7 @@ If `.claude/session-state.md` exists, update it to reflect the refactoring. FULL
 
 If `.claude/session-state.md` does not exist, skip this phase — session state is only initialized by `/execute-task` or `/specify`.
 
-After writing, verify the file is under 40 lines. If over, trim oldest entries from "Key Decisions" and "Files Modified Recently."
+Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Files Modified Recently."
 
 ## IMPORTANT RULES
 

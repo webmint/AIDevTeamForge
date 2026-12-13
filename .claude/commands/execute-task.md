@@ -1,6 +1,6 @@
 # /execute-task — Execute Tasks from Breakdown
 
-Picks up one or more tasks from the breakdown, selects the assigned agent for each, and executes them with the full enforced workflow. Includes automatic self-repair when verification catches errors.
+Picks up one or more tasks from the breakdown, selects the assigned agent for each, and executes them with the full enforced workflow, with automatic self-repair when verification catches errors.
 
 ## Usage
 ```
@@ -16,9 +16,9 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 ## Arguments
 - `$ARGUMENTS` — What to execute. Supports these formats:
   - **Empty**: Execute the next pending task from the active feature.
-  - **Single number** (e.g. `3`): Execute that specific task in the active feature.
+  - **Single number** (e.g. `3`): Execute that task in the active feature.
   - **Feature/task** (e.g. `001/3` or `user-auth/3`): Execute a specific task in a specific feature.
-  - **Comma-separated** (e.g. `1,3,5`): Execute these specific tasks sequentially in the active feature. Each task gets the full Phase 0–7 treatment.
+  - **Comma-separated** (e.g. `1,3,5`): Execute these tasks sequentially in the active feature. Each task gets the full Phase 0–7 treatment.
   - **Range** (e.g. `1-5`): Execute tasks 1 through 5 sequentially.
   - **Wave** (e.g. `W2`): Execute the tasks of that wave, as listed in the feature's `tasks/README.md` "Waves" table.
   - **`all`**: Execute all pending tasks in the active feature, in dependency order.
@@ -56,7 +56,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 ### 1.1: Resolve Feature Directory and Build Task Queue
 
 First, resolve the **active feature** (used by all formats except `feature/task`):
-- Scan all feature directories in `specs/` and find the one with incomplete tasks (at least one task not marked Complete)
+- Find the feature directory in `specs/` with incomplete tasks (at least one task not marked Complete)
 - If multiple features have incomplete tasks, use the **lowest numbered** one (finish earlier features first)
 - If all features are complete, inform the user there are no pending tasks
 
@@ -95,13 +95,13 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 
 ### 1.1.1: Validate Task Queue
 
-After building the task queue, validate every task number in it before proceeding:
+Validate every task number in the queue before proceeding:
 
-1. For each task number in the queue, check that a matching task file exists in `specs/<KEY|NNN>-feature/tasks/` (glob for `NNN-*.md` where NNN matches the task number, zero-padded).
+1. For each task number in the queue, check that a matching task file exists in `specs/<KEY|NNN>-feature/tasks/` (glob `NNN-*.md`, NNN being the task number, zero-padded).
 2. If any task number has no matching file, STOP with: "Task [N] does not exist in `specs/[feature]/tasks/`. Available tasks: [list available task numbers and titles]."
 3. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
 
-For multi-task queues: the current task is always the first item. After it completes (Phase 4), the remaining queue is processed via Phase 5.3 (Multi-Task Continuation).
+In a multi-task queue the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
 
 ### 1.2: Load Context
 
@@ -111,16 +111,16 @@ For multi-task queues: the current task is always the first item. After it compl
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
      - **Feature matches** → use the session state as-is (context load count carries over).
-     - **Feature does NOT match** → reset session-state.md to the empty placeholder. This is a new feature context — previous session tracking is stale.
+     - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale.
    - If context load is "heavy", recommend /compact to the user before proceeding.
 1. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
 2. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
 3. Read the feature's `spec.md` and `plan.md`
 4. Read `constitution.md`
 5. Read `.claude/memory/MEMORY.md`
-6. Read files listed in the task's "Files" section. If total estimated lines exceed 500, read only the sections relevant to the change (use Change Details to identify which functions/blocks to focus on). For smaller file sets, read them fully.
-7. **Read referenced documentation**: If the task file has a `Context docs` field with specific file paths, read those files. Do not search `docs/` broadly — the breakdown already identified which docs are relevant for this task.
-8. **Read prior task completion notes**: For each completed task in this feature (check task index for tasks with Status: Complete), read the `## Completion Notes` section from their task file. This provides context about what earlier tasks decided, which files they actually changed, and any deviations from the plan. For features with many completed tasks (10+), read only the completion notes from tasks listed in the current task's "Depends on" field and the 3 most recently completed tasks.
+6. Read the files in the task's "Files" section: whole up to about 500 lines in all; beyond that, only the functions or blocks the Change Details name.
+7. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
+8. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
 
 Verify:
 - Task exists and is not already completed
@@ -139,7 +139,7 @@ Before writing code, verify:
    - **New files (greenfield)**: Does the target directory exist? If not, it should be created as part of this task or a prior task
 5. **Type safety**: Read the type definitions involved and verify the change is type-safe on paper. For greenfield, verify the proposed types align with the constitution's patterns
 6. **Contract preconditions**: Read the task's `## Contracts → ### Expects` section. For each precondition:
-   - Verify each condition holds in the current codebase. For simple existence checks (export exists, function exists), Grep is sufficient. For structural checks (interface has specific fields, function has specific signature), Read the file and verify the full structure — do not rely on Grep alone for structural contracts
+   - Verify each condition holds in the current codebase. Grep suffices for an existence check (an export, a function); for a structural one (an interface's fields, a signature), read the file and verify the whole structure, never Grep alone
    - If a precondition fails:
      - Identify which upstream task should have produced it (check the task's "Depends on" and the upstream task's "Produces")
      - If the upstream task is marked Complete but its postcondition is not met, report: **"Contract violation: Task [N] expects [X] but it's not present. Task [M] (which should have produced it) is marked Complete. Task [M]'s output may be semantically incorrect. Review Task [M]'s code before proceeding."**
@@ -227,9 +227,10 @@ You are executing Task [N] from an approved task breakdown.
 6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors. Inline comments only for a why, an invariant, a non-obvious decision or a file that must stay in step. Never in a comment: ticket, spec, AC, plan, decision, task or phase ids, `§`, history, dates, branches, runbooks, dependency internals (test titles keep AC ids); no restating, no banners
 7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol the `Reuse` field decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless the plan keeps it by the user's answer (rule 1)
 8. Tests: follow `.claude/commands/_test-rules.md`
+9. Types: `.claude/commands/_plan-checks.md` → "Existing types". When the task spells a shape that an existing type describes, use the existing type and say so in your report; when the task's `Reuse` field decided `new` for that type, stop and report instead
 
 ## Reuse
-[The task's `Reuse` field: the plan's Reuse Map rows to use and the themes to fix. The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`) and write the list here (when unset: the source directories), so the agent does not read the binding. The registry: when `canonicalSources` is set, write "registry lookup: `python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`"; when unset, "no registry".]
+[The task's `Reuse` field: the plan's Reuse Map rows to use and the themes to fix. The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`; when unset: the source directories), and the generated type files: the `generatedDirs` entries, or "none listed: find them from the codegen config". Write both here, so the agent does not read the binding. The registry: when `canonicalSources` is set, write "registry lookup: `python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`"; when unset, "no registry".]
 
 ## Documentation Context
 [Content from the doc files listed in the task's Context docs field, if any. Omit this section if Context docs is "None".]
@@ -265,7 +266,7 @@ After the agent completes, run verification. Run each command check (type check,
 4. **Project builds** (if Build Command is specified in CLAUDE.md): Run the build command. For wrapper mode projects, run inside the Source Root directory. **Batch mode**: when the task queue holds more than one task, skip the build here; it runs in the batch gate at the end of each wave (`_multi-task-continuation.md` → "Batch Gate"). **Single-task mode**: if `.claude/session-state.md` has a `Batch gate pending:` line, this build and the full test suite cover those tasks too; remove the line when both pass.
 5. **Done conditions met**: Check each "Done when" item from the task
 6. **Contract postconditions**: Read the task's `## Contracts → ### Produces` section. For each postcondition, verify it holds in the codebase. Grep suffices for an existence check; for a structural one (fields, a signature), read the file and verify the whole structure. Track pass/fail for each postcondition.
-7. **Run affected tests** (also in batch mode; the full suite runs in the batch gate): Search for test files (`*.test.*`, `*.spec.*`) in the same directories as changed files. If test files exist and a test runner is available (check CLAUDE.md for Test Command, or detect via package.json scripts), run them; otherwise skip this check. Test failures are treated the same as other verification failures.
+7. **Run affected tests** (also in batch mode; the full suite runs in the batch gate): run the test files (`*.test.*`, `*.spec.*`) in the directories of the changed files with the Test Command from CLAUDE.md (or one detected from package.json scripts); with no such files or no runner, skip this check. A test failure is a verification failure like the others.
 **Build caches**: if the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel and similar), run these checks with its cache-bypass flag (e.g. `--force`, `--skip-nx-cache`, `--rerun-tasks`) whenever the task changed code that other packages import. A cache hit can report green without re-checking the code that changed.
 
 8. **Wrapper isolation check** (wrapper mode only): Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`. If any are found, flag as a verification failure.
@@ -311,10 +312,11 @@ Provide the agent with:
 4. Relevant entries from `.claude/memory/MEMORY.md`
 5. The checklists `.claude/checklists/task-review.md` and `.claude/checklists/test-lens.md`, each when it exists and its `**Gate**:` line does not say `off`, and, when `test-lens.md` is on, `.claude/commands/_test-rules.md`: the agent reports every failed item by its id and every failed rule by its name.
 6. **New exports** (the reviewer's independent reuse check): the output of `python3 scripts/forge/new-exports.py --base <checkpoint commit>`, which reads `.claude/quality-profile.json` → `newExports` (when unset, list the new exported symbols of the diff by hand), together with the implementer's `Reuse check:` lines and the `## Reuse` section of the implementer's prompt (search scopes, registry lookup). Instruction: "Do not trust the Reuse check lines. For each new export, search the scopes yourself by name, signature and meaning. A semantic duplicate of existing code, or another derivation of a registered concept, is Critical. A new shared export without a registry row, or without a Reuse check line saying why it is new, is a Warning. Report the count of new exports and of duplicates found."
-7. **Copies**: the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint commit>` (`ratchets` → `groupsCommand`; when unset, skip this item and rely on the search of item 6). Instruction: "Each listed group is logic with two or more copies that this task added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer)."
-8. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint commit>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each such line in the task's Completion Notes.
+7. **Types**: the generated type files from the implementer's `## Reuse` section, and `.claude/commands/_plan-checks.md` → "Existing types". Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
+8. **Copies**: the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint commit>` (`ratchets` → `groupsCommand`; when unset, skip this item and rely on the search of item 6). Instruction: "Each listed group is logic with two or more copies that this task added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer)."
+9. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint commit>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each such line in the task's Completion Notes.
 
-9. **Record**: "End the review with `python3 scripts/forge/task-review.py record --verdict APPROVE|WARNINGS|BLOCK`." It writes `reviews/task-<NNN>.md` with a hash of the reviewed code.
+10. **Record**: "End the review with `python3 scripts/forge/task-review.py record --verdict APPROVE|WARNINGS|BLOCK`." It writes `reviews/task-<NNN>.md` with a hash of the reviewed code.
 
 **If verdict is APPROVE or warnings only** → proceed to Phase 4. Include warnings in the task report.
 
@@ -392,7 +394,7 @@ Provide a concise summary to the user:
 **Next task**: [NNN]-[title] (ready / blocked by [NNN])
 ```
 
-If this was the last pending task (all other tasks in the feature are Complete), replace the "Next task" line with:
+If this was the feature's last pending task, replace the "Next task" line with:
 ```
 ✅ All feature tasks complete. Next: run `/review` → `/verify` → `/finalize`
 ```
@@ -412,14 +414,14 @@ Context: the current feature directory, the task number and title just completed
 
 ### 5.3: Multi-Task Continuation
 
-This step only applies when the task queue (built in Phase 1.1) contains more than one task. If single-task mode, skip this step.
+Only when the task queue (built in Phase 1.1) holds more than one task; in single-task mode, skip this step.
 
 Read `.claude/commands/_multi-task-continuation.md` and follow its instructions.
 Context: the remaining task queue, the current feature directory.
 
 ## RULES
 
-1. **Always delegate** — NEVER write implementation code yourself. Every task MUST be executed by launching the assigned agent via the Agent tool, no matter how small or trivial the task appears. If you catch yourself about to edit a source file directly instead of delegating to an agent, stop — that is a rule violation.
+1. **Always delegate** — NEVER write implementation code yourself. Every task MUST be executed by the assigned agent, launched with the Agent tool, however small or trivial it appears. About to edit a source file yourself instead of delegating? Stop: that is a rule violation.
 2. **Scope discipline** — if the agent changes files outside the task scope, revert those changes and investigate
 3. **Self-repair before escalation** — when automated verification fails (type checker, linter, build), attempt automatic repair (up to 3 times) before stopping. Code review findings are reported to the user, not auto-repaired.
 4. **Hard stop on repair failure** — if all 3 repair attempts fail, stop the entire execution chain (including remaining queued tasks). Do not proceed with broken state.
