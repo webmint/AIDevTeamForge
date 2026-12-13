@@ -64,7 +64,7 @@ For each signal, pick the research tool:
 
 **For comparing alternatives or architectural decisions:**
 - WebSearch for current best practices and proven approaches
-- Compare at least 2-3 alternatives with pros/cons
+- Compare 2-3 alternatives with pros/cons
 - Check library options: maintenance status, bundle size, community adoption
 
 **For every signal:** verify the external API contracts and limits the plan relies on.
@@ -244,7 +244,7 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 
 | New symbol or concept | Search (query · scope) | Hits (file:line) | Registry row | Decision |
 |-----------------------|------------------------|------------------|--------------|----------|
-| [operation / figure / helper / closed-set member / seam] | [name, signature, meaning · scopes] | [file:line or none] | [row or —] | reuse X / extend X / new, because … |
+| [operation / figure / helper / type / closed-set member / seam] | [name, signature, meaning · scopes] | [file:line or none] | [row or —] | reuse X / extend X / new, because … |
 
 **Registry rows added**: [concept · kind · owner · single definition · consumers, or "none"]
 
