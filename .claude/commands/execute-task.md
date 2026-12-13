@@ -31,7 +31,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 
 ## Source Repo Auto-Commit (Wrapper Mode)
 
-Skip this section entirely when `SOURCE_ROOT` is `.` (standalone mode).
+Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
 
 **Checkpoint**: At the start of execution, create an empty checkpoint in the source repo:
 `git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty` → store hash as `$SOURCE_CHECKPOINT`
@@ -45,7 +45,7 @@ Skip this section entirely when `SOURCE_ROOT` is `.` (standalone mode).
 
 ## PHASE 0: Recovery Check
 
-Before anything else, check if a previous task execution was interrupted.
+First, check if a previous task execution was interrupted.
 
 Read `.claude/wip.md`. If it does NOT exist, skip to PHASE 1.
 
@@ -106,7 +106,7 @@ In a multi-task queue the current task is always the first item; after it comple
 ### 1.2: Load Context
 
 0. Read `.claude/session-state.md` if it exists.
-   - **Check workspace mode**: Read the Source Root from `CLAUDE.md`. If it is not `.`, this is a wrapper project. All source code lives under the Source Root path. Verify no Claude artifacts are created inside the Source Root during post-agent verification (Phase 3.3).
+   - **Check workspace mode**: Read the Source Root from `CLAUDE.md`. If it is not `.`, this is a wrapper project. All source code lives under the Source Root. Verify no Claude artifacts are created inside the Source Root during post-agent verification (Phase 3.3).
      - **Source repo tracking** (wrapper mode only): Record the source repo's current HEAD as `$SOURCE_CHECKPOINT` (`git -C $SOURCE_ROOT rev-parse HEAD`) and the source branch name (`git -C $SOURCE_ROOT branch --show-current`). These are needed for WIP commits and recovery.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
@@ -227,7 +227,7 @@ You are executing Task [N] from an approved task breakdown.
 6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors. Inline comments only for a why, an invariant, a non-obvious decision or a file that must stay in step. Never in a comment: ticket, spec, AC, plan, decision, task or phase ids, `§`, history, dates, branches, runbooks, dependency internals (test titles keep AC ids); no restating, no banners
 7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol the `Reuse` field decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless the plan keeps it by the user's answer (rule 1)
 8. Tests: follow `.claude/commands/_test-rules.md`
-9. Types: `.claude/commands/_plan-checks.md` → "Existing types". When the task spells a shape that an existing type describes, use the existing type and say so in your report; when the task's `Reuse` field decided `new` for that type, stop and report instead
+9. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When the task spells a shape that an existing type describes, use the existing type and say so in your report; when the task's `Reuse` field decided `new` for that type, stop and report instead
 
 ## Reuse
 [The task's `Reuse` field: the plan's Reuse Map rows to use and the themes to fix. The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`; when unset: the source directories), and the generated type files: the `generatedDirs` entries, or "none listed: find them from the codegen config". Write both here, so the agent does not read the binding. The registry: when `canonicalSources` is set, write "registry lookup: `python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`"; when unset, "no registry".]
@@ -312,7 +312,7 @@ Provide the agent with:
 4. Relevant entries from `.claude/memory/MEMORY.md`
 5. The checklists `.claude/checklists/task-review.md` and `.claude/checklists/test-lens.md`, each when it exists and its `**Gate**:` line does not say `off`, and, when `test-lens.md` is on, `.claude/commands/_test-rules.md`: the agent reports every failed item by its id and every failed rule by its name.
 6. **New exports** (the reviewer's independent reuse check): the output of `python3 scripts/forge/new-exports.py --base <checkpoint commit>`, which reads `.claude/quality-profile.json` → `newExports` (when unset, list the new exported symbols of the diff by hand), together with the implementer's `Reuse check:` lines and the `## Reuse` section of the implementer's prompt (search scopes, registry lookup). Instruction: "Do not trust the Reuse check lines. For each new export, search the scopes yourself by name, signature and meaning. A semantic duplicate of existing code, or another derivation of a registered concept, is Critical. A new shared export without a registry row, or without a Reuse check line saying why it is new, is a Warning. Report the count of new exports and of duplicates found."
-7. **Types**: the generated type files from the implementer's `## Reuse` section, and `.claude/commands/_plan-checks.md` → "Existing types". Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
+7. **Types**: the generated type files from the implementer's `## Reuse` section, and the "Existing types" section, pasted verbatim as in rule 9. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
 8. **Copies**: the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint commit>` (`ratchets` → `groupsCommand`; when unset, skip this item and rely on the search of item 6). Instruction: "Each listed group is logic with two or more copies that this task added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer)."
 9. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint commit>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each such line in the task's Completion Notes.
 

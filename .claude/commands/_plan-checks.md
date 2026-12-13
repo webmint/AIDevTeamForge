@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Plan Checks: What Every Plan Asks Before It Is Written
 
-Referenced by `/plan` ("The /research Report" in Phase 0, "Existing types" in 1.1 and 1.2, "Open Decisions" in 1.7, the other sections in Phase 2), by the implementer and code-reviewer prompts of `/execute-task`, `/fix` and `/refactor` ("Existing types"), and by `_independent-gate.md` → "Reviewer Prompt", which pastes four sections verbatim into gate prompts: "Runtime", "Reuse wording" and "Existing types" into the plan-gate architect lens's, "CI-unrun tests" into the QA lens's, and "Reuse wording" and "Existing types" into the breakdown-gate's. A lens reads only its own checklist section, so a rule here reaches it only through that paste; the first two sections are not pasted.
+Referenced by `/plan` ("The /research Report" in Phase 0, "Existing types" in 1.1 and 1.2, "Open Decisions" in 1.7, the other sections in Phase 2), by `/execute-task`, `/fix` and `/refactor`, which paste "Existing types" verbatim into their implementer and code-reviewer prompts, and by `_independent-gate.md` → "Reviewer Prompt", which pastes four sections verbatim into gate prompts: "Runtime", "Reuse wording" and "Existing types" into the plan-gate architect lens's, "CI-unrun tests" into the QA lens's, and "Reuse wording" and "Existing types" into the breakdown-gate's. A lens reads only its own checklist section, so a rule here reaches it only through that paste; the first two sections are not pasted.
 
 ## The /research Report
 

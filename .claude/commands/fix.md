@@ -30,7 +30,7 @@ Use `/specify` instead when:
 
 ## Source Repo Auto-Commit (Wrapper Mode)
 
-Skip this section entirely when `SOURCE_ROOT` is `.` (standalone mode).
+Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
 
 **Checkpoint** (Phase 3.1), an empty commit in the source repo:
 `git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty` → store hash as `$SOURCE_CHECKPOINT`
@@ -52,7 +52,7 @@ No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
 
 ## PHASE 0: Recovery Check
 
-Before anything else, check if a previous fix was interrupted.
+First, check if a previous fix was interrupted.
 
 Read `.claude/wip.md`. If it does NOT exist, skip to PHASE 1.
 
@@ -91,7 +91,7 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 Read `AC_VERIFICATION` from `.claude/project-config.json`. When it is `"off"` or missing, skip this check.
 
 If `AC_VERIFICATION` is `"auto"` or `"browser-only"`:
-1. Attempt to call `mcp__chrome-devtools__list_pages` as a lightweight probe.
+1. Call `mcp__chrome-devtools__list_pages` as a lightweight probe.
 2. If it **fails** (MCP not available):
    - Display: "Note: Chrome DevTools MCP is not running. When `/verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/verify`." It is informational only: never block execution.
 3. If it **succeeds**: no message needed.
@@ -265,7 +265,7 @@ You are fixing a diagnosed bug.
 10. Handle both success and error paths
 11. Every file you change must pass the project's type checker (see Type Check Command in CLAUDE.md)
 12. Every file you change must pass the project's linter (see Lint Command in CLAUDE.md)
-13. Types: `.claude/commands/_plan-checks.md` → "Existing types". When your change would spell a shape that an existing type describes, use the existing type and say so in your report
+13. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When your change would spell a shape that an existing type describes, use the existing type and say so in your report
 
 ## Do NOT
 - Refactor surrounding code
@@ -325,7 +325,7 @@ Provide the agent with:
 2. The bug description and root cause
 3. The constitution
 4. Relevant entries from `.claude/memory/MEMORY.md`
-5. **Types**: the generated type files from the agent's `## Reuse` section, and `.claude/commands/_plan-checks.md` → "Existing types". Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union)."
+5. **Types**: the generated type files from the agent's `## Reuse` section, and the "Existing types" section, pasted verbatim as in rule 13. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union)."
 
 The agent will check: constitution compliance, architecture & patterns, type safety, security basics, code quality, and memory pitfalls.
 
