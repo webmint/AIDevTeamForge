@@ -254,6 +254,7 @@ CONSUMERS: dict[str, list[str]] = {
     "generatedDirs": [
         "scripts/forge/quality_profile.py",
         ".claude/commands/_decompose-parts.md",
+        ".claude/commands/_plan-checks.md",
         ".claude/commands/audit.md",
         ".claude/commands/decompose.md",
         ".claude/commands/execute-task.md",

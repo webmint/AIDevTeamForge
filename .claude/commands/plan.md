@@ -57,14 +57,14 @@ Read the spec and check for these signals. **Only flag signals for things NOT al
 
 ### Step 3: Deep Research (when signals detected)
 
-For each signal, choose the appropriate research tool:
+For each signal, pick the research tool:
 
 **For specific libraries named in the spec:**
 - Context7 first (`resolve-library-id` → `query-docs`); WebSearch when it has no docs for the library
 
 **For comparing alternatives or architectural decisions:**
-- Use WebSearch to find current best practices and proven approaches
-- Compare at least 2-3 alternatives with pros/cons
+- WebSearch for current best practices and proven approaches
+- Compare 2-3 alternatives with pros/cons
 - Check library options: maintenance status, bundle size, community adoption
 
 **For every signal:** verify the external API contracts and limits the plan relies on.
@@ -101,7 +101,7 @@ Save to `specs/[feature-name]/research.md`:
 
 ### 1.1: Data Model (if applicable)
 
-If the feature involves data entities, define them. Save to `specs/[feature-name]/data-model.md`:
+Define the feature's data entities, if any, in `specs/[feature-name]/data-model.md`:
 
 ```markdown
 # Data Model: [Feature Name]
@@ -122,7 +122,7 @@ If the feature involves data entities, define them. Save to `specs/[feature-name
 
 ### 1.2: API Contracts (if applicable)
 
-If the feature involves API calls (REST, GraphQL, etc.), define contracts. Save to `specs/[feature-name]/contracts.md`:
+Define the contracts of the feature's API calls (REST, GraphQL, etc.), if any, in `specs/[feature-name]/contracts.md`:
 
 ```markdown
 # API Contracts: [Feature Name]
@@ -134,7 +134,7 @@ If the feature involves API calls (REST, GraphQL, etc.), define contracts. Save 
 - **Errors**: [error cases and response format]
 ```
 
-For existing codebases, 1.1 and 1.2 reference the existing types, queries and endpoints and document only NEW or CHANGED ones.
+For existing codebases, 1.1 and 1.2 reference the existing types, queries and endpoints and document only NEW or CHANGED ones; `_plan-checks.md` → "Existing types".
 
 ### 1.3: Architecture Decisions
 
@@ -156,7 +156,7 @@ For a structural spec the "Migration" section is the reuse map of the concept it
 Every plan, feature or structural, has a Reuse Map: no later gate asks "does this already exist?" unless the plan does. It reads the project binding `.claude/quality-profile.json`: the search scopes (`searchScopes`; the source directories when unset), the canonical sources registry (`canonicalSources`; when unset, the plan says so and the map rests on the searches alone), the planning sources (`planningSources`) and the layer directions (`layers`).
 
 0. **Start from the spec's "Prior art"** (written by `/specify` from the feature docs and a search). Each candidate decided `reuse` or `extend` becomes a row of the map, with the search that confirms its entry symbol and callers; a candidate decided `unrelated` needs no row. A spec without a "Prior art" section gets that read here (the `docs/features/` docs of the touched area plus a search in the search scopes), and the plan says so.
-1. **Entries**: one row for each new operation, derived value, helper, closed-set member or seam the plan introduces:
+1. **Entries**: one row for each new operation, derived value, helper, type, closed-set member or seam the plan introduces:
    - the search done: the query (name, signature and meaning: what it computes, not only what it is called) and the scope, with the hits as file:line, or "none";
    - the registry row it matches, if any;
    - the decision: `reuse <X>` · `extend <X>` · `new, because <reason>`. A `new` shared source adds its registry row in this plan (the registry's columns: a Kind from `check-canonical-sources.py`'s list, repo-root paths, its expected consumers).
@@ -244,7 +244,7 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 
 | New symbol or concept | Search (query · scope) | Hits (file:line) | Registry row | Decision |
 |-----------------------|------------------------|------------------|--------------|----------|
-| [operation / figure / helper / closed-set member / seam] | [name, signature, meaning · scopes] | [file:line or none] | [row or —] | reuse X / extend X / new, because … |
+| [operation / figure / helper / type / closed-set member / seam] | [name, signature, meaning · scopes] | [file:line or none] | [row or —] | reuse X / extend X / new, because … |
 
 **Registry rows added**: [concept · kind · owner · single definition · consumers, or "none"]
 
@@ -307,7 +307,7 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 
 ## PHASE 2.5: Plan-Spec Cross-Reference Check
 
-Before presenting the plan to the user, verify completeness:
+Before presenting the plan, verify completeness:
 
 1. Read every AC of the spec
 2. For each AC, verify the plan addresses it: files or components in "Layer Map" and "File Impact", approach decisions in "Key Design Decisions"
