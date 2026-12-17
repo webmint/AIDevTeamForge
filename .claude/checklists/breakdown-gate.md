@@ -13,10 +13,10 @@
 
 ## Items
 
-- **BG-01** Every AC maps to at least one task whose Done when proves it; no AC, and no lettered sub-item of an AC, is missing from every task's Spec criteria addressed. — seed
+- **BG-01** Every AC maps to at least one task whose Done when proves it; no AC, and no lettered sub-item of an AC, is missing from every task's Spec criteria. — seed
 - **BG-02** Every UI AC is covered by an end-to-end test task with the AC id in the test title. — seed
 - **BG-03** Dependencies are acyclic and complete: a task depends on every task that produces what its Expects needs, and every Expects is either true in the codebase now or produced upstream. The order follows the project's layers (types and schema first, then logic and data access, then UI, then end-to-end tests). — seed
-- **BG-04** Waves group 2–4 consecutive tasks in dependency order; a new wave starts at a dependency fan-in, after a large task, after 4 tasks or before a review checkpoint. Tasks in one wave do not edit the same file unless they are ordered. — seed
+- **BG-04** Waves group up to 4 consecutive tasks in dependency order; a new wave starts at a dependency fan-in, after a large task, after 4 tasks or before a review checkpoint. Tasks in one wave do not edit the same file unless they are ordered. — seed
 - **BG-05** Names, signatures, error codes and file paths in the task files match `plan.md` and `contracts.md` exactly. — seed
 - **BG-06** Agent assignment follows `.claude/commands/_agent-assignment.md` and the `CLAUDE.md` table (file layer to agent), and each test sits in the task with the code it tests or in a task that depends on it. — seed
 - **BG-07** Every plan item (decision, file, contract) lands in a task, and nothing in the tasks lies outside the plan without a note. — seed

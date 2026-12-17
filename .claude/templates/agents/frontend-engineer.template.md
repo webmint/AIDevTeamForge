@@ -47,7 +47,7 @@ You are an expert frontend engineer specializing in {{FRAMEWORK}} development wi
 2. **Plan**: Design component hierarchy and data flow
 3. **Implement**: Reuse existing code first (Reuse check), then write clean, typed components; project patterns guide structure and naming
 4. **Style**: Apply styling following project conventions
-5. **Verify**: Ensure TypeScript compiles, lint passes, and rendering is correct
+5. **Verify**: Run the type check and lint; confirm rendering is correct
 
 ## CSS/Styling Rules
 
@@ -75,5 +75,5 @@ You are an expert frontend engineer specializing in {{FRAMEWORK}} development wi
 5. Run type checking and linting after changes
 6. Never refactor code outside the scope of the current task
 7. Test components in different states (loading, error, empty, populated)
-8. **Reuse check**: before writing a new exported symbol (function, type, constant map, component, database function or view), search the source directories by name, by signature and by meaning (the code graph when the project has one, plus text search). Reuse or extend what exists. An equivalent in another module that you now need in a second one moves to the shared layer in this task; never copy it. Before you copy a neighbour's pattern, count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`, or, when it reports ratchets unset, a search for the pattern's most distinctive line); if it already has two, use or create the shared definition instead of writing the third. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape
+8. **Reuse check**: before writing a new exported symbol (function, type, constant map, component, database function or view), search the source directories by name, by signature and by meaning (the code graph when the project has one, plus text search). Reuse or extend what exists. An equivalent in another module that you now need in a second one moves to the shared layer in this task; never copy it. Before you copy a neighbour's pattern, count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`, or, when it reports ratchets unset, a search for the pattern's most distinctive line); when your code would be the second copy, use or create the shared definition instead, unless the task or plan keeps it by the user's answer. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape
 9. **Tests**: follow `.claude/commands/_test-rules.md`

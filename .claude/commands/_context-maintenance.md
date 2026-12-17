@@ -8,7 +8,7 @@ This file is read by `/execute-task` after every task completion (Phase 5.2). It
 
 Context from the caller: the current feature directory, the task number and title just completed.
 
-## 7.1: Update Session State
+## Update Session State
 
 FULLY OVERWRITE `.claude/session-state.md` with the following template. This is a fixed-size sliding window — never append, always overwrite completely. The file must not exceed ~40 lines / ~800 tokens.
 
@@ -50,7 +50,7 @@ Older modifications are tracked in each task's completion notes under specs/.
 
 After writing session-state.md, verify its line count. If over 40 lines, trim oldest entries from "Key Decisions This Session" and "Files Modified Recently" until under 40 lines.
 
-## 7.2: Context Health Check
+## Context Health Check
 
 Read the "Tasks completed this session" count from the session-state you just wrote.
 
@@ -78,4 +78,4 @@ Strongly recommended: Run /compact before continuing.
 
 Do not auto-compact. Surface the recommendation and let the user decide. For single-task mode, this is advisory only.
 
-> **Note**: Phase 7.2 (single-task) recommends compaction; Phase 8 (multi-task, heavy) pauses execution. The difference is intentional: single-task completion is advisory, multi-task continuation requires the pause to prevent context degradation across many sequential tasks.
+> **Note**: A single task (`/execute-task` 5.2) recommends compaction; a batch (5.3, `_multi-task-continuation.md`) pauses execution. The difference is intentional: single-task completion is advisory, multi-task continuation requires the pause to prevent context degradation across many sequential tasks.

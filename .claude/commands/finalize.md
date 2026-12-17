@@ -41,7 +41,7 @@ No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
 - Record the source repo's current branch: `git -C $SOURCE_ROOT branch --show-current`
 - Find the source squash base: look for `[WIP]` commits in the source repo (`git -C $SOURCE_ROOT log --oneline --grep="\[WIP\]"`). The squash base is the parent of the oldest `[WIP]` commit. If no `[WIP]` commits exist, there are no source changes to squash.
 
-3. Check for WIP/checkpoint commits:
+5. Check for WIP/checkpoint commits:
    ```
    git log --oneline --grep="\[WIP\]\|\[checkpoint\]" [DEFAULT_BRANCH]..HEAD
    ```
@@ -225,7 +225,7 @@ Estimated context load: light (<3 tasks) | moderate (3-5) | heavy (6+)
 - [up to 3 constraints that outlive this feature; omit the section if there are none]
 ```
 
-Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/fix` or `/refactor` keeps the "Open Follow-ups" section while Current Feature is "None active".
+Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
 
 ## PHASE 4: Present Results
 

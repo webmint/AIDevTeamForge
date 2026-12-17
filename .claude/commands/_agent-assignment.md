@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Agent Assignment: File-Layer Mapping
 
-This file is the single source of truth for assigning agents based on the files being changed. Referenced by `/breakdown`, `/fix`, and `/refactor`.
+This file is the single source of truth for assigning agents based on the files being changed. Referenced by `/breakdown` and `/fix`.
 
 Each command reads this table and selects the agent whose row best matches the files involved. If the specific agent doesn't exist in `.claude/agents/` (not all projects generate all agents), fall back to `architect`.
 

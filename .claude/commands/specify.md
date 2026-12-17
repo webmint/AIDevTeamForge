@@ -259,7 +259,7 @@ Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs
 
 ## PHASE 5: User Approval
 
-**HARD GATE**: The spec MUST be approved before proceeding to `/breakdown`.
+**HARD GATE**: The spec MUST be approved before proceeding to `/plan` (a change spec: `/fix`).
 
 Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
 - the spec's path and, for a `**Format**: 2` spec, its `## 1. Summary`;

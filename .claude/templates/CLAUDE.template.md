@@ -35,7 +35,7 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## Workflow Commands
 
-Flow: `/setup-wizard` → `/constitute` (once each) → `/onboard` (once, existing projects) → `/research` (optional) → `/specify` → `/plan` → `/breakdown` → `/execute-task` (per task) → `/review` → `/verify` → `/finalize` (per feature). A small change: `/specify` offers a change spec, then `/fix specs/<dir>` → `/review` → `/verify` → `/finalize`. Standalone: `/fix` (small bugs and small changes, 1–5 files), `/refactor` (behavior-preserving, 1–5 files), `/security`, `/audit` (periodic; the audit gate makes it due), `/review-pr` (a pull request without a spec), `/decompose` (a large intent into tracker tickets, each ready for `/research`), `/refresh-docs`, `/report-bug`, `/setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/conduct` drives the flow (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
+Flow: `/setup-wizard` → `/constitute` (once each) → `/onboard` (once, existing projects) → `/research` (optional) → `/specify` → `/plan` → `/breakdown` → `/execute-task` (per task) → `/review` → `/verify` → `/finalize` (per feature). A small change: `/specify` offers a change spec, then `/fix specs/<dir>` → `/review` → `/verify` → `/finalize`. Standalone: `/fix` (small bugs and small changes, 1–5 files), `/security`, `/audit` (periodic; the audit gate makes it due), `/review-pr` (a pull request without a spec), `/decompose` (a large intent into tracker tickets, each ready for `/research`), `/refresh-docs`, `/report-bug`, `/setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/conduct` drives the flow (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
 
 ## Available Agents
 
@@ -148,7 +148,7 @@ The `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures the main-
 
 ### Crash Recovery
 
-If a task execution is interrupted (power loss, terminal crash, network drop), the next `/execute-task` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/execute-task`, `/fix`, or `/refactor`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Git checkpoint commits (`[WIP]` prefix) preserve partial work and are squashed into a clean feature commit by `/finalize` when the feature is approved.
+If a task execution is interrupted (power loss, terminal crash, network drop), the next `/execute-task` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/execute-task` or `/fix`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Git checkpoint commits (`[WIP]` prefix) preserve partial work and are squashed into a clean feature commit by `/finalize` when the feature is approved.
 
 ## References
 

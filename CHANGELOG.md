@@ -5,6 +5,29 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.62.0] - 2026-12-17
+
+A short README and a `docs/` folder that explains Forge for people, kept current by `/release`; `/refactor` removed; the implementing agents extract a shared definition at the second copy, as the commands already say; text that contradicted other text fixed.
+
+### Added
+- **`docs/`** (Forge repo only; `install.sh` does not copy it): nine pages for people on setup and configuration, the feature flow, the other commands, the agents, the machine checks, autonomous mode, and what install and update do to each file. Each section names its source file.
+- **`/release` 5.3 docs/**: on every release, the `docs/` page of each changed area is rewritten to the new behaviour, or the summary says why none was affected. 5.7 searches `docs/` for older statements of a changed rule.
+
+### Changed
+- **README.md** is an entry page again (160 lines, was 305): requirements, quick start, the feature flow, the other commands with one line each, updating, wrapper mode, links to `docs/`. It also corrects the wrapper source squash: it happens at `/finalize`, not `/verify`. `/release` 5.2 now updates the README only when a command, a one-line description, an install flag or a requirement changes, and moves detail to `docs/` when it passes 200 lines.
+- **Implementing agents extract a shared definition at the second copy.** The six implementing agent templates said "if it already has two, use or create the shared definition instead of writing the third", and `qa-engineer` said the same for test setup; every command and the per-task review have said the second copy since 1.53.0. They now carry `/execute-task`'s sentence: "when your code would be the second copy, use or create the shared definition instead, unless the task or plan keeps it by the user's answer".
+- **`/breakdown`'s task format** is the one in `storage-rules.md` → "Task File Format" (the two had drifted); `storage-rules.md` adds the `fixes T1 in <paths>` form for projects without an issue tracker and the `**Reuse checks**` Completion Notes line `/execute-task` writes.
+- **Waves** are runs of up to 4 tasks (`/breakdown`, BG-04); a single-task wave was already allowed.
+- **For existing projects**: every edited command, agent template, hook and `storage-rules.md` is replaced or merged by `update.sh`. Checklists are copy-if-missing: projects keep their BG-01, BG-04 and plan-gate header; edit them by hand to match.
+- Template version: 1.61.0 → 1.62.0
+
+### Removed
+- **`/refactor`.** Restructuring goes through `/research` or `/specify`, which sets the spec type (structural when it extracts a single source, adds a seam or adds a machine check; otherwise a feature spec). `refactor.md` stays as a stub that says this, because `update.sh` cannot delete a file; its size ceiling and its `quality_profile.py` consumer entries are gone. An interrupted `/refactor` marker in `.claude/wip.md` recovers as a `/fix`, without the retry option. The `refactor/` push branch prefix stays.
+
+### Fixed
+- `storage-rules.md` said the tech-writer runs after every `/execute-task`; it runs at `/finalize` (and in `/fix`, `/onboard`, `/refresh-docs`). The storage tree lists `review.md`, `verification.md` and `summary.md`, and `reviews/` sits beside `tasks/`, not inside it.
+- Stale text: `/specify`'s HARD GATE named `/breakdown` as the next step (it is `/plan`, or `/fix` for a change spec); `/breakdown` suggested `/execute-task 001` (it is `W1`) and "tsc + lint"; `_context-maintenance.md` cited phase numbers that no command has; `/finalize` Phase 1 had two steps numbered 3; the context guard named a "Context Health" heading that is now "Context health"; the plan-gate header asked for "a different model from the author" (models are set in `_independent-gate.md`); the tech-writer has three modes, not two; `architect` and `frontend-engineer` said "TypeScript compiles" for any language; a `/report-bug` file lacked the `Feature` and `AC` fields `storage-rules.md` requires; `/refresh-docs` piped its commit check into `head -0`.
+
 ## [1.61.0] - 2026-12-13
 
 A type whose shape an existing type already describes (a generated type, a shared one, or one the plan's own schema change adds) is named or derived from it, never spelled again: in the plan, the contracts, the tasks and the code.

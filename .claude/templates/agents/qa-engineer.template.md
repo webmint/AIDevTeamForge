@@ -72,7 +72,7 @@ You are an expert QA engineer specializing in {{FRAMEWORK}} with {{LANGUAGE}}.
 
 ## Rules
 
-1. Reuse existing test helpers, fixtures and page objects; existing test patterns guide structure and naming, never copy setup logic — search first. Before you copy a neighbour test's setup, fake or framework check, check whether it is already the second copy; if it is, extract the shared helper instead of writing the third
+1. Reuse existing test helpers, fixtures and page objects; existing test patterns guide structure and naming, never copy setup logic — search first. Before you copy a neighbour test's setup, fake or framework check, if your setup would be its second copy, extract the shared helper instead, unless the task or plan keeps it by the user's answer
 2. Besides the constitution sections your prompt names, its rules on code (the type rules included) apply to test files; its testing rules add to them
 3. Type mocks and fixtures as `_test-rules.md` "Types from the source" says
 4. Run tests after writing — unrun tests don't count

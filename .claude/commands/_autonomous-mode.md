@@ -41,7 +41,7 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 | `commit` | `/finalize` and `/fix` source-repo squash message (wrapper mode) | Use the proposed message |
 | `research-save` | `/research` "Save this research as feature …?" | Yes: create the feature directory and its spec branch, commit the report; the result block names the directory |
 
-`/review` has no interactive point; its runner lists every Critical finding of `review.md` under `blockers:` (status `done`), and the conductor runs one `/fix` per Critical. `/refactor`, `/audit`, `/constitute`, `/onboard` and `/setup-wizard` are not conductor phases; they stay interactive.
+`/review` has no interactive point; its runner lists every Critical finding of `review.md` under `blockers:` (status `done`), and the conductor runs one `/fix` per Critical. `/audit`, `/constitute`, `/onboard` and `/setup-wizard` are not conductor phases; they stay interactive.
 
 ## Self-Approval at a HARD GATE
 

@@ -24,7 +24,7 @@ Detects source files that changed since documentation was last updated and invok
 | First time documenting a codebase | `/onboard` |
 | Docs are slightly stale (a few tasks ran without doc updates) | **`/refresh-docs`** |
 | Docs are severely out of date (many features behind) | `/refresh-docs --all` |
-| Just completed a single task | Phase 5 of `/execute-task` handles this |
+| Just completed a single task | Nothing: `/finalize` documents the feature |
 | Verification flagged missing docs | `/finalize` handles feature docs, or run `/refresh-docs` directly |
 
 ## Prerequisites
@@ -205,7 +205,7 @@ After the tech-writer completes:
 
 If changes were made, commit only documentation-related files:
 ```
-git add docs/ && git diff --name-only --cached --diff-filter=M | head -0
+git add docs/ && git diff --name-only --cached --diff-filter=M
 ```
 
 For source files with corrected doc comments, add them individually:
