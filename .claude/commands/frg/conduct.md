@@ -52,7 +52,7 @@ This session runs only the loop:
 4. "Later" from the user: add the spec to "Parked" with the reason, "Phase reached" `awaiting user at <point>` (at `pr`, also the closing sha) and the resume command; set **Current** to `none`; stop. A session that ends while asking leaves **Current** as the resume source.
 5. The run's end (`local`: the closing done; `pr`: the PR open and, when that review runs, its findings question answered): set **Current** to `none`. In `pr` mode the conductor still watches the checks in this session ("Merge") until the pull request is green, merged or closed, or the session ends; it starts no other item.
 
-A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" **Current** line, or a "Parked" row) asks the open question again from the files the runner left.
+A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" **Current** line, or a "Parked" row) removes the spec's "Parked" row and asks the open question again from the files the runner left.
 
 ## Phases
 
