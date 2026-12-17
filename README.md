@@ -26,11 +26,13 @@ Then open the project in Claude Code and run, once (every Forge command starts w
 /frg:onboard       # existing projects only: writes docs/ about your codebase
 ```
 
-Then start your first feature:
+Then start your first feature. In conductor mode (the wizard's default), open a new session and just say what you want, or name the ticket:
 
 ```
-/frg:research "what you want to build"
+add CSV export to the reports page
 ```
+
+In manual mode, run the steps yourself, starting with `/frg:research "what you want to build"`.
 
 ## Building a feature
 
@@ -68,16 +70,16 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 
 Each command's full behaviour is in `.claude/commands/frg/<name>.md`.
 
-## Autonomous mode (opt-in)
+## Conductor mode (the default)
 
-Choose "Autonomous" in `/frg:setup-wizard`, then:
+Choose "Conductor" in `/frg:setup-wizard` (its default). Then a session that is asked for work runs the whole flow above by itself, one agent per step, research first:
 
 ```
-/frg:conduct "feature description"   # one feature, research to finalize
-/frg:conduct                         # resume, or take the next roadmap item
+fix the login timeout from issue 42   # any task or ticket: research to pull request
+/frg:conduct                          # resume, or take the next roadmap item
 ```
 
-`/frg:conduct` runs each step as a separate agent. You still approve every spec and plan; it stops and asks only when it cannot decide (a product question, credentials, the same blocker three times). A hook limits pushes to feature branches; only you merge.
+You approve every spec, every plan and the pull request before it opens; then an independent `/frg:review-pr` runs in a separate session and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
 
 ## What keeps the quality up
 

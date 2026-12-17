@@ -399,6 +399,7 @@ class LabelTests(unittest.TestCase):
             RUNNER.format("closing (/summarize + /finalize)"): "closing",
             RUNNER.format("rebase"): "rebase",
             RUNNER.format("pr-update"): "pr-update",
+            RUNNER.format("pr-open"): "pr-open",
             RUNNER.format("closing"): "closing",
             # Regression: the conductor's Phases table names the wave phase `wave`; it was not counted as waves.
             "Forge conductor mode, phase runner. Phase: wave W2. Feature: specs/001-x. Branch: spec/001-x.":

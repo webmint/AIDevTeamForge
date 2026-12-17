@@ -16,7 +16,7 @@ Forge is a set of files copied into your project. It has five kinds of parts:
 | **Machine checks** | `.claude/hooks/forge/`, `scripts/forge/` | Code that runs on its own or is called by commands: type check after each edit, review records, push limits, spec and plan linting, quality ratchets. These do not depend on Claude remembering a rule. |
 | **Project files** | `CLAUDE.md`, `constitution.md`, `.claude/project-config.json`, `docs/` | Your project's settings and rules, written once by the setup commands and then owned by you. |
 
-A command is the conductor: it reads your project files, asks you what only you can decide, hands the work to agents, runs the machine checks, and stops at a gate where you approve.
+A command drives its step: it reads your project files, asks you what only you can decide, hands the work to agents, runs the machine checks, and stops at a gate where you approve.
 
 ```
 You ──► command ──► agents (do the work)

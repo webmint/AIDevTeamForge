@@ -17,6 +17,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `context-guard.py` | The main session does not overflow its context | After every tool call | Tells Claude to wind down, then to stop |
 | `task-review-guard.py` | A task is reviewed before its "complete" commit | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
+| `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `nested-wait-guard.py` | A subagent does not hand back while its own agents still run | Before every hand-back, autonomous mode only | Refuses the hand-back |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
@@ -84,6 +85,12 @@ Source: `.claude/hooks/forge/context-guard.py`, `.claude/commands/_multi-task-co
 The hook does nothing when there is no `.claude/wip.md` (no task in progress), when the review script is missing, or when `task-review.py` itself reports bad input. `FORGE_REVIEW_GUARD=0` turns it off. It is active in interactive and autonomous mode alike.
 
 Source: `.claude/hooks/forge/task-review-guard.py`
+
+### Conductor start note (autonomous mode)
+
+A `SessionStart` hook. When `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous`, it adds a short note to every new, resumed, cleared or compacted main session: a request for work (a ticket key, an issue link, a described task) runs `/frg:conduct` with the user's words; typed commands and questions run as usual; a session whose own instructions give it another role keeps that role. Subagents never get the note. It prints nothing when the mode is anything else or the config is missing or broken, and it never blocks a session. `FORGE_CONDUCTOR=0` turns it off for one session (the review session the conductor starts after a pull request opens uses this).
+
+Source: `.claude/hooks/forge/conductor-start.py`; details in [autonomous mode](autonomous-mode.md)
 
 ### Push guard (autonomous mode)
 

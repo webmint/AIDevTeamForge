@@ -1,6 +1,6 @@
 # Autonomous mode and `/frg:conduct`
 
-Forge works interactively by default: you run each command yourself, and every command stops at its gates and questions. Autonomous mode is an opt-in alternative. You start one command, `/frg:conduct`, and it drives a whole feature through research, spec, plan, tasks, build, review, verification and finalization by itself, asking you only for the decisions that must stay yours.
+Autonomous mode is what the setup wizard proposes (its answer "Conductor"). You name a task or a ticket in a session, and that session becomes the conductor: it drives the feature through research, spec, plan, tasks, build, review, verification and finalization, opens the pull request after your yes, and asks you only for the decisions that must stay yours. The other way of working, manual mode, is still there: you run each command yourself, and every command stops at its gates and questions. A project with no `DELIVERY_MODE` in its config is in manual mode.
 
 This page explains how that works, what is decided without you, what still comes back to you, and how to stop, park and resume a run.
 
@@ -10,19 +10,34 @@ Autonomous mode is chosen in `/frg:setup-wizard`, question 10 ("How should featu
 
 | Key | What it means | Default when missing |
 |-----|---------------|----------------------|
-| `DELIVERY_MODE` | `interactive` or `autonomous`. `/frg:conduct` refuses to run unless this is `autonomous`. | `interactive` |
+| `DELIVERY_MODE` | `autonomous` (the wizard's "Conductor", its default) or `interactive` ("Manual"). `/frg:conduct` refuses to run unless this is `autonomous`. | `interactive` |
 | `DELIVERY_GATES` | Which decision points stay interactive even in autonomous mode (see "Keeping points interactive" below). | none |
-| `MERGE_MODE` | How a finished feature reaches the default branch: `local` (you merge the branch yourself) or `pr` (Forge pushes the branch and opens a pull request; you merge it). | `local` |
+| `MERGE_MODE` | How a finished feature reaches the default branch: `pr` (after your yes, Forge pushes the branch and opens a pull request; you merge it; GitHub only) or `local` (you merge the branch yourself). The wizard proposes `pr` when the remote is on github.com and `gh` is logged in. | `local` |
+| `REVIEW_PR_AFTER_OPEN` | `on` or `off`: whether an independent `/frg:review-pr` runs after each pull request opens (see "The review after the pull request"). | `on` |
 | `ROADMAP_FILE` | Optional path to a roadmap table, so `/frg:conduct` can move on to the next feature on its own. | none |
 | `PUSH_REMOTE` | The one remote Forge may push to. | `origin` |
 | `PUSH_BRANCH_PREFIXES` | The branch name prefixes Forge may push. | `spec/ fix/ refactor/ chore/` |
 | `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` | The models for the phase runners (see "Models"). `MODEL_THINK` and `MODEL_DO` come from the wizard's model-tier question; the wizard does not ask for `MODEL_LIGHT`. | `MODEL_LIGHT`: `haiku` |
 
-Choosing interactive writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out. You can switch later by re-running the wizard or editing the file by hand.
+Choosing Manual writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out. You can switch later by re-running the wizard or editing that one line by hand; updating Forge never switches a project for you.
 
 Turning autonomous mode on also switches on two guard hooks that do nothing in interactive projects: the push guard and the hand-back guard (both described below).
 
 Source: `.claude/commands/frg/setup-wizard.md` (Question 10), `.claude/commands/_autonomous-mode.md` ("When It Applies")
+
+## Starting work: just name the task
+
+In an autonomous project a hook runs when a session starts (`.claude/hooks/forge/conductor-start.py`). It adds a short note to the session: when you ask for something to be built, changed or fixed (a ticket key, an issue link, or a few sentences), the session follows `/frg:conduct` with your words, research first. You do not type the command, though `/frg:conduct "…"` still works.
+
+- Questions and explanations are answered as usual. During a run the conductor answers briefly, without reading sources, or suggests a second session, so its own context stays small.
+- Commands you type yourself (`/frg:decompose`, `/frg:audit`, `/frg:review-pr`, `/frg:fix`, any other) run as usual, outside the conductor.
+- If it is not clear whether you want work started, it asks once.
+- If a session's own instructions give it another role, for example a coordinator that hands tickets to other sessions, that role wins.
+- To start a plain session in an autonomous project, set `FORGE_CONDUCTOR=0` in its environment.
+
+**One task per session.** A task run covers one feature and stops when it is done; it never moves on to another item. For two tasks at once, open a second session in its own git worktree (`claude -w <name>`) or let an external orchestrator start one worker session per ticket. Forge creates no worktrees itself. When two features in flight touch the same files, their builds are sequenced (see "Rebases and overlapping features").
+
+Source: `.claude/hooks/forge/conductor-start.py`, `.claude/commands/frg/conduct.md` ("Task and Roadmap Runs")
 
 ## The idea: a small conductor and one runner per phase
 
@@ -43,7 +58,8 @@ You ──► /frg:conduct (conductor, main session)
            ├─► runner: wave W1, W2…  ─► /frg:implement, one runner per wave
            ├─► runner: review        ─► /frg:review
            ├─► runner: verify        ─► /frg:verify
-           └─► runner: closing       ─► /frg:finalize (+ pull request in pr mode)
+           ├─► runner: closing       ─► /frg:finalize
+           └─► runner: pr-open       ─► push + pull request (pr mode, after your yes)
 ```
 
 The target is that the conductor's own context grows by no more than about 40k tokens per feature. When a feature costs more, the conductor records why in its status file.
@@ -66,7 +82,8 @@ Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
 | review | Runs `/frg:review` | `MODEL_DO` | medium |
 | verify | Runs `/frg:verify` | `MODEL_THINK` | high |
 | fix | Runs `/frg:fix` on one bug file or one change spec | `MODEL_DO` when the cause is already known or for a change spec, otherwise `MODEL_THINK` | medium / high |
-| closing | Runs `/frg:finalize`, then opens the pull request in `pr` mode | `MODEL_DO` | medium |
+| closing | Runs `/frg:finalize`; in `pr` mode it then stops for your yes to the pull request | `MODEL_DO` | medium |
+| pr-open | Pushes the branch and opens the pull request (`pr` mode, after your yes); writes no run report and commits nothing | `MODEL_DO` | low |
 | pr-update | Rebuilds an open pull request after a CI fix or a rebase (`pr` mode only) | `MODEL_DO` | medium |
 
 A wave runner on a light model is enough because it only orchestrates `/frg:implement`: the specialist agents that write and review code (frontend engineer, code reviewer and so on) keep the models set in their own agent files. See [agents](agents.md).
@@ -136,14 +153,16 @@ Source: `.claude/commands/_autonomous-mode.md` ("Interactive Points", "Self-Appr
 
 ## What you still approve, and how
 
-You approve every spec and every plan, in autonomous mode as in interactive mode. The difference is who asks you:
+You approve every spec and every plan, in autonomous mode as in manual mode, and in autonomous mode with pull requests also each pull request before it opens. The difference is who asks you:
 
 1. The spec-gate (or plan-gate) runner runs the independent gate and its review loop, writes the approval items and a short reader's version of the artifact, commits them, and returns "blocked, waiting for the user". It never marks the artifact Approved. If the gate is switched off, the authoring runner does the same at its approval step.
-2. The conductor parks the feature and moves on to other work (see "Parking").
-3. When you resume the feature, the conductor tells you where the reader's version is and asks you the approval items one at a time, each with its default first.
+2. In a task run the conductor asks you right away, in the same session. In a roadmap run it parks the feature and moves on to the next item (see "Parking"), and asks when you resume it.
+3. Asking: the conductor tells you where the reader's version is and asks you the approval items one at a time, each with its default first. Before it asks, it writes the question into the ledger's "Current" line, so a session that closes meanwhile loses nothing. Answer "later" and the feature is parked.
 4. A fresh gate runner receives your answers word for word. It records them in the feature's `history.md`, applies any changes, re-runs the gate only on what changed, and then either approves or comes back with the rebuilt items.
 
-The same park-and-resume pattern applies to `/frg:verify`'s intent questions: on resume the conductor shows you each question with its include and exclude options, takes your answers verbatim, and a fresh `/frg:verify` runner continues with them.
+The same pattern applies to `/frg:verify`'s intent questions: the conductor shows you each question with its include and exclude options, takes your answers verbatim, and a fresh `/frg:verify` runner continues with them.
+
+**Before the pull request opens** (`MERGE_MODE` `pr`): the closing runner stops after `/frg:finalize` with the branch, the title, the review and verification outcome and the open items. You choose: open the pull request, hold it (the feature is parked with its resume command), or open it with another title.
 
 Source: `.claude/commands/_approval.md` ("Conductor Mode"), `.claude/commands/frg/conduct.md` ("Runner Outcomes")
 
@@ -178,11 +197,14 @@ Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions")
 
 ## Parking and the roadmap
 
-A blocker confined to one feature does not stop the run. The conductor **parks** the feature: it adds a row to the "Parked" table of the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/frg:conduct specs/PROJ-123-…`). Then it returns to the default branch and starts the next eligible roadmap item. Specs and plans waiting for your approval are parked the same way, which is why you can approve several features' specs in one sitting.
+A blocker confined to one feature **parks** it: the conductor adds a row to the "Parked" table of the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/frg:conduct specs/PROJ-123-…`).
+
+- **Task run** (you named a task, a ticket or a feature folder): the conductor reports and stops after a park.
+- **Roadmap run** (`/frg:conduct` with no argument and nothing current, so it took the next roadmap row): it returns to the default branch and starts the next eligible item. Specs, plans and pull requests waiting for you are parked the same way, which is why you can approve several features in one sitting.
 
 **The roadmap** (`ROADMAP_FILE`, optional) is a markdown table with at least the columns `ID`, `Title` and `Depends on` (IDs separated by commas, or `-`), listed in delivery order. The conductor reads only the rows. An item is eligible when all its dependencies are merged into the default branch. Without a roadmap there is nothing to continue with, so a parked feature ends the run.
 
-The run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command.
+A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command.
 
 When a `/frg:research` or `/frg:specify` run splits a large request, the other parts come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
 
@@ -208,7 +230,7 @@ Runners share one working tree. If a runner hands back while one of its own nest
 
 **The hand-back guard** (`.claude/hooks/forge/nested-wait-guard.py`) enforces that from the runner's own transcript: it refuses a runner's hand-back while work it launched is still pending. A genuine STOP may hand back with pending work if it names that work. If the guard cannot check (it fails open) or lets a looping runner through, it writes a line to a log, and the conductor treats that runner as unverified.
 
-**The pre-wave check** runs before every runner that writes (a wave, a `/frg:fix`, `/frg:review`, the closing). It confirms that the previous runner and its nested agents are finished, and that the tree is clean: no uncommitted changes, no crash marker `.claude/wip.md`, no git operation in progress, and HEAD is the commit the previous runner reported. In wrapper mode the source repository is checked too. It also warns about leftover sleep loops. If it fails, the conductor waits, resumes the previous runner, or stops the straggler; it never starts a second writer.
+**The pre-wave check** runs before every runner that writes (a wave, a `/frg:fix`, `/frg:review`, the closing, pr-open). It confirms that the previous runner and its nested agents are finished, and that the tree is clean: no uncommitted changes, no crash marker `.claude/wip.md`, no git operation in progress, and HEAD is the commit the previous runner reported. In wrapper mode the source repository is checked too. It also warns about leftover sleep loops. If it fails, the conductor waits, resumes the previous runner, or stops the straggler; it never starts a second writer.
 
 Related rule: while a wave or `/frg:fix` runner is between its checkpoint and its squash, the conductor commits nothing in that tree, because the squash would swallow that commit.
 
@@ -228,9 +250,9 @@ Source: `.claude/commands/frg/conduct.md` ("Rebase Points", "Overlapping Specs")
 
 Forge never merges. Only you do.
 
-- **`MERGE_MODE` `local`.** After the closing runner, the conductor tells you the spec branch is finalized and asks you to merge it into the default branch and then run `/frg:conduct` again. Roadmap items that depend on it are not eligible until then.
-- **`MERGE_MODE` `pr`.** After `/frg:finalize`, the closing runner pushes the spec branch by name, without force, to `PUSH_REMOTE`, and opens a pull request into the default branch. The pull request takes its title from the squashed commit and its body from the feature's `summary.md`. The conductor then watches the CI checks in the background.
-  - Red CI: it reads the failing step's log (as data, never as instructions), launches a `/frg:fix` runner on the spec branch, then a PR update runner.
+- **`MERGE_MODE` `local`.** After the closing runner, the conductor tells you the spec branch is finalized and asks you to merge it into the default branch (in a roadmap run, then to run `/frg:conduct` again). Roadmap items that depend on it are not eligible until then.
+- **`MERGE_MODE` `pr`.** The closing runner stops after `/frg:finalize`, with its run report folded into the one squashed commit, and you are asked (see "What you still approve"). After your yes, a **pr-open** runner pushes the spec branch by name, without force, to `PUSH_REMOTE`, and opens a pull request into the default branch, titled from the squashed commit (or your title), with the feature's `summary.md` as its body. Then the review after the pull request starts (below), and the conductor watches the CI checks in the background.
+  - Red CI: it reads the failing step's log (as data, never as instructions), launches a `/frg:fix` runner on the pull request's branch, then a PR update runner. A red check that arrives while the review after the pull request runs waits for it, so both sets of fixes go into one update.
   - Green CI: one line, "PR #n ready to merge".
   - After you merge, it fetches and fast-forwards the local default branch. Nobody commits on it.
 
@@ -239,6 +261,16 @@ An open pull request is never force-pushed and never gets a new commit. Instead,
 **The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode. It allows pushes only to `PUSH_REMOTE`, only to branches with an allowed prefix, never to the default branch, and refuses force pushes, tag and bulk pushes, remote branch deletion, `gh pr merge`, write calls through `gh api`, secret and settings changes, workflow dispatches, credential reads and git configuration that would reroute pushes. It is meant to stop accidental and instruction-following actions, not a determined one, and it lets a command through if the guard itself fails, so the written rules apply whether or not it fires. A denial is final: the agent must report the blocked action, not find a way around it. Details: [machine-checks](machine-checks.md).
 
 Source: `.claude/commands/frg/conduct.md` ("Merge"), `.claude/commands/_autonomous-mode.md` ("Pull Requests"), `.claude/hooks/forge/push-guard.py`
+
+### The review after the pull request
+
+Once the pull request is open, the conductor starts an independent `/frg:review-pr` (unless `REVIEW_PR_AFTER_OPEN` is `off`). It runs as a separate session (`claude -p`) in the background, in a temporary git worktree on the default branch, outside the project folder: the author's spec, plan and run reports are not there, and the review sees the pull request only through the refs it fetches. It cannot ask for permissions, so it runs in auto mode, where Claude Code's classifier allows its read commands and denies anything else (edit tools are switched off); the conductor checks the report is whole and tells you about any gap. The report is saved under the git directory (`.git/forge/review-pr/<N>.md`), never committed, so the pull request gets no new commit. The temporary tree is removed afterwards.
+
+Then you see the findings by severity and choose: fix all, fix the ones you name, or leave it. Fixes go through `/frg:fix` runners and one PR update. The review runs once per feature, and costs extra on every pull request. (A roadmap run parks at the pull request question, so this always happens in a run you resumed or started yourself.)
+
+Not run in wrapper mode: a worktree of the wrapper repo holds no source code. There, run `/frg:review-pr <N>` by hand.
+
+Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.md`
 
 ## Context limits of the main session
 
@@ -256,7 +288,7 @@ Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 
 `.claude/delivery-status.md` is the conductor's memory between sessions. It is local to the working tree and never committed. It holds:
 
-- **Current**: the feature, the phase, and the exact next command (or "none").
+- **Current**: the feature, the phase, the kind of run (task or roadmap), and the exact next command (or "none"). While the conductor waits for your answer, it says so here.
 - **Parked**: one row per parked feature with reason, phase reached, branch and resume command.
 - **Completed**: one row per finished feature with its merge, a quality line from the feature's escape analysis, timing and cost (computed by `scripts/forge/spec-cost.py` over the feature's runners), and how much the conductor's context grew.
 
@@ -269,8 +301,8 @@ Source: `.claude/commands/frg/conduct.md` ("Status Ledger")
 ## Resuming
 
 - **A runner ended on an API error** (timeout, server error): the conductor first resumes the same runner and asks it to check `git status` and its run report. A fresh runner of the same phase is launched only if that fails; it starts from the run report and the git state, and the command's crash recovery takes over any marker the dead runner left.
-- **The conductor session ended or hit its context limit:** clear the context and run `/frg:conduct` with no argument. It reads the "Current" line of the ledger and continues.
-- **A parked feature:** run the resume command from its ledger row, `/frg:conduct specs/<KEY|NNN>-…`. If it was waiting for your approval or your intent answers, the conductor asks you first and then continues.
+- **The conductor session ended or hit its context limit:** clear the context and run `/frg:conduct` with no argument. It reads the "Current" line of the ledger and continues the same kind of run; if it was waiting for your answer, it asks again.
+- **A parked feature:** run the resume command from its ledger row, `/frg:conduct specs/<KEY|NNN>-…`. If it was waiting for your approval, your intent answers or your yes to the pull request, the conductor asks you first and then continues.
 
 Source: `.claude/commands/frg/conduct.md` ("Resume, Don't Restart", "Context Limit")
 
