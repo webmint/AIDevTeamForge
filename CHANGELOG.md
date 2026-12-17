@@ -5,6 +5,25 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.64.0] - 2026-12-17
+
+Every Forge command now runs as `/frg:<name>`, so none shares a name with Claude Code's own commands, and `update.sh` can remove the files Forge dropped.
+
+### Changed
+- **Commands are `/frg:<name>`.** `/plan`, `/verify` and `/review` shared their names with Claude Code's built-in `/plan`, its bundled `/verify` and the alias of its `/code-review`; outside a local terminal the built-in `/plan` ran instead of Forge's. The 19 commands moved to `.claude/commands/frg/`, which Claude Code names `/frg:<name>`: `/frg:specify`, `/frg:plan`, `/frg:fix`, … The shared parts (`.claude/commands/_*.md`) stay where they were.
+- **`/execute-task` is `/frg:implement`.** An interrupted run whose `wip.md` says `execute-task` resumes as `implement`.
+- **Every reference names the new commands**: commands, parts, agent templates, checklists, `storage-rules.md`, `CLAUDE.template.md`, README, `docs/`, the scripts' messages. `/frg:conduct`'s runners invoke `frg:<command>`.
+- **Old records keep working**: the plan-gate answer check (`check-canonical-sources.py`) accepts `(/plan HARD GATE,` and `(/frg:plan HARD GATE,`; `spec-cost.py` reads runs labelled with the old names, with `frg:`, and `execute-task`.
+- The size ceilings of `audit`, `setup-wizard`, `implement`, `fix` and `plan` rise by the bytes the new names add, and `conduct.md` (20,067) gets one; the size check also asserts it measured all 19 commands.
+- **For existing projects**: `update.sh` adds the commands under `.claude/commands/frg/`, removes the old ones (backing up any you edited, and naming where each now lives), renames the moved commands in a wrapper install's `WRAPPER_MODE_SECTION` and in `quality-profile.json`'s `enforcementMap` gate and lint paths, and lists every old and new name at the end. Your `CLAUDE.md` gets the new names by the usual three-way merge. Checklists you already have, a `CLAUDE.md` whose merge stops on a conflict, and your own notes keep the old names.
+- Template version: 1.63.0 → 1.64.0
+
+### Added
+- **`update.sh` removes files Forge dropped.** The manifest's `removed` list names each one, the release that removed it and where it moved. A file is removed only when it is listed and the project's version is older than that release, so a file of that name you add later stays, and your own commands in `.claude/commands/` are never touched. An edited file is backed up first. The plan lists every removal before it asks; nothing is removed on "N" or `--dry-run`. A pattern, `..`, an absolute path, or a path another list keeps stops the update.
+
+### Removed
+- The `/summarize` stub (merged into `/frg:finalize` in 1.38.0) and the `/refactor` stub (removed in 1.62.0); `update.sh` also removes an old `clarify.md` (removed in April 2026).
+
 ## [1.63.0] - 2026-12-17
 
 Behaviour defects that did not depend on the coming restructuring of the commands: the constitution guard that never fired, a fresh install that did not ignore Forge's state files, crash recovery that skipped work, `/verify` that never saw half of `/review`'s findings, and a batch of smaller ones.
