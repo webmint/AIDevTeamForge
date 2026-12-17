@@ -210,7 +210,7 @@ Each item stands on its own, with two or three sentences of context, so you can 
 
 **4. Your answers are the approval.** A correction, an answer other than the document's current choice, or a default that changes the design is a change request: it is applied, the gate re-runs on the changed parts, and new items are built and asked for those parts only. When every item is answered and nothing is pending, the status becomes `Approved` with a line "Approved by user (date): n answers in history.md". A plan row you answered is marked with your answer so it is not asked again.
 
-In a `/frg:conduct` run the conductor asks you these items itself after parking the feature; see [autonomous-mode.md](autonomous-mode.md).
+In a `/frg:conduct` run the conductor asks you these items itself: at once in a task run, or when you resume a feature a roadmap run parked; see [autonomous-mode.md](autonomous-mode.md).
 
 **The task list is approved differently.** `/frg:breakdown` does not use the item dialog: it shows a summary and you approve, ask for changes, or reject (see below). In autonomous mode the task list is self-approved; the spec and plan never are.
 

@@ -39,7 +39,7 @@ It shows what it found, then asks the following. Your answers mostly become valu
 | 7 | AI attribution in commits | **No** (default) or Yes | The commit-attribution rule in `CLAUDE.md`; on No also an `attribution` block in `settings.json` that turns off Claude Code's own trailers |
 | 8 | Agent model tiers | Think: opus; Do: sonnet; Verify: sonnet | `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY` in every agent's `model:` line. A follow-up asks for the session's context window (200k default, or 1M), which sets `FORGE_CONTEXT_WINDOW` for the context guard |
 | 9 | How acceptance criteria are verified in `/frg:verify` | Auto, Browser only, API only, Off | `AC_VERIFICATION`; whether the `ac-verifier` agent is created and whether the Chrome DevTools server is added. Follow-ups ask for the dev-server URL and the API base URL |
-| 10 | Delivery mode | **Interactive** (default) or Autonomous | `DELIVERY_MODE`. Autonomous asks which points stay interactive, how a finished feature reaches the default branch (local squash or pull request) and whether there is a roadmap file |
+| 10 | Delivery mode | **Conductor** (default) or Manual | `DELIVERY_MODE` (`autonomous` or `interactive`). Conductor asks which points stay interactive, how a finished feature reaches the default branch (pull request, the default on github.com with `gh` logged in, or local squash), whether to review each pull request after it opens, and whether there is a roadmap file |
 | 11 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/frg:review-pr`, `/frg:research` and `/frg:decompose` |
 | 12 | Other repositories | **No** (default) or Yes | `RELATED_WORKSPACES`, used by `/frg:decompose` to split work across a front end and a back end |
 
@@ -47,7 +47,7 @@ A few details worth knowing:
 
 - **Model tiers (question 8).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is always `sonnet`. Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
 - **Acceptance-criteria verification (question 9).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/frg:fix` also reads this key and skips its browser check when it is Off.
-- **Autonomous delivery (question 10)** is opt-in. `/frg:conduct` then runs the whole spec cycle with one subagent per phase; you still approve every spec and plan. The push guard hook becomes active and allows pushes only of feature branches. Everything specific to it is in [autonomous mode](autonomous-mode.md).
+- **Autonomous delivery (question 10, "Conductor")** is the wizard's default. You name a task in a session and it runs the whole spec cycle through `/frg:conduct`, one subagent per phase; you still approve every spec, plan and pull request. The push guard hook becomes active and allows pushes only of feature branches. "Manual" keeps every command by hand; a config without `DELIVERY_MODE` means manual. Everything specific to it is in [autonomous mode](autonomous-mode.md).
 - **Pull-request commands (question 11).** For a host other than GitHub or GitLab you type the commands yourself, with `<N>` for a PR number and `<KEY>` for an issue key; they stay literal in the config and are filled at run time. API tokens are never written to the config: they stay in environment variables. In a fork workflow the wizard offers `upstream` as the remote that holds the pull requests.
 - **Other repositories (question 12).** You name this workspace's roles and, for each other part, its role and the path to its workspace (the folder that holds its `CLAUDE.md`). A part that is not installed yet gets an empty path.
 
@@ -125,9 +125,10 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `AC_VERIFICATION` | `auto`, `browser-only`, `api-only` or `off` | Auto for front ends, Off for libraries | `/frg:verify`, `/frg:fix`, `ac-verifier` |
 | `AC_VERIFICATION_URL` | Where the dev server serves the app | detected from scripts | `/frg:verify`, `ac-verifier` |
 | `AC_VERIFICATION_API_BASE` | Base URL of the API | detected from framework defaults, or empty | `/frg:verify`, `ac-verifier` |
-| `DELIVERY_MODE` | `interactive` or `autonomous` | `interactive` | `/frg:conduct`, the push guard, the hand-back guard |
+| `DELIVERY_MODE` | `interactive` or `autonomous` | `interactive` (the wizard proposes `autonomous`) | `/frg:conduct`, the conductor start note, the push guard, the hand-back guard |
 | `DELIVERY_GATES` | Autonomous points that stay interactive (`<point>=interactive` pairs, or `all`) | none | `/frg:conduct`, autonomous-mode rules |
-| `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR) | `local` | `/frg:conduct` |
+| `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only) | `local` | `/frg:conduct` |
+| `REVIEW_PR_AFTER_OPEN` | `on` or `off`: an independent `/frg:review-pr` in a separate session after each PR opens | `on` | `/frg:conduct` |
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
 | `PUSH_BRANCH_PREFIXES` | Branch prefixes that may be pushed | `spec/ fix/ refactor/ chore/` | Push guard |

@@ -230,6 +230,7 @@ A note on ignoring: the "ignored" entries above come from Forge's `.gitignore`, 
 A few files live in the repository's shared git folder (`git rev-parse --git-common-dir`), so every worktree of the repository sees them and they never show up as changes:
 
 - `forge/nested-wait-guard.log`: the hand-back guard's log in autonomous mode.
+- `forge/review-pr/<N>.md`: the report of the review the conductor runs after it opens pull request `<N>`.
 - `forge-gate-slots/`: the machine-wide slots that limit how many heavy checks (builds, test runs) run at once.
 
 ### Naming rules
