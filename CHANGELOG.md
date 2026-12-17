@@ -5,6 +5,29 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.65.0] - 2026-12-17
+
+The conductor is the default way of working: name a task or a ticket in a session, and the whole cycle runs, research first. You are asked at the spec, the plan and before the pull request opens; after it opens, an independent `/frg:review-pr` runs in a separate session and you choose which of its findings to fix.
+
+### Added
+- **Conductor start note** (`.claude/hooks/forge/conductor-start.py`, `SessionStart`): with `DELIVERY_MODE: autonomous`, every main session is told to follow `/frg:conduct` when the user asks for work (a ticket key, an issue link, a described task). Typed commands and questions run as usual; a session whose own instructions give it another role (an orchestrator's coordinator) keeps it. `FORGE_CONDUCTOR=0` opts one session out. Subagents never see the note.
+- **Task runs** (`/frg:conduct` → "Task and Roadmap Runs"): a run started from a task, a ticket or a feature folder covers one spec and never starts another item. It asks the user at once, in the session, at the spec and plan approvals, verify's intent questions, the pull request and the review findings; the question goes into the ledger's **Current** line first (`awaiting user at <point>`, with the run kind), so a closed session resumes at the same question. "Later" parks it. A roadmap run parks and continues as before.
+- **A user stop before the pull request** (`MERGE_MODE: pr`, point `pr`): the closing runner stops after `/frg:finalize` with a `## Pull request` section (branch, title, review and verify outcome, open items); the user opens it, holds it, or gives another title. A new **pr-open** runner then pushes and opens it.
+- **Review after the pull request** (`.claude/commands/_review-after-pr.md`, `REVIEW_PR_AFTER_OPEN`, default `on`): `/frg:review-pr` runs as a separate headless session (`claude -p`, auto permission mode, edit tools denied) in a temporary worktree on the default branch, outside the project, so it sees neither the author's spec nor plan. Its report is kept under the git directory (`forge/review-pr/<N>.md`), never committed. The conductor checks the report is whole, names each gap, and asks: fix all, fix the ones named, or leave. A red CI check that arrives meanwhile waits, so both sets of fixes go into one PR update. Skipped in wrapper mode.
+
+### Changed
+- **Setup wizard question 10**: "Conductor" (stored as `DELIVERY_MODE: autonomous`) is the default, "Manual" (`interactive`) the alternative. The merge follow-up proposes a pull request when `origin` is on github.com and `gh` is logged in, and asks whether to review each pull request after it opens. The Next Steps put `/frg:constitute` before the first task: the conductor will not start without it.
+- **Closing is `/frg:finalize` only**; its run report is folded into the squash commit (when nothing is pushed yet), so the branch to push is one commit.
+- A resume of a parked spec removes its "Parked" row.
+- `spec-cost.py` orders the new `pr-open` phase before `pr-update`.
+- Size ceilings raised to the measured sizes: `frg/conduct.md` 23990, `_autonomous-mode.md` 20531, `frg/setup-wizard.md` 40673 bytes.
+- Template version: 1.64.0 → 1.65.0
+
+### For existing projects
+- Nothing switches by itself: a project keeps its `DELIVERY_MODE`, and a missing key still means manual. To turn the conductor on, set `"DELIVERY_MODE": "autonomous"` in `.claude/project-config.json` (and `"MERGE_MODE": "pr"` for pull requests).
+- Projects already in autonomous mode change on update: every session gets the conductor note; a run started from a task asks at the spec and plan instead of parking; `MERGE_MODE: pr` gets the stop before the pull request (an orchestrator worker told to stop when the PR is open meets it first and relays it like any gate) and the review after it (`"REVIEW_PR_AFTER_OPEN": "off"` turns that off; it costs extra on every PR).
+- Not covered yet: the conductor's pull-request flow in wrapper mode.
+
 ## [1.64.0] - 2026-12-17
 
 Every Forge command now runs as `/frg:<name>`, so none shares a name with Claude Code's own commands, and `update.sh` can remove the files Forge dropped.
