@@ -328,6 +328,12 @@ class PlanRowTests(RegistryBase):
         self.assertNotIn("volume parse", out)
         self.assertNotIn("typed weight", out)
 
+    def test_an_answer_recorded_under_the_frg_name_counts(self) -> None:
+        self.write("specs/history.md", "### Q-1 Keep the wrappers? (/frg:plan HARD GATE, 2026-12-17)\nA: keep\n")
+        _code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))
+        self.assertNotIn("weight digits", out)
+        self.assertNotIn("per-type wrappers", out)
+
     def test_a_user_marker_without_a_recorded_answer_does_not_count(self) -> None:
         os.remove(os.path.join(self.repo, "specs/history.md"))
         _code, out = self.run_plan(os.path.join(self.repo, "specs/plan.md"))

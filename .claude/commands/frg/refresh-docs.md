@@ -1,13 +1,13 @@
-# /refresh-docs — Refresh Stale Documentation
+# /frg:refresh-docs — Refresh Stale Documentation
 
-Detects source files that changed since documentation was last updated and invokes the tech-writer to update only the affected docs. Lightweight alternative to `/onboard` — targets the delta, not the full codebase.
+Detects source files that changed since documentation was last updated and invokes the tech-writer to update only the affected docs. Lightweight alternative to `/frg:onboard` — targets the delta, not the full codebase.
 
 ## Usage
 ```
-/refresh-docs                      # auto-detect changes since last docs update
-/refresh-docs --since abc1234      # diff from a specific commit
-/refresh-docs --module auth        # refresh docs for a specific module only
-/refresh-docs --all                # full rescan (equivalent to re-running /onboard)
+/frg:refresh-docs                  # auto-detect changes since last docs update
+/frg:refresh-docs --since abc1234  # diff from a specific commit
+/frg:refresh-docs --module auth    # refresh docs for a specific module only
+/frg:refresh-docs --all            # full rescan (equivalent to re-running /frg:onboard)
 ```
 
 ## Arguments
@@ -15,25 +15,25 @@ Detects source files that changed since documentation was last updated and invok
   - **Empty**: Auto-detect. Finds the last commit that touched `docs/` and diffs source files from there to HEAD.
   - **`--since <commit>`**: Manual override. Diff source files from the given commit to HEAD.
   - **`--module <name>`**: Refresh docs for a specific module/directory only. Scans all source files in that module regardless of git history.
-  - **`--all`**: Full rescan of the entire codebase. Delegates to `/onboard` (which already preserves existing docs via its rule 7). Use when docs are severely out of date.
+  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (which already preserves existing docs via its rule 7). Use when docs are severely out of date.
 
 ## When to Use
 
 | Situation | Command |
 |-----------|---------|
-| First time documenting a codebase | `/onboard` |
-| Docs are slightly stale (a few tasks ran without doc updates) | **`/refresh-docs`** |
-| Docs are severely out of date (many features behind) | `/refresh-docs --all` |
-| Just completed a single task | Nothing: `/finalize` documents the feature |
-| Verification flagged missing docs | `/finalize` handles feature docs, or run `/refresh-docs` directly |
+| First time documenting a codebase | `/frg:onboard` |
+| Docs are slightly stale (a few tasks ran without doc updates) | **`/frg:refresh-docs`** |
+| Docs are severely out of date (many features behind) | `/frg:refresh-docs --all` |
+| Just completed a single task | Nothing: `/frg:finalize` documents the feature |
+| Verification flagged missing docs | `/frg:finalize` handles feature docs, or run `/frg:refresh-docs` directly |
 
 ## Prerequisites
 
-1. `docs/` folder must exist (created by `/setup-wizard` or `/onboard`)
+1. `docs/` folder must exist (created by `/frg:setup-wizard` or `/frg:onboard`)
 2. Project must be a git repository
 3. `CLAUDE.md` must exist (for Source Root and project context)
 
-If `docs/` does not exist, inform the user: "No docs/ folder found. Run `/onboard` first to generate initial documentation, then use `/refresh-docs` for incremental updates."
+If `docs/` does not exist, inform the user: "No docs/ folder found. Run `/frg:onboard` first to generate initial documentation, then use `/frg:refresh-docs` for incremental updates."
 
 ## PHASE 1: Detect Changes
 
@@ -48,7 +48,7 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 ### 1.2: Find the Delta
 
-**If `--all` flag**: Skip delta detection. Delegate to `/onboard` — it already handles full rescans and preserves existing docs. Stop execution of `/refresh-docs` after delegating.
+**If `--all` flag**: Skip delta detection. Delegate to `/frg:onboard` — it already handles full rescans and preserves existing docs. Stop execution of `/frg:refresh-docs` after delegating.
 
 **If `--module <name>` flag**: Skip delta detection. Set the changed files list to all source files in the specified module directory.
 
@@ -100,7 +100,7 @@ Count the changed files and affected modules:
 |---|---|
 | **1–20** | Single tech-writer invocation with all files |
 | **21–50** | Batch by module — one tech-writer invocation per affected module |
-| **50+** | Recommend `/refresh-docs --all` instead (too many changes for delta approach) |
+| **50+** | Recommend `/frg:refresh-docs --all` instead (too many changes for delta approach) |
 
 ## PHASE 2: Scope Review
 
@@ -183,7 +183,7 @@ Run up to 3 tech-writer agents in parallel if modules are independent.
 
 ### 3.3: Full Rescan (`--all` flag)
 
-If `--all` was specified, this was handled in Phase 1.2 — execution was delegated to `/onboard`. This phase is not reached.
+If `--all` was specified, this was handled in Phase 1.2 — execution was delegated to `/frg:onboard`. This phase is not reached.
 
 ## PHASE 4: Verify & Commit
 
@@ -248,7 +248,7 @@ Do NOT use `git add -A` — only add files the tech-writer was supposed to modif
 If anything noteworthy was discovered during the refresh, update `.claude/memory/MEMORY.md`:
 
 - **Documentation gaps**: If certain modules consistently lack docs, note the pattern
-- **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — Phase 5 was skipped during execute-task all")
+- **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — Phase 5 was skipped during `/frg:implement all`")
 - **New patterns**: If the tech-writer introduced documentation for a pattern not previously documented
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`.

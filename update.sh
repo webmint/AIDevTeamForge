@@ -225,7 +225,7 @@ migrate_project_config() {
 
   if [ ! -f "$claude_md" ]; then
     warn "No CLAUDE.md found — cannot extract project config."
-    warn "Run /setup-wizard in your project to generate .claude/project-config.json"
+    warn "Run /frg:setup-wizard in your project to generate .claude/project-config.json"
     return 1
   fi
 
@@ -414,7 +414,7 @@ else
     HAS_CONFIG=true
   else
     warn "Skipping placeholder substitution for agents and CLAUDE.md."
-    warn "Re-run /setup-wizard to generate .claude/project-config.json"
+    warn "Re-run /frg:setup-wizard to generate .claude/project-config.json"
   fi
 fi
 
@@ -454,7 +454,7 @@ if [ "$HAS_CONFIG" = true ]; then
   bad_keys="$(jq -r 'to_entries[] | select(.value | test("\\{\\{[A-Z_]+\\}\\}")) | .key' "$WORK_CONFIG" 2>/dev/null || true)"
   if [ -n "$bad_keys" ]; then
     warn "project-config.json has unresolved placeholders in: $bad_keys"
-    warn "These values will not substitute correctly. Fix them or re-run /setup-wizard"
+    warn "These values will not substitute correctly. Fix them or re-run /frg:setup-wizard"
   fi
 fi
 
@@ -513,7 +513,7 @@ NAME_MOVES="$(jq -c '
     | {key: (.key | ltrimstr(".claude/commands/") | rtrimstr(".md")),
        value: (.value | ltrimstr(".claude/commands/") | rtrimstr(".md") | gsub("/"; ":"))})' <<< "$MOVES_JSON")"
 
-# A wrapper install's WRAPPER_MODE_SECTION (written by /setup-wizard, substituted into CLAUDE.md on every merge)
+# A wrapper install's WRAPPER_MODE_SECTION (written by /frg:setup-wizard, substituted into CLAUDE.md on every merge)
 # names commands by their slash names: rename the moved ones in the working copy.
 if [ "$HAS_CONFIG" = true ] && [ "$NAME_MOVES" != "{}" ]; then
   jq --argjson n "$NAME_MOVES" '
@@ -601,7 +601,7 @@ HOOK_SRC="$(jq -r '.hookFragments.source // empty' "$MANIFEST")"
 HOOK_TGT="$(jq -r '.hookFragments.target // empty' "$MANIFEST")"
 HOOK_PREFIX="$(jq -r '.hookFragments.ownedPrefix // empty' "$MANIFEST")"
 
-# Attribution off in settings.json when CLAUDE.md forbids AI attribution. /setup-wizard writes the key on a "No"
+# Attribution off in settings.json when CLAUDE.md forbids AI attribution. /frg:setup-wizard writes the key on a "No"
 # answer; installs set up before it did lack it. Prints `add` (settings.json has no `attribution` key and the
 # CLAUDE.md "### Attribution" section forbids attribution), `invalid` (settings.json is not a JSON object), or
 # nothing. An existing `attribution` key is never changed; no Attribution section changes nothing.
@@ -710,9 +710,9 @@ if [ "$QP_CHANGED" = true ]; then
   merged "MIGRATE (moved command paths → backup)  .claude/quality-profile.json"
 fi
 BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN)' || true) \
-  + $(echo "$REMOVED_STATUS" | grep -c '^REMOVE_BACKUP' || true) ))"
+  + $(echo "$REMOVED_STATUS" | grep -c '^REMOVE_BACKUP' || true) + $([ "$QP_CHANGED" = true ] && echo 1 || echo 0) ))"
 if [ "$BACKUP_COUNT" -gt 0 ]; then
-  warn "$BACKUP_COUNT file(s) will be backed up to ${BACKUP_DIR#$TARGET_DIR/}/ before overwrite"
+  warn "$BACKUP_COUNT file(s) will be backed up to ${BACKUP_DIR#$TARGET_DIR/}/ before they change"
 fi
 
 # Forge hooks
@@ -720,7 +720,7 @@ if [ -n "$HOOK_SRC" ] && [ -f "$TEMPLATE_DIR/$HOOK_SRC" ]; then
   if [ -f "$TARGET_DIR/$HOOK_TGT" ]; then
     merged "MERGE (forge hooks)  $HOOK_TGT"
   else
-    skipped "SKIP (forge hooks)  $HOOK_TGT does not exist yet — /setup-wizard merges them"
+    skipped "SKIP (forge hooks)  $HOOK_TGT does not exist yet — /frg:setup-wizard merges them"
   fi
 fi
 
@@ -890,7 +890,7 @@ if [ -n "$HOOK_SRC" ] && [ -f "$TEMPLATE_DIR/$HOOK_SRC" ] && [ -f "$TARGET_DIR/$
 fi
 
 # ── Execute: attribution off → settings.json ───────────────────────────────
-# The value /setup-wizard writes on a "No" answer; see attribution_action.
+# The value /frg:setup-wizard writes on a "No" answer; see attribution_action.
 case "$(attribution_action)" in
   add)
     if attr_result="$(jq '. + {attribution: {commit: "", pr: "", sessionUrl: false}}' "$ATTR_SETTINGS")"; then

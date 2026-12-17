@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Decompose Parts: One Intent Across Several Repositories
 
-Read by `/decompose` (PHASE 1, when `RELATED_WORKSPACES` lists two or more parts; on a resume, when the file has a `**Parts**` header). Where this file and `decompose.md` differ, this file wins.
+Read by `/frg:decompose` (PHASE 1, when `RELATED_WORKSPACES` lists two or more parts; on a resume, when the file has a `**Parts**` header). Where this file and `decompose.md` differ, this file wins.
 
 ## What This File Overrides
 
@@ -17,7 +17,7 @@ Each `decompose.md` line below is replaced by the rule named after it, in a run 
 - PHASE 4, the leaf template: "1–3 checkable statements", for the agreement and the check → "The Agreement Leaf", "The Check of the Whole Flow"; "Without a parent, `Context:` ends after the intent" → "Shape and Texts".
 - PHASE 5 item 2: "indented under its container" → "Shape and Texts".
 - PHASE 6 "Current State": its `file:line` → "Shape and Texts".
-- PHASE 8: "`/research <KEY>` for a leaf with a key", and its order → "Jira, Next Steps, Resume".
+- PHASE 8: "`/frg:research <KEY>` for a leaf with a key", and its order → "Jira, Next Steps, Resume".
 
 ## The Parts
 
@@ -41,7 +41,7 @@ Each `decompose.md` line below is replaced by the rule named after it, in a run 
 
 Otherwise the look decides which parts the intent touches; a part with no path is judged from its role.
 - **Only one part, and it is this workspace's**: a single-repository run, as without the list; the file says so in one line, the last line of Current State, and has no `**Parts**` header. Two parts of this workspace (two roles at `.`) are two parts: the rules below apply.
-- **Only one part, of another workspace**: stop. Name that part and why (the `<role>: <path>:<line>` the look found), and the workspace to run `/decompose` in (`cd <path>`), or, for a part with no path, say that its workspace must be installed first. If the user means this workspace's part too, they run again with an intent that says what this part must do. Nothing is saved.
+- **Only one part, of another workspace**: stop. Name that part and why (the `<role>: <path>:<line>` the look found), and the workspace to run `/frg:decompose` in (`cd <path>`), or, for a part with no path, say that its workspace must be installed first. If the user means this workspace's part too, they run again with an intent that says what this part must do. Nothing is saved.
 - **Two or more parts** (two roles of one repository count as two): the rules below apply. This workspace need not be one of them; it still holds the file and runs the check.
 
 **Under an existing epic**: its children stay in the tree and are not created again (PHASE 3, "Existing children"). An existing child's part is the part whose role starts its summary (`<role>: …`). A child with no such prefix is shown at the review as "part unknown", where the user can assign it; Next Steps lists it under "existing, part unknown", with no command. An existing child whose summary, the roles aside, is the agreement's or the check's fixed summary is that leaf, and no second one is proposed; one in other wording the user catches at the review.
@@ -72,10 +72,10 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 - **Its fixed summary**: `<role>: the interface between <the roles it covers, separated by commas, the last after "and"> is agreed` (`backend API: the interface between backend API, web front end and mobile app is agreed`).
 - **Its `Outcome:`** has no 1–3 limit: one `- ` item per boundary. In words, what must be agreed: each boundary between two parts (which part gives what to which), and for each, the calls or events, the data, the configuration and secrets each side needs, and who owns each. No shapes and no fields: those are the agreement's own work. "No design" (PHASE 4) stays.
 - **Its `Out of scope:`** says that building any of it belongs to the parts' own leaves.
-- **It blocks every leaf that uses an interface it covers**, not only each part's first leaf: a leaf that does not name it in `Depends on:` never sees it. It comes first in every `Depends on:` that names it, so it is never past the five issues `/research` reads.
+- **It blocks every leaf that uses an interface it covers**, not only each part's first leaf: a leaf that does not name it in `Depends on:` never sees it. It comes first in every `Depends on:` that names it, so it is never past the five issues `/frg:research` reads.
 - **Where it starts**: in the workspace of the part that provides most of the interfaces (usually the back end); its role prefix names that part. The user can move it at the review.
-- **Where it stops**: `/research` on it, in the providing workspace, writes a report whose `## Proposed interface` section holds the proposed interface for each boundary its `Outcome:` lists, from the provider's side. The owners of the consuming parts read the draft and add or change their side (one person when one developer owns them all). The text they all accept is the agreed text. It goes into the agreement issue's description by hand: `/decompose` never edits an issue, and `/research` does not write to the tracker. It goes to no `/specify`: there is nothing to build.
-- **Without a tracker read** (tracker `github` or `none`, or a consuming part whose tracker settings do not match): the developer passes the agreed text to that part's `/research "<its request>"` by hand, so it lands in the report's request, not in its `**Depends on**` field.
+- **Where it stops**: `/frg:research` on it, in the providing workspace, writes a report whose `## Proposed interface` section holds the proposed interface for each boundary its `Outcome:` lists, from the provider's side. The owners of the consuming parts read the draft and add or change their side (one person when one developer owns them all). The text they all accept is the agreed text. It goes into the agreement issue's description by hand: `/frg:decompose` never edits an issue, and `/frg:research` does not write to the tracker. It goes to no `/frg:specify`: there is nothing to build.
+- **Without a tracker read** (tracker `github` or `none`, or a consuming part whose tracker settings do not match): the developer passes the agreed text to that part's `/frg:research "<its request>"` by hand, so it lands in the report's request, not in its `**Depends on**` field.
 
 ## The Check of the Whole Flow
 
@@ -84,7 +84,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 
 ## Shape and Texts
 
-- **Shape**: without a parent, always an epic, whatever the number of leaves: the check needs a container shared by all parts, and no part's ticket can hold the others. Leaves are tickets directly under the epic; this run makes no subtasks. A part's ticket can later get subtasks from `/decompose <KEY>` run in that part's workspace.
+- **Shape**: without a parent, always an epic, whatever the number of leaves: the check needs a container shared by all parts, and no part's ticket can hold the others. Leaves are tickets directly under the epic; this run makes no subtasks. A part's ticket can later get subtasks from `/frg:decompose <KEY>` run in that part's workspace.
 - **The summary** of every new leaf starts with its part's role: `<role>: <outcome>` (`backend API: a signed-in user's identity is returned to the front end`).
 - **`Context:`** of a part's leaf: `<one line on the whole intent>; part of <the epic's title>; capability: <its user-visible outcome>`. The agreement and the check end after `part of <the epic's title>`. The epic's title appears with or without a parent.
 - **The templates are otherwise unchanged.**
@@ -95,9 +95,9 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 ## Jira, Next Steps, Resume
 
 - **One Jira project for the whole tree**: the parent epic's, or the one the user names (PHASE 7, "Choose").
-- **Each part's tracker settings decide its commands.** For a part whose `ISSUE_TRACKER` is not `jira`, or whose `ISSUE_KEY_PATTERN` does not match the created keys, its leaves get `/research "<its request>"` instead of `/research <KEY>`, with the reason: `/research <KEY>` reads nothing there. A part with no path: its leaves wait for its workspace.
+- **Each part's tracker settings decide its commands.** For a part whose `ISSUE_TRACKER` is not `jira`, or whose `ISSUE_KEY_PATTERN` does not match the created keys, its leaves get `/frg:research "<its request>"` instead of `/frg:research <KEY>`, with the reason: `/frg:research <KEY>` reads nothing there. A part with no path: its leaves wait for its workspace.
 - **Next Steps** lists the leaves by part, in dependency order, each with the workspace to run it in (`cd <path>`).
-  - The agreement first, with its stop point: its `/research` report's interface draft is where that leaf ends, whatever the report recommends next. A consumer whose command is `/research <KEY>` waits until the agreed text is in the agreement's issue; a consumer whose command is `/research "<its request>"` waits until the developer has the agreed text to pass in by hand.
-  - The check last: run it in this workspace once all other leaves are done, by `/research` when the project has end-to-end tests that can cover the flow, by hand otherwise.
-- **Tracker `github` or `none`**: the file is the output; Next Steps is the same, with `/research "<its request>"` for every leaf.
+  - The agreement first, with its stop point: its `/frg:research` report's interface draft is where that leaf ends, whatever the report recommends next. A consumer whose command is `/frg:research <KEY>` waits until the agreed text is in the agreement's issue; a consumer whose command is `/frg:research "<its request>"` waits until the developer has the agreed text to pass in by hand.
+  - The check last: run it in this workspace once all other leaves are done, by `/frg:research` when the project has end-to-end tests that can cover the flow, by hand otherwise.
+- **Tracker `github` or `none`**: the file is the output; Next Steps is the same, with `/frg:research "<its request>"` for every leaf.
 - **Resume from a file** with a `**Parts**` header, whatever the current list says: the parts come from the header, the list's entries are not checked, and the look is not repeated. Read each part's `.claude/project-config.json` again for its tracker settings, for Next Steps.

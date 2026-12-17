@@ -1,11 +1,11 @@
-# /research — Find What Exists for a Request
+# /frg:research — Find What Exists for a Request
 
-Pre-step before `/specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/specify` decides what must be done, from the request and this report; `/plan` decides how, including whether copies are extracted or a pattern replaces a plain extension.
+Pre-step before `/frg:specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension.
 
 ## Usage
 ```
-/research "topic or idea"
-/research "what about WebSockets for real-time updates?"
+/frg:research "topic or idea"
+/frg:research "what about WebSockets for real-time updates?"
 ```
 
 ## Arguments
@@ -14,10 +14,10 @@ Pre-step before `/specify`. It finds all the code a request touches, with each c
 ## Context in the Workflow
 
 ```
-/research (optional) → /specify → /plan → /breakdown → /execute-task → /review → /verify → /finalize
+/frg:research (optional) → /frg:specify → /frg:plan → /frg:breakdown → /frg:implement → /frg:review → /frg:verify → /frg:finalize
 ```
 
-`/research` is optional by default: skip it when you already know what you want to build. A project may make it mandatory before every `/specify` (its `CLAUDE.md` says so); then it runs even for a well-understood request, because its codebase investigation is what finds the code a new spec would otherwise duplicate. Use it when:
+`/frg:research` is optional by default: skip it when you already know what you want to build. A project may make it mandatory before every `/frg:specify` (its `CLAUDE.md` says so); then it runs even for a well-understood request, because its codebase investigation is what finds the code a new spec would otherwise duplicate. Use it when:
 - You have a half-formed idea and want to know what already exists for it
 - You're unsure whether something already exists in the codebase, or how many copies of it there are
 - You want the constitution rules and patterns that apply to it
@@ -32,7 +32,7 @@ Pre-step before `/specify`. It finds all the code a request touches, with each c
 4. Read `docs/architecture.md` if it exists — for current architecture patterns
 5. Scan `specs/` directory names to check if this topic overlaps with an existing or in-progress feature (a directory named after the request's ticket key is that feature)
 6. Parse `$ARGUMENTS` for the research topic. If empty, use AskUserQuestion to ask what the user wants to investigate. Keep `$ARGUMENTS` exactly (or the user's reply when you asked) for the report's `**Request (verbatim)**` block; in autonomous mode, the roadmap row or the description from the conductor's Inputs. Never paraphrase it; a split leaves it whole (the part goes in `**This part**:`).
-7. **Issue** (when `ISSUE_TRACKER` in `.claude/project-config.json` is `jira` or `github`): if the topic (or, in autonomous mode, the conductor's Inputs) contains matches of `ISSUE_KEY_PATTERN`, read the issue the way `/review-pr` PHASE 1 step 6 does (same keys: `JIRA_MCP_SERVER`, `JIRA_SITE`; in wrapper mode `gh issue view` runs inside the Source Root; the first match the tracker returns is the issue) and fold its summary and description into the topic; copy its description verbatim into the report's `**Request (verbatim)**` block, under the label line `> Issue <KEY> — <title (summary)>:`, preceded by a lone `>` line: the issue says what is wanted, Phase 2 finds what already exists and how to build it. No key in the topic or the Inputs: proceed without an issue; never search for one. The issue cannot be read (tools not available, several Jira sites and no `JIRA_SITE`): proceed without it; the report's `**Issue**` line says why. After the issue is read, read what it depends on, one hop. Its `Depends on:` section runs from the paragraph whose text, markup removed (bold, or Atlassian Document Format strong text), starts with `Depends on:` to the next paragraph whose text, markup removed, opens with another label of `/decompose`'s leaf template (`Open questions:`), or to the end of the description, its list items included. Read the keys in it that match `ISSUE_KEY_PATTERN`, at most 5, in the order written, the same way as the issue, summary and description only, not folded into the topic; never the keys inside those issues. They go into the report's `**Depends on**` field, never the Request block. A key that cannot be read: proceed without it. The field names it, and each key past the fifth, as not read. No such section, or no keys in it: omit the field.
+7. **Issue** (when `ISSUE_TRACKER` in `.claude/project-config.json` is `jira` or `github`): if the topic (or, in autonomous mode, the conductor's Inputs) contains matches of `ISSUE_KEY_PATTERN`, read the issue the way `/frg:review-pr` PHASE 1 step 6 does (same keys: `JIRA_MCP_SERVER`, `JIRA_SITE`; in wrapper mode `gh issue view` runs inside the Source Root; the first match the tracker returns is the issue) and fold its summary and description into the topic; copy its description verbatim into the report's `**Request (verbatim)**` block, under the label line `> Issue <KEY> — <title (summary)>:`, preceded by a lone `>` line: the issue says what is wanted, Phase 2 finds what already exists and how to build it. No key in the topic or the Inputs: proceed without an issue; never search for one. The issue cannot be read (tools not available, several Jira sites and no `JIRA_SITE`): proceed without it; the report's `**Issue**` line says why. After the issue is read, read what it depends on, one hop. Its `Depends on:` section runs from the paragraph whose text, markup removed (bold, or Atlassian Document Format strong text), starts with `Depends on:` to the next paragraph whose text, markup removed, opens with another label of `/frg:decompose`'s leaf template (`Open questions:`), or to the end of the description, its list items included. Read the keys in it that match `ISSUE_KEY_PATTERN`, at most 5, in the order written, the same way as the issue, summary and description only, not folded into the topic; never the keys inside those issues. They go into the report's `**Depends on**` field, never the Request block. A key that cannot be read: proceed without it. The field names it, and each key past the fifth, as not read. No such section, or no keys in it: omit the field.
 
 If an existing spec already covers this topic, inform the user and ask whether they want to proceed with research anyway or work with the existing spec.
 
@@ -171,7 +171,7 @@ Generate the full report and **render it directly in the console** so the user c
 
 ## Proposed interface
 
-[Only for an agreement leaf of `/decompose` (`_decompose-parts.md` → "Where it stops"): the proposed interface for each boundary its `Outcome:` lists, from the provider's side. Omit this section for every other request.]
+[Only for an agreement leaf of `/frg:decompose` (`_decompose-parts.md` → "Where it stops"): the proposed interface for each boundary its `Outcome:` lists, from the provider's side. Omit this section for every other request.]
 
 ## External Research
 
@@ -204,13 +204,13 @@ The full report was already displayed in Phase 4. Now ask the user whether to sa
 
 ### Step 1: Ask to Save
 
-First the size check of `.claude/storage-rules.md` → "Feature Size"; after a split, the saved report is the Phase 4 report plus `**This part**:` and `## Split`; nothing else is rewritten. Then use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory>/`?"**, naming the directory it will create. Recommend Yes when an issue was read (an unsaved report's `/specify` line carries only the request, not the issue text) or after a split (an unsaved report records no choice).
+First the size check of `.claude/storage-rules.md` → "Feature Size"; after a split, the saved report is the Phase 4 report plus `**This part**:` and `## Split`; nothing else is rewritten. Then use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory>/`?"**, naming the directory it will create. Recommend Yes when an issue was read (an unsaved report's `/frg:specify` line carries only the request, not the issue text) or after a split (an unsaved report records no choice).
 
 **Autonomous mode** (`_autonomous-mode.md`, point `research-save`): save it without asking; when the request holds several ticket keys, return `blocked (user gate ticket)` with the keys before creating anything (point `ticket`).
 
 - **If yes**: the report starts the feature's directory and spec branch.
   1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories". When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 5.
-  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/specify` 0.3 (autonomous point `branch`).
+  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3 (autonomous point `branch`).
   3. **Write** `specs/<directory>/research-report.md`, then commit it alone (follow the **Commit Convention** section in CLAUDE.md): `git add specs/<directory>/research-report.md && git commit -m "[WIP] Research: <directory>"`.
   4. Confirm: `Saved to specs/<directory>/research-report.md on branch spec/<directory>`
 - **If no**: Do nothing. The research stays in the console only.
@@ -221,18 +221,18 @@ Present next steps to the user:
 
 ```
 Next steps:
-- To proceed: `/specify specs/[directory]`
-- To research deeper: `/research "[narrower sub-topic]"`
+- To proceed: `/frg:specify specs/[directory]`
+- To research deeper: `/frg:research "[narrower sub-topic]"`
 - To shelve: no action needed
 ```
 
-When the report was not saved, the proceed line is `/specify "[the request, verbatim]"`: the request kept in Phase 1 step 6, unchanged, never a refined description. After a split, the next steps also list each other part: `/research "<its request from Split>"`.
+When the report was not saved, the proceed line is `/frg:specify "[the request, verbatim]"`: the request kept in Phase 1 step 6, unchanged, never a refined description. After a split, the next steps also list each other part: `/frg:research "<its request from Split>"`.
 
 ## IMPORTANT RULES
 
-1. **Facts, not decisions** — no verdict, no recommended approach, no advice to reuse, extend, replace or extract: `/specify` decides what, `/plan` decides how. The search is complete for the request and stops there (Phase 2 Step 2).
+1. **Facts, not decisions** — no verdict, no recommended approach, no advice to reuse, extend, replace or extract: `/frg:specify` decides what, `/frg:plan` decides how. The search is complete for the request and stops there (Phase 2 Step 2).
 2. **Signal-based external research** — do not web search unless signals justify it. Simple ideas that only touch existing codebase patterns need no external research.
 3. **No code modifications** — this command only reads and reports. Its only writes are a saved report, its feature directory, its spec branch and that one commit.
 4. **Constitution awareness** — Constitution Constraints name every architecture and NON-NEGOTIABLE rule that applies to the code the request touches.
-5. **Next command concretely** — always suggest a specific next command the user can copy-paste: `/specify` with the saved report's path, or with the request verbatim; never a refined description.
+5. **Next command concretely** — always suggest a specific next command the user can copy-paste: `/frg:specify` with the saved report's path, or with the request verbatim; never a refined description.
 6. **Consult memory** — check `MEMORY.md` for lessons, gotchas, or decisions about similar areas.

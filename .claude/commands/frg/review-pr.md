@@ -1,12 +1,12 @@
-# /review-pr — Strict Review of a Pull Request Without a Spec
+# /frg:review-pr — Strict Review of a Pull Request Without a Spec
 
-Ad-hoc review of a pull request (merge request) that never went through the spec cycle: no spec in `specs/`, no per-task code review, no constitution enforcement by `/execute-task`. It launches the same agents as `/review` plus a constitution and architecture pass by the **code-reviewer**, and it reviews more strictly than `/review`: the author's skill level is unknown, so nothing in the diff gets the benefit of the doubt.
+Ad-hoc review of a pull request (merge request) that never went through the spec cycle: no spec in `specs/`, no per-task code review, no constitution enforcement by `/frg:implement`. It launches the same agents as `/frg:review` plus a constitution and architecture pass by the **code-reviewer**, and it reviews more strictly than `/frg:review`: the author's skill level is unknown, so nothing in the diff gets the benefit of the doubt.
 
-Not part of the workflow chain and not run by `/conduct`. Use `/review` for a feature built with `/specify` → `/execute-task`.
+Not part of the workflow chain and not run by `/frg:conduct`. Use `/frg:review` for a feature built with `/frg:specify` → `/frg:implement`.
 
 ## Usage
 ```
-/review-pr <PR number | PR URL | issue key>
+/frg:review-pr <PR number | PR URL | issue key>
 ```
 
 ## Arguments
@@ -18,7 +18,7 @@ Not part of the workflow chain and not run by `/conduct`. Use `/review` for a fe
 
 ## Configuration
 
-All keys live in `.claude/project-config.json` and are set by `/setup-wizard` (Question 11) or by hand. A missing key, `""` and `"N/A"` all mean the default.
+All keys live in `.claude/project-config.json` and are set by `/frg:setup-wizard` (Question 11) or by hand. A missing key, `""` and `"N/A"` all mean the default.
 
 | Key | Meaning | Default |
 |-----|---------|---------|
@@ -51,9 +51,9 @@ Presets the wizard offers (any host works with its own commands):
 
 **Cleanup on every stop**: once step 5 has created refs under `refs/forge/review-pr/`, delete them (`git update-ref -d <ref>`) before any later stop, as PHASE 6 does.
 
-1. **Commands**: when `PR_VIEW_COMMAND` or `PR_DIFF_COMMAND` is unset, stop: "⛔ /review-pr needs `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` in `.claude/project-config.json` (re-run `/setup-wizard` or set them by hand; presets are in `.claude/commands/review-pr.md`)."
+1. **Commands**: when `PR_VIEW_COMMAND` or `PR_DIFF_COMMAND` is unset, stop: "⛔ /frg:review-pr needs `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` in `.claude/project-config.json` (re-run `/frg:setup-wizard` or set them by hand; presets are in `.claude/commands/frg/review-pr.md`)."
 2. **Constitution**: read `constitution.md` in full.
-   - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/review-pr`."
+   - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review-pr`."
 3. **Resolve the PR number** from `$ARGUMENTS`:
    - A number or a URL: use the number.
    - An issue key: when `PR_SEARCH_COMMAND` is unset, ask for the PR number. Otherwise run it with `<KEY>` replaced by the key (never by other text of the argument). One PR: use it. Several: list them and ask which one. None: say so and stop. Never guess a number.
@@ -87,7 +87,7 @@ Presets the wizard offers (any host works with its own commands):
 
 ## PHASE 2: Constitution & Architecture Review
 
-`/review` does not run this pass: there `/execute-task` already enforced the constitution per task. Nothing did here.
+`/frg:review` does not run this pass: there `/frg:implement` already enforced the constitution per task. Nothing did here.
 
 Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and include its full content as the opening section of the prompt). Give it:
 1. The diff, the changed files, and how to read them at the PR head (PHASE 1 step 5).
@@ -98,7 +98,7 @@ Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and i
 
 ## PHASE 2.5: Comment and Document Truth
 
-When step 5 fetched the PR head, run `/review` → PHASE 4.7 with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`, telling the agent to read the final code at that ref (`git show refs/forge/review-pr/<N>:<path>`). Each false sentence is a **Warning** under Constitution & Architecture. Without the PR head, list the check under "Not reviewed".
+When step 5 fetched the PR head, run `/frg:review` → PHASE 4.7 with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`, telling the agent to read the final code at that ref (`git show refs/forge/review-pr/<N>:<path>`). Each false sentence is a **Warning** under Constitution & Architecture. Without the PR head, list the check under "Not reviewed".
 
 ## PHASE 3: Security Review
 

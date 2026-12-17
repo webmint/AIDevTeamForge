@@ -285,7 +285,7 @@ class FixesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("refused: #7 is not an open blocking issue (open, with every label of "
                       "auditGate.blockingIssues.labels: source:audit, severity:critical)", result.stdout)
-        way_out = ("to remediate it, give the issue those labels (as the /audit triage files a blocking theme) "
+        way_out = ("to remediate it, give the issue those labels (as the /frg:audit triage files a blocking theme) "
                    "and run again; otherwise start without --remediation")
         self.assertEqual(result.stdout.count(way_out), 1)
         self.assertTrue(result.stdout.rstrip().endswith(way_out), result.stdout)

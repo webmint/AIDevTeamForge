@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical checks of a feature's spec.md, and the hash that tells /plan whether the spec changed after its review;
+"""Mechanical checks of a feature's spec.md, and the hash that tells /frg:plan whether the spec changed after its review;
 also a check of the reuse decisions in its plan.md and task files.
 
 Six verbs. `lint` runs the blocking checks B1-B5 and the advisory checks A1-A4; `labels` runs the label checks B5 and
@@ -590,7 +590,7 @@ def _words(text: str) -> List[str]:
 
 def _path_tokens(text: str, code: bool) -> List[str]:
     """Paths named in `text`: a token with a file extension or ending in `/`; in a code span also one with a `/` after
-    its first character (`/plan` is a command); in plain text one holding two `/` (so `and/or` is not one)."""
+    its first character (`/frg:plan` is a command); in plain text one holding two `/` (so `and/or` is not one)."""
     found = []
     for token in _words(text):
         token = token.strip("()[]{}<>*_\"'`").rstrip(".:")

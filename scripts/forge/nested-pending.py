@@ -2,7 +2,7 @@
 """Pending nested work of a runner: which agents and background shells it launched have no final completion
 notification yet?
 
-The conductor runs it on a runner that returned, before it starts the next phase in that tree (`/conduct` ->
+The conductor runs it on a runner that returned, before it starts the next phase in that tree (`/frg:conduct` ->
 "Pre-Wave Check"; it is also what `scripts/forge/wave-preflight.py --runner <id>` calls):
   python3 scripts/forge/nested-pending.py <agent-id|transcript-path> [--projects-dir DIR] [--no-recursive]
 

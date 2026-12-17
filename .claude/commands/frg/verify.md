@@ -1,10 +1,10 @@
-# /verify — Post-Task Verification
+# /frg:verify — Post-Task Verification
 
-Verifies completed tasks against the original specification's acceptance criteria, performs integration checks, and renders a verdict. Incorporates findings from `/review` if available.
+Verifies completed tasks against the original specification's acceptance criteria, performs integration checks, and renders a verdict. Incorporates findings from `/frg:review` if available.
 
 ## Usage
 ```
-/verify [spec-file]
+/frg:verify [spec-file]
 ```
 
 ## Arguments
@@ -18,10 +18,10 @@ Verifies completed tasks against the original specification's acceptance criteri
 2. Read the feature's `plan.md`
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/`
 4. Read `constitution.md`
-   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/verify`."
+   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:verify`."
 5. Read `.claude/memory/MEMORY.md`
 
-**Change spec** (`**Type**: change`, built by `/fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/review` Phase 4.5, in the Source Root in wrapper mode. Where a step names `/execute-task`, `/plan` or `/breakdown` to fix a gap, read `/fix bugs/NNN-*.md` for each issue Phase 9 files (the spec is In Progress, so `/fix specs/<KEY|NNN>-*` no longer applies).
+**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/frg:review` Phase 4.5, in the Source Root in wrapper mode. Where a step names `/frg:implement`, `/frg:plan` or `/frg:breakdown` to fix a gap, read `/frg:fix bugs/NNN-*.md` for each issue Phase 9 files (the spec is In Progress, so `/frg:fix specs/<KEY|NNN>-*` no longer applies).
 
 ## PHASE 2: Read Review Report
 
@@ -31,10 +31,10 @@ Check if `specs/[feature]/review.md` exists.
   1. **Security findings**: any finding with severity Critical or High → add as a Critical issue in Phase 5's "Issues Found" section. Medium/Info findings → add as Warning/Info respectively.
   2. **Performance findings**: include in the report's "Review Findings" section. High-impact bottlenecks that violate spec criteria → add as Warning issues.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. If GAPS FOUND, add coverage gaps as Warning issues.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/review` 4.5–4.7; written before the fixes, which come before `/verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of 4.5; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7; written before the fixes, which come before `/frg:verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of 4.5; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
-  ⚠️ No review report found. Run `/review` first for a complete verdict.
+  ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
   Proceeding with AC and integration checks only.
   ```
 
@@ -44,7 +44,7 @@ Check if `specs/[feature]/review.md` exists.
 
 A structural spec has no new behaviour, so its ACs are invariants proven by commands, not by the running app:
 - **One definition**: run the search the AC names over the search scopes (`python3 scripts/forge/quality_profile.py scopes`: `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json`; the source directories when unset) and record the hits; any derivation outside the single definition fails the AC.
-- **Ratchet**: run `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check` (or the AC's counting command when `ratchets` is unset) and record each count against the AC's bound; a count that dropped is lowered in the baseline by the spec's last task (the plan's Migration order); `/finalize` Phase 1.6 lowers any it missed, never left for later.
+- **Ratchet**: run `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check` (or the AC's counting command when `ratchets` is unset) and record each count against the AC's bound; a count that dropped is lowered in the baseline by the spec's last task (the plan's Migration order); `/frg:finalize` Phase 1.6 lowers any it missed, never left for later.
 - **Regression**: the full test suites pass unchanged; a test changed by the spec is reviewed for weakened assertions.
 - Browser or API verification of ACs (3.0–3.3) is skipped unless an AC names a runtime check; record the skip in the report.
 
@@ -64,7 +64,7 @@ Attempt to call `mcp__chrome-devtools__list_pages` as a lightweight probe.
 - **If succeeds** → `CHROME_MCP_AVAILABLE = true`
 - **If fails** (MCP server not running, connection refused, error):
   - `CHROME_MCP_AVAILABLE = false`
-  - If mode is `"browser-only"`: warn — "Chrome DevTools MCP is not available. AC verification is set to browser-only but the debugger is not running. Falling back to code reading. Start the WebStorm JS debugger and re-run `/verify` for browser-based verification."
+  - If mode is `"browser-only"`: warn — "Chrome DevTools MCP is not available. AC verification is set to browser-only but the debugger is not running. Falling back to code reading. Start the WebStorm JS debugger and re-run `/frg:verify` for browser-based verification."
   - If mode is `"auto"`: note — "Chrome MCP not available. Frontend AC items will be verified by code reading."
 
 ### 3.2: Launch ac-verifier Agent
@@ -113,15 +113,15 @@ Generate the same checklist table (without the Category column), and record why 
 If ANY criterion is FAIL or PARTIAL:
 - Identify what's missing
 - Suggest which task needs to be re-executed or a new task to address the gap
-- Do NOT attempt to fix it in this command — that's what `/execute-task` is for
+- Do NOT attempt to fix it in this command — that's what `/frg:implement` is for
 
 ## PHASE 3.5: Intent Check
 
-The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK (when covering it is more than a small fix, the next step is a spec revision with `/specify`, not `/fix`); a surface the user excludes is closed.
+The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK (when covering it is more than a small fix, the next step is a spec revision with `/frg:specify`, not `/frg:fix`); a surface the user excludes is closed.
 
 ## PHASE 4: Integration Check
 
-Individual code quality was reviewed per-task during `/execute-task` Phase 3.3. This phase checks what only the epic-level view can see: cross-task integration and overall consistency.
+Individual code quality was reviewed per-task during `/frg:implement` Phase 3.3. This phase checks what only the epic-level view can see: cross-task integration and overall consistency.
 
 ### 4.1: Cross-Task Consistency
 
@@ -135,7 +135,7 @@ Flag any inconsistencies as Critical issues.
 
 ### 4.2: Automated Checks
 
-Run these on ALL changed files across all tasks. Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>` and bypass build caches (see `/execute-task` 3.2 "Build caches"):
+Run these on ALL changed files across all tasks. Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>` and bypass build caches (see `/frg:implement` 3.2 "Build caches"):
 - **Type checker**: Run the Type Check Command from CLAUDE.md and report result
 - **Linter**: Run the Lint Command from CLAUDE.md on all changed files and report result
 - **Build** (if Build Command is specified in CLAUDE.md): Run the build command and report result. For wrapper mode projects, run inside the Source Root directory. Skip if no Build Command is configured
@@ -176,7 +176,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 - No leftover artifacts: PASS/FAIL [details if fail]
 
 ### Review Findings
-[Include if review.md was found, otherwise: "No review report available — run `/review` for security, performance, and test coverage analysis."]
+[Include if review.md was found, otherwise: "No review report available — run `/frg:review` for security, performance, and test coverage analysis."]
 
 **Security**: Critical: [N] | High: [N] | Medium: [N] | Info: [N] [or "skipped"]
 **Performance**: High: [N] | Medium: [N] | Low: [N] [or "not reviewed" / "skipped"; "covered by the code reviewer" when review.md says so]
@@ -239,9 +239,9 @@ Keep memory entries concise (1-2 lines each). Link to specific files if relevant
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
 
-- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/finalize` to write the feature summary, generate docs and squash."
+- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash."
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
-- If REJECTED: "Critical issues found that require revisiting the spec. [Describe the fundamental problem]. To address: revise the spec with `/specify`, then re-run `/plan` and `/breakdown`. The current task breakdown should not be re-executed as-is."
+- If REJECTED: "Critical issues found that require revisiting the spec. [Describe the fundamental problem]. To address: revise the spec with `/frg:specify`, then re-run `/frg:plan` and `/frg:breakdown`. The current task breakdown should not be re-executed as-is."
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 
@@ -256,13 +256,13 @@ List each Critical and Warning issue from the verification report with a sequent
 
 ### Code Issues
 1. [Critical] [file path] — [issue description]
-   → Run `/fix "[description]"` to address
+   → Run `/frg:fix "[description]"` to address
 2. [Warning] [file path] — [issue description]
-   → Run `/fix "[description]"` to address
+   → Run `/frg:fix "[description]"` to address
 
 ### Documentation Gaps
 3. [Warning] [file path] — [public API lacking docs]
-   → Run `/refresh-docs` to address documentation gaps
+   → Run `/frg:refresh-docs` to address documentation gaps
 
 ### Info (no action needed)
 - [observation]
@@ -274,18 +274,18 @@ Based on the number of Critical + Warning issues, add context-aware guidance:
 
 **1-3 issues:**
 ```
-[N] issues found. You can run `/fix` for each in the current session.
+[N] issues found. You can run `/frg:fix` for each in the current session.
 ```
 
 **4-6 issues:**
 ```
-[N] issues found. Run `/fix` for each, but consider `/compact` after every 2-3 fixes to manage context.
+[N] issues found. Run `/frg:fix` for each, but consider `/compact` after every 2-3 fixes to manage context.
 ```
 
 **7+ issues:**
 ```
 [N] issues found. This many failures may indicate deeper issues with the implementation.
-Consider re-running `/execute-task` for the affected tasks rather than fixing individually.
+Consider re-running `/frg:implement` for the affected tasks rather than fixing individually.
 ```
 
 ### 9.3: Offer Batch Bug Filing
@@ -295,7 +295,7 @@ After presenting issues and guidance, offer to create bug files:
 ```
 Create bug files for all [N] issues? Each file will contain the AC reference,
 expected/actual behavior, and affected files — enough context for a fresh
-`/fix` session.
+`/frg:fix` session.
   1. Yes — create bug files for all issues
   2. Select — create bug files for specific issues (provide numbers)
   3. No — I'll handle these manually
@@ -331,15 +331,15 @@ Bug files created:
 - bugs/NNN-yyy.md — [short title]
 - bugs/NNN-zzz.md — [short title]
 
-To fix: run `/fix bugs/NNN-xxx.md` for each issue.
-After fixes, run `/verify` to confirm.
+To fix: run `/frg:fix bugs/NNN-xxx.md` for each issue.
+After fixes, run `/frg:verify` to confirm.
 ```
 
 ## IMPORTANT RULES
 
 1. **Verify against spec, not assumptions** — the spec is the contract. If the code does something useful but the spec didn't ask for it, that's scope creep. The one exception is the intent check (Phase 3.5), which checks the change against the user's verbatim request: there, only the user's answer excludes a surface, never the spec's Out of Scope
 2. **Be specific about failures** — "AC-2 fails because `orderState.soldToParty` is null when ShippingTypeEnum is SoldTo, but it should return the party data" not "AC-2 fails"
-3. **Verification does not fix code** — /verify does not modify source code or invoke /fix. It verifies, reports findings, and renders a verdict. The user decides next steps. Docs and squashing are handled by `/finalize`
+3. **Verification does not fix code** — /frg:verify does not modify source code or invoke /frg:fix. It verifies, reports findings, and renders a verdict. The user decides next steps. Docs and squashing are handled by `/frg:finalize`
 4. **Memory updates are mandatory** — even if everything passed, record what you learned
 5. **Constitution violations are always critical** — never downgrade a constitution violation to "warning"
-6. **Review findings inform the verdict** — if a review report exists, Critical/High security findings become Critical issues in the verdict. Missing review report does not block verification but weakens the verdict. For production-ready features, always run `/review` before `/verify` to catch security and performance issues
+6. **Review findings inform the verdict** — if a review report exists, Critical/High security findings become Critical issues in the verdict. Missing review report does not block verification but weakens the verdict. For production-ready features, always run `/frg:review` before `/frg:verify` to catch security and performance issues

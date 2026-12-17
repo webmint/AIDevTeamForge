@@ -16,7 +16,7 @@ rules document is `rulesDoc` when the map lives in a document of its own, else t
 Example binding (the values are the project's own):
   "enforcementMap": {"doc": "docs/enforcement-map.md", "heading": "## Enforcement Map", "rulesDoc": "constitution.md",
                      "rulePattern": "^\\*\\*(R-\\d+)\\.", "lintConfigs": ["<the lint configuration files>"],
-                     "gateFiles": [".claude/checklists/*.md", ".claude/commands/review.md"]}
+                     "gateFiles": [".claude/checklists/*.md", ".claude/commands/frg/review.md"]}
 When `enforcementMap` is unset (absent or `{}`) there is no map: the check prints one line saying so and exits 0.
 
 Usage: python3 scripts/forge/check-enforcement-map.py [--profile <path>]

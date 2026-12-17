@@ -1,16 +1,16 @@
-# /execute-task — Execute Tasks from Breakdown
+# /frg:implement — Execute Tasks from Breakdown
 
 Picks up one or more tasks from the breakdown, selects the assigned agent for each, and executes them with the full enforced workflow, with automatic self-repair when verification catches errors.
 
 ## Usage
 ```
-/execute-task                         # next pending task in active feature
-/execute-task 3                       # specific task in active feature
-/execute-task 001/3                   # explicit feature/task (e.g. 001/3 or user-auth/3)
-/execute-task 1,3,5                   # specific tasks, executed sequentially
-/execute-task 1-5                     # range of tasks, executed sequentially
-/execute-task W2                      # a wave from tasks/README.md "Waves"
-/execute-task all                     # all pending tasks in active feature
+/frg:implement                        # next pending task in active feature
+/frg:implement 3                      # specific task in active feature
+/frg:implement 001/3                  # explicit feature/task (e.g. 001/3 or user-auth/3)
+/frg:implement 1,3,5                  # specific tasks, executed sequentially
+/frg:implement 1-5                    # range of tasks, executed sequentially
+/frg:implement W2                     # a wave from tasks/README.md "Waves"
+/frg:implement all                    # all pending tasks in active feature
 ```
 
 ## Arguments
@@ -39,7 +39,7 @@ Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
 **WIP commit**: After code passes verification (Phase 3.2), commit all source changes:
 `git -C $SOURCE_ROOT add -A && git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -m "[WIP] source changes"`
 
-**Squash**: For execute-task, source WIP commits are NOT squashed here — they accumulate across tasks and are squashed by `/finalize` when the feature is approved.
+**Squash**: For `/frg:implement`, source WIP commits are NOT squashed here — they accumulate across tasks and are squashed by `/frg:finalize` when the feature is approved.
 
 **Recovery**: Phase 0 checks source repo state via wip.md's `## Source Repo Checkpoint` section. Rollback resets source: `git -C $SOURCE_ROOT reset --hard $SOURCE_CHECKPOINT`.
 
@@ -49,7 +49,7 @@ First, check if a previous task execution was interrupted.
 
 Read `.claude/wip.md`. If it does NOT exist, skip to PHASE 1.
 
-If it exists, read `.claude/commands/_recovery.md` and follow its instructions with `CALLING_COMMAND = execute-task`.
+If it exists, read `.claude/commands/_recovery.md` and follow its instructions with `CALLING_COMMAND = implement`.
 
 ## PHASE 1: Load Task Context
 
@@ -131,7 +131,7 @@ Verify:
 
 Before writing code, verify:
 
-1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/execute-task`."
+1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:implement`."
 2. **Constitution compliance**: Does the planned change violate any NON-NEGOTIABLE rules?
 3. **Memory check**: Does MEMORY.md have any warnings about similar changes?
 4. **File state check**:
@@ -169,7 +169,7 @@ If ANY pre-flight check fails, stop and inform the user with specifics.
    # Work In Progress
 
    ## Command
-   execute-task
+   implement
 
    ## Task
    Feature: [<KEY|NNN>-feature-name]
@@ -297,7 +297,7 @@ For each repair attempt:
 - Report the remaining errors to the user
 - Do NOT proceed to Phase 4 or any subsequent task (even in multi-task mode)
 - Keep the WIP marker and commits so the user can inspect the state
-- Suggest: "Run `/execute-task [N]` again after manually fixing, or use recovery options"
+- Suggest: "Run `/frg:implement [N]` again after manually fixing, or use recovery options"
 
 ### 3.3: Code Review
 
@@ -333,7 +333,7 @@ Options: 1. Address now (fix, then re-review) · 2. Continue (warnings only; Cri
 
 Wait for user response:
 - **Address now**: Launch a repair agent to fix the review issues. Review effort follows severity:
-  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/execute-task [N]`."
+  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/frg:implement [N]`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the Phase 3.2 checks (type check, lint, tests), without another review; then run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
@@ -396,7 +396,7 @@ Provide a concise summary to the user:
 
 If this was the feature's last pending task, replace the "Next task" line with:
 ```
-✅ All feature tasks complete. Next: run `/review` → `/verify` → `/finalize`
+✅ All feature tasks complete. Next: run `/frg:review` → `/frg:verify` → `/frg:finalize`
 ```
 
 ## PHASE 5: Bookkeeping
@@ -425,7 +425,7 @@ Context: the remaining task queue, the current feature directory.
 2. **Scope discipline** — if the agent changes files outside the task scope, revert those changes and investigate
 3. **Self-repair before escalation** — when automated verification fails (type checker, linter, build), attempt automatic repair (up to 3 times) before stopping. Code review findings are reported to the user, not auto-repaired.
 4. **Hard stop on repair failure** — if all 3 repair attempts fail, stop the entire execution chain (including remaining queued tasks). Do not proceed with broken state.
-5. **Comments are the agent's job** — the implementing agent follows prompt rule 6 (Phase 3.1); the code-reviewer checks it. Feature-level docs in `docs/` are handled by the tech-writer at `/finalize` time.
+5. **Comments are the agent's job** — the implementing agent follows prompt rule 6 (Phase 3.1); the code-reviewer checks it. Feature-level docs in `docs/` are handled by the tech-writer at `/frg:finalize` time.
 6. **Crash safety** — always write .claude/wip.md before starting execution and delete it only after the final commit. If wip.md exists at the start, enter recovery flow. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
 7. **Context hygiene** — fully overwrite .claude/session-state.md after each task (never append). Keep it under 40 lines.
-8. **No per-task squash** — WIP commits accumulate and are squashed by `/finalize`. Do not run `git reset --soft` during execute-task.
+8. **No per-task squash** — WIP commits accumulate and are squashed by `/frg:finalize`. Do not run `git reset --soft` during `/frg:implement`.

@@ -9,7 +9,7 @@ It works on existing codebases and on new, empty projects.
 - Claude Code
 - git, Python 3, `jq` and `perl` (macOS and most Linux distributions have them)
 - Node.js (`npx`) for the Context7 documentation server
-- Optional: the `gh` CLI, for `/review-pr` and pull requests on GitHub
+- Optional: the `gh` CLI, for `/frg:review-pr` and pull requests on GitHub
 
 ## Quick start
 
@@ -18,66 +18,66 @@ It works on existing codebases and on new, empty projects.
 /path/to/AIDevTeamForge/install.sh /path/to/your-project
 ```
 
-Then open the project in Claude Code and run, once:
+Then open the project in Claude Code and run, once (every Forge command starts with `/frg:`, so none collides with a Claude Code command):
 
 ```
-/setup-wizard      # finds your stack (or asks, for a new project), writes CLAUDE.md, agents, hooks
-/constitute        # writes constitution.md: the rules every task must follow
-/onboard           # existing projects only: writes docs/ about your codebase
+/frg:setup-wizard  # finds your stack (or asks, for a new project), writes CLAUDE.md, agents, hooks
+/frg:constitute    # writes constitution.md: the rules every task must follow
+/frg:onboard       # existing projects only: writes docs/ about your codebase
 ```
 
 Then start your first feature:
 
 ```
-/research "what you want to build"
+/frg:research "what you want to build"
 ```
 
 ## Building a feature
 
 ```
-/research → /specify → /plan → /breakdown → /execute-task → /review → /verify → /finalize
+/frg:research → /frg:specify → /frg:plan → /frg:breakdown → /frg:implement → /frg:review → /frg:verify → /frg:finalize
               approve    approve   approve     per task
 ```
 
 | Command | What it does |
 |---------|--------------|
-| `/research "idea"` | Finds what already exists: code, definitions, copies, a linked issue. Optional, but the next steps build on it. |
-| `/specify` | Writes the spec with acceptance criteria. Asks you the decisions no source answers. **You approve.** |
-| `/plan` | Technical plan: architecture, data, contracts. Asks you the open technical choices. **You approve.** |
-| `/breakdown` | Ordered small tasks, each with an agent and what it expects and produces. **You approve.** |
-| `/execute-task` | Builds the next task, or `3`, `1-5`, `W2` (a wave), `all`. Each task is checked and code-reviewed. |
-| `/review` | Security, performance and test review of the whole feature. Findings only. |
-| `/verify` | Checks every acceptance criterion and your original request. Verdict: approved, needs work or rejected. |
-| `/finalize` | Writes the summary and docs, squashes the work commits. Ready for a pull request. |
+| `/frg:research "idea"` | Finds what already exists: code, definitions, copies, a linked issue. Optional, but the next steps build on it. |
+| `/frg:specify` | Writes the spec with acceptance criteria. Asks you the decisions no source answers. **You approve.** |
+| `/frg:plan` | Technical plan: architecture, data, contracts. Asks you the open technical choices. **You approve.** |
+| `/frg:breakdown` | Ordered small tasks, each with an agent and what it expects and produces. **You approve.** |
+| `/frg:implement` | Builds the next task, or `3`, `1-5`, `W2` (a wave), `all`. Each task is checked and code-reviewed. |
+| `/frg:review` | Security, performance and test review of the whole feature. Findings only. |
+| `/frg:verify` | Checks every acceptance criterion and your original request. Verdict: approved, needs work or rejected. |
+| `/frg:finalize` | Writes the summary and docs, squashes the work commits. Ready for a pull request. |
 
 Before you approve a spec or a plan, a separate agent reviews it against a checklist, and you get a plain-language version of it plus a few questions to answer one at a time.
 
-**Small change?** If `/specify` sees that the change is small (up to 5 files and two layers, no new module, table, endpoint or dependency), it offers a short path: `/fix` builds it, then `/review`, `/verify`, `/finalize`.
+**Small change?** If `/frg:specify` sees that the change is small (up to 5 files and two layers, no new module, table, endpoint or dependency), it offers a short path: `/frg:fix` builds it, then `/frg:review`, `/frg:verify`, `/frg:finalize`.
 
 ## Other commands
 
 | Command | Use it for |
 |---------|------------|
-| `/fix "bug or small change"` | A small bug or change (1–5 files). Also `/fix bugs/003-name.md` from the bug list. |
-| `/review-pr 42` | Strict review of a pull request that had no spec. |
-| `/security [path \| --full]` | Security review. Read-only. |
-| `/audit` | Adversarial review of the whole codebase. Due after every 3 finished features. |
-| `/decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
-| `/report-bug "description"` | Saves a bug to `bugs/` for later. |
-| `/refresh-docs` | Updates docs that went stale. |
+| `/frg:fix "bug or small change"` | A small bug or change (1–5 files). Also `/frg:fix bugs/003-name.md` from the bug list. |
+| `/frg:review-pr 42` | Strict review of a pull request that had no spec. |
+| `/frg:security [path \| --full]` | Security review. Read-only. |
+| `/frg:audit` | Adversarial review of the whole codebase. Due after every 3 finished features. |
+| `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
+| `/frg:report-bug "description"` | Saves a bug to `bugs/` for later. |
+| `/frg:refresh-docs` | Updates docs that went stale. |
 
-Each command's full behaviour is in `.claude/commands/<name>.md`.
+Each command's full behaviour is in `.claude/commands/frg/<name>.md`.
 
 ## Autonomous mode (opt-in)
 
-Choose "Autonomous" in `/setup-wizard`, then:
+Choose "Autonomous" in `/frg:setup-wizard`, then:
 
 ```
-/conduct "feature description"   # one feature, research to finalize
-/conduct                         # resume, or take the next roadmap item
+/frg:conduct "feature description"   # one feature, research to finalize
+/frg:conduct                         # resume, or take the next roadmap item
 ```
 
-`/conduct` runs each step as a separate agent. You still approve every spec and plan; it stops and asks only when it cannot decide (a product question, credentials, the same blocker three times). A hook limits pushes to feature branches; only you merge.
+`/frg:conduct` runs each step as a separate agent. You still approve every spec and plan; it stops and asks only when it cannot decide (a product question, credentials, the same blocker three times). A hook limits pushes to feature branches; only you merge.
 
 ## What keeps the quality up
 
@@ -96,8 +96,8 @@ Choose "Autonomous" in `/setup-wizard`, then:
 specs/<KEY|NNN>-feature-name/   # everything for one feature
   research-report.md  spec.md  plan.md  tasks/  gates/  reviews/  verification.md  summary.md
 bugs/                           # bug reports
-audits/                         # /audit reports
-decompositions/                 # /decompose ticket trees
+audits/                         # /frg:audit reports
+decompositions/                 # /frg:decompose ticket trees
 ```
 
 A feature directory uses the ticket key when there is one (`PROJ-1305-user-report`, `GH-123-user-report`), otherwise a number (`001-user-report`). Full rules: `.claude/storage-rules.md`.
@@ -136,11 +136,11 @@ workspace/              # your repo: .claude/, CLAUDE.md, specs/, docs/
 └── client-project/     # client's repo, ignored by the wrapper, no AI files
 ```
 
-Work commits in the client repo are squashed by `/finalize` into one commit, `[TICKET-ID] - Description`, after you confirm the message.
+Work commits in the client repo are squashed by `/frg:finalize` into one commit, `[TICKET-ID] - Description`, after you confirm the message.
 
 ## Customising
 
-After `/setup-wizard` you can edit:
+After `/frg:setup-wizard` you can edit:
 
 - `constitution.md` — your project's rules
 - `.claude/agents/*.md` — what each agent knows about your project

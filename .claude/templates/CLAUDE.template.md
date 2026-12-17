@@ -35,31 +35,31 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## Workflow Commands
 
-Flow: `/setup-wizard` → `/constitute` (once each) → `/onboard` (once, existing projects) → `/research` (optional) → `/specify` → `/plan` → `/breakdown` → `/execute-task` (per task) → `/review` → `/verify` → `/finalize` (per feature). A small change: `/specify` offers a change spec, then `/fix specs/<dir>` → `/review` → `/verify` → `/finalize`. Standalone: `/fix` (small bugs and small changes, 1–5 files), `/security`, `/audit` (periodic; the audit gate makes it due), `/review-pr` (a pull request without a spec), `/decompose` (a large intent into tracker tickets, each ready for `/research`), `/refresh-docs`, `/report-bug`, `/setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/conduct` drives the flow (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
+Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (once, existing projects) → `/frg:research` (optional) → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` (per task) → `/frg:review` → `/frg:verify` → `/frg:finalize` (per feature). A small change: `/frg:specify` offers a change spec, then `/frg:fix specs/<dir>` → `/frg:review` → `/frg:verify` → `/frg:finalize`. Standalone: `/frg:fix` (small bugs and small changes, 1–5 files), `/frg:security`, `/frg:audit` (periodic; the audit gate makes it due), `/frg:review-pr` (a pull request without a spec), `/frg:decompose` (a large intent into tracker tickets, each ready for `/frg:research`), `/frg:refresh-docs`, `/frg:report-bug`, `/frg:setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/frg:conduct` drives the flow (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
 
 ## Available Agents
 
 {{AGENT_LIST}}
 
-**Agent Selection** is automatic in `/execute-task` based on the task's assigned agent. You can also launch agents directly using the Task tool.
+**Agent Selection** is automatic in `/frg:implement` based on the task's assigned agent. You can also launch agents directly using the Task tool.
 
 ## Enforced Quality Gates
 
 ### Hard Gates (block until approved)
-- Spec approval → before `/plan` can run
-- Plan approval → before `/breakdown` can run
-- Task breakdown approval → before `/execute-task` can start
-- Acceptance criteria → verified in `/verify`, which also checks the change against the user's verbatim request (`.claude/commands/_intent-check.md`): only the user's answer excludes a surface the request describes
+- Spec approval → before `/frg:plan` can run
+- Plan approval → before `/frg:breakdown` can run
+- Task breakdown approval → before `/frg:implement` can start
+- Acceptance criteria → verified in `/frg:verify`, which also checks the change against the user's verbatim request (`.claude/commands/_intent-check.md`): only the user's answer excludes a surface the request describes
 
 ### Independent Gates (run before each HARD GATE)
-- An artifact the next command consumes is reviewed by someone other than its author: a fresh agent works adversarially to `.claude/checklists/<gate>.md` (`.claude/commands/_independent-gate.md`, which sets its model). spec-gate runs in `/specify`, plan-gate (architect, security and qa lenses) in `/plan`, breakdown-gate in `/breakdown`; the findings are shown at the HARD GATE.
-- **Test lens**: the per-task code review gets `task-review.md`, `test-lens.md` and `_test-rules.md`, the `/review` qa assessment `test-lens.md`: would each new or changed test fail if the feature were broken?
-- **Learning**: `/finalize` records every defect of the feature in `escapes.md`, with the gate that should have caught it, and adds one generic check per escaped defect to that gate's checklist.
+- An artifact the next command consumes is reviewed by someone other than its author: a fresh agent works adversarially to `.claude/checklists/<gate>.md` (`.claude/commands/_independent-gate.md`, which sets its model). spec-gate runs in `/frg:specify`, plan-gate (architect, security and qa lenses) in `/frg:plan`, breakdown-gate in `/frg:breakdown`; the findings are shown at the HARD GATE.
+- **Test lens**: the per-task code review gets `task-review.md`, `test-lens.md` and `_test-rules.md`, the `/frg:review` qa assessment `test-lens.md`: would each new or changed test fail if the feature were broken?
+- **Learning**: `/frg:finalize` records every defect of the feature in `escapes.md`, with the gate that should have caught it, and adds one generic check per escaped defect to that gate's checklist.
 - **Usefulness**: a gate that catches nothing for 3 consecutive features may be lightened (fewer items, a cheaper model) or switched off on its checklist's `**Gate**:` line; a gate whose escapes keep recurring is strengthened. The `quality:` lines in `escapes.md` are the evidence.
 
 ### Delivery Mode
 - **Interactive** (default): every command stops at its gates and questions.
-- **Autonomous** (opt-in, `DELIVERY_MODE: autonomous`): `/conduct` runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
+- **Autonomous** (opt-in, `DELIVERY_MODE: autonomous`): `/frg:conduct` runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
 
 ### Automated Guards (run automatically)
 - **PostToolUse hook**: Type Check Command runs automatically after every file Edit/Write (Lint Command runs during explicit verification phases, not per-edit — this is intentional to avoid noise)
@@ -67,7 +67,7 @@ Flow: `/setup-wizard` → `/constitute` (once each) → `/onboard` (once, existi
 - **Post-execution**: type check + lint + build on all changed files after each task
 
 ### Structural Checks
-- The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/review`'s Structural Check: a grown ratchet or a copy the plan did not decide is Critical.
+- The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/frg:review`'s Structural Check: a grown ratchet or a copy the plan did not decide is Critical.
 
 ## Talking to the User
 
@@ -92,8 +92,8 @@ Every message to the user (a summary, a HARD GATE, a question, a report, a relay
 10. **Validate at boundaries** — validate external input (user input, API responses, env vars); trust internal code
 11. **SOLID, DRY, KISS** — single responsibility, no copied logic (any logic at its second copy, constitution §3.6; see Always 3), keep it simple
 12. **Search before building** — before writing anything generic/reusable, search the codebase for existing utilities, helpers, or components that already do it
-13. **Session state** — after each `/execute-task`, overwrite `.claude/session-state.md` with a fixed-size snapshot of current progress. At session start, read it first if it exists.
-14. **Crash recovery** — `/execute-task` writes a WIP marker before execution and creates git checkpoints at each phase. If interrupted, the next run detects it and offers resume/rollback/skip options.
+13. **Session state** — after each `/frg:implement`, overwrite `.claude/session-state.md` with a fixed-size snapshot of current progress. At session start, read it first if it exists.
+14. **Crash recovery** — `/frg:implement` writes a WIP marker before execution and creates git checkpoints at each phase. If interrupted, the next run detects it and offers resume/rollback/skip options.
 15. **Check output stays out of context** — run type checks, lint, builds and tests through `scripts/forge/gate.sh <name> -- <command>` (a check that runs in another directory, such as the Source Root of a wrapper project, adds `-C <dir>`: relative to the project root, never to the current directory). It prints `<name>=<exit>` plus a few summary or error lines and writes the full output to `.claude/.gate-logs/<name>.log`; read a log only with a targeted grep, to diagnose a failure
 16. **Resume agents, don't restart them** — when an agent you launched ends on an API error (timeout, server error) before it reports, first resume it with `SendMessage`: "resume where you stopped; check `git status` and what you already wrote first". Launch a fresh agent only when the resume fails. Before trusting either, check the tree for what actually landed.
 17. **Reading budget** — a survey of more than ~5 files or ~30k tokens goes to Explore subagents (the Agent tool's `model: haiku`), in parallel, each with a precise question and a `file:line` answer format. Read directly only what you quote or what a contract relies on. A generated directory is never read as the definition of what it generates.
@@ -138,9 +138,9 @@ This file is:
 - **Fixed-size** — always fully overwritten, never appended, max ~40 lines
 - **A sliding window** — only tracks the last 3 tasks' modifications and last 3 decisions
 - **Not a history log** — history lives in task completion notes (`specs/`) and `MEMORY.md`
-- **Updated automatically** by `/execute-task` (Phase 5); closed by `/finalize` (Phase 3.5) with a "no active feature" snapshot after the squash; reset by `/specify` for the next feature
+- **Updated automatically** by `/frg:implement` (Phase 5); closed by `/frg:finalize` (Phase 3.5) with a "no active feature" snapshot after the squash; reset by `/frg:specify` for the next feature
 
-If you run `/clear` or context is compacted, session-state.md ensures the next `/execute-task` can bootstrap without re-discovering state.
+If you run `/clear` or context is compacted, session-state.md ensures the next `/frg:implement` can bootstrap without re-discovering state.
 
 ### Context Guard
 
@@ -148,7 +148,7 @@ The `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures the main-
 
 ### Crash Recovery
 
-If a task execution is interrupted (power loss, terminal crash, network drop), the next `/execute-task` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/execute-task` or `/fix`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Checkpoint (`[checkpoint]`) and `[WIP]` commits preserve partial work and are squashed into a clean feature commit by `/finalize` when the feature is approved.
+If a task execution is interrupted (power loss, terminal crash, network drop), the next `/frg:implement` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/frg:implement` or `/frg:fix`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Checkpoint (`[checkpoint]`) and `[WIP]` commits preserve partial work and are squashed into a clean feature commit by `/frg:finalize` when the feature is approved.
 
 ## References
 

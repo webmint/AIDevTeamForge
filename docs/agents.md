@@ -1,38 +1,38 @@
 # Agents
 
-Forge does most of its work through specialist agents: separate Claude subagents, each with its own instructions, tools and model. The commands (`/execute-task`, `/review`, `/plan` and the rest) are the orchestrators. They decide what has to happen, pick an agent, hand it a prompt and check what comes back. The agents do the writing, reviewing and testing.
+Forge does most of its work through specialist agents: separate Claude subagents, each with its own instructions, tools and model. The commands (`/frg:implement`, `/frg:review`, `/frg:plan` and the rest) are the orchestrators. They decide what has to happen, pick an agent, hand it a prompt and check what comes back. The agents do the writing, reviewing and testing.
 
-This page explains what each agent is for, which model it runs on, when `/setup-wizard` creates it, and which commands call it. The commands themselves are described elsewhere: see [setup and configuration](setup-and-configuration.md), [spec to tasks](feature-flow-spec-to-tasks.md), [build to finish](feature-flow-build-to-finish.md), [other commands](other-commands.md) and [autonomous mode](autonomous-mode.md).
+This page explains what each agent is for, which model it runs on, when `/frg:setup-wizard` creates it, and which commands call it. The commands themselves are described elsewhere: see [setup and configuration](setup-and-configuration.md), [spec to tasks](feature-flow-spec-to-tasks.md), [build to finish](feature-flow-build-to-finish.md), [other commands](other-commands.md) and [autonomous mode](autonomous-mode.md).
 
 ## Where agents live
 
 | What | Where (in your project) |
 |------|-------------------------|
 | The agents Claude Code actually uses | `.claude/agents/<name>.md` |
-| The templates they were generated from | `.claude/templates/agents/<name>.template.md` (`/setup-wizard` offers to delete this folder when it is done; the templates stay in the Forge source) |
+| The templates they were generated from | `.claude/templates/agents/<name>.template.md` (`/frg:setup-wizard` offers to delete this folder when it is done; the templates stay in the Forge source) |
 | Baselines for update merges | `.claude/agents/.baseline/<name>.md` |
 | The values that were filled into the templates | `.claude/project-config.json` |
 
-An agent file is a template with placeholders (`{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{PROJECT_PATHS}}`, `{{TYPE_SAFETY_RULES}}`, the model tier and so on) filled in by `/setup-wizard`. The wizard is told to keep the full template content, replace the placeholders, and then *add* what it learned about your project (detected patterns, or framework best practice on a greenfield project). It must never remove template content.
+An agent file is a template with placeholders (`{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{PROJECT_PATHS}}`, `{{TYPE_SAFETY_RULES}}`, the model tier and so on) filled in by `/frg:setup-wizard`. The wizard is told to keep the full template content, replace the placeholders, and then *add* what it learned about your project (detected patterns, or framework best practice on a greenfield project). It must never remove template content.
 
-**Why baselines exist.** Right after generating the agents, the wizard saves a second copy of each one: the template with placeholders filled in, but without the project-specific additions. That copy is the baseline. When you later run `update.sh`, it builds the new template version with the same values and does a three-way merge (`git merge-file`): your current agent, the old baseline and the new template. Only the template's own changes are applied, so your edits and the wizard's additions survive. If the merge conflicts, the agent and its baseline are left untouched and you get a warning, so the next update tries again. If an agent has no baseline, `update.sh` saves one and leaves the agent alone this time. `update.sh` only merges agents that already exist in `.claude/agents/`; it does not create agents your project never had (re-run `/setup-wizard` for that). See [install, update and files](install-update-files.md).
+**Why baselines exist.** Right after generating the agents, the wizard saves a second copy of each one: the template with placeholders filled in, but without the project-specific additions. That copy is the baseline. When you later run `update.sh`, it builds the new template version with the same values and does a three-way merge (`git merge-file`): your current agent, the old baseline and the new template. Only the template's own changes are applied, so your edits and the wizard's additions survive. If the merge conflicts, the agent and its baseline are left untouched and you get a warning, so the next update tries again. If an agent has no baseline, `update.sh` saves one and leaves the agent alone this time. `update.sh` only merges agents that already exist in `.claude/agents/`; it does not create agents your project never had (re-run `/frg:setup-wizard` for that). See [install, update and files](install-update-files.md).
 
-Source: `.claude/commands/setup-wizard.md` (3.2, 3.2.1), `update.sh`
+Source: `.claude/commands/frg/setup-wizard.md` (3.2, 3.2.1), `update.sh`
 
 ## How a command launches an agent
 
 There are two ways, and the difference matters for tools.
 
-- **By type.** The command launches the agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. This is how `/execute-task` launches the implementing agent and the per-task code reviewer, how `/plan`'s plan-gate launches its three lenses, and how `/verify` launches the ac-verifier.
-- **By pasting the file.** The command reads `.claude/agents/<name>.md` and puts its full content at the top of a prompt. `/review` (security), `/review-pr`, `/audit`, `/fix`, `/refresh-docs` and `/finalize` (tech-writer) do this. The agent's instructions apply, but its `tools:` list does not restrict anything.
+- **By type.** The command launches the agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. This is how `/frg:implement` launches the implementing agent and the per-task code reviewer, how `/frg:plan`'s plan-gate launches its three lenses, and how `/frg:verify` launches the ac-verifier.
+- **By pasting the file.** The command reads `.claude/agents/<name>.md` and puts its full content at the top of a prompt. `/frg:review` (security), `/frg:review-pr`, `/frg:audit`, `/frg:fix`, `/frg:refresh-docs` and `/frg:finalize` (tech-writer) do this. The agent's instructions apply, but its `tools:` list does not restrict anything.
 
-**Missing agents.** Not every project gets every agent, so the commands are written to cope. A review phase whose agent is missing is skipped and the report says so (`/review` hands the performance questions to the code-reviewer instead when there is no performance-analyst). `/audit` runs with whichever of its four agents exist and stops only when none do. A plan-gate lens without its agent runs as a general-purpose reviewer with the same lens. Task assignment falls back to `architect`.
+**Missing agents.** Not every project gets every agent, so the commands are written to cope. A review phase whose agent is missing is skipped and the report says so (`/frg:review` hands the performance questions to the code-reviewer instead when there is no performance-analyst). `/frg:audit` runs with whichever of its four agents exist and stops only when none do. A plan-gate lens without its agent runs as a general-purpose reviewer with the same lens. Task assignment falls back to `architect`.
 
 **Tool lists.** Every template has a `tools:` line. Most agents get Read, Edit, Write, Bash, Agent and the context7 documentation server. The exceptions: the code-reviewer has no Edit, the ac-verifier has neither Edit nor Write (verification is read-only), the tech-writer has no context7, and the four browser agents (ac-verifier, design-auditor, frontend-engineer, runtime-debugger) also get ToolSearch and the Chrome DevTools server. Glob, Grep, WebFetch, WebSearch and other MCP servers (a Figma server, for example) are not in any list; a project that needs one adds it to the agent's `tools:` line.
 
 ## Model tiers
 
-`/setup-wizard` (Question 8) groups the agents into three tiers by how much reasoning their work needs, and asks which model each tier should use.
+`/frg:setup-wizard` (Question 8) groups the agents into three tiers by how much reasoning their work needs, and asks which model each tier should use.
 
 | Tier | Default | Choice | Agents | Why |
 |------|---------|--------|--------|-----|
@@ -47,17 +47,17 @@ The answers are stored as `MODEL_THINK`, `MODEL_DO` and `MODEL_VERIFY` in `.clau
 Some commands override an agent's model for one call:
 
 - **The plan-gate architect lens** runs on `MODEL_ARCHITECT_LENS` from `.claude/project-config.json`, whichever agent runs it. When the key is missing it uses the `MODEL_DO` value, so by default the architect lens is a Sonnet review even though the architect agent itself is Think tier. Set the key to the `MODEL_THINK` value to turn this off. The security and QA lenses keep their own models.
-- **The light model** (`MODEL_LIGHT`, missing = `haiku`) is used only by `/conduct` for the wave runner, the subagent that runs `/execute-task` for one wave and only orchestrates. The implementing agents and reviewers it launches keep their own models. A relaunch after a failed or blocked wave runs on `MODEL_DO`. See [autonomous mode](autonomous-mode.md).
-- **The tech-writer in `/finalize`** runs on `haiku`, or on `sonnet` when the feature adds or changes an ADR, a contract document or `docs/architecture.md`.
-- **Repair agents in `/execute-task`** (the agent that fixes code-review findings) run one effort level above the agent's own (`medium` to `high` to `xhigh`, never `max`).
+- **The light model** (`MODEL_LIGHT`, missing = `haiku`) is used only by `/frg:conduct` for the wave runner, the subagent that runs `/frg:implement` for one wave and only orchestrates. The implementing agents and reviewers it launches keep their own models. A relaunch after a failed or blocked wave runs on `MODEL_DO`. See [autonomous mode](autonomous-mode.md).
+- **The tech-writer in `/frg:finalize`** runs on `haiku`, or on `sonnet` when the feature adds or changes an ADR, a contract document or `docs/architecture.md`.
+- **Repair agents in `/frg:implement`** (the agent that fixes code-review findings) run one effort level above the agent's own (`medium` to `high` to `xhigh`, never `max`).
 
 Neither `MODEL_ARCHITECT_LENS` nor `MODEL_LIGHT` is asked by the wizard; you add them to `project-config.json` by hand if you want a non-default value.
 
-Source: `.claude/commands/setup-wizard.md` (Question 8, 3.1), `.claude/commands/_independent-gate.md`, `.claude/commands/conduct.md`, `.claude/commands/finalize.md`, `.claude/commands/execute-task.md` (3.3)
+Source: `.claude/commands/frg/setup-wizard.md` (Question 8, 3.1), `.claude/commands/_independent-gate.md`, `.claude/commands/frg/conduct.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/implement.md` (3.3)
 
 ## Which agents your project gets
 
-`/setup-wizard` decides from the project type and the stack it detected.
+`/frg:setup-wizard` decides from the project type and the stack it detected.
 
 | Condition | Agents created |
 |-----------|----------------|
@@ -77,11 +77,11 @@ Source: `.claude/commands/setup-wizard.md` (Question 8, 3.1), `.claude/commands/
 | Mobile framework (React Native, Expo, Flutter, Swift/Xcode, Kotlin/Android) | mobile-engineer |
 | Acceptance-criteria verification not switched off (Question 9) | ac-verifier |
 
-Source: `.claude/commands/setup-wizard.md` (3.2)
+Source: `.claude/commands/frg/setup-wizard.md` (3.2)
 
 ## How tasks are assigned to agents
 
-`/breakdown` and `/fix` choose the implementing agent from one table, `.claude/commands/_agent-assignment.md`, by looking at which files the change touches:
+`/frg:breakdown` and `/frg:fix` choose the implementing agent from one table, `.claude/commands/_agent-assignment.md`, by looking at which files the change touches:
 
 | Files in... | Agent |
 |-------------|-------|
@@ -103,9 +103,9 @@ Source: `.claude/commands/setup-wizard.md` (3.2)
 
 Three rules sit around the table. If the chosen agent does not exist in `.claude/agents/`, the command uses the implementing specialist of the layer the files sit in (`backend-engineer`, `frontend-engineer`, `mobile-engineer`), else `architect`; when none of them exists, it launches a `general-purpose` agent with the chosen row's role. Tests are written by the agent that changes the code under test, in the same task; only a dedicated end-to-end test task goes to the qa-engineer. And a project may add rows for *isolated* directories (generated code, a held-out test set) that only one agent may touch; every other agent treats them as read-only.
 
-`/breakdown` adds a nuance for *mechanical* tasks (boilerplate whose output is fully determined by its inputs): such a task goes to the agent that owns its nearest dependency, for example a repository wrapper to the same agent as its data source, a route entry to the frontend-engineer, a config addition to the devops-engineer. A tiny mechanical task with one dependency handled by the same agent is folded into that task. The performance-analyst and security-reviewer get individual tasks only when the task itself is mainly performance or security work, because both review every change in `/review` anyway.
+`/frg:breakdown` adds a nuance for *mechanical* tasks (boilerplate whose output is fully determined by its inputs): such a task goes to the agent that owns its nearest dependency, for example a repository wrapper to the same agent as its data source, a route entry to the frontend-engineer, a config addition to the devops-engineer. A tiny mechanical task with one dependency handled by the same agent is folded into that task. The performance-analyst and security-reviewer get individual tasks only when the task itself is mainly performance or security work, because both review every change in `/frg:review` anyway.
 
-Source: `.claude/commands/_agent-assignment.md`, `.claude/commands/breakdown.md`
+Source: `.claude/commands/_agent-assignment.md`, `.claude/commands/frg/breakdown.md`
 
 ## What all implementing agents share
 
@@ -116,30 +116,30 @@ A generic Claude asked to "add an endpoint" will happily write a fresh helper ne
 - **Test rules.** Tests follow `.claude/commands/_test-rules.md`.
 - **Scope.** Read before editing, check `constitution.md` and `.claude/memory/MEMORY.md` first, change only what the task needs (consolidating a copy the change touches is allowed), run the type checker and linter afterwards.
 
-When `/execute-task` launches one of them it adds its own rules on top: the task's files and change details, the constitution sections that govern those layers, the search scopes and registry for the reuse check, the "Existing types" rules pasted verbatim, and "make only the changes described". See [build to finish](feature-flow-build-to-finish.md).
+When `/frg:implement` launches one of them it adds its own rules on top: the task's files and change details, the constitution sections that govern those layers, the search scopes and registry for the reuse check, the "Existing types" rules pasted verbatim, and "make only the changes described". See [build to finish](feature-flow-build-to-finish.md).
 
 ## Summary
 
 | Agent | Job in one line | Tier | Created when | Called by |
 |-------|-----------------|------|--------------|-----------|
-| architect | Core and domain layer design and code; structural reviewer | Think | Core/library, library, or frontend+backend | `/execute-task`, `/fix` (assigned or fallback); `/plan` plan-gate architect lens; `/audit` |
-| api-designer | Contract-first API and schema design | Think | REST or GraphQL API | Assigned tasks only (`/execute-task`, `/fix`) |
+| architect | Core and domain layer design and code; structural reviewer | Think | Core/library, library, or frontend+backend | `/frg:implement`, `/frg:fix` (assigned or fallback); `/frg:plan` plan-gate architect lens; `/frg:audit` |
+| api-designer | Contract-first API and schema design | Think | REST or GraphQL API | Assigned tasks only (`/frg:implement`, `/frg:fix`) |
 | backend-engineer | Endpoints, services, middleware, server logic | Do | Backend framework | Assigned tasks only |
 | frontend-engineer | Components, styling, routes, client state | Do | Web frontend | Assigned tasks only |
 | mobile-engineer | Screens, navigation, native modules, builds | Do | Mobile framework | Assigned tasks only |
 | db-engineer | Schema, migrations, queries, indexes | Do | Database layer | Assigned tasks only |
 | devops-engineer | CI/CD, Docker, environments, build speed | Do | Docker or CI | Assigned tasks only |
 | migration-engineer | Breaking changes via expand-contract | Do | Migration signals in history | Assigned tasks only |
-| runtime-debugger | Traces runtime errors to their source | Do | Always | `/fix` (diagnosis of runtime bugs); assigned tasks |
-| performance-analyst | Measures and removes bottlenecks | Do | Frontend or API | `/review`, `/review-pr`; assigned tasks |
+| runtime-debugger | Traces runtime errors to their source | Do | Always | `/frg:fix` (diagnosis of runtime bugs); assigned tasks |
+| performance-analyst | Measures and removes bottlenecks | Do | Frontend or API | `/frg:review`, `/frg:review-pr`; assigned tasks |
 | design-auditor | Design match, accessibility, responsiveness | Do | Frontend with styling framework | Assigned tasks only |
-| code-reviewer | Reviews changed code against constitution and patterns | Verify | Always | `/execute-task` (every task), `/review`, `/review-pr`, `/fix`, `/audit` |
-| ac-verifier | Checks acceptance criteria against the running app | Verify | AC verification on | `/verify` |
-| qa-engineer | Tests, coverage gaps, test strength | Verify | Always | `/plan` plan-gate QA lens, `/review`, `/review-pr`, `/fix`, `/audit`; end-to-end test tasks |
-| security-reviewer | Security review with CWE ids | Think | Always | `/plan` plan-gate security lens, `/review`, `/review-pr`, `/security`, `/audit`; security tasks |
-| tech-writer | Maintains the project's `docs/` folder | sonnet (fixed) | Always | `/finalize`, `/onboard`, `/refresh-docs`, `/fix` |
+| code-reviewer | Reviews changed code against constitution and patterns | Verify | Always | `/frg:implement` (every task), `/frg:review`, `/frg:review-pr`, `/frg:fix`, `/frg:audit` |
+| ac-verifier | Checks acceptance criteria against the running app | Verify | AC verification on | `/frg:verify` |
+| qa-engineer | Tests, coverage gaps, test strength | Verify | Always | `/frg:plan` plan-gate QA lens, `/frg:review`, `/frg:review-pr`, `/frg:fix`, `/frg:audit`; end-to-end test tasks |
+| security-reviewer | Security review with CWE ids | Think | Always | `/frg:plan` plan-gate security lens, `/frg:review`, `/frg:review-pr`, `/frg:security`, `/frg:audit`; security tasks |
+| tech-writer | Maintains the project's `docs/` folder | sonnet (fixed) | Always | `/frg:finalize`, `/frg:onboard`, `/frg:refresh-docs`, `/frg:fix` |
 
-"Assigned tasks" means the agent runs only when the task-assignment table picks it: through the task's Agent field in `/execute-task`, or the agent `/fix` selects.
+"Assigned tasks" means the agent runs only when the task-assignment table picks it: through the task's Agent field in `/frg:implement`, or the agent `/frg:fix` selects.
 
 ## The agents
 
@@ -147,7 +147,7 @@ When `/execute-task` launches one of them it adds its own rules on top: the task
 
 The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and a layered rule set (dependencies point inward, the domain layer has no external dependencies, the data layer implements domain interfaces) plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and its report has an "Architecture Decision" shape: context, decision, components, dependencies, trade-offs.
 
-It has a second life as a reviewer. In `/plan` it is the architect lens of the plan-gate, checking traceability from ACs to plan items, module boundaries, responsibility placement, contracts, reuse decisions, variation points and copies (the architect section of `.claude/checklists/plan-gate.md`), on the `MODEL_ARCHITECT_LENS` model. In `/audit` it hunts cross-module contradictions ("two files that can't both be right") and runs the structural lens that measures duplication and single sources. It is also the fallback whenever the assignment table names an agent the project does not have.
+It has a second life as a reviewer. In `/frg:plan` it is the architect lens of the plan-gate, checking traceability from ACs to plan items, module boundaries, responsibility placement, contracts, reuse decisions, variation points and copies (the architect section of `.claude/checklists/plan-gate.md`), on the `MODEL_ARCHITECT_LENS` model. In `/frg:audit` it hunts cross-module contradictions ("two files that can't both be right") and runs the structural lens that measures duplication and single sources. It is also the fallback whenever the assignment table names an agent the project does not have.
 
 Source: `.claude/templates/agents/architect.template.md`
 
@@ -197,15 +197,15 @@ Source: `.claude/templates/agents/migration-engineer.template.md`
 
 On its own, this agent runs a fixed loop: observe (screenshot, browser console, server logs), then for each error trace the stack to file and line, find the root cause, apply the smallest fix, wait for hot reload and check again. A fix that does not remove the error is reverted before the next attempt, with at most three attempts per error before it asks you. It finishes with a lint pass and a debugging report, and writes what it learned to `.claude/memory/MEMORY.md` following the memory rules in `.claude/storage-rules.md`.
 
-In `/fix` it is used more narrowly: when the bug is a runtime error, `/fix` launches it to *diagnose only* (exact error, root-cause file and line, why it happens, suggested minimal fix). The fix itself is made later by the agent the assignment table picks, after you approve the diagnosis.
+In `/frg:fix` it is used more narrowly: when the bug is a runtime error, `/frg:fix` launches it to *diagnose only* (exact error, root-cause file and line, why it happens, suggested minimal fix). The fix itself is made later by the agent the assignment table picks, after you approve the diagnosis.
 
-Source: `.claude/templates/agents/runtime-debugger.template.md`, `.claude/commands/fix.md` (2.1)
+Source: `.claude/templates/agents/runtime-debugger.template.md`, `.claude/commands/frg/fix.md` (2.1)
 
 ### performance-analyst
 
-Measures before and after and fixes the biggest bottleneck first: bundle size and code splitting, N+1 queries, independent remote calls made one after another, caching, Core Web Vitals, and mobile startup, memory, battery and frame rate. It stops when targets are met. In `/review` it receives the plan's "Runtime" section and a fixed list of scale questions (N+1 queries, sequential independent calls, write paths with no Runtime row, what happens on a retry) and rates findings High, Medium or Low. Without it, `/review` gives the same questions to the code-reviewer.
+Measures before and after and fixes the biggest bottleneck first: bundle size and code splitting, N+1 queries, independent remote calls made one after another, caching, Core Web Vitals, and mobile startup, memory, battery and frame rate. It stops when targets are met. In `/frg:review` it receives the plan's "Runtime" section and a fixed list of scale questions (N+1 queries, sequential independent calls, write paths with no Runtime row, what happens on a retry) and rates findings High, Medium or Low. Without it, `/frg:review` gives the same questions to the code-reviewer.
 
-Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/review.md` (Phase 3)
+Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/frg/review.md` (Phase 3)
 
 ### design-auditor
 
@@ -222,9 +222,9 @@ The reviewer every change passes through. Its checklist: constitution first (a v
 
 Its verdict is APPROVE, REQUEST CHANGES or BLOCK, with findings sorted into Critical, Warning, Suggestion and Info. It has no Edit tool: it reports, it does not fix.
 
-Where it runs: in `/execute-task` after every task, with the task-review and test-lens checklists, the list of new exports, the copy count and the comment-lint output, ending with `scripts/forge/task-review.py record`, which writes the review record the hooks check; in `/review` for the adoption check (does the code go through the registered single definitions?), the comment-truth check, and the performance questions when there is no performance-analyst; in `/review-pr` at maximum strictness; in `/fix` on every change (it may never replace it with a self-review); and in `/audit` as the main mislogic hunter.
+Where it runs: in `/frg:implement` after every task, with the task-review and test-lens checklists, the list of new exports, the copy count and the comment-lint output, ending with `scripts/forge/task-review.py record`, which writes the review record the hooks check; in `/frg:review` for the adoption check (does the code go through the registered single definitions?), the comment-truth check, and the performance questions when there is no performance-analyst; in `/frg:review-pr` at maximum strictness; in `/frg:fix` on every change (it may never replace it with a self-review); and in `/frg:audit` as the main mislogic hunter.
 
-Source: `.claude/templates/agents/code-reviewer.template.md`, `.claude/commands/execute-task.md` (3.3)
+Source: `.claude/templates/agents/code-reviewer.template.md`, `.claude/commands/frg/implement.md` (3.3)
 
 ### ac-verifier
 
@@ -235,15 +235,15 @@ Proves the spec's acceptance criteria by observing the running application rathe
 3. **Verify** one AC at a time: navigate, set up preconditions through the app itself, act, wait, snapshot, check the console and network; or call the endpoint and confirm side effects with a follow-up read.
 4. **Report** a table with a status and concrete evidence for every AC. Code-reading results are marked `(code)` so you can tell them apart.
 
-It never modifies source code, respects the configured mode (`auto`, `browser-only`, `api-only`), and when a tool fails mid-run it falls back to code reading for the rest rather than aborting. Only `/verify` calls it; without it, `/verify` reads the code itself.
+It never modifies source code, respects the configured mode (`auto`, `browser-only`, `api-only`), and when a tool fails mid-run it falls back to code reading for the rest rather than aborting. Only `/frg:verify` calls it; without it, `/frg:verify` reads the code itself.
 
-Source: `.claude/templates/agents/ac-verifier.template.md`, `.claude/commands/verify.md` (3.2)
+Source: `.claude/templates/agents/ac-verifier.template.md`, `.claude/commands/frg/verify.md` (3.2)
 
 ### qa-engineer
 
 Writes and judges tests. Its philosophy: test behaviour, not implementation; error paths and each distinct edge shape matter more than the happy path; one test per shape the spec, contract or checklist lists, not one per value; mock external dependencies, not your own modules, and give boundary-crossing behaviour a real boundary test. Its stricter rules: assertions a wrong value would fail (never compare a table with a literal copy of itself; pick the proof that would kill a plausible mutant); mocks and fixtures typed from the source types; a test that proves an AC starts its title with the AC id and spec tag so the ac-verifier can find it; tests must be run, since unrun tests do not count; never weaken an assertion to make a test pass.
 
-What it does depends on the caller. In `/plan` it is the QA lens of the plan-gate (every AC has a verification level that can actually observe it, deterministic tests for concurrency, correct counts). In `/review` and `/review-pr` it only assesses: coverage gaps, untested ACs, test strength, against the test-lens checklist; it writes no tests. In `/fix` it decides whether a regression test is warranted and writes a minimal one if so. In `/audit` it reports untested public business logic as blind spots. It writes tests as an implementer only for dedicated end-to-end test tasks.
+What it does depends on the caller. In `/frg:plan` it is the QA lens of the plan-gate (every AC has a verification level that can actually observe it, deterministic tests for concurrency, correct counts). In `/frg:review` and `/frg:review-pr` it only assesses: coverage gaps, untested ACs, test strength, against the test-lens checklist; it writes no tests. In `/frg:fix` it decides whether a regression test is warranted and writes a minimal one if so. In `/frg:audit` it reports untested public business logic as blind spots. It writes tests as an implementer only for dedicated end-to-end test tasks.
 
 Source: `.claude/templates/agents/qa-engineer.template.md`
 
@@ -251,7 +251,7 @@ Source: `.claude/templates/agents/qa-engineer.template.md`
 
 Reviews for exploitable vulnerabilities: injection, authentication and authorisation, sensitive data in code, logs or responses, vulnerable dependencies, configuration (CORS, security headers, rate limiting), input validation, client-side storage of secrets, and unsafe patterns such as `eval` or path traversal. Every critical or high finding carries a CWE id and a remediation. It is told to avoid false positives, not to flag protections the framework already provides, and to skip checks that do not apply to the project type.
 
-It runs in `/plan` as the security lens of the plan-gate (server-side access control for every new resource, privileged code, secrets never reaching a client, ownership checks on client-supplied ids), in `/review` on every changed file (a finding that breaks a constitution rule is critical), in `/review-pr`, in `/security` for on-demand scans (one per module on larger codebases, report only), and in `/audit` as a drift scan of code no recent feature touched. The assignment table also gives it implementation tasks about auth, secrets and hardening.
+It runs in `/frg:plan` as the security lens of the plan-gate (server-side access control for every new resource, privileged code, secrets never reaching a client, ownership checks on client-supplied ids), in `/frg:review` on every changed file (a finding that breaks a constitution rule is critical), in `/frg:review-pr`, in `/frg:security` for on-demand scans (one per module on larger codebases, report only), and in `/frg:audit` as a drift scan of code no recent feature touched. The assignment table also gives it implementation tasks about auth, secrets and hardening.
 
 Source: `.claude/templates/agents/security-reviewer.template.md`
 
@@ -263,14 +263,14 @@ It has three modes, chosen by its prompt:
 
 | Mode | Called by | What it does |
 |------|-----------|--------------|
-| Normal | `/finalize`, `/fix` | Documents one completed feature or change from its task, spec and changed files |
-| Onboarding | `/onboard` | Scans the whole codebase once and writes the initial `docs/` (it never touches source files in this mode) |
-| Refresh | `/refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs |
+| Normal | `/frg:finalize`, `/frg:fix` | Documents one completed feature or change from its task, spec and changed files |
+| Onboarding | `/frg:onboard` | Scans the whole codebase once and writes the initial `docs/` (it never touches source files in this mode) |
+| Refresh | `/frg:refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs |
 
-`/refresh-docs` checks afterwards that the tech-writer changed no logic (type check and lint) and reverts it if it did.
+`/frg:refresh-docs` checks afterwards that the tech-writer changed no logic (type check and lint) and reverts it if it did.
 
-Source: `.claude/templates/agents/tech-writer.template.md`, `.claude/commands/finalize.md`, `.claude/commands/onboard.md`, `.claude/commands/refresh-docs.md`
+Source: `.claude/templates/agents/tech-writer.template.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/onboard.md`, `.claude/commands/frg/refresh-docs.md`
 
 ## Changing agents in your project
 
-The generated agents are yours. You can add project rules to any of them, change a model or effort, or add a tool such as a Figma server to a `tools:` line. Keep the baselines in `.claude/agents/.baseline/` untouched: they are what lets `update.sh` bring in new template rules without overwriting your edits. During `/execute-task`, a review finding whose fix would reword an agent file, `CLAUDE.md` or `project-config.json` is reported to you rather than fixed automatically.
+The generated agents are yours. You can add project rules to any of them, change a model or effort, or add a tool such as a Figma server to a `tools:` line. Keep the baselines in `.claude/agents/.baseline/` untouched: they are what lets `update.sh` bring in new template rules without overwriting your edits. During `/frg:implement`, a review finding whose fix would reword an agent file, `CLAUDE.md` or `project-config.json` is reported to you rather than fixed automatically.

@@ -54,7 +54,7 @@ not "reuse not possible" or "extracted later") nor says the plan adds no copy to
 copy`, an edit outside the copied lines, copies left unchanged) without also keeping copies (`accept`, `keep`, `by design`,
 `deliberate`, `exception`). The count is the cell's `N copies` / `copies=N`, a sum for `a + b`, else its largest number.
 A row whose Decision holds the user's answer (`user: <answer>` at a clause start) is skipped in both lists, but only
-when the plan's `history.md` records an answer from the plan's HARD GATE (`(/plan HARD GATE,`). The copy rows need no registry. Then a count line; exit 1 when
+when the plan's `history.md` records an answer from the plan's HARD GATE (`(/frg:plan HARD GATE,`, or `(/plan HARD GATE,` before 1.64.0). The copy rows need no registry. Then a count line; exit 1 when
 a row is listed.
 
 Usage: python3 scripts/forge/check-canonical-sources.py [--profile <path>] [--concepts | --rows <regex> |
@@ -328,7 +328,7 @@ def user_answered(plan_path: str) -> bool:
     history = os.path.join(os.path.dirname(os.path.abspath(plan_path)), "history.md")
     try:
         with open(history, encoding="utf-8") as handle:
-            return re.search(r"\(/plan HARD GATE,", handle.read()) is not None
+            return re.search(r"\(/(?:frg:)?plan HARD GATE,", handle.read()) is not None
     except OSError:
         return False
 

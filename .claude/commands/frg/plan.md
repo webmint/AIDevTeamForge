@@ -1,10 +1,10 @@
-# /plan — Technical Implementation Plan
+# /frg:plan — Technical Implementation Plan
 
 Takes an approved spec and produces a technical plan: research findings, data model, API contracts, and architecture decisions.
 
 ## Usage
 ```
-/plan [spec-file-or-feature-dir]
+/frg:plan [spec-file-or-feature-dir]
 ```
 
 ## Arguments
@@ -13,10 +13,10 @@ Takes an approved spec and produces a technical plan: research findings, data mo
 ## Context in the Workflow
 
 ```
-/research (optional) → /specify → /plan → /breakdown → /execute-task → /review → /verify → /finalize
+/frg:research (optional) → /frg:specify → /frg:plan → /frg:breakdown → /frg:implement → /frg:review → /frg:verify → /frg:finalize
 ```
 
-`/plan` answers the technical questions the spec intentionally left open.
+`/frg:plan` answers the technical questions the spec intentionally left open.
 
 ## Prerequisites
 
@@ -25,9 +25,9 @@ Takes an approved spec and produces a technical plan: research findings, data mo
 
 ## PHASE 0: Research Evaluation
 
-**Guard**: Read `constitution.md`. If it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/plan`."
+**Guard**: Read `constitution.md`. If it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:plan`."
 
-Read `.claude/commands/_plan-checks.md` → "The /research Report" first. Then scan the spec for the research depth needed.
+Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first. Then scan the spec for the research depth needed.
 
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, resolve all source file references relative to that path.
 
@@ -147,7 +147,7 @@ When the spec's **Type** is `structural`, the plan adds a section "Migration" af
 - **Owner**: the module that holds the data the concept needs (Information Expert), and why; the layer that consumers reach it from.
 - **Order**: the machine check first (a lint rule, a catalog test, or a ratchet with its baseline), then the single definition, then the consumer migrations (a few per task), then lowering the baselines. The existing tests stay green after every step.
 - **Seam**: when the spec adds a seam for a concept that varies, list the planned variations from the planning sources (`planningSources`) with their item ids, and the seam's contract (preconditions, postconditions, invariants). Add a seam only on a confirmed axis; nothing is abstracted for the future.
-- **Behaviour**: state that the change preserves behaviour and name the existing tests that pin it. A step that would change behaviour is a blocker: the spec goes back to `/specify` (split it, or make it a feature spec).
+- **Behaviour**: state that the change preserves behaviour and name the existing tests that pin it. A step that would change behaviour is a blocker: the spec goes back to `/frg:specify` (split it, or make it a feature spec).
 
 For a structural spec the "Migration" section is the reuse map of the concept it extracts; 1.5 still covers every other new symbol the plan introduces.
 
@@ -155,7 +155,7 @@ For a structural spec the "Migration" section is the reuse map of the concept it
 
 Every plan, feature or structural, has a Reuse Map: no later gate asks "does this already exist?" unless the plan does. It reads the project binding `.claude/quality-profile.json`: the search scopes (`searchScopes`; the source directories when unset), the canonical sources registry (`canonicalSources`; when unset, the plan says so and the map rests on the searches alone), the planning sources (`planningSources`) and the layer directions (`layers`).
 
-0. **Start from the spec's "Prior art"** (written by `/specify` from the feature docs and a search). Each candidate decided `reuse` or `extend` becomes a row of the map, with the search that confirms its entry symbol and callers; a candidate decided `unrelated` needs no row. A spec without a "Prior art" section gets that read here (the `docs/features/` docs of the touched area plus a search in the search scopes), and the plan says so.
+0. **Start from the spec's "Prior art"** (written by `/frg:specify` from the feature docs and a search). Each candidate decided `reuse` or `extend` becomes a row of the map, with the search that confirms its entry symbol and callers; a candidate decided `unrelated` needs no row. A spec without a "Prior art" section gets that read here (the `docs/features/` docs of the touched area plus a search in the search scopes), and the plan says so.
 1. **Entries**: one row for each new operation, derived value, helper, type, closed-set member or seam the plan introduces:
    - the search done: the query (name, signature and meaning: what it computes, not only what it is called) and the scope, with the hits as file:line, or "none";
    - the registry row it matches, if any;
@@ -168,15 +168,15 @@ Every plan, feature or structural, has a Reuse Map: no later gate asks "does thi
    - no abstraction without a confirmed axis (config for constants, plugin points, strategy hierarchies for fixed rules): that is soft-coding; a deliberate exception is named and justified in "Key Design Decisions";
    - a client (a screen, a role, a caller) gets only the operations it may use, not the whole entity API; one security mode per operation family;
    - business and application code depend on contracts named in the domain's language; infrastructure SDKs, ORMs and transport clients stay in the layers the layer directions allow.
-5. **Copies and Hubs on the touched files** (the same ratchets `/audit` reads, so a plan cannot add what the next audit would flag). It reads the project binding `.claude/quality-profile.json`: the clone ratchets' `groupsCommand` (`ratchets`) and the hub list (`hubFiles`). Run, on the existing files of File Impact:
+5. **Copies and Hubs on the touched files** (the same ratchets `/frg:audit` reads, so a plan cannot add what the next audit would flag). It reads the project binding `.claude/quality-profile.json`: the clone ratchets' `groupsCommand` (`ratchets`) and the hub list (`hubFiles`). Run, on the existing files of File Impact:
    - `python3 scripts/forge/ratchet.py copies --files <files> --min-copies 2`: every copy group (exact, renamed or similar clones) with a copy in a touched file;
    - `python3 scripts/forge/hub-files.py check --files <files>`: every touched file that most feature changes edit (`hub`) or that this plan makes one (`new-hub`).
 
-   For each listed group whose logic the plan extends, changes or copies again: a group that would reach its second copy (or has more) gets a **seam task** ordered before the task that would add the copy (extract the shared definition or reuse it: the consolidation exception in `/execute-task` 3.1), or the row says `not a copy: <reason>` (the same tokens, different concepts). For each `hub` or `new-hub` the plan edits to register a feature (a route, a menu entry, a composition-root line, a seed block): the entry goes through a registration seam (a self-registering manifest of the module, a compile-time link), or the row records why the hub edit stays. When `ratchets` has no `groupsCommand` or `hubFiles` is unset, run the clone detector and `git log` by hand on the touched files and say so in the plan.
+   For each listed group whose logic the plan extends, changes or copies again: a group that would reach its second copy (or has more) gets a **seam task** ordered before the task that would add the copy (extract the shared definition or reuse it: the consolidation exception in `/frg:implement` 3.1), or the row says `not a copy: <reason>` (the same tokens, different concepts). For each `hub` or `new-hub` the plan edits to register a feature (a route, a menu entry, a composition-root line, a seed block): the entry goes through a registration seam (a self-registering manifest of the module, a compile-time link), or the row records why the hub edit stays. When `ratchets` has no `groupsCommand` or `hubFiles` is unset, run the clone detector and `git log` by hand on the touched files and say so in the plan.
 
 ### 1.6: Open Themes Touched (touch rule)
 
-Audit themes are fixed by the next spec that touches their code. List the open theme issues: the rows of the last audit's theme triage (`.claude/quality-profile.json` → `auditGate`: the newest report matching `auditReports`, its `triageHeading` table; read only that section, e.g. `sed -n '/^<triageHeading>/,/^## /p' <report>`, never the whole report) whose issue is still open (without an issue tracker: the rows with Blocks `yes` or disposition `touch-rule` that no later change has fixed), and the registry rows whose status names an open issue. When `auditGate` is unset, use the open theme issues the last `/audit` report lists, if any. For each theme whose files intersect this plan's File Impact:
+Audit themes are fixed by the next spec that touches their code. List the open theme issues: the rows of the last audit's theme triage (`.claude/quality-profile.json` → `auditGate`: the newest report matching `auditReports`, its `triageHeading` table; read only that section, e.g. `sed -n '/^<triageHeading>/,/^## /p' <report>`, never the whole report) whose issue is still open (without an issue tracker: the rows with Blocks `yes` or disposition `touch-rule` that no later change has fixed), and the registry rows whose status names an open issue. When `auditGate` is unset, use the open theme issues the last `/frg:audit` report lists, if any. For each theme whose files intersect this plan's File Impact:
 - **fix in place**: add the theme's fix for the touched files to File Impact (the breakdown gives it a task, and the pull request says `Fixes #n` when the theme is then fully fixed, `Refs #n` otherwise; without an issue tracker, name the triage theme id, e.g. `Fixes T1`); or
 - **defer**: when the fix exceeds about a quarter of this spec's tasks or needs a decision this spec cannot take, record the deferral with the issue number and the reason; the theme then gets its own chore.
 
@@ -326,9 +326,9 @@ Read `.claude/commands/_independent-gate.md` and run the **plan-gate** on the pl
 
 ## PHASE 3: User Approval
 
-**HARD GATE**: The plan MUST be approved before `/breakdown` can generate tasks.
+**HARD GATE**: The plan MUST be approved before `/frg:breakdown` can generate tasks.
 
-Read `.claude/commands/_approval.md` and run it: the user approves the plan by answering its items, one at a time, in both delivery modes (a `/conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words the plan's path, the supporting documents written, and whether the spec changed since its review (Prerequisites step 2). Once approved, the user runs `/breakdown`.
+Read `.claude/commands/_approval.md` and run it: the user approves the plan by answering its items, one at a time, in both delivery modes (a `/frg:conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words the plan's path, the supporting documents written, and whether the spec changed since its review (Prerequisites step 2). Once approved, the user runs `/frg:breakdown`.
 
 ## IMPORTANT RULES
 

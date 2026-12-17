@@ -1,10 +1,10 @@
-# /breakdown — Task Breakdown from Specification
+# /frg:breakdown — Task Breakdown from Specification
 
 Takes an approved specification and breaks it into ordered, atomic tasks with dependencies and agent assignments.
 
 ## Usage
 ```
-/breakdown [spec-dir | spec.md | plan.md]
+/frg:breakdown [spec-dir | spec.md | plan.md]
 ```
 
 ## Arguments
@@ -15,8 +15,8 @@ Takes an approved specification and breaks it into ordered, atomic tasks with de
 
 1. A spec must exist in `specs/[feature-name]/spec.md` with **Status: Approved**
 2. A plan must exist in `specs/[feature-name]/plan.md` with **Status: Approved**
-3. If the spec is not approved: "Run `/specify` first, then get it approved."
-4. If the plan is not approved: "Run `/plan` first, then get it approved."
+3. If the spec is not approved: "Run `/frg:specify` first, then get it approved."
+4. If the plan is not approved: "Run `/frg:plan` first, then get it approved."
 
 ## PHASE 1: Load Context
 
@@ -25,7 +25,7 @@ Read these files in order:
 2. The feature's `plan.md` — technical decisions and file impact
 3. The feature's supporting docs if they exist: `research.md`, `data-model.md`, `contracts.md`
 4. `constitution.md` — architecture rules and constraints
-   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/breakdown`."
+   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:breakdown`."
 5. `.claude/memory/MEMORY.md` — past lessons
 6. `CLAUDE.md` — project structure and available agents
 
@@ -121,7 +121,7 @@ After assignment, check whether any mechanical task should be **bundled into its
 
 When bundling, merge the mechanical task's files, contracts, and done-when conditions into the parent task. Update the dependency graph accordingly.
 
-**Note**: `performance-analyst` and `security-reviewer` run during `/review` on all changed files. Assign them to individual tasks only when the task itself is primarily about performance or security work.
+**Note**: `performance-analyst` and `security-reviewer` run during `/frg:review` on all changed files. Assign them to individual tasks only when the task itself is primarily about performance or security work.
 
 ### Task Format
 
@@ -138,7 +138,7 @@ For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) 
 For each task, generate a `## Contracts` section with `### Expects` and `### Produces` subsections:
 
 - **Expects (preconditions)**: What must be true in the codebase before this task can execute correctly. For the first task in a chain, these describe existing codebase state. For downstream tasks, these should match an upstream task's "Produces".
-- **Produces (postconditions)**: What must be true in the codebase after this task completes. These are independently verified by `/execute-task` via grep/read.
+- **Produces (postconditions)**: What must be true in the codebase after this task completes. These are independently verified by `/frg:implement` via grep/read.
 
 **Rules**:
 - 2-5 items per section. Keep them concrete and code-verifiable (verifiable by reading the source file).
@@ -181,7 +181,7 @@ After generating all tasks, verify contract chain integrity:
 
 ### Wave Rules
 
-Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency order, executed together with `/execute-task W<n>`. Each task keeps its own verification, code review, WIP commits and completion notes; only the full build and the full test suite move to the end of the wave (they also run at every wave boundary when one `/execute-task` call spans several waves).
+Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency order, executed together with `/frg:implement W<n>`. Each task keeps its own verification, code review, WIP commits and completion notes; only the full build and the full test suite move to the end of the wave (they also run at every wave boundary when one `/frg:implement` call spans several waves).
 
 - A wave contains only tasks whose dependencies are completed by earlier waves or by earlier tasks of the same wave.
 - Start a new wave:
@@ -242,7 +242,7 @@ Also create a `specs/<KEY|NNN>-feature/tasks/README.md` index file:
 | W1 | 001–003 | [fan-in at 004 / large task / 4 tasks] |
 | W2 | 004–005 | [...] |
 
-Run a wave with `/execute-task W1`. The batch gate (full build + full test suite) runs once at the end of each wave.
+Run a wave with `/frg:implement W1`. The batch gate (full build + full test suite) runs once at the end of each wave.
 
 ## Additions to Spec
 
@@ -287,7 +287,7 @@ Contract orphans: [any Produces items not consumed by downstream Expects, or 'no
 [the gate result from `_independent-gate.md` → "At the HARD GATE"]
 
 Please review the task files. You can:
-1. Approve as-is → run `/execute-task W1` to start
+1. Approve as-is → run `/frg:implement W1` to start
 2. Request changes → I'll update the tasks
 3. Reject → I'll revisit the plan
 

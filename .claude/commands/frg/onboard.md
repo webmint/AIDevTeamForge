@@ -1,15 +1,15 @@
-# /onboard — Deep Codebase Onboarding & Documentation Generation
+# /frg:onboard — Deep Codebase Onboarding & Documentation Generation
 
 You are running the onboarding process for an existing codebase. This command performs a deep scan of the entire project and generates comprehensive documentation that serves as the **knowledge base for all Claude Code agents**.
 
-This is a **one-time command** run after `/constitute`. It delegates ALL scanning and documentation work to the **tech-writer agent** operating in **onboarding mode**.
+This is a **one-time command** run after `/frg:constitute`. It delegates ALL scanning and documentation work to the **tech-writer agent** operating in **onboarding mode**.
 
 ## Prerequisites
 
-1. `/setup-wizard` must have been run — `CLAUDE.md`, agents, settings, memory must exist
-2. `/constitute` must have been run — `constitution.md` must exist and be approved
+1. `/frg:setup-wizard` must have been run — `CLAUDE.md`, agents, settings, memory must exist
+2. `/frg:constitute` must have been run — `constitution.md` must exist and be approved
 3. `docs/` folder must exist (created by setup wizard)
-4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. If missing, verify 6+ source files exist. For greenfield projects, docs are built incrementally via `/execute-task`
+4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. If missing, verify 6+ source files exist. For greenfield projects, docs are built incrementally via `/frg:implement`
 
 If any prerequisite is missing, inform the user and suggest running the missing command first.
 
@@ -139,13 +139,13 @@ Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with dat
 
 ### 3.3: Fill the Project Binding
 
-Update `.claude/quality-profile.json` (written by `/setup-wizard`, extended by `/constitute`; create it with `python3 scripts/forge/quality_profile.py init` when missing):
+Update `.claude/quality-profile.json` (written by `/frg:setup-wizard`, extended by `/frg:constitute`; create it with `python3 scripts/forge/quality_profile.py init` when missing):
 - `canonicalSources`: add a "Canonical sources" section to `docs/architecture.md` with an empty registry table (columns: concept, kind, owner, single definition, how to consume, actor / axis of change, contract, consumers and copies, status, introduced by, forbidden form: what a bypass looks like as `re:` patterns, read by `check-canonical-sources.py --forbidden`) and point the key at it (`doc`, `heading`). Rows are added later on evidence only: a plan that introduces a shared source, a second implementation, a ratchet or audit hit.
 - `searchScopes`: when unset, fill it from the module map (the directories agents may search, each ending in `/`).
 - `generatedDirs`: optional; list generated directories inside a search scope (such as generated copies of source) that searches should skip.
 - `newExports`: one `patterns` entry per language of the codebase: `files` and `exclude` globs plus a `regex` whose one capture group is the exported name (or `"kind": "file"` where every added file is one export, e.g. component files). Examples are in the docstring of `scripts/forge/new-exports.py`. In wrapper mode the globs are relative to the Source Root (`src/**/*.ts`, not `<SOURCE_ROOT>/src/**/*.ts`).
-- `hubFiles`: `commitPattern` = a regex matching the subjects of the squashed feature commits (`/finalize` writes `feat(<feature>): …`, so `^feat(\(|:)`), `window` = how many of the newest such commits to read (e.g. 20), `threshold` = how many of them must edit a file for it to be a hub (e.g. 5). In wrapper mode `paths` are relative to the Source Root and the history read is the source repository's, whose squashed commits use the ticket format (`^\[[A-Z]{2,}-[0-9]+\] - `).
-- Left for the project to fill by hand when it adopts a clone detector or a counted rule (each documented in `scripts/forge/ratchet.py`): `ratchets`, `baselineFile`, `semanticClones`. Name them in the summary as unset; until then `/review`'s Structural Check and the copy trigger run in their manual form.
+- `hubFiles`: `commitPattern` = a regex matching the subjects of the squashed feature commits (`/frg:finalize` writes `feat(<feature>): …`, so `^feat(\(|:)`), `window` = how many of the newest such commits to read (e.g. 20), `threshold` = how many of them must edit a file for it to be a hub (e.g. 5). In wrapper mode `paths` are relative to the Source Root and the history read is the source repository's, whose squashed commits use the ticket format (`^\[[A-Z]{2,}-[0-9]+\] - `).
+- Left for the project to fill by hand when it adopts a clone detector or a counted rule (each documented in `scripts/forge/ratchet.py`): `ratchets`, `baselineFile`, `semanticClones`. Name them in the summary as unset; until then `/frg:review`'s Structural Check and the copy trigger run in their manual form.
 
 Then run `python3 scripts/forge/quality_profile.py validate` and fix every problem it prints.
 
@@ -174,7 +174,7 @@ Present to the user:
 
 ### Next Steps:
 1. Review the generated docs and adjust if needed
-2. Start working with `/specify "your first feature"`
+2. Start working with `/frg:specify "your first feature"`
 
 All agents will now use these docs as their knowledge base when executing tasks.
 ```

@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Tech-Writer Onboarding Instructions
 
-These instructions are included in the tech-writer agent prompt when running `/onboard`. They define how to scan an existing codebase and generate comprehensive project documentation.
+These instructions are included in the tech-writer agent prompt when running `/frg:onboard`. They define how to scan an existing codebase and generate comprehensive project documentation.
 
 **Source Root**: All source code scanning targets the Source Root specified in `CLAUDE.md`. For wrapper mode projects, this is a subfolder (e.g., `client-project/`). Claude artifacts (`specs/`, `docs/`, `constitution.md`) are at the workspace root.
 
@@ -92,7 +92,7 @@ When sample-based strategy is selected:
 3. Read ALL route/controller/endpoint files
 4. For each module: read 2-3 representative implementation files (pick the largest or most-imported ones)
 5. Read test file NAMES only (not contents) — the file names reveal what features exist
-6. Flag in `docs/overview.md` that this was a sample-based scan: `> Note: This documentation was generated from a structural scan. Some internal details may be incomplete. Run /onboard again after significant changes.`
+6. Flag in `docs/overview.md` that this was a sample-based scan: `> Note: This documentation was generated from a structural scan. Some internal details may be incomplete. Run /frg:onboard again after significant changes.`
 
 ## A.2: Documentation Generation
 

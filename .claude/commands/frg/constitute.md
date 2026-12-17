@@ -1,14 +1,14 @@
-# /constitute — Generate Project Constitution
+# /frg:constitute — Generate Project Constitution
 
 You are generating the project's constitution — a persistent document that captures non-negotiable rules, architecture decisions, quality standards, and domain knowledge. This document is referenced by ALL other commands and agents.
 
 ## Prerequisites
 
-- `/setup-wizard` must have been run first
+- `/frg:setup-wizard` must have been run first
 - `CLAUDE.md` must exist at project root
 - `.claude/agents/` must contain at least one agent
 
-If any prerequisite is missing, inform the user and suggest running `/setup-wizard` first.
+If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
 ## MODE DETECTION
 
@@ -32,7 +32,7 @@ Since there's no code to analyze, you need to understand the user's intentions. 
 
 #### Round 1: Architecture & Patterns
 
-Ask these questions (adapt based on what `/setup-wizard` already captured):
+Ask these questions (adapt based on what `/frg:setup-wizard` already captured):
 
 **Question 1: Architecture Pattern**
 "What architecture pattern do you want to follow?"
@@ -80,7 +80,7 @@ Ask these questions (adapt based on what `/setup-wizard` already captured):
 
 ### G-PHASE 2: Research Framework Best Practices
 
-Based on the framework detected by `/setup-wizard`, use WebSearch to find current best practices for:
+Based on the framework detected by `/frg:setup-wizard`, use WebSearch to find current best practices for:
 - The specific framework's recommended project structure
 - TypeScript/language configuration recommendations
 - Recommended linting rules
@@ -187,7 +187,7 @@ Add a special section to the greenfield constitution:
 ```markdown
 ## 7. Scaffolding Guide (Greenfield)
 
-This section applies while the project is being built. Once the codebase matures (20+ source files), run `/constitute` again to replace convention-based rules with evidence-based rules extracted from actual code.
+This section applies while the project is being built. Once the codebase matures (20+ source files), run `/frg:constitute` again to replace convention-based rules with evidence-based rules extracted from actual code.
 
 ### 7.1 First Files to Create
 [Based on architecture, list the foundational files to create first]
@@ -198,7 +198,7 @@ This section applies while the project is being built. Once the codebase matures
 [These serve as "copy this pattern" templates for the first implementations]
 
 ### 7.3 When to Re-Constitute
-Run `/constitute` again when:
+Run `/frg:constitute` again when:
 - The project reaches 20+ source files
 - A major architectural decision is made
 - The team changes a core convention
@@ -400,7 +400,7 @@ After approval:
 1. Update `.claude/memory/MEMORY.md` with a link to the constitution
 2. Verify that `CLAUDE.md` references the constitution
 3. Confirm that all agents can access the constitution path
-4. **Fill the project binding** `.claude/quality-profile.json` (written by `/setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:
+4. **Fill the project binding** `.claude/quality-profile.json` (written by `/frg:setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:
    - `searchScopes`: the source, test, script and docs directories agents may search (each ending in `/`).
    - `generatedDirs`: optional; generated directories strictly inside a `searchScopes` entry that searches skip (each existing and ending in `/`).
    - `layers`: from "Layer Boundaries": `scope` (the module glob), each layer's `name`, `dirs` and `mayImport`, and `sharedDirs`. Only when the module-boundary lint can enforce them.
@@ -408,7 +408,7 @@ After approval:
    - `enforcementMap`: add an "Enforcement Map" appendix to the constitution, one row per rule with its tags (`lint:<rule id>`, `test:<path>`, `gate:<item>`, `ratchet:<name>` or `review-only`), and point the key at it (`doc`, `heading`, `rulePattern`, `lintConfigs`, `gateFiles`). When the map outgrows the constitution, move it to a document of its own and set `rulesDoc` to the constitution, which still declares the rule ids.
 
    Then run `python3 scripts/forge/quality_profile.py validate` (and, when `enforcementMap` is set, `python3 scripts/forge/check-enforcement-map.py`) and fix every problem they print.
-5. **For existing projects**: Inform the user that the next step is to run `/onboard` to generate comprehensive codebase documentation that will serve as the knowledge base for all agents
+5. **For existing projects**: Inform the user that the next step is to run `/frg:onboard` to generate comprehensive codebase documentation that will serve as the knowledge base for all agents
 
 ## IMPORTANT RULES
 

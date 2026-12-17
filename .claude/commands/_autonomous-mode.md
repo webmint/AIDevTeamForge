@@ -4,14 +4,14 @@ user-invocable: false
 ---
 # Autonomous Mode: Rules for Conductor Runs
 
-Referenced by `/conduct` and by every command that has an interactive point. Interactive delivery is the default: every command waits for the user at its gates and questions. Autonomous delivery is opt-in. In it, `/conduct` runs the spec cycle one subagent per phase, and the runners decide where the commands would ask, within the rules below. The user approves every spec and plan (`_approval.md`) and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
+Referenced by `/frg:conduct` and by every command that has an interactive point. Interactive delivery is the default: every command waits for the user at its gates and questions. Autonomous delivery is opt-in. In it, `/frg:conduct` runs the spec cycle one subagent per phase, and the runners decide where the commands would ask, within the rules below. The user approves every spec and plan (`_approval.md`) and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
 
 ## When It Applies
 
 All of these hold:
 1. `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous` (a missing key means `interactive`).
-2. The command runs as a conductor runner: its prompt starts with `Forge conductor mode,` (see `/conduct` → "Reference Prompts").
-3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify` and `plan` pairs are ignored: those points always run `_approval.md`), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
+2. The command runs as a conductor runner: its prompt starts with `Forge conductor mode,` (see `/frg:conduct` → "Reference Prompts").
+3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify` and `plan` pairs are ignored: those points always run `_approval.md`), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/frg:conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
 
 When rule 1 or 2 fails, the command keeps its interactive form, even when the user runs it by hand in an autonomous project. At a point kept interactive (rule 3), the runner stops there: it writes its run report, returns `status: blocked (user gate <point>)` with the summary it would have shown the user, and the conductor asks the user and resumes the runner with the answer.
 
@@ -19,29 +19,29 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 
 | Point | Command, place | Autonomous behaviour |
 |-------|----------------|----------------------|
-| `branch` | `/specify` 0.3, on a branch that is neither the default nor `spec/*` | Option 2: switch to `DEFAULT_BRANCH`, then create the spec branch |
-| `default-branch` | `/specify` 0.2, no default branch found | Use `DEFAULT_BRANCH` from `.claude/project-config.json` |
-| `audit-gate` | `/specify` 0.4: exit 1 (an audit is due); exit 2 on a remediation request after the retry; spec type unsure | Exit 1 and the remediation exit 2: STOP 8, return `blocked (audit due)`; never "start anyway". Spec type: `structural` only when the request names no behaviour change, a remediation included; otherwise `feature`; record the choice |
-| `ticket` | `/research` Phase 5 and `/specify` Phase 4, the request holds several ticket keys (`.claude/storage-rules.md` → "Feature Directories") | Never chosen autonomously: return `blocked (user gate ticket)` with the keys found |
-| `scope` | `/research` Phase 5 and `/specify` Phase 4 "Size Check", a size signal fires and no choice is recorded (`.claude/storage-rules.md` → "Feature Size") | Never chosen autonomously: return `blocked (user gate scope)` with the signals, their numbers and the options. After a split, the runner that took the answer lists the other parts under `follow-ups:` |
-| `small-change` | `/specify` 1.6, the small-change signal holds (`_specify-checks.md` → "Small Change") | Never chosen autonomously: return `blocked (user gate small-change)` with the five facts and the two options |
-| `existing-spec` | `/research` Phase 1, an existing spec covers the topic | Return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec |
-| `clarify` | `/specify` Phase 2, `/plan` questions, `/fix` questions | Answer from the sources of truth. When they do not answer, take the recommended option and record it as a decision. A question that falls under STOP 1 or 2 is a STOP |
-| `specify` | `/specify` Phase 5 HARD GATE | Never self-approved: the user answers the items (`_approval.md` → "Conductor Mode") |
-| `plan` | `/plan` Phase 3 HARD GATE | Never self-approved, as `specify` |
-| `breakdown` | `/breakdown` Phase 5 HARD GATE | Self-approval |
-| `task-review` | `/execute-task` and `/fix` code review options | Critical: "Address now", then one re-review; still BLOCK = STOP 6. Warning: "Address now"; one repair run covers all of the task's Warnings and starts only after any Critical repair has passed its re-review (never folded into it). Before it starts, commit that Critical repair and any uncommitted work (explicit paths, `[WIP]` like the command's other repair commits). When the checks that confirm it fail (`/execute-task` Phase 3.2, `/fix` Phase 5), return to the commit the Warning repair run started from (`git revert` the commits it made, restore its uncommitted changes and delete the files it created; wrapper mode: in the Source Root repository) and record every one of those Warnings in the task's Completion Notes (`/fix`: the fix report); not a STOP. Suggestion and Info: record only |
+| `branch` | `/frg:specify` 0.3, on a branch that is neither the default nor `spec/*` | Option 2: switch to `DEFAULT_BRANCH`, then create the spec branch |
+| `default-branch` | `/frg:specify` 0.2, no default branch found | Use `DEFAULT_BRANCH` from `.claude/project-config.json` |
+| `audit-gate` | `/frg:specify` 0.4: exit 1 (an audit is due); exit 2 on a remediation request after the retry; spec type unsure | Exit 1 and the remediation exit 2: STOP 8, return `blocked (audit due)`; never "start anyway". Spec type: `structural` only when the request names no behaviour change, a remediation included; otherwise `feature`; record the choice |
+| `ticket` | `/frg:research` Phase 5 and `/frg:specify` Phase 4, the request holds several ticket keys (`.claude/storage-rules.md` → "Feature Directories") | Never chosen autonomously: return `blocked (user gate ticket)` with the keys found |
+| `scope` | `/frg:research` Phase 5 and `/frg:specify` Phase 4 "Size Check", a size signal fires and no choice is recorded (`.claude/storage-rules.md` → "Feature Size") | Never chosen autonomously: return `blocked (user gate scope)` with the signals, their numbers and the options. After a split, the runner that took the answer lists the other parts under `follow-ups:` |
+| `small-change` | `/frg:specify` 1.6, the small-change signal holds (`_specify-checks.md` → "Small Change") | Never chosen autonomously: return `blocked (user gate small-change)` with the five facts and the two options |
+| `existing-spec` | `/frg:research` Phase 1, an existing spec covers the topic | Return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec |
+| `clarify` | `/frg:specify` Phase 2, `/frg:plan` questions, `/frg:fix` questions | Answer from the sources of truth. When they do not answer, take the recommended option and record it as a decision. A question that falls under STOP 1 or 2 is a STOP |
+| `specify` | `/frg:specify` Phase 5 HARD GATE | Never self-approved: the user answers the items (`_approval.md` → "Conductor Mode") |
+| `plan` | `/frg:plan` Phase 3 HARD GATE | Never self-approved, as `specify` |
+| `breakdown` | `/frg:breakdown` Phase 5 HARD GATE | Self-approval |
+| `task-review` | `/frg:implement` and `/frg:fix` code review options | Critical: "Address now", then one re-review; still BLOCK = STOP 6. Warning: "Address now"; one repair run covers all of the task's Warnings and starts only after any Critical repair has passed its re-review (never folded into it). Before it starts, commit that Critical repair and any uncommitted work (explicit paths, `[WIP]` like the command's other repair commits). When the checks that confirm it fail (`/frg:implement` Phase 3.2, `/frg:fix` Phase 5), return to the commit the Warning repair run started from (`git revert` the commits it made, restore its uncommitted changes and delete the files it created; wrapper mode: in the Source Root repository) and record every one of those Warnings in the task's Completion Notes (`/frg:fix`: the fix report); not a STOP. Suggestion and Info: record only |
 | `checkpoint` | `_multi-task-continuation.md` review checkpoint | "Continue" |
 | `context` | `_multi-task-continuation.md` context health | Ignore the task count. On a context guard message: finish the current task, run the Batch Gate over the completed tasks (unless the stop message forbids it), and return `status: paused (context)` with `next` naming the remaining tasks; never show the compaction prompt |
 | `recovery` | `_recovery.md` 0.3, a crash marker `.claude/wip.md` exists | "Resume" when the marker names the same command, task and feature as this runner's prompt; otherwise return `blocked (crash marker: <its summary>)` without touching it |
-| `intent` | `/verify` Phase 3.5, the intent check lists DIRECT surfaces the request record (`_intent-check.md`) does not answer yet | STOP 1: write the run report and return `blocked (intent: <n> questions)` with the surfaces as questions; never answer them from the sources of truth or the spec. The answers come back on resume (`/conduct` → "Runner Outcomes") |
-| `bugs` | `/verify` 9.3 bug filing | "Yes": file every issue. The runner never fixes product code; the conductor runs one `/fix` per bug |
-| `fix-scope` | `/fix` Phase 1, "larger than expected" | STOP 1: return `blocked`; the conductor parks it and proposes a `/specify` |
-| `fix` | `/fix` Phase 2 diagnosis HARD GATE | Self-confirm the root cause once the evidence shows it (a reproduction, a failing test or a quoted code path), and record it. Without such evidence: STOP 6 after 3 attempts. A change spec's gate (`_fix-change.md`): self-confirm and record it. A direct change never runs in a runner |
-| `commit` | `/finalize` and `/fix` source-repo squash message (wrapper mode) | Use the proposed message |
-| `research-save` | `/research` "Save this research as feature …?" | Yes: create the feature directory and its spec branch, commit the report; the result block names the directory |
+| `intent` | `/frg:verify` Phase 3.5, the intent check lists DIRECT surfaces the request record (`_intent-check.md`) does not answer yet | STOP 1: write the run report and return `blocked (intent: <n> questions)` with the surfaces as questions; never answer them from the sources of truth or the spec. The answers come back on resume (`/frg:conduct` → "Runner Outcomes") |
+| `bugs` | `/frg:verify` 9.3 bug filing | "Yes": file every issue. The runner never fixes product code; the conductor runs one `/frg:fix` per bug |
+| `fix-scope` | `/frg:fix` Phase 1, "larger than expected" | STOP 1: return `blocked`; the conductor parks it and proposes a `/frg:specify` |
+| `fix` | `/frg:fix` Phase 2 diagnosis HARD GATE | Self-confirm the root cause once the evidence shows it (a reproduction, a failing test or a quoted code path), and record it. Without such evidence: STOP 6 after 3 attempts. A change spec's gate (`_fix-change.md`): self-confirm and record it. A direct change never runs in a runner |
+| `commit` | `/frg:finalize` and `/frg:fix` source-repo squash message (wrapper mode) | Use the proposed message |
+| `research-save` | `/frg:research` "Save this research as feature …?" | Yes: create the feature directory and its spec branch, commit the report; the result block names the directory |
 
-`/review` has no interactive point; its runner lists every Critical finding of `review.md` under `blockers:` (status `done`), and the conductor runs one `/fix` per Critical. `/audit`, `/constitute`, `/onboard` and `/setup-wizard` are not conductor phases; they stay interactive.
+`/frg:review` has no interactive point; its runner lists every Critical finding of `review.md` under `blockers:` (status `done`), and the conductor runs one `/frg:fix` per Critical. `/frg:audit`, `/frg:constitute`, `/frg:onboard` and `/frg:setup-wizard` are not conductor phases; they stay interactive.
 
 ## Self-Approval at a HARD GATE
 
@@ -76,10 +76,10 @@ Stop, report, and wait for the user:
 4. A system-level install (a package manager, a runtime, a global tool), or an environment problem the agent cannot fix. Project-local installs justified in `plan.md` or by a task's boundary done condition are routine.
 5. A destructive or irreversible operation outside the spec branch (rewriting the default branch's history, deleting user files).
 6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item).
-7. The context guard's stop message in the conductor session, or its phase-boundary `--report` above ~250k tokens (`/conduct` → "Context Limit").
+7. The context guard's stop message in the conductor session, or its phase-boundary `--report` above ~250k tokens (`/frg:conduct` → "Context Limit").
 8. The audit gate is closed (an audit is due, or its blocking themes are unfixed): an audit and its triage need the user.
 
-STOP 1, 3, 4 and 6 confined to one spec park that spec; the others stop the run (`/conduct` → "Park and Continue"). Every STOP report gives what is blocked, the options with a recommendation, and the exact resume command.
+STOP 1, 3, 4 and 6 confined to one spec park that spec; the others stop the run (`/frg:conduct` → "Park and Continue"). Every STOP report gives what is blocked, the options with a recommendation, and the exact resume command.
 
 ## What Every Runner Follows
 
@@ -90,7 +90,7 @@ STOP 1, 3, 4 and 6 confined to one spec park that spec; the others stop the run 
 - **Searches on Haiku**: launch read-only codebase searches as `subagent_type: Explore` with the Agent tool's `model: haiku`. For a long file, read the Explore digest instead of the whole file.
 - **Reading budget**: read each file once per run, and only the part you need (`offset`/`limit`, a heading, `grep`) unless you need all of it; re-read it only when it changed since. A Bash command whose output may run past ~50 lines (other than the checks, which go through `gate.sh`) writes to a file that you read with `tail` or `grep`.
 - **Review effort follows severity**, as in the `task-review` row. A repair of the same failed item relaunches the specialist one `effort` level above its definition (`medium` → `high` → `xhigh`; never `max`).
-- **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/*.md` or `.claude/project-config.json` beyond an acceptance criterion is recorded for the user, not fixed.
+- **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is recorded for the user, not fixed.
 - **Session state**: a runner skips the commands' steps that write or reset `.claude/session-state.md` (reading it is fine): parallel runners would overwrite each other's snapshot. The conductor's ledger is the resume source.
 - **Commits**: where you stage yourself, stage by explicit path, never `git add -A` or `.`: another runner may be writing in the same tree. Commit your run report before you return (with the phase's own commit, or alone as `[WIP] Docs: <feature> — <phase> run report`), so the tree is clean. Commit every `specs/<KEY|NNN>-*/gates/*` file you wrote (the `scripts/forge/` checks write them too), and `specs/<KEY|NNN>-*/history.md` when you wrote to it, with your phase's commit. A research runner commits only its `research-report.md`, alone, on the spec branch it created.
 - **Write refused**: when the harness refuses a runner's Write of `summary.md` (or another report), return its full content with `status: blocked (write refused: <path>)`; the conductor saves it verbatim, commits it, and resumes the runner.
@@ -114,20 +114,20 @@ follow-ups: "<request>"; … (the other parts of a split, point `scope`) | none
 ```
 - `duration` is the runner's own wall time (`date -u` at its start and before it returns).
 - `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `paused`, `blocked (user gate …)`, `blocked (write refused …)`) waits for the notifications first.
-- The breakdown-gate runs inside `/breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
+- The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
 - `follow-ups` holds only the other parts of a split, each as the request the user will start; open items go under `## For the register`.
 - What reaches the user (a user-gate summary, a `blockers:` line, a STOP report) is in words: `CLAUDE.md` → "Talking to the User".
 
 ## Pull Requests
 
 `MERGE_MODE` in `.claude/project-config.json` (missing = `local`):
-- `local`: the closing runner ends after `/finalize`; the user merges the spec branch.
-- `pr`: after `/finalize`, the closing runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squashed commit's subject>" --body-file specs/<KEY|NNN>-*/summary.md`). The PR URL goes into `artifacts:`.
+- `local`: the closing runner ends after `/frg:finalize`; the user merges the spec branch.
+- `pr`: after `/frg:finalize`, the closing runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squashed commit's subject>" --body-file specs/<KEY|NNN>-*/summary.md`). The PR URL goes into `artifacts:`.
 - Only the user merges. An open pull request is never force-pushed and gets no new commit.
-- **Update** (a rebase because the default branch moved, or a fix after red CI), run by a PR update runner after any `/fix` runner landed its commits on the spec branch:
+- **Update** (a rebase because the default branch moved, or a fix after red CI), run by a PR update runner after any `/frg:fix` runner landed its commits on the spec branch:
   1. `git fetch <PUSH_REMOTE>`; `git switch -c <branch>-r<n>` (the next free `n`); `git rebase -q <PUSH_REMOTE>/<DEFAULT_BRANCH>` when it moved (a conflict that is not mechanical: `blocked`).
   2. Squash to one commit with the original message: `git reset --soft $(git merge-base HEAD <PUSH_REMOTE>/<DEFAULT_BRANCH>)`, then `git commit -q -C <the old pull request's squashed commit>`.
-  3. Re-run the checks `/verify` ran (through `gate.sh`); a failure is `blocked`.
+  3. Re-run the checks `/frg:verify` ran (through `gate.sh`); a failure is `blocked`.
   4. `git push -u <PUSH_REMOTE> <branch>-r<n>`; `gh pr create` as above with `--head <branch>-r<n>`; `gh pr close <old> --comment "Superseded by #<new>"`.
 - Branch names start with a prefix of `PUSH_BRANCH_PREFIXES` (space-separated; default `spec/ fix/ refactor/ chore/`).
 - The push guard (`.claude/hooks/forge/push-guard.py`, active in autonomous mode) denies other pushes, force pushes, tags, remote deletions, `gh pr merge`, `gh api` writes, settings and secret writes, and workflow dispatches. It stops accidental actions, not a determined one, and it lets a command through when the guard itself fails: the rules above bind whether or not it fires. A denial is final: no alias, other shell, interpreter, script or config edit around it; report the blocked action instead.

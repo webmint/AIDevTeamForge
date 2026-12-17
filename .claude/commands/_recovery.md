@@ -4,15 +4,16 @@ user-invocable: false
 ---
 # Recovery: Interrupted Command Session
 
-This file is read by `/execute-task` and `/fix` when `.claude/wip.md` exists at the start of execution. The calling command provides `CALLING_COMMAND` (one of: `execute-task`, `fix`).
+This file is read by `/frg:implement` and `/frg:fix` when `.claude/wip.md` exists at the start of execution. The calling command provides `CALLING_COMMAND` (one of: `implement`, `fix`).
 
 ## 0.1: Route by Command Field
 
 Read the `## Command` field from wip.md:
 - If it matches `CALLING_COMMAND` → continue with recovery below.
 - If the field is **missing** → assume it belongs to the current command. Continue below.
+- If it names `execute-task` (renamed `implement` in 1.64.0) → treat it as `implement`.
 - If it names `refactor` (removed in 1.62.0) → tell the user `/refactor` was removed and continue below as for `fix`, without the retry option.
-- If it names a **different** command → inform the user: "A previous `/[command]` session was interrupted (see .claude/wip.md). Clear it first by running `/[command]` to resume or recover, or delete `.claude/wip.md` manually to discard it." STOP — do not proceed.
+- If it names a **different** command → inform the user: "A previous `/frg:[command]` session was interrupted (see .claude/wip.md). Clear it first by running `/frg:[command]` to resume or recover, or delete `.claude/wip.md` manually to discard it." STOP — do not proceed.
 
 ## 0.2: Assess State
 
@@ -30,7 +31,7 @@ Run these checks:
 
 Report findings to the user. The option labels vary by command:
 
-**For execute-task:**
+**For implement:**
 ```
 ⚠️ Interrupted task detected: Task [N] — [Title] (Feature: [<KEY|NNN>-name])
 Interrupted during: Phase [N] — [phase name]
@@ -72,14 +73,14 @@ Wait for user to choose.
 
 First, check the Phase field in wip.md to determine where execution was interrupted:
 
-For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/fix`: in Phase 8 it commits as that file's "Commit and Close" says.
+For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
-- **Phase 4 (Complete)** — for `execute-task`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless `git status --porcelain` is empty (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
+- **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless `git status --porcelain` is empty (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix`: `git log --oneline <Rollback Point commit>..HEAD` still lists `[WIP]` commits → run 8.1 from the start; it lists none and `git diff --cached --quiet` fails → the reset ran: run the commit only; otherwise the squash is done: continue at 8.1.1.
 
 - **All other phases (3, 4, etc.):**
   - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files listed in the WIP marker
-  - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/fix` stopped in Code Review is reviewed again). For the implementing phase (`execute-task` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
+  - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/frg:fix` stopped in Code Review is reviewed again). For the implementing phase (`execute-task` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
   - If they fail, inform the user — the code is in a broken state. Recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**
@@ -90,17 +91,17 @@ For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.
 - **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): Validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then `git -C $SOURCE_ROOT reset --hard [source-checkpoint-hash]`
 - Delete `.claude/wip.md`
 - Re-run the calling command from PHASE 1:
-  - `execute-task`: re-run `/execute-task [same task number]`
-  - `fix`: re-run `/fix [same arguments]`
+  - `implement`: re-run `/frg:implement [same task number]`
+  - `fix`: re-run `/frg:fix [same arguments]`
 
 **If Rollback and skip/abandon:**
 - Same git reset as above — read checkpoint hash from wip.md, validate, then reset (including source repo rollback if applicable)
-- **execute-task only**: Update the task file — set status back to `Pending`. Inform user the task is pending.
+- **implement only**: Update the task file — set status back to `Pending`. Inform user the task is pending.
 - **fix**: Inform user the state is cleared and they can handle it manually.
 - Delete `.claude/wip.md`
 
 **If Keep changes, mark manual / clear marker:**
 - Delete `.claude/wip.md` only
 - Do nothing else
-- **execute-task**: Inform user: "WIP marker cleared. Git state untouched. Task file still shows in_progress — update it manually when done."
+- **implement**: Inform user: "WIP marker cleared. Git state untouched. Task file still shows in_progress — update it manually when done."
 - **fix**: Inform user: "WIP marker cleared. Git state untouched."

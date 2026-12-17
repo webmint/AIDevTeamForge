@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Approval: the User Approves a Spec or a Plan From Its Reader's Version
 
-Referenced by `/specify` Phase 5, `/plan` Phase 3, `_autonomous-mode.md`, `_independent-gate.md` → "When It Runs" and `/conduct`. It runs at the spec's and the plan's HARD GATE, in both delivery modes, after the gate (`_independent-gate.md`) and its Loop. A spec or a plan is never self-approved: the user approves it by answering its items, one at a time. Below, `<a>` is `spec` or `plan`, and `<dir>` the feature directory.
+Referenced by `/frg:specify` Phase 5, `/frg:plan` Phase 3, `_autonomous-mode.md`, `_independent-gate.md` → "When It Runs" and `/frg:conduct`. It runs at the spec's and the plan's HARD GATE, in both delivery modes, after the gate (`_independent-gate.md`) and its Loop. A spec or a plan is never self-approved: the user approves it by answering its items, one at a time. Below, `<a>` is `spec` or `plan`, and `<dir>` the feature directory.
 
 ## 1. The Items
 
@@ -54,17 +54,17 @@ Run `python3 scripts/forge/spec_lint.py reader <dir> <a>` and fix the reader's v
 
 Tell the user, in words: the gate result (`_independent-gate.md` → "At the HARD GATE"), the reader's version's path, and the number of items. Then ask the items **one at a time**: one `AskUserQuestion` call per item, the next only after its answer, the item's `Context` and `Ask` as the question, its options in order with the default first. A statement's options are "Correct" and "Not quite"; the free-text option takes a correction. There is no "all defaults" shortcut.
 
-Record each answer verbatim in `history.md`, in the request record's form (`_intent-check.md` → "`history.md` entries"): `### Q-N <Ask> (/specify HARD GATE, <date>)` or `(/plan HARD GATE, <date>)`, then `A: <answer>`. A confirmation, or an answer that keeps the artifact's choice, adds the id of the line it confirms (`A: Correct — AC-9`): that line is its reflection in the artifact.
+Record each answer verbatim in `history.md`, in the request record's form (`_intent-check.md` → "`history.md` entries"): `### Q-N <Ask> (/frg:specify HARD GATE, <date>)` or `(/frg:plan HARD GATE, <date>)`, then `A: <answer>`. A confirmation, or an answer that keeps the artifact's choice, adds the id of the line it confirms (`A: Correct — AC-9`): that line is its reflection in the artifact.
 
 ## 4. The Answers Are the Approval
 
 - **A change request** is a correction to a statement, an answer that is not the artifact's current choice, or a default that changes the design (reuse or extend a definition, one definition instead of copies). Apply each one. Then re-run the gate (none for a change spec) on the changed parts as `_independent-gate.md` → "At the HARD GATE" says, rebuild the items for the changed parts only, and ask those.
-- **A plan row the user answered** gets `user: <answer> (<date>)` in its Decision cell, so `--plan` no longer lists it (it honours the marker only once `history.md` holds a `/plan HARD GATE` answer). Only this step writes the marker; an author or a fix never does.
+- **A plan row the user answered** gets `user: <answer> (<date>)` in its Decision cell, so `--plan` no longer lists it (it honours the marker only once `history.md` holds a `/frg:plan HARD GATE` answer). Only this step writes the marker; an author or a fix never does.
 - **When every item is answered** and no change is pending, set `**Status**: Approved` and add `Approved by user (<date>): <n> answers in history.md` under the header. Never before: an artifact with an unanswered item is not approved.
 
 ## 5. Conductor Mode
 
-In a `/conduct` run (`_autonomous-mode.md`), the user is asked by the conductor, not by a runner:
+In a `/frg:conduct` run (`_autonomous-mode.md`), the user is asked by the conductor, not by a runner:
 - **The spec-gate or plan-gate runner**, after the Loop, writes the items and the reader's version, runs the check, commits the artifact, the gate reports, the items, the reader's version and its run report, and returns `status: blocked (user gate <specify|plan>)` with both paths. It never sets `**Status**: Approved`. When the gate is off, the authoring runner does the same at its HARD GATE.
-- **The conductor** parks the spec (`/conduct` → "Park and Continue"). On resume, it tells the user the reader's version's path, reads `gates/<a>-items.md`, asks the items as section 3 says, and launches a fresh `spec-gate` or `plan-gate` runner (also when the gate is off) whose Inputs carry `User answers at the HARD GATE:` and each item number with its Ask and answer, verbatim.
+- **The conductor** parks the spec (`/frg:conduct` → "Park and Continue"). On resume, it tells the user the reader's version's path, reads `gates/<a>-items.md`, asks the items as section 3 says, and launches a fresh `spec-gate` or `plan-gate` runner (also when the gate is off) whose Inputs carry `User answers at the HARD GATE:` and each item number with its Ask and answer, verbatim.
 - **That runner** does not run the gate first. It records the answers in `history.md` and applies section 4, re-gating only what the answers change (nothing when the gate is off). It then approves and commits, or commits and returns `blocked (user gate <specify|plan>)` again with the rebuilt items. A change spec has no gate: as when the gate is off.

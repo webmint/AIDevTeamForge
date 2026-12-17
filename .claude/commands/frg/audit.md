@@ -1,4 +1,4 @@
-# /audit — Adversarial Codebase Audit
+# /frg:audit — Adversarial Codebase Audit
 
 Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report and the learning step's checklist items (Phase 5). Writes a dated report to `audits/YYYY-MM-DD-audit.md` (with its Structure section, the theme status against the previous audit and a drafted theme triage) and prints inline. **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
 
@@ -6,17 +6,17 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
 
 ## Usage
 ```
-/audit                          # full codebase audit (default)
-/audit --full                   # explicit full codebase audit
-/audit --since-last             # cadence audit: files changed since the previous audit, plus the open themes
-/audit src/auth/                # deep-dive one directory
-/audit path/to/file.ts          # audit a single file
-/audit path/to/file.ts:42-87    # audit a code selection
-/audit --uncommitted            # audit only uncommitted changes
+/frg:audit                      # full codebase audit (default)
+/frg:audit --full               # explicit full codebase audit
+/frg:audit --since-last         # cadence audit: files changed since the previous audit, plus the open themes
+/frg:audit src/auth/            # deep-dive one directory
+/frg:audit path/to/file.ts      # audit a single file
+/frg:audit path/to/file.ts:42-87    # audit a code selection
+/frg:audit --uncommitted        # audit only uncommitted changes
 ```
 
 ## Arguments
-- `$ARGUMENTS` — empty (default: `--full`), `--full`, `--since-last`, `--uncommitted`, file path (with optional `:start-end`), or directory path. Empty means **full codebase**, deliberately differing from `/security` where empty means uncommitted. `--since-last` is the audit of an audit cadence (every few merged specs): it audits what changed since the previous audit and re-measures the themes that audit left open; a full audit runs on request.
+- `$ARGUMENTS` — empty (default: `--full`), `--full`, `--since-last`, `--uncommitted`, file path (with optional `:start-end`), or directory path. Empty means **full codebase**, deliberately differing from `/frg:security` where empty means uncommitted. `--since-last` is the audit of an audit cadence (every few merged specs): it audits what changed since the previous audit and re-measures the themes that audit left open; a full audit runs on request.
 
 ## PHASE 1 — Load Context & Guard
 
@@ -37,13 +37,13 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
 
    If **zero** exist, stop immediately with:
    ```
-   ⛔ No audit-capable agents installed. Run /setup-wizard first to install at least one of: code-reviewer, architect, qa-engineer, security-reviewer.
+   ⛔ No audit-capable agents installed. Run /frg:setup-wizard first to install at least one of: code-reviewer, architect, qa-engineer, security-reviewer.
    ```
    If 1–3 exist, proceed and note the missing ones for the report's "Agents skipped (not installed)" section.
 
 3. Read `constitution.md`. **Guard**: if it contains `to populate_`, stop with:
    ```
-   ⛔ constitution.md has not been populated yet. Run /constitute before /audit.
+   ⛔ constitution.md has not been populated yet. Run /frg:constitute before /frg:audit.
    ```
 
 4. Read `CLAUDE.md` — note Source Root, project type, framework, language. **Define `audits/` location**: `audits/` lives at the **workspace root** (the directory containing `CLAUDE.md`), NEVER under Source Root, even in wrapper mode.
@@ -65,7 +65,7 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
    - From the qualifying files, take up to the **5 most recently modified**.
    - Extract **Critical findings only** (skip High/Medium/Info to keep the list bounded).
    - Cap the total at **25 entries** — if more, take the most recent.
-   - This becomes the "Recurring Issues to Verify" list. This is the audit's differentiator over `/review`: it can see drift across features.
+   - This becomes the "Recurring Issues to Verify" list. This is the audit's differentiator over `/frg:review`: it can see drift across features.
 
 7. **Previous audit (broad mode only)**: the newest audit report other than the one this run writes (on the integration ref when `auditGate` is set; the commit that added it dates it). From it take:
    - its `## Structure` measurements table (the ratchet counts the trend in S1 compares with); a report without one means "first measurement";
@@ -146,7 +146,7 @@ First delete any `audits/.tmp-*.md` left by an interrupted run: Phase 4 would re
 > If the project has zero tests, return a single High finding: `"No tests found — entire codebase is a logic blind spot"` and stop.
 
 **security-reviewer** (drift scan):
-> Your primary mission in ADVERSARIAL MODE: scan for security regressions and drift in code that has **NOT** been touched in recent features. You are the second line of defense after per-feature `/review`. Assume nothing is safe just because it is old.
+> Your primary mission in ADVERSARIAL MODE: scan for security regressions and drift in code that has **NOT** been touched in recent features. You are the second line of defense after per-feature `/frg:review`. Assume nothing is safe just because it is old.
 
 ### 3.2 — Output Contract (every agent must follow this exactly)
 
@@ -203,7 +203,7 @@ REMEMBER: ADVERSARIAL AUDIT MODE is in effect. Bias toward false positives ONLY 
 
 ### 3.4 — Batched parallel launch
 
-To avoid the context exhaustion failure mode documented in CHANGELOG 1.27.0 for `/verify`:
+To avoid the context exhaustion failure mode documented in CHANGELOG 1.27.0 for `/frg:verify`:
 
 - **Batch A (parallel)**: code-reviewer + architect → wait → both write to `audits/.tmp-*.md`.
 - **Batch B (parallel)**: qa-engineer + security-reviewer → wait → both write to `audits/.tmp-*.md`.
@@ -215,7 +215,7 @@ For 200+ file codebases using module subagents, run **one module** through Batch
 
 The mislogic hunt reads file by file; it does not see that one rule is written in five places, that a shared helper is bypassed, or that a closed set is spread as literals. This lens measures that. It produces the report's `## Structure` section, which feeds the theme status and triage (Phase 4.7) and the learning step (Phase 5).
 
-**Who runs it**: one dedicated pass by the `architect` agent (its file content, the Adversarial Preamble, then the **Structural Lens** block below instead of the Mislogic Hunt Checklist, then the Output Contract with `Lens: structural`, then the closing reminder). Without an installed `architect`, skip the lens and note it in the report. On a large scope the parent `/audit` may launch the lens as up to three `architect` passes in parallel (for example S1–S3, S4, S5), each over the whole search scope and each with the steps it runs; it never splits by module (a subagent cannot launch subagents of its own). A single pass writes `audits/.tmp-structural.md`; split passes write `audits/.tmp-structural-1.md`, `-2.md`, `-3.md`, one each, and Phase 4.1 reads each as its own agent. The pass that runs S1 appends the S1 measurements after its findings under a `## Measurements` heading, and the pass that runs S2 appends the S2 concept table under a `## Concepts` heading (Phase 4 copies both into the report).
+**Who runs it**: one dedicated pass by the `architect` agent (its file content, the Adversarial Preamble, then the **Structural Lens** block below instead of the Mislogic Hunt Checklist, then the Output Contract with `Lens: structural`, then the closing reminder). Without an installed `architect`, skip the lens and note it in the report. On a large scope the parent `/frg:audit` may launch the lens as up to three `architect` passes in parallel (for example S1–S3, S4, S5), each over the whole search scope and each with the steps it runs; it never splits by module (a subagent cannot launch subagents of its own). A single pass writes `audits/.tmp-structural.md`; split passes write `audits/.tmp-structural-1.md`, `-2.md`, `-3.md`, one each, and Phase 4.1 reads each as its own agent. The pass that runs S1 appends the S1 measurements after its findings under a `## Measurements` heading, and the pass that runs S2 appends the S2 concept table under a `## Concepts` heading (Phase 4 copies both into the report).
 
 **Structural Lens block** (verbatim, appended to the agent prompt; the parent fills `<…>` from Phase 1):
 
@@ -406,7 +406,7 @@ Sort descending. Take the top 10 (or top 5 in narrow mode).
 
 ### 4.6 — Truncation safety
 
-If the parent's context fills before consolidation completes (e.g., on very large codebases with 4 large temp files), the partial consolidated list still goes into the report with a note: `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` Better partial than nothing. The temp files left undeleted will be cleaned up by the next `/audit` run (Phase 5 step 0).
+If the parent's context fills before consolidation completes (e.g., on very large codebases with 4 large temp files), the partial consolidated list still goes into the report with a note: `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` Better partial than nothing. The temp files left undeleted will be cleaned up by the next `/frg:audit` run (Phase 5 step 0).
 
 ### 4.7 — Themes and theme status (broad mode only)
 
@@ -428,7 +428,7 @@ A triage view over the validated findings; it never merges findings or changes t
 2. **First-run only**: if `audits/.gitignore` does not exist, create it with the single line `.tmp-*.md`. This prevents temp files from ever being committed even if `audits/` is added to git.
 3. Compute output path: `audits/YYYY-MM-DD-audit.md`. If exists, append `-2`, `-3`, ... until unused.
 4. Write the report (format below).
-5. **Audit learning step** (broad mode; skip when `.claude/checklists/` does not exist and list the proposed items in the report only): for every root cause in "Root causes and gate learning", name the earliest gate that should have caught it (spec-gate, plan-gate, breakdown-gate, task-review, test-lens, or a machine check) and append at most ONE generic, reusable item to that gate's checklist `.claude/checklists/<gate>.md` (item format per `.claude/storage-rules.md` → "Checklist Rules", the same checklists `/finalize`'s learning step writes):
+5. **Audit learning step** (broad mode; skip when `.claude/checklists/` does not exist and list the proposed items in the report only): for every root cause in "Root causes and gate learning", name the earliest gate that should have caught it (spec-gate, plan-gate, breakdown-gate, task-review, test-lens, or a machine check) and append at most ONE generic, reusable item to that gate's checklist `.claude/checklists/<gate>.md` (item format per `.claude/storage-rules.md` → "Checklist Rules", the same checklists `/frg:finalize`'s learning step writes):
    - worded as a check, never as this code base's instance (no file, concept or domain noun of this project);
    - with the next free id and the origin `audit YYYY-MM-DD/<theme>` (the report date);
    - deduplicated: when an existing item covers it, add the origin to that item instead.
@@ -524,7 +524,7 @@ Layer-direction, cohesion, coupling, information-expert and indirection findings
 |---|---|---|---|
 
 ## Theme triage
-(Keep this heading exactly: `python3 scripts/forge/audit-gate.py triage-check` looks for it. Drafted by `/audit`; the user triages it, see "Audit Gate" below. Every column is mandatory: the check fails a row without a machine check and a blocking row that names no open blocking issue.)
+(Keep this heading exactly: `python3 scripts/forge/audit-gate.py triage-check` looks for it. Drafted by `/frg:audit`; the user triages it, see "Audit Gate" below. Every column is mandatory: the check fails a row without a machine check and a blocking row that names no open blocking issue.)
 | Theme | Findings | Disposition | Blocks | Escalated | Machine check | Issue |
 |---|---|---|---|---|---|---|
 | T1 <name> | F-n, … | fix / touch-rule / class-guard / seam-before:<item> | yes / no | yes / no | <lint rule / ratchet / catalog test that fails on a new copy; non-blocking only: none: <reason>> | blocking rows: (to file); other rows: - |
@@ -532,7 +532,7 @@ Layer-direction, cohesion, coupling, information-expert and indirection findings
 ## Not Audited
 - Runtime behavior (no dynamic analysis)
 - Dependency CVEs (run `npm audit` / `pip audit` separately)
-- Performance (out of scope — use /review)
+- Performance (out of scope — use /frg:review)
 - UI/design consistency (out of scope)
 - Infrastructure / deployment config
 
@@ -587,7 +587,7 @@ Full report: audits/YYYY-MM-DD-audit.md
 Not committed — review, then commit if you want audit history in git, or delete. With `auditGate` set: triage, then commit and merge the report, or the gate stays due.
 Next (broad mode): triage the `## Theme triage` table (see "Audit Gate").
 
-NOTE: /audit is adversarial. It biases toward false positives over false
+NOTE: /frg:audit is adversarial. It biases toward false positives over false
 negatives. "Speculative" findings are hypotheses, not verdicts. Review with
 that in mind.
 ```
@@ -599,19 +599,19 @@ A broad-mode audit ends with a drafted `## Theme triage` table; the user triages
 - When the project uses an issue tracker, file one issue per blocking theme with the labels the binding's `auditGate.blockingIssues` command filters on, and replace the row's `(to file)` with its number (`#n`). The fixing change closes the issue.
 - Without an issue tracker, set `auditGate.blockingIssues.command` to `""`: the cadence and the triage check still run, and the triage table itself is the record: write `-` in the Issue column.
 - Without an issue tracker, a remediation spec names the themes instead of issues (`audit-gate.py start-line --remediation T1,T3`), and plans and tasks refer to a theme by its triage id (`fixes T1`).
-- **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage (and the learning step's checklist items) and merge it there. Until then, `/specify` keeps reporting the audit as due.
+- **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage (and the learning step's checklist items) and merge it there. Until then, `/frg:specify` keeps reporting the audit as due.
 - Validate with `python3 scripts/forge/audit-gate.py triage-check --report audits/YYYY-MM-DD-audit.md` (exit 1 names each problem; with `auditGate` unset it prints one line and exits 0). `python3 scripts/forge/audit-gate.py status` shows whether the gate is open.
 
 ## IMPORTANT RULES
 
-1. **Read-only** — no source modifications, no fixes, no auto-commit of the audit report. The only writes are the report and the learning step's checklist items (Phase 5 step 5), both left uncommitted by `/audit` (with `auditGate` set, the user commits them after triage: see "Audit Gate").
-2. **Standalone** — `/audit` is NEVER invoked by another command, never part of any workflow chain, never auto-triggered.
+1. **Read-only** — no source modifications, no fixes, no auto-commit of the audit report. The only writes are the report and the learning step's checklist items (Phase 5 step 5), both left uncommitted by `/frg:audit` (with `auditGate` set, the user commits them after triage: see "Audit Gate").
+2. **Standalone** — `/frg:audit` is NEVER invoked by another command, never part of any workflow chain, never auto-triggered.
 3. **Grounded adversarial bias** — false positives are acceptable ONLY when grounded in verbatim quotes from real code. Fabrications are forbidden. Phase 4 validation discards ungrounded findings.
 4. **Constitution violations always Critical** — never downgraded, regardless of confidence.
 5. **Critique code, not people** — findings describe what is wrong with the code, never who is wrong. No hostile language in committed output.
 6. **Algorithmic merging only** — cross-agent consensus and recurring-issue tags are computed by exact-match hash keys, never by LLM "is this similar" judgment. No semantic dedupe.
 7. **Dated reports, not overwritten** — re-runs on the same day append `-2`, `-3` suffix. The user keeps history across audits.
-8. **Not committed by `/audit`** — the user decides whether to keep audit history in git; with `auditGate` set, the triaged report must be committed and merged, or the gate stays due. Temp files (`audits/.tmp-*`) are gitignored on first run.
+8. **Not committed by `/frg:audit`** — the user decides whether to keep audit history in git; with `auditGate` set, the triaged report must be committed and merged, or the gate stays due. Temp files (`audits/.tmp-*`) are gitignored on first run.
 9. **Context-aware batching** — large codebases use the two-batch + module-subagent strategy AND stream-consolidation. Do NOT fan out all agents on all files at once, do NOT load all findings into context at once (CHANGELOG 1.27.0 documents the failure mode).
 10. **Skip missing agents gracefully** — note them in the report; only fail if all four are missing. Failed agents (ran but errored) are tracked separately from missing agents.
 11. **Wrapper-mode aware** — pass Source Root to every agent for source files; `audits/` always lives at workspace root, never under Source Root.

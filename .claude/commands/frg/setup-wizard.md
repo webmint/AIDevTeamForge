@@ -1,4 +1,4 @@
-# /setup-wizard — Project Initialization Wizard
+# /frg:setup-wizard — Project Initialization Wizard
 
 You are running the initial setup wizard for AIDevTeamForge. Your job is to analyze the current project, ask the user targeted questions, and generate all configuration files.
 
@@ -225,7 +225,7 @@ The `tech-writer` agent is hardcoded to `sonnet` regardless of tier choices.
 Then ask: "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it; with a wrong value it stops a 1M session far too early, or warns a 200k session too late. Recorded in `settings.json` (step 3.3).
 
 ### Question 9: Acceptance Criteria Verification
-"How should acceptance criteria be verified during `/verify`?"
+"How should acceptance criteria be verified during `/frg:verify`?"
 - **Auto** (recommended for frontend/fullstack) — Verify AC against the running app when Chrome DevTools MCP is available; fall back to code reading when not. Backend AC items verified via API calls when possible.
 - **Browser only** — Always verify frontend AC via Chrome MCP. Warns if MCP is not available.
 - **API only** — Verify AC via API calls and test runner only. No browser interaction. (recommended for backend-only projects)
@@ -263,7 +263,7 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 ### Question 10: Delivery Mode
 "How should features be delivered?"
 - **Interactive** (recommended, default) — every command stops at its gates and questions; you approve each spec, plan and breakdown.
-- **Autonomous** (opt-in) — `/conduct` runs the whole spec cycle with one subagent per phase. You approve each spec and plan; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes.
+- **Autonomous** (opt-in) — `/frg:conduct` runs the whole spec cycle with one subagent per phase. You approve each spec and plan; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes.
 
 **Conditional follow-ups (if Autonomous):**
 - "Which points stay interactive?" (multi-select, default none; offer **All** first): `breakdown`, `fix`, the other point ids of `_autonomous-mode.md` → "Interactive Points". Store as `DELIVERY_GATES`, space-separated `<point>=interactive` pairs (empty string for none), or `all` when the user picks **All** (every point except `context`).
@@ -274,9 +274,9 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 (Default to "Interactive" if the user skips. Interactive writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out.)
 
 ### Question 11: Pull Requests and Issue Tracker
-Used by `/review-pr` (review of a PR with no spec), `/research` (reads an issue the topic names) and `/decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/review-pr.md` → "Configuration":
+Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads an issue the topic names) and `/frg:decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/frg/review-pr.md` → "Configuration":
 - `github.com` in the URL → the GitHub (`gh`) preset; `gitlab` in the URL → the GitLab (`glab`) preset.
-- Any other host, or no remote → ask for the commands (`<N>` = PR number, `<KEY>` = issue key), or skip them (`/review-pr` then stops with the keys to set). A host without PR refs uses `refs/heads/<HEAD>` as `PR_HEAD_REF` (`<HEAD>`: the head branch in the view output). Credentials (an API token) stay in the environment, referenced as `$VAR`, never in `project-config.json`.
+- Any other host, or no remote → ask for the commands (`<N>` = PR number, `<KEY>` = issue key), or skip them (`/frg:review-pr` then stops with the keys to set). A host without PR refs uses `refs/heads/<HEAD>` as `PR_HEAD_REF` (`<HEAD>`: the head branch in the view output). Credentials (an API token) stay in the environment, referenced as `$VAR`, never in `project-config.json`.
 
 "Which commands show a pull request?" — show the proposed `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND` and `PR_HEAD_REF`; the user accepts, edits any of them, or skips them.
 
@@ -284,13 +284,13 @@ Used by `/review-pr` (review of a PR with no spec), `/research` (reads an issue 
 
 "Which issue tracker does the team use?"
 - **None** (default) — `ISSUE_TRACKER: "none"`.
-- **Jira** — an MCP server with tools that read one issue by key, its reporter and its comments (the Atlassian server's `getJiraIssue`, `listJiraIssueComments`) and, for `/decompose`, tools that create an issue, list a project's issue types, search issues (an epic's children), create an issue link and list link types. Ask for the server name as it appears in its tool names `mcp__<server>__…` (default `atlassian`; propose a connected server with the read tool) → `JIRA_MCP_SERVER`, and for the site when the account has several (`acme.atlassian.net`) → `JIRA_SITE`. Key pattern default `[A-Z][A-Z0-9]+-[0-9]+`.
+- **Jira** — an MCP server with tools that read one issue by key, its reporter and its comments (the Atlassian server's `getJiraIssue`, `listJiraIssueComments`) and, for `/frg:decompose`, tools that create an issue, list a project's issue types, search issues (an epic's children), create an issue link and list link types. Ask for the server name as it appears in its tool names `mcp__<server>__…` (default `atlassian`; propose a connected server with the read tool) → `JIRA_MCP_SERVER`, and for the site when the account has several (`acme.atlassian.net`) → `JIRA_SITE`. Key pattern default `[A-Z][A-Z0-9]+-[0-9]+`.
 - **GitHub Issues** — read with `gh issue view`. Key pattern default `#[0-9]+`; with the GitHub preset, propose `in:title,body` in `PR_SEARCH_COMMAND` (PRs name issues in the description: `Closes #123`).
 
 Show the key pattern default and let the user replace it → `ISSUE_KEY_PATTERN`.
 
 ### Question 12: Other Repositories
-Used by `/decompose`. "Does work in this workspace span other repositories (a separate front end or back end)?"
+Used by `/frg:decompose`. "Does work in this workspace span other repositories (a separate front end or back end)?"
 - **No** (default) — `RELATED_WORKSPACES: ""`.
 - **Yes** — ask for this workspace's role, what it delivers (one or more, for a repository with several), then for each other part its role and its workspace path (the directory that holds its `CLAUDE.md`, absolute or relative to this workspace). Each role is in English, without `=` or `;`, and used once. A part whose workspace is not installed yet gets an empty path. A non-empty path that holds no `CLAUDE.md` is not written: ask again, or take an empty path. Write one string, parts separated by `;`, each `<role>=<path>`, this workspace's roles at `.` → `RELATED_WORKSPACES` (`"backend API=.; web front end=../web-ws; mobile app="`).
 
@@ -350,14 +350,14 @@ This workspace wraps a client-owned project. Claude artifacts live here; source 
 
 ### Wrapper Rules
 1. **Never create Claude artifacts inside `{{SOURCE_ROOT}}/`** — no `.claude/`, `specs/`, `docs/`, `constitution.md`, or `CLAUDE.md` files
-2. **All source scanning** (by `/constitute`, `/onboard`, agents) targets `{{SOURCE_ROOT}}/` as the base path
-3. **Git auto-commits** apply to both repos — wrapper gets workflow commits, source repo gets WIP commits per task that are squashed into one clean commit (format: `[TICKET-ID] - Description`) when `/finalize` runs
+2. **All source scanning** (by `/frg:constitute`, `/frg:onboard`, agents) targets `{{SOURCE_ROOT}}/` as the base path
+3. **Git auto-commits** apply to both repos — wrapper gets workflow commits, source repo gets WIP commits per task that are squashed into one clean commit (format: `[TICKET-ID] - Description`) when `/frg:finalize` runs
 4. **File paths** in specs and tasks use workspace-relative paths (e.g., `{{SOURCE_ROOT}}/src/components/Button.tsx`)
 ```
 
 Fill the commands section with REAL commands from the project's `package.json` scripts (or `Makefile`, `pyproject.toml`, etc.). Do NOT use placeholder commands.
 
-**Greenfield note**: If no scripts exist yet (empty `package.json`), generate sensible defaults based on the chosen framework and build tool (e.g., `vite dev`, `vitest`, `eslint .`). Mark them with a comment: `<!-- default, update after scaffolding -->`. Use this same token on **every** text that describes something the scaffolding feature has not created yet: planned paths and structure in `PROJECT_PATHS` and `PROJECT_STRUCTURE` (in `project-config.json` and wherever they are substituted: `CLAUDE.md`, the agents' Project Paths), and planned commands in `DEV_COMMANDS`. One token everywhere lets `/finalize` find and replace all of them once the scaffolding has landed (Phase 2.5).
+**Greenfield note**: If no scripts exist yet (empty `package.json`), generate sensible defaults based on the chosen framework and build tool (e.g., `vite dev`, `vitest`, `eslint .`). Mark them with a comment: `<!-- default, update after scaffolding -->`. Use this same token on **every** text that describes something the scaffolding feature has not created yet: planned paths and structure in `PROJECT_PATHS` and `PROJECT_STRUCTURE` (in `project-config.json` and wherever they are substituted: `CLAUDE.md`, the agents' Project Paths), and planned commands in `DEV_COMMANDS`. One token everywhere lets `/frg:finalize` find and replace all of them once the scaffolding has landed (Phase 2.5).
 
 ### 3.1.1: Save CLAUDE.md Baseline
 
@@ -464,15 +464,15 @@ Replace `{{WORKSPACE_MODE}}` with `standalone` or `wrapper`, and `{{SOURCE_ROOT}
 
 ### 3.5: Create constitution.md stub
 
-Read `.claude/templates/constitution.template.md` and copy it to `constitution.md` at project root. Replace header placeholders (`{{PROJECT_NAME}}`, `{{DATE}}`, `{{PROJECT_TYPE}}`, `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ERROR_HANDLING}}`, `{{TESTING}}`) with actual values from detection and user answers. Leave all `_Run /constitute to populate_` sections and all `[universal]` sections intact — these are the sentinel strings that other commands check to verify the constitution has been populated.
+Read `.claude/templates/constitution.template.md` and copy it to `constitution.md` at project root. Replace header placeholders (`{{PROJECT_NAME}}`, `{{DATE}}`, `{{PROJECT_TYPE}}`, `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ERROR_HANDLING}}`, `{{TESTING}}`) with actual values from detection and user answers. Leave all `_Run /frg:constitute to populate_` sections and all `[universal]` sections intact — these are the sentinel strings that other commands check to verify the constitution has been populated.
 
 ### 3.6: Create docs/ folder
 
 Create the documentation directory structure:
 ```
 docs/
-  overview.md              # Stub with project name and "TODO: populate after /constitute"
-  architecture.md          # Stub with "TODO: populate after /constitute"
+  overview.md              # Stub with project name and "TODO: populate after /frg:constitute"
+  architecture.md          # Stub with "TODO: populate after /frg:constitute"
   features/                # Empty directory (created with .gitkeep)
   api/                     # Empty directory (created with .gitkeep) — only if API project
   guides/                  # Empty directory (created with .gitkeep)
@@ -561,7 +561,7 @@ Use the exact same values you substituted into the templates. For multi-line val
 
 ### 3.9: Create the Project Binding
 
-Create `.claude/quality-profile.json`, the per-project binding of the generic quality mechanisms: `python3 scripts/forge/quality_profile.py init --integration-ref origin/<DEFAULT_BRANCH>` writes every key present and unset (an empty value; the mechanism then runs in its manual form), except `integrationRef` and `auditGate`. The audit gate is on by default, active from the first feature spec (an audit after every 3 merged feature specs), so a project is audited while its patterns are still cheap to fix. Then run `python3 scripts/forge/quality_profile.py validate`. Fill nothing else here: `/constitute` and `/onboard` fill most keys from the constitution and the codebase; `ratchets`, `baselineFile` and `semanticClones` are filled by hand when the project adopts a clone detector or a counted rule. When `scripts/forge/` is not installed, write the same file by hand: a JSON object with every key of the validator set to `[]`, `{}` or `""`.
+Create `.claude/quality-profile.json`, the per-project binding of the generic quality mechanisms: `python3 scripts/forge/quality_profile.py init --integration-ref origin/<DEFAULT_BRANCH>` writes every key present and unset (an empty value; the mechanism then runs in its manual form), except `integrationRef` and `auditGate`. The audit gate is on by default, active from the first feature spec (an audit after every 3 merged feature specs), so a project is audited while its patterns are still cheap to fix. Then run `python3 scripts/forge/quality_profile.py validate`. Fill nothing else here: `/frg:constitute` and `/frg:onboard` fill most keys from the constitution and the codebase; `ratchets`, `baselineFile` and `semanticClones` are filled by hand when the project adopts a clone detector or a counted rule. When `scripts/forge/` is not installed, write the same file by hand: a JSON object with every key of the validator set to `[]`, `{}` or `""`.
 
 ## STEP 4: Cleanup & Summary
 
@@ -577,8 +577,8 @@ Create `.claude/quality-profile.json`, the per-project binding of the generic qu
 - .claude/settings.json — Hooks and plugins
 - .claude/agents/[list agents].md — Specialized agents
 - .claude/memory/MEMORY.md — Persistent memory (pre-seeded)
-- constitution.md — Constitution stub (run /constitute to populate)
-- .claude/quality-profile.json — Project binding, audit gate on, other keys unset (/constitute and /onboard fill most; ratchets by hand)
+- constitution.md — Constitution stub (run /frg:constitute to populate)
+- .claude/quality-profile.json — Project binding, audit gate on, other keys unset (/frg:constitute and /frg:onboard fill most; ratchets by hand)
 - specs/ — Feature specifications directory
 - docs/ — Project documentation directory
 
@@ -600,9 +600,9 @@ Create `.claude/quality-profile.json`, the per-project binding of the generic qu
 
 ### Next Steps:
 1. Review the generated files and adjust if needed
-2. Run /constitute to generate your project's constitution
-3. [Existing projects only] Run /onboard to generate comprehensive codebase documentation
-4. Start working with /specify "your first feature" (autonomous mode: /conduct "your first feature")
+2. Run /frg:constitute to generate your project's constitution
+3. [Existing projects only] Run /frg:onboard to generate comprehensive codebase documentation
+4. Start working with /frg:specify "your first feature" (autonomous mode: /frg:conduct "your first feature")
 ```
 
 4. **Write setup completion marker**: After presenting the summary, write `.claude/setup-complete` with content:

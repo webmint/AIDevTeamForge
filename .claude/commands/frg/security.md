@@ -1,14 +1,14 @@
-# /security — Security Review
+# /frg:security — Security Review
 
 On-demand security review of specific files, directories, or the entire codebase. Uses the security-reviewer agent with constitution and memory context. Read-only — reports findings, does not modify code.
 
 ## Usage
 ```
-/security path/to/file.ts                    # review a specific file
-/security path/to/file.ts:42-87             # review a code selection
-/security src/api/                            # review a directory
-/security                                     # review uncommitted changes
-/security --full                              # full codebase scan (existing projects)
+/frg:security path/to/file.ts                # review a specific file
+/frg:security path/to/file.ts:42-87         # review a code selection
+/frg:security src/api/                        # review a directory
+/frg:security                                 # review uncommitted changes
+/frg:security --full                          # full codebase scan (existing projects)
 ```
 
 ## Arguments
@@ -21,7 +21,7 @@ On-demand security review of specific files, directories, or the entire codebase
 ## PHASE 1: Load Context
 
 1. Read `constitution.md` — extract security-related rules (Section 3.2 Error Handling, Section 4.2 NEVER DO, any project-specific security rules)
-   - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/security`."
+   - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:security`."
 2. Read `.claude/memory/MEMORY.md` — check for known security pitfalls
 3. Read `CLAUDE.md` — note Source Root (for wrapper mode), project type, framework
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Reviewer inputs for the spec-gate: the repository files a spec cites, so the reviewer reads them first.
 
-Collects every repository path the spec names (and the paths in the /specify run report's `## Sources read`), resolves
+Collects every repository path the spec names (and the paths in the /frg:specify run report's `## Sources read`), resolves
 them against the project, and writes one file with the four sections the spec-gate reviewer is given.
 
 Usage:
   python3 scripts/forge/spec_paths.py <feature-dir> [--run-report <path>] [--root <dir>]
       --root <dir>        project root; the feature dir and cited paths resolve against it (default: the current dir)
-      --run-report <path> the /specify run report (default: `<feature-dir>/runs/specify.md` when it exists)
+      --run-report <path> the /frg:specify run report (default: `<feature-dir>/runs/specify.md` when it exists)
 
 Paths: every token of the spec (all sections except `## Request (verbatim)`) with a `/` or a file extension containing a
 letter, optionally followed by `:N[-M]` (and `, N-M` continuations); URLs are dropped; a token ending in `/` is a
@@ -74,7 +74,7 @@ def extract_tokens(text: str) -> List[Tuple[str, str, bool]]:
             if "/" not in token and not _EXT_RE.search(token):
                 continue
             if token.startswith("/") and token.count("/") == 1 and not _EXT_RE.search(token):
-                continue  # a slash command (`/plan`) or a collection name, not a file
+                continue  # a slash command (`/frg:plan`) or a collection name, not a file
             if "//" in token or not re.search(r"[A-Za-z]", token):
                 continue
             found.append((token, m.group(2) or "", any(a <= m.start(1) < b for a, b in spans)))
@@ -207,7 +207,7 @@ def _write(path: str, text: str) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="spec_paths.py", description="Reviewer inputs for the spec-gate")
     parser.add_argument("feature_dir")
-    parser.add_argument("--run-report", default=None, help="the /specify run report (default: runs/specify.md)")
+    parser.add_argument("--run-report", default=None, help="the /frg:specify run report (default: runs/specify.md)")
     parser.add_argument("--root", default=".", help="project root (default: the current directory)")
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root)

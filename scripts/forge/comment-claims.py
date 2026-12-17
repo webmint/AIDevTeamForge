@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List the comments and documents whose claims a change may have made false (`/review` and `/review-pr`).
+"""List the comments and documents whose claims a change may have made false (`/frg:review` and `/frg:review-pr`).
 
 A comment that names other code (its readers, callers, targets, the rule it follows) goes stale when another task of
 the same change edits that code afterwards. The per-task review sees only its own task, so nothing re-reads the comment. This
@@ -23,7 +23,7 @@ Usage:
 
 The base defaults to the merge base of HEAD with `integrationRef` (`.claude/quality-profile.json`); git runs in the
 source root, as in comment_lint.py. The change is the working tree against the base, untracked files included; with
-`--head` (`/review-pr`, whose working tree is not the pull request) it is `<base>..<head>`, files read at the head.
+`--head` (`/frg:review-pr`, whose working tree is not the pull request) it is `<base>..<head>`, files read at the head.
 
 Output: per block `<path>:<line>: names <name> (<file>), ...`, then the block's text indented by four spaces; last a
 line `comment-claims: <n> blocks in <m> files; <k> changed definitions`. Exit 0, or 2 on a usage or git error.

@@ -37,17 +37,19 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 51626 ;; setup-wizard.md) echo 39901 ;; execute-task.md) echo 29919 ;;
-    fix.md) echo 26730 ;; plan.md) echo 22038 ;;
+    audit.md) echo 51702 ;; setup-wizard.md) echo 40005 ;; implement.md) echo 29953 ;;
+    fix.md) echo 26815 ;; plan.md) echo 22120 ;; conduct.md) echo 20067 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
-over=""; stale=""
-for f in "$TPL/.claude/commands/"*.md; do
+over=""; stale=""; measured=0
+for f in "$TPL/.claude/commands/"*.md "$TPL/.claude/commands/frg/"*.md; do
+  case "$f" in */frg/*) measured=$((measured + 1)) ;; esac
   n="$(basename "$f")"; size="$(wc -c < "$f" | tr -d ' ')"; cap="$(cmd_ceiling "$n")"
   [ "$size" -gt "$cap" ] && over="$over $n($size>$cap)"
   [ "$cap" -gt "$CMD_BUDGET" ] && [ "$size" -le "$CMD_BUDGET" ] && stale="$stale $n"
 done
+check "the size check measured the 19 commands in frg/ (found $measured)" '[ "$measured" = 19 ]'
 check "no command file over its size ceiling:${over:- none}" '[ -z "$over" ]'
 check "no ceiling kept for a file back within the budget:${stale:- none}" '[ -z "$stale" ]'
 
@@ -78,14 +80,18 @@ check "no python caches installed" '[ -z "$(find "$P2" -name __pycache__ -o -nam
 check "binding init + validate" '(cd "$P2" && python3 scripts/forge/quality_profile.py validate >/dev/null 2>&1)'
 check "binding consumers hold" '(cd "$P2" && python3 scripts/forge/quality_profile.py consumers >/dev/null 2>&1)'
 check "release.md not installed" '[ ! -f "$P2/.claude/commands/release.md" ]'
-check "review-pr command installed" '[ -f "$P2/.claude/commands/review-pr.md" ]'
-check "decompose command installed" '[ -f "$P2/.claude/commands/decompose.md" ]'
+check "review-pr command installed" '[ -f "$P2/.claude/commands/frg/review-pr.md" ]'
+check "decompose command installed" '[ -f "$P2/.claude/commands/frg/decompose.md" ]'
+check "19 commands installed under frg/" '[ "$(ls "$P2/.claude/commands/frg/"*.md | wc -l | tr -d " ")" = 19 ]'
+check "no file the manifest lists as removed is installed" '! jq -r ".removed.files[].path" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -e "$P2/$f" ] && echo "$f"; done | grep -q .'
+check "templateOwned lists exactly the commands in frg/" '[ "$(jq -r ".templateOwned.patterns[]" "$TPL/.claude/template-manifest.json" | grep "^\.claude/commands/frg/" | sort)" = "$(cd "$TPL" && ls .claude/commands/frg/*.md | sort)" ]'
+check "every removed command with a new home names a file Forge ships" 'jq -r ".removed.files[] | .movedTo // empty" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -f "$TPL/$f" ] || exit 1; done'
 check "every template .gitignore line is in the installed .gitignore" '(while IFS= read -r l; do [ -z "$l" ] || grep -qxF -- "$l" "$P2/.gitignore" || exit 1; done < "$TPL/.gitignore")'
 check "maintainer ignore lines not installed" '! grep -qxE "\.idea/|\.npm-cache/" "$P2/.gitignore"'
 check "research/ not installed" '[ ! -d "$P2/research" ]'
-GUARDED="audit breakdown conduct execute-task fix plan review-pr review security specify verify"
-check "constitution guards check a string the stub contains" 'grep -q "to populate_" "$TPL/.claude/templates/constitution.template.md" && for c in $GUARDED; do grep -qF "\`to populate_\`" "$P2/.claude/commands/$c.md" || exit 1; done'
-check "no guard checks the old backtick-less string" '! grep -lF "contains \`_Run /constitute to populate_\`" "$P2/.claude/commands/"*.md >/dev/null'
+GUARDED="audit breakdown conduct implement fix plan review-pr review security specify verify"
+check "constitution guards check a string the stub contains" 'grep -q "to populate_" "$TPL/.claude/templates/constitution.template.md" && for c in $GUARDED; do grep -qF "\`to populate_\`" "$P2/.claude/commands/frg/$c.md" || exit 1; done'
+check "no guard checks the old backtick-less string" '! grep -lF "contains \`_Run /constitute to populate_\`" "$P2/.claude/commands/"*.md "$P2/.claude/commands/frg/"*.md >/dev/null'
 # update.sh on settings.json shapes with no local hook paths must not stop (set -e, pipefail)
 cp "$P2/.claude/hooks/forge/settings-hooks.json" "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-forge-only.txt" 2>&1; rc=$?
@@ -94,7 +100,7 @@ echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-no-hooks.txt" 2>&1; rc=$?
 check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/dup-no-hooks.txt"'
 rm -f "$P2/.claude/settings.json"
-check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
+check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/frg/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
 check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/push-guard.py" ] && [ -x "$P2/scripts/forge/wave-preflight.py" ]'
 check "nested-wait guard and nested-pending installed" '[ -f "$P2/.claude/hooks/forge/nested-wait-guard.py" ] && [ -x "$P2/scripts/forge/nested-pending.py" ]'
 check "nested-wait guard registered for SubagentHandback" 'jq -e "[.hooks.PreToolUse[] | select(.matcher == \"SubagentHandback\") | .hooks[].command] | any(contains(\"nested-wait-guard.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
@@ -137,6 +143,7 @@ review_keys_before="$(review_keys "$P1/.claude/project-config.json")"
 echo "echo project tool" > "$P1/scripts/my-tool.sh"
 echo "# hand-ported copy" > "$P1/scripts/gate.sh"
 echo "<!-- local edit -->" >> "$P1/.claude/commands/fix.md"
+echo "a project command" > "$P1/.claude/commands/my-cmd.md"
 # a project .gitignore without a final newline, and a template line it lacks (union_lines)
 printf 'node_modules/\nproject-local.tmp' > "$P1/.gitignore"
 printf '\n.forge-test-ignore/\n' >> "$TPL/.gitignore"
@@ -159,7 +166,7 @@ check "answering N leaves project-config unchanged" '[ "$cfg_before" = "$(sha "$
 before="$(tree_sum "$P1")"
 "$TPL/update.sh" --dry-run "$P1" < /dev/null > "$WORK/dry.txt" 2>&1
 check "dry run changes nothing" '[ "$before" = "$(tree_sum "$P1")" ]'
-check "dry run flags the edited command for backup" 'grep -q "backup)  .claude/commands/fix.md" "$WORK/dry.txt"'
+check "dry run flags the edited old command for backup before removal" 'grep -qF "REMOVE (local edit → backup)  .claude/commands/fix.md  (now .claude/commands/frg/fix.md)" "$WORK/dry.txt"'
 
 "$TPL/update.sh" --force "$P1" < /dev/null > "$WORK/up1.txt" 2>&1; rc=$?
 check "update 1 exits 0" '[ $rc -eq 0 ]'
@@ -169,9 +176,12 @@ check "duplicates are only reported, never removed" '[ -f "$P1/scripts/gate.sh" 
 check "a project hook without a Forge counterpart is not reported" '! grep -q "DUPLICATE.*project-guard" "$WORK/up1.txt" && ! grep -q "DUPLICATE  scripts/my-tool.sh" "$WORK/up1.txt"'
 check "project script untouched" 'grep -q "project tool" "$P1/scripts/my-tool.sh"'
 check "project hook untouched" '[ -f "$P1/.claude/hooks/project-guard.py" ]'
-check "fix.md now equals the template" 'cmp -s "$TPL/.claude/commands/fix.md" "$P1/.claude/commands/fix.md"'
+check "old fix.md removed, frg/fix.md equals the template" '[ ! -e "$P1/.claude/commands/fix.md" ] && cmp -s "$TPL/.claude/commands/frg/fix.md" "$P1/.claude/commands/frg/fix.md"'
 B1="$(ls -d "$P1"/.claude/.update-backup/*/ 2>/dev/null | head -1)"
 check "edited fix.md backed up with the edit" '[ -n "$B1" ] && grep -q "local edit" "$B1/.claude/commands/fix.md"'
+check "no removed command left after an update from a legacy install" '! jq -r ".removed.files[].path" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -e "$P1/$f" ] && echo "$f"; done | grep -q .'
+check "the project's own command kept" 'grep -q "a project command" "$P1/.claude/commands/my-cmd.md"'
+check "the report lists /execute-task → /frg:implement" 'grep -qF "/execute-task → /frg:implement" "$WORK/up1.txt"'
 check "storage-rules added" '[ -f "$P1/.claude/storage-rules.md" ]'
 check "checksums written" 'cmp -s "$TPL/.claude/template-checksums" "$P1/.claude/template-checksums"'
 check "project hook group kept" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | select((.command? // \"\") | contains(\"project-guard\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
@@ -191,19 +201,19 @@ gi_lines="$(wc -l < "$P1/.gitignore")"
 
 echo "== second update: local edit vs template change, idempotent hooks"
 sleep 1   # distinct backup timestamp
-echo "<!-- second local edit -->" >> "$P1/.claude/commands/verify.md"
+echo "<!-- second local edit -->" >> "$P1/.claude/commands/frg/verify.md"
 sed -i.bak 's/^\*\*Gate\*\*: on/**Gate**: off/' "$P1/.claude/checklists/breakdown-gate.md" && rm -f "$P1/.claude/checklists/breakdown-gate.md.bak"
 rm "$P1/.claude/checklists/test-lens.md"
-echo "<!-- template change -->" >> "$TPL/.claude/commands/breakdown.md"
+echo "<!-- template change -->" >> "$TPL/.claude/commands/frg/breakdown.md"
 (cd "$TPL" && ./update.sh --write-checksums >/dev/null)
 "$TPL/update.sh" --force "$P1" < /dev/null > "$WORK/up2.txt" 2>&1; rc=$?
 check "update 2 exits 0" '[ $rc -eq 0 ]'
 B2="$(ls -d "$P1"/.claude/.update-backup/*/ | sort | tail -1)"
 check "second backup dir is new" '[ "$B1" != "$B2" ]'
-check "locally edited verify.md backed up" 'grep -q "second local edit" "$B2/.claude/commands/verify.md"'
-check "template-changed breakdown.md not backed up" '[ ! -f "$B2/.claude/commands/breakdown.md" ]'
-check "breakdown.md updated" 'grep -q "template change" "$P1/.claude/commands/breakdown.md"'
-check "unchanged fix.md not backed up again" '[ ! -f "$B2/.claude/commands/fix.md" ]'
+check "locally edited verify.md backed up" 'grep -q "second local edit" "$B2/.claude/commands/frg/verify.md"'
+check "template-changed breakdown.md not backed up" '[ ! -f "$B2/.claude/commands/frg/breakdown.md" ]'
+check "breakdown.md updated" 'grep -q "template change" "$P1/.claude/commands/frg/breakdown.md"'
+check "unchanged fix.md not backed up again" '[ ! -f "$B2/.claude/commands/frg/fix.md" ] && [ ! -e "$P1/.claude/commands/fix.md" ]'
 check "forge hook entry still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | select((.command? // \"\") | contains(\"fake-guard\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
 check "project-edited checklist kept" 'grep -q "^\*\*Gate\*\*: off" "$P1/.claude/checklists/breakdown-gate.md"'
 check "deleted checklist restored" '[ -f "$P1/.claude/checklists/test-lens.md" ]'
