@@ -85,7 +85,7 @@ Source: `.claude/commands/research.md`
 
 **Branch.** It checks that you are in a git repository and finds the default branch. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to branch off the current branch, switch to the default branch first, or continue without a spec branch.
 
-**Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/audit` is due or blocking issues are open. If it is blocked, you choose: run `/audit` first, or start anyway, and your reason is written into the spec header.
+**Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/audit` is due or blocking issues are open. If it is blocked, you choose: run `/audit` first, or start anyway, and your reason is written into the spec header. Where the project runs `check-pr` in CI, a spec started anyway fails it until the gate opens; the question says so.
 
 **Reading.** It reads the constitution (and stops if `/constitute` has never filled it in), memory, `CLAUDE.md` and the relevant `docs/`. If a research report is given, it checks the report is still fresh: it compares the investigated commit with the current integration branch on the scoped paths. If anything there changed, the report's findings are not used (its request still is), and you are asked to re-run `/research`.
 

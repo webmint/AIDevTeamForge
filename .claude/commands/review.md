@@ -20,7 +20,7 @@ Launches specialist review agents (security, performance, test assessment) on co
    - Task titles and completion status
    - Completion Notes (files changed, deviations)
 4. Read `constitution.md`
-   - **Guard**: If `constitution.md` contains `_Run /constitute to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/review`."
+   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/review`."
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
 6. Collect the list of all changed files across all tasks (from task completion notes) and deduplicate
 

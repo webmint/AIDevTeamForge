@@ -150,14 +150,14 @@ Write the constitution using:
 For example, for a Vue 3 + Clean Architecture project at maximum strictness:
 
 ```markdown
-### 4.1 ALWAYS Do
+### 4.1.1 ALWAYS Do
 - Always use `<script setup lang="ts">` for Vue components
 - Always define props with `defineProps<{...}>()` (TypeScript generic syntax, not runtime)
 - Always use `computed()` for derived state — never compute in template
 - Always return `Either<Error, T>` from repository methods
 - Always handle both Left and Right when consuming Either values
 
-### 4.2 NEVER Do
+### 4.2.1 NEVER Do
 - Never use `any` type — use `unknown` and type-narrow, or define a proper interface
 - Never import from data layer in presentation layer (go through domain)
 - Never mutate reactive state directly outside Pinia actions
@@ -165,7 +165,7 @@ For example, for a Vue 3 + Clean Architecture project at maximum strictness:
 - Never commit `.env` files or API keys
 - Never use `// @ts-ignore` — fix the type instead
 
-### 4.3 PREFER
+### 4.3.1 PREFER
 - Prefer `composables` over mixins
 - Prefer named exports over default exports
 - Prefer `const` over `let`
@@ -397,7 +397,7 @@ These will be enforced in all future tasks. Should I make any changes?"
 ## PHASE 4: Integrate (both modes)
 
 After approval:
-1. Update `.claude/memory/MEMORY.md` with a link to the constitution and key rules summary
+1. Update `.claude/memory/MEMORY.md` with a link to the constitution
 2. Verify that `CLAUDE.md` references the constitution
 3. Confirm that all agents can access the constitution path
 4. **Fill the project binding** `.claude/quality-profile.json` (written by `/setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:

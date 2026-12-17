@@ -36,7 +36,7 @@ Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
 **Checkpoint**: At the start of execution, create an empty checkpoint in the source repo:
 `git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty` → store hash as `$SOURCE_CHECKPOINT`
 
-**WIP commit**: After code passes verification (Phase 3.3), commit all source changes:
+**WIP commit**: After code passes verification (Phase 3.2), commit all source changes:
 `git -C $SOURCE_ROOT add -A && git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -m "[WIP] source changes"`
 
 **Squash**: For execute-task, source WIP commits are NOT squashed here — they accumulate across tasks and are squashed by `/finalize` when the feature is approved.
@@ -106,7 +106,7 @@ In a multi-task queue the current task is always the first item; after it comple
 ### 1.2: Load Context
 
 0. Read `.claude/session-state.md` if it exists.
-   - **Check workspace mode**: Read the Source Root from `CLAUDE.md`. If it is not `.`, this is a wrapper project. All source code lives under the Source Root. Verify no Claude artifacts are created inside the Source Root during post-agent verification (Phase 3.3).
+   - **Check workspace mode**: Read the Source Root from `CLAUDE.md`. If it is not `.`, this is a wrapper project. All source code lives under the Source Root. Verify no Claude artifacts are created inside the Source Root during post-agent verification (Phase 3.2).
      - **Source repo tracking** (wrapper mode only): Record the source repo's current HEAD as `$SOURCE_CHECKPOINT` (`git -C $SOURCE_ROOT rev-parse HEAD`) and the source branch name (`git -C $SOURCE_ROOT branch --show-current`). These are needed for WIP commits and recovery.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
@@ -131,7 +131,7 @@ Verify:
 
 Before writing code, verify:
 
-1. **Constitution populated**: If `constitution.md` contains `_Run /constitute to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/execute-task`."
+1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/execute-task`."
 2. **Constitution compliance**: Does the planned change violate any NON-NEGOTIABLE rules?
 3. **Memory check**: Does MEMORY.md have any warnings about similar changes?
 4. **File state check**:

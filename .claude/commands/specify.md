@@ -62,7 +62,7 @@ Wait for user choice and execute accordingly.
 
 When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge/audit-gate.py start-line`. When the request remediates audit themes, its type follows "Spec type" in Phase 4 like any spec's: structural when it preserves behaviour; a behaviour change is split or goes through a change spec or a feature spec; ask the user when unsure. The spec runs `start-line --remediation "#n,#m"` instead, naming the blocking issues it fixes (without an issue tracker, the theme ids: `--remediation T1,T3`):
 - **Exit 0**: keep the printed `Audit gate: …` line; Phase 4 writes it verbatim into the spec header.
-- **Exit 1**: show the printed reason and ask the user: run `/audit` first (stop here), or start anyway. On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`.
+- **Exit 1**: show the printed reason and ask the user: run `/audit` first (stop here), or start anyway (where the project runs `check-pr`, the PR fails it until the gate opens). On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`.
   **Autonomous mode** (`_autonomous-mode.md`, point `audit-gate`): STOP 8 — return `blocked (audit due)`; never start anyway.
 
 - **Exit 2**: show the error line (for example an `integrationRef` that does not resolve yet), note it in the HARD GATE summary and continue. A remediation request needs its printed line (without it `check-pr` rejects the spec while the gate is blocked): fix the cause (for example `git fetch` the integration ref) and run it again; when it still exits 2, ask the user how to proceed.
@@ -88,7 +88,7 @@ Read the user's description from `$ARGUMENTS`, or from the report's Request bloc
 
 Before doing ANY analysis, read these files for context:
 1. `constitution.md` — project rules and patterns
-   - **Guard**: If `constitution.md` contains `_Run /constitute to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/specify`."
+   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/specify`."
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
 4. Read relevant project documentation from `docs/` (if the directory exists):

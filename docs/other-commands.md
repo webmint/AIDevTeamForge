@@ -224,7 +224,7 @@ Every agent is told that a defect against a requirement needs a criterion the co
 
 ### What runs
 
-The PR head and base are fetched into temporary refs (deleted again before the command ends). Then, in parallel: the code-reviewer at maximum strictness (constitution, architecture, and a search of the whole repository for existing patterns, so a new way of doing something the repository already does is at least a Warning, and a hand-written type that overlaps a generated or shared one is Critical), a check that comments and docs in the PR tell the truth (only when the PR head could be fetched), the security-reviewer, the performance-analyst, and the qa-engineer for test coverage and strength. Agents that are not installed are listed as skipped.
+The PR head and base are fetched into temporary refs (deleted again before the command ends). Then, in parallel: the code-reviewer at maximum strictness (constitution, architecture, and a search of the whole repository for existing patterns, so a new way of doing something the repository already does is at least a Warning, and a hand-written type that overlaps a generated or shared one is Critical), a check that comments and docs in the PR tell the truth (only when the PR head could be fetched), the security-reviewer, the performance-analyst (or, without one, the code-reviewer answering the scale questions), and the qa-engineer for test coverage and strength. Agents that are not installed are listed as skipped.
 
 The output is a report in chat only (nothing written to `specs/`, no comments posted on the PR) ending with a verdict: BLOCK for any Critical, REQUEST CHANGES for cheap-to-fix warnings, APPROVE WITH WARNINGS when the rest can be follow-up issues, or APPROVE. Severities are never lowered when presenting. The review holds for the head commit it names; a new push needs a new run.
 
@@ -276,7 +276,7 @@ Source: `.claude/commands/decompose.md`, `.claude/commands/_decompose-parts.md`
 
 | Argument | Scope |
 |---|---|
-| (empty) | Source files changed since the last commit that touched `docs/`, plus uncommitted changes |
+| (empty) | Source files changed since the last commit that touched `docs/`, plus uncommitted changes. In wrapper mode the source repository is compared from its last commit before that docs commit |
 | `--since <commit>` | Source files changed since that commit |
 | `--module <name>` | Every source file in that module, regardless of history |
 | `--all` | Hands over to `/onboard`, which rescans everything and keeps existing docs |

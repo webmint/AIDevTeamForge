@@ -6,7 +6,7 @@ user-invocable: false
 
 This file is the single source of truth for assigning agents based on the files being changed. Referenced by `/breakdown` and `/fix`.
 
-Each command reads this table and selects the agent whose row best matches the files involved. If the specific agent doesn't exist in `.claude/agents/` (not all projects generate all agents), fall back to `architect`.
+Each command reads this table and selects the agent whose row best matches the files involved. If the specific agent doesn't exist in `.claude/agents/` (not all projects generate all agents), use the Do-tier specialist of the layer the files sit in (`backend-engineer`, `frontend-engineer`, `mobile-engineer`), else `architect`; when none of them exists, launch `general-purpose` with the selected row's role, and its prompt says so.
 
 ## Assignment Table
 

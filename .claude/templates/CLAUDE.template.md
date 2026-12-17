@@ -138,7 +138,7 @@ This file is:
 - **Fixed-size** — always fully overwritten, never appended, max ~40 lines
 - **A sliding window** — only tracks the last 3 tasks' modifications and last 3 decisions
 - **Not a history log** — history lives in task completion notes (`specs/`) and `MEMORY.md`
-- **Updated automatically** by `/execute-task` (Phase 7); closed by `/finalize` (Phase 3.5) with a "no active feature" snapshot after the squash; reset by `/specify` for the next feature
+- **Updated automatically** by `/execute-task` (Phase 5); closed by `/finalize` (Phase 3.5) with a "no active feature" snapshot after the squash; reset by `/specify` for the next feature
 
 If you run `/clear` or context is compacted, session-state.md ensures the next `/execute-task` can bootstrap without re-discovering state.
 
@@ -148,7 +148,7 @@ The `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures the main-
 
 ### Crash Recovery
 
-If a task execution is interrupted (power loss, terminal crash, network drop), the next `/execute-task` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/execute-task` or `/fix`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Git checkpoint commits (`[WIP]` prefix) preserve partial work and are squashed into a clean feature commit by `/finalize` when the feature is approved.
+If a task execution is interrupted (power loss, terminal crash, network drop), the next `/execute-task` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/execute-task` or `/fix`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Checkpoint (`[checkpoint]`) and `[WIP]` commits preserve partial work and are squashed into a clean feature commit by `/finalize` when the feature is approved.
 
 ## References
 

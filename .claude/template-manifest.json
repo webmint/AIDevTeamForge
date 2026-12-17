@@ -80,7 +80,13 @@
       ".claude/agents/.baseline/**",
       ".claude/.baseline/**",
       "DEVELOPMENT-STATUS.md",
-      ".claude/.update-backup/**"
+      ".claude/.update-backup/**",
+      ".claude/quality-profile.json",
+      ".claude/delivery-status.md",
+      ".claude/setup-complete",
+      ".claude/.gate-logs/**",
+      "audits/**",
+      "decompositions/**"
     ]
   },
   "mergeFiles": {
@@ -120,7 +126,6 @@
     "patterns": [
       "specs/.gitkeep",
       "bugs/.gitkeep",
-      "research/.gitkeep",
       ".claude/checklists/**"
     ]
   }

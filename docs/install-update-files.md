@@ -19,7 +19,8 @@ The target folder must already exist. In wrapper mode the inner folder must exis
 |--------|-------|
 | `.claude/` | Commands, shared command parts, checklists, Forge hooks (`.claude/hooks/forge/`), agent and file templates (`.claude/templates/`), `storage-rules.md`, the update manifest and the checksum file |
 | `scripts/` | Forge's check scripts under `scripts/forge/`, plus `scripts/chrome-devtools-mcp.sh` |
-| `specs/`, `bugs/`, `research/` | Empty folders (each holds only a `.gitkeep`) |
+| `specs/`, `bugs/` | Empty folders (each holds only a `.gitkeep`) |
+| `.gitignore` | Forge's ignore lines (`wip.md`, `session-state.md`, update backups, gate logs, Python caches) are added to the project's `.gitignore`, created if missing; lines already there are not repeated |
 | `.mcp.json` | The MCP server list |
 | `.claude/template-version` | The installed Forge version, written for later updates |
 
@@ -112,11 +113,11 @@ The manifest `.claude/template-manifest.json` sorts every file into a category:
 | Category | Examples | What `update.sh` does |
 |----------|----------|------------------------|
 | **Forge-owned** | Every command in `.claude/commands/`, `.claude/storage-rules.md`, the manifest, the checksum file, everything under `.claude/hooks/forge/` and `scripts/forge/`, `scripts/chrome-devtools-mcp.sh` | Overwritten with the new version (backed up first if you edited it, see below); added if missing |
-| **Derived from templates** | The agents in `.claude/agents/`, `CLAUDE.md` | Three-way merged, keeping your additions (see below). Only agents the project already has are updated; new agent templates are not added |
+| **Derived from templates** | The agents in `.claude/agents/`, `CLAUDE.md` | Three-way merged, keeping your additions (see below). Only agents the project already has are updated; new agent templates are not added. To add one, copy `.claude/templates/agents/<name>.template.md` from the Forge clone to `.claude/agents/<name>.md` and fill its placeholders from `.claude/project-config.json` |
 | **Forge hooks in settings** | The Forge entries in `.claude/settings.json` | Every hook entry whose command points into `.claude/hooks/forge/` is removed and the current Forge set is added; your own hooks stay untouched. Skipped when `settings.json` does not exist yet (the wizard does the first merge) |
 | **Merged files** | `.mcp.json`, `.gitignore` | `.mcp.json`: new MCP servers are added, your existing ones win on any conflict. `.gitignore`: lines missing from yours are appended. If the file does not exist, it is copied |
-| **Copied if missing** | `.claude/checklists/*`, `specs/.gitkeep`, `bugs/.gitkeep`, `research/.gitkeep` | Copied only when absent. Checklists are yours after install: never overwritten, but a deleted one is restored |
-| **Project-owned** | `constitution.md`, `project-config.json`, `settings.json`, memory, `specs/`, `bugs/`, `docs/`, baselines, backups, `session-state.md`, `wip.md` | Never touched (except the targeted settings and config changes above). The plan only reports how many it skipped |
+| **Copied if missing** | `.claude/checklists/*`, `specs/.gitkeep`, `bugs/.gitkeep` | Copied only when absent. Checklists are yours after install: never overwritten, but a deleted one is restored |
+| **Project-owned** | `constitution.md`, `project-config.json`, `settings.json`, memory, `specs/`, `bugs/`, `docs/`, baselines, backups, `session-state.md`, `wip.md`, `quality-profile.json`, `delivery-status.md`, `setup-complete`, gate logs, `audits/`, `decompositions/` | Never touched (except the targeted settings and config changes above). The plan only reports how many it skipped |
 | **Forge repository only** | `install.sh`, `update.sh`, `/release`, `tests/`, internal audit notes | Never copied to projects |
 
 Because Forge ships its own scripts and hooks only under `scripts/forge/` and `.claude/hooks/forge/`, anything else under `scripts/` and `.claude/hooks/` belongs to your project. Never put your own hooks into `.claude/hooks/forge/`: that folder is replaced on update.
@@ -218,7 +219,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 
 Projects that set `decisionRecords` in `quality-profile.json` also keep one decision file per unit of work, in the folder that setting names.
 
-A note on ignoring: the "ignored" entries above come from Forge's `.gitignore`, which only `update.sh` merges into a project. Right after a fresh install, until the first update, add those lines to your `.gitignore` yourself.
+A note on ignoring: the "ignored" entries above come from Forge's `.gitignore`, which `install.sh` adds to the project's `.gitignore` and `update.sh` merges again on every update.
 
 ### Outside the working tree
 

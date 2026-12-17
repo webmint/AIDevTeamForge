@@ -40,7 +40,7 @@ Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
 
 **Squash** (at Phase 8.1.1): Propose a commit message and ask user to confirm before committing:
 1. Extract ticket ID from source branch name — first match of `[A-Z]{2,}-[0-9]+`
-2. Generate description from bug description (Phase 2.2), without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them
+2. Generate description from bug description (Phase 2.4), without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them
 3. Present to user: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
    **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.
 4. On confirmation: `git -C $SOURCE_ROOT reset --soft $SOURCE_CHECKPOINT && git -C $SOURCE_ROOT commit -m "<confirmed message>"`
@@ -142,17 +142,13 @@ Identify the root cause BEFORE writing any code.
 - Trace each error to its source file
 - Check for recent changes that may have caused the regression (`git log --oneline -10`)
 
-### 2.2: Document Root Cause
-
-Before proceeding, clearly state:
-
 ### 2.2a: Class Sweep
 
 Name the class of the defect (the kind of mistake, not this instance) and search the scopes (`.claude/quality-profile.json` → `searchScopes`, via `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) for siblings of the same class; prefer a class-level guard (a constraint, a shared validator, a catalog test) over a call-site patch. State it in the report as `Class: <class> — siblings found n, fixed n`, plus the issue number when the unfixed siblings are filed.
 
 ### 2.3: Select Fix Agent
 
-Read `.claude/commands/_agent-assignment.md` and select the agent based on the affected file's layer. If the selected agent doesn't exist in `.claude/agents/`, fall back to `architect`.
+Read `.claude/commands/_agent-assignment.md` and select the agent based on the affected file's layer. If the selected agent doesn't exist, use that file's fallback.
 
 ### 2.4: Present Diagnosis
 
@@ -175,7 +171,7 @@ Present this to the user. **HARD GATE**: apply no fix until the user agrees with
 
 Before writing ANY code, verify:
 
-1. **Constitution populated**: If `constitution.md` contains `_Run /constitute to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/fix`."
+1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/fix`."
 2. **Constitution compliance**: Does the planned fix violate any NON-NEGOTIABLE rules?
 3. **Memory check**: Does MEMORY.md have any warnings about similar changes or this area of code?
 4. **File state check**: Are the target files in a clean state? (`git status`)
@@ -407,7 +403,7 @@ Construct the prompt with two parts:
 A bug fix changed these files. Evaluate whether documentation needs updating.
 
 ## Bug Context
-[Bug description and root cause from Phase 2.2]
+[Bug description and root cause from Phase 2.4]
 
 ## Files Changed
 [List of changed files]
@@ -467,7 +463,7 @@ If this fix was initiated from a bug file (detected in Phase 1.0):
 1. Update the bug file's **Status** to "Fixed"
 2. Fill in the **Fixed** date with today's date (YYYY-MM-DD)
 3. Fill in the **Fix Notes** section with:
-   - The root cause from Phase 2.2
+   - The root cause from Phase 2.4
    - A 1-2 sentence summary of what was changed
    - The commit reference from Phase 8.1
 

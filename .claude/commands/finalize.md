@@ -191,7 +191,7 @@ Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single cl
    rewriting shared history. Consider using an interactive rebase before creating a PR.
    ```
 
-**Source repo squash** (wrapper mode only, `SOURCE_ROOT != "."`): Also run the Source Repo Squash procedure from the Source Repo Auto-Commit section above.
+**Source repo squash** (wrapper mode only, `SOURCE_ROOT != "."`): Also run the **Squash** step of "Source Repo Auto-Commit" above.
 
 ## PHASE 3.5: Close Session State
 
@@ -243,6 +243,7 @@ In words (`CLAUDE.md` → "Talking to the User"):
 **Ratchets lowered**: [names, or "none"]
 **Structural follow-ups**: [undecided hub edits and copies from review.md, seam first, or "none"]
 **Session state**: [closed (no active feature) / skipped (no file) / skipped (autonomous runner)]
+**Pre-scaffolding notes left**: [the hits Phase 2.5 left, or omit the line]
 
 Feature is ready for PR.
 ```

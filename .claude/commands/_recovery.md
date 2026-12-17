@@ -74,12 +74,12 @@ First, check the Phase field in wip.md to determine where execution was interrup
 
 For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
-- **Phase 4 (Complete)** — for `execute-task`: the task was verified, reviewed, and marked complete. Code is committed. Delete wip.md and continue to Phase 5 (bookkeeping).
-- **Phase 8 (squash-related)** — for `fix`: check whether the squash already happened. If wip.md says "Squash Applied", retry the commit only. If squash hasn't happened, run the squash from the start.
+- **Phase 4 (Complete)** — for `execute-task`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless `git status --porcelain` is empty (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
+- **Phase 8 (squash-related)** — for `fix`: `git log --oneline <Rollback Point commit>..HEAD` still lists `[WIP]` commits → run 8.1 from the start; it lists none and `git diff --cached --quiet` fails → the reset ran: run the commit only; otherwise the squash is done: continue at 8.1.1.
 
 - **All other phases (3, 4, etc.):**
   - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files listed in the WIP marker
-  - If they pass, jump to the phase AFTER the interrupted phase
+  - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/fix` stopped in Code Review is reviewed again). For the implementing phase (`execute-task` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
   - If they fail, inform the user — the code is in a broken state. Recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**

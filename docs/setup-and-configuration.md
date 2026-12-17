@@ -84,7 +84,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 | `constitution.md` | A stub: header filled in, universal rules already present, project sections waiting for `/constitute` |
 | `docs/overview.md`, `docs/architecture.md`, `docs/features/`, `docs/guides/`, `docs/api/` (API projects only) | Documentation stubs. If `docs/` already exists in an existing project the wizard leaves it alone |
 | `.mcp.json` | Gains the `chrome-devtools` server only when acceptance criteria are checked in the browser (Auto or Browser only) |
-| `.gitignore` | Wrapper mode only: the inner source folder is ignored by the wrapper repository |
+| `.gitignore` | Wrapper mode: the inner source folder is ignored by the wrapper repository (`install.sh` has already added Forge's own ignore lines) |
 | `.claude/project-config.json` | Every value used during generation (see [the config keys](#2-claudeproject-configjson)) |
 | `.claude/quality-profile.json` | The project binding of the quality mechanisms, almost empty at this point (see [the quality profile](#6-the-quality-profile)) |
 | `.claude/setup-complete` | A marker with the date, written last, so an interrupted run can be told apart from a finished one |
@@ -190,7 +190,7 @@ After approval it links the constitution from memory, checks that `CLAUDE.md` re
 
 ### 4.3 How the rest of Forge uses it
 
-- **Guard.** `/specify`, `/plan`, `/breakdown`, `/execute-task`, `/review`, `/verify`, `/fix`, `/audit`, `/review-pr` and `/conduct` refuse to run while the constitution still contains the "Run /constitute to populate" placeholder.
+- **Guard.** `/specify`, `/plan`, `/breakdown`, `/execute-task`, `/review`, `/verify`, `/fix`, `/audit`, `/review-pr`, `/security` and `/conduct` refuse to run while the constitution still contains the "Run /constitute to populate" placeholder.
 - **Implementation.** `/execute-task` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
 - **Review.** In `/review`, a security finding that breaks a constitution rule is always Critical.
 
@@ -215,7 +215,7 @@ It works in four steps:
    | over 1000 | Samples: all type, entry-point and route files plus two or three representative files per module; `docs/overview.md` then says the scan was sample-based |
 
    Subagents read type, index and route files in full, but only signatures of implementation files and only the names of tests. At most eight run at once, and each returns at most 50 lines.
-3. **Writing.** The `tech-writer` agent, in onboarding mode, writes `docs/overview.md` (purpose, stack, annotated structure, entry points, commands, module map, cross-module dependencies), `docs/architecture.md` (pattern, layers, module structure, error handling, state, API, data flow, key types, boundaries), one `docs/features/<module>.md` per real feature area, and `docs/api/<resource>.md` when there are endpoints. Every code example must be copied from the real code; every path is checked; constitution rules are not repeated; source files are never touched. Existing non-stub docs are updated rather than replaced, and you are asked before anything real is overwritten.
+3. **Writing.** The `tech-writer` agent, in onboarding mode, writes `docs/overview.md` (purpose, stack, annotated structure, entry points, commands, module map, cross-module dependencies), `docs/architecture.md` (pattern, layers, module structure, error handling, state, API, data flow, key types, boundaries), one `docs/features/<module>.md` per real feature area, and `docs/api/<resource>.md` when there are endpoints. Every code example must be copied from the real code; every path is checked; constitution rules are not repeated; source files are never touched. The prompt lists the existing non-stub docs; the tech-writer updates them in place and never rewrites one whole.
 4. **Memory and profile.** Findings come back as module boundaries, dependency warnings, complex areas and inconsistencies, and are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
 
 The docs it writes are aimed at agents, not humans: explicit, structured and precise.
