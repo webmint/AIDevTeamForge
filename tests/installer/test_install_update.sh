@@ -105,6 +105,7 @@ check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/p
 check "nested-wait guard and nested-pending installed" '[ -f "$P2/.claude/hooks/forge/nested-wait-guard.py" ] && [ -x "$P2/scripts/forge/nested-pending.py" ]'
 check "nested-wait guard registered for SubagentHandback" 'jq -e "[.hooks.PreToolUse[] | select(.matcher == \"SubagentHandback\") | .hooks[].command] | any(contains(\"nested-wait-guard.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 check "push guard registered in the hook fragment" 'jq -e "[.hooks.PreToolUse[].hooks[].command] | any(contains(\"push-guard.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
+check "conductor start note registered for SessionStart, no matcher" 'jq -e "[.hooks.SessionStart[] | select(has(\"matcher\") | not) | .hooks[].command] | any(contains(\"conductor-start.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 FORCE='{"tool_name":"Bash","tool_input":{"command":"git push --force origin spec/001-x"}}'
 check "push guard inactive in interactive mode" '(printf %s "$FORCE" | CLAUDE_PROJECT_DIR="$P2" python3 "$P2/.claude/hooks/forge/push-guard.py" >/dev/null 2>&1)'
 echo '{"DELIVERY_MODE": "autonomous", "DEFAULT_BRANCH": "main"}' > "$P2/.claude/project-config.json"
@@ -129,6 +130,9 @@ cat > "$P1/.claude/settings.json" <<'JSON'
     ],
     "PostToolUse": [
       { "matcher": "*", "hooks": [ { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-guard.py\" || true" } ] }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "python3 .claude/hooks/project-start.py" } ] }
     ]
   },
   "permissions": { "allow": ["Read"] }
@@ -153,6 +157,9 @@ cat > "$TPL/.claude/hooks/forge/settings-hooks.json" <<'JSON'
   "hooks": {
     "PreToolUse": [
       { "matcher": "Bash", "hooks": [ { "type": "command", "command": "python3 .claude/hooks/forge/fake-guard.py" } ] }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "python3 .claude/hooks/forge/fake-start.py" } ] }
     ]
   }
 }
@@ -218,6 +225,7 @@ check "forge hook entry still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | sel
 check "project-edited checklist kept" 'grep -q "^\*\*Gate\*\*: off" "$P1/.claude/checklists/breakdown-gate.md"'
 check "deleted checklist restored" '[ -f "$P1/.claude/checklists/test-lens.md" ]'
 check "project hook group still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | select((.command? // \"\") | contains(\"project-guard\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
+check "forge and project SessionStart hooks each once after two updates" '[ "$(jq "[.hooks.SessionStart[].hooks[] | select(.command | contains(\"fake-start\"))] | length" "$P1/.claude/settings.json")" = 1 ] && [ "$(jq "[.hooks.SessionStart[].hooks[] | select(.command | contains(\"project-start\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 check "update keeps an existing research/" '[ -d "$P1/research" ]'
 
