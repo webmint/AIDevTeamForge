@@ -41,7 +41,7 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
    ```
    If 1–3 exist, proceed and note the missing ones for the report's "Agents skipped (not installed)" section.
 
-3. Read `constitution.md`. **Guard**: if it contains `_Run /constitute to populate_`, stop with:
+3. Read `constitution.md`. **Guard**: if it contains `to populate_`, stop with:
    ```
    ⛔ constitution.md has not been populated yet. Run /constitute before /audit.
    ```
@@ -119,7 +119,7 @@ If `CLAUDE.md` specifies `SOURCE_ROOT != "."`, source files live under that path
 
 ## PHASE 3 — Launch Adversarial Agents
 
-For each **available** agent (from Phase 1 step 2), build the prompt as follows:
+First delete any `audits/.tmp-*.md` left by an interrupted run: Phase 4 would read it as this run's output. For each **available** agent (from Phase 1 step 2), build the prompt as follows:
 
 1. Read `.claude/agents/<agent>.md` and include its **full content** as the opening section of the agent prompt.
 2. Append the **Adversarial Preamble** (verbatim, see below).
@@ -424,7 +424,6 @@ A triage view over the validated findings; it never merges findings or changes t
 
 ## PHASE 5 — Write Report
 
-0. **Cleanup stale temp files**: at the start of Phase 5, delete any leftover `audits/.tmp-*.md` files from a prior interrupted run. (Phase 4 deletes them on success; this catches the failure case.)
 1. `mkdir -p audits` (top-level `audits/` directory at workspace root, **not** `docs/audits/`, even in wrapper mode).
 2. **First-run only**: if `audits/.gitignore` does not exist, create it with the single line `.tmp-*.md`. This prevents temp files from ever being committed even if `audits/` is added to git.
 3. Compute output path: `audits/YYYY-MM-DD-audit.md`. If exists, append `-2`, `-3`, ... until unused.

@@ -63,6 +63,7 @@ Launch the tech-writer agent using the Agent tool with the prompt built below. T
 2. The module map from Phase 1.2
 3. The scan strategy from Phase 1.3
 4. The complete onboarding instructions (Section A below)
+5. The list of existing non-stub files in `docs/`
 
 ### Prompt Template for Tech-Writer Agent
 
@@ -86,6 +87,10 @@ You are operating in **ONBOARDING MODE**. This is NOT your normal task-documenta
 ## Your Mission
 
 Generate complete project documentation in `docs/` that will serve as the **knowledge base for all Claude Code agents**. Every agent reads from `docs/` before making changes. The quality of your documentation directly determines how well agents understand and work with this codebase.
+
+## Existing Docs
+
+[Insert the files under `docs/` with real content (not stubs), or "none"]. Update each in place: keep every statement the code still bears out, correct what is false, add what is missing; never rewrite one whole. List each one you changed in your result.
 
 ## Documentation Requirements
 
@@ -182,5 +187,5 @@ All agents will now use these docs as their knowledge base when executing tasks.
 4. **Accuracy over coverage** — if you can't determine what a module does from its signatures and types, say so honestly in the docs rather than guessing
 5. **Real code only** — every code example in docs must be copied from the actual codebase, never invented
 6. **No constitution duplication** — docs describe HOW the code works. The constitution describes the RULES. Don't repeat constitution rules in docs
-7. **Preserve existing docs** — if `docs/` already has real content (not stubs), update rather than overwrite. Ask the user before replacing non-stub content
+7. **Preserve existing docs** — the prompt lists the non-stub files in `docs/` ("Existing Docs"); the tech-writer updates them in place and never rewrites one whole
 8. **This is for agents** — the primary audience is Claude Code agents, not humans. Write docs that help an AI understand the codebase quickly: be explicit, structured, and precise. Avoid vague descriptions

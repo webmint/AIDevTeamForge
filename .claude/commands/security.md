@@ -21,6 +21,7 @@ On-demand security review of specific files, directories, or the entire codebase
 ## PHASE 1: Load Context
 
 1. Read `constitution.md` — extract security-related rules (Section 3.2 Error Handling, Section 4.2 NEVER DO, any project-specific security rules)
+   - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/security`."
 2. Read `.claude/memory/MEMORY.md` — check for known security pitfalls
 3. Read `CLAUDE.md` — note Source Root (for wrapper mode), project type, framework
 

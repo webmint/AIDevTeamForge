@@ -54,7 +54,7 @@ Create `bugs/NNN-short-description.md`:
 
 | File | Detail |
 |------|--------|
-| [path/to/file.ts] | [line number or area, if known] |
+| [path/to/file.ts] | [function or area, if known] |
 
 ## Evidence
 

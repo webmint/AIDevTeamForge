@@ -142,7 +142,7 @@ Source: `.claude/commands/_multi-task-continuation.md`
 
 | Option | What it does |
 |--------|--------------|
-| Resume | Re-runs type check, lint and build on the files in the marker. If they pass, it continues after the interrupted phase; if not, it recommends rolling back. A crash after the task was already complete goes straight to bookkeeping. |
+| Resume | Re-runs type check, lint and build on the files in the marker. If they pass, it resumes at the recorded phase, which may not have finished (an interrupted code review runs again); after the implementing phase it moves to the checks. If they fail, it recommends rolling back. A crash during completion finishes the task file and the commit if they are missing, then goes to bookkeeping. |
 | Rollback and retry | Stashes uncommitted changes (just in case), resets to the checkpoint hash from the marker (and the client repository to its checkpoint in wrapper mode), deletes the marker and runs the task again from the start |
 | Rollback and skip | The same reset, then the task is set to Pending and you decide what to do next |
 | Keep changes, mark manual | Deletes only the marker; git is left as it is and you finish the task by hand |
@@ -206,7 +206,7 @@ Source: `.claude/commands/review.md`
 
 `/verify` checks the finished feature against its spec and against your original request, runs the integration checks, and gives a verdict. It never changes source code and never calls `/fix`; you decide what happens next.
 
-**Review findings.** If `review.md` exists, Critical and High security findings become Critical issues, Medium becomes Warning, performance problems that break a criterion become Warnings, and test-coverage gaps become Warnings. Without a review report, `/verify` warns and goes on, but the verdict is weaker.
+**Review findings.** If `review.md` exists, Critical and High security findings become Critical issues, Medium becomes Warning, performance problems that break a criterion become Warnings, and test-coverage gaps become Warnings. For the adoption, structural and comment-truth sections, `/verify` re-runs the structural commands and re-reads each cited line: a finding still there keeps its severity, a fixed one is noted as fixed after review. Without a review report, `/verify` warns and goes on, but the verdict is weaker.
 
 **Acceptance criteria.** How each criterion is checked depends on the `AC_VERIFICATION` setting in `.claude/project-config.json`:
 

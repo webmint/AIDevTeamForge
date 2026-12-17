@@ -53,7 +53,7 @@ Presets the wizard offers (any host works with its own commands):
 
 1. **Commands**: when `PR_VIEW_COMMAND` or `PR_DIFF_COMMAND` is unset, stop: "⛔ /review-pr needs `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` in `.claude/project-config.json` (re-run `/setup-wizard` or set them by hand; presets are in `.claude/commands/review-pr.md`)."
 2. **Constitution**: read `constitution.md` in full.
-   - **Guard**: if it contains `_Run /constitute to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/review-pr`."
+   - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/review-pr`."
 3. **Resolve the PR number** from `$ARGUMENTS`:
    - A number or a URL: use the number.
    - An issue key: when `PR_SEARCH_COMMAND` is unset, ask for the PR number. Otherwise run it with `<KEY>` replaced by the key (never by other text of the argument). One PR: use it. Several: list them and ask which one. None: say so and stop. Never guess a number.
@@ -108,7 +108,7 @@ If the agent doesn't exist, note in the report: _Skipped — no security-reviewe
 
 ## PHASE 4: Performance Review
 
-If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent with the diff, the changed files and how to read them at the PR head, the criteria list as in PHASE 2 item 2 (performance-relevant criteria) and the MEMORY.md anti-patterns. If it doesn't exist, note in the report: _Skipped — no performance-analyst agent configured._
+If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent with the diff, the changed files and how to read them at the PR head, the criteria list as in PHASE 2 item 2 (performance-relevant criteria) and the MEMORY.md anti-patterns. If it doesn't exist, launch the **code-reviewer** agent instead, with the same inputs and "Answer only the scale questions"; its `### Performance` findings fill the performance section, which notes: _Covered by the code reviewer; no performance-analyst agent configured._ If neither agent exists, note: _Skipped — no performance-analyst or code-reviewer agent configured._
 
 ## PHASE 5: Test Assessment
 

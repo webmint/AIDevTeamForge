@@ -16,7 +16,7 @@ For a change spec, the description is the spec's Summary, 1.2's files are its Af
 
 1.3's prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
-## What Changes (replaces 2.1, 2.2 and 2.2a)
+## What Changes (replaces 2.1 and 2.2a)
 
 - **Change spec**: its `**Status**` must be `Approved`; otherwise stop: "⛔ The change spec is not approved. Finish `/specify` first." Now, After (the criteria), the files (Affected Areas) and the user's answers (`history.md`) come from the spec. Read the code they name. A reading of the request that the spec does not settle and that leads to different code is a spec gap: stop, name it, and recommend `/specify specs/<KEY|NNN>-*` to revise the spec (autonomous: STOP 1, return `blocked (spec gap: <the reading>)`).
 - **Direct change**: state Now (the current behaviour, with the code path quoted), After, and the files. List the defensible readings of the request (as `_intent-check.md` uses the term) that lead to different code, and ask each one, one at a time, with a recommended option. A behaviour that deletes, overwrites, unticks or clears what the user entered or saved, or moves money or stock, is asked as such, with the option that loses none of the user's data as the default. When the answers open a product decision beyond the request, stop and recommend `/specify`.

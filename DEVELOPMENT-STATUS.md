@@ -92,7 +92,7 @@ Setup wizard decides which agents to generate based on detected stack and user p
 - `README.md` — Full documentation with installation, workflow, pre-populated rules section
 - `specs/` — Empty specs directory with .gitkeep
 - `bugs/` — Empty bugs directory with .gitkeep (bug backlog for `/report-bug` and `/verify` triage)
-- `research/` — Empty research directory with .gitkeep (research reports from `/research`)
+- `.gitignore` lines — Forge's ignore lines (wip.md, session-state.md, backups, gate logs) added to the project's `.gitignore` (1.63.0); `research/` is no longer installed (legacy reports are still read)
 
 ### Wrapper Mode
 - Setup wizard detects nested git repos at depth 1 and offers wrapper mode
@@ -159,7 +159,7 @@ Setup wizard decides which agents to generate based on detected stack and user p
 
 ### Crash Recovery (Phase 0 + WIP Checkpoints)
 - `/execute-task`, `/fix`, and `/refactor` create a WIP marker (`.claude/wip.md`) and git checkpoint commits during execution
-- Phase 0: Recovery Check (shared via `_recovery.md`) detects interrupted sessions and offers 4 options: resume, rollback+retry, rollback+skip, keep manual. WIP markers include a `Command` field (execute-task/fix/refactor) to prevent cross-command recovery confusion
+- Phase 0: Recovery Check (shared via `_recovery.md`) detects interrupted sessions and offers 4 options: resume, rollback+retry, rollback+skip, keep manual. WIP markers include a `Command` field (execute-task/fix; an old refactor marker recovers as a fix) to prevent cross-command recovery confusion. Resume restarts the recorded phase, which is recorded when it starts (1.63.0)
 - Git `[WIP]` commits preserve partial work at each phase. For execute-task: WIP commits accumulate across tasks and are squashed by `/finalize` using `git merge-base`. For fix/refactor: squashed per-command (with pre-squash safety check — skips if commits already pushed), except a change spec's `/fix`, whose commits `/finalize` squashes
 - All workflow commits use scoped `git add` (specific files only, never `git add -A`) to prevent accidentally committing secrets or unwanted files
 - `wip.md` is gitignored — only exists during active task execution

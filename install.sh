@@ -68,10 +68,25 @@ find "$TARGET_DIR/.claude" -depth \( -name __pycache__ -o -name .pytest_cache \)
 mkdir -p "$TARGET_DIR/.claude/memory/"
 cp -r "$TEMPLATE_DIR/specs" "$TARGET_DIR/"
 cp -r "$TEMPLATE_DIR/bugs" "$TARGET_DIR/"
-cp -r "$TEMPLATE_DIR/research" "$TARGET_DIR/"
 cp -r "$TEMPLATE_DIR/scripts" "$TARGET_DIR/"
 find "$TARGET_DIR/scripts/forge" -depth \( -name __pycache__ -o -name .pytest_cache \) -type d -exec rm -rf {} + 2>/dev/null
 cp "$TEMPLATE_DIR/.mcp.json" "$TARGET_DIR/"
+
+# Forge's ignore lines (wip.md, session-state.md, gate logs): add each one the project's .gitignore lacks.
+# Same rule as merge_union_lines in update.sh: skip empty lines, newline first when the file lacks a final one.
+if [ -f "$TEMPLATE_DIR/.gitignore" ]; then
+  GITIGNORE="$TARGET_DIR/.gitignore"
+  touch "$GITIGNORE"
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -z "$line" ] && continue
+    if ! grep -qxF -- "$line" "$GITIGNORE"; then
+      if [ -s "$GITIGNORE" ] && [ -n "$(tail -c 1 "$GITIGNORE")" ]; then
+        printf '\n' >> "$GITIGNORE"
+      fi
+      printf '%s\n' "$line" >> "$GITIGNORE"
+    fi
+  done < "$TEMPLATE_DIR/.gitignore"
+fi
 
 # Write template version for future updates
 TEMPLATE_VERSION="$(cat "$TEMPLATE_DIR/.claude/template-version" 2>/dev/null || echo "1.0.0")"

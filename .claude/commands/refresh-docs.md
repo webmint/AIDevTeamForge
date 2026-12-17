@@ -62,6 +62,8 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
    ```
    If no commit found (docs/ has never been committed), use the initial commit: `git rev-list --max-parents=0 HEAD`
 
+   **Wrapper mode** (Source Root not `.`): the source is its own repository, which the workspace repository ignores, so steps 2 and 3 run there. Its base is the last source commit before the step 1 commit: `git -C [SOURCE_ROOT] rev-list -1 --before=<date> HEAD`, `<date>` from `git log -1 --format=%cI -- docs/` (no docs commit, or no earlier source commit: the source's first commit). Run `git -C [SOURCE_ROOT] diff <base>..HEAD --name-only` and `git -C [SOURCE_ROOT] diff HEAD --name-only`, and prefix each path with `[SOURCE_ROOT]/`. A `--since` commit is a source-repository commit.
+
 2. Get source files changed since that commit (committed changes):
    ```
    git diff [base-commit]..HEAD --name-only -- [SOURCE_ROOT]
