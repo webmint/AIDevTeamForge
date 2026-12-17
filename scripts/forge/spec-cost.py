@@ -148,7 +148,7 @@ NOT_A_BRANCH = {"head", "n/a", "none", "(none)"}
 REVISION_SUFFIX = re.compile(r"-r\d+$")
 GATE_PHASES = ("spec-gate", "plan-gate", "breakdown-gate")
 PHASE_ORDER = ("/research", "/specify", "spec-gate", "/plan", "plan-gate", "/breakdown", "breakdown-gate",
-               "/implement", "/review", "/verify", "/fix", "/summarize", "/finalize", "closing", "pr-update")
+               "/implement", "/review", "/verify", "/fix", "/summarize", "/finalize", "closing", "pr-open", "pr-update")
 ISO = "%Y-%m-%dT%H:%M:%SZ"
 
 

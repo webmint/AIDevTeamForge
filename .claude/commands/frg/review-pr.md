@@ -2,7 +2,7 @@
 
 Ad-hoc review of a pull request (merge request) that never went through the spec cycle: no spec in `specs/`, no per-task code review, no constitution enforcement by `/frg:implement`. It launches the same agents as `/frg:review` plus a constitution and architecture pass by the **code-reviewer**, and it reviews more strictly than `/frg:review`: the author's skill level is unknown, so nothing in the diff gets the benefit of the doubt.
 
-Not part of the workflow chain and not run by `/frg:conduct`. Use `/frg:review` for a feature built with `/frg:specify` → `/frg:implement`.
+Not part of the workflow chain. `/frg:conduct` also starts it after it opens a pull request, in a separate session off the PR branch (`_review-after-pr.md`). Use `/frg:review` for a feature built with `/frg:specify` → `/frg:implement`.
 
 ## Usage
 ```
