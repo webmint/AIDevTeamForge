@@ -4,23 +4,23 @@ This page explains the one-time setup of a project that has Forge installed, and
 
 | Order | Command | What it gives you | When |
 |-------|---------|-------------------|------|
-| 1 | `/setup-wizard` | `CLAUDE.md`, the agents, settings, memory, a constitution stub, `docs/` stubs, the project config and the quality profile | Right after `install.sh` |
-| 2 | `/constitute` | The real `constitution.md`: the project's rules | After the wizard |
-| 3 | `/onboard` | Real documentation of the existing code in `docs/` | Existing projects only, after `/constitute` |
+| 1 | `/frg:setup-wizard` | `CLAUDE.md`, the agents, settings, memory, a constitution stub, `docs/` stubs, the project config and the quality profile | Right after `install.sh` |
+| 2 | `/frg:constitute` | The real `constitution.md`: the project's rules | After the wizard |
+| 3 | `/frg:onboard` | Real documentation of the existing code in `docs/` | Existing projects only, after `/frg:constitute` |
 
-After these three, the feature flow starts with `/research` or `/specify` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
+After these three, the feature flow starts with `/frg:research` or `/frg:specify` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
 
 ---
 
-## 1. /setup-wizard
+## 1. /frg:setup-wizard
 
 The wizard looks at your project, asks you a set of questions, and writes every configuration file Forge needs. It reads its templates from `.claude/templates/`, fills in the placeholders (`{{FRAMEWORK}}`, `{{MODEL_DO}}` and so on) and writes the results. It never guesses: whatever it cannot detect, it asks.
 
 ### 1.1 What it detects before asking anything
 
-**Workspace mode.** First it looks for nested git repositories one level down (ignoring hidden folders and `node_modules`). This decides whether the project is *standalone* (Forge files and source code in one repository) or a *wrapper* (Forge files live in the outer folder, the client's source code is a separate repository in a subfolder). If it finds one nested repository it asks whether this is a wrapper around it; with none it asks whether you want a wrapper anyway; with several it asks which one is the source. The answer becomes the **Source Root**: `.` for standalone, the folder name for a wrapper. All later scanning (by this wizard, `/constitute`, `/onboard` and the agents) looks inside the Source Root, while specs, docs, the constitution and `.claude/` always stay in the outer root.
+**Workspace mode.** First it looks for nested git repositories one level down (ignoring hidden folders and `node_modules`). This decides whether the project is *standalone* (Forge files and source code in one repository) or a *wrapper* (Forge files live in the outer folder, the client's source code is a separate repository in a subfolder). If it finds one nested repository it asks whether this is a wrapper around it; with none it asks whether you want a wrapper anyway; with several it asks which one is the source. The answer becomes the **Source Root**: `.` for standalone, the folder name for a wrapper. All later scanning (by this wizard, `/frg:constitute`, `/frg:onboard` and the agents) looks inside the Source Root, while specs, docs, the constitution and `.claude/` always stay in the outer root.
 
-**Greenfield or existing.** It counts the source files inside the Source Root (build output, `node_modules` and root config files excluded). Five or fewer, or only the boilerplate of a scaffolding tool, means a *greenfield* project; six or more means an *existing* project. The result is stored as `PROJECT_MODE` and changes how much the wizard (and later `/constitute`) asks versus detects. See [greenfield projects](#9-greenfield-projects).
+**Greenfield or existing.** It counts the source files inside the Source Root (build output, `node_modules` and root config files excluded). Five or fewer, or only the boilerplate of a scaffolding tool, means a *greenfield* project; six or more means an *existing* project. The result is stored as `PROJECT_MODE` and changes how much the wizard (and later `/frg:constitute`) asks versus detects. See [greenfield projects](#9-greenfield-projects).
 
 **The stack.** It then silently scans package manifests and config files for: package manager and monorepo tool, framework (web, backend, mobile), TypeScript strictness, test framework, linter, styling, state management, API style, build tool, runtime, Docker, CI, and the language for Go, Rust and Python projects. For existing projects it also reads the folder structure to guess the architecture pattern and samples a few source files to see how errors are handled. It detects the default branch too (from `origin/HEAD`, else the first of `main`, `master`, `develop` that exists, else `main`).
 
@@ -38,16 +38,16 @@ It shows what it found, then asks the following. Your answers mostly become valu
 | 6 | Anything else | Free text: conventions, services, deployment | Used as context while generating; there is no dedicated key |
 | 7 | AI attribution in commits | **No** (default) or Yes | The commit-attribution rule in `CLAUDE.md`; on No also an `attribution` block in `settings.json` that turns off Claude Code's own trailers |
 | 8 | Agent model tiers | Think: opus; Do: sonnet; Verify: sonnet | `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY` in every agent's `model:` line. A follow-up asks for the session's context window (200k default, or 1M), which sets `FORGE_CONTEXT_WINDOW` for the context guard |
-| 9 | How acceptance criteria are verified in `/verify` | Auto, Browser only, API only, Off | `AC_VERIFICATION`; whether the `ac-verifier` agent is created and whether the Chrome DevTools server is added. Follow-ups ask for the dev-server URL and the API base URL |
+| 9 | How acceptance criteria are verified in `/frg:verify` | Auto, Browser only, API only, Off | `AC_VERIFICATION`; whether the `ac-verifier` agent is created and whether the Chrome DevTools server is added. Follow-ups ask for the dev-server URL and the API base URL |
 | 10 | Delivery mode | **Interactive** (default) or Autonomous | `DELIVERY_MODE`. Autonomous asks which points stay interactive, how a finished feature reaches the default branch (local squash or pull request) and whether there is a roadmap file |
-| 11 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/review-pr`, `/research` and `/decompose` |
-| 12 | Other repositories | **No** (default) or Yes | `RELATED_WORKSPACES`, used by `/decompose` to split work across a front end and a back end |
+| 11 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/frg:review-pr`, `/frg:research` and `/frg:decompose` |
+| 12 | Other repositories | **No** (default) or Yes | `RELATED_WORKSPACES`, used by `/frg:decompose` to split work across a front end and a back end |
 
 A few details worth knowing:
 
 - **Model tiers (question 8).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is always `sonnet`. Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
-- **Acceptance-criteria verification (question 9).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/fix` also reads this key and skips its browser check when it is Off.
-- **Autonomous delivery (question 10)** is opt-in. `/conduct` then runs the whole spec cycle with one subagent per phase; you still approve every spec and plan. The push guard hook becomes active and allows pushes only of feature branches. Everything specific to it is in [autonomous mode](autonomous-mode.md).
+- **Acceptance-criteria verification (question 9).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/frg:fix` also reads this key and skips its browser check when it is Off.
+- **Autonomous delivery (question 10)** is opt-in. `/frg:conduct` then runs the whole spec cycle with one subagent per phase; you still approve every spec and plan. The push guard hook becomes active and allows pushes only of feature branches. Everything specific to it is in [autonomous mode](autonomous-mode.md).
 - **Pull-request commands (question 11).** For a host other than GitHub or GitLab you type the commands yourself, with `<N>` for a PR number and `<KEY>` for an issue key; they stay literal in the config and are filled at run time. API tokens are never written to the config: they stay in environment variables. In a fork workflow the wizard offers `upstream` as the remote that holds the pull requests.
 - **Other repositories (question 12).** You name this workspace's roles and, for each other part, its role and the path to its workspace (the folder that holds its `CLAUDE.md`). A part that is not installed yet gets an empty path.
 
@@ -81,7 +81,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 | `.claude/agents/.baseline/<name>.md` | The same kind of baseline for each agent |
 | `.claude/settings.json` | Permissions, hooks, plugins, optional `env` and `attribution` (see [settings](#3-settingsjson-and-environment-variables)) |
 | `.claude/memory/MEMORY.md` | Persistent memory, pre-filled with structure, key paths, workspace mode and patterns found (see [persistent memory](#7-persistent-memory)) |
-| `constitution.md` | A stub: header filled in, universal rules already present, project sections waiting for `/constitute` |
+| `constitution.md` | A stub: header filled in, universal rules already present, project sections waiting for `/frg:constitute` |
 | `docs/overview.md`, `docs/architecture.md`, `docs/features/`, `docs/guides/`, `docs/api/` (API projects only) | Documentation stubs. If `docs/` already exists in an existing project the wizard leaves it alone |
 | `.mcp.json` | Gains the `chrome-devtools` server only when acceptance criteria are checked in the browser (Auto or Browser only) |
 | `.gitignore` | Wrapper mode: the inner source folder is ignored by the wrapper repository (`install.sh` has already added Forge's own ignore lines) |
@@ -91,7 +91,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 
 After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}` is left. If `CLAUDE.md` or `settings.json` already exist, it warns and asks before overwriting. At the end it offers to delete `.claude/templates/`; keep it if you may want to re-run the wizard.
 
-Source: `.claude/commands/setup-wizard.md`
+Source: `.claude/commands/frg/setup-wizard.md`
 
 ---
 
@@ -101,7 +101,7 @@ This file holds the answers. It has two jobs: commands read their settings from 
 
 ### Project description (all required)
 
-These mirror the template placeholders. Commands mostly read them through `CLAUDE.md` (for example, `/execute-task`, `/fix` and `/verify` take the type-check, lint and build commands from the `CLAUDE.md` fields); `update.sh` reads them from this file.
+These mirror the template placeholders. Commands mostly read them through `CLAUDE.md` (for example, `/frg:implement`, `/frg:fix` and `/frg:verify` take the type-check, lint and build commands from the `CLAUDE.md` fields); `update.sh` reads them from this file.
 
 | Key | Meaning |
 |-----|---------|
@@ -117,28 +117,28 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | Key | Meaning | Default | Read by |
 |-----|---------|---------|---------|
 | `SOURCE_ROOT` | Where the product code is | `.` | Almost every command and the `scripts/forge` checks |
-| `PROJECT_MODE` | `greenfield` or `existing` | from the file count | `/constitute`, `/onboard`, `update.sh` |
-| `DEFAULT_BRANCH` | The integration branch | detected, else `main` | `/specify`, `/research`, `/review`, `/finalize`, `/audit`, `/conduct`, the push guard, `devops-engineer` |
-| `MODEL_THINK` / `MODEL_DO` / `MODEL_VERIFY` | Model per agent tier | `opus` / `sonnet` / `sonnet` | Agent `model:` lines; `/conduct` for its phase runners |
-| `MODEL_LIGHT` | Model for the task-wave runners of `/conduct` | `haiku` when missing | `/conduct` only; not asked by the wizard |
-| `MODEL_ARCHITECT_LENS` | Model for the architect lens of the plan gate | the `MODEL_DO` value when missing | The independent gate in `/plan`; not asked by the wizard |
-| `AC_VERIFICATION` | `auto`, `browser-only`, `api-only` or `off` | Auto for front ends, Off for libraries | `/verify`, `/fix`, `ac-verifier` |
-| `AC_VERIFICATION_URL` | Where the dev server serves the app | detected from scripts | `/verify`, `ac-verifier` |
-| `AC_VERIFICATION_API_BASE` | Base URL of the API | detected from framework defaults, or empty | `/verify`, `ac-verifier` |
-| `DELIVERY_MODE` | `interactive` or `autonomous` | `interactive` | `/conduct`, the push guard, the hand-back guard |
-| `DELIVERY_GATES` | Autonomous points that stay interactive (`<point>=interactive` pairs, or `all`) | none | `/conduct`, autonomous-mode rules |
-| `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR) | `local` | `/conduct` |
-| `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/conduct` |
-| `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/conduct`, `/review-pr` |
+| `PROJECT_MODE` | `greenfield` or `existing` | from the file count | `/frg:constitute`, `/frg:onboard`, `update.sh` |
+| `DEFAULT_BRANCH` | The integration branch | detected, else `main` | `/frg:specify`, `/frg:research`, `/frg:review`, `/frg:finalize`, `/frg:audit`, `/frg:conduct`, the push guard, `devops-engineer` |
+| `MODEL_THINK` / `MODEL_DO` / `MODEL_VERIFY` | Model per agent tier | `opus` / `sonnet` / `sonnet` | Agent `model:` lines; `/frg:conduct` for its phase runners |
+| `MODEL_LIGHT` | Model for the task-wave runners of `/frg:conduct` | `haiku` when missing | `/frg:conduct` only; not asked by the wizard |
+| `MODEL_ARCHITECT_LENS` | Model for the architect lens of the plan gate | the `MODEL_DO` value when missing | The independent gate in `/frg:plan`; not asked by the wizard |
+| `AC_VERIFICATION` | `auto`, `browser-only`, `api-only` or `off` | Auto for front ends, Off for libraries | `/frg:verify`, `/frg:fix`, `ac-verifier` |
+| `AC_VERIFICATION_URL` | Where the dev server serves the app | detected from scripts | `/frg:verify`, `ac-verifier` |
+| `AC_VERIFICATION_API_BASE` | Base URL of the API | detected from framework defaults, or empty | `/frg:verify`, `ac-verifier` |
+| `DELIVERY_MODE` | `interactive` or `autonomous` | `interactive` | `/frg:conduct`, the push guard, the hand-back guard |
+| `DELIVERY_GATES` | Autonomous points that stay interactive (`<point>=interactive` pairs, or `all`) | none | `/frg:conduct`, autonomous-mode rules |
+| `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR) | `local` | `/frg:conduct` |
+| `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
+| `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
 | `PUSH_BRANCH_PREFIXES` | Branch prefixes that may be pushed | `spec/ fix/ refactor/ chore/` | Push guard |
-| `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/review-pr` |
-| `PR_REMOTE` | The remote that holds pull requests (fork workflows) | `PUSH_REMOTE`, else `origin` | `/review-pr` |
-| `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/research`, `/review-pr`, `/decompose` |
+| `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/frg:review-pr` |
+| `PR_REMOTE` | The remote that holds pull requests (fork workflows) | `PUSH_REMOTE`, else `origin` | `/frg:review-pr` |
+| `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/frg:research`, `/frg:review-pr`, `/frg:decompose` |
 | `ISSUE_KEY_PATTERN` | Regex of an issue key | `[A-Z][A-Z0-9]+-[0-9]+` (Jira), `#[0-9]+` (GitHub) | The same commands, plus the spec and comment lint scripts, which use it to tell a real ticket key from a stray id |
-| `JIRA_MCP_SERVER`, `JIRA_SITE` | The Jira MCP server's name in its tool names, and the site when the account has several | `atlassian`, empty | `/research`, `/review-pr`, `/decompose` |
-| `RELATED_WORKSPACES` | `role=path` pairs separated by `;`, this workspace at `.` | empty (off) | `/decompose` |
+| `JIRA_MCP_SERVER`, `JIRA_SITE` | The Jira MCP server's name in its tool names, and the site when the account has several | `atlassian`, empty | `/frg:research`, `/frg:review-pr`, `/frg:decompose` |
+| `RELATED_WORKSPACES` | `role=path` pairs separated by `;`, this workspace at `.` | empty (off) | `/frg:decompose` |
 
-Source: `.claude/commands/setup-wizard.md` (section 3.8), `.claude/commands/conduct.md`, `.claude/commands/_independent-gate.md`
+Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/frg/conduct.md`, `.claude/commands/_independent-gate.md`
 
 ---
 
@@ -153,17 +153,17 @@ Source: `.claude/commands/setup-wizard.md` (section 3.8), `.claude/commands/cond
 - **`attribution`** (only when you answered No to question 7), so Claude Code itself adds no co-author or session lines.
 - **`env`**, when needed. `FORGE_CONTEXT_WINDOW=1000000` for a 1M session. The context guard warns at 75 % of the window and asks for a stop at 85 %; `FORGE_CONTEXT_WARN` and `FORGE_CONTEXT_STOP` set absolute thresholds instead. Switches such as `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` and `FORGE_REVIEW_GUARD` force a hook on (`1`) or off (`0`); they are described with the hooks.
 
-Source: `.claude/templates/settings.template.json`, `.claude/commands/setup-wizard.md` (section 3.3)
+Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-wizard.md` (section 3.3)
 
 ---
 
-## 4. /constitute and the constitution
+## 4. /frg:constitute and the constitution
 
 `constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and domain knowledge. `CLAUDE.md` calls it law: its rules override everything except your own instructions.
 
-### 4.1 What the wizard leaves and what /constitute fills
+### 4.1 What the wizard leaves and what /frg:constitute fills
 
-The stub from the wizard already contains the **universal rules**, the same for every project. `/constitute` copies them verbatim and never rewrites them:
+The stub from the wizard already contains the **universal rules**, the same for every project. `/frg:constitute` copies them verbatim and never rewrites them:
 
 | Section | Universal rule, in short |
 |---------|--------------------------|
@@ -175,32 +175,32 @@ The stub from the wizard already contains the **universal rules**, the same for 
 | Prefer (4.3) | Explicit, composition, flat, boring, existing patterns, small changes |
 | Workflow (6.1 to 6.4) | Minimal changes; check meaning and every caller before renaming; read first; read `docs/` before a task, the tech-writer updates `docs/` after it, and doc comments only where name and types do not say enough |
 
-Everything else is **project-specific** and filled by `/constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, domain entities and business rules, deprecation handling and project workflow.
+Everything else is **project-specific** and filled by `/frg:constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, domain entities and business rules, deprecation handling and project workflow.
 
 ### 4.2 How it works
 
-`/constitute` needs the wizard's output. It reads `PROJECT_MODE` (or counts files) and runs one of two modes:
+`/frg:constitute` needs the wizard's output. It reads `PROJECT_MODE` (or counts files) and runs one of two modes:
 
 - **Existing codebase**: it maps the architecture, reads 10 to 15 representative files to extract naming, imports, error handling, state, API and test patterns, notes domain entities and integrations, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
-- **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/constitute` again (20+ source files, a major decision, a changed convention, or three months).
+- **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a major decision, a changed convention, or three months).
 
 Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 
-After approval it links the constitution from memory, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/onboard` next.
+After approval it links the constitution from memory, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/frg:onboard` next.
 
 ### 4.3 How the rest of Forge uses it
 
-- **Guard.** `/specify`, `/plan`, `/breakdown`, `/execute-task`, `/review`, `/verify`, `/fix`, `/audit`, `/review-pr`, `/security` and `/conduct` refuse to run while the constitution still contains the "Run /constitute to populate" placeholder.
-- **Implementation.** `/execute-task` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
-- **Review.** In `/review`, a security finding that breaks a constitution rule is always Critical.
+- **Guard.** `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
+- **Implementation.** `/frg:implement` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
+- **Review.** In `/frg:review`, a security finding that breaks a constitution rule is always Critical.
 
-Source: `.claude/commands/constitute.md`, `.claude/templates/constitution.template.md`
+Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.template.md`
 
 ---
 
-## 5. /onboard
+## 5. /frg:onboard
 
-`/onboard` is a one-time command for existing projects, run after `/constitute`. It turns the code into the documentation that agents read before they change anything. Greenfield projects skip it: their docs grow feature by feature through `/execute-task`.
+`/frg:onboard` is a one-time command for existing projects, run after `/frg:constitute`. It turns the code into the documentation that agents read before they change anything. Greenfield projects skip it: their docs grow feature by feature through `/frg:implement`.
 
 It works in four steps:
 
@@ -220,7 +220,7 @@ It works in four steps:
 
 The docs it writes are aimed at agents, not humans: explicit, structured and precise.
 
-Source: `.claude/commands/onboard.md`, `.claude/commands/_tech-writer-onboarding.md`
+Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_tech-writer-onboarding.md`
 
 ---
 
@@ -230,32 +230,32 @@ Source: `.claude/commands/onboard.md`, `.claude/commands/_tech-writer-onboarding
 
 | Key | What it binds | Filled by |
 |-----|---------------|-----------|
-| `integrationRef` | The branch changes are compared against (`origin/<default branch>`) | `/setup-wizard` |
-| `auditGate` | When an audit is due: by default after every 3 merged feature specs, plus open critical audit issues that block (a `gh` command; set it to `""` without GitHub) | `/setup-wizard`, on by default |
-| `searchScopes`, `generatedDirs` | Folders agents may search, and generated folders inside them to skip | `/constitute`, `/onboard` |
-| `layers` | Layers, their folders and what each may import | `/constitute` |
-| `planningSources` | Documents that declare future variations (roadmap, brief) | `/constitute` |
-| `enforcementMap` | Where the rule-to-enforcement table lives | `/constitute` |
-| `canonicalSources` | Where the registry of shared single definitions lives | `/onboard` |
-| `newExports` | How to recognise a newly added export per language | `/onboard` |
-| `hubFiles` | Which commits count as features and how many touches make a hub file | `/onboard` |
+| `integrationRef` | The branch changes are compared against (`origin/<default branch>`) | `/frg:setup-wizard` |
+| `auditGate` | When an audit is due: by default after every 3 merged feature specs, plus open critical audit issues that block (a `gh` command; set it to `""` without GitHub) | `/frg:setup-wizard`, on by default |
+| `searchScopes`, `generatedDirs` | Folders agents may search, and generated folders inside them to skip | `/frg:constitute`, `/frg:onboard` |
+| `layers` | Layers, their folders and what each may import | `/frg:constitute` |
+| `planningSources` | Documents that declare future variations (roadmap, brief) | `/frg:constitute` |
+| `enforcementMap` | Where the rule-to-enforcement table lives | `/frg:constitute` |
+| `canonicalSources` | Where the registry of shared single definitions lives | `/frg:onboard` |
+| `newExports` | How to recognise a newly added export per language | `/frg:onboard` |
+| `hubFiles` | Which commits count as features and how many touches make a hub file | `/frg:onboard` |
 | `ratchets`, `baselineFile`, `semanticClones` | Counted rules that may not grow, and a clone detector | By hand, when the project adopts them |
 | `decisionRecords` | A frozen decision log plus one fragment file per unit of work | By hand |
 | `catalogTests` | Reserved; nothing reads it yet | none |
 
-Check it at any time with `python3 scripts/forge/quality_profile.py validate`; `init` writes a fresh skeleton. The binding feeds `/review`'s structural check, the plan checks and `/audit`; those are described in [machine checks](machine-checks.md).
+Check it at any time with `python3 scripts/forge/quality_profile.py validate`; `init` writes a fresh skeleton. The binding feeds `/frg:review`'s structural check, the plan checks and `/frg:audit`; those are described in [machine checks](machine-checks.md).
 
-Source: `scripts/forge/quality_profile.py`, `.claude/commands/setup-wizard.md` (section 3.9)
+Source: `scripts/forge/quality_profile.py`, `.claude/commands/frg/setup-wizard.md` (section 3.9)
 
 ---
 
 ## 7. Persistent memory
 
-`.claude/memory/MEMORY.md` is where lessons survive between sessions. `CLAUDE.md` tells every session to check it. The wizard seeds it with the structure, key paths and workspace mode; the remaining sections fill up over time: architecture decisions and naming conventions (from `/constitute`), known pitfalls, what worked, what failed, external API quirks and performance notes.
+`.claude/memory/MEMORY.md` is where lessons survive between sessions. `CLAUDE.md` tells every session to check it. The wizard seeds it with the structure, key paths and workspace mode; the remaining sections fill up over time: architecture decisions and naming conventions (from `/frg:constitute`), known pitfalls, what worked, what failed, external API quirks and performance notes.
 
 Commands that append to it follow fixed rules: one dated line per entry in the form "area: observation (feature and task, date)", a search first so a correction rewrites the old entry instead of sitting next to it, entries about a tool carry its version, and no standing rules (those belong in `CLAUDE.md` or the constitution). The budget is 25 KB; when it is exceeded the command says so in its report but does not consolidate on its own.
 
-Separate from memory, `.claude/session-state.md` is a small snapshot of the current feature that `/execute-task` overwrites after each task, so a new session can pick up where the last one stopped (see [build to finish](feature-flow-build-to-finish.md)).
+Separate from memory, `.claude/session-state.md` is a small snapshot of the current feature that `/frg:implement` overwrites after each task, so a new session can pick up where the last one stopped (see [build to finish](feature-flow-build-to-finish.md)).
 
 Source: `.claude/templates/memory.template.md`, `.claude/storage-rules.md` ("Memory Entry Rules")
 
@@ -265,13 +265,13 @@ Source: `.claude/templates/memory.template.md`, `.claude/storage-rules.md` ("Mem
 
 | Server | Installed | Used for |
 |--------|-----------|----------|
-| **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/research` and `/plan` try it first and fall back to web search; most agents have its tools |
-| **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 9 Auto or Browser only) | `/verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
-| **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/research`, `/review-pr`, `/decompose` read and create issues through it when `ISSUE_TRACKER` is `jira` |
+| **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; most agents have its tools |
+| **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 9 Auto or Browser only) | `/frg:verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
+| **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/frg:research`, `/frg:review-pr`, `/frg:decompose` read and create issues through it when `ISSUE_TRACKER` is `jira` |
 
 The Chrome DevTools server starts through `scripts/chrome-devtools-mcp.sh`, which looks for a Chrome or Chromium debugging port (including browsers started by JetBrains IDEs and VS Code) on macOS, Linux and WSL. Set `CHROME_DEBUG_PORT` to point it at a specific port.
 
-Source: `.mcp.json`, `.claude/commands/setup-wizard.md` (question 9), `scripts/chrome-devtools-mcp.sh`
+Source: `.mcp.json`, `.claude/commands/frg/setup-wizard.md` (question 9), `scripts/chrome-devtools-mcp.sh`
 
 ---
 
@@ -280,12 +280,12 @@ Source: `.mcp.json`, `.claude/commands/setup-wizard.md` (question 9), `scripts/c
 A new, nearly empty project gets the same files, but built from intent instead of evidence:
 
 - The wizard skips detecting architecture, error handling and state (nothing to scan), still reads the package and config files, and asks more instead.
-- Commands that do not exist yet are filled with sensible framework defaults and marked `<!-- default, update after scaffolding -->`. The same marker goes on planned paths and structure in `project-config.json`, `CLAUDE.md` and the agents. `/finalize` searches for the marker after each feature and replaces every default the feature has made real.
+- Commands that do not exist yet are filled with sensible framework defaults and marked `<!-- default, update after scaffolding -->`. The same marker goes on planned paths and structure in `project-config.json`, `CLAUDE.md` and the agents. `/frg:finalize` searches for the marker after each feature and replaces every default the feature has made real.
 - Agents get framework-idiomatic examples instead of examples from your code.
-- `/constitute` interviews you, researches best practices, tags rules `[convention]` and adds the Scaffolding Guide. Run it again once the code matures, so evidence replaces convention.
-- `/onboard` is skipped; docs grow with each task.
+- `/frg:constitute` interviews you, researches best practices, tags rules `[convention]` and adds the Scaffolding Guide. Run it again once the code matures, so evidence replaces convention.
+- `/frg:onboard` is skipped; docs grow with each task.
 
-Source: `.claude/commands/setup-wizard.md` (step 0.5), `.claude/commands/constitute.md`, `.claude/commands/finalize.md` (phase 2.5)
+Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg/constitute.md`, `.claude/commands/frg/finalize.md` (phase 2.5)
 
 ---
 
@@ -299,13 +299,13 @@ Source: `.claude/commands/setup-wizard.md` (step 0.5), `.claude/commands/constit
 | Acceptance-criteria verification, URLs | `AC_VERIFICATION*` in `project-config.json`; add or remove the `chrome-devtools` entry in `.mcp.json` to match |
 | Interactive or autonomous delivery | `DELIVERY_MODE` and the other delivery keys in `project-config.json` |
 | Pull-request commands, tracker, related repositories | The `PR_*`, `ISSUE_*`, `JIRA_*`, `RELATED_WORKSPACES` keys |
-| A project rule | `constitution.md` directly, or run `/constitute` again |
+| A project rule | `constitution.md` directly, or run `/frg:constitute` again |
 | An independent gate or its items | `.claude/checklists/<gate>.md`; its `**Gate**: on/off` line switches it. These files are project-owned and never overwritten by updates |
 | Context window | `env` in `settings.json` |
 | Quality mechanisms | `.claude/quality-profile.json`, then run the validator |
 
 `project-config.json` matters beyond the moment: on each update, `update.sh` fills the new templates with these values and three-way merges them with your files using the saved baselines, so your edits to agents and `CLAUDE.md` survive and template improvements still arrive. A value changed in the config therefore also reaches those files on the next update.
 
-**Re-running the wizard.** `/setup-wizard` can be run again to regenerate the configuration files, as long as `.claude/templates/` still exists. It asks before overwriting an existing `CLAUDE.md` or `settings.json`, and never overwrites an existing `docs/` folder in an existing project. Re-run `/constitute` when the architecture or conventions change; re-run `/onboard` after large changes, or use `/refresh-docs` for drift (see [other commands](other-commands.md)).
+**Re-running the wizard.** `/frg:setup-wizard` can be run again to regenerate the configuration files, as long as `.claude/templates/` still exists. It asks before overwriting an existing `CLAUDE.md` or `settings.json`, and never overwrites an existing `docs/` folder in an existing project. Re-run `/frg:constitute` when the architecture or conventions change; re-run `/frg:onboard` after large changes, or use `/frg:refresh-docs` for drift (see [other commands](other-commands.md)).
 
-Source: `.claude/commands/setup-wizard.md` (step 4 and "Important rules"), `update.sh`
+Source: `.claude/commands/frg/setup-wizard.md` (step 4 and "Important rules"), `update.sh`

@@ -3,35 +3,35 @@
 This is the second half of a feature's life. The first half ([feature-flow-spec-to-tasks.md](feature-flow-spec-to-tasks.md)) ends with an approved task list in `specs/<KEY|NNN>-feature/tasks/`. This half turns those tasks into code and then checks, documents and packs the result:
 
 ```
-/execute-task  ──►  /review  ──►  /verify  ──►  /finalize  ──►  you push and open the PR
+/frg:implement  ──►  /frg:review  ──►  /frg:verify  ──►  /frg:finalize  ──►  you push and open the PR
  build tasks        experts       criteria +     summary, docs,
  one by one         look at it    verdict        one clean commit
 ```
 
 | Command | What it writes | Who decides |
 |---------|----------------|-------------|
-| `/execute-task` | Code, task status and Completion Notes, a review record per task in `reviews/` | You, only when a review blocks or a checkpoint asks |
-| `/review` | `specs/<feature>/review.md` (findings, no verdict) | Nobody: it only reports |
-| `/verify` | `specs/<feature>/verification.md`, spec status, memory entries, optional bug files | You answer intent questions and choose whether to file bugs |
-| `/finalize` | `summary.md`, `escapes.md`, checklist additions, feature docs, the squashed commit | You confirm the source commit message (wrapper mode only) |
+| `/frg:implement` | Code, task status and Completion Notes, a review record per task in `reviews/` | You, only when a review blocks or a checkpoint asks |
+| `/frg:review` | `specs/<feature>/review.md` (findings, no verdict) | Nobody: it only reports |
+| `/frg:verify` | `specs/<feature>/verification.md`, spec status, memory entries, optional bug files | You answer intent questions and choose whether to file bugs |
+| `/frg:finalize` | `summary.md`, `escapes.md`, checklist additions, feature docs, the squashed commit | You confirm the source commit message (wrapper mode only) |
 
 None of these commands pushes or opens a pull request. That stays with you.
 
 ---
 
-## /execute-task: building the tasks
+## /frg:implement: building the tasks
 
 ### What to run
 
 | You type | It runs |
 |----------|---------|
-| `/execute-task` | The next pending task whose dependencies are done |
-| `/execute-task 3` | Task 3 of the active feature |
-| `/execute-task 001/3` or `user-auth/3` | Task 3 of a named feature |
-| `/execute-task 1,3,5` | These tasks, in this order |
-| `/execute-task 1-5` | Tasks 1 to 5, skipping any already Complete |
-| `/execute-task W2` | The tasks of wave 2, as the "Waves" table in `tasks/README.md` lists them |
-| `/execute-task all` | Every pending task, in dependency order |
+| `/frg:implement` | The next pending task whose dependencies are done |
+| `/frg:implement 3` | Task 3 of the active feature |
+| `/frg:implement 001/3` or `user-auth/3` | Task 3 of a named feature |
+| `/frg:implement 1,3,5` | These tasks, in this order |
+| `/frg:implement 1-5` | Tasks 1 to 5, skipping any already Complete |
+| `/frg:implement W2` | The tasks of wave 2, as the "Waves" table in `tasks/README.md` lists them |
+| `/frg:implement all` | Every pending task, in dependency order |
 
 The "active feature" is the lowest-numbered feature in `specs/` that still has unfinished tasks, so earlier features get finished first. A task number with no file, an unknown wave, or an argument in no known form stops the command with a message that shows what is available.
 
@@ -55,7 +55,7 @@ Every task goes through the same phases, whether it is a one-line change or a ne
 
 **Pre-flight checks.** Before any code is written, the command checks that:
 
-- `constitution.md` has been filled in by `/constitute` (otherwise it stops and tells you to run it);
+- `constitution.md` has been filled in by `/frg:constitute` (otherwise it stops and tells you to run it);
 - the change breaks no non-negotiable rule of the constitution, and memory has no warning about similar changes;
 - the target files are in the state the breakdown expected, and new directories exist or will be created;
 - the types involved make the change type-safe on paper;
@@ -102,11 +102,11 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 **The review record.** The reviewer ends with `scripts/forge/task-review.py record`, which writes `specs/<feature>/reviews/task-<NNN>.md` with the verdict and a hash of the reviewed code. A Warning fix that was confirmed only by the checks appends a "repair" block. When the task's final commit is made, a hook (`task-review-guard.py`) refuses it unless the record's hash matches the code being committed and its verdict is not blocking. This catches a skipped review, or a review of code that changed afterwards. Files under `specs/` are left out of the hash, so editing the task file after the review does not invalidate it.
 
-**Completing the task.** The task file's status becomes Complete, every verified "Done when" box is ticked, and the Completion Notes get the date, the files actually changed, the contract counts (for example "Expects 3/3, Produces 4/4"), the agent's reuse-check lines and short notes on deviations. The task index is updated, everything is committed as `[WIP] Task N: … — complete`, and `wip.md` is deleted. You get a short report: the changes, each check's result, the review outcome, the acceptance criteria covered, and the next task. After the feature's last task it tells you to run `/review`, `/verify` and `/finalize`.
+**Completing the task.** The task file's status becomes Complete, every verified "Done when" box is ticked, and the Completion Notes get the date, the files actually changed, the contract counts (for example "Expects 3/3, Produces 4/4"), the agent's reuse-check lines and short notes on deviations. The task index is updated, everything is committed as `[WIP] Task N: … — complete`, and `wip.md` is deleted. You get a short report: the changes, each check's result, the review outcome, the acceptance criteria covered, and the next task. After the feature's last task it tells you to run `/frg:review`, `/frg:verify` and `/frg:finalize`.
 
 **Bookkeeping.** If something unexpected happened (a gotcha, a near-mistake), a dated entry goes into `.claude/memory/MEMORY.md`, following the memory rules in `storage-rules.md`: search first, rewrite a superseded entry instead of adding a correction, no standing rules, and a 25 KB budget. Then `.claude/session-state.md` is fully overwritten (never appended, at most about 40 lines) with the current feature, the task count of this session, the last and next task, the last three decisions and recent files. From that count it gives advice: nothing after one or two tasks, an optional `/compact` with ready-made "preserve" instructions after three to five, a strong recommendation after six. In a single-task run this is only advice.
 
-Source: `.claude/commands/execute-task.md`, `.claude/commands/_context-maintenance.md`
+Source: `.claude/commands/frg/implement.md`, `.claude/commands/_context-maintenance.md`
 
 ### Several tasks in one run
 
@@ -114,7 +114,7 @@ With a range, a list, a wave or `all`, each task gets the full treatment above, 
 
 **Dependency check.** If the next task depends on one that is not Complete, the run stops and reports how many of the queued tasks were done.
 
-**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause and resume later with `/execute-task N`.
+**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause and resume later with `/frg:implement N`.
 
 **The batch gate.** In a batch, the per-task build is skipped (the tests of the changed directories still run). Instead the full build and the full test suite run once at the end of every wave, so a run over several waves is still checked at each wave boundary; without a Waves table, at the end of the queue. The gate also runs when the batch stops early, over the tasks finished so far. A failure goes to the same three-attempt repair loop. If it still fails, the tasks it covers are set back to In Progress with a note in their Completion Notes: a task must not stay Complete on code that does not build or pass its tests.
 
@@ -126,7 +126,7 @@ Source: `.claude/commands/_multi-task-continuation.md`
 
 ### Commits during the build, and crashes
 
-`/execute-task` commits often, so that no work is lost and every step can be rolled back. All of these are local `[WIP]` or `[checkpoint]` commits that `/finalize` later squashes into one. The command never squashes them itself.
+`/frg:implement` commits often, so that no work is lost and every step can be rolled back. All of these are local `[WIP]` or `[checkpoint]` commits that `/frg:finalize` later squashes into one. The command never squashes them itself.
 
 | Commit | When |
 |--------|------|
@@ -136,9 +136,9 @@ Source: `.claude/commands/_multi-task-continuation.md`
 | `[WIP] Task N: … — complete` | Code, task file and review record together (guarded by the review hook) |
 | `[WIP] Batch gate: repair attempt M/3` | After a batch-gate repair |
 
-**Wrapper mode.** When Forge lives in a workspace around a client's repository, that repository gets its own commits: an empty `[WIP] checkpoint` before the task, and one `[WIP] source changes` commit after the checks pass. These pile up across tasks too and are squashed by `/finalize`. If the client repository already has uncommitted changes, you are warned first, because they would end up in the work-in-progress commits.
+**Wrapper mode.** When Forge lives in a workspace around a client's repository, that repository gets its own commits: an empty `[WIP] checkpoint` before the task, and one `[WIP] source changes` commit after the checks pass. These pile up across tasks too and are squashed by `/frg:finalize`. If the client repository already has uncommitted changes, you are warned first, because they would end up in the work-in-progress commits.
 
-**Crash recovery.** If a session dies in the middle of a task, `.claude/wip.md` is still there. The next `/execute-task` (and also `/fix`, which uses the same marker) notices it first. If the marker belongs to another command, it tells you to finish that command or delete the file. Otherwise it shows the interrupted task and phase, any uncommitted changes and the work-in-progress commits, and offers four options:
+**Crash recovery.** If a session dies in the middle of a task, `.claude/wip.md` is still there. The next `/frg:implement` (and also `/frg:fix`, which uses the same marker) notices it first. If the marker belongs to another command, it tells you to finish that command or delete the file. Otherwise it shows the interrupted task and phase, any uncommitted changes and the work-in-progress commits, and offers four options:
 
 | Option | What it does |
 |--------|--------------|
@@ -171,17 +171,17 @@ Source: `.claude/commands/_test-rules.md`
 The per-task review uses two checklists in `.claude/checklists/`. Both belong to your project: each has a `**Gate**: on | off` line at the top, `update.sh` never overwrites them (it only restores a deleted one), and you can add items.
 
 - **`task-review.md`** checks the code. Its items cover constitution compliance, error paths that are swallowed, user-visible text and ordering against the spec, comments and docs that state the real values, scope (nothing outside the task, nothing from the spec's Out of Scope), plan decisions followed, style, accessibility and markup against the design, async races, values traced from the control to the request, null handling, numeric edge cases, file-system and command-line safety, the reviewer's own duplicate search for new exports, copies, layer rules, the honesty of the task's evidence (its own commit, real Completion Notes, ticked conditions that match the output), and the comment rules.
-- **`test-lens.md`** checks the tests, with one question for every test: *would it fail if the feature were broken?* Its items ask for a named mutation each test kills, assertions scoped to the right element with exact values, the criterion's id in the test title, error and edge paths, waits that poll instead of sleeping, ordering tests with unsorted input, stubs that are shown to be hit, expected values taken from the spec, no change-detector tests, and proof that a new test is actually collected. It also runs in `/review`, through the qa-engineer agent.
+- **`test-lens.md`** checks the tests, with one question for every test: *would it fail if the feature were broken?* Its items ask for a named mutation each test kills, assertions scoped to the right element with exact values, the criterion's id in the test title, error and edge paths, waits that poll instead of sleeping, ordering tests with unsorted input, stubs that are shown to be hit, expected values taken from the spec, no change-detector tests, and proof that a new test is actually collected. It also runs in `/frg:review`, through the qa-engineer agent.
 
-Each item records where it came from: shipped with Forge, generalised from defects seen in real use, added by `/audit`, or added by this project's own `/finalize` escape analysis (see below). That is how the checklists learn.
+Each item records where it came from: shipped with Forge, generalised from defects seen in real use, added by `/frg:audit`, or added by this project's own `/frg:finalize` escape analysis (see below). That is how the checklists learn.
 
 Source: `.claude/checklists/task-review.md`, `.claude/checklists/test-lens.md`, `.claude/storage-rules.md` → "Checklist Rules"
 
 ---
 
-## /review: the expert look at the whole feature
+## /frg:review: the expert look at the whole feature
 
-Each task was reviewed on its own. `/review` looks at the feature as a whole, after all tasks are done (it warns, but goes on, if some are not). It finds problems and rates them; it does not fix anything and does not give a verdict. That is `/verify`'s job. Running it again overwrites the report.
+Each task was reviewed on its own. `/frg:review` looks at the feature as a whole, after all tasks are done (it warns, but goes on, if some are not). It finds problems and rates them; it does not fix anything and does not give a verdict. That is `/frg:verify`'s job. Running it again overwrites the report.
 
 The agent reviews run in parallel, and the command runs the mechanical structural check itself while they work:
 
@@ -194,19 +194,19 @@ The agent reviews run in parallel, and the command runs the mechanical structura
 | Structural check | the command itself | Ratchets that grew (duplication, suppressions, layer breaches), copied blocks the feature added, edits to "hub" files the plan did not decide, the comment lint | Growth and undecided copies are Critical; undecided hub edits are Warnings |
 | Comment and document truth | code-reviewer agent, separately | Comments and Markdown in changed files that describe code another task later changed, read against the final code | Each false sentence is a Warning |
 
-The report goes to `specs/<feature>/review.md` and is committed as a `[WIP]` commit. Findings in the adoption, structural and comment-truth parts are meant to be fixed before `/verify`. No check is skipped silently: a part that did not run, or that another agent covered, gets a one-line note in the report, and `/finalize` later carries those notes into the feature summary.
+The report goes to `specs/<feature>/review.md` and is committed as a `[WIP]` commit. Findings in the adoption, structural and comment-truth parts are meant to be fixed before `/frg:verify`. No check is skipped silently: a part that did not run, or that another agent covered, gets a one-line note in the report, and `/frg:finalize` later carries those notes into the feature summary.
 
-For a change spec (a small change made by `/fix`, without a plan or tasks), `/review` takes the changed files from git and skips the parts that need tasks.
+For a change spec (a small change made by `/frg:fix`, without a plan or tasks), `/frg:review` takes the changed files from git and skips the parts that need tasks.
 
-Source: `.claude/commands/review.md`
+Source: `.claude/commands/frg/review.md`
 
 ---
 
-## /verify: does the feature do what was asked?
+## /frg:verify: does the feature do what was asked?
 
-`/verify` checks the finished feature against its spec and against your original request, runs the integration checks, and gives a verdict. It never changes source code and never calls `/fix`; you decide what happens next.
+`/frg:verify` checks the finished feature against its spec and against your original request, runs the integration checks, and gives a verdict. It never changes source code and never calls `/frg:fix`; you decide what happens next.
 
-**Review findings.** If `review.md` exists, Critical and High security findings become Critical issues, Medium becomes Warning, performance problems that break a criterion become Warnings, and test-coverage gaps become Warnings. For the adoption, structural and comment-truth sections, `/verify` re-runs the structural commands and re-reads each cited line: a finding still there keeps its severity, a fixed one is noted as fixed after review. Without a review report, `/verify` warns and goes on, but the verdict is weaker.
+**Review findings.** If `review.md` exists, Critical and High security findings become Critical issues, Medium becomes Warning, performance problems that break a criterion become Warnings, and test-coverage gaps become Warnings. For the adoption, structural and comment-truth sections, `/frg:verify` re-runs the structural commands and re-reads each cited line: a finding still there keeps its severity, a fixed one is noted as fixed after review. Without a review report, `/frg:verify` warns and goes on, but the verdict is weaker.
 
 **Acceptance criteria.** How each criterion is checked depends on the `AC_VERIFICATION` setting in `.claude/project-config.json`:
 
@@ -217,44 +217,44 @@ Source: `.claude/commands/review.md`
 | `browser-only` | Browser only; if the Chrome connection is not running, a warning and code reading |
 | `api-only` | API calls against the configured base URL |
 
-The report records how the criteria were actually checked, so a code-reading result is never mistaken for a browser test. A structural spec (one that reorganises code without new behaviour) is checked by commands instead: the search that proves one definition, the ratchet counts against their bounds, and the full test suites passing unchanged. A failed or partial criterion is reported with what is missing and which task should be re-run or added. `/verify` does not fix it.
+The report records how the criteria were actually checked, so a code-reading result is never mistaken for a browser test. A structural spec (one that reorganises code without new behaviour) is checked by commands instead: the search that proves one definition, the ratchet counts against their bounds, and the full test suites passing unchanged. A failed or partial criterion is reported with what is missing and which task should be re-run or added. `/frg:verify` does not fix it.
 
-**Intent check.** All other checks compare the code with the spec, so a spec that quietly narrowed your request would pass them all. The intent check closes that gap. Forge keeps your request word for word (the request record, in `history.md` for current specs, or a "Request (verbatim)" section in older ones), together with every question you answered. `/verify` writes the feature's code diff to a file inside the git directory and gives it to a fresh auditor agent, on a different model where possible. The auditor sees only your request and the code, never the spec, plan or tasks. It lists the possible readings of the request, says which one the diff implements, and names the user-facing places the request describes that the change leaves as before:
+**Intent check.** All other checks compare the code with the spec, so a spec that quietly narrowed your request would pass them all. The intent check closes that gap. Forge keeps your request word for word (the request record, in `history.md` for current specs, or a "Request (verbatim)" section in older ones), together with every question you answered. `/frg:verify` writes the feature's code diff to a file inside the git directory and gives it to a fresh auditor agent, on a different model where possible. The auditor sees only your request and the code, never the spec, plan or tasks. It lists the possible readings of the request, says which one the diff implements, and names the user-facing places the request describes that the change leaves as before:
 
-- a place the request's own words describe ("direct"). You are asked, one at a time: include it in this change, or leave it as it is. Include makes it a Critical issue and the verdict "needs work"; if covering it means new behaviour, the next step is revising the spec with `/specify`, not `/fix`. Exclude closes it. Either answer is appended to the request record with the date, so it is never asked again. Only your answer can close such an item: the spec's Out of Scope list is not a reason;
+- a place the request's own words describe ("direct"). You are asked, one at a time: include it in this change, or leave it as it is. Include makes it a Critical issue and the verdict "needs work"; if covering it means new behaviour, the next step is revising the spec with `/frg:specify`, not `/frg:fix`. Exclude closes it. Either answer is appended to the request record with the date, so it is never asked again. Only your answer can close such an item: the spec's Out of Scope list is not a reason;
 - a place only a wider reading would reach ("broader"). This is recorded as information, without a question.
 
 The check is skipped only for old specs that never recorded the request. An empty diff is recorded as a non-blocking warning.
 
-**Integration check.** Per-task reviews cannot see how tasks fit together, so `/verify` reads the joints: shared types used consistently, imports that connect, callers and providers that agree on signatures, data flowing correctly between layers built by different tasks. Any mismatch is Critical. It then runs the type checker, linter and build over everything (bypassing build caches), and looks for files outside the spec's scope (files you included through the intent check count as in scope) and for leftovers: debug logs, bare TODOs, commented-out code.
+**Integration check.** Per-task reviews cannot see how tasks fit together, so `/frg:verify` reads the joints: shared types used consistently, imports that connect, callers and providers that agree on signatures, data flowing correctly between layers built by different tasks. Any mismatch is Critical. It then runs the type checker, linter and build over everything (bypassing build caches), and looks for files outside the spec's scope (files you included through the intent check count as in scope) and for leftovers: debug logs, bare TODOs, commented-out code.
 
 **The report and the verdict.** Everything goes into `specs/<feature>/verification.md`, which is committed as a `[WIP]` commit:
 
 | Verdict | Meaning | Next step |
 |---------|---------|-----------|
-| APPROVED | All criteria pass, the checks pass, no included intent item is open | `/finalize` |
-| NEEDS WORK | Fixable issues | Fix them (see below), then `/verify` again |
-| REJECTED | A fundamental problem with the spec itself | Revise the spec with `/specify`, then `/plan` and `/breakdown` again; do not re-run the current tasks as they are |
+| APPROVED | All criteria pass, the checks pass, no included intent item is open | `/frg:finalize` |
+| NEEDS WORK | Fixable issues | Fix them (see below), then `/frg:verify` again |
+| REJECTED | A fundamental problem with the spec itself | Revise the spec with `/frg:specify`, then `/frg:plan` and `/frg:breakdown` again; do not re-run the current tasks as they are |
 
-On approval, and only if every task file is Complete, the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec stays In Progress and the issues are added to the task files. Either way, `/verify` adds lessons to `MEMORY.md`, even when everything passed.
+On approval, and only if every task file is Complete, the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec stays In Progress and the issues are added to the task files. Either way, `/frg:verify` adds lessons to `MEMORY.md`, even when everything passed.
 
-**Issues and bug files.** With "needs work", the issues are listed with a suggested action each: `/fix` for code issues, `/refresh-docs` for documentation gaps. The advice depends on how many there are: with one to three, fix them in this session; with four to six, run `/compact` every two or three fixes; with seven or more, the implementation may have deeper problems and re-running the affected tasks is suggested. You can then file all, some or none of the issues as bug files. Each file in `bugs/` gets the next free number (checked across all worktrees) and holds the acceptance criterion, the expected and actual behaviour, the files by area rather than line number, the evidence, and the other bugs filed in the same batch. That is enough context for a fresh `/fix bugs/NNN-….md` session.
+**Issues and bug files.** With "needs work", the issues are listed with a suggested action each: `/frg:fix` for code issues, `/frg:refresh-docs` for documentation gaps. The advice depends on how many there are: with one to three, fix them in this session; with four to six, run `/compact` every two or three fixes; with seven or more, the implementation may have deeper problems and re-running the affected tasks is suggested. You can then file all, some or none of the issues as bug files. Each file in `bugs/` gets the next free number (checked across all worktrees) and holds the acceptance criterion, the expected and actual behaviour, the files by area rather than line number, the evidence, and the other bugs filed in the same batch. That is enough context for a fresh `/frg:fix bugs/NNN-….md` session.
 
-Source: `.claude/commands/verify.md`, `.claude/commands/_intent-check.md`, `.claude/storage-rules.md` → "Bug Report Rules"
+Source: `.claude/commands/frg/verify.md`, `.claude/commands/_intent-check.md`, `.claude/storage-rules.md` → "Bug Report Rules"
 
 ---
 
-## /finalize: packing the feature for a pull request
+## /frg:finalize: packing the feature for a pull request
 
-`/finalize` does not check the code again; it relies on `/verify`. It writes the record of the feature, teaches the checklists, writes the docs, and squashes the work-in-progress commits into one.
+`/frg:finalize` does not check the code again; it relies on `/frg:verify`. It writes the record of the feature, teaches the checklists, writes the docs, and squashes the work-in-progress commits into one.
 
 **Gate check.** It stops if the spec is not Complete or if any task is not Complete. When the project sets an integration branch in `.claude/quality-profile.json`, `check-task-evidence.py` also checks that every newly completed task has real Completion Notes, a review record that does not block, and its own commit. Projects that keep one decision file per unit of work also run the decision-record check. If there are no `[WIP]` or `[checkpoint]` commits, there is nothing to finalize and it says so.
 
-**Feature summary.** `specs/<feature>/summary.md` is the record of the feature, ready to paste into a PR: what was built (in user-facing words), one line per task, the files changed grouped by area, the key decisions, the deviations from the plan, the acceptance criteria, and a "Checks not run" section. That section lists every review, verification or gate check that did not run or was covered by another agent, collected from `review.md`, `verification.md` and the gate reports, so a skipped check is visible in the PR. The summary is written before the squash because it reads the work-in-progress history. It also matters to the audit gate: the gate counts finished features by their `summary.md` files merged since the last `/audit`, and blocks new work once the configured number is reached (see [machine-checks.md](machine-checks.md)). The old `/summarize` command only points here now.
+**Feature summary.** `specs/<feature>/summary.md` is the record of the feature, ready to paste into a PR: what was built (in user-facing words), one line per task, the files changed grouped by area, the key decisions, the deviations from the plan, the acceptance criteria, and a "Checks not run" section. That section lists every review, verification or gate check that did not run or was covered by another agent, collected from `review.md`, `verification.md` and the gate reports, so a skipped check is visible in the PR. The summary is written before the squash because it reads the work-in-progress history. It also matters to the audit gate: the gate counts finished features by their `summary.md` files merged since the last `/frg:audit`, and blocks new work once the configured number is reached (see [machine-checks.md](machine-checks.md)). The old `/summarize` command was removed in 1.64.0.
 
 **Escape analysis.** Every defect found during the feature is listed in `specs/<feature>/escapes.md`: gate findings that needed a fix, Critical findings from the task reviews, review findings that needed a fix, bugs filed against this spec, and defects you reported in the session. For each one it records where the defect was introduced (spec, plan, breakdown, code, test, config), where it was found, and the earliest gate that should have caught it. A one-line summary counts the defects caught at each stage. For every defect that slipped past the gate that should have caught it, one general, reusable check is added to that gate's checklist, worded as a check rather than as the specific bug, or the origin is added to an existing item that already covers it. This is how your checklists grow from your own project's misses. The phase is skipped when the project has no checklists.
 
-**Structural hand-off.** When the project uses ratchets, any count the feature lowered gets its baseline lowered and committed, so the gain cannot be lost later. Hub-file edits and copies that `/review` left undecided are listed as follow-ups for a later spec.
+**Structural hand-off.** When the project uses ratchets, any count the feature lowered gets its baseline lowered and committed, so the gain cannot be lost later. Hub-file edits and copies that `/frg:review` left undecided are listed as follow-ups for a later spec.
 
 **Feature documentation.** The tech-writer agent writes or updates feature-level docs in `docs/`: how the feature works as a whole, the architecture decisions, usage examples. It does not add comments to source files. It runs on the small model, or on the middle model when the feature adds or changes an architecture decision record, a contract document or `docs/architecture.md`. If it decides no docs are needed (an internal refactoring, for example), that is accepted. If it fails, finalize warns and goes on.
 
@@ -266,7 +266,7 @@ Source: `.claude/commands/verify.md`, `.claude/commands/_intent-check.md`, `.cla
 
 The final report shows the commit, the size of the change, the docs result, the escape-analysis counts, checklist items added, ratchets lowered, structural follow-ups, and "Feature is ready for PR". Finalize does not start any other command.
 
-Source: `.claude/commands/finalize.md`, `.claude/commands/summarize.md`
+Source: `.claude/commands/frg/finalize.md`
 
 ---
 
@@ -279,9 +279,9 @@ These scripts and hooks run as code, not as instructions Claude might forget. De
 | `scripts/forge/gate.sh` | Every type check, lint, build and test run: keeps the full output in a log, shows only the result and first errors |
 | `scripts/forge/task-review.py` + hook `task-review-guard.py` | Writes the per-task review record and refuses the task's final commit without a matching one |
 | Hook `context-guard.py` | Warns at 75% and stops at 85% of the context window; drives batch pauses |
-| `scripts/forge/new-exports.py`, `ratchet.py`, `comment_lint.py` | Inputs to the per-task review and to `/review` |
-| `check-canonical-sources.py`, `hub-files.py`, `comment-claims.py` | `/review`'s adoption, structural and comment-truth parts |
-| `check-task-evidence.py`, `check-decision-records.py` | `/finalize`'s gate check |
+| `scripts/forge/new-exports.py`, `ratchet.py`, `comment_lint.py` | Inputs to the per-task review and to `/frg:review` |
+| `check-canonical-sources.py`, `hub-files.py`, `comment-claims.py` | `/frg:review`'s adoption, structural and comment-truth parts |
+| `check-task-evidence.py`, `check-decision-records.py` | `/frg:finalize`'s gate check |
 | `audit-gate.py` | Counts features finalized since the last audit |
 
-In autonomous mode (`/conduct`) the questions in this half get fixed answers: review findings are always fixed, checkpoints continue, recovery resumes only its own task, and all `/verify` issues are filed as bugs. Unanswered intent questions are the exception: they stop the run and come back to you. See [autonomous-mode.md](autonomous-mode.md).
+In autonomous mode (`/frg:conduct`) the questions in this half get fixed answers: review findings are always fixed, checkpoints continue, recovery resumes only its own task, and all `/frg:verify` issues are filed as bugs. Unanswered intent questions are the exception: they stop the run and come back to you. See [autonomous-mode.md](autonomous-mode.md).

@@ -1,10 +1,10 @@
-# /finalize — Feature Finalization
+# /frg:finalize — Feature Finalization
 
 Writes the feature summary, generates feature documentation and squashes all WIP commits into a single clean commit. This is the last step before creating a PR.
 
 ## Usage
 ```
-/finalize [spec-file]
+/frg:finalize [spec-file]
 ```
 
 ## Arguments
@@ -27,12 +27,12 @@ No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
 ## PHASE 1: Gate Check
 
 1. Read the spec file (from `$ARGUMENTS` or most recent completed feature directory in `specs/`). Its overview (for Phase 1.4 and the squash messages) is `## 1. Overview`, or `## 1. Summary` in a `**Format**: 2` spec
-   - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/verify` first."
+   - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first."
 2. Read the feature's `plan.md` (architecture context for tech-writer)
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/` — extract Completion Notes (files changed) to build the changed files list for tech-writer
-   - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/execute-task` to complete it first."
+   - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/frg:implement` to complete it first."
    - **Evidence check**: when `.claude/quality-profile.json` sets `integrationRef`, run `python3 scripts/forge/check-task-evidence.py`: a Complete task without filled Completion Notes or a task commit stops finalize with the script's lines. When the binding sets `decisionRecords` (the project keeps one decision file per unit of work), also run `python3 scripts/forge/check-decision-records.py` and stop on its problems.
-   - **Change spec** (`**Type**: change`, built by `/fix`): no `plan.md` and no `tasks/`: skip steps 2–3; the changed files are `git diff --name-only <base>` (`/review` Phase 4.5), in the Source Root in wrapper mode. In Phase 1.4 its key decisions come from the spec's Decisions, "Changes" has one line for the change, there is no "Deviations from plan", and the gates read `skipped (change spec)`.
+   - **Change spec** (`**Type**: change`, built by `/frg:fix`): no `plan.md` and no `tasks/`: skip steps 2–3; the changed files are `git diff --name-only <base>` (`/frg:review` Phase 4.5), in the Source Root in wrapper mode. In Phase 1.4 its key decisions come from the spec's Decisions, "Changes" has one line for the change, there is no "Deviations from plan", and the gates read `skipped (change spec)`.
 4. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`.
 
 **Source Root**: If `SOURCE_ROOT` from project-config.json is not `.`, this is a wrapper project — run squash-related commands inside that directory.
@@ -94,7 +94,7 @@ Records where each defect of this feature came from and which gate should have s
    - gate findings that required a fix (`specs/<KEY|NNN>-*/gates/*.md`, Dispositions `fixed`);
    - code-review Critical findings in the task Completion Notes;
    - `review.md` findings that required a fix;
-   - bug files in `bugs/` whose `**Feature**:` points at this spec (the `/verify` triage);
+   - bug files in `bugs/` whose `**Feature**:` points at this spec (the `/frg:verify` triage);
    - any defect the user reported in this session.
 2. **Record** each one in `specs/<KEY|NNN>-*/escapes.md`:
 
@@ -199,12 +199,12 @@ Skip if `.claude/session-state.md` does not exist.
 
 **Autonomous mode**: a runner skips this phase (`_autonomous-mode.md` → "Session state": parallel runners would overwrite each other's snapshot; the conductor's ledger is the resume source).
 
-After the squash, the snapshot of the feature's last task is stale for every later session (fixes, research, questions) until `/specify` resets it for the next feature. FULLY OVERWRITE `.claude/session-state.md` with this closed-feature template (never append):
+After the squash, the snapshot of the feature's last task is stale for every later session (fixes, research, questions) until `/frg:specify` resets it for the next feature. FULLY OVERWRITE `.claude/session-state.md` with this closed-feature template (never append):
 
 ```
 <!-- This file is a fixed-size sliding window. Always fully overwritten, never appended. Max ~40 lines. -->
 # Session State
-Last updated after /finalize of [<KEY|NNN>-feature-name] ([YYYY-MM-DD])
+Last updated after /frg:finalize of [<KEY|NNN>-feature-name] ([YYYY-MM-DD])
 
 ## Current Feature
 None active. Last finalized: [<KEY|NNN>-feature-name]
@@ -225,7 +225,7 @@ Estimated context load: light (<3 tasks) | moderate (3-5) | heavy (6+)
 - [up to 3 constraints that outlive this feature; omit the section if there are none]
 ```
 
-Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
+Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
 
 ## PHASE 4: Present Results
 
@@ -250,7 +250,7 @@ Feature is ready for PR.
 
 ## IMPORTANT RULES
 
-1. **Finalize does not verify code** — it assumes `/verify` has already approved. The gate check (spec Complete) enforces this
+1. **Finalize does not verify code** — it assumes `/frg:verify` has already approved. The gate check (spec Complete) enforces this
 2. **Squash is the last operation** — the summary and the docs are written and committed as `[WIP]` before squash so they're included in the clean commit
 3. **Idempotent safety** — if no WIP commits exist, finalize no-ops gracefully instead of failing
 4. **No auto-invoke** — finalize does not automatically run any other command. The user decides what's next

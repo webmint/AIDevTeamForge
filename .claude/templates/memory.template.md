@@ -12,11 +12,11 @@
 - **Source Root**: {{SOURCE_ROOT}}
 
 ## Architecture Decisions
-<!-- Populated during /constitute — records WHY decisions were made, not just what -->
+<!-- Populated during /frg:constitute — records WHY decisions were made, not just what -->
 <!-- Format: **Decision** - rationale -->
 
 ## Naming Conventions
-<!-- Extracted during /constitute -->
+<!-- Extracted during /frg:constitute -->
 <!-- Format: **Thing** - naming pattern used (e.g., "BLoCs" - PascalCase + "Bloc" suffix) -->
 
 ## Known Pitfalls

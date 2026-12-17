@@ -473,7 +473,7 @@ class Labels(Base):
         self.assertTrue(out.rstrip().endswith("labels: B0 A0"))
 
 
-# The two spec shapes of `/specify` (`.claude/commands/specify.md` → "Spec Format"): the Format 2 template and the
+# The two spec shapes of `/specify` (`.claude/commands/frg/specify.md` → "Spec Format"): the Format 2 template and the
 # older template that an existing spec keeps.
 NEW_SHAPE_SPEC = """# Spec: Widget spinner
 
@@ -752,7 +752,7 @@ class Scope(Base):
     def test_paths_in_a_cell(self):
         self.assertEqual(spec_lint._path_tokens("src/a.ts:3-9, and/or the src/x helper<br>lib/b/c, e.g.", False),
                          ["src/a.ts", "lib/b/c"])
-        self.assertEqual(spec_lint._path_tokens("src/x ./src/y.py#L4 https://example.org/a.html /plan", True),
+        self.assertEqual(spec_lint._path_tokens("src/x ./src/y.py#L4 https://example.org/a.html /plan /frg:plan", True),
                          ["src/x", "src/y.py"])
         self.assertEqual(spec_lint.scope(NEW_SHAPE_SPEC).files, 1)
         self.assertEqual(spec_lint._path_tokens("features/{a,b}/locales/{uk,en}.ts, x.ts", True),

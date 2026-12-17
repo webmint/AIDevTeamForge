@@ -6,7 +6,7 @@ Every project-specific value they need (search scopes, glob patterns, thresholds
 one file, so the same mechanisms run unchanged on any project and any stack.
 
 A key whose value is empty (`[]`, `{}` or `""`) is unset: its mechanism runs in its manual form, and the run report
-says so. `/setup-wizard` writes every key empty (`init`); `/constitute` and `/onboard` fill them.
+says so. `/frg:setup-wizard` writes every key empty (`init`); `/frg:constitute` and `/frg:onboard` fill them.
 
 Binding consumers: `CONSUMERS` lists, per key, the harness files that read it. Each consumer names the binding file
 and the key at the step where it reads them, and scripts load the binding only through this module.
@@ -156,7 +156,7 @@ DECISION_RECORDS = {
     "fragmentName": str,
 }
 
-# semanticClones: the optional `/audit` step that lists semantic (Type-4) clone candidates with jscpd `--semantic`.
+# semanticClones: the optional `/frg:audit` step that lists semantic (Type-4) clone candidates with jscpd `--semantic`.
 # `enabled` switches the step on; `paths` are the directories scanned (they exist); `scope` is the kinds of pair
 # reported; `model` is the embedding model, downloaded once by the user. Optional: `ignore` (file globs left out),
 # `threshold` (the lowest cosine similarity reported, in (0, 1]).
@@ -234,35 +234,35 @@ BLOCKING_ISSUES = {
 # Per-task agents (implementers, the per-task code reviewer) are not consumers: the runner that launches them resolves
 # `searchScopes` into the prompt, and they consult the registry through the lookup of check-canonical-sources.py
 # (`--concepts`, `--rows`), so they never read the binding file.
-# Files that only write a key (`/setup-wizard`, `/constitute`, `/onboard` fill the binding) are not consumers.
+# Files that only write a key (`/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard` fill the binding) are not consumers.
 # A key that nothing reads yet has an empty list.
 CONSUMERS: dict[str, list[str]] = {
     "searchScopes": [
         "scripts/forge/quality_profile.py",
         ".claude/commands/_decompose-parts.md",
-        ".claude/commands/audit.md",
-        ".claude/commands/decompose.md",
-        ".claude/commands/execute-task.md",
-        ".claude/commands/fix.md",
-        ".claude/commands/plan.md",
-        ".claude/commands/research.md",
-        ".claude/commands/review.md",
-        ".claude/commands/specify.md",
-        ".claude/commands/verify.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/decompose.md",
+        ".claude/commands/frg/implement.md",
+        ".claude/commands/frg/fix.md",
+        ".claude/commands/frg/plan.md",
+        ".claude/commands/frg/research.md",
+        ".claude/commands/frg/review.md",
+        ".claude/commands/frg/specify.md",
+        ".claude/commands/frg/verify.md",
     ],
     "generatedDirs": [
         "scripts/forge/quality_profile.py",
         ".claude/commands/_decompose-parts.md",
         ".claude/commands/_plan-checks.md",
-        ".claude/commands/audit.md",
-        ".claude/commands/decompose.md",
-        ".claude/commands/execute-task.md",
-        ".claude/commands/fix.md",
-        ".claude/commands/plan.md",
-        ".claude/commands/research.md",
-        ".claude/commands/review.md",
-        ".claude/commands/specify.md",
-        ".claude/commands/verify.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/decompose.md",
+        ".claude/commands/frg/implement.md",
+        ".claude/commands/frg/fix.md",
+        ".claude/commands/frg/plan.md",
+        ".claude/commands/frg/research.md",
+        ".claude/commands/frg/review.md",
+        ".claude/commands/frg/specify.md",
+        ".claude/commands/frg/verify.md",
     ],
     "integrationRef": [
         "scripts/forge/audit-gate.py",
@@ -271,72 +271,72 @@ CONSUMERS: dict[str, list[str]] = {
         "scripts/forge/hub-files.py",
         "scripts/forge/new-exports.py",
         ".claude/commands/_decompose-parts.md",
-        ".claude/commands/audit.md",
-        ".claude/commands/research.md",
-        ".claude/commands/review.md",
-        ".claude/commands/specify.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/research.md",
+        ".claude/commands/frg/review.md",
+        ".claude/commands/frg/specify.md",
     ],
     "auditGate": [
         "scripts/forge/audit-gate.py",
-        ".claude/commands/audit.md",
-        ".claude/commands/plan.md",
-        ".claude/commands/specify.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/plan.md",
+        ".claude/commands/frg/specify.md",
     ],
     "baselineFile": [
         "scripts/forge/ratchet.py",
-        ".claude/commands/audit.md",
-        ".claude/commands/finalize.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/finalize.md",
     ],
     "ratchets": [
         "scripts/forge/ratchet.py",
         "scripts/forge/count-tools.py",
         "scripts/forge/check-enforcement-map.py",
-        ".claude/commands/audit.md",
-        ".claude/commands/execute-task.md",
-        ".claude/commands/finalize.md",
-        ".claude/commands/fix.md",
-        ".claude/commands/plan.md",
-        ".claude/commands/review.md",
-        ".claude/commands/specify.md",
-        ".claude/commands/verify.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/implement.md",
+        ".claude/commands/frg/finalize.md",
+        ".claude/commands/frg/fix.md",
+        ".claude/commands/frg/plan.md",
+        ".claude/commands/frg/review.md",
+        ".claude/commands/frg/specify.md",
+        ".claude/commands/frg/verify.md",
     ],
     "enforcementMap": [
         "scripts/forge/check-enforcement-map.py",
-        ".claude/commands/audit.md",
+        ".claude/commands/frg/audit.md",
     ],
     "catalogTests": [],
     "layers": [
-        ".claude/commands/audit.md",
-        ".claude/commands/plan.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/plan.md",
     ],
     "planningSources": [
-        ".claude/commands/audit.md",
-        ".claude/commands/plan.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/plan.md",
     ],
     "canonicalSources": [
         "scripts/forge/check-canonical-sources.py",
-        ".claude/commands/audit.md",
-        ".claude/commands/execute-task.md",
-        ".claude/commands/fix.md",
-        ".claude/commands/plan.md",
-        ".claude/commands/review.md",
-        ".claude/commands/specify.md",
+        ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/implement.md",
+        ".claude/commands/frg/fix.md",
+        ".claude/commands/frg/plan.md",
+        ".claude/commands/frg/review.md",
+        ".claude/commands/frg/specify.md",
     ],
     "newExports": [
         "scripts/forge/new-exports.py",
-        ".claude/commands/execute-task.md",
-        ".claude/commands/review.md",
+        ".claude/commands/frg/implement.md",
+        ".claude/commands/frg/review.md",
     ],
     "decisionRecords": [
         "scripts/forge/check-decision-records.py",
     ],
     "semanticClones": [
-        ".claude/commands/audit.md",
+        ".claude/commands/frg/audit.md",
     ],
     "hubFiles": [
         "scripts/forge/hub-files.py",
-        ".claude/commands/plan.md",
-        ".claude/commands/review.md",
+        ".claude/commands/frg/plan.md",
+        ".claude/commands/frg/review.md",
     ],
 }
 
@@ -904,11 +904,11 @@ DEFAULT_AUDIT_GATE = {
 
 
 def skeleton(integration_ref: str = "") -> dict:
-    """The binding of a new project: every key present and unset, for `/constitute` and `/onboard` to fill. With an
+    """The binding of a new project: every key present and unset, for `/frg:constitute` and `/frg:onboard` to fill. With an
     integration ref, `integrationRef` and the default `auditGate` are set, so the audit gate runs from the first spec."""
     data: dict = {
         "$comment": "Project binding of the generic structural-quality mechanisms. Empty keys are unset (the mechanism "
-        "runs in its manual form). /constitute and /onboard fill them; validate with: "
+        "runs in its manual form). /frg:constitute and /frg:onboard fill them; validate with: "
         "python3 scripts/forge/quality_profile.py validate",
     }
     for key, expected in TOP_LEVEL.items():

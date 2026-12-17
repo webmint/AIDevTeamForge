@@ -8,10 +8,10 @@ This page explains the first half of building a feature with Forge: how a reques
  request: "add CSV export to the orders page" (ticket PROJ-123)
     │
     ▼
- /research (optional) ── report shown in the console ── save it? ─► specs/PROJ-123-csv-export/research-report.md
+ /frg:research (optional) ── report shown in the console ── save it? ─► specs/PROJ-123-csv-export/research-report.md
     │                                                               + branch spec/PROJ-123-csv-export
     ▼
- /specify ── prior art ── small change? ──yes, change spec──► /fix builds it (no plan, no tasks)
+ /frg:specify ── prior art ── small change? ──yes, change spec──► /frg:fix builds it (no plan, no tasks)
     │                         │ no
     │                         ▼
     │        questions to you ── spec.md ── size check (split?)
@@ -20,17 +20,17 @@ This page explains the first half of building a feature with Forge: how a reques
     ▼
  YOU approve the spec: read the reader's version, answer the items one at a time
     ▼
- /plan ── design questions to you ── plan.md (+ research.md, data-model.md, contracts.md)
+ /frg:plan ── design questions to you ── plan.md (+ research.md, data-model.md, contracts.md)
     ▼
  plan-gate: three fresh reviewers (architect, security, QA) in parallel; fix loop
     ▼
  YOU approve the plan: reader's version + items, one at a time
     ▼
- /breakdown ── tasks/001-….md … + tasks/README.md (dependencies, waves, review checkpoints)
+ /frg:breakdown ── tasks/001-….md … + tasks/README.md (dependencies, waves, review checkpoints)
     ▼
  breakdown-gate: a fresh reviewer checks the tasks; fix loop
     ▼
- YOU approve the tasks ──► /execute-task (part 2)
+ YOU approve the tasks ──► /frg:implement (part 2)
 ```
 
 Each command stops at a **HARD GATE**: nothing moves to the next command until you approve. Before three of those stops an **independent gate** runs: a reviewer that did not write the document checks it first, so you approve against an outside finding list rather than the author's own opinion of its work.
@@ -43,25 +43,25 @@ Everything a feature produces lives in one directory under `specs/`, and work ha
 
 **One ticket, one feature.** If the request holds several ticket keys, Forge asks which one names the feature. If a directory for the same ticket already exists, it is reused instead of creating a second one.
 
-**Branch.** The spec branch is always `spec/<directory name>`, so branch and directory share a name. Whichever command creates the directory creates the branch: `/research` when you save its report, otherwise `/specify` when it writes the spec.
+**Branch.** The spec branch is always `spec/<directory name>`, so branch and directory share a name. Whichever command creates the directory creates the branch: `/frg:research` when you save its report, otherwise `/frg:specify` when it writes the spec.
 
 **What ends up in the directory** during this half of the flow:
 
 | File | Written by | What it is |
 |------|-----------|------------|
-| `research-report.md` | `/research` (when saved) | What already exists for the request |
-| `spec.md` | `/specify` | What must be built: acceptance criteria, scope, decisions |
-| `history.md` | `/specify`, later `/verify` | Your request and every answer you gave, word for word; only appended to |
-| `plan.md` | `/plan` | How it will be built |
-| `research.md`, `data-model.md`, `contracts.md` | `/plan`, only when needed | External research, data entities, API contracts |
-| `tasks/README.md`, `tasks/NNN-*.md` | `/breakdown` | The task index and one file per task |
+| `research-report.md` | `/frg:research` (when saved) | What already exists for the request |
+| `spec.md` | `/frg:specify` | What must be built: acceptance criteria, scope, decisions |
+| `history.md` | `/frg:specify`, later `/frg:verify` | Your request and every answer you gave, word for word; only appended to |
+| `plan.md` | `/frg:plan` | How it will be built |
+| `research.md`, `data-model.md`, `contracts.md` | `/frg:plan`, only when needed | External research, data entities, API contracts |
+| `tasks/README.md`, `tasks/NNN-*.md` | `/frg:breakdown` | The task index and one file per task |
 | `gates/` | the gates and approvals | Gate reports, reader's versions, approval items, check outputs |
 
 Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
-## /research: find what already exists
+## /frg:research: find what already exists
 
-`/research "topic"` is an optional first step. Its job is narrow: find all the code a request touches and report what exists. It deliberately **decides nothing**. It gives no recommendation, no "reuse this", no preferred approach; `/specify` decides what must be done and `/plan` decides how. A project can make it mandatory before every `/specify` by saying so in its `CLAUDE.md`, because its search is what stops a new spec from re-implementing something that is already there.
+`/frg:research "topic"` is an optional first step. Its job is narrow: find all the code a request touches and report what exists. It deliberately **decides nothing**. It gives no recommendation, no "reuse this", no preferred approach; `/frg:specify` decides what must be done and `/frg:plan` decides how. A project can make it mandatory before every `/frg:specify` by saying so in its `CLAUDE.md`, because its search is what stops a new spec from re-implementing something that is already there.
 
 **What it reads first.** The constitution, project memory, `CLAUDE.md`, `docs/architecture.md`, and the names of existing `specs/` directories. If an existing spec already covers the topic, it tells you and asks whether to continue or work with that spec. When an issue tracker (Jira or GitHub) is configured and the topic contains a ticket key, it reads that issue and folds it into the topic. It also reads the issues listed in the ticket's "Depends on:" section, at most five, one hop only; those are treated as constraints the work must meet, never as extra scope.
 
@@ -71,29 +71,29 @@ Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
 **The report** is printed in the console: the request word for word, a summary, existing related code, patterns, a "Definitions and Copies" table, gaps, the constitution constraints, external research when it ran, and a complexity rating. It records the commit it investigated (`Investigated at`) and the paths it searched, so later commands can tell whether the code has changed since.
 
-**Saving.** First a size check (see [Feature size](#feature-size-and-splitting) below). Then it asks: "Save this research as feature `specs/<directory>/`?" It recommends Yes when it read an issue or when you chose a split, because an unsaved report keeps neither. Yes creates the feature directory, creates or checks out `spec/<directory>`, writes `research-report.md` and commits it alone (`[WIP] Research: <directory>`). No leaves the report in the console only. Either way it ends with the exact next command to paste: `/specify specs/<directory>` for a saved report, or `/specify "<your request, verbatim>"` for an unsaved one.
+**Saving.** First a size check (see [Feature size](#feature-size-and-splitting) below). Then it asks: "Save this research as feature `specs/<directory>/`?" It recommends Yes when it read an issue or when you chose a split, because an unsaved report keeps neither. Yes creates the feature directory, creates or checks out `spec/<directory>`, writes `research-report.md` and commits it alone (`[WIP] Research: <directory>`). No leaves the report in the console only. Either way it ends with the exact next command to paste: `/frg:specify specs/<directory>` for a saved report, or `/frg:specify "<your request, verbatim>"` for an unsaved one.
 
 Its only writes are that report, its directory, its branch and that one commit.
 
-Source: `.claude/commands/research.md`
+Source: `.claude/commands/frg/research.md`
 
-## /specify: decide what must be built
+## /frg:specify: decide what must be built
 
-`/specify "description"` (or `/specify specs/PROJ-123-csv-export`, to start from a saved research report) produces `spec.md`: what the feature must do, as numbered acceptance criteria. It says *what*, never *how*.
+`/frg:specify "description"` (or `/frg:specify specs/PROJ-123-csv-export`, to start from a saved research report) produces `spec.md`: what the feature must do, as numbered acceptance criteria. It says *what*, never *how*.
 
 ### Before any writing
 
 **Branch.** It checks that you are in a git repository and finds the default branch. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to branch off the current branch, switch to the default branch first, or continue without a spec branch.
 
-**Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/audit` is due or blocking issues are open. If it is blocked, you choose: run `/audit` first, or start anyway, and your reason is written into the spec header. Where the project runs `check-pr` in CI, a spec started anyway fails it until the gate opens; the question says so.
+**Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/frg:audit` is due or blocking issues are open. If it is blocked, you choose: run `/frg:audit` first, or start anyway, and your reason is written into the spec header. Where the project runs `check-pr` in CI, a spec started anyway fails it until the gate opens; the question says so.
 
-**Reading.** It reads the constitution (and stops if `/constitute` has never filled it in), memory, `CLAUDE.md` and the relevant `docs/`. If a research report is given, it checks the report is still fresh: it compares the investigated commit with the current integration branch on the scoped paths. If anything there changed, the report's findings are not used (its request still is), and you are asked to re-run `/research`.
+**Reading.** It reads the constitution (and stops if `/frg:constitute` has never filled it in), memory, `CLAUDE.md` and the relevant `docs/`. If a research report is given, it checks the report is still fresh: it compares the investigated commit with the current integration branch on the scoped paths. If anything there changed, the report's findings are not used (its request still is), and you are asked to re-run `/frg:research`.
 
 **Prior art.** Before asking you anything, it checks whether the product already does this, or something that overlaps or contradicts it. It picks up to five candidates (from the research report, the feature docs and a search), reads only those, and records each in the spec's "Prior art" section with a decision: reuse the behaviour, extend it, build new, or unrelated after reading. This exists because a spec that re-specifies an existing capability as new, or contradicts it without saying so, is one of the defects Forge is built to prevent.
 
 ### The small-change offer
 
-Right after prior art, `/specify` checks whether the request is small enough to skip planning. The signal holds only when all five facts hold:
+Right after prior art, `/frg:specify` checks whether the request is small enough to skip planning. The signal holds only when all five facts hold:
 
 1. at most 5 source files change (tests, docs, generated and locale files not counted);
 2. no new source file;
@@ -101,13 +101,13 @@ Right after prior art, `/specify` checks whether the request is small enough to 
 4. it changes existing behaviour and adds no new page, screen, flow or entity;
 5. at most two layers change (database, API, interface, another module).
 
-When it holds, you see the five facts with their numbers and the files by path, and choose between **a change spec, built by `/fix`** (recommended) and **a full spec**. A change spec is short: its Current State quotes the code as it is now, its criteria say how it should be after, and it lists the files. It has no independent gate, no `/plan`, no `/breakdown` and no size check. Once you approve it, you run `/fix specs/<directory>`, then `/review`, `/verify` and `/finalize` as for any spec. When the signal does not hold, nothing is asked. Your choice is recorded in `history.md`.
+When it holds, you see the five facts with their numbers and the files by path, and choose between **a change spec, built by `/frg:fix`** (recommended) and **a full spec**. A change spec is short: its Current State quotes the code as it is now, its criteria say how it should be after, and it lists the files. It has no independent gate, no `/frg:plan`, no `/frg:breakdown` and no size check. Once you approve it, you run `/frg:fix specs/<directory>`, then `/frg:review`, `/frg:verify` and `/frg:finalize` as for any spec. When the signal does not hold, nothing is asked. Your choice is recorded in `history.md`.
 
 Source: `.claude/commands/_specify-checks.md` ("Small Change")
 
 ### Questions to you
 
-`/specify` asks you every **decision point**: a choice that would change an acceptance criterion, an Out of Scope line or a decision. It does not ask about *how* to build (placement, timing, retries, storage model, dependencies, test seams); those belong to `/plan`, and no choice is asked by both. Where a topic is shared, the split is by what the user observes: `/specify` asks whether you accept a duplicate result or what status code you see; `/plan` decides the retry count or the error body shape.
+`/frg:specify` asks you every **decision point**: a choice that would change an acceptance criterion, an Out of Scope line or a decision. It does not ask about *how* to build (placement, timing, retries, storage model, dependencies, test seams); those belong to `/frg:plan`, and no choice is asked by both. Where a topic is shared, the split is by what the user observes: `/frg:specify` asks whether you accept a duplicate result or what status code you see; `/frg:plan` decides the retry count or the error body shape.
 
 A choice is **not asked** when a source already settles it by naming the case: your request and earlier answers, the constitution and `CLAUDE.md`, a fresh research report, or an existing convention applied to a new instance of itself (for example the format of one more error message). Facts about the code are read, not asked.
 
@@ -128,11 +128,11 @@ After a codebase analysis (guided by the docs when they exist; for a new project
 |------|------|-------------------------|
 | **feature** | everything that is not one of the other two | the full flow |
 | **structural** | preserves behaviour: extracts a single definition, adds a seam or a machine check | criteria are invariants with the check that proves them (one definition of a concept; a ratchet lowered from n to m; existing tests pass unchanged); the plan-gate runs only the architect lens (plus security when access control is touched); no breakdown-gate |
-| **change** | you chose it at the small-change offer | no gate, no plan, no breakdown; built by `/fix` |
+| **change** | you chose it at the small-change offer | no gate, no plan, no breakdown; built by `/frg:fix` |
 
 A new spec has these sections: a plain summary for people (5–10 lines, no ids or paths), Current State with `file:line` facts, Prior art, behaviour groups each followed by acceptance criteria (`AC-1`, `AC-2`, …), Affected Areas, Out of Scope, Technical Constraints, Decisions (`DEC-1` …, each with one sentence of why), Open Questions and Risks. Open Questions stay open only if you choose so. Every criterion must be testable ("the modal closes after a successful save", not "improved UX"). A spec that already exists is edited in place and keeps its older format.
 
-Source: `.claude/commands/specify.md`, `.claude/commands/_writing.md` ("Specs")
+Source: `.claude/commands/frg/specify.md`, `.claude/commands/_writing.md` ("Specs")
 
 ### Feature size and splitting
 
@@ -144,23 +144,23 @@ A big spec is a strong hint that the work should be several features. There are 
 | structural | more than 15 rows in Affected Areas, or 3 or more layers at once |
 | change | never (it already passed the small-change check) |
 
-A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/research` runs the check on its estimate before saving; `/specify` runs it once the criteria are written. When it fires you see which signals fired with the numbers, and 2–3 ways to split plus "keep it whole" with what that risks. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`), the other parts become Out of Scope lines citing your answer, and the run hands you each other part as its own command to start: `/research "<that part's request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
+A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate before saving; `/frg:specify` runs it once the criteria are written. When it fires you see which signals fired with the numbers, and 2–3 ways to split plus "keep it whole" with what that risks. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`), the other parts become Out of Scope lines citing your answer, and the run hands you each other part as its own command to start: `/frg:research "<that part's request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
 
 Source: `.claude/storage-rules.md` ("Feature Size")
 
 ### Gate and approval
 
-The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary, every value Forge picked inside one of your answers (with the answer it came from), and, after a split, the commands for the other parts. Once approved, the next command is `/plan` (for a change spec, `/fix`).
+The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary, every value Forge picked inside one of your answers (with the answer it came from), and, after a split, the commands for the other parts. Once approved, the next command is `/frg:plan` (for a change spec, `/frg:fix`).
 
-Source: `.claude/commands/specify.md` (Phases 4.5 and 5)
+Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
-## /plan: decide how to build it
+## /frg:plan: decide how to build it
 
-`/plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft. It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review.
+`/frg:plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft. It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review.
 
 ### Research and design
 
-**Research.** If there is a research report, `/plan` checks it is fresh the same way `/specify` does; a stale one is used only for leads. It reads the relevant source files, then scans for signals that need outside research (a library not in the project, an unconfigured service, an architectural choice with several valid approaches, a performance target, technology new to the project). For each signal it researches with library docs or a web search, compares 2–3 alternatives, and verifies the external limits the plan relies on. Findings go to `research.md`, only for what the research report did not already answer.
+**Research.** If there is a research report, `/frg:plan` checks it is fresh the same way `/frg:specify` does; a stale one is used only for leads. It reads the relevant source files, then scans for signals that need outside research (a library not in the project, an unconfigured service, an architectural choice with several valid approaches, a performance target, technology new to the project). For each signal it researches with library docs or a web search, compares 2–3 alternatives, and verifies the external limits the plan relies on. Findings go to `research.md`, only for what the research report did not already answer.
 
 **Design.** It writes, when needed, `data-model.md` (entities, relationships, validation) and `contracts.md` (each endpoint's input, output and errors). For existing code it documents only what is new or changed. A type whose shape already exists (a generated type, a shared one) is named or derived from it, never spelled out again.
 
@@ -168,15 +168,15 @@ Source: `.claude/commands/specify.md` (Phases 4.5 and 5)
 
 **Copies and hubs.** Two scripts run on the files the plan touches: one lists groups of duplicated code with a copy in those files, the other lists "hub" files that most feature changes edit. If the plan would add a second copy of some logic, it must put a seam task (extract or reuse a shared definition) before the copying task, or explain why it is not really a copy. A hub file edited to register the feature should go through a registration seam, or the plan says why not.
 
-**Open themes touched.** If the last `/audit` left open themes in files this plan touches, the plan must either fix them in place (they become tasks) or defer them with a reason. A deferral holds only once: the next spec that touches the same files fixes it, or you decide.
+**Open themes touched.** If the last `/frg:audit` left open themes in files this plan touches, the plan must either fix them in place (they become tasks) or defer them with a reason. A deferral holds only once: the next spec that touches the same files fixes it, or you decide.
 
-Source: `.claude/commands/plan.md` (Phases 0–1), `.claude/commands/_plan-checks.md` ("The /research Report", "Existing types")
+Source: `.claude/commands/frg/plan.md` (Phases 0–1), `.claude/commands/_plan-checks.md` ("The /frg:research Report", "Existing types")
 
 ### Design questions to you
 
-Before writing, `/plan` asks you each design choice that two runs could take two different ways and no source settles: where new behaviour lives, when it runs (in the request, after it, in a background job), how failures are retried and what a crash mid-way does, shared helper or local code, the storage model, compatibility and error contracts, new dependency or own code, and how tests replace an outside service or a clock. The same rules as in `/specify` apply: rounds of up to four, recommended option first, no cap. Values within what the spec allows (a timeout, a batch size) are not asked; the plan picks them and gives the reason.
+Before writing, `/frg:plan` asks you each design choice that two runs could take two different ways and no source settles: where new behaviour lives, when it runs (in the request, after it, in a background job), how failures are retried and what a crash mid-way does, shared helper or local code, the storage model, compatibility and error contracts, new dependency or own code, and how tests replace an outside service or a clock. The same rules as in `/frg:specify` apply: rounds of up to four, recommended option first, no cap. Values within what the spec allows (a timeout, a batch size) are not asked; the plan picks them and gives the reason.
 
-Your answers become rows of the plan's Key Design Decisions table, citing you. They hold: a later gate fix that would overturn one comes back to you. If an answer would change what the spec says (a criterion, scope, a new flow), it is not a plan decision: `/plan` stops, lists the answers given so far, and you revise the spec with `/specify` first.
+Your answers become rows of the plan's Key Design Decisions table, citing you. They hold: a later gate fix that would overturn one comes back to you. If an answer would change what the spec says (a criterion, scope, a new flow), it is not a plan decision: `/frg:plan` stops, lists the answers given so far, and you revise the spec with `/frg:specify` first.
 
 Source: `.claude/commands/_plan-checks.md` ("Open Decisions")
 
@@ -186,9 +186,9 @@ Source: `.claude/commands/_plan-checks.md` ("Open Decisions")
 
 The **Runtime** section exists because failures in production often come from retries and time limits nobody wrote down. For server-side work it has a row per write path (what can run it twice, what a second attempt sees after the first took effect, what redelivers a failed send, who learns of a failure) and a row per entry point (the platform time limit, the worst case, the scale it was computed at). A client feature lists, per write, whether the user can trigger it twice and what they see when it fails. A feature with none of this says "No runtime paths."
 
-Before the gate, `/plan` cross-checks: every criterion has a path in the plan, every new symbol has a reuse row, every touched theme and copy group has a decision, and a label check (`spec_lint.py labels`) passes. Then come the plan-gate and the approval dialog; once approved, you run `/breakdown`.
+Before the gate, `/frg:plan` cross-checks: every criterion has a path in the plan, every new symbol has a reuse row, every touched theme and copy group has a decision, and a label check (`spec_lint.py labels`) passes. Then come the plan-gate and the approval dialog; once approved, you run `/frg:breakdown`.
 
-Source: `.claude/commands/plan.md` (Phases 2–3), `.claude/commands/_plan-checks.md` ("Runtime")
+Source: `.claude/commands/frg/plan.md` (Phases 2–3), `.claude/commands/_plan-checks.md` ("Runtime")
 
 ## How you approve a spec or a plan
 
@@ -210,9 +210,9 @@ Each item stands on its own, with two or three sentences of context, so you can 
 
 **4. Your answers are the approval.** A correction, an answer other than the document's current choice, or a default that changes the design is a change request: it is applied, the gate re-runs on the changed parts, and new items are built and asked for those parts only. When every item is answered and nothing is pending, the status becomes `Approved` with a line "Approved by user (date): n answers in history.md". A plan row you answered is marked with your answer so it is not asked again.
 
-In a `/conduct` run the conductor asks you these items itself after parking the feature; see [autonomous-mode.md](autonomous-mode.md).
+In a `/frg:conduct` run the conductor asks you these items itself after parking the feature; see [autonomous-mode.md](autonomous-mode.md).
 
-**The task list is approved differently.** `/breakdown` does not use the item dialog: it shows a summary and you approve, ask for changes, or reject (see below). In autonomous mode the task list is self-approved; the spec and plan never are.
+**The task list is approved differently.** `/frg:breakdown` does not use the item dialog: it shows a summary and you approve, ask for changes, or reject (see below). In autonomous mode the task list is self-approved; the spec and plan never are.
 
 Source: `.claude/commands/_approval.md`
 
@@ -222,9 +222,9 @@ An independent gate is a review by someone other than the author, run right befo
 
 | Gate | Runs in | Reviewer | Model |
 |------|---------|----------|-------|
-| spec-gate | `/specify` | one general-purpose agent | a different model from your session where possible (Sonnet if you run Opus, and the reverse); the difference is the point |
-| plan-gate | `/plan` | three lenses in parallel: `architect`, `security-reviewer`, `qa-engineer` | the architect lens uses `MODEL_ARCHITECT_LENS` from `project-config.json` (default: the `MODEL_DO` value); the other two keep their own model |
-| breakdown-gate | `/breakdown` | one general-purpose agent | always Sonnet |
+| spec-gate | `/frg:specify` | one general-purpose agent | a different model from your session where possible (Sonnet if you run Opus, and the reverse); the difference is the point |
+| plan-gate | `/frg:plan` | three lenses in parallel: `architect`, `security-reviewer`, `qa-engineer` | the architect lens uses `MODEL_ARCHITECT_LENS` from `project-config.json` (default: the `MODEL_DO` value); the other two keep their own model |
+| breakdown-gate | `/frg:breakdown` | one general-purpose agent | always Sonnet |
 
 A plan-gate lens whose agent your project does not have runs as a general-purpose agent with the same lens.
 
@@ -240,19 +240,19 @@ A plan-gate lens whose agent your project does not have runs as a general-purpos
 
 For the plan-gate, findings from different lenses about the same defect at the same place are merged first.
 
-**Extra machine checks at the spec-gate.** Around each review round, scripts run: a spec linter (blocking findings are fixed before the reviewer sees the spec), a script that prepares the list of files the reviewer must verify plus a security focus, and a citation checker. Every spec-gate finding must quote the code or spec with a `path:line` reference, and the checker confirms the quote really is there. A finding whose quote cannot be verified, even after going back to the reviewer once, is marked unverified and not acted on (an unverified Critical still reaches you as open). Findings about authorisation, access scope, path or key construction, or personal data are at least Warning and tagged as a security floor; they can only be deferred or rejected with a disposition that quotes the code. Finally the spec's hash is recorded, which is how `/plan` later knows whether the spec changed after review. See [machine-checks.md](machine-checks.md) for the scripts.
+**Extra machine checks at the spec-gate.** Around each review round, scripts run: a spec linter (blocking findings are fixed before the reviewer sees the spec), a script that prepares the list of files the reviewer must verify plus a security focus, and a citation checker. Every spec-gate finding must quote the code or spec with a `path:line` reference, and the checker confirms the quote really is there. A finding whose quote cannot be verified, even after going back to the reviewer once, is marked unverified and not acted on (an unverified Critical still reaches you as open). Findings about authorisation, access scope, path or key construction, or personal data are at least Warning and tagged as a security floor; they can only be deferred or rejected with a disposition that quotes the code. Finally the spec's hash is recorded, which is how `/frg:plan` later knows whether the spec changed after review. See [machine-checks.md](machine-checks.md) for the scripts.
 
 **What you see.** The result in one sentence of words, for example: "spec-gate: 1 critical, 7 warnings, 2 notes; 7 fixed; still open: archived rows are not exported; report: specs/PROJ-123-csv-export/gates/spec-gate.md". For the spec-gate also whether the spec changed since review, the linter's count and any unverified citations. An open Critical is your decision: fix it now, accept it (recorded in the report), or stop. If your answers at approval change the substance (a criterion, a design decision, a contract, a task), the gate re-runs on the changed parts, reporting Warning and above only.
 
 **Turning a gate off.** Each checklist starts with a `**Gate**: on` line; set it to `off` in your project's copy. Deleting the checklist does not work, because `update.sh` restores missing checklists. With the gate off, the approval summary says "Gate spec-gate: off" (or plan-gate, breakdown-gate). Structural specs skip the breakdown-gate and run only the architect lens of the plan-gate (plus security when relevant); change specs skip the gates entirely.
 
-**Afterwards.** `/finalize` reads the gate reports: every gate finding that needed a fix is an "escape" record in its analysis of what each gate caught or missed.
+**Afterwards.** `/frg:finalize` reads the gate reports: every gate finding that needed a fix is an "escape" record in its analysis of what each gate caught or missed.
 
 Source: `.claude/commands/_independent-gate.md`
 
 ### What the checklists cover
 
-The checklists live in `.claude/checklists/` and belong to your project once installed. Each item has an origin: `seed` (shipped with Forge), `field` (generalised from defects that escaped earlier gates in real use), `escape <feature>/E<n>` (added by your own `/finalize` learning step) or `audit <date>/<theme>` (added by `/audit`). Item ids are never reused.
+The checklists live in `.claude/checklists/` and belong to your project once installed. Each item has an origin: `seed` (shipped with Forge), `field` (generalised from defects that escaped earlier gates in real use), `escape <feature>/E<n>` (added by your own `/frg:finalize` learning step) or `audit <date>/<theme>` (added by `/frg:audit`). Item ids are never reused.
 
 **spec-gate** (`spec-gate.md`, 27 items). Critical when the spec breaks a project rule, leaves a criterion untestable, leaves open a question a criterion depends on, or lets a criterion be read two ways. The items check that each criterion has exact expected values and names how it is checked; no vague words ("should", "appropriate", "etc."); negative paths (invalid input, permission denied, not found, conflict, offline, empty); every question closed and every recorded answer reflected in the spec; every deliverable of the request in scope or explicitly deferred, and every exclusion backed by your request or an answer rather than a guess at intent; existing features reused or contradicted are named (the reviewer searches independently); and a set of field-learned traps: test anchors on the right element, checks that prove the outcome rather than a proxy, ordering with tie-breaks, layout arithmetic, role permissions, rules stated twice with different values, and identifiers normalised differently on the access check and the data access.
 
@@ -262,9 +262,9 @@ The checklists live in `.claude/checklists/` and belong to your project once ins
 
 Source: `.claude/checklists/spec-gate.md`, `.claude/checklists/plan-gate.md`, `.claude/checklists/breakdown-gate.md`
 
-## /breakdown: turn the plan into tasks
+## /frg:breakdown: turn the plan into tasks
 
-`/breakdown specs/<directory>` needs both the spec and the plan approved. It reads them with the supporting documents, the constitution, memory and `CLAUDE.md`, then reads **every file** in the spec's Affected Areas completely: what it imports and what imports it, exactly which functions change, how big the change is, what else it ripples into, and which names must exist afterwards (the basis for contracts). Files that should have been in the spec are noted as additions.
+`/frg:breakdown specs/<directory>` needs both the spec and the plan approved. It reads them with the supporting documents, the constitution, memory and `CLAUDE.md`, then reads **every file** in the spec's Affected Areas completely: what it imports and what imports it, exactly which functions change, how big the change is, what else it ripples into, and which names must exist afterwards (the basis for contracts). Files that should have been in the spec are noted as additions.
 
 ### Tasks
 
@@ -274,37 +274,37 @@ Tests travel with the code: the task that changes some code also writes its test
 
 Each task file (`tasks/NNN-short-title.md`) holds: the agent; status; what it depends on and blocks; the criteria and decisions it covers; whether it has a review checkpoint; up to two context docs; a **Reuse** field naming the plan's reuse rows and audit themes it acts on; a file table; a description of what and why; change details carrying every name, signature and value from the plan (the implementer gets the task, not the plan); contracts; and "done when" conditions, always including the type checker and linter on changed files, no debug leftovers and no new secrets.
 
-Source: `.claude/commands/breakdown.md` (Phases 1–3), `.claude/storage-rules.md` ("Task File Format"), `.claude/commands/_writing.md` ("Tasks")
+Source: `.claude/commands/frg/breakdown.md` (Phases 1–3), `.claude/storage-rules.md` ("Task File Format"), `.claude/commands/_writing.md` ("Tasks")
 
 ### Which agent gets a task
 
-Assignment is two steps. First, is the task a **design decision** (choosing interfaces, data shapes, algorithms or contracts others depend on, with no pattern to copy) or **mechanical** (following a pattern already in the codebase, fully determined by its inputs)? Design tasks go by file layer, using the table in `_agent-assignment.md`: domain models and contracts to `architect`, server logic to `backend-engineer`, UI to `frontend-engineer`, schemas and migrations to `db-engineer`, CI and infrastructure to `devops-engineer`, and so on; an agent your project does not have falls back to `architect`. Mechanical tasks go to whoever owns the nearest dependency (for example a repository wrapper to the same agent as its data source, a route entry to the frontend engineer). A small mechanical task with one dependency and the same agent is folded into that dependency, to save an agent launch. The performance and security agents run on every change during `/review`, so tasks are assigned to them only when the task itself is about performance or security. Each agent is described in [agents.md](agents.md).
+Assignment is two steps. First, is the task a **design decision** (choosing interfaces, data shapes, algorithms or contracts others depend on, with no pattern to copy) or **mechanical** (following a pattern already in the codebase, fully determined by its inputs)? Design tasks go by file layer, using the table in `_agent-assignment.md`: domain models and contracts to `architect`, server logic to `backend-engineer`, UI to `frontend-engineer`, schemas and migrations to `db-engineer`, CI and infrastructure to `devops-engineer`, and so on; an agent your project does not have falls back to `architect`. Mechanical tasks go to whoever owns the nearest dependency (for example a repository wrapper to the same agent as its data source, a route entry to the frontend engineer). A small mechanical task with one dependency and the same agent is folded into that dependency, to save an agent launch. The performance and security agents run on every change during `/frg:review`, so tasks are assigned to them only when the task itself is about performance or security. Each agent is described in [agents.md](agents.md).
 
-Source: `.claude/commands/breakdown.md` ("Agent Assignment Rules"), `.claude/commands/_agent-assignment.md`
+Source: `.claude/commands/frg/breakdown.md` ("Agent Assignment Rules"), `.claude/commands/_agent-assignment.md`
 
 ### Contracts: expects and produces
 
 Each task has a **Contracts** section with two lists of 2–5 items:
 
 - **Expects**: what must be true in the code before the task runs. For the first task in a chain that is existing code; for later tasks it should match something an earlier task produces.
-- **Produces**: what must be true after it. `/execute-task` checks these by reading the files.
+- **Produces**: what must be true after it. `/frg:implement` checks these by reading the files.
 
 Contracts name literal things that appear in source (export, function, interface, field and class names), never line numbers, which shift as earlier tasks edit files, and never vague outcomes. Good: "`src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`". Bad: "cart totals work correctly". After all tasks are written, the chain is checked: every Produces item is used by a later Expects or maps to a criterion, and every Expects item is either already true or produced upstream. Orphans and gaps are reported in the summary, because a broken chain usually means a missing task or a wrong dependency.
 
-Source: `.claude/commands/breakdown.md` ("Contract Generation Rules", "Contract Consistency Check")
+Source: `.claude/commands/frg/breakdown.md` ("Contract Generation Rules", "Contract Consistency Check")
 
 ### Review checkpoints and waves
 
 A task gets a **review checkpoint** when it is a convergence point (it depends on two or more tasks), the first presentation task after domain or data work, or rated High risk. You can add or remove checkpoints when approving.
 
-Tasks are grouped into **waves**: runs of consecutive tasks in dependency order, run together with `/execute-task W1`. Each task in a wave still gets its own verification, code review and commits; only the full build and full test suite move to the end of the wave. A new wave starts at a dependency fan-in, after a large or high-risk task, after four tasks, and before a task with a review checkpoint. A single-task wave is allowed; unrelated tasks are not merged just to fill one. Note that tasks in a wave may depend on earlier tasks of the same wave: a wave is a batch for the build and test run, not a set of independent tasks.
+Tasks are grouped into **waves**: runs of consecutive tasks in dependency order, run together with `/frg:implement W1`. Each task in a wave still gets its own verification, code review and commits; only the full build and full test suite move to the end of the wave. A new wave starts at a dependency fan-in, after a large or high-risk task, after four tasks, and before a task with a review checkpoint. A single-task wave is allowed; unrelated tasks are not merged just to fill one. Note that tasks in a wave may depend on earlier tasks of the same wave: a wave is a batch for the build and test run, not a set of independent tasks.
 
 `tasks/README.md` is the index: a dependency graph, a task table (number, title, agent, dependencies, status), the waves with why each ends where it does, additions to the spec, a risk table and the review checkpoints.
 
-Source: `.claude/commands/breakdown.md` ("Review Checkpoint Placement", "Wave Rules", Phase 4)
+Source: `.claude/commands/frg/breakdown.md` ("Review Checkpoint Placement", "Wave Rules", Phase 4)
 
 ### Gate and approval
 
-The breakdown-gate runs on the task files (skipped for structural specs). Then you see a summary: each task in one line with its agent and dependencies, the dependency chain, the riskiest tasks and why, the review checkpoints, any contract orphans, and the gate result in words. You can approve as-is, request changes, or reject (back to the plan). After approval the build starts with `/execute-task`; that half of the flow is in [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md).
+The breakdown-gate runs on the task files (skipped for structural specs). Then you see a summary: each task in one line with its agent and dependencies, the dependency chain, the riskiest tasks and why, the review checkpoints, any contract orphans, and the gate result in words. You can approve as-is, request changes, or reject (back to the plan). After approval the build starts with `/frg:implement`; that half of the flow is in [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md).
 
-Source: `.claude/commands/breakdown.md` (Phases 4.5 and 5)
+Source: `.claude/commands/frg/breakdown.md` (Phases 4.5 and 5)

@@ -10,8 +10,8 @@ Forge is a set of files copied into your project. It has five kinds of parts:
 
 | Part | Where it lives in your project | What it is |
 |------|--------------------------------|------------|
-| **Commands** | `.claude/commands/*.md` | The slash commands you run (`/specify`, `/fix`, …). Each is a long instruction that Claude follows step by step. Files whose names start with `_` are shared parts that several commands read; you never run them yourself. |
-| **Agents** | `.claude/agents/*.md` | Specialised subagents (frontend engineer, code reviewer, QA, …). Commands hand work to them. `/setup-wizard` creates only the agents your stack needs. |
+| **Commands** | `.claude/commands/frg/*.md` | The slash commands you run (`/frg:specify`, `/frg:fix`, …). Each is a long instruction that Claude follows step by step. The files in `.claude/commands/` whose names start with `_` are shared parts that several commands read; you never run them yourself. |
+| **Agents** | `.claude/agents/*.md` | Specialised subagents (frontend engineer, code reviewer, QA, …). Commands hand work to them. `/frg:setup-wizard` creates only the agents your stack needs. |
 | **Checklists** | `.claude/checklists/*.md` | What the independent reviewers check before you approve a spec, a plan or a task list, and what the per-task review checks. Yours to edit. |
 | **Machine checks** | `.claude/hooks/forge/`, `scripts/forge/` | Code that runs on its own or is called by commands: type check after each edit, review records, push limits, spec and plan linting, quality ratchets. These do not depend on Claude remembering a rule. |
 | **Project files** | `CLAUDE.md`, `constitution.md`, `.claude/project-config.json`, `docs/` | Your project's settings and rules, written once by the setup commands and then owned by you. |
@@ -28,29 +28,29 @@ You ──► command ──► agents (do the work)
 
 | File | Read it to learn |
 |------|------------------|
-| [setup-and-configuration.md](setup-and-configuration.md) | What `/setup-wizard`, `/constitute` and `/onboard` do, every setting, and how to change them |
-| [feature-flow-spec-to-tasks.md](feature-flow-spec-to-tasks.md) | `/research`, `/specify`, `/plan`, `/breakdown`: how a request becomes approved tasks |
-| [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md) | `/execute-task`, `/review`, `/verify`, `/finalize`: how tasks become a finished, reviewed feature |
-| [other-commands.md](other-commands.md) | `/fix`, `/security`, `/audit`, `/review-pr`, `/decompose`, `/report-bug`, `/refresh-docs` |
+| [setup-and-configuration.md](setup-and-configuration.md) | What `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` do, every setting, and how to change them |
+| [feature-flow-spec-to-tasks.md](feature-flow-spec-to-tasks.md) | `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`: how a request becomes approved tasks |
+| [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md) | `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:finalize`: how tasks become a finished, reviewed feature |
+| [other-commands.md](other-commands.md) | `/frg:fix`, `/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:decompose`, `/frg:report-bug`, `/frg:refresh-docs` |
 | [agents.md](agents.md) | Every agent: its job, its model, who calls it |
 | [machine-checks.md](machine-checks.md) | Every hook and script: what it enforces and when |
-| [autonomous-mode.md](autonomous-mode.md) | `/conduct` and the guards that only autonomous mode uses |
+| [autonomous-mode.md](autonomous-mode.md) | `/frg:conduct` and the guards that only autonomous mode uses |
 | [install-update-files.md](install-update-files.md) | Installing, updating, wrapper mode, and where every file is saved |
 
 ## Words used in this documentation
 
 | Word | Meaning |
 |------|---------|
-| **Spec** | `spec.md`: what the feature must do, as numbered acceptance criteria. Written by `/specify`. |
-| **Acceptance criterion** | One checkable statement of required behaviour. `/verify` checks each one. |
-| **Plan** | `plan.md`: how the feature will be built. Written by `/plan`. |
-| **Task** | One small piece of the plan, in `tasks/NNN-*.md`, built by one agent. Written by `/breakdown`. |
-| **Wave** | A run of up to 4 consecutive tasks built in one `/execute-task W<n>` call. Each task still gets its own checks and review; the full build and test suite run once at the end of the wave. |
+| **Spec** | `spec.md`: what the feature must do, as numbered acceptance criteria. Written by `/frg:specify`. |
+| **Acceptance criterion** | One checkable statement of required behaviour. `/frg:verify` checks each one. |
+| **Plan** | `plan.md`: how the feature will be built. Written by `/frg:plan`. |
+| **Task** | One small piece of the plan, in `tasks/NNN-*.md`, built by one agent. Written by `/frg:breakdown`. |
+| **Wave** | A run of up to 4 consecutive tasks built in one `/frg:implement W<n>` call. Each task still gets its own checks and review; the full build and test suite run once at the end of the wave. |
 | **Gate** | A stop where you approve before the next step. Some gates also have an independent review before them. |
 | **Independent gate** | A fresh agent that reviews a spec, plan or task list against a checklist before you see it, so the author does not review its own work. |
 | **Reader's version** | A plain-language version of a spec or plan, written for you to read before you approve it. |
 | **Constitution** | `constitution.md`: your project's non-negotiable rules. Every task is checked against it. |
-| **Change spec** | A short spec for a small change, built by `/fix` without a plan or task list. |
+| **Change spec** | A short spec for a small change, built by `/frg:fix` without a plan or task list. |
 | **Wrapper mode** | Forge lives in a workspace around a client's repository, so the client's repository gets no AI files. |
 | **Baseline** | A saved copy of a generated file as the template produced it, so `update.sh` can merge template changes into your edited copy. |
 | **Ratchet** | A count your project chooses (for example duplicated blocks from a clone detector) with a committed baseline. It may only go down; growth fails the check. Set in `.claude/quality-profile.json`. |

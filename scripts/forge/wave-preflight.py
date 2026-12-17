@@ -3,7 +3,7 @@
 
 A runner may leave work behind: edits of a nested agent that is still writing, a task started and not committed, the
 crash marker `.claude/wip.md`. The next runner's squash would fold such leftovers into another task's commit. The
-conductor (`/conduct` → "Pre-Wave Check") runs this check before it launches a writing runner into a worktree that a previous runner used.
+conductor (`/frg:conduct` → "Pre-Wave Check") runs this check before it launches a writing runner into a worktree that a previous runner used.
 
 Usage:
   python3 scripts/forge/wave-preflight.py <worktree> [<expected-head>] [--stale-minutes N] [--allow-untracked PATH]...

@@ -78,11 +78,12 @@ By-phase rule (`--by-phase`):
   without a sidecar or without a parent there is a depth-1 run (launched by the main session). A nested agent rolls
   up into its depth-1 ancestor, except that a gate reviewer is a run of its own: a nested agent rolls up into the
   outermost gate reviewer between it and the depth-1 run when there is one. Main-session transcripts
-  (`<session>.jsonl`) are the conductor (`/conduct`) and belong to no phase.
+  (`<session>.jsonl`) are the conductor (`/frg:conduct`) and belong to no phase.
 - Phase label: the first line of a run's first user message.
   `Forge conductor mode, phase runner. Phase: <phase>[ task <NNN>| wave W<n>]. …` gives `/<command>` for a Forge
-  command (`/research`, `/specify`, `/plan`, `/breakdown`, `/execute-task` for task runners and for the `wave`
-  phase, `/review`, `/verify`, `/fix`, `/summarize`, `/finalize`), `closing` when the phase field names the closing
+  command (`/research`, `/specify`, `/plan`, `/breakdown`, `/implement` for task runners, for the `wave` phase and
+  for `/execute-task`, its name before 1.64.0; `/review`, `/verify`, `/fix`, `/summarize`, `/finalize`; a `frg:`
+  before the name is dropped), `closing` when the phase field names the closing
   phase, and the field's first word otherwise (e.g. `pr-update`, `rebase`).
   `Independent gate reviewer. Gate: <gate>[, lens <lens>]. …` (the prompt of `.claude/commands/_independent-gate.md`)
   gives `<gate>` or `<gate>-<lens>`. Any other prompt (chores,
@@ -98,7 +99,7 @@ By-phase rule (`--by-phase`):
   calls: a named branch first, then any branch other than the integration branch, `HEAD` and `(none)`.
 - Per spec (`TIMING`): wall = the sum of its labeled runs' walls (`other` runs excluded); gates = every gate
   reviewer run (parallel lenses are summed); rework = every `/fix` run, every `/fix` runner nested in another phase
-  (e.g. launched by `/verify`), and the `/verify` runs after the spec's first one; waves = `/execute-task`;
+  (e.g. launched by `/verify`), and the `/verify` runs after the spec's first one; waves = `/implement`;
   unlabeled = its `other` runs, which make the timing partial when they did phase work.
 """
 from __future__ import annotations
@@ -135,10 +136,11 @@ NON_PROMPT_PREFIXES = (
 RUNNER_LABEL = re.compile(r"Forge conductor mode, phase runner\. Phase: ([^\n]*)")
 GATE_LABEL = re.compile(r"Independent gate reviewer\. Gate: ([a-z][a-z0-9-]*)(?:, lens ([a-z][a-z-]*))?")
 # `summarize` stays so that runs from before 1.38.0, when /summarize had its own runner, keep their phase.
-COMMAND_PHASES = ("research", "specify", "plan", "breakdown", "execute-task", "review", "verify", "fix",
+COMMAND_PHASES = ("research", "specify", "plan", "breakdown", "implement", "review", "verify", "fix",
                   "summarize", "finalize")
-# Phase names of the conductor's Phases table that run a Forge command under another name.
-PHASE_ALIASES = {"wave": "execute-task"}
+# Phase names of the conductor's Phases table that run a Forge command under another name, and `execute-task`,
+# the name of `/implement` before 1.64.0, so that older runs keep their phase.
+PHASE_ALIASES = {"wave": "implement", "execute-task": "implement"}
 # The `Branch:` field of a run prompt (see "Branch rule"), and the re-push suffix of a pull request branch.
 BRANCH_FIELD = re.compile(r"^[^\S\n]*(?:[^\n]*\bconductor mode\b[^\n]*\s)?Branch:[^\S\n]*([^\s,;]*)", re.M)
 BRANCH_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*")
@@ -146,7 +148,7 @@ NOT_A_BRANCH = {"head", "n/a", "none", "(none)"}
 REVISION_SUFFIX = re.compile(r"-r\d+$")
 GATE_PHASES = ("spec-gate", "plan-gate", "breakdown-gate")
 PHASE_ORDER = ("/research", "/specify", "spec-gate", "/plan", "plan-gate", "/breakdown", "breakdown-gate",
-               "/execute-task", "/review", "/verify", "/fix", "/summarize", "/finalize", "closing", "pr-update")
+               "/implement", "/review", "/verify", "/fix", "/summarize", "/finalize", "closing", "pr-update")
 ISO = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -496,7 +498,7 @@ def parse_label(text: str | None) -> tuple[str, str]:
     if not runner:
         return "other", "other"
     field = runner.group(1).split(". ")[0].strip().lower()
-    word = re.match(r"/?([a-z][a-z-]*)", field)
+    word = re.match(r"/?(?:frg:)?([a-z][a-z-]*)", field)
     if not word:
         return "other", "other"
     if re.search(r"\bclosing\b", field):
@@ -687,7 +689,7 @@ def tally_runs(runs: dict, nested: dict, branches: list[str], integration: str):
             s["wall"] += wall
         if run["kind"] == "gate":
             s["gates"] += wall
-        elif phase == "/execute-task":
+        elif phase == "/implement":
             s["waves"] += wall
         elif phase == "/fix" or (phase == "/verify" and s["verify_seen"]):
             s["rework"] += wall

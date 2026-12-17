@@ -390,8 +390,11 @@ class LabelTests(unittest.TestCase):
         cases = {
             RUNNER.format("/specify"): "/specify",
             RUNNER.format("plan"): "/plan",
-            RUNNER.format("/execute-task task 003"): "/execute-task",
-            RUNNER.format("/execute-task wave W2"): "/execute-task",
+            RUNNER.format("/execute-task task 003"): "/implement",
+            RUNNER.format("/execute-task wave W2"): "/implement",
+            RUNNER.format("/frg:implement task 003"): "/implement",
+            RUNNER.format("frg:plan"): "/plan",
+            RUNNER.format("/frg:verify"): "/verify",
             RUNNER.format("research"): "/research",
             RUNNER.format("closing (/summarize + /finalize)"): "closing",
             RUNNER.format("rebase"): "rebase",
@@ -399,7 +402,7 @@ class LabelTests(unittest.TestCase):
             RUNNER.format("closing"): "closing",
             # Regression: the conductor's Phases table names the wave phase `wave`; it was not counted as waves.
             "Forge conductor mode, phase runner. Phase: wave W2. Feature: specs/001-x. Branch: spec/001-x.":
-                "/execute-task",
+                "/implement",
             "  \n" + RUNNER.format("/verify"): "/verify",
         }
         for text, phase in cases.items():
@@ -445,7 +448,7 @@ class ByPhaseTests(SpecCostCase):
                                          fx.assistant(ts(25), branch="spec/001-x")])
         code, out, _ = self.run_cli("--by-phase")
         self.assertEqual(code, 0)
-        self.assertIn("runs   1  wall   0:25", self.line(out, "/execute-task "))
+        self.assertIn("runs   1  wall   0:25", self.line(out, "/implement "))
         self.assertIn("TIMING spec/001-x wall 0:25; gates 0:00 (0%); rework 0:00 (0%); waves 0:25;", out)
 
     def test_phase_rows_gate_split_and_timing(self) -> None:

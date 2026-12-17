@@ -1,25 +1,25 @@
 ---
-description: A large intent into a tree of tracker tickets, each leaf ready for /research. Run by the user.
+description: A large intent into a tree of tracker tickets, each leaf ready for /frg:research. Run by the user.
 argument-hint: "[\"intent\" | issue key | decompositions/<file>.md]"
 disable-model-invocation: true
 ---
 
-# /decompose — An Intent into a Tree of Tickets
+# /frg:decompose — An Intent into a Tree of Tickets
 
-Turns a request too large for one feature into a tree of tickets. A **leaf** is one vertical slice, the size of one feature, that `/research` starts: a ticket or a subtask. A **container** (an epic, or a ticket with subtasks) only groups leaves and holds no work of its own. It writes `decompositions/YYYY-MM-DD-<slug>.md` and, with Jira, creates the issues and their links after the user confirms.
+Turns a request too large for one feature into a tree of tickets. A **leaf** is one vertical slice, the size of one feature, that `/frg:research` starts: a ticket or a subtask. A **container** (an epic, or a ticket with subtasks) only groups leaves and holds no work of its own. It writes `decompositions/YYYY-MM-DD-<slug>.md` and, with Jira, creates the issues and their links after the user confirms.
 
-Not part of the workflow chain and not run by `/conduct`: no autonomous points, no delivery ledger, no roadmap rows. A request that is one feature goes straight to `/research`.
+Not part of the workflow chain and not run by `/frg:conduct`: no autonomous points, no delivery ledger, no roadmap rows. A request that is one feature goes straight to `/frg:research`.
 
 ## Usage
 ```
-/decompose "the client wants sign-in with Google"
-/decompose PROJ-123      ← build under an existing epic or ticket (Jira)
-/decompose #42           ← the intent from a GitHub issue
-/decompose decompositions/2026-11-19-google-sign-in.md   ← create what a stopped run left out (Jira)
+/frg:decompose "the client wants sign-in with Google"
+/frg:decompose PROJ-123  ← build under an existing epic or ticket (Jira)
+/frg:decompose #42       ← the intent from a GitHub issue
+/frg:decompose decompositions/2026-11-19-google-sign-in.md   ← create what a stopped run left out (Jira)
 ```
 
 ## Arguments
-`$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/review-pr.md` → "Configuration" defines them, defaults included):
+`$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/frg/review-pr.md` → "Configuration" defines them, defaults included):
 1. Empty: ask for the intent (`AskUserQuestion`).
 2. A path to an existing `decompositions/*.md` file: resume it (PHASE 7, "Resume from a file"). When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first; where they differ, the partial wins.
 3. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `jira`: that issue is the parent (PHASE 1, an existing parent).
@@ -52,9 +52,9 @@ Find only what the slicing needs:
 
 **Scope**: when `CLAUDE.md` specifies a Source Root other than `.`, search only inside it. When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`). Read at most 10 files in all.
 
-No search of the code, no web research: each leaf's own `/research` does that.
+No search of the code, no web research: each leaf's own `/frg:research` does that.
 
-**An unfamiliar technology**: when slicing needs facts this look cannot give (a technology neither the project nor you know well enough to name the steps of its path), say so and stop. Recommend `/research "<the intent>"` on the whole intent first, then `/decompose` with an intent that names the chosen approach.
+**An unfamiliar technology**: when slicing needs facts this look cannot give (a technology neither the project nor you know well enough to name the steps of its path), say so and stop. Recommend `/frg:research "<the intent>"` on the whole intent first, then `/frg:decompose` with an intent that names the chosen approach.
 
 ## PHASE 3: Slice
 
@@ -71,7 +71,7 @@ No search of the code, no web research: each leaf's own `/research` does that.
 
 **Shape**:
 - Without a parent, by the number of leaves:
-  - one leaf: not a decomposition. Say so and give `/research "<the intent, verbatim>"` (from a GitHub issue: `/research #<n>`). Nothing is saved; stop.
+  - one leaf: not a decomposition. Say so and give `/frg:research "<the intent, verbatim>"` (from a GitHub issue: `/frg:research #<n>`). Nothing is saved; stop.
   - two or three: tickets without an epic;
   - four or more: an epic with tickets. A ticket gets subtasks when several leaves together make one capability a user sees.
 - Under an existing parent, its level (PHASE 1) decides: under an epic, the leaves are tickets, and a ticket may get subtasks by the rule above; under a ticket, every leaf is a subtask, whatever their number. One leaf is still one child: say that the intent was a single feature.
@@ -93,7 +93,7 @@ Out of scope: <what this leaf leaves to which other leaf>
 Depends on: <other leaves; outside work>
 Open questions: <what the requester or the client must decide ("only the company's email domain?"); not questions for the developer>
 ```
-`Outcome:` statements are not acceptance criteria: those are `/specify`'s. Without a parent, `Context:` ends after the intent.
+`Outcome:` statements are not acceptance criteria: those are `/frg:specify`'s. Without a parent, `Context:` ends after the intent.
 
 **A container**:
 ```
@@ -106,13 +106,13 @@ Depends on: <the outside work of its leaves, listed for the reader>
 ```
 
 Rules for the text:
-- **Other issues by title.** A leaf names another leaf by its title, never by its number in the file: the number means nothing in the tracker or to `/research`. An existing parent or child is named by key and title (`PROJ-123 <title>`).
-- **Each leaf stands on its own.** `/research` reads only the leaf's summary and description, and those of the issues its `Depends on:` names, one hop (never the issues those name); never the parent.
-- **No design** and no implementation steps ("add a method to the service"): those are `/breakdown`'s tasks.
+- **Other issues by title.** A leaf names another leaf by its title, never by its number in the file: the number means nothing in the tracker or to `/frg:research`. An existing parent or child is named by key and title (`PROJ-123 <title>`).
+- **Each leaf stands on its own.** `/frg:research` reads only the leaf's summary and description, and those of the issues its `Depends on:` names, one hop (never the issues those name); never the parent.
+- **No design** and no implementation steps ("add a method to the service"): those are `/frg:breakdown`'s tasks.
 - **No Forge traces**: no command names, no `decompositions/` paths, no `file:line` into the workspace. People outside this workspace read the tracker; in wrapper mode, the client does.
 - **English**, whatever the intent's language. Only the quoted source text in the file (the intent, the parent's or the issue's text, the answers) stays word for word in its own language.
 - **Every tracker, the same template**: with `github` or `none` the texts in the file read the same.
-- **A leaf's request**, for `/research "<its request>"`: its summary (the heading without `### <n>. <level>: `), then its sections, as the file holds them.
+- **A leaf's request**, for `/frg:research "<its request>"`: its summary (the heading without `### <n>. <level>: `), then its sections, as the file holds them.
 
 ## PHASE 5: Review
 
@@ -173,7 +173,7 @@ The picks of steps 2 and 3 go in one `AskUserQuestion` call.
 
 **Confirm**: list the project, the issue type of each level, the number of issues, and the number of links with their link type. Without a link tool, name the missing tool instead and say that the dependencies stay text only, recorded as not linked so that a later run on the file creates them; the issues are still created. Ask (`AskUserQuestion`): **yes** or **no**.
 
-**No, a failed read in Choose, or no type fitting a level** (say why): the choices made in this run are removed from the header (recorded ones the created issues used stay); nothing is created; the file stays, and `/decompose decompositions/<file>.md` creates them later. Go to Next Steps.
+**No, a failed read in Choose, or no type fitting a level** (say why): the choices made in this run are removed from the header (recorded ones the created issues used stay); nothing is created; the file stays, and `/frg:decompose decompositions/<file>.md` creates them later. Go to Next Steps.
 
 **Create**: the containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again.
 - **The summary** is the heading without `### <n>. <level>: `; a child names its container's key in the create tool's parent field.
@@ -181,15 +181,15 @@ The picks of steps 2 and 3 go in one `AskUserQuestion` call.
 - **The description** shows each section in Jira as its own labelled section. Check the create tool's schema for its format. Markdown: each section is a paragraph opening with its label in bold (`**Outcome:**`), sections separated by a blank line, `- ` items as a list. Atlassian Document Format: each section is a paragraph opening with its label as strong text, items as a bullet list. The file keeps the template text.
 - **At once**, the key goes into the issue's tree line and the text sent replaces its text in the file.
 
-**Links**: as soon as both ends of a dependency have a key (an existing child has one from the start), create one link of the recorded link type in which the dependency blocks the leaf: the dependency shows "<outward description> <the leaf>". Take which parameter holds which issue from the tool's parameter descriptions, not from the parameter names alone. When they do not settle it, read the dependency back after the first link (the single-issue read); a reversed link is a failure part-way; the report names it for removal by hand. Mark it `(linked)` in the file at once. A link changes neither issue's summary nor description, so linking an existing child does not edit it. `Depends on:` stays as it is: `/research` reads the description, and the issues its `Depends on:` names, one hop, never the links.
+**Links**: as soon as both ends of a dependency have a key (an existing child has one from the start), create one link of the recorded link type in which the dependency blocks the leaf: the dependency shows "<outward description> <the leaf>". Take which parameter holds which issue from the tool's parameter descriptions, not from the parameter names alone. When they do not settle it, read the dependency back after the first link (the single-issue read); a reversed link is a failure part-way; the report names it for removal by hand. Mark it `(linked)` in the file at once. A link changes neither issue's summary nor description, so linking an existing child does not edit it. `Depends on:` stays as it is: `/frg:research` reads the description, and the issues its `Depends on:` names, one hop, never the links.
 
-**Failure part-way**: a create or a link fails (an error, or the call is denied): stop. Delete nothing and retry nothing. Report which issues and links were created (the file holds them) and which were not, and that `/decompose decompositions/<file>.md` creates only the missing ones. Go to Next Steps.
+**Failure part-way**: a create or a link fails (an error, or the call is denied): stop. Delete nothing and retry nothing. Report which issues and links were created (the file holds them) and which were not, and that `/frg:decompose decompositions/<file>.md` creates only the missing ones. Go to Next Steps.
 
 **Resume from a file** (Arguments, item 2): read the file; no look, slicing or review. Nothing is missing, or the file's **Tracker** is `github` or `none`: say so and go to Next Steps. Only links are missing and a link tool is missing: name it and go to Next Steps. Otherwise run this phase from its start, with the project, issue types and link type the file records (one not recorded is asked or read as on a first run), counting, confirming and creating only the issues with `key: —` and the links `(not linked)`; keys at creation use the keys the file records.
 
 ## PHASE 8: Next Steps
 
-Name the file, then list the leaves in dependency order: `/research <KEY>` for a leaf with a key, `/research "<its request>"` for one without (no Jira, or not created).
+Name the file, then list the leaves in dependency order: `/frg:research <KEY>` for a leaf with a key, `/frg:research "<its request>"` for one without (no Jira, or not created).
 - Mark the leaves that depend on no other leaf: two or more of them can start in parallel.
 - **When everything waits on one leaf** (every other leaf depends on it, directly or through other leaves; the usual case when nothing existed), say so plainly: start with that leaf; the rest after it.
 - Never imply that leaves can start in parallel when they cannot.

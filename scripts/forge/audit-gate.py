@@ -2,9 +2,9 @@
 """Audit gate: blocks new development while an audit is due or its blocking findings are unfixed.
 
 The state is derived, never stored, so every developer and CI see the same thing and it cannot drift:
-- an audit is a commit on the integration ref that adds a file matching `auditGate.auditReports` (`/audit` writes
+- an audit is a commit on the integration ref that adds a file matching `auditGate.auditReports` (`/frg:audit` writes
   `audits/YYYY-MM-DD-audit.md`);
-- a merged spec is a file matching `auditGate.mergedSpecMarker` added on the ref after the last audit (`/finalize`
+- a merged spec is a file matching `auditGate.mergedSpecMarker` added on the ref after the last audit (`/frg:finalize`
   writes `specs/<KEY|NNN>-feature-name/summary.md`); a remediation spec (its spec file carries
   `Audit gate: remediation of <report> ...`) is not counted;
 - a blocking finding is an open issue returned by `auditGate.blockingIssues.command` that has every label in
@@ -14,7 +14,7 @@ The gate is blocked when any of these holds:
   1. `auditGate.every` specs merged since the last audit (an audit is due);
   2. the last audit report has no `auditGate.triageHeading` line, or a blocking theme row in that section (its Blocks
      cell starts with `yes`) still carries the placeholder `(to file)` instead of its issue (the audit is not
-     triaged: `/audit` drafts the table, and the user, in the `/audit` triage, files one issue per blocking theme
+     triaged: `/frg:audit` drafts the table, and the user, in the `/frg:audit` triage, files one issue per blocking theme
      and replaces the placeholder);
   3. a blocking issue is open (the audit is not fixed).
 All values come from the project binding `.claude/quality-profile.json` (`auditGate`, `integrationRef`), loaded
@@ -38,7 +38,7 @@ Usage:
   python3 scripts/forge/audit-gate.py status [--ref <ref>] [--json]
       print the state; exit 0 whatever it is.
   python3 scripts/forge/audit-gate.py start-line [--ref <ref>] [--remediation "#n,#m" | --remediation "T1,T3"]
-      before a new spec starts (`/specify`): print the line the spec records in its header and exit 0, or exit 1 with
+      before a new spec starts (`/frg:specify`): print the line the spec records in its header and exit 0, or exit 1 with
       the reasons. A feature spec gets `Audit gate: started at <n>/<every> after <report>` and needs an open gate. A
       remediation spec (--remediation, naming the blocking issues it fixes) gets
       `Audit gate: remediation of <report> (#n, #m)` and is allowed while blocked by 1 or 3, never while the last
@@ -52,7 +52,7 @@ Usage:
       on it.
   python3 scripts/forge/audit-gate.py triage-check [--report <path>] [--ref <ref>]
       the triage table of an audit report (default: the last report on the ref; --report reads a working-tree file)
-      after the user filed its issues in the `/audit` triage: the table has `Theme`, `Blocks`, `Machine check` and `Issue` columns;
+      after the user filed its issues in the `/frg:audit` triage: the table has `Theme`, `Blocks`, `Machine check` and `Issue` columns;
       every row names its machine check (a lint rule, ratchet or catalog test that fails on a new copy; a
       non-blocking row may say `none: <reason>`); every blocking row names at least one open issue that carries every
       blocking label, so a theme that only continues a warning-level issue cannot fail to block (without an issue
@@ -64,7 +64,7 @@ one line saying so and exits 0: no gate runs, and whether an audit is due is dec
 
 An integration ref that does not resolve is an error (exit 2, "integrationRef <ref> does not resolve ..."), except
 in a fresh project: no remote, and the working branch holds no audit report and no merged spec. There is then
-nothing to count, so the gate is open (`specs since last audit 0/<every>`, "no history yet") and `/specify` can start
+nothing to count, so the gate is open (`specs since last audit 0/<every>`, "no history yet") and `/frg:specify` can start
 the first spec; once a merged spec or an audit lands without the ref, the error returns.
 
 The history is read from the integration ref, so a shallow clone (CI checkouts default to depth 1) is an error:
@@ -90,7 +90,7 @@ import quality_profile  # noqa: E402  (sibling module; the path is set above)
 
 START_LINE = re.compile(r"Audit gate: started at (\d+)/(\d+) after (\S+)")
 REMEDIATION_LINE = re.compile(r"Audit gate: remediation of (\S+)")
-# The Issue cell of a triage row that `/audit` drafted and the user has not filed yet (the `/audit` triage).
+# The Issue cell of a triage row that `/frg:audit` drafted and the user has not filed yet (the `/frg:audit` triage).
 PENDING_ISSUE = "(to file)"
 ISSUES_TIMEOUT_SECONDS = 120
 
@@ -536,7 +536,7 @@ def start_line(state: dict, remediation: str | None, themes: list[str] | None = 
             for problem in problems:
                 print(f"refused: {problem}")
             if not_blocking:
-                print("to remediate it, give the issue those labels (as the /audit triage files a blocking theme) "
+                print("to remediate it, give the issue those labels (as the /frg:audit triage files a blocking theme) "
                       "and run again; otherwise start without --remediation")
             return 1
         print(f"Audit gate: remediation of {report} ({', '.join(f'#{n}' for n in wanted)})")

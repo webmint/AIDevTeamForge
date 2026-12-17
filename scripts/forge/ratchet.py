@@ -18,7 +18,7 @@ Usage:
       # copy trigger: the copy groups (`groupsCommand` of the clone ratchets) with at least <n> copies
       # (default 2) that have a copy in one of the given files. --added-since keeps only the groups whose copy in a
       # given file overlaps lines added since <rev> (the diff, untracked files whole). --fail exits 1 when any group
-      # is listed. A plan runs it on its File Impact files; `/review` and task reviews run it on the diff. The files
+      # is listed. A plan runs it on its File Impact files; `/frg:review` and task reviews run it on the diff. The files
       # are relative to the source root (`SOURCE_ROOT`; a `<SOURCE_ROOT>/` prefix is accepted) and the added lines are
       # read with git there; a file in neither the source repository nor its working tree exits 2
 

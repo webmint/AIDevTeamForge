@@ -33,7 +33,7 @@ SPEC = """# Spec: Widget
 
 - `src/widget/spin.py:10-20` — spins; again `src/widget/spin.py:15-30` and `spin.py:40`.
 - `src/widget/spin.py:12, 50-60` and `lib/missing/gone.py:3`.
-- Docs at https://example.invalid/a/b.md and www.example.invalid/c/d.js are links; e.g. nothing; `/plan` runs.
+- Docs at https://example.invalid/a/b.md and www.example.invalid/c/d.js are links; e.g. nothing; `/plan` and `/frg:plan` run.
 - `src/widget/` is a directory; `README.md` is a file; version 1.2.3 and Node.js are not paths.
 - The validator trims the id but the DAO keeps the raw value; the cache key is lower-cased.
 """
@@ -104,7 +104,7 @@ class Paths(Base):
         _c, out, _e = self.run_cli(FEATURE)
         missing = self.section(out, "Cited but not found")
         self.assertIn("- lib/missing/gone.py", missing)
-        for noise in ("Node.js", "1.2.3", "/plan", "src/widget/", "e.g"):
+        for noise in ("Node.js", "1.2.3", "/plan", "frg:plan", "src/widget/", "e.g"):
             self.assertNotIn(noise, missing)
 
     def test_ambiguous_basename_lists_candidates_up_to_limit(self):

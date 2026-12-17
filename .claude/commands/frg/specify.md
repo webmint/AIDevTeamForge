@@ -1,14 +1,14 @@
-# /specify — Feature Specification
+# /frg:specify — Feature Specification
 
 Create a structured specification for a feature or change. This command takes a natural language description and produces an unambiguous, reviewable spec.
 
 ## Usage
 ```
-/specify "feature description here"
+/frg:specify "feature description here"
 ```
 
 ## Arguments
-- `$ARGUMENTS` — The feature description provided by the user, or a feature directory from `/research` (`specs/<KEY|NNN>-*`, with its `research-report.md`), or the path of a `/research` report. If empty, ask the user to describe what they want.
+- `$ARGUMENTS` — The feature description provided by the user, or a feature directory from `/frg:research` (`specs/<KEY|NNN>-*`, with its `research-report.md`), or the path of a `/frg:research` report. If empty, ask the user to describe what they want.
 
 ## PHASE 0: Branch Setup
 
@@ -62,7 +62,7 @@ Wait for user choice and execute accordingly.
 
 When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge/audit-gate.py start-line`. When the request remediates audit themes, its type follows "Spec type" in Phase 4 like any spec's: structural when it preserves behaviour; a behaviour change is split or goes through a change spec or a feature spec; ask the user when unsure. The spec runs `start-line --remediation "#n,#m"` instead, naming the blocking issues it fixes (without an issue tracker, the theme ids: `--remediation T1,T3`):
 - **Exit 0**: keep the printed `Audit gate: …` line; Phase 4 writes it verbatim into the spec header.
-- **Exit 1**: show the printed reason and ask the user: run `/audit` first (stop here), or start anyway (where the project runs `check-pr`, the PR fails it until the gate opens). On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`.
+- **Exit 1**: show the printed reason and ask the user: run `/frg:audit` first (stop here), or start anyway (where the project runs `check-pr`, the PR fails it until the gate opens). On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`.
   **Autonomous mode** (`_autonomous-mode.md`, point `audit-gate`): STOP 8 — return `blocked (audit due)`; never start anyway.
 
 - **Exit 2**: show the error line (for example an `integrationRef` that does not resolve yet), note it in the HARD GATE summary and continue. A remediation request needs its printed line (without it `check-pr` rejects the spec while the gate is blocked): fix the cause (for example `git fetch` the integration ref) and run it again; when it still exits 2, ask the user how to proceed.
@@ -79,7 +79,7 @@ Delete `.claude/session-state.md` if it exists (or overwrite with the empty plac
 <!-- This file is a fixed-size sliding window. Always fully overwritten, never appended. Max ~40 lines. -->
 # Session State
 
-No tasks executed yet. This file is updated automatically after each `/execute-task` run.
+No tasks executed yet. This file is updated automatically after each `/frg:implement` run.
 ```
 
 ## PHASE 1: Understand the Request
@@ -88,7 +88,7 @@ Read the user's description from `$ARGUMENTS`, or from the report's Request bloc
 
 Before doing ANY analysis, read these files for context:
 1. `constitution.md` — project rules and patterns
-   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/specify`."
+   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:specify`."
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
 4. Read relevant project documentation from `docs/` (if the directory exists):
@@ -96,7 +96,7 @@ Before doing ANY analysis, read these files for context:
    - `docs/features/*.md` — scan for features related to the request
    - `docs/api/*.md` — if the request involves API changes
    - If `docs/` doesn't exist or is empty, skip — rely on codebase analysis in Phase 3
-5. The `/research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when the user names one or `$ARGUMENTS` is its path. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin`, run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale.
+5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when the user names one or `$ARGUMENTS` is its path. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin`, run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/frg:research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale.
 
 ## PHASE 1.5: Prior Art
 
@@ -107,7 +107,7 @@ Answers "does the product already do this, or something that overlaps or contrad
 3. **Open only the candidates.** Read the entry point's declaration and doc comment, and the candidate's section of its feature doc. When the spec may change shared behaviour, search the scopes for its callers.
 4. **Record** the section "2a. Prior art" (template below): one row per candidate. A candidate that is unrelated after reading is listed as such. "None: no candidate for <need>; searched <scopes and terms>, read <docs>" is a valid entry.
 
-Prior art is behavioural: it records what the product already does and whether this spec reuses, extends or replaces that behaviour. How to reuse it (which symbol to call) is decided in `/plan`. A spec that re-specifies an existing capability as new behaviour, or states an AC that contradicts a candidate's behaviour without saying so, is the defect this step prevents.
+Prior art is behavioural: it records what the product already does and whether this spec reuses, extends or replaces that behaviour. How to reuse it (which symbol to call) is decided in `/frg:plan`. A spec that re-specifies an existing capability as new behaviour, or states an AC that contradicts a candidate's behaviour without saying so, is the defect this step prevents.
 
 ### 1.6: Small Change
 
@@ -170,7 +170,7 @@ Inform the user: `Created and switched to branch spec/<directory name>`. This en
 
 A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change goes through a change spec or its own feature spec) or stays a feature spec.
 
-A spec is a **change** spec when the user chose it at 1.6. Its Current State is Now, quoted from the code; its acceptance criteria are After; its Affected Areas lists the files. It runs no gate (`_independent-gate.md`), no `/plan` and no `/breakdown`, and no Size Check: once approved, `/fix` builds it, then `/review`, `/verify` and `/finalize` run as for any spec.
+A spec is a **change** spec when the user chose it at 1.6. Its Current State is Now, quoted from the code; its acceptance criteria are After; its Affected Areas lists the files. It runs no gate (`_independent-gate.md`), no `/frg:plan` and no `/frg:breakdown`, and no Size Check: once approved, `/frg:fix` builds it, then `/frg:review`, `/frg:verify` and `/frg:finalize` run as for any spec.
 
 A structural spec runs a lean pipeline: the plan-gate runs the architect lens only (plus the security lens when the spec touches access control, privileged code, permissions or authentication), and the breakdown-gate is skipped. Everything else runs as for a feature spec.
 
@@ -247,7 +247,7 @@ A new spec takes this template. Read `.claude/commands/_writing.md` → "Specs" 
 | RISK-1 | [risk] | Low/Med/High | Low/Med/High | [how to handle] |
 ```
 
-**An existing spec keeps its format.** When the directory already has a `spec.md` (a revision, for example when `/verify` or the intent check sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
+**An existing spec keeps its format.** When the directory already has a `spec.md` (a revision, for example when `/frg:verify` or the intent check sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
 
 ### Size Check
 
@@ -259,14 +259,14 @@ Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs
 
 ## PHASE 5: User Approval
 
-**HARD GATE**: The spec MUST be approved before proceeding to `/plan` (a change spec: `/fix`).
+**HARD GATE**: The spec MUST be approved before proceeding to `/frg:plan` (a change spec: `/frg:fix`).
 
-Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
+Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/frg:conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
 - the spec's path and, for a `**Format**: 2` spec, its `## 1. Summary`;
 - each value the run picked within an answer or the request, with the answer it came from (its `Q-N` in brackets) or "the request";
-- after a Size Check split, each other part as `/research "<request>"`.
+- after a Size Check split, each other part as `/frg:research "<request>"`.
 
-Once approved, the user runs `/plan` (a change spec: `/fix specs/<KEY|NNN>-*`).
+Once approved, the user runs `/frg:plan` (a change spec: `/frg:fix specs/<KEY|NNN>-*`).
 
 A change request that adds or excludes scope is appended to the request record, verbatim and dated.
 

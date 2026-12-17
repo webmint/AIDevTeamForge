@@ -11,15 +11,15 @@ marked Complete while the index row is not, and the reverse). For each such task
     read;
   - a filled "Completion Notes" section in its task file: at least one line that
     is not the template's placeholder text (a whole-line `[...]` placeholder, or a `**Field**:` line whose value is
-    empty or still holds a `[...]` placeholder, as `/breakdown` writes it);
+    empty or still holds a `[...]` placeholder, as `/frg:breakdown` writes it);
   - a code review record, `specs/<feature>/reviews/task-<NNN>.md` (written by `scripts/forge/task-review.py` from
-    `/execute-task` Phase 3.3), whose last verdict is not BLOCK;
+    `/frg:implement` Phase 3.3), whose last verdict is not BLOCK;
   - while the branch still holds its task commits (more than one non-merge commit since the merge base), a commit whose
-    subject names the task: `Task N:` or `TN` (the `[WIP] Task N: <title> — complete` form of `/execute-task`).
+    subject names the task: `Task N:` or `TN` (the `[WIP] Task N: <title> — complete` form of `/frg:implement`).
 
 Scope: only tasks that turned `Complete` between the merge base of HEAD with the integration ref (`integrationRef` in
 `.claude/quality-profile.json`, or `--base`) and the working tree. Historical features are never re-checked; a task
-index untouched by the branch is read only for a task whose file changed. After `/finalize` squashes the branch into one commit the subject no longer
+index untouched by the branch is read only for a task whose file changed. After `/frg:finalize` squashes the branch into one commit the subject no longer
 names a task, so the commit evidence is required only when the range has more than one non-merge commit (a pull
 request merge ref adds a merge commit on top of the squashed one); the Completion Notes check always applies.
 

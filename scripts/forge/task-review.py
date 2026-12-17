@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task review record: proof that the code reviewer saw a task's final code.
 
-`/execute-task` Phase 3.3 has the code reviewer end its review with `record`; a Warning fix that is confirmed by the
+`/frg:implement` Phase 3.3 has the code reviewer end its review with `record`; a Warning fix that is confirmed by the
 Phase 3.2 checks alone, without a new review, is followed by `repair`. The hook
 `.claude/hooks/forge/task-review-guard.py` runs `check` before the task's complete commit, and
 `check-task-evidence.py` asks every newly Complete task for its record.

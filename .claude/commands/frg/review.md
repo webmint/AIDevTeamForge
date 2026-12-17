@@ -1,10 +1,10 @@
-# /review — Expert Code Review
+# /frg:review — Expert Code Review
 
-Launches specialist review agents (security, performance, test assessment) on completed feature code. Produces a structured review report for `/verify` to incorporate into its verdict.
+Launches specialist review agents (security, performance, test assessment) on completed feature code. Produces a structured review report for `/frg:verify` to incorporate into its verdict.
 
 ## Usage
 ```
-/review [spec-file]
+/frg:review [spec-file]
 ```
 
 ## Arguments
@@ -20,7 +20,7 @@ Launches specialist review agents (security, performance, test assessment) on co
    - Task titles and completion status
    - Completion Notes (files changed, deviations)
 4. Read `constitution.md`
-   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/review`."
+   - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review`."
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
 6. Collect the list of all changed files across all tasks (from task completion notes) and deduplicate
 
@@ -30,7 +30,7 @@ Launches specialist review agents (security, performance, test assessment) on co
 Proceeding with review of current state.
 ```
 
-**Change spec** (`**Type**: change`, built by `/fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2, 3 and 6 and the completeness warning. The changed files are `git diff --name-only <base>` (`<base>` as in Phase 4.5; in the Source Root in wrapper mode). A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/fix` Phase 6 was the code review.
+**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2, 3 and 6 and the completeness warning. The changed files are `git diff --name-only <base>` (`<base>` as in Phase 4.5; in the Source Root in wrapper mode). A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
 ## PHASE 2: Security Review
 
@@ -91,16 +91,16 @@ Launch the **code-reviewer** agent (or, when it does not exist, do it yourself a
 3. Instruction: "Read the spec's diff (`git diff <base>` over the search scopes). For every registry concept that the diff's added or changed lines compute, decide, enumerate, bound or format, in exported and file-local code alike, read its row (`python3 scripts/forge/check-canonical-sources.py --rows '<concept>'`) and confirm that code goes through the row's single definition; another derivation, a redeclared constant or literal, or a copy of its rule is a bypass. A line the diff adds or changes is this spec's code, also when it extends, generalizes or keeps using older code: a changed line that calls a local copy of a registered helper, or reads a local copy of a registered constant, is a bypass in this spec, not in older code. List the concepts you matched to the diff. For every registry row the spec added or changed, also search the scopes by name, signature and meaning for other derivations of the same concept, outside its single definition. For every `reuse` or `extend` row of the Reuse Map, confirm the code consumes the named source. Where the per-task code reviews already searched a new export (their new-exports check), reuse that result; search the rest. Report each hit with file:line and whether the hit is in this spec's changed files or in older code."
 
 Findings:
-- A bypass in this spec's code (a derivation outside the single definition, a Reuse Map `reuse` row the code does not follow, a new export that duplicates an older source): **Critical**, fixed before `/verify`.
+- A bypass in this spec's code (a derivation outside the single definition, a Reuse Map `reuse` row the code does not follow, a new export that duplicates an older source): **Critical**, fixed before `/frg:verify`.
 - A bypass in older code: one follow-up per concept (seam first, for a later spec), never one per site.
 - A bypass with a literal shape (a literal, a name, one call) of a row with no Forbidden form, or a forbidden-form line that is not the concept: the fix also writes or narrows the row's `re:` pattern, and `--forbidden` lists that bypass before the fix and no false line after it.
 - Record the counts in the report: concepts matched to the diff, rows checked, bypasses in this spec, bypasses in older code.
 
 ## PHASE 4.6: Structural Check
 
-The gates above measure correctness, and a copied block looks clean in a per-task diff. This phase reads the same ratchets as `/audit`, so the spec cannot add what the next audit would flag. It is mechanical: run it yourself (no agent) while the agents run, with the same `<base>` as PHASE 4.5. It reads the project binding: `ratchets` (counts and the clone ratchets' `groupsCommand`) and `hubFiles`.
+The gates above measure correctness, and a copied block looks clean in a per-task diff. This phase reads the same ratchets as `/frg:audit`, so the spec cannot add what the next audit would flag. It is mechanical: run it yourself (no agent) while the agents run, with the same `<base>` as PHASE 4.5. It reads the project binding: `ratchets` (counts and the clone ratchets' `groupsCommand`) and `hubFiles`.
 
-1. **Ratchets**: `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check`. A `GREW` line is **Critical** (the spec added duplication, a suppression or a layer breach). A `LOWER` line is recorded for `/finalize`'s baseline update.
+1. **Ratchets**: `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check`. A `GREW` line is **Critical** (the spec added duplication, a suppression or a layer breach). A `LOWER` line is recorded for `/frg:finalize`'s baseline update.
 2. **Copies**: `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <base>`. Each listed group is a block of logic with two or more copies to which this spec added or changed lines. It is **Critical** unless the plan's "Copies and Hubs" decided it (`not a copy: <reason>` that the code bears out, or the user's answer); a seam task that landed leaves no such group. This also covers logic that is not a new export (a copied body inside an existing function).
 3. **Hubs**: `python3 scripts/forge/hub-files.py check --base <base>`. Each `hub` or `new-hub` file the spec edited is checked against the plan's "Copies and Hubs" decision: an edit the plan did not decide is a **Warning**; a `new-hub` that no decision covers is a seam-first follow-up.
 4. **Placement and layers**: the layer and file-placement checks of the lint (the binding's `layers`) ran in the task gates; a suppression they added shows in step 1.
@@ -114,7 +114,7 @@ A comment that names other code (its readers, callers, targets, the rule it foll
 
 Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and say so in the report), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
 
-Each false sentence is a **Warning**, fixed before `/verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
+Each false sentence is a **Warning**, fixed before `/frg:verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
 
 ## PHASE 5: Write Review Report
 
@@ -214,14 +214,14 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 Full report: specs/[feature]/review.md
 
-Next: Run `/verify` to validate acceptance criteria and render verdict.
+Next: Run `/frg:verify` to validate acceptance criteria and render verdict.
 ```
 
 ## IMPORTANT RULES
 
-1. **Review does not render a verdict** — it produces findings with severity levels. The verdict is `/verify`'s job, which incorporates these findings
+1. **Review does not render a verdict** — it produces findings with severity levels. The verdict is `/frg:verify`'s job, which incorporates these findings
 2. **Review does not fix code** — it identifies issues, not patches
-3. **Idempotent** — running `/review` again overwrites `review.md` with fresh findings
+3. **Idempotent** — running `/frg:review` again overwrites `review.md` with fresh findings
 4. **All agents run in parallel when possible** — launch security, performance, test assessment, the adoption check and the comment truth check concurrently to minimize execution time; run the structural check yourself meanwhile
 5. **Constitution violations are always Critical** — never downgrade a constitution-related security finding
-6. **No check is skipped silently** — a phase that did not run, or that another agent covered, gets its one line in the report; `/finalize` carries it to `summary.md`
+6. **No check is skipped silently** — a phase that did not run, or that another agent covered, gets its one line in the report; `/frg:finalize` carries it to `summary.md`

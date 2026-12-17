@@ -6,39 +6,39 @@ These rules define how all development artifacts are organized. All commands MUS
 
 ```
 bugs/
-  NNN-short-description.md           # Bug reports (/report-bug or /verify triage)
+  NNN-short-description.md           # Bug reports (/frg:report-bug or /frg:verify triage)
 
 research/
-  YYYY-MM-DD-[topic-slug].md          # Research reports saved before Forge 1.39.0 (still accepted by /specify)
+  YYYY-MM-DD-[topic-slug].md          # Research reports saved before Forge 1.39.0 (still accepted by /frg:specify)
 
 audits/
-  YYYY-MM-DD-audit.md                  # Adversarial codebase audits (/audit) — periodic, dated, not auto-committed
-  .gitignore                           # Auto-created on first /audit run (excludes .tmp-* files)
+  YYYY-MM-DD-audit.md                  # Adversarial codebase audits (/frg:audit) — periodic, dated, not auto-committed
+  .gitignore                           # Auto-created on first /frg:audit run (excludes .tmp-* files)
 
 decompositions/
-  YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/decompose) — dated, not auto-committed
+  YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
-    research-report.md             # Research report (/research), written when the directory is created
-    spec.md                        # Feature specification (/specify)
-    history.md                     # Request and the user's answers, word for word (Format 2 specs; /specify, /verify); append-only
-    plan.md                        # Technical implementation plan (/plan)
-    research.md                    # Research findings (/plan) — optional
-    data-model.md                  # Entity definitions (/plan) — optional
-    contracts.md                   # API contracts (/plan) — optional
-    tasks/                         # Task breakdown (/breakdown)
+    research-report.md             # Research report (/frg:research), written when the directory is created
+    spec.md                        # Feature specification (/frg:specify)
+    history.md                     # Request and the user's answers, word for word (Format 2 specs; /frg:specify, /frg:verify); append-only
+    plan.md                        # Technical implementation plan (/frg:plan)
+    research.md                    # Research findings (/frg:plan) — optional
+    data-model.md                  # Entity definitions (/frg:plan) — optional
+    contracts.md                   # API contracts (/frg:plan) — optional
+    tasks/                         # Task breakdown (/frg:breakdown)
       README.md                    # Task index: status, dependencies, waves
       001-short-task-title.md      # Individual task files
       002-short-task-title.md
       003-short-task-title.md
     reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py)
-    review.md                      # Review findings: security, performance, tests (/review)
-    verification.md                # Verify report (/verify)
-    summary.md                     # Feature summary (/finalize)
+    review.md                      # Review findings: security, performance, tests (/frg:review)
+    verification.md                # Verify report (/frg:verify)
+    summary.md                     # Feature summary (/frg:finalize)
     gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md;
                                    # approval: <spec|plan>-reader.md and <spec|plan>-items.md (`_approval.md`)
-    escapes.md                     # Escape analysis (/finalize): every defect, the gate that should have caught it
+    escapes.md                     # Escape analysis (/frg:finalize): every defect, the gate that should have caught it
     runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n>].md
 
 docs/
@@ -59,7 +59,7 @@ docs/
 - **The ticket**: the key of the request (the arguments, or the roadmap row in autonomous mode), matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json` when it is set and `ISSUE_TRACKER` is not `none`. One feature has exactly one ticket: when the request holds several keys, ask which one names the feature (autonomous point `ticket`). No key: the number form.
 - **The key in names**: in directory and branch names a GitHub key `#123` is written `GH-123` (`specs/GH-123-user-report/`): a `#` in a path starts a shell comment. Every other key is written as the tracker writes it. Text keeps the tracker's form (`#123` in a spec, a commit message, a PR description).
 - **The spec branch** is `spec/<directory name>`.
-- **Created by** `/research` when it saves its report, or by `/specify` when no directory exists yet. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
+- **Created by** `/frg:research` when it saves its report, or by `/frg:specify` when no directory exists yet. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
 - Existing directories keep their names; both forms are valid everywhere.
 - Feature name part: lowercase kebab-case, 2-4 words
 
@@ -86,15 +86,15 @@ A large spec is a strong signal that the work should be split into several featu
 
 The thresholds are starting values, kept as constants in `scripts/forge/spec_lint.py`; the numbers here follow them. The script counts criteria and rows; the agent judges parts and layers.
 
-- **Where**: `/research` before it saves its report, on its estimate of the spec's parts, criteria and Affected Areas rows; `/specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Split" section, the spec's `**Scope**:` line) is not asked again.
+- **Where**: `/frg:research` before it saves its report, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Split" section, the spec's `**Scope**:` line) is not asked again.
 - **When a signal fires**: say which signals fired, with the numbers, and offer 2–3 ways to split, plus "keep it whole" with what that risks. The user decides (autonomous point `scope`); "keep it whole" is a valid answer.
 - **Recording the choice**: the options as offered, each other part of a split written out as its request, then the user's answer in the user's words. The intent check sees only this record, so a part it names is answered, not a new question.
-  - `/research`: in the report's "Split" section. A report that is not saved records nothing, and `/specify` asks again.
-  - `/specify`: a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record"), holding the same, and the header line `**Scope**: whole, <reason>` or `**Scope**: part 1 of <m>`. A choice the report recorded is copied into that entry the same way, options and requests included.
+  - `/frg:research`: in the report's "Split" section. A report that is not saved records nothing, and `/frg:specify` asks again.
+  - `/frg:specify`: a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record"), holding the same, and the header line `**Scope**: whole, <reason>` or `**Scope**: part 1 of <m>`. A choice the report recorded is copied into that entry the same way, options and requests included.
 - **Split**: one feature directory, for the first part. The request is never rewritten.
-  - `/research` saves the report for the first part: its `**This part**:` field names that part, and its "Split" section lists the other parts, each written as a request without this feature's ticket key.
-  - `/specify` writes the spec for the first part (the report's `**This part**:`), or cuts an existing spec down to it; the Out of Scope lines for the other parts name the `Q-N` answer. The run goes on.
-  - The run that took the answer returns the other parts to the user: in its final message, or, as an autonomous runner, under `follow-ups:`. Each starts as its own feature, with its own ticket when there is a tracker: `/research "<request>"` or `/specify "<request>"`, never this feature's report path (that report is the first part's).
+  - `/frg:research` saves the report for the first part: its `**This part**:` field names that part, and its "Split" section lists the other parts, each written as a request without this feature's ticket key.
+  - `/frg:specify` writes the spec for the first part (the report's `**This part**:`), or cuts an existing spec down to it; the Out of Scope lines for the other parts name the `Q-N` answer. The run goes on.
+  - The run that took the answer returns the other parts to the user: in its final message, or, as an autonomous runner, under `follow-ups:`. Each starts as its own feature, with its own ticket when there is a tracker: `/frg:research "<request>"` or `/frg:specify "<request>"`, never this feature's report path (that report is the first part's).
 
 ## Task File Format
 
@@ -150,7 +150,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 
 ## Completion Notes
 
-[Filled in by /execute-task after completion]
+[Filled in by /frg:implement after completion]
 **Completed**: [date/time]
 **Files changed**: [actual files]
 **Contract**: Expects [X/Y verified] | Produces [X/Y verified]
@@ -161,32 +161,32 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 ## File Lifecycle
 
 ```
-/research     → displays report in console; when saved, creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
-/specify      → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
-/plan         → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
-/breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
-/execute-task → updates individual task file status + completion notes
-/review       → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)
-/verify       → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates spec.md status to Complete; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
-/finalize     → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
-/report-bug   → creates bugs/NNN-description.md
-/fix          → updates bugs/NNN-description.md status to Fixed (when given a bug file); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
-/audit        → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain)
-/decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
-/conduct      → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
+/frg:research  → displays report in console; when saved, creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
+/frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
+/frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
+/frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
+/frg:implement → updates individual task file status + completion notes
+/frg:review   → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)
+/frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates spec.md status to Complete; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
+/frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
+/frg:report-bug   → creates bugs/NNN-description.md
+/frg:fix      → updates bugs/NNN-description.md status to Fixed (when given a bug file); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
+/frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain)
+/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
+/frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
 ```
 
 ## Status Tracking
 
 ### Spec Status (in spec.md header)
 - `Draft` — initial creation, not yet approved
-- `Approved` — user approved, ready for /plan
+- `Approved` — user approved, ready for /frg:plan
 - `In Progress` — tasks are being executed
 - `Complete` — all acceptance criteria verified
 
 ### Plan Status (in plan.md header)
 - `Draft` — initial creation
-- `Approved` — user approved, ready for /breakdown
+- `Approved` — user approved, ready for /frg:breakdown
 
 ### Task Status (in each task file header)
 - `Pending` — not yet started
@@ -207,7 +207,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 - **Defining a label**: a list item that opens with the bold id (`- **DEC-1** <title>: <text>`), a heading that opens with the id (`### Q-1 <question>`), or the first cell of a table row.
 - **Gate files** use the sections `## Critical`, `## Warning`, `## Note`; the one-line count a gate returns is `C<n> W<n> N<n>`. A gate file keeps the id form it was started with: an older one keeps its `C-1`, `W-1`, `S-1` ids, `## Suggestion` and `S<n>`, and the scripts accept both forms.
-- **Other names stay as they are**: task 003; wave `W2` (`/execute-task W2`); tickets as the tracker writes them.
+- **Other names stay as they are**: task 003; wave `W2` (`/frg:implement W2`); tickets as the tracker writes them.
 - **Forge's machine ids stay inside files** and are never shown to the user without words: checklist ids (`SG-26`), lint codes (`B3-9`, `C1`), escape ids (`E<n>`), audit theme and finding ids (`T1`, `F-3`), STOP numbers, the `**Gate**:` count line.
 - **Standard names** (`UTF-8`, `S3`, `EC2`) are not labels.
 - **Citing an old document**: a new document cites an old document's label only with its source: "spec 001 D-3".
@@ -218,7 +218,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - Every plan.md MUST reference its spec
 - Every task file MUST reference which acceptance criteria (AC-N) it addresses
 - Task dependencies reference other task numbers within the same feature
-- The /verify command reads the spec and all task files to cross-check
+- The /frg:verify command reads the spec and all task files to cross-check
 
 ## Documentation Rules
 
@@ -228,7 +228,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - One file per logical feature area — don't create a new file per task
 
 ### When Docs Are Updated
-- At `/finalize`, for the whole feature (also at the end of `/fix`, on `/onboard` and on `/refresh-docs`)
+- At `/frg:finalize`, for the whole feature (also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`)
 - It reads the spec, the plan and the changed files
 - It updates existing docs or creates new ones in the appropriate subfolder
 - Not every task produces doc changes — internal refactoring, bug fixes, and test-only changes are skipped
@@ -274,7 +274,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ### Status Lifecycle
 - `Open` — reported, not yet being fixed
-- `In Progress` — currently being fixed via `/fix`
+- `In Progress` — currently being fixed via `/frg:fix`
 - `Fixed` — fix applied and verified
 
 ### Bug File Format
@@ -319,21 +319,21 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ## Fix Notes
 
-[Filled in by /fix after resolution — root cause, what was changed, commit reference]
+[Filled in by /frg:fix after resolution — root cause, what was changed, commit reference]
 ```
 
 **Field notes:**
-- `Feature` and `AC` are populated by `/verify`. `/report-bug` sets them to N/A.
-- `Expected Behavior` and `Actual Behavior` are populated by `/verify` (from spec + verification evidence). `/report-bug` may omit them if unknown.
-- `Related Issues` is populated when multiple bugs are filed in the same batch. Helps `/fix` know what else is being addressed.
+- `Feature` and `AC` are populated by `/frg:verify`. `/frg:report-bug` sets them to N/A.
+- `Expected Behavior` and `Actual Behavior` are populated by `/frg:verify` (from spec + verification evidence). `/frg:report-bug` may omit them if unknown.
+- `Related Issues` is populated when multiple bugs are filed in the same batch. Helps `/frg:fix` know what else is being addressed.
 - `File(s)` should use area/function references, not line numbers — line numbers shift after other fixes are applied.
 
 ### How Bug Files Are Created
-- `/verify` Phase 9 — user requests batch bug filing for verification issues
-- `/report-bug` — standalone manual bug reporting
+- `/frg:verify` Phase 9 — user requests batch bug filing for verification issues
+- `/frg:report-bug` — standalone manual bug reporting
 
 ### How Bug Files Are Resolved
-- `/fix bugs/NNN-xxx.md` — reads the bug file, fixes the issue, updates status to Fixed
+- `/frg:fix bugs/NNN-xxx.md` — reads the bug file, fixes the issue, updates status to Fixed
 - Manual: user can edit the status directly if fixing outside the workflow
 
 ## Memory Entry Rules
@@ -353,7 +353,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - **Location**: `.claude/checklists/{spec-gate,plan-gate,breakdown-gate,task-review,test-lens}.md`. Installed once, then project-owned: `update.sh` never overwrites them, and restores a missing one.
 - **Switch**: the header line `**Gate**: on | off`. `off` skips that gate (`.claude/commands/_independent-gate.md`) or that review input.
 - **Item format**: `- **<ID>** <check, worded as a check> — <origin>[; <origin>…]`. Ids are never reused.
-- **Origins**: `seed` / `field` (shipped with Forge), `escape <KEY|NNN>/E<n>` (`/finalize` learning step), `audit YYYY-MM-DD/<theme>` (`/audit`). A new escape that an existing item covers adds its origin to that item.
+- **Origins**: `seed` / `field` (shipped with Forge), `escape <KEY|NNN>/E<n>` (`/frg:finalize` learning step), `audit YYYY-MM-DD/<theme>` (`/frg:audit`). A new escape that an existing item covers adds its origin to that item.
 
 ## Cleanup Rules
 

@@ -2,8 +2,8 @@
 """Hub files: the files that most feature changes edit, the Open/Closed smell of a growing composition root.
 
 A file that every new feature must edit (a route list, a composition root, a navigation table, a shared seed) makes
-each feature change a hub edit, and the hub grows by hand. The per-spec structural check reads this list: `/plan`
-(and its plan-gate) decides each hub edit, and `/review`'s Structural Check, run before `/finalize`, checks the
+each feature change a hub edit, and the hub grows by hand. The per-spec structural check reads this list: `/frg:plan`
+(and its plan-gate) decides each hub edit, and `/frg:review`'s Structural Check, run before `/frg:finalize`, checks the
 spec's edits against that decision. So a spec that adds another hub edit carries a registration seam (a
 self-registering manifest, a compile-time link) or a recorded reason.
 

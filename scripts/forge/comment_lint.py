@@ -113,7 +113,7 @@ ID_ALWAYS = re.compile(r"\b(?:AC|DEC|Q|RISK|CRIT|WARN|NOTE)-\d+[a-z]?\b")
 ID_NUMBERED = re.compile(r"\b(?:spec|task)s?\s+#?\d{1,3}\b", re.IGNORECASE)
 # The spec tag of a test title (`[spec-007]`, `spec-PROJ-1305`); not `ecma-spec-262` or `[spec-lint]`:
 SPEC_TAG = re.compile(r"(?<![\w-])spec-(?:\d{1,3}|[A-Z][A-Z0-9]+-\d+)\b")
-# A Forge document of `.claude/storage-rules.md` "Directory Structure" (and `/review`, `/finalize`, the constitution)
+# A Forge document of `.claude/storage-rules.md` "Directory Structure" (and `/frg:review`, `/frg:finalize`, the constitution)
 # followed by a section, anchor or line number, or by `§` and any heading; bare `constitution` only before `§`:
 DOC_NAME = (r"(?:(?:research-report|spec|plan|research|data-model|contracts|history|escapes|review|summary|"
             r"constitution|spec-gate|plan-gate(?:-[a-z]+)?|breakdown-gate)\.md|tasks/(?:README|\d{3}-[\w.-]*?)\.md)")

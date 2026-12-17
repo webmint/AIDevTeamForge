@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Task review guard (PreToolUse hook, matcher Bash, Forge-owned).
 
-`/execute-task` Phase 4.2 commits a finished task as `[WIP] Task <N>: <title> — complete`. This hook refuses that
+`/frg:implement` Phase 4.2 commits a finished task as `[WIP] Task <N>: <title> — complete`. This hook refuses that
 commit unless the code reviewer's record covers the code being committed: `python3 scripts/forge/task-review.py check`
 (the last block of `specs/<feature>/reviews/task-<NNN>.md` holds the current tree hash and a verdict other than
 BLOCK). It stops a skipped or stale review, not a hostile agent.
 
 A command is guarded when it runs `git ... commit` and its text holds `Task <N>:` followed on the same line by
-`— complete` (a dash right before `complete`: not the earlier `— agent execution complete` commit). Without `.claude/wip.md` (no `/execute-task` in progress) or with FORGE_REVIEW_GUARD=0 the hook allows.
+`— complete` (a dash right before `complete`: not the earlier `— agent execution complete` commit). Without `.claude/wip.md` (no `/frg:implement` in progress) or with FORGE_REVIEW_GUARD=0 the hook allows.
 Exit 0 allows; exit 2 refuses with one line on stderr. Any internal error allows.
 """
 import json

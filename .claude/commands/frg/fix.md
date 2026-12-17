@@ -1,28 +1,28 @@
-# /fix — Small Bug Fix or Small Change
+# /frg:fix — Small Bug Fix or Small Change
 
 Lightweight workflow for diagnosing and fixing small bugs, and for building small changes. Uses the project's agents and enforces all constitution rules, without the full spec→plan→breakdown pipeline.
 
 ## Usage
 ```
-/fix "description of the bug"
-/fix "description" --file path/to/suspected/file.ts
-/fix bugs/NNN-short-description.md
-/fix specs/<KEY|NNN>-*              (a change spec)
-/fix "a small change"
+/frg:fix "description of the bug"
+/frg:fix "description" --file path/to/suspected/file.ts
+/frg:fix bugs/NNN-short-description.md
+/frg:fix specs/<KEY|NNN>-*          (a change spec)
+/frg:fix "a small change"
 ```
 
 ## Arguments
 - `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
 
-## When to Use /fix vs /specify
+## When to Use /frg:fix vs /frg:specify
 
-Use `/fix` when:
+Use `/frg:fix` when:
 - The bug is small and localized (1-5 files affected)
 - The root cause is likely a single mistake (wrong value, missing check, typo, null reference)
 - No architectural changes are needed
 - Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
 
-Use `/specify` instead when:
+Use `/frg:specify` instead when:
 - A change larger than that, or one whose request leaves a product decision open
 - Multiple components need coordinated changes
 - The fix requires architectural decisions or trade-offs
@@ -64,7 +64,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name. A conductor runner's `/fix` is a bug or a change spec.
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name. A conductor runner's `/frg:fix` is a bug or a change spec.
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
 1. Read the bug file
@@ -93,7 +93,7 @@ Read `AC_VERIFICATION` from `.claude/project-config.json`. When it is `"off"` or
 If `AC_VERIFICATION` is `"auto"` or `"browser-only"`:
 1. Call `mcp__chrome-devtools__list_pages` as a lightweight probe.
 2. If it **fails** (MCP not available):
-   - Display: "Note: Chrome DevTools MCP is not running. When `/verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/verify`." It is informational only: never block execution.
+   - Display: "Note: Chrome DevTools MCP is not running. When `/frg:verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/frg:verify`." It is informational only: never block execution.
 3. If it **succeeds**: no message needed.
 
 ### 1.2: Locate Affected Code
@@ -114,8 +114,8 @@ This bug appears larger than expected:
 - Estimated files affected: [N]
 - Reason: [why it's complex]
 
-Recommend running `/specify "[bug description]"` instead for proper planning.
-Proceed with /fix anyway? (not recommended)
+Recommend running `/frg:specify "[bug description]"` instead for proper planning.
+Proceed with /frg:fix anyway? (not recommended)
 ```
 
 Wait for the user to decide: proceed or stop.
@@ -171,7 +171,7 @@ Present this to the user. **HARD GATE**: apply no fix until the user agrees with
 
 Before writing ANY code, verify:
 
-1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/constitute` before using `/fix`."
+1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:fix`."
 2. **Constitution compliance**: Does the planned fix violate any NON-NEGOTIABLE rules?
 3. **Memory check**: Does MEMORY.md have any warnings about similar changes or this area of code?
 4. **File state check**: Are the target files in a clean state? (`git status`)
@@ -308,7 +308,7 @@ For each repair attempt:
 **If all 3 repair attempts are exhausted** → STOP:
 - Report the remaining errors to the user
 - Keep the WIP marker and commits for inspection
-- Suggest: "Run `/fix` again after manually addressing these errors, or use recovery options"
+- Suggest: "Run `/frg:fix` again after manually addressing these errors, or use recovery options"
 
 ## PHASE 6: Code Review
 
@@ -348,7 +348,7 @@ Options:
 
 Wait for user response:
 - **Address now**: Launch a repair agent to fix the review issues. Review effort follows severity:
-  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/fix`."
+  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/frg:fix`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the Phase 5 checks (type check, lint, tests), without another review.
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
@@ -510,10 +510,10 @@ Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with dat
 
 ## PHASE 10: Session State Update
 
-If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWRITE the file (same sliding-window pattern as `/execute-task`):
+If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWRITE the file (same sliding-window pattern as `/frg:implement`):
 
 1. Read the current session-state.md
-2. Increment "Tasks completed this session" by 1 (when Current Feature is "None active" after `/finalize`, keep its "Open Follow-ups" section as it is)
+2. Increment "Tasks completed this session" by 1 (when Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is)
 3. Update "Last completed" to reference this bug fix (use the commit message as the title)
 4. Update "Files Modified Recently" with the files changed in this fix
 5. Re-estimate context load based on the new task count
@@ -527,7 +527,7 @@ Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Fi
 3. **Constitution is law** — all fixes must comply with constitution rules. Constitution violations are always critical
 4. **Hard gate on diagnosis** — 2.4
 5. **Self-repair before escalation** — Phase 5
-6. **Scope discipline** — if the fix grows beyond 5 files, stop and recommend `/specify`. Small bugs get `/fix`, big bugs get the full pipeline
+6. **Scope discipline** — if the fix grows beyond 5 files, stop and recommend `/frg:specify`. Small bugs get `/frg:fix`, big bugs get the full pipeline
 7. **Crash safety** — always write `wip.md` before making changes and delete it only after the final commit. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
 8. **Verify everything** — Phase 5, even after hooks
 9. **Test intentionally** — not every fix needs a test, but every fix needs a test *decision* with reasoning

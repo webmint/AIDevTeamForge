@@ -4,25 +4,25 @@ user-invocable: false
 ---
 # Specify Checks: What Every Spec Asks Before It Is Saved
 
-Referenced by `/specify` Phase 1.6, Phase 2 and Phase 4: "Small Change" runs in Phase 1.6; "Decision Points" runs in Phase 2, and again for the points found later, through Phase 4, before the spec is saved. No section is pasted into a gate prompt.
+Referenced by `/frg:specify` Phase 1.6, Phase 2 and Phase 4: "Small Change" runs in Phase 1.6; "Decision Points" runs in Phase 2, and again for the points found later, through Phase 4, before the spec is saved. No section is pasted into a gate prompt.
 
 ## Decision Points
 
 A decision point is a choice that changes an acceptance criterion, an Out of Scope line or a Decision.
 
 **What, not how.** A choice that only changes how the feature is built is the plan's and is not asked here: the categories of `_plan-checks.md` → "Open Decisions" (placement, timing, the mechanics of failure handling, sharing, the storage model, contracts, dependencies, test seams). Where a topic is shared, the split is:
-- **Failure**: `/specify` owns the outcome bound the user observes (for example "the user gets the result, or it is given up and logged, within N minutes") and whether the user gets a duplicate or a missed result; try counts and the interval between attempts are the plan's (`_plan-checks.md` → "Open Decisions": Failure, and "a value within what the spec allows").
-- **Settings**: `/specify` owns whether a setting the user configures exists, whether it is required, and what an unset one does. The default of a technical value (a timeout, the interval between attempts, a batch size) is the plan's. A schedule the user observes (how often a job runs) is a criterion's value.
-- **Errors**: `/specify` owns the status or exit code the user observes; `/plan` owns the shape of the error body.
-- **Compatibility**: `/specify` owns whether a break of an existing consumer is acceptable; `/plan` owns versioning.
-- **Stored records**: `/specify` owns whether existing records are included; `/plan` owns the migration and the storage model.
+- **Failure**: `/frg:specify` owns the outcome bound the user observes (for example "the user gets the result, or it is given up and logged, within N minutes") and whether the user gets a duplicate or a missed result; try counts and the interval between attempts are the plan's (`_plan-checks.md` → "Open Decisions": Failure, and "a value within what the spec allows").
+- **Settings**: `/frg:specify` owns whether a setting the user configures exists, whether it is required, and what an unset one does. The default of a technical value (a timeout, the interval between attempts, a batch size) is the plan's. A schedule the user observes (how often a job runs) is a criterion's value.
+- **Errors**: `/frg:specify` owns the status or exit code the user observes; `/frg:plan` owns the shape of the error body.
+- **Compatibility**: `/frg:specify` owns whether a break of an existing consumer is acceptable; `/frg:plan` owns versioning.
+- **Stored records**: `/frg:specify` owns whether existing records are included; `/frg:plan` owns the migration and the storage model.
 
 No choice is asked by both commands.
 
 **Settled, not asked.** A choice that one of these decides. The first three decide it only by naming the case, not by implying it or allowing two readings:
 - the whole request record (`_intent-check.md` → "The Request Record", items 1–6): the request and every answer recorded so far;
 - `constitution.md` and `CLAUDE.md`;
-- a fresh `/research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer, and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its Codebase Findings (the Definitions and Copies table included) are facts, as below;
+- a fresh `/frg:research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer, and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its Codebase Findings (the Definitions and Copies table included) are facts, as below;
 - an existing convention, only for a new instance of itself (the form of a new message, error, exit status or output format), when it applies with one outcome.
 
 A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing convention gets no `DEC` line of its own; answers and stated or picked numbers are recorded as "Answers" and "One number, not a range" say. Facts about what exists (the code, Prior art, the report's Codebase Findings) are read, not asked: they state what exists today and never decide an outcome, except an existing convention as above.
@@ -41,9 +41,9 @@ A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing co
 
 **Stop by coverage.** Rounds continue until every decision point found has a user answer, a source that settles it, an Out of Scope line, or an Open Question. An Out of Scope line closes a point only when the request or an answer gives it. An Out of Scope line naming something the request does not ask for (a feature, channel or flow beyond it) is not a decision point; only an area under category 1 that the request's words could reach is. An Open Question stays only when the user chooses so. A request with no open decision point asks nothing and goes to Phase 3.
 
-**Points found later**, in Phase 3 or while drafting the criteria, are asked the same way before the spec is saved, never picked (a number left open within an answer's or the request's words is picked as "One number, not a range" says). Each is recorded as a Phase 2 question (source `/specify Phase 2`).
+**Points found later**, in Phase 3 or while drafting the criteria, are asked the same way before the spec is saved, never picked (a number left open within an answer's or the request's words is picked as "One number, not a range" says). Each is recorded as a Phase 2 question (source `/frg:specify Phase 2`).
 
-**One number, not a range.** A value a criterion states (an outcome bound or a limit the user observes) is one number, never a range left to the plan. When an answer or the request leaves a number open within its own words, the run picks one value inside those words and records it as a Decision whose why names the source ("within the answer on retries (Q-3)", or "within the request"); it is not asked again, and Phase 5 shows it. A try count or an interval between attempts that the request or an answer states goes into the spec as a Decision whose why names its source the same way, not into a criterion; `/plan` reads it there. A vague count ("a few tries") is picked within its words and recorded the same way. Only a count no one stated, with no count words at all, stays out of the spec.
+**One number, not a range.** A value a criterion states (an outcome bound or a limit the user observes) is one number, never a range left to the plan. When an answer or the request leaves a number open within its own words, the run picks one value inside those words and records it as a Decision whose why names the source ("within the answer on retries (Q-3)", or "within the request"); it is not asked again, and Phase 5 shows it. A try count or an interval between attempts that the request or an answer states goes into the spec as a Decision whose why names its source the same way, not into a criterion; `/frg:plan` reads it there. A vague count ("a few tries") is picked within its words and recorded the same way. Only a count no one stated, with no count words at all, stays out of the spec.
 
 **The scan** goes to the conversation, before the first round, or before Phase 3 when nothing is open: the open points, and the settled points that change a criterion, each with its source. It is not written into the spec (`_writing.md` → "Specs": the spec holds only what each section names) and not into the request record (it is not a request).
 
@@ -55,7 +55,7 @@ A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing co
 
 ## Small Change
 
-Runs once Prior art is recorded (`/specify` Phase 1.6), before the questions. Skip it when the directory already has a `spec.md`, or when `history.md` already records an answer with source `small-change check`.
+Runs once Prior art is recorded (`/frg:specify` Phase 1.6), before the questions. Skip it when the directory already has a `spec.md`, or when `history.md` already records an answer with source `small-change check`.
 
 The signal holds when all five do, judged from the request, the research report and Prior art:
 1. At most 5 source files change (tests, docs, specs, generated files and locale files not counted).
@@ -64,7 +64,7 @@ The signal holds when all five do, judged from the request, the research report 
 4. The request changes existing behaviour and adds no new part of the product (a page, screen, flow or entity).
 5. At most two layers change (the layers of `.claude/storage-rules.md` → "Feature Size": database, API, interface, another module). A change through the database, the API and the interface needs a plan for the contract between them.
 
-When it holds, show the user the five facts with their numbers (the files by path) and ask: "A change spec, built by `/fix` (recommended)" or "A full spec". The user decides; autonomous point `small-change`. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
+When it holds, show the user the five facts with their numbers (the files by path) and ask: "A change spec, built by `/frg:fix` (recommended)" or "A full spec". The user decides; autonomous point `small-change`. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
 
-- **Change spec**: `**Type**: change` (`/specify` → "Spec type"). Phase 2 asks its Decision Points as for any spec.
+- **Change spec**: `**Type**: change` (`/frg:specify` → "Spec type"). Phase 2 asks its Decision Points as for any spec.
 - **Full spec**: the run goes on as before. When the signal does not hold, nothing is asked.

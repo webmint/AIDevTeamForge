@@ -107,9 +107,9 @@ if [ "$WRAPPER_MODE" = true ]; then
   echo ""
   echo "Done. Template version $TEMPLATE_VERSION installed (wrapper mode)."
   echo "Source root: $INNER_FOLDER/"
-  echo "Open the project in Claude Code and run /setup-wizard"
+  echo "Open the project in Claude Code and run /frg:setup-wizard"
 else
   echo ""
   echo "Done. Template version $TEMPLATE_VERSION installed."
-  echo "Open the project in Claude Code and run /setup-wizard"
+  echo "Open the project in Claude Code and run /frg:setup-wizard"
 fi

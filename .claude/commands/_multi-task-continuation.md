@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Multi-Task Continuation
 
-This file is read by `/execute-task` when the task queue (built in Phase 1.1) contains more than one task. Read this after Phase 5.2 (context maintenance) completes for the current task.
+This file is read by `/frg:implement` when the task queue (built in Phase 1.1) contains more than one task. Read this after Phase 5.2 (context maintenance) completes for the current task.
 
 Context from the caller: the remaining task queue, the current feature directory.
 
@@ -27,7 +27,7 @@ After Phase 5.2 completes for the current task:
       Options:
       1. **Continue** — contracts pass, proceed to Task [N]
       2. **Review** — show git diff from preceding tasks before continuing
-      3. **Pause** — stop execution here, resume later with /execute-task [N]
+      3. **Pause** — stop execution here, resume later with /frg:implement [N]
       ```
       **Autonomous mode** (`_autonomous-mode.md`, point `checkpoint`): "Continue".
       Wait for user response:
@@ -43,9 +43,9 @@ After Phase 5.2 completes for the current task:
         🔴 CONTEXT HEALTH PAUSE — [N] tasks completed this session (heavy context load).
         Strongly recommended: Run /compact before continuing.
 
-        /compact Preserve: (1) Current task statuses from specs/[feature]/tasks/README.md, (2) All entries from .claude/memory/MEMORY.md, (3) Constitution rules referenced during this session, (4) Next task's file list and change details from its task file, (5) Session state from .claude/session-state.md, (6) Comment rule: implementing agents add a doc comment only on exported or public API whose name and types do not say it all; the code-reviewer checks comments (TR-27, TR-28). Feature-level docs in docs/ are handled by the tech-writer at /finalize time, (7) Completion Notes sections from all completed task files in specs/[feature]/tasks/ — these contain prior decisions, actual files changed, and deviations that inform later tasks. Discard: file contents already committed, old error outputs, superseded diffs, resolved discussions.
+        /compact Preserve: (1) Current task statuses from specs/[feature]/tasks/README.md, (2) All entries from .claude/memory/MEMORY.md, (3) Constitution rules referenced during this session, (4) Next task's file list and change details from its task file, (5) Session state from .claude/session-state.md, (6) Comment rule: implementing agents add a doc comment only on exported or public API whose name and types do not say it all; the code-reviewer checks comments (TR-27, TR-28). Feature-level docs in docs/ are handled by the tech-writer at /frg:finalize time, (7) Completion Notes sections from all completed task files in specs/[feature]/tasks/ — these contain prior decisions, actual files changed, and deviations that inform later tasks. Discard: file contents already committed, old error outputs, superseded diffs, resolved discussions.
 
-        Then resume with: /execute-task [remaining-task-ids]
+        Then resume with: /frg:implement [remaining-task-ids]
         ```
         Stop execution here. Do NOT continue to the next task without user-initiated compaction.
       - Otherwise: continue without compaction.
@@ -62,9 +62,9 @@ After Phase 5.2 completes for the current task:
 
 **Steps**:
 
-1. Run the Build Command from CLAUDE.md through `scripts/forge/gate.sh batch-build -- <command>` (skip if none is configured), with the cache-bypass flag when a build cache is in use (see `/execute-task` 3.2 "Build caches").
+1. Run the Build Command from CLAUDE.md through `scripts/forge/gate.sh batch-build -- <command>` (skip if none is configured), with the cache-bypass flag when a build cache is in use (see `/frg:implement` 3.2 "Build caches").
 2. Run the project's full test suite through `scripts/forge/gate.sh batch-test -- <command>` (the test command from CLAUDE.md's Development Commands, or the test script detected from package.json / the build file). Skip if the project has no test runner.
-3. If either fails, enter the same self-repair loop as `/execute-task` 3.2 (max 3 attempts; WIP commit after each repair: `[WIP] Batch gate: repair attempt [M]/3`). Give the repair agent the failing output and the files changed by the batch's tasks.
+3. If either fails, enter the same self-repair loop as `/frg:implement` 3.2 (max 3 attempts; WIP commit after each repair: `[WIP] Batch gate: repair attempt [M]/3`). Give the repair agent the failing output and the files changed by the batch's tasks.
 4. If it still fails after 3 attempts, STOP. Set **Status** back to `In Progress` in the task files of the tasks this gate covers (and in `tasks/README.md`), add `Batch gate failed: [summary]` to their Completion Notes, and report the failure in the Final Report. Tasks must not stay `Complete` on code that does not build or pass its tests.
 
 ## Multi-Task Final Report
@@ -82,5 +82,5 @@ When all queued tasks are complete (or execution stops due to failure/blocked de
 **Feature progress**: [X of Y tasks complete]
 **Next pending**: Task [N] — [title] (ready / blocked by [M])
 
-**Next steps**: Run `/review` → `/verify` → `/finalize`
+**Next steps**: Run `/frg:review` → `/frg:verify` → `/frg:finalize`
 ```

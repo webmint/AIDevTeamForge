@@ -1,29 +1,27 @@
 {
-  "version": "1.63.0",
+  "version": "1.64.0",
   "description": "Manifest for AIDevTeamForge update system",
   "templateOwned": {
     "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/ belongs to the project.",
     "patterns": [
-      ".claude/commands/breakdown.md",
-      ".claude/commands/constitute.md",
-      ".claude/commands/execute-task.md",
-      ".claude/commands/plan.md",
-      ".claude/commands/setup-wizard.md",
-      ".claude/commands/specify.md",
-      ".claude/commands/onboard.md",
-      ".claude/commands/verify.md",
-      ".claude/commands/fix.md",
-      ".claude/commands/refactor.md",
-      ".claude/commands/report-bug.md",
-      ".claude/commands/refresh-docs.md",
-      ".claude/commands/research.md",
-      ".claude/commands/summarize.md",
-      ".claude/commands/security.md",
-      ".claude/commands/review.md",
-      ".claude/commands/review-pr.md",
-      ".claude/commands/audit.md",
-      ".claude/commands/decompose.md",
-      ".claude/commands/finalize.md",
+      ".claude/commands/frg/breakdown.md",
+      ".claude/commands/frg/constitute.md",
+      ".claude/commands/frg/implement.md",
+      ".claude/commands/frg/plan.md",
+      ".claude/commands/frg/setup-wizard.md",
+      ".claude/commands/frg/specify.md",
+      ".claude/commands/frg/onboard.md",
+      ".claude/commands/frg/verify.md",
+      ".claude/commands/frg/fix.md",
+      ".claude/commands/frg/report-bug.md",
+      ".claude/commands/frg/refresh-docs.md",
+      ".claude/commands/frg/research.md",
+      ".claude/commands/frg/security.md",
+      ".claude/commands/frg/review.md",
+      ".claude/commands/frg/review-pr.md",
+      ".claude/commands/frg/audit.md",
+      ".claude/commands/frg/decompose.md",
+      ".claude/commands/frg/finalize.md",
       ".claude/commands/_recovery.md",
       ".claude/commands/_agent-assignment.md",
       ".claude/commands/_context-maintenance.md",
@@ -39,7 +37,7 @@
       ".claude/commands/_decompose-parts.md",
       ".claude/commands/_approval.md",
       ".claude/commands/_fix-change.md",
-      ".claude/commands/conduct.md",
+      ".claude/commands/frg/conduct.md",
       ".claude/template-manifest.json",
       ".claude/storage-rules.md",
       ".claude/template-checksums",
@@ -104,7 +102,7 @@
     }
   },
   "hookFragments": {
-    "description": "Forge hook entries merged into the project's .claude/settings.json. On every update, every hook entry whose command contains ownedPrefix is removed (a matcher group left empty is removed too) and the fragment's groups are appended; all other entries, including non-command hooks that share a group with a Forge hook, stay untouched. Skipped when settings.json does not exist yet (/setup-wizard does the first merge).",
+    "description": "Forge hook entries merged into the project's .claude/settings.json. On every update, every hook entry whose command contains ownedPrefix is removed (a matcher group left empty is removed too) and the fragment's groups are appended; all other entries, including non-command hooks that share a group with a Forge hook, stay untouched. Skipped when settings.json does not exist yet (/frg:setup-wizard does the first merge).",
     "source": ".claude/hooks/forge/settings-hooks.json",
     "target": ".claude/settings.json",
     "ownedPrefix": ".claude/hooks/forge/"
@@ -127,6 +125,118 @@
       "specs/.gitkeep",
       "bugs/.gitkeep",
       ".claude/checklists/**"
+    ]
+  },
+  "removed": {
+    "description": "Files earlier versions installed that Forge no longer ships. update.sh removes a listed file only when the project's version is older than the entry's removedBy (an unknown version counts as older), backing it up first when it differs from the checksum its installed version recorded; movedTo names where the file now lives. A path here may not be a pattern or match any other list. Files not listed are never removed.",
+    "files": [
+      {
+        "path": ".claude/commands/audit.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/audit.md"
+      },
+      {
+        "path": ".claude/commands/breakdown.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/breakdown.md"
+      },
+      {
+        "path": ".claude/commands/conduct.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/conduct.md"
+      },
+      {
+        "path": ".claude/commands/constitute.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/constitute.md"
+      },
+      {
+        "path": ".claude/commands/decompose.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/decompose.md"
+      },
+      {
+        "path": ".claude/commands/finalize.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/finalize.md"
+      },
+      {
+        "path": ".claude/commands/fix.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/fix.md"
+      },
+      {
+        "path": ".claude/commands/onboard.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/onboard.md"
+      },
+      {
+        "path": ".claude/commands/plan.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/plan.md"
+      },
+      {
+        "path": ".claude/commands/refresh-docs.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/refresh-docs.md"
+      },
+      {
+        "path": ".claude/commands/report-bug.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/report-bug.md"
+      },
+      {
+        "path": ".claude/commands/research.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/research.md"
+      },
+      {
+        "path": ".claude/commands/review-pr.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/review-pr.md"
+      },
+      {
+        "path": ".claude/commands/review.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/review.md"
+      },
+      {
+        "path": ".claude/commands/security.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/security.md"
+      },
+      {
+        "path": ".claude/commands/setup-wizard.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/setup-wizard.md"
+      },
+      {
+        "path": ".claude/commands/specify.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/specify.md"
+      },
+      {
+        "path": ".claude/commands/verify.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/verify.md"
+      },
+      {
+        "path": ".claude/commands/execute-task.md",
+        "removedBy": "1.64.0",
+        "movedTo": ".claude/commands/frg/implement.md"
+      },
+      {
+        "path": ".claude/commands/summarize.md",
+        "removedBy": "1.64.0"
+      },
+      {
+        "path": ".claude/commands/refactor.md",
+        "removedBy": "1.64.0"
+      },
+      {
+        "path": ".claude/commands/clarify.md",
+        "removedBy": "1.64.0"
+      }
     ]
   }
 }
