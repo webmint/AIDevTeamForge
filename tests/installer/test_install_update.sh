@@ -260,6 +260,73 @@ check "project-owned SKIP counts quality-profile.json and audits/" '[ "$(skip_n 
 check "Python fallback type check is N/A" '[ "$(jq -r .TYPE_CHECK_COMMAND "$P7/.claude/project-config.json")" = "N/A" ]'
 check "default attribution is the wizard text" 'jq -r .COMMIT_ATTRIBUTION "$P7/.claude/project-config.json" | grep -q "Claude-Session"'
 
+echo "== update removes the files the manifest lists as removed, once"
+P8="$WORK/removed"; mkdir -p "$P8"
+"$TPL/install.sh" "$P8" >/dev/null
+P8_VERSION="$(cat "$P8/.claude/template-version")"
+C="$P8/.claude/commands"
+echo "old a" > "$C/old-a.md"; echo "old b" > "$C/old-b.md"; echo "old c" > "$C/old-c.md"
+echo "keep" > "$C/keep-me.md"; echo "mine" > "$C/my-cmd.md"
+printf '%s  .claude/commands/old-a.md\n%s  .claude/commands/old-b.md\n' "$(sha "$C/old-a.md")" \
+  0000000000000000000000000000000000000000000000000000000000000000 >> "$P8/.claude/template-checksums"
+cat > "$P8/.claude/quality-profile.json" <<'JSON'
+{"ratchets": [], "enforcementMap": {"doc": "docs/map.md", "lintConfigs": [".eslintrc"],
+ "gateFiles": [".claude/checklists/*.md", ".claude/commands/old-a.md", ".claude/commands/old-c.md"]}}
+JSON
+cat > "$P8/.claude/project-config.json" <<'JSON'
+{"DEFAULT_BRANCH": "main", "WRAPPER_MODE_SECTION": "Run /old-a, then /old-b; specs/x/old-a.md and /old-a.md stay."}
+JSON
+TPL3="$WORK/template-removed"; cp -R "$TPL" "$TPL3"
+mkdir -p "$TPL3/.claude/commands/frg" && echo "new a" > "$TPL3/.claude/commands/frg/a.md" && echo "new b" > "$TPL3/.claude/commands/frg/b.md"
+jq --arg v "$P8_VERSION" '.version = "9.9.9"
+  | .templateOwned.patterns += [".claude/commands/frg/a.md", ".claude/commands/frg/b.md"]
+  | .removed.files = [
+      {"path": ".claude/commands/old-a.md", "removedBy": "9.9.9", "movedTo": ".claude/commands/frg/a.md"},
+      {"path": ".claude/commands/old-b.md", "removedBy": "9.9.9", "movedTo": ".claude/commands/frg/b.md"},
+      {"path": ".claude/commands/old-c.md", "removedBy": "9.9.9"},
+      {"path": ".claude/commands/keep-me.md", "removedBy": $v}]' \
+  "$TPL3/.claude/template-manifest.json" > "$WORK/m.json" && mv "$WORK/m.json" "$TPL3/.claude/template-manifest.json"
+echo 9.9.9 > "$TPL3/.claude/template-version"
+(cd "$TPL3" && ./update.sh --write-checksums >/dev/null)
+qp_rest() { jq -c 'del(.enforcementMap.gateFiles)' "$1"; }
+qp_rest_before="$(qp_rest "$P8/.claude/quality-profile.json")"
+before8="$(tree_sum "$P8")"
+echo n | "$TPL3/update.sh" "$P8" > "$WORK/rm-abort.txt" 2>&1
+check "answering N removes nothing and migrates nothing" '[ "$before8" = "$(tree_sum "$P8")" ]'
+"$TPL3/update.sh" --dry-run "$P8" < /dev/null > "$WORK/rm-dry.txt" 2>&1
+check "dry run removes nothing" '[ "$before8" = "$(tree_sum "$P8")" ]'
+check "dry run lists an unedited removed file" 'grep -qF "REMOVE  .claude/commands/old-a.md  (now .claude/commands/frg/a.md)" "$WORK/rm-dry.txt"'
+check "dry run lists an edited removed file for backup" 'grep -qF "REMOVE (local edit → backup)  .claude/commands/old-b.md" "$WORK/rm-dry.txt"'
+check "dry run lists a removed file with no recorded checksum for backup" 'grep -qF "REMOVE (local edit → backup)  .claude/commands/old-c.md" "$WORK/rm-dry.txt"'
+check "dry run never lists a file the project is new enough to keep, or an unlisted one" '! grep -qE "REMOVE.*(keep-me|my-cmd)" "$WORK/rm-dry.txt"'
+check "dry run lists the quality-profile migration" 'grep -qF "MIGRATE (moved command paths → backup)  .claude/quality-profile.json" "$WORK/rm-dry.txt"'
+"$TPL3/update.sh" --force "$P8" < /dev/null > "$WORK/rm-up.txt" 2>&1; rc=$?
+check "update with removals exits 0" '[ $rc -eq 0 ]'
+check "listed files removed" '[ ! -e "$C/old-a.md" ] && [ ! -e "$C/old-b.md" ] && [ ! -e "$C/old-c.md" ]'
+check "moved files in place" '[ -f "$C/frg/a.md" ] && [ -f "$C/frg/b.md" ]'
+check "a project command and a file the project is new enough to keep stay" '[ -f "$C/my-cmd.md" ] && [ -f "$C/keep-me.md" ]'
+B8="$(ls -d "$P8"/.claude/.update-backup/*/ 2>/dev/null | head -1)"
+check "edited and unrecorded removed files backed up, the unedited one not" '[ -n "$B8" ] && grep -q "old b" "$B8/.claude/commands/old-b.md" && grep -q "old c" "$B8/.claude/commands/old-c.md" && [ ! -e "$B8/.claude/commands/old-a.md" ]'
+check "the backup notice names the new home" 'grep -qF "Forge moved it to .claude/commands/frg/b.md" "$WORK/rm-up.txt"'
+check "quality-profile: a moved gate path gets its new path, an unmoved one stays" '[ "$(jq -c .enforcementMap.gateFiles "$P8/.claude/quality-profile.json")" = "[\".claude/checklists/*.md\",\".claude/commands/frg/a.md\",\".claude/commands/old-c.md\"]" ]'
+check "quality-profile: every other value unchanged" '[ "$(qp_rest "$P8/.claude/quality-profile.json")" = "$qp_rest_before" ]'
+check "quality-profile: original backed up" 'grep -qF ".claude/commands/old-a.md" "$B8/.claude/quality-profile.json"'
+check "WRAPPER_MODE_SECTION: slash names renamed, paths kept" '[ "$(jq -r .WRAPPER_MODE_SECTION "$P8/.claude/project-config.json")" = "Run /frg:a, then /frg:b; specs/x/old-a.md and /old-a.md stay." ]'
+check "the report lists the renamed commands" 'grep -qF "/old-a → /frg:a" "$WORK/rm-up.txt"'
+echo "my own old-a" > "$C/old-a.md"
+"$TPL3/update.sh" --force "$P8" < /dev/null > "$WORK/rm-up2.txt" 2>&1; rc=$?
+check "a second update keeps a file of a removed name the project added later" '[ $rc -eq 0 ] && grep -q "my own old-a" "$C/old-a.md" && ! grep -q "REMOVE" "$WORK/rm-up2.txt"'
+bad_manifest() {   # $1 a removed path; prints update.sh's exit code
+  local t="$WORK/template-bad"; rm -rf "$t"; cp -R "$TPL3" "$t"
+  jq --arg p "$1" '.removed.files = [{"path": $p, "removedBy": "9.9.9"}]' "$t/.claude/template-manifest.json" > "$WORK/m.json" \
+    && mv "$WORK/m.json" "$t/.claude/template-manifest.json"
+  "$t/update.sh" --dry-run "$P8" < /dev/null > "$WORK/bad.txt" 2>&1; echo $?
+}
+check "a removed path that Forge still ships stops update" '[ "$(bad_manifest .claude/commands/frg/a.md)" != 0 ] && grep -q "also listed as a file Forge keeps" "$WORK/bad.txt"'
+check "a removed path that is project-owned stops update" '[ "$(bad_manifest specs/x.md)" != 0 ]'
+check "a removed path with .. stops update" '[ "$(bad_manifest ../outside.md)" != 0 ] && grep -q "plain relative file path" "$WORK/bad.txt"'
+check "a removed glob stops update" '[ "$(bad_manifest ".claude/commands/*.md")" != 0 ]'
+
 echo ""
 echo "passed: $PASS  failed: $FAIL"
 [ "$FAIL" -eq 0 ]

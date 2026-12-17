@@ -468,6 +468,88 @@ DERIVED_COUNT="$(jq -r '.templateDerived.mappings | length' "$MANIFEST")"
 # ── Build file lists ───────────────────────────────────────────────────────
 TEMPLATE_OWNED_FILES="$(echo "$TEMPLATE_OWNED_PATTERNS" | expand_patterns "$TEMPLATE_DIR")"
 
+# ── Files Forge removed (manifest "removed") ───────────────────────────────
+# Each entry ("path|removedBy|movedTo") applies only when the project's version is older than removedBy (an unknown
+# version counts as older), so a file of that name the project adds later is never removed. Only listed paths are
+# ever removed; a file is never removed because the template lacks it.
+version_lt() {
+  [ "$1" = "(unknown)" ] && return 0
+  awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+    for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 }
+    exit 1 }'
+}
+pattern_hit() {   # $1 a path, $2 newline-separated manifest patterns (`**` and `*` match across `/`)
+  local pat
+  while IFS= read -r pat; do
+    [ -z "$pat" ] && continue
+    # shellcheck disable=SC2254
+    case "$1" in $pat) return 0 ;; esac
+  done <<< "$2"
+  return 1
+}
+REMOVED_ENTRIES="$(jq -r '(.removed.files // [])[] | "\(.path // "")|\(.removedBy // "")|\(.movedTo // "")"' "$MANIFEST")"
+while IFS='|' read -r rp rby rto; do
+  [ -z "$rp$rby$rto" ] && continue
+  case "$rp" in
+    ""|/*|*..*|*'*'*|*'?'*|*'['*) err "Manifest: removed path '$rp' must be a plain relative file path"; exit 1 ;;
+  esac
+  [ -n "$rby" ] || { err "Manifest: removed path '$rp' has no removedBy version"; exit 1; }
+  if pattern_hit "$rp" "$TEMPLATE_OWNED_PATTERNS" || pattern_hit "$rp" "$PROJECT_OWNED_PATTERNS" \
+      || pattern_hit "$rp" "$COPY_IF_MISSING_PATTERNS" || pattern_hit "$rp" "$MERGE_FILES"; then
+    err "Manifest: removed path '$rp' is also listed as a file Forge keeps"; exit 1
+  fi
+done <<< "$REMOVED_ENTRIES"
+
+# Moves that apply to this project: {"<old path>": "<new path>"}, and the command names they rename
+# ({"execute-task": "frg:implement"}) for text that names a command by its slash name.
+MOVES_JSON="{}"
+while IFS='|' read -r rp rby rto; do
+  [ -n "$rp" ] && [ -n "$rto" ] || continue
+  version_lt "$TARGET_VERSION" "$rby" || continue
+  MOVES_JSON="$(jq -c --arg a "$rp" --arg b "$rto" '. + {($a): $b}' <<< "$MOVES_JSON")"
+done <<< "$REMOVED_ENTRIES"
+NAME_MOVES="$(jq -c '
+  with_entries(select((.key | test("^\\.claude/commands/[^/]+\\.md$")) and (.value | test("^\\.claude/commands/.+\\.md$")))
+    | {key: (.key | ltrimstr(".claude/commands/") | rtrimstr(".md")),
+       value: (.value | ltrimstr(".claude/commands/") | rtrimstr(".md") | gsub("/"; ":"))})' <<< "$MOVES_JSON")"
+
+# A wrapper install's WRAPPER_MODE_SECTION (written by /setup-wizard, substituted into CLAUDE.md on every merge)
+# names commands by their slash names: rename the moved ones in the working copy.
+if [ "$HAS_CONFIG" = true ] && [ "$NAME_MOVES" != "{}" ]; then
+  jq --argjson n "$NAME_MOVES" '
+    if (.WRAPPER_MODE_SECTION | type) == "string" then
+      .WRAPPER_MODE_SECTION |= reduce ($n | to_entries[]) as $e (.;
+        gsub("(?<![A-Za-z0-9._/-])/" + $e.key + "(?![A-Za-z0-9-]|\\.md)"; "/" + $e.value))
+    else . end' "$WORK_CONFIG" > "${WORK_CONFIG}.tmp"
+  if ! jq -e --slurpfile a "$WORK_CONFIG" --slurpfile b "${WORK_CONFIG}.tmp" -n '$a == $b' >/dev/null; then
+    mv "${WORK_CONFIG}.tmp" "$WORK_CONFIG"
+    info "Renaming moved commands in WRAPPER_MODE_SECTION of project-config.json on apply"
+    CONFIG_CHANGED=true
+  else
+    rm -f "${WORK_CONFIG}.tmp"
+  fi
+fi
+
+# quality-profile.json (project-owned): enforcementMap.gateFiles and lintConfigs entries that are exactly a moved
+# path get its new path, on a working copy applied only after the user confirms. No other value is touched.
+QUALITY_PROFILE="$TARGET_DIR/.claude/quality-profile.json"
+WORK_QP="$(mktemp)"
+trap 'rm -f "$WORK_CONFIG" "$WORK_QP"' EXIT
+QP_CHANGED=false
+if [ -f "$QUALITY_PROFILE" ] && [ "$MOVES_JSON" != "{}" ]; then
+  if jq --argjson m "$MOVES_JSON" '
+      if type == "object" and ((.enforcementMap | type) == "object") then
+        .enforcementMap |= reduce ("gateFiles", "lintConfigs") as $k (.;
+          if (.[$k] | type) == "array" then .[$k] |= map(if type == "string" then ($m[.] // .) else . end) else . end)
+      else . end' "$QUALITY_PROFILE" > "$WORK_QP" 2>/dev/null; then
+    if ! jq -e --slurpfile a "$QUALITY_PROFILE" --slurpfile b "$WORK_QP" -n '$a == $b' >/dev/null; then
+      QP_CHANGED=true
+    fi
+  else
+    warn "quality-profile.json is not valid JSON — its command paths are not migrated"
+  fi
+fi
+
 # Classify each template-owned file (tab-separated "<status>\t<path>"):
 #   ADD        — missing in target
 #   UNCHANGED  — target already identical to the template
@@ -499,6 +581,19 @@ OWNED_STATUS="$(echo "$TEMPLATE_OWNED_FILES" | while IFS= read -r f; do
     printf "LOCAL\t%s\n" "$f"
   fi
 done)"
+# Classify removals now, before the templateOwned copy overwrites .claude/template-checksums ("<status>|<path>|<movedTo>"):
+#   REMOVE         — matches the checksum its installed version recorded (no local edit)
+#   REMOVE_BACKUP  — differs from it, or no checksum recorded → backup, then remove
+REMOVED_STATUS="$(while IFS='|' read -r rp rby rto; do
+  [ -n "$rp" ] && [ -f "$TARGET_DIR/$rp" ] || continue
+  version_lt "$TARGET_VERSION" "$rby" || continue
+  rec="$(recorded_sum "$rp")"
+  if [ -n "$rec" ] && [ "$rec" = "$(sha256_of "$TARGET_DIR/$rp")" ]; then
+    printf "REMOVE|%s|%s\n" "$rp" "$rto"
+  else
+    printf "REMOVE_BACKUP|%s|%s\n" "$rp" "$rto"
+  fi
+done <<< "$REMOVED_ENTRIES")"
 BACKUP_DIR="$TARGET_DIR/.claude/.update-backup/${TARGET_VERSION}-to-${TEMPLATE_VERSION}-$(date +%Y%m%d-%H%M%S)"
 
 # Forge hook fragment → project settings.json
@@ -603,7 +698,19 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
 done
 UNCHANGED_COUNT="$(echo "$OWNED_STATUS" | grep -c '^UNCHANGED' || true)"
 [ "$UNCHANGED_COUNT" -gt 0 ] && skipped "UNCHANGED  $UNCHANGED_COUNT template-owned file(s)"
-BACKUP_COUNT="$(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN)' || true)"
+# Files Forge removed
+echo "$REMOVED_STATUS" | while IFS='|' read -r st f to; do
+  [ -z "$f" ] && continue
+  case "$st" in
+    REMOVE)        overwrt "REMOVE  $f${to:+  (now $to)}" ;;
+    REMOVE_BACKUP) warn    "REMOVE (local edit → backup)  $f${to:+  (now $to)}" ;;
+  esac
+done
+if [ "$QP_CHANGED" = true ]; then
+  merged "MIGRATE (moved command paths → backup)  .claude/quality-profile.json"
+fi
+BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN)' || true) \
+  + $(echo "$REMOVED_STATUS" | grep -c '^REMOVE_BACKUP' || true) ))"
 if [ "$BACKUP_COUNT" -gt 0 ]; then
   warn "$BACKUP_COUNT file(s) will be backed up to ${BACKUP_DIR#$TARGET_DIR/}/ before overwrite"
 fi
@@ -728,6 +835,30 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
   if [ "$st" = "ADD" ]; then added "Added: $f"; else overwrt "Overwritten: $f"; fi
 done
+
+# ── Execute: files Forge removed (after the copy above, so a moved file's new copy is already in place) ─────────
+echo "$REMOVED_STATUS" | while IFS='|' read -r st f to; do
+  [ -z "$f" ] && continue
+  if [ "$st" = "REMOVE_BACKUP" ]; then
+    mkdir -p "$BACKUP_DIR/$(dirname "$f")"
+    cp "$TARGET_DIR/$f" "$BACKUP_DIR/$f"
+    warn "Backed up: $f → ${BACKUP_DIR#$TARGET_DIR/}/$f"
+    if [ -n "$to" ]; then
+      warn "  Forge moved it to $to; carry your edits over from the backup by hand"
+    else
+      warn "  Forge no longer ships it; your edits stay in the backup"
+    fi
+  fi
+  rm -f "$TARGET_DIR/$f"
+  overwrt "Removed: $f${to:+  (now $to)}"
+done
+
+if [ "$QP_CHANGED" = true ]; then
+  mkdir -p "$BACKUP_DIR/.claude"
+  cp "$QUALITY_PROFILE" "$BACKUP_DIR/.claude/quality-profile.json"
+  cp "$WORK_QP" "$QUALITY_PROFILE"
+  merged "Migrated moved command paths in: .claude/quality-profile.json (original in ${BACKUP_DIR#$TARGET_DIR/}/)"
+fi
 
 # ── Execute: Forge hook fragment → settings.json ───────────────────────────
 # Remove every hook entry whose command contains the Forge prefix (a matcher
@@ -921,6 +1052,11 @@ added "Version marker updated: $TEMPLATE_VERSION"
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
+if [ "$NAME_MOVES" != "{}" ]; then
+  header "Renamed commands"
+  jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
+  info "Not renamed by update: checklists copied earlier (.claude/checklists/), a CLAUDE.md whose merge stopped on a conflict, and your own notes."
+fi
 
 # Check for major version bump and suggest migration guide
 if [ "$TARGET_VERSION" != "(unknown)" ]; then

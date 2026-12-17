@@ -128,5 +128,9 @@
       "bugs/.gitkeep",
       ".claude/checklists/**"
     ]
+  },
+  "removed": {
+    "description": "Files earlier versions installed that Forge no longer ships. update.sh removes a listed file only when the project's version is older than the entry's removedBy (an unknown version counts as older), backing it up first when it differs from the checksum its installed version recorded; movedTo names where the file now lives. A path here may not be a pattern or match any other list. Files not listed are never removed.",
+    "files": []
   }
 }
