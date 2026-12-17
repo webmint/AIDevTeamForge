@@ -30,8 +30,9 @@ check "template-checksums matches the tree (run ./update.sh --write-checksums)" 
   'cmp -s "$WORK/sums.committed" "$TPL/.claude/template-checksums"'
 
 echo "== command file size budget"
-# After a compaction Claude Code re-attaches only the start of each invoked command (5,000 tokens,
-# about 20,000 characters): steps past that point drop out for the rest of the session.
+# The Claude Code docs say that after a compaction only the first 5,000 tokens (about 20,000 bytes)
+# of each invoked command come back. Measured on 2.1.352 (2026-12-17), commands came back whole;
+# the budget is a margin for when the documented cap applies.
 # New files stay within CMD_BUDGET; the files already over it may not grow past their ceiling.
 # A file that shrinks gets a lower ceiling here; one back within the budget leaves the list.
 CMD_BUDGET=20000

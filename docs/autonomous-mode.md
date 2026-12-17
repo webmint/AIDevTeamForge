@@ -280,7 +280,7 @@ The conductor session can still fill up over several features. The context guard
 - At the **stop** message (85% by default), it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /frg:conduct".
 - At every phase boundary it also measures the size itself, and above about 250k tokens acts as on the stop message, even when the guard's own threshold is higher (for example in a 1M-token session).
 
-After a compaction, the conductor re-reads the phase table before launching the next runner. Runners themselves are never asked to compact; they return "paused" and a fresh runner takes over.
+After a compaction, the conductor re-reads the phase table before launching the next runner. A conductor started by the start note read `conduct.md` with the Read tool, and a session resumed before the compaction lost its command too; in both cases the whole command is gone after the compaction, so the `CLAUDE.md` rule "After a Compaction" has it re-read `conduct.md` and continue at the same step. Runners themselves are never asked to compact; they return "paused" and a fresh runner takes over. Whether a runner's command comes back after the runner itself compacts has not been measured; the same rule tells it to re-read its command and `_autonomous-mode.md`.
 
 Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 
