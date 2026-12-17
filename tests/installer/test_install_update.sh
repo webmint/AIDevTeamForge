@@ -37,8 +37,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 51734 ;; setup-wizard.md) echo 39901 ;; execute-task.md) echo 29939 ;;
-    fix.md) echo 26837 ;; plan.md) echo 22062 ;;
+    audit.md) echo 51626 ;; setup-wizard.md) echo 39901 ;; execute-task.md) echo 29919 ;;
+    fix.md) echo 26730 ;; plan.md) echo 22038 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -80,6 +80,12 @@ check "binding consumers hold" '(cd "$P2" && python3 scripts/forge/quality_profi
 check "release.md not installed" '[ ! -f "$P2/.claude/commands/release.md" ]'
 check "review-pr command installed" '[ -f "$P2/.claude/commands/review-pr.md" ]'
 check "decompose command installed" '[ -f "$P2/.claude/commands/decompose.md" ]'
+check "every template .gitignore line is in the installed .gitignore" '(while IFS= read -r l; do [ -z "$l" ] || grep -qxF -- "$l" "$P2/.gitignore" || exit 1; done < "$TPL/.gitignore")'
+check "maintainer ignore lines not installed" '! grep -qxE "\.idea/|\.npm-cache/" "$P2/.gitignore"'
+check "research/ not installed" '[ ! -d "$P2/research" ]'
+GUARDED="audit breakdown conduct execute-task fix plan review-pr review security specify verify"
+check "constitution guards check a string the stub contains" 'grep -q "to populate_" "$TPL/.claude/templates/constitution.template.md" && for c in $GUARDED; do grep -qF "\`to populate_\`" "$P2/.claude/commands/$c.md" || exit 1; done'
+check "no guard checks the old backtick-less string" '! grep -lF "contains \`_Run /constitute to populate_\`" "$P2/.claude/commands/"*.md >/dev/null'
 # update.sh on settings.json shapes with no local hook paths must not stop (set -e, pipefail)
 cp "$P2/.claude/hooks/forge/settings-hooks.json" "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-forge-only.txt" 2>&1; rc=$?
@@ -203,6 +209,7 @@ check "project-edited checklist kept" 'grep -q "^\*\*Gate\*\*: off" "$P1/.claude
 check "deleted checklist restored" '[ -f "$P1/.claude/checklists/test-lens.md" ]'
 check "project hook group still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | select((.command? // \"\") | contains(\"project-guard\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
+check "update keeps an existing research/" '[ -d "$P1/research" ]'
 
 echo "== attribution off in settings.json when CLAUDE.md forbids AI attribution"
 P3="$WORK/attribution"; mkdir -p "$P3"
@@ -223,6 +230,35 @@ printf '# Demo\n\n### Attribution\n\nInclude AI attribution in every commit by a
 echo '{"permissions": {"allow": ["Read"]}}' > "$P3/.claude/settings.json"
 "$TPL/update.sh" --force "$P3" < /dev/null > "$WORK/attr-allowed.txt" 2>&1
 check "a CLAUDE.md that allows attribution: no key added" '[ "$(jq "has(\"attribution\")" "$P3/.claude/settings.json")" = false ] && ! grep -qE "MERGE \(attribution\)|attribution off" "$WORK/attr-allowed.txt"'
+
+echo "== install merges Forge's .gitignore lines"
+P4="$WORK/gi"; mkdir -p "$P4"
+printf 'node_modules/\nlocal.tmp' > "$P4/.gitignore"
+"$TPL/install.sh" "$P4" >/dev/null
+check "a project .gitignore without a final newline keeps its last line whole" 'grep -qx "local.tmp" "$P4/.gitignore" && grep -qx ".claude/wip.md" "$P4/.gitignore"'
+gi4="$(wc -l < "$P4/.gitignore")"
+"$TPL/install.sh" "$P4" >/dev/null
+check "a second install adds no duplicate" '[ "$(wc -l < "$P4/.gitignore")" = "$gi4" ]'
+P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"
+"$TPL/install.sh" --wrapper "$P5" inner >/dev/null
+check "wrapper install adds Forge lines and the inner folder" 'grep -qx "inner/" "$P5/.gitignore" && grep -qx ".claude/wip.md" "$P5/.gitignore"'
+TPL2="$WORK/template-nogi"; cp -R "$TPL" "$TPL2"; rm -f "$TPL2/.gitignore"
+P6="$WORK/nogi"; mkdir -p "$P6"
+"$TPL2/install.sh" "$P6" >/dev/null 2>&1; rc=$?
+check "an install from a template without .gitignore succeeds" '[ $rc -eq 0 ] && [ -f "$P6/.claude/storage-rules.md" ]'
+
+echo "== update migrates a Python project without a type check command"
+P7="$WORK/py"; mkdir -p "$P7"
+"$TPL/install.sh" "$P7" >/dev/null
+printf '# Demo\n\n**Name**: demo\n**Language**: Python\n' > "$P7/CLAUDE.md"
+skip_n() { sed -n "s/.*SKIP  \([0-9]*\) project-owned.*/\1/p" "$1"; }
+"$TPL/update.sh" --dry-run "$P7" < /dev/null > "$WORK/py-dry0.txt" 2>&1
+mkdir -p "$P7/audits"; echo x > "$P7/audits/2026-01-01.md"; echo '{}' > "$P7/.claude/quality-profile.json"
+"$TPL/update.sh" --dry-run "$P7" < /dev/null > "$WORK/py-dry.txt" 2>&1
+check "project-owned SKIP counts quality-profile.json and audits/" '[ "$(skip_n "$WORK/py-dry.txt")" = "$(( $(skip_n "$WORK/py-dry0.txt") + 2 ))" ]'
+"$TPL/update.sh" --force "$P7" < /dev/null > "$WORK/py-up.txt" 2>&1
+check "Python fallback type check is N/A" '[ "$(jq -r .TYPE_CHECK_COMMAND "$P7/.claude/project-config.json")" = "N/A" ]'
+check "default attribution is the wizard text" 'jq -r .COMMIT_ATTRIBUTION "$P7/.claude/project-config.json" | grep -q "Claude-Session"'
 
 echo ""
 echo "passed: $PASS  failed: $FAIL"
