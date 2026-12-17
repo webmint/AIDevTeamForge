@@ -125,36 +125,7 @@ When bundling, merge the mechanical task's files, contracts, and done-when condi
 
 ### Task Format
 
-For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first):
-
-```markdown
-### Task [N]: [Short imperative title]
-
-**Agent**: [agent name]
-**Files**: [list of files to change]
-**Depends on**: [task numbers this task requires to be done first, or "None"]
-**Blocks**: [task numbers that can't start until this is done]
-**Context docs**: [specific doc file paths the agent should read, or "None"]
-**Reuse**: [the plan's Reuse Map rows this task acts on: `reuse <X> at <path>` / `extend <X> at <path>` / `new <X> (registry row: <concept>)`; the touched theme it fixes (`fixes #n in <paths>`, or the triage theme id `fixes T1 in <paths>` without an issue tracker); or "none (no new symbol)"]
-
-**Description**:
-[What this task changes and why]
-
-**Change details**:
-- In `path/to/file.ts`:
-  - [specific change description with line numbers if possible]
-  - [another change in same file]
-- In `path/to/other.ts`:
-  - [specific change]
-
-**Done when**:
-- [ ] [Testable condition]
-- [ ] [Another testable condition]
-- [ ] Type checker passes on changed files
-- [ ] Linter passes on changed files
-
-**Spec criteria addressed**: AC-[numbers]
-```
+For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) the fields and sections of `.claude/storage-rules.md` → "Task File Format"; Phase 4 writes each task to its file.
 
 ### Reuse Rules
 
@@ -210,7 +181,7 @@ After generating all tasks, verify contract chain integrity:
 
 ### Wave Rules
 
-Group the tasks into **waves**: runs of 2–4 consecutive tasks in dependency order, executed together with `/execute-task W<n>`. Each task keeps its own verification, code review, WIP commits and completion notes; only the full build and the full test suite move to the end of the wave (they also run at every wave boundary when one `/execute-task` call spans several waves).
+Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency order, executed together with `/execute-task W<n>`. Each task keeps its own verification, code review, WIP commits and completion notes; only the full build and the full test suite move to the end of the wave (they also run at every wave boundary when one `/execute-task` call spans several waves).
 
 - A wave contains only tasks whose dependencies are completed by earlier waves or by earlier tasks of the same wave.
 - Start a new wave:
@@ -316,7 +287,7 @@ Contract orphans: [any Produces items not consumed by downstream Expects, or 'no
 [the gate result from `_independent-gate.md` → "At the HARD GATE"]
 
 Please review the task files. You can:
-1. Approve as-is → run `/execute-task 001` to start
+1. Approve as-is → run `/execute-task W1` to start
 2. Request changes → I'll update the tasks
 3. Reject → I'll revisit the plan
 
@@ -327,7 +298,7 @@ Tasks should be executed in order (dependencies are marked)."
 1. **Atomic tasks** — each task must be independently verifiable. Never bundle unrelated changes
 2. **Explicit dependencies** — if task B uses types defined in task A, mark it. Missing dependencies cause bugs
 3. **Agent per task** — assign ONE agent per task. If a task needs both, split it
-4. **Include verification in every task** — every task's "Done when" must include tsc + lint checks
+4. **Include verification in every task** — every task's "Done when" must include the type check and lint checks
 5. **Reference spec criteria** — every task must map to at least one acceptance criterion (AC-N)
 6. **All ACs covered** — every acceptance criterion from the spec must be addressed by at least one task
 7. **Don't over-split** — a simple find-and-replace across 5 files is ONE task, not five tasks

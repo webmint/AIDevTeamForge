@@ -8,7 +8,7 @@ its usage (input + cache creation + cache read + output tokens).
 Thresholds, as a share of the context window:
 - >= warn (default 75 %): tell Claude to wind down: finish the current task or
   command, start nothing new (see .claude/commands/_multi-task-continuation.md,
-  "Context Health").
+  step b, "Context health").
 - >= stop (default 85 %): tell Claude to stop at the nearest safe point.
 
 Configuration (environment, e.g. the "env" block of .claude/settings.json):
@@ -124,7 +124,7 @@ def message_for(tokens: int) -> Optional[dict]:
                 "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
     text = ("CONTEXT GUARD: main-session context ~%dk tokens (stop at %dk). "
             "Wind down: finish the current task or command, do not start a new one, then follow "
-            "\"Context Health\" in .claude/commands/_multi-task-continuation.md. (Subagents: ignore this.)"
+            "step b, \"Context health\" in .claude/commands/_multi-task-continuation.md. (Subagents: ignore this.)"
             % (k, stop // 1000) + assumed)
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
 

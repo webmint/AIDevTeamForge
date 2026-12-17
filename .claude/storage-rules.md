@@ -28,11 +28,14 @@ specs/
     data-model.md                  # Entity definitions (/plan) — optional
     contracts.md                   # API contracts (/plan) — optional
     tasks/                         # Task breakdown (/breakdown)
-    reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py)
       README.md                    # Task index: status, dependencies, waves
       001-short-task-title.md      # Individual task files
       002-short-task-title.md
       003-short-task-title.md
+    reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py)
+    review.md                      # Review findings: security, performance, tests (/review)
+    verification.md                # Verify report (/verify)
+    summary.md                     # Feature summary (/finalize)
     gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md;
                                    # approval: <spec|plan>-reader.md and <spec|plan>-items.md (`_approval.md`)
     escapes.md                     # Escape analysis (/finalize): every defect, the gate that should have caught it
@@ -109,7 +112,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Decisions**: DEC-[numbers] or None
 **Review checkpoint**: Yes/No
 **Context docs**: [doc file paths] or None
-**Reuse**: [plan Reuse Map rows: `reuse <X> at <path>` / `extend <X> at <path>` / `new <X> (registry row: <concept>)`; `fixes #n in <paths>`] or none (no new symbol)
+**Reuse**: [plan Reuse Map rows: `reuse <X> at <path>` / `extend <X> at <path>` / `new <X> (registry row: <concept>)`; `fixes #n in <paths>` (no issue tracker: `fixes T1 in <paths>`)] or none (no new symbol)
 
 ## Files
 
@@ -151,6 +154,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Completed**: [date/time]
 **Files changed**: [actual files]
 **Contract**: Expects [X/Y verified] | Produces [X/Y verified]
+**Reuse checks**: [the agent's `Reuse check:` lines, one per new exported symbol, or "none"]
 **Notes**: [as `.claude/commands/_writing.md` → "Tasks" says]
 ```
 
@@ -160,7 +164,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 /research     → displays report in console; when saved, creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /specify      → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /plan         → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
-/breakdown    → creates specs/<KEY|NNN>-name/tasks/001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
+/breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
 /execute-task → updates individual task file status + completion notes
 /review       → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)
 /verify       → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates spec.md status to Complete; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
@@ -224,8 +228,8 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - One file per logical feature area — don't create a new file per task
 
 ### When Docs Are Updated
-- After every `/execute-task` — the tech-writer agent runs automatically
-- The agent reads ONLY the completed task, spec, and changed files
+- At `/finalize`, for the whole feature (also at the end of `/fix`, on `/onboard` and on `/refresh-docs`)
+- It reads the spec, the plan and the changed files
 - It updates existing docs or creates new ones in the appropriate subfolder
 - Not every task produces doc changes — internal refactoring, bug fixes, and test-only changes are skipped
 
@@ -336,7 +340,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 `.claude/memory/MEMORY.md` is read by most commands and many agents, so every byte in it is paid on every read. Commands that append to it follow these rules.
 
-- **Format**: `- **[AREA]**: [observation] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_`. Use `Bug NNN` or `Refactor` in place of `Feature <KEY|NNN> / Task N` when there is no feature.
+- **Format**: `- **[AREA]**: [observation] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_`. Use `Bug NNN` in place of `Feature <KEY|NNN> / Task N` when there is no feature.
 - **Tool-bound entries** start with the tool and the version they were observed on, e.g. `- **Forms**: Vue 3.5.13: ...`. After an upgrade, the version shows the entry may be stale.
 - **Search before appending**: look for an entry on the same area and subject.
   - If the new observation corrects or supersedes it, rewrite that entry in place, with a new date. Never append a separate "Correction:" entry next to the old one.

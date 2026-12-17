@@ -41,6 +41,8 @@ Create `bugs/NNN-short-description.md`:
 **Status**: Open
 **Severity**: [Critical | Warning | Info]
 **Source**: manual
+**Feature**: N/A
+**AC**: N/A
 **Reported**: [YYYY-MM-DD]
 **Fixed**:
 
