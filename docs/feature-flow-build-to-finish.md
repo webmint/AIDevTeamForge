@@ -1,0 +1,287 @@
+# Building and finishing a feature
+
+This is the second half of a feature's life. The first half ([feature-flow-spec-to-tasks.md](feature-flow-spec-to-tasks.md)) ends with an approved task list in `specs/<KEY|NNN>-feature/tasks/`. This half turns those tasks into code and then checks, documents and packs the result:
+
+```
+/execute-task  ──►  /review  ──►  /verify  ──►  /finalize  ──►  you push and open the PR
+ build tasks        experts       criteria +     summary, docs,
+ one by one         look at it    verdict        one clean commit
+```
+
+| Command | What it writes | Who decides |
+|---------|----------------|-------------|
+| `/execute-task` | Code, task status and Completion Notes, a review record per task in `reviews/` | You, only when a review blocks or a checkpoint asks |
+| `/review` | `specs/<feature>/review.md` (findings, no verdict) | Nobody: it only reports |
+| `/verify` | `specs/<feature>/verification.md`, spec status, memory entries, optional bug files | You answer intent questions and choose whether to file bugs |
+| `/finalize` | `summary.md`, `escapes.md`, checklist additions, feature docs, the squashed commit | You confirm the source commit message (wrapper mode only) |
+
+None of these commands pushes or opens a pull request. That stays with you.
+
+---
+
+## /execute-task: building the tasks
+
+### What to run
+
+| You type | It runs |
+|----------|---------|
+| `/execute-task` | The next pending task whose dependencies are done |
+| `/execute-task 3` | Task 3 of the active feature |
+| `/execute-task 001/3` or `user-auth/3` | Task 3 of a named feature |
+| `/execute-task 1,3,5` | These tasks, in this order |
+| `/execute-task 1-5` | Tasks 1 to 5, skipping any already Complete |
+| `/execute-task W2` | The tasks of wave 2, as the "Waves" table in `tasks/README.md` lists them |
+| `/execute-task all` | Every pending task, in dependency order |
+
+The "active feature" is the lowest-numbered feature in `specs/` that still has unfinished tasks, so earlier features get finished first. A task number with no file, an unknown wave, or an argument in no known form stops the command with a message that shows what is available.
+
+### One task, step by step
+
+Every task goes through the same phases, whether it is a one-line change or a new module.
+
+| Phase | What happens |
+|-------|--------------|
+| 0. Recovery check | If an earlier run crashed, offer to resume or roll back (see "Crashes and recovery" below) |
+| 1. Load context | Read the task, spec, plan, constitution, memory and the files to change |
+| 2. Pre-flight | Check the task can run on the code as it is now |
+| 2.5 Checkpoint | Make a rollback commit and write the crash marker `.claude/wip.md` |
+| 3.1 Agent | The task's assigned agent writes the code |
+| 3.2 Checks + repair | Type check, lint, tests, done conditions, contracts; up to 3 automatic repairs |
+| 3.3 Code review | The code-reviewer agent reviews the diff and writes a review record |
+| 4. Complete | Mark the task Complete, write Completion Notes, commit, report |
+| 5. Bookkeeping | Memory, session state, context health, then the next task in a batch |
+
+**Loading context.** The command reads the task file and its index, `spec.md`, `plan.md`, `constitution.md` and `.claude/memory/MEMORY.md`. It reads the task's files whole up to about 500 lines in total; beyond that only the functions the task names. It reads only the documentation the task's "Context docs" field lists, because the breakdown already chose them. It also reads the Completion Notes of finished tasks, since they record what earlier tasks actually decided and changed; with ten or more finished tasks it reads only the notes of this task's dependencies and the three most recent ones. If `.claude/session-state.md` belongs to another feature, it is reset.
+
+**Pre-flight checks.** Before any code is written, the command checks that:
+
+- `constitution.md` has been filled in by `/constitute` (otherwise it stops and tells you to run it);
+- the change breaks no non-negotiable rule of the constitution, and memory has no warning about similar changes;
+- the target files are in the state the breakdown expected, and new directories exist or will be created;
+- the types involved make the change type-safe on paper;
+- every precondition in the task's "Expects" contract holds in the code. An existence check may use a search; a structural one (the fields of an interface, a signature) means reading the file.
+
+A failed precondition stops the run with a "contract violation" message. If an earlier task that should have produced the missing piece is marked Complete, the message says that task's output may be wrong and should be reviewed. If no task was supposed to produce it, the message says the breakdown may rest on stale assumptions.
+
+**Checkpoint.** An empty `[checkpoint] Pre-task N` commit gives a clean rollback point. Then `.claude/wip.md` records the task, the phase, the files being changed and the checkpoint hash. This file is gitignored and is never committed.
+
+**The agent writes the code.** The command never writes product code itself, even for a trivial task: it launches the agent named in the task's "Agent" field and acts as the orchestrator. The agent's prompt carries the task text, the files, the change details, the "Produces" contract (which will be checked independently), the done conditions, the relevant memory warnings, and the names of the constitution sections that govern the layers being touched. Its rules say, in short:
+
+- change only what the task describes. The one allowed extra is consolidation: if the change would add a second copy of existing logic, reuse or extract the shared version, or stop and report the copy;
+- pass the project's type checker and linter;
+- write comments only where they add something: short doc comments on public API whose name and types do not say it all, inline comments only for a reason or an invariant, and never ticket ids, task numbers, dates or history;
+- before adding any new exported symbol, search the project for an existing one and report one "Reuse check" line per symbol (what was searched, what was found, and whether it was reused, extended or why it is new). Before copying a neighbour's pattern, count its copies; the second copy should become a shared helper instead;
+- follow the test rules (see "What a test must prove" below);
+- use existing types instead of spelling the same shape again.
+
+The search scopes and the project's register of shared definitions (the "canonical sources" in `.claude/quality-profile.json`) are written into the prompt, so the agent does not have to read the configuration. As soon as the agent finishes, its work is saved in a `[WIP] Task N: … — agent execution complete` commit.
+
+**Checks after the agent.** The command then checks the result itself:
+
+1. the changed files match the task's file list;
+2. the type checker passes (run again even if the edit hook already ran it);
+3. the linter passes on the changed files;
+4. the build passes, if the project has a build command (in a batch this moves to the batch gate);
+5. every "Done when" condition is met;
+6. every postcondition in the "Produces" contract holds;
+7. the tests in the directories of the changed files pass;
+8. in wrapper mode, no Forge files (`.claude/`, `specs/`, `CLAUDE.md` and so on) appeared inside the client's repository.
+
+Each command check runs through `scripts/forge/gate.sh`, which keeps the full output in a log and shows only the result and the first error lines. When the project uses a build cache (Turborepo, Nx, Gradle and similar) and the task changed code other packages import, the checks bypass the cache, because a cache hit can report green without re-checking the changed code.
+
+**The repair loop.** If any check fails, a repair agent gets the exact errors (for a contract failure, what was expected and what was found) and is told to fix only those, inside the same files. Each attempt is committed and every check runs again. After three failed attempts the command stops completely, including any tasks still queued, keeps the commits and the marker for you to inspect, and suggests re-running the task after a manual fix.
+
+**Code review.** When the checks pass, the code-reviewer agent reviews every file the task changed. It receives the task, the whole constitution, memory entries, and the two review checklists (`task-review.md` and `test-lens.md`, each unless switched off) together with the test rules. Several machine outputs go with it so it does not rely on the implementer's word:
+
+- a list of the new exports in the diff. The reviewer is told not to trust the implementer's "Reuse check" lines and to search for duplicates itself; a duplicate of existing code is Critical;
+- the "Existing types" rules, so it checks every type the diff adds, inline ones included;
+- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it;
+- the comment lint output. Each blocking line is Critical unless the reviewer marks it a false positive with a reason, which goes into the Completion Notes.
+
+**What happens with the review result.** An approval, or warnings only, lets the task continue; the warnings go into the task report. A blocking verdict is shown to you with three choices: fix now, continue (only when nothing Critical is left), or stop and keep the work in progress. When you choose to fix, a repair agent runs at one effort level above the original agent's. A Critical fix is reviewed again once; if the second review still blocks, the command stops. A Warning fix is confirmed by re-running the type check, lint and tests, without another review. Suggestions are only recorded. A finding whose fix would reword `CLAUDE.md`, an agent file or `.claude/project-config.json` is reported to you, never fixed by the command.
+
+**The review record.** The reviewer ends with `scripts/forge/task-review.py record`, which writes `specs/<feature>/reviews/task-<NNN>.md` with the verdict and a hash of the reviewed code. A Warning fix that was confirmed only by the checks appends a "repair" block. When the task's final commit is made, a hook (`task-review-guard.py`) refuses it unless the record's hash matches the code being committed and its verdict is not blocking. This catches a skipped review, or a review of code that changed afterwards. Files under `specs/` are left out of the hash, so editing the task file after the review does not invalidate it.
+
+**Completing the task.** The task file's status becomes Complete, every verified "Done when" box is ticked, and the Completion Notes get the date, the files actually changed, the contract counts (for example "Expects 3/3, Produces 4/4"), the agent's reuse-check lines and short notes on deviations. The task index is updated, everything is committed as `[WIP] Task N: … — complete`, and `wip.md` is deleted. You get a short report: the changes, each check's result, the review outcome, the acceptance criteria covered, and the next task. After the feature's last task it tells you to run `/review`, `/verify` and `/finalize`.
+
+**Bookkeeping.** If something unexpected happened (a gotcha, a near-mistake), a dated entry goes into `.claude/memory/MEMORY.md`, following the memory rules in `storage-rules.md`: search first, rewrite a superseded entry instead of adding a correction, no standing rules, and a 25 KB budget. Then `.claude/session-state.md` is fully overwritten (never appended, at most about 40 lines) with the current feature, the task count of this session, the last and next task, the last three decisions and recent files. From that count it gives advice: nothing after one or two tasks, an optional `/compact` with ready-made "preserve" instructions after three to five, a strong recommendation after six. In a single-task run this is only advice.
+
+Source: `.claude/commands/execute-task.md`, `.claude/commands/_context-maintenance.md`
+
+### Several tasks in one run
+
+With a range, a list, a wave or `all`, each task gets the full treatment above, and between tasks the command does four more things.
+
+**Dependency check.** If the next task depends on one that is not Complete, the run stops and reports how many of the queued tasks were done.
+
+**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause and resume later with `/execute-task N`.
+
+**The batch gate.** In a batch, the per-task build is skipped (the tests of the changed directories still run). Instead the full build and the full test suite run once at the end of every wave, so a run over several waves is still checked at each wave boundary; without a Waves table, at the end of the queue. The gate also runs when the batch stops early, over the tasks finished so far. A failure goes to the same three-attempt repair loop. If it still fails, the tasks it covers are set back to In Progress with a note in their Completion Notes: a task must not stay Complete on code that does not build or pass its tests.
+
+**Context pauses.** A long batch fills Claude's context. The context-guard hook adds a warning to a tool result when the session passes 75% of the window and a stop message at 85% (both configurable). On the warning, the run finishes the current task, runs the batch gate, pauses and shows a `/compact` command with what to preserve and the task ids to resume with. On the stop message it finishes the current task but skips the batch gate. It writes a "Batch gate pending" line into `session-state.md` instead, so the next gate, or the build of the next single-task run, covers those tasks too. Without the hook, the run pauses after six tasks in the session. It never compacts on its own; you run `/compact` and resume.
+
+At the end you get a batch report: tasks done, tasks skipped or blocked with the reason, how many repairs were needed, the batch gate result and the feature's progress.
+
+Source: `.claude/commands/_multi-task-continuation.md`
+
+### Commits during the build, and crashes
+
+`/execute-task` commits often, so that no work is lost and every step can be rolled back. All of these are local `[WIP]` or `[checkpoint]` commits that `/finalize` later squashes into one. The command never squashes them itself.
+
+| Commit | When |
+|--------|------|
+| `[checkpoint] Pre-task N: …` (empty) | Before any change, as the rollback point |
+| `[WIP] Task N: … — agent execution complete` | Right after the agent finishes |
+| `[WIP] Task N: … — repair attempt M/3` | After each repair |
+| `[WIP] Task N: … — complete` | Code, task file and review record together (guarded by the review hook) |
+| `[WIP] Batch gate: repair attempt M/3` | After a batch-gate repair |
+
+**Wrapper mode.** When Forge lives in a workspace around a client's repository, that repository gets its own commits: an empty `[WIP] checkpoint` before the task, and one `[WIP] source changes` commit after the checks pass. These pile up across tasks too and are squashed by `/finalize`. If the client repository already has uncommitted changes, you are warned first, because they would end up in the work-in-progress commits.
+
+**Crash recovery.** If a session dies in the middle of a task, `.claude/wip.md` is still there. The next `/execute-task` (and also `/fix`, which uses the same marker) notices it first. If the marker belongs to another command, it tells you to finish that command or delete the file. Otherwise it shows the interrupted task and phase, any uncommitted changes and the work-in-progress commits, and offers four options:
+
+| Option | What it does |
+|--------|--------------|
+| Resume | Re-runs type check, lint and build on the files in the marker. If they pass, it continues after the interrupted phase; if not, it recommends rolling back. A crash after the task was already complete goes straight to bookkeeping. |
+| Rollback and retry | Stashes uncommitted changes (just in case), resets to the checkpoint hash from the marker (and the client repository to its checkpoint in wrapper mode), deletes the marker and runs the task again from the start |
+| Rollback and skip | The same reset, then the task is set to Pending and you decide what to do next |
+| Keep changes, mark manual | Deletes only the marker; git is left as it is and you finish the task by hand |
+
+The checkpoint hash is validated before any reset; if it is missing or invalid, the command stops and tells you how to find the checkpoint yourself.
+
+Source: `.claude/commands/_recovery.md`
+
+### What a test must prove
+
+The implementing agents and the reviewers follow a short set of test rules. Each rule has a name, and a reviewer reports a broken rule by that name.
+
+- **Purpose.** Every test names in its title the acceptance criterion it proves, or, if it proves none, the failure it guards against. A test that names neither is not written.
+- **The real boundary.** When a criterion's behaviour crosses an external boundary (a database, an HTTP API, a mail or queue service, a file another system reads), at least one test must reach something real: a dry run, a test instance, a dev instance (for reads and dry runs only, never writes to shared data), a local server started by the test, the real client against a recorded real response, or the other system's own parser or schema. A stub of the project's own wrapper does not count. The breakdown writes this as a "Done when" condition, so it is checked in the build phase like any other; if the session lacks the credentials, the condition asks only that the test exists, is collected and skips itself, and tells you the command to run.
+- **Contract, not text.** A request is checked against the documented contract (limits, required headers, fields). Query or template text is checked by the engine itself, never by matching strings in a unit test.
+- **One per shape, not one per value.** Each case the spec, contract or checklist lists gets a test; more values of the same case do not. A sweep over every route or entry is one looping test. Expected values come from the spec or design, never from repeating the code's own expression.
+- **Not tests.** No copies of constants or tables, no tests of the framework or a library, no assertion only on what a mock received when the test set that up itself, no markup or class assertions where the criterion states no style.
+- **Types from the source.** Mocks, fixtures and factories use the project's generated or shared types (or a narrower type derived from them), never a hand-written overlapping type. A breach here is always Critical.
+
+The project's constitution wins over these rules where they conflict. A rule that bans the real service in tests just means using the forms that stay on the machine.
+
+Source: `.claude/commands/_test-rules.md`
+
+### The two review checklists
+
+The per-task review uses two checklists in `.claude/checklists/`. Both belong to your project: each has a `**Gate**: on | off` line at the top, `update.sh` never overwrites them (it only restores a deleted one), and you can add items.
+
+- **`task-review.md`** checks the code. Its items cover constitution compliance, error paths that are swallowed, user-visible text and ordering against the spec, comments and docs that state the real values, scope (nothing outside the task, nothing from the spec's Out of Scope), plan decisions followed, style, accessibility and markup against the design, async races, values traced from the control to the request, null handling, numeric edge cases, file-system and command-line safety, the reviewer's own duplicate search for new exports, copies, layer rules, the honesty of the task's evidence (its own commit, real Completion Notes, ticked conditions that match the output), and the comment rules.
+- **`test-lens.md`** checks the tests, with one question for every test: *would it fail if the feature were broken?* Its items ask for a named mutation each test kills, assertions scoped to the right element with exact values, the criterion's id in the test title, error and edge paths, waits that poll instead of sleeping, ordering tests with unsorted input, stubs that are shown to be hit, expected values taken from the spec, no change-detector tests, and proof that a new test is actually collected. It also runs in `/review`, through the qa-engineer agent.
+
+Each item records where it came from: shipped with Forge, generalised from defects seen in real use, added by `/audit`, or added by this project's own `/finalize` escape analysis (see below). That is how the checklists learn.
+
+Source: `.claude/checklists/task-review.md`, `.claude/checklists/test-lens.md`, `.claude/storage-rules.md` → "Checklist Rules"
+
+---
+
+## /review: the expert look at the whole feature
+
+Each task was reviewed on its own. `/review` looks at the feature as a whole, after all tasks are done (it warns, but goes on, if some are not). It finds problems and rates them; it does not fix anything and does not give a verdict. That is `/verify`'s job. Running it again overwrites the report.
+
+The agent reviews run in parallel, and the command runs the mechanical structural check itself while they work:
+
+| Part | Who | What it looks for | Severity |
+|------|-----|-------------------|----------|
+| Security | security-reviewer agent | Security problems in all changed files; anything that breaks a constitution rule is always Critical | Critical / High / Medium / Info |
+| Performance | performance-analyst agent, or the code-reviewer if there is none | N+1 queries, remote calls made one after another, and the plan's "Runtime" rows: what happens when a write runs twice, a retry after a timeout, redelivery, who learns of a failure, worst case against platform limits | High / Medium / Low |
+| Test assessment | qa-engineer agent, with the test-lens checklist | Which acceptance criteria have tests, coverage gaps, missing edge cases, weak tests. Report only, it writes no tests | Adequate / gaps found |
+| Adoption check | code-reviewer agent | Whether the feature uses the project's shared definitions (the canonical sources register and the plan's Reuse Map) or derives the same thing again | A bypass in this feature's code is Critical; one in older code becomes a single follow-up per concept |
+| Structural check | the command itself | Ratchets that grew (duplication, suppressions, layer breaches), copied blocks the feature added, edits to "hub" files the plan did not decide, the comment lint | Growth and undecided copies are Critical; undecided hub edits are Warnings |
+| Comment and document truth | code-reviewer agent, separately | Comments and Markdown in changed files that describe code another task later changed, read against the final code | Each false sentence is a Warning |
+
+The report goes to `specs/<feature>/review.md` and is committed as a `[WIP]` commit. Findings in the adoption, structural and comment-truth parts are meant to be fixed before `/verify`. No check is skipped silently: a part that did not run, or that another agent covered, gets a one-line note in the report, and `/finalize` later carries those notes into the feature summary.
+
+For a change spec (a small change made by `/fix`, without a plan or tasks), `/review` takes the changed files from git and skips the parts that need tasks.
+
+Source: `.claude/commands/review.md`
+
+---
+
+## /verify: does the feature do what was asked?
+
+`/verify` checks the finished feature against its spec and against your original request, runs the integration checks, and gives a verdict. It never changes source code and never calls `/fix`; you decide what happens next.
+
+**Review findings.** If `review.md` exists, Critical and High security findings become Critical issues, Medium becomes Warning, performance problems that break a criterion become Warnings, and test-coverage gaps become Warnings. Without a review report, `/verify` warns and goes on, but the verdict is weaker.
+
+**Acceptance criteria.** How each criterion is checked depends on the `AC_VERIFICATION` setting in `.claude/project-config.json`:
+
+| Setting | How criteria are checked |
+|---------|--------------------------|
+| `off` or missing | Code reading: for each criterion, find the task that addressed it, read the code, mark PASS, FAIL or PARTIAL |
+| `auto` | The ac-verifier agent checks frontend criteria in a real browser through the Chrome DevTools connection (if it answers) and backend criteria through the API, falling back to code reading where neither works |
+| `browser-only` | Browser only; if the Chrome connection is not running, a warning and code reading |
+| `api-only` | API calls against the configured base URL |
+
+The report records how the criteria were actually checked, so a code-reading result is never mistaken for a browser test. A structural spec (one that reorganises code without new behaviour) is checked by commands instead: the search that proves one definition, the ratchet counts against their bounds, and the full test suites passing unchanged. A failed or partial criterion is reported with what is missing and which task should be re-run or added. `/verify` does not fix it.
+
+**Intent check.** All other checks compare the code with the spec, so a spec that quietly narrowed your request would pass them all. The intent check closes that gap. Forge keeps your request word for word (the request record, in `history.md` for current specs, or a "Request (verbatim)" section in older ones), together with every question you answered. `/verify` writes the feature's code diff to a file inside the git directory and gives it to a fresh auditor agent, on a different model where possible. The auditor sees only your request and the code, never the spec, plan or tasks. It lists the possible readings of the request, says which one the diff implements, and names the user-facing places the request describes that the change leaves as before:
+
+- a place the request's own words describe ("direct"). You are asked, one at a time: include it in this change, or leave it as it is. Include makes it a Critical issue and the verdict "needs work"; if covering it means new behaviour, the next step is revising the spec with `/specify`, not `/fix`. Exclude closes it. Either answer is appended to the request record with the date, so it is never asked again. Only your answer can close such an item: the spec's Out of Scope list is not a reason;
+- a place only a wider reading would reach ("broader"). This is recorded as information, without a question.
+
+The check is skipped only for old specs that never recorded the request. An empty diff is recorded as a non-blocking warning.
+
+**Integration check.** Per-task reviews cannot see how tasks fit together, so `/verify` reads the joints: shared types used consistently, imports that connect, callers and providers that agree on signatures, data flowing correctly between layers built by different tasks. Any mismatch is Critical. It then runs the type checker, linter and build over everything (bypassing build caches), and looks for files outside the spec's scope (files you included through the intent check count as in scope) and for leftovers: debug logs, bare TODOs, commented-out code.
+
+**The report and the verdict.** Everything goes into `specs/<feature>/verification.md`, which is committed as a `[WIP]` commit:
+
+| Verdict | Meaning | Next step |
+|---------|---------|-----------|
+| APPROVED | All criteria pass, the checks pass, no included intent item is open | `/finalize` |
+| NEEDS WORK | Fixable issues | Fix them (see below), then `/verify` again |
+| REJECTED | A fundamental problem with the spec itself | Revise the spec with `/specify`, then `/plan` and `/breakdown` again; do not re-run the current tasks as they are |
+
+On approval, and only if every task file is Complete, the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec stays In Progress and the issues are added to the task files. Either way, `/verify` adds lessons to `MEMORY.md`, even when everything passed.
+
+**Issues and bug files.** With "needs work", the issues are listed with a suggested action each: `/fix` for code issues, `/refresh-docs` for documentation gaps. The advice depends on how many there are: with one to three, fix them in this session; with four to six, run `/compact` every two or three fixes; with seven or more, the implementation may have deeper problems and re-running the affected tasks is suggested. You can then file all, some or none of the issues as bug files. Each file in `bugs/` gets the next free number (checked across all worktrees) and holds the acceptance criterion, the expected and actual behaviour, the files by area rather than line number, the evidence, and the other bugs filed in the same batch. That is enough context for a fresh `/fix bugs/NNN-….md` session.
+
+Source: `.claude/commands/verify.md`, `.claude/commands/_intent-check.md`, `.claude/storage-rules.md` → "Bug Report Rules"
+
+---
+
+## /finalize: packing the feature for a pull request
+
+`/finalize` does not check the code again; it relies on `/verify`. It writes the record of the feature, teaches the checklists, writes the docs, and squashes the work-in-progress commits into one.
+
+**Gate check.** It stops if the spec is not Complete or if any task is not Complete. When the project sets an integration branch in `.claude/quality-profile.json`, `check-task-evidence.py` also checks that every newly completed task has real Completion Notes, a review record that does not block, and its own commit. Projects that keep one decision file per unit of work also run the decision-record check. If there are no `[WIP]` or `[checkpoint]` commits, there is nothing to finalize and it says so.
+
+**Feature summary.** `specs/<feature>/summary.md` is the record of the feature, ready to paste into a PR: what was built (in user-facing words), one line per task, the files changed grouped by area, the key decisions, the deviations from the plan, the acceptance criteria, and a "Checks not run" section. That section lists every review, verification or gate check that did not run or was covered by another agent, collected from `review.md`, `verification.md` and the gate reports, so a skipped check is visible in the PR. The summary is written before the squash because it reads the work-in-progress history. It also matters to the audit gate: the gate counts finished features by their `summary.md` files merged since the last `/audit`, and blocks new work once the configured number is reached (see [machine-checks.md](machine-checks.md)). The old `/summarize` command only points here now.
+
+**Escape analysis.** Every defect found during the feature is listed in `specs/<feature>/escapes.md`: gate findings that needed a fix, Critical findings from the task reviews, review findings that needed a fix, bugs filed against this spec, and defects you reported in the session. For each one it records where the defect was introduced (spec, plan, breakdown, code, test, config), where it was found, and the earliest gate that should have caught it. A one-line summary counts the defects caught at each stage. For every defect that slipped past the gate that should have caught it, one general, reusable check is added to that gate's checklist, worded as a check rather than as the specific bug, or the origin is added to an existing item that already covers it. This is how your checklists grow from your own project's misses. The phase is skipped when the project has no checklists.
+
+**Structural hand-off.** When the project uses ratchets, any count the feature lowered gets its baseline lowered and committed, so the gain cannot be lost later. Hub-file edits and copies that `/review` left undecided are listed as follow-ups for a later spec.
+
+**Feature documentation.** The tech-writer agent writes or updates feature-level docs in `docs/`: how the feature works as a whole, the architecture decisions, usage examples. It does not add comments to source files. It runs on the small model, or on the middle model when the feature adds or changes an architecture decision record, a contract document or `docs/architecture.md`. If it decides no docs are needed (an internal refactoring, for example), that is accepted. If it fails, finalize warns and goes on.
+
+**Pre-scaffolding notes.** On a new project, setup leaves placeholder text marked "update after scaffolding" in `CLAUDE.md`, the config and the agents. If this feature created what a placeholder describes (a real command, a real path), the placeholder is replaced with the real value; the rest are listed in the final report.
+
+**The squash.** All `[WIP]` and `[checkpoint]` commits become one commit. On a feature branch the base is where the branch left the default branch; on the default branch itself it is the parent of the oldest checkpoint. The message follows the commit convention in `CLAUDE.md`. If the work-in-progress commits were already pushed, the squash is skipped with a warning, so shared history is never rewritten. In wrapper mode the client repository is squashed too: the ticket key is taken from its branch name, the description from the spec overview (without Forge ids the client repository cannot resolve), and you confirm or edit the proposed message. That commit has no AI attribution and no conventional-commit prefix.
+
+**Closing the session state.** `session-state.md` is overwritten with a "no active feature" snapshot: the final commit hashes, the reminder that nothing was pushed and no PR was created, and up to five open follow-ups from the feature's own files. Later sessions (a fix, a question) then do not mistake the finished feature's last task for current work.
+
+The final report shows the commit, the size of the change, the docs result, the escape-analysis counts, checklist items added, ratchets lowered, structural follow-ups, and "Feature is ready for PR". Finalize does not start any other command.
+
+Source: `.claude/commands/finalize.md`, `.claude/commands/summarize.md`
+
+---
+
+## Machine checks used in this half
+
+These scripts and hooks run as code, not as instructions Claude might forget. Details are in [machine-checks.md](machine-checks.md).
+
+| Check | Where it runs |
+|-------|---------------|
+| `scripts/forge/gate.sh` | Every type check, lint, build and test run: keeps the full output in a log, shows only the result and first errors |
+| `scripts/forge/task-review.py` + hook `task-review-guard.py` | Writes the per-task review record and refuses the task's final commit without a matching one |
+| Hook `context-guard.py` | Warns at 75% and stops at 85% of the context window; drives batch pauses |
+| `scripts/forge/new-exports.py`, `ratchet.py`, `comment_lint.py` | Inputs to the per-task review and to `/review` |
+| `check-canonical-sources.py`, `hub-files.py`, `comment-claims.py` | `/review`'s adoption, structural and comment-truth parts |
+| `check-task-evidence.py`, `check-decision-records.py` | `/finalize`'s gate check |
+| `audit-gate.py` | Counts features finalized since the last audit |
+
+In autonomous mode (`/conduct`) the questions in this half get fixed answers: review findings are always fixed, checkpoints continue, recovery resumes only its own task, and all `/verify` issues are filed as bugs. Unanswered intent questions are the exception: they stop the run and come back to you. See [autonomous-mode.md](autonomous-mode.md).

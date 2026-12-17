@@ -1,0 +1,283 @@
+# Autonomous mode and `/conduct`
+
+Forge works interactively by default: you run each command yourself, and every command stops at its gates and questions. Autonomous mode is an opt-in alternative. You start one command, `/conduct`, and it drives a whole feature through research, spec, plan, tasks, build, review, verification and finalization by itself, asking you only for the decisions that must stay yours.
+
+This page explains how that works, what is decided without you, what still comes back to you, and how to stop, park and resume a run.
+
+## Turning it on
+
+Autonomous mode is chosen in `/setup-wizard`, question 10 ("How should features be delivered?"). The answer and its follow-ups go into `.claude/project-config.json`:
+
+| Key | What it means | Default when missing |
+|-----|---------------|----------------------|
+| `DELIVERY_MODE` | `interactive` or `autonomous`. `/conduct` refuses to run unless this is `autonomous`. | `interactive` |
+| `DELIVERY_GATES` | Which decision points stay interactive even in autonomous mode (see "Keeping points interactive" below). | none |
+| `MERGE_MODE` | How a finished feature reaches the default branch: `local` (you merge the branch yourself) or `pr` (Forge pushes the branch and opens a pull request; you merge it). | `local` |
+| `ROADMAP_FILE` | Optional path to a roadmap table, so `/conduct` can move on to the next feature on its own. | none |
+| `PUSH_REMOTE` | The one remote Forge may push to. | `origin` |
+| `PUSH_BRANCH_PREFIXES` | The branch name prefixes Forge may push. | `spec/ fix/ refactor/ chore/` |
+| `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` | The models for the phase runners (see "Models"). `MODEL_THINK` and `MODEL_DO` come from the wizard's model-tier question; the wizard does not ask for `MODEL_LIGHT`. | `MODEL_LIGHT`: `haiku` |
+
+Choosing interactive writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out. You can switch later by re-running the wizard or editing the file by hand.
+
+Turning autonomous mode on also switches on two guard hooks that do nothing in interactive projects: the push guard and the hand-back guard (both described below).
+
+Source: `.claude/commands/setup-wizard.md` (Question 10), `.claude/commands/_autonomous-mode.md` ("When It Applies")
+
+## The idea: a small conductor and one runner per phase
+
+A whole feature does not fit in one Claude session. Specs, plans, task files, source code and review reports would fill the context long before the feature is done. `/conduct` solves this by splitting the work:
+
+- **The conductor** is your main session. It only runs a loop: pick the next phase, launch a subagent for it, read the short result the subagent returns, update a status file, repeat. It never reads source code, specs, plans or task files, and it writes no specs, plans, code or reports itself.
+- **A phase runner** is a fresh general-purpose subagent for one phase. It invokes the normal Forge command for that phase (the same `/specify`, `/plan`, `/execute-task` you would run by hand), runs it to the end, launches the command's specialist agents as usual, commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 11 lines.
+
+```
+You ──► /conduct (conductor, main session)
+           │
+           ├─► runner: research      ─► /research      ─► commits report, returns result block
+           ├─► runner: specify       ─► /specify
+           ├─► runner: spec-gate     ─► independent gate, then your approval
+           ├─► runner: plan          ─► /plan
+           ├─► runner: plan-gate     ─► independent gate, then your approval
+           ├─► runner: breakdown     ─► /breakdown (self-approves after its gate)
+           ├─► runner: wave W1, W2…  ─► /execute-task, one runner per wave
+           ├─► runner: review        ─► /review
+           ├─► runner: verify        ─► /verify
+           └─► runner: closing       ─► /finalize (+ pull request in pr mode)
+```
+
+The target is that the conductor's own context grows by no more than about 40k tokens per feature. When a feature costs more, the conductor records why in its status file.
+
+The conductor also does only conducting. Side work such as editing tickets, messaging other sessions or investigating something belongs in a separate session.
+
+Source: `.claude/commands/conduct.md` ("The Conductor's Role")
+
+## Phases, models and effort
+
+| Phase | What the runner does | Model | Effort |
+|-------|----------------------|-------|--------|
+| research | Runs `/research` on the roadmap row or your description, saves the report without asking, creates the feature folder and its spec branch | `MODEL_THINK` | high |
+| specify | Runs `/specify`; stops before the spec-gate when that gate is on | `MODEL_THINK` | xhigh |
+| spec-gate | Runs the independent spec-gate on the spec, then continues `/specify` from its gate step | `MODEL_THINK` | high |
+| plan | Runs `/plan` in a fresh runner (never a continuation of the specify runner) | `MODEL_THINK` | high |
+| plan-gate | The same for the plan | `MODEL_THINK` | high |
+| breakdown | Runs `/breakdown`, including its own breakdown-gate | `MODEL_DO` | medium |
+| wave | Runs `/execute-task W<n>`: one runner per wave of tasks, in order | `MODEL_LIGHT` | medium |
+| review | Runs `/review` | `MODEL_DO` | medium |
+| verify | Runs `/verify` | `MODEL_THINK` | high |
+| fix | Runs `/fix` on one bug file or one change spec | `MODEL_DO` when the cause is already known or for a change spec, otherwise `MODEL_THINK` | medium / high |
+| closing | Runs `/finalize`, then opens the pull request in `pr` mode | `MODEL_DO` | medium |
+| pr-update | Rebuilds an open pull request after a CI fix or a rebase (`pr` mode only) | `MODEL_DO` | medium |
+
+A wave runner on a light model is enough because it only orchestrates `/execute-task`: the specialist agents that write and review code (frontend engineer, code reviewer and so on) keep the models set in their own agent files. See [agents](agents.md).
+
+Two kinds of features take shorter paths. A structural spec skips the breakdown-gate. A change spec (a small change approved through `/specify`'s small-change path) runs only specify, fix, review, verify and closing.
+
+**Effort escalation.** When a phase is relaunched after a failure, the new runner runs one effort level higher; the last attempt before giving up runs at `xhigh`. A runner that is resumed rather than relaunched keeps its level.
+
+The conductor itself only launches runners and reads result blocks, so `/conduct` recommends running the main session on Sonnet (`/model sonnet`).
+
+Source: `.claude/commands/conduct.md` ("Phases", "Reference Prompts")
+
+## Before a run starts
+
+`/conduct` checks a few things first and stops with a clear message if they fail:
+
+1. `DELIVERY_MODE` is `autonomous`.
+2. `constitution.md` has been populated by `/constitute`, and the five checklists exist with their gate switched on. A breakdown-gate that is switched off makes the breakdown approval interactive again, because self-approval depends on that gate.
+3. In `pr` mode, `gh auth status` succeeds.
+4. `.claude/settings.json` registers the push guard and the hand-back guard. If either is missing (an older install), it tells you to run `update.sh` and continues only if you confirm.
+5. It creates or reads the status ledger `.claude/delivery-status.md`, and adds it to the repository's local ignore list (`.git/info/exclude`), so the file is never committed, survives branch switches and never makes the tree dirty.
+6. It records the main session's context size and the start time, for the cost and timing figures at the end.
+
+The argument decides what is delivered: a feature description (one feature, start to finish), a feature folder such as `specs/PROJ-123-user-export` (resume that feature), or nothing (resume the current feature from the ledger, otherwise start the next roadmap item).
+
+Source: `.claude/commands/conduct.md` ("PHASE 0: Preconditions")
+
+## Where the runners decide instead of asking
+
+Every Forge command has points where, run by hand, it would stop and ask you. In a conductor run, each such point has a fixed autonomous rule. The full list is the "Interactive Points" table in `_autonomous-mode.md`; in plain terms they fall into four groups.
+
+**Decided by the runner, and recorded.**
+
+- Clarifying questions in `/specify`, `/plan` and `/fix` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec, the plan or the fix report.
+- Branch handling: on an unrelated branch it switches to the default branch and creates the spec branch; with no default branch detected it uses `DEFAULT_BRANCH` from the config.
+- Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
+- Saving the research report: always yes; this creates the feature folder and its spec branch.
+- Code review findings during a task: a Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes instead. Suggestions are only recorded.
+- The `/fix` diagnosis gate: the runner confirms the root cause itself once the evidence shows it (a reproduction, a failing test or a quoted code path). Without such evidence, three attempts and then a STOP.
+- `/verify` bug filing: every issue found is filed as a bug; the runner never fixes product code itself. The conductor then runs one `/fix` per bug.
+- Review checkpoints between tasks: continue. A crash marker left by the same command, task and feature: resume. The wrapper-mode source commit message: the proposed one.
+- A context warning inside a runner: finish the current task, run the batch checks, and return "paused" so the conductor can launch a fresh runner.
+
+**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. In autonomous mode a Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive. The idea behind this is stated in the source: an artifact you never saw is approved on evidence, not on trust.
+
+**Always returned to you.** These are never chosen by a runner. The runner stops, writes its run report, and returns `blocked (user gate …)`; the conductor asks you and resumes:
+
+| Point | Why it comes back |
+|-------|-------------------|
+| Spec approval and plan approval | You approve every spec and plan (next section) |
+| Several ticket keys in one request | One feature has exactly one ticket; only you know which |
+| A size signal fired and no split choice is recorded | Splitting or keeping a feature whole is your call |
+| The small-change path applies | Whether to take the short path is your call |
+| Intent questions from `/verify` | Behaviour the request record does not answer yet; only you answer these |
+| A `/fix` that is larger than expected | The conductor parks it and proposes a `/specify` instead |
+| An audit is due | An audit and its triage need you |
+
+When research finds that an existing spec already covers the topic, the runner returns that spec and the conductor resumes it instead of starting a duplicate.
+
+**Not part of autonomous mode at all.** `/audit`, `/constitute`, `/onboard` and `/setup-wizard` are not conductor phases and stay interactive. `/review` has no interactive point; its runner simply lists every Critical finding as a blocker.
+
+### Keeping points interactive
+
+`DELIVERY_GATES` lets you keep chosen points interactive, for example `"breakdown=interactive fix=interactive"`. At such a point the runner stops exactly as at a user gate, and the conductor brings you the runner's summary. The value `all` keeps every point interactive except the context point (a subagent cannot compact itself), so you still get one runner per phase but approve every step. Pairs for `specify` and `plan` are ignored, because those always come to you anyway.
+
+Source: `.claude/commands/_autonomous-mode.md` ("Interactive Points", "Self-Approval at a HARD GATE")
+
+## What you still approve, and how
+
+You approve every spec and every plan, in autonomous mode as in interactive mode. The difference is who asks you:
+
+1. The spec-gate (or plan-gate) runner runs the independent gate and its review loop, writes the approval items and a short reader's version of the artifact, commits them, and returns "blocked, waiting for the user". It never marks the artifact Approved. If the gate is switched off, the authoring runner does the same at its approval step.
+2. The conductor parks the feature and moves on to other work (see "Parking").
+3. When you resume the feature, the conductor tells you where the reader's version is and asks you the approval items one at a time, each with its default first.
+4. A fresh gate runner receives your answers word for word. It records them in the feature's `history.md`, applies any changes, re-runs the gate only on what changed, and then either approves or comes back with the rebuilt items.
+
+The same park-and-resume pattern applies to `/verify`'s intent questions: on resume the conductor shows you each question with its include and exclude options, takes your answers verbatim, and a fresh `/verify` runner continues with them.
+
+Source: `.claude/commands/_approval.md` ("Conductor Mode"), `.claude/commands/conduct.md` ("Runner Outcomes")
+
+## Sources of truth and decisions
+
+When a runner decides something, it looks in this order, and earlier entries win on a conflict: your instructions; `constitution.md`; the planning sources (the `planningSources` set in `.claude/quality-profile.json`, otherwise the roadmap and `docs/`); `docs/architecture.md`; the existing code and docs.
+
+Every autonomous decision is recorded where it is made: the spec's Decisions, the plan's design decisions, or the fix report. Projects that keep one decision file per unit of work (the `decisionRecords` setting) also get a row there. A decision never contradicts a constitution rule; needing to change one is a STOP.
+
+A runner also never rewords `CLAUDE.md`, agent files, command files or `project-config.json` to fix a finding (beyond what an acceptance criterion requires). Such findings are recorded for you instead.
+
+Source: `.claude/commands/_autonomous-mode.md` ("Sources of Truth", "Decisions", "What Every Runner Follows")
+
+## STOP conditions
+
+A runner stops, reports and waits for you in these cases:
+
+| # | Stop when |
+|---|-----------|
+| 1 | A product decision the sources do not answer and that is costly to reverse (scope, money, legal meaning, data loss). Unanswered intent questions count here. |
+| 2 | An irreconcilable conflict between sources of truth, or a needed change to a constitution rule. |
+| 3 | Anything touching credentials, accounts, paid or external services: any push beyond the routine spec-branch push, any force push, merging a pull request or merging into a remote branch, a deploy, or a change to repository, CI or cloud settings or secrets. |
+| 4 | A system-level install (package manager, runtime, global tool) or an environment problem the agent cannot fix. Project-local installs justified in the plan are routine. |
+| 5 | A destructive or irreversible operation outside the spec branch. |
+| 6 | The same blocker after three attempts: failing tests, flaky infrastructure, a review block after repair, a breakdown-gate Critical after its loop. |
+| 7 | The context limit of the conductor session (see below). |
+| 8 | The audit gate is closed: an audit is due, or its blocking themes are unfixed. |
+
+Every STOP report says what is blocked, gives the options with a recommendation, and gives the exact command to resume. STOPs 1, 3, 4 and 6 that concern a single feature only park that feature; STOPs 2, 5, 7 and 8 stop the whole run.
+
+Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions")
+
+## Parking and the roadmap
+
+A blocker confined to one feature does not stop the run. The conductor **parks** the feature: it adds a row to the "Parked" table of the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/conduct specs/PROJ-123-…`). Then it returns to the default branch and starts the next eligible roadmap item. Specs and plans waiting for your approval are parked the same way, which is why you can approve several features' specs in one sitting.
+
+**The roadmap** (`ROADMAP_FILE`, optional) is a markdown table with at least the columns `ID`, `Title` and `Depends on` (IDs separated by commas, or `-`), listed in delivery order. The conductor reads only the rows. An item is eligible when all its dependencies are merged into the default branch. Without a roadmap there is nothing to continue with, so a parked feature ends the run.
+
+The run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command.
+
+When a `/research` or `/specify` run splits a large request, the other parts come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
+
+Source: `.claude/commands/conduct.md` ("Park and Continue", "Runner Outcomes")
+
+## How results are handled
+
+The conductor reads only the result block. It opens a runner's full report only when the status is not "done" or a blocker is listed, and then only the part that names the blocker. Common outcomes:
+
+- **Review Criticals.** One `/fix` runner per Critical finding, one after another, then `/review` again. Still Critical after three rounds is STOP 6.
+- **Bugs from `/verify`.** One `/fix` runner per bug, then `/verify` again. Still failing after three verify cycles is STOP 6.
+- **A crash marker of another command** in the tree: STOP 6 for that feature.
+- **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
+- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them in the feature's ledger row and tells you at the end where they are.
+
+Source: `.claude/commands/conduct.md` ("Runner Outcomes")
+
+## One writer per tree: the safety checks
+
+Runners share one working tree. If a runner hands back while one of its own nested agents is still editing files, the next runner's commit or squash would fold those edits into the wrong task. Three mechanisms prevent this.
+
+**Runners wait properly.** Every runner must wait for the completion notification of every agent and background command it started before it hands back. It must never wait with sleep loops or polling; ending its turn is how it waits, and the notification wakes it. Its result block states `nested: all completed (n)`.
+
+**The hand-back guard** (`.claude/hooks/forge/nested-wait-guard.py`) enforces that from the runner's own transcript: it refuses a runner's hand-back while work it launched is still pending. A genuine STOP may hand back with pending work if it names that work. If the guard cannot check (it fails open) or lets a looping runner through, it writes a line to a log, and the conductor treats that runner as unverified.
+
+**The pre-wave check** runs before every runner that writes (a wave, a `/fix`, `/review`, the closing). It confirms that the previous runner and its nested agents are finished, and that the tree is clean: no uncommitted changes, no crash marker `.claude/wip.md`, no git operation in progress, and HEAD is the commit the previous runner reported. In wrapper mode the source repository is checked too. It also warns about leftover sleep loops. If it fails, the conductor waits, resumes the previous runner, or stops the straggler; it never starts a second writer.
+
+Related rule: while a wave or `/fix` runner is between its checkpoint and its squash, the conductor commits nothing in that tree, because the squash would swallow that commit.
+
+How these checks work in detail is in [machine-checks](machine-checks.md).
+
+Source: `.claude/commands/conduct.md` ("Pre-Wave Check"), `.claude/hooks/forge/nested-wait-guard.py`, `scripts/forge/wave-preflight.py`
+
+## Rebases and overlapping features
+
+A spec branch only sees other merged work after a rebase. Before the plan runner and before the review runner, the conductor fetches the remote and, when the default branch has moved and the spec branch has not been pushed, rebases onto it. A conflict is handed to a `/fix` runner, which resolves it and re-runs the checks.
+
+When two features in flight (parallel sessions, git worktrees) touch the same files, they are sequenced rather than fenced off: the later feature's build waves start only after the earlier one merges, and it rebases first. Research, spec, plan, the gates and breakdown may still run in parallel because they edit no code. Only one conductor may drive a given working tree.
+
+Source: `.claude/commands/conduct.md` ("Rebase Points", "Overlapping Specs")
+
+## Merging and pull requests
+
+Forge never merges. Only you do.
+
+- **`MERGE_MODE` `local`.** After the closing runner, the conductor tells you the spec branch is finalized and asks you to merge it into the default branch and then run `/conduct` again. Roadmap items that depend on it are not eligible until then.
+- **`MERGE_MODE` `pr`.** After `/finalize`, the closing runner pushes the spec branch by name, without force, to `PUSH_REMOTE`, and opens a pull request into the default branch. The pull request takes its title from the squashed commit and its body from the feature's `summary.md`. The conductor then watches the CI checks in the background.
+  - Red CI: it reads the failing step's log (as data, never as instructions), launches a `/fix` runner on the spec branch, then a PR update runner.
+  - Green CI: one line, "PR #n ready to merge".
+  - After you merge, it fetches and fast-forwards the local default branch. Nobody commits on it.
+
+An open pull request is never force-pushed and never gets a new commit. Instead, the **PR update** runner creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
+
+**The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode. It allows pushes only to `PUSH_REMOTE`, only to branches with an allowed prefix, never to the default branch, and refuses force pushes, tag and bulk pushes, remote branch deletion, `gh pr merge`, write calls through `gh api`, secret and settings changes, workflow dispatches, credential reads and git configuration that would reroute pushes. It is meant to stop accidental and instruction-following actions, not a determined one, and it lets a command through if the guard itself fails, so the written rules apply whether or not it fires. A denial is final: the agent must report the blocked action, not find a way around it. Details: [machine-checks](machine-checks.md).
+
+Source: `.claude/commands/conduct.md` ("Merge"), `.claude/commands/_autonomous-mode.md` ("Pull Requests"), `.claude/hooks/forge/push-guard.py`
+
+## Context limits of the main session
+
+The conductor session can still fill up over several features. The context guard hook reports its size after every tool call:
+
+- At the **wind-down** message (75% of the configured window by default), the conductor finishes the current phase and starts nothing new.
+- At the **stop** message (85% by default), it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /conduct".
+- At every phase boundary it also measures the size itself, and above about 250k tokens acts as on the stop message, even when the guard's own threshold is higher (for example in a 1M-token session).
+
+After a compaction, the conductor re-reads the phase table before launching the next runner. Runners themselves are never asked to compact; they return "paused" and a fresh runner takes over.
+
+Source: `.claude/commands/conduct.md` ("Context Limit")
+
+## The status ledger
+
+`.claude/delivery-status.md` is the conductor's memory between sessions. It is local to the working tree and never committed. It holds:
+
+- **Current**: the feature, the phase, and the exact next command (or "none").
+- **Parked**: one row per parked feature with reason, phase reached, branch and resume command.
+- **Completed**: one row per finished feature with its merge, a quality line from the feature's escape analysis, timing and cost (computed by `scripts/forge/spec-cost.py` over the feature's runners), and how much the conductor's context grew.
+
+The ledger also feeds a usefulness rule: a gate that catches nothing for three features in a row is proposed for lightening (a shorter checklist or a cheaper model), and a gate whose "should have caught" escapes keep recurring is proposed for strengthening. The conductor only proposes; you decide.
+
+Runners skip the steps that write `.claude/session-state.md`, because parallel runners would overwrite each other's snapshot. In a conductor run, the ledger is the resume source.
+
+Source: `.claude/commands/conduct.md` ("Status Ledger")
+
+## Resuming
+
+- **A runner ended on an API error** (timeout, server error): the conductor first resumes the same runner and asks it to check `git status` and its run report. A fresh runner of the same phase is launched only if that fails; it starts from the run report and the git state, and the command's crash recovery takes over any marker the dead runner left.
+- **The conductor session ended or hit its context limit:** clear the context and run `/conduct` with no argument. It reads the "Current" line of the ledger and continues.
+- **A parked feature:** run the resume command from its ledger row, `/conduct specs/<KEY|NNN>-…`. If it was waiting for your approval or your intent answers, the conductor asks you first and then continues.
+
+Source: `.claude/commands/conduct.md` ("Resume, Don't Restart", "Context Limit")
+
+## What each runner leaves behind
+
+Each runner writes a full report to `specs/<KEY|NNN>-…/runs/<phase>.md` (with `-task-NNN` or `-W<n>` for task and wave runners; the research runner's report is the research report itself). The report covers what was done, the gate details, the review findings and what was done with each, any self-approval notes, and which quality-profile keys the phase used. Runners stage files by explicit path, never with `git add -A`, and commit their run report before handing back, so the tree is always clean between phases. All checks (type check, lint, tests, build) run through `scripts/forge/gate.sh`, which keeps the full output in a log file instead of the runner's context.
+
+Where all these files live: [install, update and files](install-update-files.md).
+
+Source: `.claude/commands/_autonomous-mode.md` ("What Every Runner Follows", "Result block")

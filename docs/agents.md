@@ -1,0 +1,276 @@
+# Agents
+
+Forge does most of its work through specialist agents: separate Claude subagents, each with its own instructions, tools and model. The commands (`/execute-task`, `/review`, `/plan` and the rest) are the orchestrators. They decide what has to happen, pick an agent, hand it a prompt and check what comes back. The agents do the writing, reviewing and testing.
+
+This page explains what each agent is for, which model it runs on, when `/setup-wizard` creates it, and which commands call it. The commands themselves are described elsewhere: see [setup and configuration](setup-and-configuration.md), [spec to tasks](feature-flow-spec-to-tasks.md), [build to finish](feature-flow-build-to-finish.md), [other commands](other-commands.md) and [autonomous mode](autonomous-mode.md).
+
+## Where agents live
+
+| What | Where (in your project) |
+|------|-------------------------|
+| The agents Claude Code actually uses | `.claude/agents/<name>.md` |
+| The templates they were generated from | `.claude/templates/agents/<name>.template.md` (`/setup-wizard` offers to delete this folder when it is done; the templates stay in the Forge source) |
+| Baselines for update merges | `.claude/agents/.baseline/<name>.md` |
+| The values that were filled into the templates | `.claude/project-config.json` |
+
+An agent file is a template with placeholders (`{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{PROJECT_PATHS}}`, `{{TYPE_SAFETY_RULES}}`, the model tier and so on) filled in by `/setup-wizard`. The wizard is told to keep the full template content, replace the placeholders, and then *add* what it learned about your project (detected patterns, or framework best practice on a greenfield project). It must never remove template content.
+
+**Why baselines exist.** Right after generating the agents, the wizard saves a second copy of each one: the template with placeholders filled in, but without the project-specific additions. That copy is the baseline. When you later run `update.sh`, it builds the new template version with the same values and does a three-way merge (`git merge-file`): your current agent, the old baseline and the new template. Only the template's own changes are applied, so your edits and the wizard's additions survive. If the merge conflicts, the agent and its baseline are left untouched and you get a warning, so the next update tries again. If an agent has no baseline, `update.sh` saves one and leaves the agent alone this time. `update.sh` only merges agents that already exist in `.claude/agents/`; it does not create agents your project never had (re-run `/setup-wizard` for that). See [install, update and files](install-update-files.md).
+
+Source: `.claude/commands/setup-wizard.md` (3.2, 3.2.1), `update.sh`
+
+## How a command launches an agent
+
+There are two ways, and the difference matters for tools.
+
+- **By type.** The command launches the agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. This is how `/execute-task` launches the implementing agent and the per-task code reviewer, how `/plan`'s plan-gate launches its three lenses, and how `/verify` launches the ac-verifier.
+- **By pasting the file.** The command reads `.claude/agents/<name>.md` and puts its full content at the top of a prompt. `/review` (security), `/review-pr`, `/audit`, `/fix`, `/refresh-docs` and `/finalize` (tech-writer) do this. The agent's instructions apply, but its `tools:` list does not restrict anything.
+
+**Missing agents.** Not every project gets every agent, so the commands are written to cope. A review phase whose agent is missing is skipped and the report says so (`/review` hands the performance questions to the code-reviewer instead when there is no performance-analyst). `/audit` runs with whichever of its four agents exist and stops only when none do. A plan-gate lens without its agent runs as a general-purpose reviewer with the same lens. Task assignment falls back to `architect`.
+
+**Tool lists.** Every template has a `tools:` line. Most agents get Read, Edit, Write, Bash, Agent and the context7 documentation server. The exceptions: the code-reviewer has no Edit, the tech-writer has no context7, and the four browser agents (ac-verifier, design-auditor, frontend-engineer, runtime-debugger) also get ToolSearch and the Chrome DevTools server. Glob, Grep, WebFetch, WebSearch and other MCP servers (a Figma server, for example) are not in any list; a project that needs one adds it to the agent's `tools:` line.
+
+## Model tiers
+
+`/setup-wizard` (Question 8) groups the agents into three tiers by how much reasoning their work needs, and asks which model each tier should use.
+
+| Tier | Default | Choice | Agents | Why |
+|------|---------|--------|--------|-----|
+| **Think** (design) | opus | opus or sonnet | architect, api-designer, security-reviewer | Design decisions, interface contracts and security analysis need deep reasoning |
+| **Do** (implementation) | sonnet | sonnet or opus | backend-engineer, frontend-engineer, mobile-engineer, db-engineer, devops-engineer, migration-engineer, runtime-debugger, performance-analyst, design-auditor | Building code along established patterns benefits from speed |
+| **Verify** (review and tests) | sonnet | sonnet or opus | code-reviewer, ac-verifier, qa-engineer | Needs to understand intent, not design from scratch |
+
+The tech-writer is outside the tiers: its template says `sonnet`, whatever you choose.
+
+The answers are stored as `MODEL_THINK`, `MODEL_DO` and `MODEL_VERIFY` in `.claude/project-config.json` and written into each agent's `model:` line. Effort is fixed in the templates: `high` for the Think tier, `medium` for everyone else. A project may edit either later.
+
+Some commands override an agent's model for one call:
+
+- **The plan-gate architect lens** runs on `MODEL_ARCHITECT_LENS` from `.claude/project-config.json`, whichever agent runs it. When the key is missing it uses the `MODEL_DO` value, so by default the architect lens is a Sonnet review even though the architect agent itself is Think tier. Set the key to the `MODEL_THINK` value to turn this off. The security and QA lenses keep their own models.
+- **The light model** (`MODEL_LIGHT`, missing = `haiku`) is used only by `/conduct` for the wave runner, the subagent that runs `/execute-task` for one wave and only orchestrates. The implementing agents and reviewers it launches keep their own models. A relaunch after a failed or blocked wave runs on `MODEL_DO`. See [autonomous mode](autonomous-mode.md).
+- **The tech-writer in `/finalize`** runs on `haiku`, or on `sonnet` when the feature adds or changes an ADR, a contract document or `docs/architecture.md`.
+- **Repair agents in `/execute-task`** (the agent that fixes code-review findings) run one effort level above the agent's own (`medium` to `high` to `xhigh`, never `max`).
+
+Neither `MODEL_ARCHITECT_LENS` nor `MODEL_LIGHT` is asked by the wizard; you add them to `project-config.json` by hand if you want a non-default value.
+
+Source: `.claude/commands/setup-wizard.md` (Question 8, 3.1), `.claude/commands/_independent-gate.md`, `.claude/commands/conduct.md`, `.claude/commands/finalize.md`, `.claude/commands/execute-task.md` (3.3)
+
+## Which agents your project gets
+
+`/setup-wizard` decides from the project type and the stack it detected.
+
+| Condition | Agents created |
+|-----------|----------------|
+| Always | code-reviewer, qa-engineer, runtime-debugger, tech-writer, security-reviewer |
+| Web frontend detected (react-dom, vue, svelte, angular, ...) | frontend-engineer |
+| Mobile only (react-native without react-dom) | mobile-engineer instead of frontend-engineer |
+| Backend framework (Express, NestJS, FastAPI, ...) | backend-engineer |
+| Core or library code without a backend framework | architect instead of backend-engineer |
+| Frontend and backend | frontend-engineer, backend-engineer and architect |
+| Library or package | architect |
+| Database layer (Prisma, TypeORM, Sequelize, Mongoose, Knex, Drizzle, SQLAlchemy, ...) | db-engineer |
+| Docker or CI (Dockerfile, `.github/workflows/`, `.gitlab-ci.yml`) | devops-engineer |
+| Frontend with a styling framework | design-auditor |
+| REST or GraphQL API | api-designer |
+| Frontend or API project | performance-analyst |
+| Existing code with deprecated code or migration keywords in recent commits | migration-engineer |
+| Mobile framework (React Native, Expo, Flutter, Swift/Xcode, Kotlin/Android) | mobile-engineer |
+| Acceptance-criteria verification not switched off (Question 9) | ac-verifier |
+
+Source: `.claude/commands/setup-wizard.md` (3.2)
+
+## How tasks are assigned to agents
+
+`/breakdown` and `/fix` choose the implementing agent from one table, `.claude/commands/_agent-assignment.md`, by looking at which files the change touches:
+
+| Files in... | Agent |
+|-------------|-------|
+| Domain models, interfaces, contracts, architectural decisions; state management that carries business rules | architect |
+| API endpoints, controllers, middleware, services, server-side logic | backend-engineer |
+| UI components, styles, routes, composables, stores | frontend-engineer |
+| Mobile screens, navigation, native modules, platform code, app lifecycle | mobile-engineer |
+| Core and UI changed together, tightly coupled | architect first, then frontend-engineer |
+| Bug investigation with runtime symptoms | runtime-debugger |
+| Performance-critical path or optimisation | performance-analyst |
+| Auth, secrets, input validation, security hardening | security-reviewer |
+| Database schemas, migrations, queries, seed data | db-engineer |
+| API contract design, OpenAPI specs, endpoint structure | api-designer |
+| CI/CD, Docker, deployment config, infrastructure | devops-engineer |
+| Data migration scripts, backward-compatibility layers | migration-engineer |
+| Accessibility, design system compliance, UI audit | design-auditor |
+| Shared utilities, type definitions, cross-cutting code | the Do-tier specialist of the layer the files sit in (architect when there is none) |
+| Unclear or mixed | the Do-tier specialist of the layer holding most of the files (architect when there is none) |
+
+Three rules sit around the table. If the chosen agent does not exist in `.claude/agents/`, the command falls back to `architect`. Tests are written by the agent that changes the code under test, in the same task; only a dedicated end-to-end test task goes to the qa-engineer. And a project may add rows for *isolated* directories (generated code, a held-out test set) that only one agent may touch; every other agent treats them as read-only.
+
+`/breakdown` adds a nuance for *mechanical* tasks (boilerplate whose output is fully determined by its inputs): such a task goes to the agent that owns its nearest dependency, for example a repository wrapper to the same agent as its data source, a route entry to the frontend-engineer, a config addition to the devops-engineer. A tiny mechanical task with one dependency handled by the same agent is folded into that task. The performance-analyst and security-reviewer get individual tasks only when the task itself is mainly performance or security work, because both review every change in `/review` anyway.
+
+Source: `.claude/commands/_agent-assignment.md`, `.claude/commands/breakdown.md`
+
+## What all implementing agents share
+
+A generic Claude asked to "add an endpoint" will happily write a fresh helper next to an existing one. Forge's implementing agents (architect, api-designer, backend, frontend, mobile, db) are built to resist that.
+
+- **Reuse check.** Before writing any new exported symbol (function, type, constant map, component, database function or view), the agent searches the source by name, by signature and by meaning, and reuses or extends what exists. Something it needs in a second module moves to the shared layer in the same task instead of being copied. Before copying a neighbour's pattern it counts that pattern's copies (`scripts/forge/ratchet.py copies`, or a text search when ratchets are not set up); when its code would be the second copy, it uses or creates the shared definition instead, unless the task or plan keeps the copy by the user's answer. It reports one `Reuse check:` line per new export, stating what it searched, what it found and what it decided. The code-reviewer does not trust these lines and repeats the search (see [machine checks](machine-checks.md)).
+- **Comment rule.** A doc comment only on public API whose name and types do not already say it all, one or two lines; inline comments only for a reason, an invariant, a non-obvious decision or a file that must stay in step. Never ticket, spec, AC, task or phase ids, dates or history in a comment. The devops-engineer and migration-engineer carry the same rule.
+- **Test rules.** Tests follow `.claude/commands/_test-rules.md`.
+- **Scope.** Read before editing, check `constitution.md` and `.claude/memory/MEMORY.md` first, change only what the task needs (consolidating a copy the change touches is allowed), run the type checker and linter afterwards.
+
+When `/execute-task` launches one of them it adds its own rules on top: the task's files and change details, the constitution sections that govern those layers, the search scopes and registry for the reuse check, the "Existing types" rules pasted verbatim, and "make only the changes described". See [build to finish](feature-flow-build-to-finish.md).
+
+## Summary
+
+| Agent | Job in one line | Tier | Created when | Called by |
+|-------|-----------------|------|--------------|-----------|
+| architect | Core and domain layer design and code; structural reviewer | Think | Core/library, library, or frontend+backend | `/execute-task`, `/fix` (assigned or fallback); `/plan` plan-gate architect lens; `/audit` |
+| api-designer | Contract-first API and schema design | Think | REST or GraphQL API | Assigned tasks only (`/execute-task`, `/fix`) |
+| backend-engineer | Endpoints, services, middleware, server logic | Do | Backend framework | Assigned tasks only |
+| frontend-engineer | Components, styling, routes, client state | Do | Web frontend | Assigned tasks only |
+| mobile-engineer | Screens, navigation, native modules, builds | Do | Mobile framework | Assigned tasks only |
+| db-engineer | Schema, migrations, queries, indexes | Do | Database layer | Assigned tasks only |
+| devops-engineer | CI/CD, Docker, environments, build speed | Do | Docker or CI | Assigned tasks only |
+| migration-engineer | Breaking changes via expand-contract | Do | Migration signals in history | Assigned tasks only |
+| runtime-debugger | Traces runtime errors to their source | Do | Always | `/fix` (diagnosis of runtime bugs); assigned tasks |
+| performance-analyst | Measures and removes bottlenecks | Do | Frontend or API | `/review`, `/review-pr`; assigned tasks |
+| design-auditor | Design match, accessibility, responsiveness | Do | Frontend with styling framework | Assigned tasks only |
+| code-reviewer | Reviews changed code against constitution and patterns | Verify | Always | `/execute-task` (every task), `/review`, `/review-pr`, `/fix`, `/audit` |
+| ac-verifier | Checks acceptance criteria against the running app | Verify | AC verification on | `/verify` |
+| qa-engineer | Tests, coverage gaps, test strength | Verify | Always | `/plan` plan-gate QA lens, `/review`, `/review-pr`, `/fix`, `/audit`; end-to-end test tasks |
+| security-reviewer | Security review with CWE ids | Think | Always | `/plan` plan-gate security lens, `/review`, `/review-pr`, `/security`, `/audit`; security tasks |
+| tech-writer | Maintains the project's `docs/` folder | sonnet (fixed) | Always | `/finalize`, `/onboard`, `/refresh-docs`, `/fix` |
+
+"Assigned tasks" means the agent runs only when the task-assignment table picks it: through the task's Agent field in `/execute-task`, or the agent `/fix` selects.
+
+## The agents
+
+### architect
+
+The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and a layered rule set (dependencies point inward, the domain layer has no external dependencies, the data layer implements domain interfaces) plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and its report has an "Architecture Decision" shape: context, decision, components, dependencies, trade-offs.
+
+It has a second life as a reviewer. In `/plan` it is the architect lens of the plan-gate, checking traceability from ACs to plan items, module boundaries, responsibility placement, contracts, reuse decisions, variation points and copies (the architect section of `.claude/checklists/plan-gate.md`), on the `MODEL_ARCHITECT_LENS` model. In `/audit` it hunts cross-module contradictions ("two files that can't both be right") and runs the structural lens that measures duplication and single sources. It is also the fallback whenever the assignment table names an agent the project does not have.
+
+Source: `.claude/templates/agents/architect.template.md`
+
+### api-designer
+
+Designs APIs contract-first: resource naming and status codes for REST, types and input types and Relay pagination for GraphQL, versioning, a standard error shape (machine code, human message, details). Its rules: reuse existing contracts, payloads and error codes; define the schema before implementing; document every error case; never break existing consumers without versioning; validate the design with the backend-engineer before implementation. No command calls it by name; it works on tasks the assignment table gives it (API contract design, OpenAPI specs, endpoint structure).
+
+Source: `.claude/templates/agents/api-designer.template.md`
+
+### backend-engineer
+
+Builds server-side code; the template draws the line itself: "this agent builds, architect designs". It validates all external input at the boundary, keeps business logic in services rather than controllers, uses parameterised queries and transactions, never exposes internal errors or stack traces, distinguishes client from server errors, and never hardcodes secrets. Shared reuse check, comment rule and test rules apply.
+
+Source: `.claude/templates/agents/backend-engineer.template.md`
+
+### frontend-engineer
+
+Builds UI components, styling, routes and client state along SOLID, DRY and KISS. Its styling rules are specific: edit styles only on the targeted component, never on parents or wrappers; look for specificity conflicts before reaching for `!important`; confirm in a browser screenshot that a style change took effect. It checks components in loading, error, empty and populated states. It is one of the browser agents (Chrome DevTools tools).
+
+Source: `.claude/templates/agents/frontend-engineer.template.md`
+
+### mobile-engineer
+
+The mobile counterpart: typed navigation and deep links, native modules, app lifecycle, permission requests that degrade gracefully, offline-first data, 60 fps rendering, iOS and Android build configuration. It tests on both platforms for cross-platform changes and never writes platform-specific logic without a platform guard. Created instead of the frontend-engineer for mobile-only projects.
+
+Source: `.claude/templates/agents/mobile-engineer.template.md`
+
+### db-engineer
+
+Schema design (3NF unless a performance reason is documented, NOT NULL by default, real data types, constraints in the database rather than only in code), migrations and query optimisation. Its migration rules: one logical change per migration, always a down migration, never mix data and schema changes, test that migrations reverse, and never delete data without the user's explicit confirmation. Every index gets a stated purpose.
+
+Source: `.claude/templates/agents/db-engineer.template.md`
+
+### devops-engineer
+
+Dockerfiles (multi-stage, pinned base images, non-root, health checks), CI pipelines on every PR and push to your default branch (cheapest checks first, cached dependencies), environment and secret handling, build speed, and mobile CI (Fastlane, signing, store uploads). Never commits real secrets, pins versions, tests CI changes on a branch first, and documents manual deployment steps. It reuses existing scripts and jobs but has no formal reuse-check line.
+
+Source: `.claude/templates/agents/devops-engineer.template.md`
+
+### migration-engineer
+
+For breaking changes and data migrations done safely. Everything follows expand-contract: add the new path alongside the old, move consumers over, and only then remove the old. Each step must be independently reversible, data migrations get a backup, a dry-run mode and batching, and deprecations get a timeline and usage logging. Its report is a migration plan with risk and rollback per step.
+
+Source: `.claude/templates/agents/migration-engineer.template.md`
+
+### runtime-debugger
+
+On its own, this agent runs a fixed loop: observe (screenshot, browser console, server logs), then for each error trace the stack to file and line, find the root cause, apply the smallest fix, wait for hot reload and check again. A fix that does not remove the error is reverted before the next attempt, with at most three attempts per error before it asks you. It finishes with a lint pass and a debugging report, and writes what it learned to `.claude/memory/MEMORY.md` following the memory rules in `.claude/storage-rules.md`.
+
+In `/fix` it is used more narrowly: when the bug is a runtime error, `/fix` launches it to *diagnose only* (exact error, root-cause file and line, why it happens, suggested minimal fix). The fix itself is made later by the agent the assignment table picks, after you approve the diagnosis.
+
+Source: `.claude/templates/agents/runtime-debugger.template.md`, `.claude/commands/fix.md` (2.1)
+
+### performance-analyst
+
+Measures before and after and fixes the biggest bottleneck first: bundle size and code splitting, N+1 queries, independent remote calls made one after another, caching, Core Web Vitals, and mobile startup, memory, battery and frame rate. It stops when targets are met. In `/review` it receives the plan's "Runtime" section and a fixed list of scale questions (N+1 queries, sequential independent calls, write paths with no Runtime row, what happens on a retry) and rates findings High, Medium or Low. Without it, `/review` gives the same questions to the code-reviewer.
+
+Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/review.md` (Phase 3)
+
+### design-auditor
+
+Compares the implementation with a design reference (a Figma screenshot or design spec it is given), audits accessibility against WCAG 2.1 (semantic HTML, ARIA, keyboard navigation, contrast ratios, labels), checks responsiveness at 320, 768, 1024 and 1440 px, and checks native mobile UI against platform conventions. It documents issues and suggests fixes but does not fix CSS during an audit; accessibility failures are always critical. No command calls it by name.
+
+Source: `.claude/templates/agents/design-auditor.template.md`
+
+### code-reviewer
+
+The reviewer every change passes through. Its checklist: constitution first (a violation is always critical, never downgraded, and test files count as code); architecture and patterns; type safety; security basics; code quality; known pitfalls in MEMORY.md. Two things make it stricter than a generic review:
+
+- **Duplication is critical.** A semantic duplicate of existing code (same behaviour, other name or signature) is critical. It checks each new export against the implementer's `Reuse check:` lines, searches for itself and names the search it ran. Repeating a neighbour's pattern a second time without the shared definition breaks the constitution's extraction rule.
+- **Comments are checked mechanically.** It runs `scripts/forge/comment_lint.py`; each flagged line is critical unless it reports it as a false positive with a reason. What the script cannot see (restating comments, doc comments on private code) it judges itself.
+
+Its verdict is APPROVE, REQUEST CHANGES or BLOCK, with findings sorted into Critical, Warning, Suggestion and Info. It has no Edit tool: it reports, it does not fix.
+
+Where it runs: in `/execute-task` after every task, with the task-review and test-lens checklists, the list of new exports, the copy count and the comment-lint output, ending with `scripts/forge/task-review.py record`, which writes the review record the hooks check; in `/review` for the adoption check (does the code go through the registered single definitions?), the comment-truth check, and the performance questions when there is no performance-analyst; in `/review-pr` at maximum strictness; in `/fix` on every change (it may never replace it with a self-review); and in `/audit` as the main mislogic hunter.
+
+Source: `.claude/templates/agents/code-reviewer.template.md`, `.claude/commands/execute-task.md` (3.3)
+
+### ac-verifier
+
+Proves the spec's acceptance criteria by observing the running application rather than by reading code. It works in phases:
+
+1. **Tests first.** It looks for tests whose title starts with the AC id and the spec tag (for example `AC-3 [spec-007]:`) and runs them by name. Passing tests make the AC `PASS (tests)`; browser and API checks are only for what tests do not cover, since they cost far more.
+2. **Classify** each remaining AC as frontend (browser), backend (API call) or manual (needs credentials, a device, a screen reader). If the browser tools or the API base URL are unavailable, those items become code-reading checks.
+3. **Verify** one AC at a time: navigate, set up preconditions through the app itself, act, wait, snapshot, check the console and network; or call the endpoint and confirm side effects with a follow-up read.
+4. **Report** a table with a status and concrete evidence for every AC. Code-reading results are marked `(code)` so you can tell them apart.
+
+It never modifies source code, respects the configured mode (`auto`, `browser-only`, `api-only`), and when a tool fails mid-run it falls back to code reading for the rest rather than aborting. Only `/verify` calls it; without it, `/verify` reads the code itself.
+
+Source: `.claude/templates/agents/ac-verifier.template.md`, `.claude/commands/verify.md` (3.2)
+
+### qa-engineer
+
+Writes and judges tests. Its philosophy: test behaviour, not implementation; error paths and each distinct edge shape matter more than the happy path; one test per shape the spec, contract or checklist lists, not one per value; mock external dependencies, not your own modules, and give boundary-crossing behaviour a real boundary test. Its stricter rules: assertions a wrong value would fail (never compare a table with a literal copy of itself; pick the proof that would kill a plausible mutant); mocks and fixtures typed from the source types; a test that proves an AC starts its title with the AC id and spec tag so the ac-verifier can find it; tests must be run, since unrun tests do not count; never weaken an assertion to make a test pass.
+
+What it does depends on the caller. In `/plan` it is the QA lens of the plan-gate (every AC has a verification level that can actually observe it, deterministic tests for concurrency, correct counts). In `/review` and `/review-pr` it only assesses: coverage gaps, untested ACs, test strength, against the test-lens checklist; it writes no tests. In `/fix` it decides whether a regression test is warranted and writes a minimal one if so. In `/audit` it reports untested public business logic as blind spots. It writes tests as an implementer only for dedicated end-to-end test tasks.
+
+Source: `.claude/templates/agents/qa-engineer.template.md`
+
+### security-reviewer
+
+Reviews for exploitable vulnerabilities: injection, authentication and authorisation, sensitive data in code, logs or responses, vulnerable dependencies, configuration (CORS, security headers, rate limiting), input validation, client-side storage of secrets, and unsafe patterns such as `eval` or path traversal. Every critical or high finding carries a CWE id and a remediation. It is told to avoid false positives, not to flag protections the framework already provides, and to skip checks that do not apply to the project type.
+
+It runs in `/plan` as the security lens of the plan-gate (server-side access control for every new resource, privileged code, secrets never reaching a client, ownership checks on client-supplied ids), in `/review` on every changed file (a finding that breaks a constitution rule is critical), in `/review-pr`, in `/security` for on-demand scans (one per module on larger codebases, report only), and in `/audit` as a drift scan of code no recent feature touched. The assignment table also gives it implementation tasks about auth, secrets and hardening.
+
+Source: `.claude/templates/agents/security-reviewer.template.md`
+
+### tech-writer
+
+Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what exists and is verified, read only what the task touched, update an existing file before creating a new one, every documented API gets a real code example, wrong docs are worse than none. It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
+
+It has three modes, chosen by its prompt:
+
+| Mode | Called by | What it does |
+|------|-----------|--------------|
+| Normal | `/finalize`, `/fix` | Documents one completed feature or change from its task, spec and changed files |
+| Onboarding | `/onboard` | Scans the whole codebase once and writes the initial `docs/` (it never touches source files in this mode) |
+| Refresh | `/refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs |
+
+`/refresh-docs` checks afterwards that the tech-writer changed no logic (type check and lint) and reverts it if it did.
+
+Source: `.claude/templates/agents/tech-writer.template.md`, `.claude/commands/finalize.md`, `.claude/commands/onboard.md`, `.claude/commands/refresh-docs.md`
+
+## Changing agents in your project
+
+The generated agents are yours. You can add project rules to any of them, change a model or effort, or add a tool such as a Figma server to a `tools:` line. Keep the baselines in `.claude/agents/.baseline/` untouched: they are what lets `update.sh` bring in new template rules without overwriting your edits. During `/execute-task`, a review finding whose fix would reword an agent file, `CLAUDE.md` or `project-config.json` is reported to you rather than fixed automatically.

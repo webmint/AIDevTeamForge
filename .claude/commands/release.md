@@ -71,19 +71,13 @@ Skip if changes are purely internal (bug fixes, minor tweaks that don't affect t
 
 ### 5.2: README.md
 
-Update if any of these changed:
-- **Installation section**: new files installed, new flags
-- **Setup wizard section**: new questions, new detection logic
-- **Update section**: new strategies, changed table, new subsections
-- **Workflow section**: new commands, changed command descriptions
-- **Artifact Storage**: new directories or changed structure
-- **Hard Gates / Automated Guardrails**: new gates or guardrails
-- **Pre-Populated Universal Rules**: changes to defaults
-- **Wrapper Mode / Greenfield / Customization**: behavioral changes
+`README.md` is the entry page: what Forge is, requirements, quick start, the feature flow and the other commands with one line each, autonomous mode, updating, wrapper mode, customising, links to `docs/`. Update it only when one of these changes: a command added, removed or renamed, a one-line description no longer true, an install or update flag, a requirement. Never add detail to it; detail goes to `docs/`. If it grows past 200 lines, move detail to `docs/` in the same release.
 
-Skip if changes don't affect the user-facing documentation.
+### 5.3: docs/
 
-### 5.3: install.sh
+Run on every release. For each change from Phase 1, find the `docs/` file that covers its area (the reading-order table in `docs/README.md`) and update it to describe the new behaviour: a new command, agent, hook, script or config key gets its section; a removed one loses it; a changed one is rewritten, not appended to. Each section keeps its `Source:` line. When no `docs/` text is affected, say so in the Phase 6 summary with the reason.
+
+### 5.4: install.sh
 
 Update if:
 - New directories need to be copied during installation (e.g., new top-level folders like `research/`)
@@ -91,11 +85,11 @@ Update if:
 
 Skip for most releases — install.sh rarely changes.
 
-### 5.4: update.sh
+### 5.5: update.sh
 
 Usually already modified as part of the feature work. Check if the version-related display or changelog excerpt logic needs adjustment. Skip if no update.sh behavioral changes.
 
-### 5.5: CLAUDE.template.md and storage-rules.md
+### 5.6: CLAUDE.template.md and storage-rules.md
 
 Update if any of these changed:
 - **CLAUDE.template.md**: New or renamed commands → add them to the Workflow Commands flow line (one line; command details live only in `.claude/commands/`). Changed artifact storage paths → update the Artifact Storage line (full conventions live in `storage-rules.md`). New agents or agent selection changes → update Available Agents description. Changed quality gates → update Enforced Quality Gates section.
@@ -103,9 +97,9 @@ Update if any of these changed:
 
 Skip if changes are purely internal to command logic without affecting the user-facing template output.
 
-### 5.6: Older statements of a changed rule
+### 5.7: Older statements of a changed rule
 
-When the release changes a rule, search every tracked file except `CHANGELOG.md` (`.claude/`, `scripts/`, `README.md`, `DEVELOPMENT-STATUS.md`, `install.sh`, `update.sh`) for older statements of the same rule, under each wording it may have, and remove them or reword them to the new rule.
+When the release changes a rule, search every tracked file except `CHANGELOG.md` (`.claude/`, `scripts/`, `README.md`, `docs/`, `DEVELOPMENT-STATUS.md`, `install.sh`, `update.sh`) for older statements of the same rule, under each wording it may have, and remove them or reword them to the new rule.
 
 Skip if no rule changed.
 
@@ -126,6 +120,9 @@ Present what was done:
 ### Documentation updated:
 - [list of files updated, or "No documentation changes needed"]
 
+### docs/:
+- [files changed, or "checked, not affected: <reason>"]
+
 ### Not committed — review changes with `git diff` before committing.
 ```
 
@@ -137,5 +134,5 @@ Present what was done:
 4. **Don't commit** — present the changes for user review, they commit manually
 5. **Today's date** — use the current date for the changelog entry
 6. **Be concise** — changelog entries should be scannable, not essays
-7. **Skip unchanged docs** — don't update README/DEVELOPMENT-STATUS if changes don't affect them
+7. **Skip unchanged README/DEVELOPMENT-STATUS** — update them only when the changes affect them. `docs/` is checked on every release (5.3)
 8. **Checksums last** — if any template-owned file changes after Phase 3, run `./update.sh --write-checksums` again; `tests/installer/test_install_update.sh` fails on a stale checksums file
