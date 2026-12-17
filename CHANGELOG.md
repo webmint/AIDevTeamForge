@@ -5,6 +5,30 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.63.0] - 2026-12-17
+
+Behaviour defects that did not depend on the coming restructuring of the commands: the constitution guard that never fired, a fresh install that did not ignore Forge's state files, crash recovery that skipped work, `/verify` that never saw half of `/review`'s findings, and a batch of smaller ones.
+
+### Fixed
+- **The constitution guard never matched the stub.** The stub writes ``_Run `/constitute` to populate_`` with backticks; ten commands checked the string without them, so an unpopulated constitution passed every guard. They now check `` `to populate_` ``, which each unpopulated stub contains; `/security` gets the same guard. Projects that ran commands past an unpopulated constitution are now stopped.
+- **A fresh install ignores Forge's state files.** `install.sh` adds each line of Forge's `.gitignore` the project lacks (`wip.md`, `session-state.md`, update backups, gate logs, Python caches), as `update.sh` already did on update. Forge's `.gitignore` no longer carries the maintainer's `.idea/` and `.npm-cache/`.
+- **Crash recovery resumes the phase that was interrupted.** A phase is recorded in `wip.md` when it starts, but resume jumped to the phase after it, so a `/fix` stopped in code review was never reviewed. Resume now restarts the recorded phase (after the implementing phase it goes on to the checks, as before). An `/execute-task` stopped in Phase 4 finishes the task file and the commit when they are missing. A `/fix` stopped in Phase 8 reads the squash state from git; it looked for a "Squash Applied" line nothing writes.
+- **`/verify` reads the rest of `/review`.** It read only the security, performance and test sections. It now re-runs the structural checks of `/review` 4.6 and re-reads each Critical or Warning of the adoption and comment-truth sections: still there keeps its severity in "Issues Found", gone is reported as fixed after review.
+- **The fallback agent always exists.** When the chosen agent is missing, `_agent-assignment.md` uses the Do-tier specialist of the files' layer, else `architect`, else `general-purpose` with the row's role; `architect` alone is not generated for every project.
+- **`/audit` no longer reads a stale temp file** from an interrupted run as this run's output: it deletes them before its agents run, not after parsing.
+- **`/refresh-docs` in wrapper mode** compared the workspace repository, which ignores the source folder, and always reported "up to date". It now diffs the source repository from its last commit before the last `docs/` commit (matched by date; flagged as a new rule).
+- **Re-running `/onboard` keeps hand-written docs.** The preserve rule never reached the tech-writer that writes them; its prompt now lists the existing non-stub docs and says to update them in place and never rewrite one whole (a subagent cannot ask the user, which the old rule asked for).
+- **`update.sh`**: the Python type-check fallback was `python -m py_compile`, which fails without file arguments; it is now `N/A`. The default attribution text is the wizard's six lines. The unused list of missing agent templates is gone (update refreshes only installed agents, as the manifest says; `docs/install-update-files.md` says how to add one).
+- Smaller: the `/specify` audit-gate question says that a spec started anyway fails `check-pr` until the gate opens (`check-pr` stays strict); `/fix`'s empty "Document Root Cause" step is gone and its references point at 2.4; `/execute-task` cites 3.2 for verification; `/plan` names the consolidation exception in `/execute-task` 3.1; `/review-pr` hands the performance questions to the code-reviewer when there is no performance-analyst; a bug file asks for a function or area, not line numbers; `/finalize`'s summary has the "Pre-scaffolding notes left" line it refers to; `CLAUDE.template.md` names Phase 5 and the `[checkpoint]` prefix; `/constitute`'s greenfield example writes to the project-specific sections 4.1.1–4.3.1 and no rules summary into memory; a spec-gate clause in breakdown self-approval is gone.
+
+### Changed
+- **New projects get no `research/`**; reports saved there before 1.39.0 are still read, and `update.sh` keeps an existing folder.
+- **The ac-verifier loses `Edit` and `Write`**: verification is read-only.
+- **`projectOwned`** lists `quality-profile.json`, `delivery-status.md`, `setup-complete`, the gate logs, `audits/` and `decompositions/` (only the update's SKIP count changes).
+- `audit.md`, `execute-task.md`, `fix.md` and `plan.md` shrink and get lower size ceilings; no capped file grows.
+- **For existing projects**: commands, hooks and `storage-rules.md` are replaced by `update.sh`; `ac-verifier` and `CLAUDE.md` three-way merge. `.gitignore` lines are merged as before. The checkpoint squash in `/fix` and the non-GitHub audit-gate default wait for the coming restructuring.
+- Template version: 1.62.0 → 1.63.0
+
 ## [1.62.0] - 2026-12-17
 
 A short README and a `docs/` folder that explains Forge for people, kept current by `/release`; `/refactor` removed; the implementing agents extract a shared definition at the second copy, as the commands already say; text that contradicted other text fixed.
