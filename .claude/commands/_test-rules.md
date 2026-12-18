@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Test Rules: What a Test Must Prove
 
-Referenced by `/frg:implement` (the implementer prompt's Rules and the task review's input 5), by `/frg:fix` for a change (`_fix-change.md`), by `/frg:breakdown` for the boundary done condition, and by the agents that write tests. Six rules a test can fail, each reported by its name, then how reviewers apply them.
+Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by `/frg:breakdown` for the boundary done condition, and by the agents that write tests. Six rules a test can fail, each reported by its name, then how reviewers apply them.
 
 ## Purpose
 

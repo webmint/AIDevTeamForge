@@ -71,7 +71,9 @@ Wait for user to choose.
 
 **If Resume:**
 
-First, check the Phase field in wip.md to determine where execution was interrupted:
+Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
+
+Then check the Phase field in wip.md to determine where execution was interrupted:
 
 For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
@@ -79,16 +81,16 @@ For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.
 - **Phase 8 (squash-related)** — for `fix`: `git log --oneline <Rollback Point commit>..HEAD` still lists `[WIP]` commits → run 8.1 from the start; it lists none and `git diff --cached --quiet` fails → the reset ran: run the commit only; otherwise the squash is done: continue at 8.1.1.
 
 - **All other phases (3, 4, etc.):**
-  - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files listed in the WIP marker
-  - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/frg:fix` stopped in Code Review is reviewed again). For the implementing phase (`execute-task` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
+  - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files in `## Files Being Modified`
+  - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/frg:fix` stopped in Code Review is reviewed again). For the implementing phase (`implement` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
   - If they fail, inform the user — the code is in a broken state. Recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**
 - `git stash` any uncommitted changes (save them just in case)
 - Read the `## Rollback Point → Commit:` field from wip.md to get the checkpoint hash
 - Validate the hash: `git cat-file -t [hash]`. If valid, proceed. If invalid or missing, STOP and inform the user: "Rollback point hash in wip.md is missing or invalid. Use `git log --oneline` to find the checkpoint commit manually, then run `git reset --hard [hash]`."
-- `git reset --hard [checkpoint-hash-from-wip.md]`
-- **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): Validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then `git -C $SOURCE_ROOT reset --hard [source-checkpoint-hash]`
+- `git reset --hard <base>`, the checkpoint's base (`.claude/commands/_implement-pipeline.md` → "Checkpoint"; read the part first)
+- **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then run `.claude/commands/_source-repo.md` → "Rollback" with the source base
 - Delete `.claude/wip.md`
 - Re-run the calling command from PHASE 1:
   - `implement`: re-run `/frg:implement [same task number]`

@@ -4,9 +4,9 @@ user-invocable: false
 ---
 # Context Maintenance: Post-Task Bookkeeping
 
-This file is read by `/frg:implement` after every task completion (Phase 5.2). It manages session state and context health.
+This file is read by `/frg:implement` after every task completion (Phase 5.2), and by `/frg:fix` Phase 10 ("After /frg:fix"). It manages session state and context health.
 
-Context from the caller: the current feature directory, the task number and title just completed.
+Context from the caller: the current feature directory, the task number and title just completed. `/frg:fix` gives: the fix's commit message and the files it changed.
 
 ## Update Session State
 
@@ -49,6 +49,18 @@ Older modifications are tracked in each task's completion notes under specs/.
 ```
 
 After writing session-state.md, verify its line count. If over 40 lines, trim oldest entries from "Key Decisions This Session" and "Files Modified Recently" until under 40 lines.
+
+## After /frg:fix
+
+If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWRITE the file:
+
+1. Read the current session-state.md
+2. Increment "Tasks completed this session" by 1 (when Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is)
+3. Update "Last completed" to reference this bug fix (use the commit message as the title)
+4. Update "Files Modified Recently" with the files changed in this fix
+5. Re-estimate context load based on the new task count
+
+Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Files Modified Recently."
 
 ## Context Health Check
 
