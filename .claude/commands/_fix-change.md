@@ -24,6 +24,7 @@ Read by `/frg:fix` when its input is a change (`frg/fix.md` 1.0), and by `_recov
 **After**: [the behaviour after the change, or the spec's criteria by id]
 **File(s)**: [paths]
 **Approach**: [what changes, 1-3 sentences]
+**Test**: [the tests asserting Now that change, and After's test, or "none" with the reason]
 **Agent**: [selected agent]
 **Risk**: [what could go wrong]
 **Answers**: [each reading with the user's answer, or "the spec"]
@@ -45,7 +46,7 @@ Answers: [each reading and answer, or "the spec"]
 
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")
 
-Open with "You are making an approved change." Give `## Now`, `## After` (the criteria verbatim for a change spec) and `## Approved Approach`. Rule 1's first sentence: "Make the smallest change that delivers After: no behaviour beyond After, no refactoring of surrounding code, no "while I'm here" improvements." The Do NOT line: "Add behaviour beyond After". The consolidation sentence of rule 1 is replaced by "Copies" above.
+Open with "You are making an approved change." Give `## Now`, `## After` (the criteria verbatim for a change spec) and `## Approved Approach`. Rule 1's first sentence: "Make the smallest change that delivers After: no behaviour beyond After, no refactoring of surrounding code, no "while I'm here" improvements." The Do NOT line: "Add behaviour beyond After". The consolidation sentence of rule 1 is replaced by "Copies" above. `## Test` carries the Gate's **Test** line; a test's title names the criterion it proves (change spec) or the After behaviour (direct change).
 
 ## Documentation (replaces "Documentation Update")
 

@@ -30,7 +30,7 @@ Use `/frg:specify` instead when:
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s); `<ASKED>` the bug, its root cause and the approved approach (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3); `<RERUN>` `/frg:fix`; `<RECORD>` no.
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3); `<RERUN>` `/frg:fix`; `<RECORD>` no.
 
 Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
@@ -106,6 +106,8 @@ Proceed with /frg:fix anyway? (not recommended)
 
 Wait for the user to decide: proceed or stop.
 
+Test files the fix adds or updates (its **Test** line) do not count toward the 5-file limit.
+
 **Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1 — return `blocked` with the scope estimate; never proceed.
@@ -147,6 +149,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Root cause**: [what's actually wrong and why]
 **File(s)**: [affected file paths with line numbers]
 **Fix approach**: [what needs to change — 1-3 sentences]
+**Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason; constitution 3.4 says when a test is required]
 **Fix agent**: [selected agent name]
 **Risk**: [what could go wrong with this fix]
 ```
@@ -160,7 +163,7 @@ Present this to the user. **HARD GATE**: apply no fix until the user agrees with
 Before writing ANY code, verify:
 
 1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:fix`."
-2. **Scope constraint**: The fix must touch ONLY the files identified in the diagnosis. If more files need changing, re-assess scope (Phase 1.3).
+2. **Scope constraint**: The fix must touch ONLY the diagnosis's File(s) and the files of its **Test** line. If more files need changing, re-assess scope (Phase 1.3).
 
 Then run `_implement-pipeline.md` → "Checkpoint".
 
@@ -191,8 +194,11 @@ You are fixing a diagnosed bug.
 ## Approved Fix Approach
 [The fix approach the user approved]
 
+## Test
+[The approved **Test** line.] Update the existing tests whose assertions the fix changes, and write the regression test it names: the smallest test that fails without the fix and passes with it, in the project's existing test patterns. With "none", write no test.
+
 ## Files to Change
-[List of affected files from diagnosis]
+[The diagnosis's File(s) and the **Test** line's files]
 
 ## File Contents
 [Content of the affected source files — already read in Phase 1.2]
@@ -226,34 +232,21 @@ Run `_implement-pipeline.md` → "Verify", with these checks of its own: the roo
 
 Update `.claude/wip.md` — change Phase to `6 (Code Review)`.
 
-Run `_implement-pipeline.md` → "Code Review"; input 2 is the bug, its root cause and the approved approach (2.4). **Change:** input 2 is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
+Run `_implement-pipeline.md` → "Code Review"; input 2 is the bug, its root cause, the approved approach and the test decision (2.4). **Change:** input 2 is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
 
 ## PHASE 7: Test Assessment
 
 Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
-Launch the **qa-engineer** agent to assess test impact. It runs as a separate agent every time, never a self-review.
+Launch the **qa-engineer** agent as an independent check of the fix's tests. It runs as a separate agent every time, never a self-review.
 
-Provide the agent with:
-1. The changed files and the nature of the fix
-2. The existing test files related to the changed code (find them via Grep/Glob)
-3. The bug description
-4. `.claude/commands/_test-rules.md`: tests it writes follow it
+Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
 
-The agent should:
-1. **Check if existing tests need updating** — does the fix change behavior that existing tests assert?
-2. **Assess if a regression test is warranted** — is this bug likely to recur? Was it caused by a gap in test coverage?
-3. **If a test is warranted**: Write a minimal regression test that would catch this bug if it were reintroduced
-4. **If no test is needed**: Explicitly state why (e.g., "existing tests already cover this path" or "this was a one-time configuration issue")
+The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
 
-**Rules for test decisions:**
-- Not every bug fix needs a new test — use judgment
-- If a test is written, it must follow existing test patterns in the codebase
-- Run the test suite on changed areas to confirm nothing is broken
+If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks, then "Code Review" with inputs 1, 2, 3 and 5 only (items 6–10 skipped), input 1 being those files: Instruction: "Review only these test files, added by the test assessment after the fix's review."
 
-**Change:** tests that assert Now are updated. After gets a test decision with reasoning; a test's title names the criterion it proves (change spec) or the After behaviour (direct change).
-
-If tests were added or modified, run `_implement-pipeline.md` → "WIP Commit" (`tests`).
+**Change:** it also checks that the tests asserting Now were updated and that After's test names the criterion it proves (change spec) or the After behaviour (direct change).
 
 ## PHASE 7.5: Documentation Update (MANDATORY)
 
@@ -352,7 +345,7 @@ Delete `.claude/wip.md`.
 
 **Open findings**: [Warnings continued or reverted, comment-lint false positives, or "none"]
 
-**Tests**: [Added regression test in [file] / Existing tests sufficient / No test needed — [reason]]
+**Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 
 **Documentation**: [Updated docs/api/X.md / No public API changes — skipped]
 

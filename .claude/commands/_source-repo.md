@@ -20,7 +20,7 @@ No commit. For the WIP marker's `## Source Repo Checkpoint`: `Commit:` is `git -
 
 ## WIP Commit
 
-With every workspace `[WIP]` commit of the run, with the same message: `git -C $SOURCE_ROOT add -A && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -q -m "<message>")`. When nothing changed, nothing is committed.
+With every workspace `[WIP]` commit of the run, with the same message: `git -C $SOURCE_ROOT add -A && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -q -m "<message>")`. When nothing changed, nothing is committed. Run it as one command, as written: the `diff --cached --quiet ||` guard keeps a step with no source change from failing.
 
 ## Scope
 
