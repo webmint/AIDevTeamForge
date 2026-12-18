@@ -10,19 +10,9 @@ Writes the feature summary, generates feature documentation and squashes all WIP
 ## Arguments
 - `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty, use the most recently modified spec in `specs/` with status "Complete".
 
-## Source Repo Auto-Commit (Wrapper Mode)
+## Source Repo (Wrapper Mode)
 
-Skip this section entirely when `SOURCE_ROOT` is `.` (standalone mode).
-
-**Squash** (at Phase 3): Propose a commit message and ask user to confirm before committing:
-1. Extract ticket ID from source branch name — first match of `[A-Z]{2,}-[0-9]+`
-2. Generate description from the spec overview (Phase 1 step 1), first 1-2 sentences, without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them
-3. Present to user: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
-   **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.
-4. On confirmation: `git -C $SOURCE_ROOT reset --soft [squash-base] && git -C $SOURCE_ROOT commit -m "<confirmed message>"`
-5. If WIP commits were already pushed to remote, skip squash and warn user
-
-No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
+Skip when `SOURCE_ROOT` is `.`. Phase 3 squashes the source repository with `.claude/commands/_source-repo.md` → "Squash".
 
 ## PHASE 1: Gate Check
 
@@ -191,7 +181,7 @@ Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single cl
    rewriting shared history. Consider using an interactive rebase before creating a PR.
    ```
 
-**Source repo squash** (wrapper mode only, `SOURCE_ROOT != "."`): Also run the **Squash** step of "Source Repo Auto-Commit" above.
+**Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with the source squash base of Phase 1 and the first 1–2 sentences of the spec overview (Phase 1 step 1) as the description.
 
 ## PHASE 3.5: Close Session State
 

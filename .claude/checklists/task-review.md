@@ -1,7 +1,7 @@
 # Checklist: task-review
 
 **Gate**: on — set to `off` to skip this gate (the file is project-owned; deleting it does not work, `update.sh` restores missing checklists).
-**Runs**: in `/frg:implement`, the per-task code review of every task, together with `test-lens.md` · **Reviewer**: `code-reviewer`; a fresh context; a different model from the implementer where possible.
+**Runs**: in the code review of `/frg:implement` (every task) and `/frg:fix`, together with `test-lens.md` · **Reviewer**: `code-reviewer`; a fresh context; a different model from the implementer where possible.
 **Inputs**: the task file `specs/<KEY|NNN>-*/tasks/NNN-*.md` and its diff; the spec sections, plan decisions and `contracts.md` entries it cites; `CLAUDE.md`; `constitution.md` if present; the design source when the task has UI.
 
 **How to use**:

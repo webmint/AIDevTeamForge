@@ -54,13 +54,13 @@ my-workspace/            ← the wrapper: your repository, holds all Forge files
 
 | Moment | Wrapper repository | Source repository (client) |
 |--------|--------------------|----------------------------|
-| `/frg:implement` starts a task | `[checkpoint] Pre-task N` (empty) | `[WIP] checkpoint` (empty), after warning you if the source repo already has uncommitted changes |
-| The task's checks pass | Task file, review record, docs, as `[WIP]` commits | `[WIP] source changes` with all source edits |
+| `/frg:implement` starts a task | `[checkpoint] Pre-task N` (empty) | No commit: its current commit is recorded as the checkpoint. It must be clean; with uncommitted changes the task stops and asks you to commit or stash them |
+| Each step of the task (agent, repairs, completion) | `[WIP]` commits: task file, review record, docs | A `[WIP]` commit with the same message and all source edits, each time the wrapper commits |
 | Across tasks | Accumulate | Accumulate; not squashed per task |
 | `/frg:finalize` | Squashed into one `feat(<feature>): …` commit following your commit convention | Squashed into one commit `[PROJ-123] - Description` |
-| `/frg:fix` | Its own checkpoint and squash | Its own checkpoint, `[WIP]` commits and squash, with a message proposed from the bug or the change |
+| `/frg:fix` | Its own checkpoint and squash | The same clean start and `[WIP]` commits, then its own squash, with a message proposed from the bug or the change |
 
-For the source squash, `/frg:finalize` takes the ticket key from the source branch name (the first match of letters, a hyphen and digits, such as `PROJ-123`), and the description from the first one or two sentences of the spec overview, with no spec paths or Forge ids, because the client's repository cannot resolve them. It shows you the proposed message to confirm or edit (an autonomous runner uses it as proposed). Source commits never carry a `Co-Authored-By` line, AI traces or conventional-commit prefixes. If the WIP commits were already pushed, the squash is skipped with a warning, because rewriting shared history is not safe.
+For the source squash, `/frg:finalize` takes the ticket key from the source branch name (the first match of letters, a hyphen and digits, such as `PROJ-123`), and the description from the first one or two sentences of the spec overview, with no spec paths or Forge ids, because the client's repository cannot resolve them. It shows you the proposed message to confirm or edit (an autonomous runner uses it as proposed). Source commits never carry a `Co-Authored-By` line, AI traces or conventional-commit prefixes. If any of the WIP commits were already pushed, the squash is skipped with a warning, because rewriting shared history is not safe. When a rollback resets the source repository, its uncommitted changes are first saved in a stash named `forge rollback <date>`.
 
 **How the client repository stays clean:**
 
@@ -74,7 +74,7 @@ For the source squash, `/frg:finalize` takes the ticket key from the source bran
 
 Forge never pushes the source repository. After `/frg:finalize`, pushing and opening the pull request is yours.
 
-Source: `.claude/commands/frg/setup-wizard.md` (Step 0, "Wrapper Mode", 3.7), `.claude/commands/frg/implement.md` ("Source Repo Auto-Commit"), `.claude/commands/frg/finalize.md` ("Source Repo Auto-Commit"), `.claude/commands/frg/fix.md`
+Source: `.claude/commands/frg/setup-wizard.md` (Step 0, "Wrapper Mode", 3.7), `.claude/commands/_source-repo.md`, `.claude/commands/frg/implement.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/fix.md`
 
 ## Updating with `update.sh`
 

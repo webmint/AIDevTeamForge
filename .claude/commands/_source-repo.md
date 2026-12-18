@@ -1,0 +1,52 @@
+---
+disable-model-invocation: true
+user-invocable: false
+---
+# Source Repository Steps (Wrapper Mode)
+
+Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash") and by `_recovery.md` ("Rollback", "Resume"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so everything that changes in it until the squash is the run's: that is why "WIP Commit" stages everything (the exception `_autonomous-mode.md` → **Commits** names).
+
+## Source Root
+
+Git on product files runs in the source repository: `git -C $SOURCE_ROOT`, with paths relative to it. `SOURCE_ROOT` is normalised first (`./inner`, `inner/` and `inner` are all `inner`), and `<SCOPE>` entries lose that prefix. In `_implement-pipeline.md`, `<checkpoint>` means `$SOURCE_CHECKPOINT` for product files; `new-exports.py`, `ratchet.py`, `comment_lint.py` and `task-review.py` already run git in the source root.
+
+## Clean Start
+
+`git -C $SOURCE_ROOT status --porcelain --untracked-files=all` prints nothing (ignored files do not count). Otherwise stop: "The source repository has uncommitted changes: [files]. Commit or stash them, then run the command again." Autonomous mode: STOP 5, as `_implement-pipeline.md` → **Clean start** says: `blockers: STOP 5 (source repo not clean: <files>)`.
+
+## Checkpoint
+
+No commit. For the WIP marker's `## Source Repo Checkpoint`: `Commit:` is `git -C $SOURCE_ROOT rev-parse HEAD` (this hash is `$SOURCE_CHECKPOINT`), `Branch:` is `git -C $SOURCE_ROOT branch --show-current`, then the line `Clean start: yes`. The source base for a squash or a rollback is `$SOURCE_CHECKPOINT`. A marker without `Clean start: yes` (written before 1.67.0; its checkpoint is a `[WIP] checkpoint` commit) uses the empty-checkpoint test of `_implement-pipeline.md` → "Checkpoint", with `git -C $SOURCE_ROOT`.
+
+## WIP Commit
+
+With every workspace `[WIP]` commit of the run, with the same message: `git -C $SOURCE_ROOT add -A && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -q -m "<message>")`. When nothing changed, nothing is committed. Run it as one command, as written: the `diff --cached --quiet ||` guard keeps a step with no source change from failing.
+
+## Scope
+
+The files the run changed: `git -C $SOURCE_ROOT diff --name-only -M $SOURCE_CHECKPOINT HEAD`, after the step's "WIP Commit" (everything since the clean start is the run's), matched against `<SCOPE>` as "Source Root" says. A revert runs here with `git -C $SOURCE_ROOT` and is committed with "WIP Commit".
+
+## Isolation
+
+Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` (on `add -A` it would become an embedded repository). If any are found, flag as a verification failure.
+
+## Rollback
+
+`git -C $SOURCE_ROOT stash push --include-untracked -m "forge rollback <date>"` (skip when nothing is uncommitted; name the stash in the report), then `git -C $SOURCE_ROOT reset --hard <base> && git -C $SOURCE_ROOT clean -fd`. `clean` without `-x` keeps ignored files and nested repositories. A marker without `Clean start: yes`: the stash, then `reset --hard <base>` only.
+
+## Resume
+
+A marker with `Clean start: yes`: skip this check when its phase is 8 (the squash) and the source HEAD equals the base. Otherwise list the uncommitted source files outside `## Files Being Modified` (`git -C $SOURCE_ROOT status --porcelain --untracked-files=all`); at `/frg:fix` phases 7 and 7.5, test files and the files the doc step touched are the run's own too. None: resume. Some: interactive, show them and ask whether they belong to this run (resume; the next "WIP Commit" takes them), or are someone else's (stop, so the user commits or stashes them); autonomous mode: STOP 5, `blockers: STOP 5 (source repo changed during the run: <files>)`.
+
+## Squash
+
+Run by `/frg:fix` (a bug or a direct change, 8.1.1) and `/frg:finalize` (Phase 3). `/frg:implement` and a change spec leave the source `[WIP]` commits for `/frg:finalize`. The caller gives the base (`/frg:fix`: the source base, "Checkpoint"; `/frg:finalize`: the source squash base of its Phase 1) and where the description comes from.
+1. Pushed already: `git -C $SOURCE_ROOT rev-list --count <base>..HEAD --not --remotes` is lower than `git -C $SOURCE_ROOT rev-list --count <base>..HEAD` (some of the commits are on a remote branch, as last fetched): skip the squash and warn the user. No remote, or a branch with no upstream: the counts are equal, nothing was pushed.
+2. No source change since the base (`git -C $SOURCE_ROOT diff --quiet <base>`: the working tree and index against the base, so a squash interrupted between its `reset --soft` and its commit still finds the change and commits it on resume): run only `git -C $SOURCE_ROOT reset --soft <base>` (it drops empty commits; with none after the base it changes nothing) and stop here.
+3. Ticket ID: the first match of `[A-Z]{2,}-[0-9]+` in the source branch name.
+4. The description, without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them.
+5. Present: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
+   **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.
+6. On confirmation: `git -C $SOURCE_ROOT reset --soft <base> && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -m "<confirmed message>")`.
+
+No `Co-Authored-By`. No AI traces. No conventional commit prefixes.

@@ -1,6 +1,6 @@
 # /frg:implement — Execute Tasks from Breakdown
 
-Picks up one or more tasks from the breakdown, selects the assigned agent for each, and executes them with the full enforced workflow, with automatic self-repair when verification catches errors.
+Picks up one or more tasks from the breakdown, selects the assigned agent for each, and executes them with the full enforced workflow, with automatic self-repair when verification catches errors. Feature docs in `docs/` are written by the tech-writer at `/frg:finalize`.
 
 ## Usage
 ```
@@ -18,7 +18,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
   - **Empty**: Execute the next pending task from the active feature.
   - **Single number** (e.g. `3`): Execute that task in the active feature.
   - **Feature/task** (e.g. `001/3` or `user-auth/3`): Execute a specific task in a specific feature.
-  - **Comma-separated** (e.g. `1,3,5`): Execute these tasks sequentially in the active feature. Each task gets the full Phase 0–7 treatment.
+  - **Comma-separated** (e.g. `1,3,5`): Execute these tasks sequentially in the active feature. Each task gets the full Phase 0–5 treatment.
   - **Range** (e.g. `1-5`): Execute tasks 1 through 5 sequentially.
   - **Wave** (e.g. `W2`): Execute the tasks of that wave, as listed in the feature's `tasks/README.md` "Waves" table.
   - **`all`**: Execute all pending tasks in the active feature, in dependency order.
@@ -29,19 +29,13 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 2. The specified task's dependencies must all be completed (status: Complete)
 3. If dependencies are not met, inform the user which tasks must be completed first
 
-## Source Repo Auto-Commit (Wrapper Mode)
+## Shared Steps
 
-Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task description and its Change Details; `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [N]`; `<RECORD>` yes.
 
-**Checkpoint**: At the start of execution, create an empty checkpoint in the source repo:
-`git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty` → store hash as `$SOURCE_CHECKPOINT`
+WIP commits accumulate for `/frg:finalize`; never run `git reset --soft` during `/frg:implement`.
 
-**WIP commit**: After code passes verification (Phase 3.2), commit all source changes:
-`git -C $SOURCE_ROOT add -A && git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -m "[WIP] source changes"`
-
-**Squash**: For `/frg:implement`, source WIP commits are NOT squashed here — they accumulate across tasks and are squashed by `/frg:finalize` when the feature is approved.
-
-**Recovery**: Phase 0 checks source repo state via wip.md's `## Source Repo Checkpoint` section. Rollback resets source: `git -C $SOURCE_ROOT reset --hard $SOURCE_CHECKPOINT`.
+Wrapper mode: read `.claude/commands/_source-repo.md` now as well; its source `[WIP]` commits are squashed by `/frg:finalize` too. After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
 ## PHASE 0: Recovery Check
 
@@ -105,9 +99,8 @@ In a multi-task queue the current task is always the first item; after it comple
 
 ### 1.2: Load Context
 
-0. Read `.claude/session-state.md` if it exists.
-   - **Check workspace mode**: Read the Source Root from `CLAUDE.md`. If it is not `.`, this is a wrapper project. All source code lives under the Source Root. Verify no Claude artifacts are created inside the Source Root during post-agent verification (Phase 3.2).
-     - **Source repo tracking** (wrapper mode only): Record the source repo's current HEAD as `$SOURCE_CHECKPOINT` (`git -C $SOURCE_ROOT rev-parse HEAD`) and the source branch name (`git -C $SOURCE_ROOT branch --show-current`). These are needed for WIP commits and recovery.
+0. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under the Source Root.
+0b. Read `.claude/session-state.md` if it exists.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
      - **Feature matches** → use the session state as-is (context load count carries over).
@@ -132,13 +125,8 @@ Verify:
 Before writing code, verify:
 
 1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:implement`."
-2. **Constitution compliance**: Does the planned change violate any NON-NEGOTIABLE rules?
-3. **Memory check**: Does MEMORY.md have any warnings about similar changes?
-4. **File state check**:
-   - **Existing files**: Are the target files in the expected state? (No unexpected changes since the breakdown was created)
-   - **New files (greenfield)**: Does the target directory exist? If not, it should be created as part of this task or a prior task
-5. **Type safety**: Read the type definitions involved and verify the change is type-safe on paper. For greenfield, verify the proposed types align with the constitution's patterns
-6. **Contract preconditions**: Read the task's `## Contracts → ### Expects` section. For each precondition:
+2. **Type safety**: Read the type definitions involved and verify the change is type-safe on paper. For greenfield, verify the proposed types align with the constitution's patterns
+3. **Contract preconditions**: Read the task's `## Contracts → ### Expects` section. For each precondition:
    - Verify each condition holds in the current codebase. Grep suffices for an existence check (an export, a function); for a structural one (an interface's fields, a signature), read the file and verify the whole structure, never Grep alone
    - If a precondition fails:
      - Identify which upstream task should have produced it (check the task's "Depends on" and the upstream task's "Produces")
@@ -146,49 +134,18 @@ Before writing code, verify:
      - If the precondition references something that should already exist in the codebase (no upstream task), report: **"Contract violation: Task [N] expects [X] but it's not present in the codebase. The breakdown may be based on stale assumptions."**
      - STOP execution — do not proceed to Phase 3
 
-If ANY pre-flight check fails, stop and inform the user with specifics.
+Then run `_implement-pipeline.md` → "Checkpoint".
 
-### 2.5: Create WIP Marker and Clean Checkpoint
+### 2.5: WIP Marker Block
 
-1. Create a git checkpoint BEFORE any changes:
-   ```
-   git commit -m "[checkpoint] Pre-task [N]: [title]" --allow-empty
-   ```
-   This gives us a clean rollback point.
-
-2. **Source repo checkpoint** (wrapper mode only, `SOURCE_ROOT != "."`):
-   - Check for pre-existing uncommitted source changes: `git -C $SOURCE_ROOT status --porcelain`. If there are uncommitted changes, warn: "Source repo has uncommitted changes. These will be included in the WIP commits. Stash or commit them first if you want them separate." Let the user decide to proceed or stop.
-   - Create source checkpoint:
-     ```
-     git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty
-     ```
-   - Record this hash as `$SOURCE_CHECKPOINT`.
-
-3. Write `.claude/wip.md`:
-   ```markdown
-   # Work In Progress
-
-   ## Command
-   implement
-
-   ## Task
-   Feature: [<KEY|NNN>-feature-name]
-   Task: [N] — [title]
-   Task file: specs/[feature]/tasks/[NNN-title.md]
-
-   ## Started
-   Phase: 3 (Execute)
-
-   ## Files Being Modified
-   - [list from task's "Files" section]
-
-   ## Rollback Point
-   Commit: [hash from the checkpoint commit above]
-
-   ## Source Repo Checkpoint
-   Commit: [source-checkpoint-hash or N/A for standalone]
-   Branch: [source-branch-name or N/A]
-   ```
+The `## Task` block of the WIP marker, and its first phase:
+```markdown
+## Task
+Feature: [<KEY|NNN>-feature-name]
+Task: [N] — [title]
+Task file: specs/[feature]/tasks/[NNN-title.md]
+```
+`Phase: 3 (Execute)`
 
 ## PHASE 3: Execute
 
@@ -196,21 +153,16 @@ If ANY pre-flight check fails, stop and inform the user with specifics.
 
 **MANDATORY**: Use the Agent tool to launch the agent in the task's "Agent" field for every task, even a one-line change, a boilerplate file, or "trivial" work. You are the orchestrator: you delegate, verify, and coordinate; agents write the code.
 
-Provide the agent with:
-1. The full task description and change details
-2. The relevant section of the spec (acceptance criteria this task addresses)
-3. The path `constitution.md` and the names of its sections that govern the layers the task touches (prompt rule 2; no paraphrase)
-4. Any warnings from MEMORY.md
-5. The list of files to change
-6. Clear instruction: **make ONLY the changes described in this task, nothing more**
-
-The agent prompt should follow this structure:
+The agent prompt:
 
 ```
 You are executing Task [N] from an approved task breakdown.
 
 ## Task
 [Full task description from breakdown]
+
+## Acceptance Criteria
+[The spec's acceptance criteria this task addresses, verbatim]
 
 ## Files to Change
 [List from breakdown]
@@ -220,17 +172,10 @@ You are executing Task [N] from an approved task breakdown.
 
 ## Rules
 1. Make ONLY the changes described above — nothing more, except consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (the seam task the plan's "Copies and Hubs" names, or, for a copy the plan missed, the extraction inside this task when it stays within this task's files and their direct consumers); otherwise stop and report the copy
-2. Read `constitution.md` → [the sections that govern the layers this task touches] and follow them
-3. Known pitfalls for this area: [from MEMORY.md]
-4. Every file you change must pass the project's type checker (see Type Check Command in CLAUDE.md)
-5. Every file you change must pass the project's linter (see Lint Command in CLAUDE.md)
-6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors. Inline comments only for a why, an invariant, a non-obvious decision or a file that must stay in step. Never in a comment: ticket, spec, AC, plan, decision, task or phase ids, `§`, history, dates, branches, runbooks, dependency internals (test titles keep AC ids); no restating, no banners
-7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol the `Reuse` field decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless the plan keeps it by the user's answer (rule 1)
-8. Tests: follow `.claude/commands/_test-rules.md`
-9. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When the task spells a shape that an existing type describes, use the existing type and say so in your report; when the task's `Reuse` field decided `new` for that type, stop and report instead
+[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
 
 ## Reuse
-[The task's `Reuse` field: the plan's Reuse Map rows to use and the themes to fix. The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`; when unset: the source directories), and the generated type files: the `generatedDirs` entries, or "none listed: find them from the codegen config". Write both here, so the agent does not read the binding. The registry: when `canonicalSources` is set, write "registry lookup: `python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`"; when unset, "no registry".]
+[The task's `Reuse` field: the plan's Reuse Map rows to use and the themes to fix; then as `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Documentation Context
 [Content from the doc files listed in the task's Context docs field, if any. Omit this section if Context docs is "None".]
@@ -246,100 +191,23 @@ These postconditions will be independently verified after you complete.
 - Refactor surrounding code (consolidating a copy your change touches is not refactoring; see rule 1)
 - Add features not in the task
 - Change files not listed above (unless absolutely necessary for compilation)
-- Skip the project's type checker or linter
 ```
 
-After the agent completes, immediately create a WIP git commit to preserve the work:
-```
-git add [files you modified] && git commit -m "[WIP] Task [N]: [title] — agent execution complete"
-```
+After the agent completes, run `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`).
 
 Update `.claude/wip.md` — change Phase to `3.2 (Verification)`.
 
 ### 3.2: Post-Agent Verification (with Self-Repair)
 
-After the agent completes, run verification. Run each command check (type check, lint, build, tests) through `scripts/forge/gate.sh <task>-<check> -- <command>`, so only its result and first error lines enter the context:
-
-1. **Files changed match task scope**: Check `git diff --name-only` (or `git status` for new files) against the task's file list. If extra files were changed, investigate why.
-2. **Type checker passes**: Run the Type Check Command from CLAUDE.md, even when the PostToolUse hook ran it.
-3. **Linter passes**: Run the Lint Command from CLAUDE.md on all changed files; a task that changed the registry document (`canonicalSources` → `doc`) also runs `python3 scripts/forge/check-canonical-sources.py`
-4. **Project builds** (if Build Command is specified in CLAUDE.md): Run the build command. For wrapper mode projects, run inside the Source Root directory. **Batch mode**: when the task queue holds more than one task, skip the build here; it runs in the batch gate at the end of each wave (`_multi-task-continuation.md` → "Batch Gate"). **Single-task mode**: if `.claude/session-state.md` has a `Batch gate pending:` line, this build and the full test suite cover those tasks too; remove the line when both pass.
-5. **Done conditions met**: Check each "Done when" item from the task
-6. **Contract postconditions**: Read the task's `## Contracts → ### Produces` section. For each postcondition, verify it holds in the codebase. Grep suffices for an existence check; for a structural one (fields, a signature), read the file and verify the whole structure. Track pass/fail for each postcondition.
-7. **Run affected tests** (also in batch mode; the full suite runs in the batch gate): run the test files (`*.test.*`, `*.spec.*`) in the directories of the changed files with the Test Command from CLAUDE.md (or one detected from package.json scripts); with no such files or no runner, skip this check. A test failure is a verification failure like the others.
-**Build caches**: if the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel and similar), run these checks with its cache-bypass flag (e.g. `--force`, `--skip-nx-cache`, `--rerun-tasks`) whenever the task changed code that other packages import. A cache hit can report green without re-checking the code that changed.
-
-8. **Wrapper isolation check** (wrapper mode only): Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`. If any are found, flag as a verification failure.
-
-**Source repo WIP** (wrapper mode only): After all checks pass, run the **WIP commit** from the Source Repo Auto-Commit section above.
-
-**If ALL checks pass** → proceed to Phase 4.
-
-**If any check fails** → enter the self-repair loop (max 3 attempts):
-
-For each repair attempt:
-1. Collect all error output (tsc errors, lint errors, build errors, test failures, unmet done-conditions, contract postcondition failures)
-2. Launch a **repair agent** (using the Task tool) with:
-   - The original task description and scope constraints
-   - The specific errors to fix (full error output)
-   - For contract failures: include the exact postcondition that failed and what was found instead (e.g., "Expected export `cartTotals` in CartBLoC.ts but found `getCartTotal`")
-   - The list of files that were changed
-   - Clear instruction: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed."**
-3. After the repair agent completes, commit:
-   ```
-   git add [files you modified] && git commit -m "[WIP] Task [N]: [title] — repair attempt [M]/3"
-   ```
-4. Re-run ALL verification checks above
-
-**If verification passes after any attempt** → proceed to Phase 4.
-
-**If all 3 repair attempts are exhausted and checks still fail** → STOP execution entirely:
-- Report the remaining errors to the user
-- Do NOT proceed to Phase 4 or any subsequent task (even in multi-task mode)
-- Keep the WIP marker and commits so the user can inspect the state
-- Suggest: "Run `/frg:implement [N]` again after manually fixing, or use recovery options"
+Run `_implement-pipeline.md` → "Verify", with these checks of its own:
+- **Done conditions met**: check each "Done when" item from the task.
+- **Contract postconditions**: read the task's `## Contracts → ### Produces` section. For each postcondition, verify it holds in the codebase. Grep suffices for an existence check; for a structural one (fields, a signature), read the file and verify the whole structure. Track pass/fail for each postcondition. A repair for a failed one gets the exact postcondition and what was found instead (e.g., "Expected export `cartTotals` in CartBLoC.ts but found `getCartTotal`").
 
 ### 3.3: Code Review
 
 Update `.claude/wip.md` — change Phase to `3.3 (Code Review)`.
 
-After verification passes, launch the **code-reviewer** agent on all files changed by the task.
-
-Provide the agent with:
-1. The list of changed files (`git diff --name-only` against the checkpoint commit)
-2. The task description and scope constraints
-3. The path `constitution.md` (read it whole; check the diff against every applicable rule)
-4. Relevant entries from `.claude/memory/MEMORY.md`
-5. The checklists `.claude/checklists/task-review.md` and `.claude/checklists/test-lens.md`, each when it exists and its `**Gate**:` line does not say `off`, and, when `test-lens.md` is on, `.claude/commands/_test-rules.md`: the agent reports every failed item by its id and every failed rule by its name.
-6. **New exports** (the reviewer's independent reuse check): the output of `python3 scripts/forge/new-exports.py --base <checkpoint commit>`, which reads `.claude/quality-profile.json` → `newExports` (when unset, list the new exported symbols of the diff by hand), together with the implementer's `Reuse check:` lines and the `## Reuse` section of the implementer's prompt (search scopes, registry lookup). Instruction: "Do not trust the Reuse check lines. For each new export, search the scopes yourself by name, signature and meaning. A semantic duplicate of existing code, or another derivation of a registered concept, is Critical. A new shared export without a registry row, or without a Reuse check line saying why it is new, is a Warning. Report the count of new exports and of duplicates found."
-7. **Types**: the generated type files from the implementer's `## Reuse` section, and the "Existing types" section, pasted verbatim as in rule 9. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
-8. **Copies**: the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint commit>` (`ratchets` → `groupsCommand`; when unset, skip this item and rely on the search of item 6). Instruction: "Each listed group is logic with two or more copies that this task added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer)."
-9. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint commit>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each such line in the task's Completion Notes.
-
-10. **Record**: "End the review with `python3 scripts/forge/task-review.py record --verdict APPROVE|WARNINGS|BLOCK`." It writes `reviews/task-<NNN>.md` with a hash of the reviewed code.
-
-**If verdict is APPROVE or warnings only** → proceed to Phase 4. Include warnings in the task report.
-
-**If verdict is REQUEST CHANGES or BLOCK** → report findings to the user immediately:
-
-```
-⚠️ Code review for Task [N] found issues:
-Critical (blocks completion): [file:line] — [description]
-Warning (should fix): [file:line] — [description]
-Options: 1. Address now (fix, then re-review) · 2. Continue (warnings only; Critical cannot be skipped) · 3. Stop (keep WIP state)
-```
-
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning. When the Phase 3.2 checks that confirm a Warning fix fail, revert that fix and record the Warning in the Completion Notes; this is not a STOP, and neither the 3-attempt self-repair loop nor RULES 4 applies.
-
-Wait for user response:
-- **Address now**: Launch a repair agent to fix the review issues. Review effort follows severity:
-  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/frg:implement [N]`."
-  - **Warning** (no Critical left): the fix is confirmed by re-running the Phase 3.2 checks (type check, lint, tests), without another review; then run `python3 scripts/forge/task-review.py repair`.
-  - **Suggestion / Info**: record in the report; do not fix.
-  - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
-  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md` or `.claude/project-config.json` is reported to the user, not fixed.
-- **Continue**: Only allowed with no Critical issues. Proceed to Phase 4 with warnings noted.
-- **Stop**: Keep WIP marker and commits. Report completed state for manual handling.
+Run `_implement-pipeline.md` → "Code Review".
 
 ## PHASE 4: Complete & Report
 
@@ -362,10 +230,7 @@ Update `.claude/wip.md` — change Phase to `4 (Complete)`.
 
 ### 4.2: Commit & Cleanup
 
-Commit all changes (source files, task files, the review record, any review fixes) in one `[WIP]` commit; the task-review guard hook refuses it unless the review record covers this code:
-```
-git add [changed source files] specs/ && git commit -m "[WIP] Task [N]: [title] — complete"
-```
+Commit the task files and the review record, with the run's files still uncommitted (never a path in `## Changed Before the Run`): run `_implement-pipeline.md` → "WIP Commit" (`complete`), with `specs/` among its paths. The task-review guard hook refuses it unless the review record covers this code.
 
 Delete `.claude/wip.md`.
 
@@ -376,18 +241,9 @@ Provide a concise summary to the user:
 ```
 ## Task [N] Complete: [Title]
 
-**Changes**:
-- [file]: [what changed, 1 line]
-- [file]: [what changed, 1 line]
-
-**Verification**:
-- Type checker: PASS
-- Linter: PASS
-- Build: PASS [or SKIP if no build command configured]
+[`_implement-pipeline.md` → "Report Block", with two more Verification lines:]
 - Done conditions: [all met / exceptions]
 - Contracts: Expects [X/Y] | Produces [X/Y]
-
-**Code review**: [APPROVE / APPROVE with warnings: (list) / addressed after review]
 
 **Spec criteria addressed**: AC-[numbers]
 
@@ -403,9 +259,7 @@ If this was the feature's last pending task, replace the "Next task" line with:
 
 ### 5.1: Memory Update
 
-If anything unexpected happened during execution (a gotcha, a pattern discovery, a near-mistake), update `.claude/memory/MEMORY.md`.
-
-Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md (Known Pitfalls, What Worked, What Failed, External API Quirks, etc.).
+Run `_implement-pipeline.md` → "Memory".
 
 ### 5.2: Context Maintenance
 
@@ -418,14 +272,3 @@ Only when the task queue (built in Phase 1.1) holds more than one task; in singl
 
 Read `.claude/commands/_multi-task-continuation.md` and follow its instructions.
 Context: the remaining task queue, the current feature directory.
-
-## RULES
-
-1. **Always delegate** — NEVER write implementation code yourself. Every task MUST be executed by the assigned agent, launched with the Agent tool, however small or trivial it appears. About to edit a source file yourself instead of delegating? Stop: that is a rule violation.
-2. **Scope discipline** — if the agent changes files outside the task scope, revert those changes and investigate
-3. **Self-repair before escalation** — when automated verification fails (type checker, linter, build), attempt automatic repair (up to 3 times) before stopping. Code review findings are reported to the user, not auto-repaired.
-4. **Hard stop on repair failure** — if all 3 repair attempts fail, stop the entire execution chain (including remaining queued tasks). Do not proceed with broken state.
-5. **Comments are the agent's job** — the implementing agent follows prompt rule 6 (Phase 3.1); the code-reviewer checks it. Feature-level docs in `docs/` are handled by the tech-writer at `/frg:finalize` time.
-6. **Crash safety** — always write .claude/wip.md before starting execution and delete it only after the final commit. If wip.md exists at the start, enter recovery flow. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
-7. **Context hygiene** — fully overwrite .claude/session-state.md after each task (never append). Keep it under 40 lines.
-8. **No per-task squash** — WIP commits accumulate and are squashed by `/frg:finalize`. Do not run `git reset --soft` during `/frg:implement`.

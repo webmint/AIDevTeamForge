@@ -80,8 +80,10 @@ When `/frg:review` hands you its scale questions, answer only those; rate each f
 #### Info (optional)
 - [observation]
 
-### Verdict: APPROVE / REQUEST CHANGES / BLOCK
+### Verdict: APPROVE / WARNINGS / BLOCK
 ```
+
+BLOCK when any Critical is left, WARNINGS when only Warnings are, APPROVE otherwise; Suggestion and Info never change the verdict.
 
 ## Rules
 

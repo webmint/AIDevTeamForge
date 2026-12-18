@@ -63,7 +63,7 @@ Every task goes through the same phases, whether it is a one-line change or a ne
 
 A failed precondition stops the run with a "contract violation" message. If an earlier task that should have produced the missing piece is marked Complete, the message says that task's output may be wrong and should be reviewed. If no task was supposed to produce it, the message says the breakdown may rest on stale assumptions.
 
-**Checkpoint.** An empty `[checkpoint] Pre-task N` commit gives a clean rollback point. Then `.claude/wip.md` records the task, the phase, the files being changed and the checkpoint hash. This file is gitignored and is never committed.
+**Checkpoint.** The command stops if anything is staged in git: commit or unstage it first, so your own work never ends up in the task's commits. An empty `[checkpoint] Pre-task N` commit gives a clean rollback point. Then `.claude/wip.md` records the task, the phase, the files being changed, the checkpoint hash and the files that were already changed or untracked before the task (the scope check leaves those alone). This file is gitignored and is never committed.
 
 **The agent writes the code.** The command never writes product code itself, even for a trivial task: it launches the agent named in the task's "Agent" field and acts as the orchestrator. The agent's prompt carries the task text, the files, the change details, the "Produces" contract (which will be checked independently), the done conditions, the relevant memory warnings, and the names of the constitution sections that govern the layers being touched. Its rules say, in short:
 
@@ -78,7 +78,7 @@ The search scopes and the project's register of shared definitions (the "canonic
 
 **Checks after the agent.** The command then checks the result itself:
 
-1. the changed files match the task's file list;
+1. the changed files match the task's file list (files changed before the task do not count; an extra file is investigated and reported);
 2. the type checker passes (run again even if the edit hook already ran it);
 3. the linter passes on the changed files;
 4. the build passes, if the project has a build command (in a batch this moves to the batch gate);
@@ -89,7 +89,7 @@ The search scopes and the project's register of shared definitions (the "canonic
 
 Each command check runs through `scripts/forge/gate.sh`, which keeps the full output in a log and shows only the result and the first error lines. When the project uses a build cache (Turborepo, Nx, Gradle and similar) and the task changed code other packages import, the checks bypass the cache, because a cache hit can report green without re-checking the changed code.
 
-**The repair loop.** If any check fails, a repair agent gets the exact errors (for a contract failure, what was expected and what was found) and is told to fix only those, inside the same files. Each attempt is committed and every check runs again. After three failed attempts the command stops completely, including any tasks still queued, keeps the commits and the marker for you to inspect, and suggests re-running the task after a manual fix.
+**The repair loop.** If any check fails, a repair agent (the task's own agent) gets the exact errors (for a contract failure, what was expected and what was found) and is told to fix only those, inside the same files. Each attempt is committed and every check runs again. After three failed attempts the command stops completely, including any tasks still queued, keeps the commits and the marker for you to inspect, and suggests re-running the task after a manual fix.
 
 **Code review.** When the checks pass, the code-reviewer agent reviews every file the task changed. It receives the task, the whole constitution, memory entries, and the two review checklists (`task-review.md` and `test-lens.md`, each unless switched off) together with the test rules. Several machine outputs go with it so it does not rely on the implementer's word:
 
@@ -98,7 +98,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 - the groups of copied logic the task added or changed. Each is Critical unless the plan decided it;
 - the comment lint output. Each blocking line is Critical unless the reviewer marks it a false positive with a reason, which goes into the Completion Notes.
 
-**What happens with the review result.** An approval, or warnings only, lets the task continue; the warnings go into the task report. A blocking verdict is shown to you with three choices: fix now, continue (only when nothing Critical is left), or stop and keep the work in progress. When you choose to fix, a repair agent runs at one effort level above the original agent's. A Critical fix is reviewed again once; if the second review still blocks, the command stops. A Warning fix is confirmed by re-running the type check, lint and tests, without another review. Suggestions are only recorded. A finding whose fix would reword `CLAUDE.md`, an agent file or `.claude/project-config.json` is reported to you, never fixed by the command.
+**What happens with the review result.** The verdict follows the findings: any Critical is BLOCK, any Warning is WARNINGS, otherwise APPROVE. An approval lets the task continue. WARNINGS and BLOCK are shown to you with three choices: fix now, continue (WARNINGS only; the warnings go into the Completion Notes and the task report), or stop and keep the work in progress. In autonomous mode every finding is fixed. When you choose to fix, a repair agent runs at one effort level above the original agent's. A Critical fix is reviewed again once; if the second review still blocks, the command stops. A Warning fix is confirmed by re-running the type check, lint and tests, without another review. Suggestions are only recorded. A finding whose fix would reword `CLAUDE.md`, an agent file or `.claude/project-config.json` is reported to you, never fixed by the command.
 
 **The review record.** The reviewer ends with `scripts/forge/task-review.py record`, which writes `specs/<feature>/reviews/task-<NNN>.md` with the verdict and a hash of the reviewed code. A Warning fix that was confirmed only by the checks appends a "repair" block. When the task's final commit is made, a hook (`task-review-guard.py`) refuses it unless the record's hash matches the code being committed and its verdict is not blocking. This catches a skipped review, or a review of code that changed afterwards. Files under `specs/` are left out of the hash, so editing the task file after the review does not invalidate it.
 
@@ -106,7 +106,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 **Bookkeeping.** If something unexpected happened (a gotcha, a near-mistake), a dated entry goes into `.claude/memory/MEMORY.md`, following the memory rules in `storage-rules.md`: search first, rewrite a superseded entry instead of adding a correction, no standing rules, and a 25 KB budget. Then `.claude/session-state.md` is fully overwritten (never appended, at most about 40 lines) with the current feature, the task count of this session, the last and next task, the last three decisions and recent files. From that count it gives advice: nothing after one or two tasks, an optional `/compact` with ready-made "preserve" instructions after three to five, a strong recommendation after six. In a single-task run this is only advice.
 
-Source: `.claude/commands/frg/implement.md`, `.claude/commands/_context-maintenance.md`
+Source: `.claude/commands/frg/implement.md`, `.claude/commands/_implement-pipeline.md`, `.claude/commands/_context-maintenance.md`
 
 ### Several tasks in one run
 
@@ -136,20 +136,20 @@ Source: `.claude/commands/_multi-task-continuation.md`
 | `[WIP] Task N: … — complete` | Code, task file and review record together (guarded by the review hook) |
 | `[WIP] Batch gate: repair attempt M/3` | After a batch-gate repair |
 
-**Wrapper mode.** When Forge lives in a workspace around a client's repository, that repository gets its own commits: an empty `[WIP] checkpoint` before the task, and one `[WIP] source changes` commit after the checks pass. These pile up across tasks too and are squashed by `/frg:finalize`. If the client repository already has uncommitted changes, you are warned first, because they would end up in the work-in-progress commits.
+**Wrapper mode.** When Forge lives in a workspace around a client's repository, that repository must be clean when a task starts: with uncommitted changes there the command stops and asks you to commit or stash them. Its current commit is recorded as the checkpoint (no extra commit), and it gets a `[WIP]` commit with the same message every time the workspace does, so repairs and test or doc edits are committed as they happen. These pile up across tasks too and are squashed by `/frg:finalize`.
 
 **Crash recovery.** If a session dies in the middle of a task, `.claude/wip.md` is still there. The next `/frg:implement` (and also `/frg:fix`, which uses the same marker) notices it first. If the marker belongs to another command, it tells you to finish that command or delete the file. Otherwise it shows the interrupted task and phase, any uncommitted changes and the work-in-progress commits, and offers four options:
 
 | Option | What it does |
 |--------|--------------|
-| Resume | Re-runs type check, lint and build on the files in the marker. If they pass, it resumes at the recorded phase, which may not have finished (an interrupted code review runs again); after the implementing phase it moves to the checks. If they fail, it recommends rolling back. A crash during completion finishes the task file and the commit if they are missing, then goes to bookkeeping. |
-| Rollback and retry | Stashes uncommitted changes (just in case), resets to the checkpoint hash from the marker (and the client repository to its checkpoint in wrapper mode), deletes the marker and runs the task again from the start |
+| Resume | In wrapper mode it first checks that no client-repository file outside the task's list changed since the crash (if one did, it asks, or stops in autonomous mode). Re-runs type check, lint and build on the files in the marker. If they pass, it resumes at the recorded phase, which may not have finished (an interrupted code review runs again); after the implementing phase it moves to the checks. If they fail, it recommends rolling back. A crash during completion finishes the task file and the commit if they are missing, then goes to bookkeeping. |
+| Rollback and retry | Stashes uncommitted changes (just in case), resets to the commit before the checkpoint, so the empty checkpoint goes too (in wrapper mode the client repository's uncommitted changes go into a stash named `forge rollback <date>` and it is reset to its checkpoint), deletes the marker and runs the task again from the start |
 | Rollback and skip | The same reset, then the task is set to Pending and you decide what to do next |
 | Keep changes, mark manual | Deletes only the marker; git is left as it is and you finish the task by hand |
 
 The checkpoint hash is validated before any reset; if it is missing or invalid, the command stops and tells you how to find the checkpoint yourself.
 
-Source: `.claude/commands/_recovery.md`
+Source: `.claude/commands/_recovery.md`, `.claude/commands/_source-repo.md`
 
 ### What a test must prove
 

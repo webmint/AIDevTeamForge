@@ -5,6 +5,56 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.67.0] - 2026-12-18
+
+`/frg:fix` and `/frg:implement` share one implementer pipeline. Each rule now has one copy, and `/frg:fix` gets the same tests and code review as `/frg:implement`.
+
+### Added
+- **`.claude/commands/_implement-pipeline.md`**: the steps both commands share, in run order.
+  - The checkpoint, with a clean start and a snapshot of what was changed before the run.
+  - One "WIP Commit" step for every `[WIP]` commit, including batch-gate repairs and a change spec's closing commit.
+  - The implementer rules, pasted unchanged into every implementer prompt.
+  - Verify with tests and up to three repairs by a new agent.
+  - The code review, with the report and memory steps.
+- **`.claude/commands/_source-repo.md`** (wrapper mode): the source repository's clean start, its commits, scope check, isolation check, rollback, resume check and squash, once for `/frg:fix`, `/frg:implement` and `/frg:finalize`.
+- **`tests/templates/test_agent_shared_rules.py`**: the Reuse check and comment rules stay byte-identical across the implementing agent templates.
+
+### Changed
+- **`/frg:fix` gets `/frg:implement`'s pipeline.** That means:
+  - It runs the affected tests in Verify.
+  - It gets the same code review: checklists, test rules, new exports, copies and comment checks.
+  - The diagnosis states the regression test (a **Test** line), and the fix agent writes it, so the review sees the fix and its test together.
+  - The qa-engineer step only fills a gap it names, and a test it adds gets its own review.
+  - Test files the fix adds don't count toward the five-file limit.
+- **Review verdicts are APPROVE / WARNINGS / BLOCK**, decided by the findings: any Critical means BLOCK, any Warning means WARNINGS.
+  - WARNINGS asks you in interactive mode: Address now, Continue or Stop.
+  - Autonomous runs repair every Warning. The only exception is a Warning that contradicts a decision recorded with its source; it goes to the report's open findings with that source.
+- **Reviewer and implementer prompts carry facts only.** Each quoted instruction is pasted unchanged, "Existing types" goes in whole, and the orchestrator adds no judgement of its own. Measured runs showed orchestrators talking the reviewer out of findings.
+- **Repairs and re-reviews are new agent launches**, never messages to an earlier agent.
+- **A stop before the run starts.** Both commands stop when something is staged before they start.
+- **Wrapper mode, the source repository:**
+  - It must be clean at the start; it used to be a warning.
+  - It gets no `[WIP] checkpoint` commit; its start is recorded instead.
+  - It gets a `[WIP]` commit at every workspace commit, so review repairs, tests and doc edits reach the squash.
+  - A rollback stashes uncommitted work first.
+  - Both squashes leave no empty checkpoint behind.
+- **The scope check** leaves alone files that were changed before the run, and the run's own records.
+- **`fix.md` and `implement.md` are back under 20,000 bytes** (18,900 and 14,741), and their size ceilings are gone.
+- The code-reviewer template's verdict line is APPROVE / WARNINGS / BLOCK.
+- The implementing agents' Reuse check no longer mentions a code graph.
+- Docs: `docs/other-commands.md`, `docs/feature-flow-build-to-finish.md`, `docs/agents.md`, `docs/install-update-files.md`, `docs/autonomous-mode.md`; `DEVELOPMENT-STATUS.md`.
+- Template version: 1.66.0 → 1.67.0
+
+### For existing projects
+- `update.sh` replaces `fix.md` and `implement.md` (an edited copy is backed up) and adds the two parts.
+- `/frg:fix` costs more per run: tests, the full review, and in autonomous mode a repair for every Warning.
+- **Commit or unstage before you start.** Both commands stop when something is staged. In wrapper mode they also stop when the source repository has uncommitted changes; commit or stash them first.
+- **Agent templates.** Your code-reviewer agent gets the new verdict line by the three-way merge, and your implementing agents lose the "code graph" phrase. An agent you edited keeps its own lines, and the commands judge a review by its findings either way.
+- A run interrupted under 1.66.0 resumes as before.
+- **Not changed yet:**
+  - The task-review guard can still be skipped by deleting `.claude/wip.md` before the `— complete` commit.
+  - In wrapper mode, a run that creates an untracked nested repository with no commits makes its source commit fail with an error.
+
 ## [1.66.0] - 2026-12-18
 
 After a compaction, Claude re-reads what the summary dropped: the files the current step uses and, when it did not come back, the command itself.

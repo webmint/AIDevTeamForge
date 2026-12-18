@@ -41,7 +41,7 @@ Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (
 
 {{AGENT_LIST}}
 
-**Agent Selection** is automatic in `/frg:implement` based on the task's assigned agent. You can also launch agents directly using the Task tool.
+**Agent Selection** is automatic in `/frg:implement` based on the task's assigned agent. You can also launch agents directly using the Agent tool.
 
 ## Enforced Quality Gates
 

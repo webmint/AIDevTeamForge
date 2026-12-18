@@ -16,8 +16,7 @@ for the binding, not defaults): top-level Python definitions `{"files": ["src/**
 A name is new when an added line of a matching file declares it and no file of the same entry declared it at the base
 revision, so a redefinition, a move or a `create or replace` of an existing object is not listed. A definition that
 moves between files stays known when the pattern's `regex` is unchanged: the base profile's files for that regex count
-too (read with `git show <base>:<profile>`; an absent or unparseable base profile means the branch globs only). The
-code graph's change detection, where a project has one, may add to this list; the script is the stack-neutral form.
+too (read with `git show <base>:<profile>`; an absent or unparseable base profile means the branch globs only).
 
 Usage:
   python3 scripts/forge/new-exports.py [--base <rev>] [--profile <path>]
