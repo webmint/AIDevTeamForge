@@ -15,7 +15,7 @@ Detects source files that changed since documentation was last updated and invok
   - **Empty**: Auto-detect. Finds the last commit that touched `docs/` and diffs source files from there to HEAD.
   - **`--since <commit>`**: Manual override. Diff source files from the given commit to HEAD.
   - **`--module <name>`**: Refresh docs for a specific module/directory only. Scans all source files in that module regardless of git history.
-  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (which already preserves existing docs via its rule 7). Use when docs are severely out of date.
+  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (its prompt's "Existing Docs": update in place, never rewrite one whole). Use when docs are severely out of date.
 
 ## When to Use
 
@@ -166,7 +166,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
    - Removed public APIs whose docs should be cleaned up
 3. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments
 4. For each affected module, check if a corresponding doc exists in `docs/features/` or `docs/api/`:
-   - If it exists → update it with the new/changed APIs
+   - If it exists → update it with the new/changed APIs; a doc that already covers its topic accurately stays as it is
    - If it doesn't exist but the module now has significant public APIs → create `docs/features/[module-name].md`
 5. If architecture or cross-module patterns changed, update `docs/architecture.md`
 6. If a public API was removed, remove it from the `docs/` files
@@ -254,11 +254,3 @@ If anything noteworthy was discovered during the refresh, update `.claude/memory
 - **New patterns**: If the tech-writer introduced documentation for a pattern not previously documented
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`.
-
-## IMPORTANT RULES
-
-1. **Delta only** — without `--all`, only read and document files in the git delta. Do not scan the broader codebase
-2. **User approval required** — always show the scope and wait for confirmation before making changes
-3. **Preserve existing docs** — update, don't replace. If existing docs cover a topic accurately, leave them alone
-4. **No logic changes** — the tech-writer may only update `docs/` files and correct doc comments the change made wrong. Never modify code logic
-5. **Honest reporting** — if the tech-writer skipped files, report why. Don't hide "no docs needed" decisions

@@ -1,6 +1,6 @@
 # /frg:review — Expert Code Review
 
-Launches specialist review agents (security, performance, test assessment) on completed feature code. Produces a structured review report for `/frg:verify` to incorporate into its verdict.
+Launches specialist review agents (security, performance, test assessment) on completed feature code. Produces a structured review report for `/frg:verify` to incorporate into its verdict. It renders no overall verdict (`/frg:verify` does) and fixes no code.
 
 ## Usage
 ```
@@ -31,6 +31,8 @@ Proceeding with review of current state.
 ```
 
 **Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2, 3 and 6 and the completeness warning. The changed files are `git diff --name-only <base>` (`<base>` as in Phase 4.5; in the Source Root in wrapper mode). A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
+
+Phases 2–4.7 run together: set `<base>` (Phase 4.5) first, then launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run.
 
 ## PHASE 2: Security Review
 
@@ -128,7 +130,7 @@ Each false sentence is a **Warning**, fixed before `/frg:verify` (the fix is the
 
 ## PHASE 5: Write Review Report
 
-Read `.claude/commands/_writing.md` → "Reports", then save the structured review report to `specs/[feature]/review.md`:
+Read `.claude/commands/_writing.md` → "Reports", then save the structured review report to `specs/[feature]/review.md` (a rerun overwrites it); in it, a constitution violation from any agent is Critical, never lowered:
 
 ```markdown
 # Review Report: [<KEY|NNN>-feature-name]
@@ -228,12 +230,3 @@ Full report: specs/[feature]/review.md
 
 Next: Run `/frg:verify` to validate acceptance criteria and render verdict.
 ```
-
-## IMPORTANT RULES
-
-1. **Review does not render a verdict** — it produces findings with severity levels. The verdict is `/frg:verify`'s job, which incorporates these findings
-2. **Review does not fix code** — it identifies issues, not patches
-3. **Idempotent** — running `/frg:review` again overwrites `review.md` with fresh findings
-4. **All agents run in parallel when possible** — launch security, performance, test assessment, the adoption check and the comment truth check concurrently to minimize execution time; run the structural check yourself meanwhile
-5. **Constitution violations are always Critical** — never downgrade a constitution-related security finding
-6. **No check is skipped silently** — a phase that did not run, or that another agent covered, gets its one line in the report; `/frg:finalize` carries it to `summary.md`

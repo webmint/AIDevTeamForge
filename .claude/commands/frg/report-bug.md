@@ -1,6 +1,6 @@
 # /frg:report-bug — Report a Bug for Later
 
-Creates a structured bug report file in `bugs/` for tracking and later fixing via `/frg:fix` or `/frg:specify`.
+Creates a structured bug report file in `bugs/` for tracking and later fixing via `/frg:fix` or `/frg:specify`. It records only: no diagnosis, no fix (`/frg:fix` diagnoses).
 
 ## Usage
 ```
@@ -17,9 +17,9 @@ Creates a structured bug report file in `bugs/` for tracking and later fixing vi
 Extract from `$ARGUMENTS`:
 1. **Description**: The quoted or unquoted text describing the bug
 2. **File** (optional): Value after `--file` flag
-3. **Severity** (optional): Value after `--severity` flag — must be one of: Critical, Warning, Info. Defaults to Warning
+3. **Severity** (optional): Value after `--severity` flag — must be one of: Critical, Warning, Info. Defaults to Warning; Critical only when the user says so or the bug clearly prevents core functionality
 
-If `$ARGUMENTS` is empty, ask the user to describe the bug before proceeding.
+If `$ARGUMENTS` is empty, ask the user to describe the bug before proceeding. Several bugs in one message: one file each; Phases 2–4 run per bug.
 
 If `--file` is provided, verify the file exists. If it doesn't, warn the user but continue (the bug report is still useful without a valid file path).
 
@@ -86,11 +86,3 @@ Bug reported: bugs/NNN-short-description.md
 To fix this bug, run: /frg:fix bugs/NNN-short-description.md
 To escalate to a full spec: /frg:specify "Bug NNN: [title]"
 ```
-
-## IMPORTANT RULES
-
-1. **One bug per file** — if the user describes multiple bugs, create separate files for each
-2. **Severity defaults to Warning** — only use Critical if the user explicitly says so or the bug clearly prevents core functionality
-3. **Don't diagnose** — this command only records the bug. Diagnosis happens in `/frg:fix`
-4. **Kebab-case slugs** — 2-4 words, descriptive: `null-cart-total`, `missing-auth-check`, `broken-date-format`
-5. **Sequential numbering** — always scan `bugs/` to find the next number, never hardcode or guess

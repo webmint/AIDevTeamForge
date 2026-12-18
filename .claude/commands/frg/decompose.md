@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /frg:decompose — An Intent into a Tree of Tickets
 
-Turns a request too large for one feature into a tree of tickets. A **leaf** is one vertical slice, the size of one feature, that `/frg:research` starts: a ticket or a subtask. A **container** (an epic, or a ticket with subtasks) only groups leaves and holds no work of its own. It writes `decompositions/YYYY-MM-DD-<slug>.md` and, with Jira, creates the issues and their links after the user confirms.
+Turns a request too large for one feature into a tree of tickets. A **leaf** is one vertical slice, the size of one feature, that `/frg:research` starts: a ticket or a subtask. A **container** (an epic, or a ticket with subtasks) only groups leaves and holds no work of its own. It writes `decompositions/YYYY-MM-DD-<slug>.md` and, with Jira, creates the issues and their links after the user confirms. It changes no code; its only workspace write is that file, never committed.
 
 Not part of the workflow chain and not run by `/frg:conduct`: no autonomous points, no delivery ledger, no roadmap rows. A request that is one feature goes straight to `/frg:research`.
 
@@ -175,7 +175,7 @@ The picks of steps 2 and 3 go in one `AskUserQuestion` call.
 
 **No, a failed read in Choose, or no type fitting a level** (say why): the choices made in this run are removed from the header (recorded ones the created issues used stay); nothing is created; the file stays, and `/frg:decompose decompositions/<file>.md` creates them later. Go to Next Steps.
 
-**Create**: the containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again.
+**Create**: the containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again, edited or deleted (a link is not an edit).
 - **The summary** is the heading without `### <n>. <level>: `; a child names its container's key in the create tool's parent field.
 - **Keys at creation.** Before sending, put the key before the title of each issue of this decomposition already created, wherever the text names it (`PROJ-123 <title>`): the parent in `Context:`, the leaves in `Out of scope:` and `Depends on:`. An issue not yet created stays a title, and `Split into:` stays titles: no issue is edited after creation. Nothing else changes from the approved text.
 - **The description** shows each section in Jira as its own labelled section. Check the create tool's schema for its format. Markdown: each section is a paragraph opening with its label in bold (`**Outcome:**`), sections separated by a blank line, `- ` items as a list. Atlassian Document Format: each section is a paragraph opening with its label as strong text, items as a bullet list. The file keeps the template text.
@@ -193,8 +193,3 @@ Name the file, then list the leaves in dependency order: `/frg:research <KEY>` f
 - Mark the leaves that depend on no other leaf: two or more of them can start in parallel.
 - **When everything waits on one leaf** (every other leaf depends on it, directly or through other leaves; the usual case when nothing existed), say so plainly: start with that leaf; the rest after it.
 - Never imply that leaves can start in parallel when they cannot.
-
-## IMPORTANT RULES
-
-1. **Read-only for the code**: the only workspace write is the file, left uncommitted.
-2. **The tracker only after the yes** (PHASE 7), and only new issues and the links between them. No issue is ever edited or deleted, an existing parent and its children included (a link is not an edit), and a failed call is never retried.

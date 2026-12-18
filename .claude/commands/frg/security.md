@@ -1,6 +1,6 @@
 # /frg:security — Security Review
 
-On-demand security review of specific files, directories, or the entire codebase. Uses the security-reviewer agent with constitution and memory context. Read-only — reports findings, does not modify code.
+On-demand security review of specific files, directories, or the entire codebase. Uses the security-reviewer agent with constitution and memory context. Read-only — reports findings; modifies no file, fixes nothing, commits nothing.
 
 ## Usage
 ```
@@ -71,7 +71,7 @@ Launch the **security-reviewer** agent with:
 2. Constitution security rules
 3. MEMORY.md security-related entries
 4. Related files for data flow context (if file mode)
-5. Instruction: "Review the provided code for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and remediation suggestions."
+5. Instruction: "Review the provided code for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read up to 3 related files it passes through (file mode: the related files given)."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -80,7 +80,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 For each module/batch, launch a security-reviewer subagent with:
 1. The module's source files
 2. Constitution security rules
-3. Instruction: "Scan for security vulnerabilities. Focus on: hardcoded secrets, injection vectors, auth gaps, unsafe code patterns, data exposure, input validation gaps. Return structured findings."
+3. Instruction: "Scan for security vulnerabilities. Focus on: hardcoded secrets, injection vectors, auth gaps, unsafe code patterns, data exposure, input validation gaps. Return structured findings: file:line, severity and a specific remediation for each. Trace user input from its entry point to storage and output within your module."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -108,7 +108,7 @@ After all subagents complete, consolidate:
 
 ### Medium (defense-in-depth gap)
 - [file:line] — [description]
-  → Remediation: [suggestion]
+  → Remediation: [specific fix]
 
 ### Info (hardening suggestion)
 - [observation]
@@ -121,15 +121,5 @@ After all subagents complete, consolidate:
 
 ### Summary
 - Critical: N | High: N | Medium: N | Info: N
-- Top priorities: [top 3 most important findings]
+- Top priorities: [top 3 findings, exploitable before theoretical]
 ```
-
-## IMPORTANT RULES
-
-1. **Read-only** — do not modify any files, do not fix issues, do not commit anything
-2. **Be specific** — cite file and line, include CWE identifier for Critical/High
-3. **Include remediation** — every finding must have a specific fix suggestion
-4. **No false confidence** — always include the "Not Checked" section. This is code review, not a penetration test
-5. **Check constitution** — project-specific security rules override generic advice
-6. **Prioritize exploitable issues** — real vulnerabilities over theoretical risks
-7. **Data flow matters** — trace user input from entry point to storage/output. Single-file review misses flow-based vulnerabilities, so read related files for context

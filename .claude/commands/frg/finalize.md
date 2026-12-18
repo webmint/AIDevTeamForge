@@ -17,7 +17,7 @@ Skip when `SOURCE_ROOT` is `.`. Phase 3 squashes the source repository with `.cl
 ## PHASE 1: Gate Check
 
 1. Read the spec file (from `$ARGUMENTS` or most recent completed feature directory in `specs/`). Its overview (for Phase 1.4 and the squash messages) is `## 1. Overview`, or `## 1. Summary` in a `**Format**: 2` spec
-   - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first."
+   - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first." Finalize does not verify the code again.
 2. Read the feature's `plan.md` (architecture context for tech-writer)
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/` — extract Completion Notes (files changed) to build the changed files list for tech-writer
    - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/frg:implement` to complete it first."
@@ -35,7 +35,7 @@ Skip when `SOURCE_ROOT` is `.`. Phase 3 squashes the source repository with `.cl
    ```
    git log --oneline --grep="\[WIP\]\|\[checkpoint\]" [DEFAULT_BRANCH]..HEAD
    ```
-   If no WIP or checkpoint commits found: "Nothing to finalize — no WIP commits found. Feature may have already been finalized."
+   If no WIP or checkpoint commits found: "Nothing to finalize — no WIP commits found. Feature may have already been finalized." Then stop; this is not an error.
 
 ## PHASE 1.4: Feature Summary
 
@@ -240,11 +240,4 @@ In words (`CLAUDE.md` → "Talking to the User"):
 Feature is ready for PR.
 ```
 
-## IMPORTANT RULES
-
-1. **Finalize does not verify code** — it assumes `/frg:verify` has already approved. The gate check (spec Complete) enforces this
-2. **Squash is the last operation** — the summary and the docs are written and committed as `[WIP]` before squash so they're included in the clean commit
-3. **Idempotent safety** — if no WIP commits exist, finalize no-ops gracefully instead of failing
-4. **No auto-invoke** — finalize does not automatically run any other command. The user decides what's next
-5. **Wrapper mode squash** — both the wrapper repo and the source repo are squashed. Source repo follows the ticket-ID format from the branch name
-6. **Session state closes with the feature** — Phase 3.5 overwrites `.claude/session-state.md` after the squash, so no later session reads the finished feature's last task as current work
+Start no other command; the user decides the next step.
