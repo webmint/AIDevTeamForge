@@ -5,6 +5,22 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.66.0] - 2026-12-18
+
+After a compaction, Claude re-reads what the summary dropped: the files the current step uses and, when it did not come back, the command itself.
+
+### Added
+- **`CLAUDE.md` rule "After a Compaction"** (Session Continuity). While a Forge command is still running, Claude re-reads after a compaction the files the current step tells it to read (its `_*.md` parts, checklists, `storage-rules.md`; a conductor runner also `_autonomous-mode.md`), `.claude/wip.md` if it exists when running `/frg:implement` or `/frg:fix` (a marker of another command is left alone), and the command itself from `.claude/commands/frg/<name>.md` unless its full text came back after the summary, then continues at the same step. A command that stopped and told you how to resume still waits for you.
+
+### Changed
+- **Why commands stay under 20,000 bytes.** The Claude Code docs say only the first 5,000 tokens of an invoked command come back after a compaction. Measured on Claude Code 2.1.352, commands came back whole (three commands, about 106 KB), so the size budget stays as a margin for when the documented cap applies; the size ceilings do not change. What a compaction does lose: the parts a command read with Read, and the whole command when it was read with Read (the conductor started by the start note, the gate runners) or the session was resumed before compacting. The new rule covers these.
+- Docs: `docs/feature-flow-build-to-finish.md` (context pauses) and `docs/autonomous-mode.md` (the conductor after a compaction).
+- Template version: 1.65.0 → 1.66.0
+
+### For existing projects
+- Your `CLAUDE.md` gets the new subsection through the usual three-way merge on update.
+- Measured on one probe per case: when Claude needs exact values after a compaction it already re-checks them itself, so the rule is a safety line for steps whose text it no longer has, not a measured fix. Whether a runner's command comes back after the runner itself compacts is not measured.
+
 ## [1.65.0] - 2026-12-17
 
 The conductor is the default way of working: name a task or a ticket in a session, and the whole cycle runs, research first. You are asked at the spec, the plan and before the pull request opens; after it opens, an independent `/frg:review-pr` runs in a separate session and you choose which of its findings to fix.
