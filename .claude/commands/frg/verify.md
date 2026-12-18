@@ -80,7 +80,7 @@ If it exists, launch the **ac-verifier** agent with:
 6. The list of changed files across all tasks (for code-reading fallback on items that cannot be browser/API verified)
 7. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ### 3.3: Merge Results
 

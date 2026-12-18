@@ -175,11 +175,11 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 Launch the tech-writer agent with the combined prompt (Part 1 + Part 2).
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ### 3.2: Batched Invocation (21–50 files)
 
-For each affected module, launch a separate tech-writer agent with only that module's files. Use the same prompt structure as 3.1 but scoped to one module. The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+For each affected module, launch a separate tech-writer agent with only that module's files. Use the same prompt structure as 3.1 but scoped to one module. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Run up to 3 tech-writer agents in parallel if modules are independent.
 

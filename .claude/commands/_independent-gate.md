@@ -30,7 +30,7 @@ Referenced by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:brea
 
 ## Reviewer Prompt
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Fill `<…>`; add only the gate's inputs, and paste these lines verbatim, never paraphrased:
 - spec-gate: the lines of "Spec-gate checks" step 2.

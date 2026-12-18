@@ -46,11 +46,11 @@ When sources conflict, earlier entries win:
 
 ## Interactive Points
 
-A point is autonomous only when "When It Applies" holds; then its behaviour is the `**Autonomous mode**` line at its step. A point kept interactive returns `blocked (user gate <point>)`.
+A point is autonomous only when "When It Applies" holds; then its behaviour is the text at the place its row names: an `**Autonomous mode**` line, `_approval.md` → "Conductor Mode" for `specify` and `plan`, "Pull Requests" for `pr`. A point kept interactive returns `blocked (user gate <point>)`.
 
 | Point | Where | Gist |
 |-------|-------|------|
-| `branch` | `/frg:specify` 0.3; `/frg:research` Phase 5 step 2 | Switch to `DEFAULT_BRANCH`, then create the spec branch |
+| `branch` | `/frg:specify` 0.3; `/frg:research` Phase 5 "If yes" item 2 | Switch to `DEFAULT_BRANCH`, then create the spec branch |
 | `default-branch` | `/frg:specify` 0.2 | Use `DEFAULT_BRANCH`; never ask |
 | `audit-gate` | `/frg:specify` 0.4 | Audit due: STOP 8; an unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 5 | Several ticket keys: `blocked (user gate ticket)` |
@@ -84,8 +84,8 @@ An artifact that the user never saw is approved on evidence, not on trust: the g
 
 ## What Every Runner Follows
 
-- **Run the skill**: a phase runner invokes the Forge command its prompt names (Skill tool) and runs it to completion, applying "When It Applies" and the step's **Autonomous mode** line at each interactive point. It launches the command's specialist agents itself.
-- **Wait for nested agents**: return only after the completion notification of every agent you launched, and after every background shell command you started has ended or been stopped; stop every background shell you started before you return. Never hand back while one runs: ending your turn without a hand-back is how you wait, and the notification wakes you on its own. Never wait with sleep loops, background `sleep` timers or `until` polls; a wait on an external condition is one foreground command with a bounded timeout. A busy nested agent is never a reason to return `blocked`: wait for its completion notification. In autonomous mode `.claude/hooks/forge/nested-wait-guard.py` refuses a hand-back while work you launched is pending.
+- **Run the skill**: a phase runner invokes the Forge command its prompt names (Skill tool) and runs it to completion, applying "When It Applies" and, at each interactive point, the text at the place the index names. It launches the command's specialist agents itself.
+- **Wait for nested agents**: return only after the completion notification of every agent you launched, and after every background shell command you started has ended or been stopped. Never hand back while one runs: ending your turn without a hand-back is how you wait, and the notification wakes you on its own. Never wait with sleep loops, background `sleep` timers or `until` polls; a wait on an external condition is one foreground command with a bounded timeout. A busy nested agent is never a reason to return `blocked`: wait for its completion notification. In autonomous mode `.claude/hooks/forge/nested-wait-guard.py` refuses a hand-back while work you launched is pending.
 - **Check output stays out of context**: run every check (type check, lint, tests, build) through `scripts/forge/gate.sh <name> -- <command>`; read the log only with a targeted search, to diagnose a failure.
 - **Searches on Haiku**: launch read-only codebase searches as `subagent_type: Explore` with the Agent tool's `model: haiku`. For a long file, read the Explore digest instead of the whole file.
 - **Reading budget**: read each file once per run, and only the part you need (`offset`/`limit`, a heading, `grep`) unless you need all of it; re-read it only when it changed since. A Bash command whose output may run past ~50 lines (other than the checks, which go through `gate.sh`) writes to a file that you read with `tail` or `grep`.

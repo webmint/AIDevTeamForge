@@ -96,19 +96,19 @@ Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and i
 4. The checklist `.claude/checklists/task-review.md`, when it exists and its `**Gate**:` line does not say `off`: report every failed item by its id.
 5. Instruction: "Run your whole checklist at maximum strictness. The author's skill level is unknown: verify every claim against the file content at the PR head, not against the diff's framing. For architecture and patterns, search the rest of the repository (not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds. A new way of doing something the repository already has a pattern for is at least a Warning, even when the new code works. A hand-written type that overlaps a generated or shared type is Critical. Constitution violations are Critical. A fix that reads a value from another field or source names each place that writes that source and what it writes there; a fix not checked that way says 'unverified'."
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 2.5: Comment and Document Truth
 
 When step 5 fetched the PR head, run `/frg:review` → PHASE 4.7 with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`, telling the agent to read the final code at that ref (`git show refs/forge/review-pr/<N>:<path>`). Each false sentence is a **Warning** under Constitution & Architecture. Without the PR head, list the check under "Not reviewed".
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 3: Security Review
 
 If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent (its full content opens the prompt). Give it the diff, the changed files and how to read them at the PR head, the criteria list and the PR description as in PHASE 2 item 2, the constitution's security rules and the relevant MEMORY.md entries. Instruction: "Constitution violations are Critical regardless of other severity factors. The author's skill level is unknown: verify, do not trust the diff's intent."
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 If the agent doesn't exist, note in the report: _Skipped — no security-reviewer agent configured._
 
@@ -116,13 +116,13 @@ If the agent doesn't exist, note in the report: _Skipped — no security-reviewe
 
 If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent with the diff, the changed files and how to read them at the PR head, the criteria list as in PHASE 2 item 2 (performance-relevant criteria) and the MEMORY.md anti-patterns. If it doesn't exist, launch the **code-reviewer** agent instead, with the same inputs and "Answer only the scale questions"; its `### Performance` findings fill the performance section, which notes: _Covered by the code reviewer; no performance-analyst agent configured._ If neither agent exists, note: _Skipped — no performance-analyst or code-reviewer agent configured._
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 5: Test Assessment
 
 If `.claude/agents/qa-engineer.md` exists, launch the **qa-engineer** agent with the diff, the changed files and how to read them at the PR head, the criteria list as in PHASE 2 item 2, the PR's test files, and the checklist `.claude/checklists/test-lens.md` when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), and counts coverage against the list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). It does not write tests. If it doesn't exist, note in the report: _Skipped — no qa-engineer agent configured._
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 6: Report
 

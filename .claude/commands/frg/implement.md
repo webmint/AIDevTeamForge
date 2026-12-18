@@ -154,7 +154,7 @@ Task file: specs/[feature]/tasks/[NNN-title.md]
 
 **MANDATORY**: Use the Agent tool to launch the agent in the task's "Agent" field for every task, even a one-line change, a boilerplate file, or "trivial" work. You are the orchestrator: you delegate, verify, and coordinate; agents write the code.
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 The agent prompt:
 

@@ -85,7 +85,7 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 ## Implementer Rules
 
-Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own. The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 ```
 2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them
 3. Known pitfalls for this area: [from MEMORY.md]
@@ -118,7 +118,7 @@ After the caller lists its own checks, run these. Run each command check (type c
 
 **If any check fails** → the self-repair loop (max 3 attempts). For each attempt:
 1. Collect all error output (type-check errors, lint errors, build errors, test failures, the caller's failed checks).
-2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; the full error output; the files changed so far; the caller's repair inputs; and the instruction: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed."** The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; the full error output; the files changed so far; the caller's repair inputs; and the instruction: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed."** Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 3. Run "WIP Commit" (`repair attempt [M]/3`).
 4. Re-run ALL the checks.
 
@@ -126,7 +126,7 @@ After the caller lists its own checks, run these. Run each command check (type c
 
 ## Code Review
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Launch the **code-reviewer** agent on all changed files, with:
 1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits).
@@ -152,7 +152,7 @@ Warning (should fix): [file:line] — [description]
 Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the Warnings go to <OPEN>) · 3. Stop (keep WIP state)
 ```
 
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the diagnosis's approved copies list) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred. Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review, never folded into it. When the "Verify" checks fail after it, return to the commit it started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and neither the 3-attempt self-repair loop nor the stop after 3 attempts applies.
+**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the diagnosis's approved copies list) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred ("Instruction and config files" below excepted). Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review, never folded into it. When the "Verify" checks fail after the Warning repair run, return to the commit that run started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and neither the 3-attempt self-repair loop nor the stop after 3 attempts applies.
 
 Wait for the user's response:
 - **Address now**: launch a repair agent to fix the review issues; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:

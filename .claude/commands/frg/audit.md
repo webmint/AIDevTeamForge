@@ -130,7 +130,7 @@ First delete any `audits/.tmp-*.md` left by an interrupted run: Phase 4 would re
 7. **Append the closing mode reminder as the very last instruction** (see 3.3) — the most-recent instruction wins over the agent's baked-in polite tone.
 8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` instead of returning them inline. The parent will stream-consolidate from these temp files in Phase 4.
 
-The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ### 3.1 — Agent-specific focus blocks
 
@@ -217,7 +217,7 @@ For 200+ file codebases using module subagents, run **one module** through Batch
 
 The mislogic hunt reads file by file; it does not see that one rule is written in five places, that a shared helper is bypassed, or that a closed set is spread as literals. This lens measures that. It produces the report's `## Structure` section, which feeds the theme status and triage (Phase 4.7) and the learning step (Phase 5).
 
-**Who runs it**: one dedicated pass by the `architect` agent (its file content, the Adversarial Preamble, then the **Structural Lens** block below instead of the Mislogic Hunt Checklist, then the Output Contract with `Lens: structural`, then the closing reminder). Without an installed `architect`, skip the lens and note it in the report. On a large scope the parent `/frg:audit` may launch the lens as up to three `architect` passes in parallel (for example S1–S3, S4, S5), each over the whole search scope and each with the steps it runs; it never splits by module (a subagent cannot launch subagents of its own). A single pass writes `audits/.tmp-structural.md`; split passes write `audits/.tmp-structural-1.md`, `-2.md`, `-3.md`, one each, and Phase 4.1 reads each as its own agent. The pass that runs S1 appends the S1 measurements after its findings under a `## Measurements` heading, and the pass that runs S2 appends the S2 concept table under a `## Concepts` heading (Phase 4 copies both into the report). The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+**Who runs it**: one dedicated pass by the `architect` agent (its file content, the Adversarial Preamble, then the **Structural Lens** block below instead of the Mislogic Hunt Checklist, then the Output Contract with `Lens: structural`, then the closing reminder). Without an installed `architect`, skip the lens and note it in the report. On a large scope the parent `/frg:audit` may launch the lens as up to three `architect` passes in parallel (for example S1–S3, S4, S5), each over the whole search scope and each with the steps it runs; it never splits by module (a subagent cannot launch subagents of its own). A single pass writes `audits/.tmp-structural.md`; split passes write `audits/.tmp-structural-1.md`, `-2.md`, `-3.md`, one each, and Phase 4.1 reads each as its own agent. The pass that runs S1 appends the S1 measurements after its findings under a `## Measurements` heading, and the pass that runs S2 appends the S2 concept table under a `## Concepts` heading (Phase 4 copies both into the report). Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 **Structural Lens block** (verbatim, appended to the agent prompt; the parent fills `<…>` from Phase 1):
 

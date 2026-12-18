@@ -83,7 +83,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 Phase runner (fill `<…>` as `CLAUDE.md` → "Prompts for Agents" says; add only the listed inputs; the first line is parsed by `scripts/forge/spec-cost.py`):
 ```
 Forge conductor mode, phase runner. Phase: <phase>[ task <NNN> | wave W<n>]. Feature: <specs/<KEY|NNN>-* or "new: <topic>">. Branch: <branch>.
-Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, do what the step's **Autonomous mode** line says. Invoke Skill "<command>" with args "<args>" and run it to completion.
+Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, follow the text at the place the index names. Invoke Skill "<command>" with args "<args>" and run it to completion.
 Inputs: <the roadmap row or description; the previous phase's result block; the feature directory for /frg:specify; the feature directory and the authoring run report path for a gate phase; the bug file for /frg:fix; each intent question with the user's answer, verbatim, for a resumed /frg:verify>.
 Wait for your nested agents by their completion notifications: never with sleep loops, background timers or `until` polls; stop every background shell you started before you return.
 Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md. Return only the result block (`_autonomous-mode.md` → "Result block").

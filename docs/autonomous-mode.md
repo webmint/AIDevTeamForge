@@ -117,7 +117,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 
 **Decided by the runner, and recorded.**
 
-- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec, the plan or the fix report.
+- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan.
 - Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. On an unrelated branch it switches to `DEFAULT_BRANCH` and creates the spec branch there.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
 - Saving the research report: always yes; this creates the feature folder and its spec branch. A folder of the same ticket with no spec yet is reused without asking when its report is committed and unchanged; an uncommitted or changed report there comes back to you.
