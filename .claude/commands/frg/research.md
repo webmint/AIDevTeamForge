@@ -206,11 +206,11 @@ The full report was already displayed in Phase 4. Now ask the user whether to sa
 
 First the size check of `.claude/storage-rules.md` → "Feature Size"; after a split, the saved report is the Phase 4 report plus `**This part**:` and `## Split`; nothing else is rewritten. Then use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory>/`?"**, naming the directory it will create. Recommend Yes when an issue was read (an unsaved report's `/frg:specify` line carries only the request, not the issue text) or after a split (an unsaved report records no choice).
 
-**Autonomous mode** (`_autonomous-mode.md`, point `research-save`): save it without asking; when the request holds several ticket keys, return `blocked (user gate ticket)` with the keys before creating anything (point `ticket`).
+**Autonomous mode** (`_autonomous-mode.md`, point `research-save`): save it without asking, as "If yes" below, reusing without asking a same-ticket directory that has no `spec.md` and whose report is tracked and unmodified (`git status --porcelain <report>` prints nothing); when that report is untracked or modified, return `blocked (user gate research-save)` with its path. The result block names the directory. When the request holds several ticket keys, return `blocked (user gate ticket)` with the keys found before creating anything (point `ticket`).
 
 - **If yes**: the report starts the feature's directory and spec branch.
   1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories". When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 5.
-  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3 (autonomous point `branch`).
+  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3 (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
   3. **Write** `specs/<directory>/research-report.md`, then commit it alone (follow the **Commit Convention** section in CLAUDE.md): `git add specs/<directory>/research-report.md && git commit -m "[WIP] Research: <directory>"`.
   4. Confirm: `Saved to specs/<directory>/research-report.md on branch spec/<directory>`
 - **If no**: Do nothing. The research stays in the console only.

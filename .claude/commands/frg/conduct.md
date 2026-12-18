@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /frg:conduct — Autonomous Delivery (Conductor)
 
-Runs the whole spec cycle (`/frg:research` → `/frg:specify` → spec-gate → `/frg:plan` → plan-gate → `/frg:breakdown` → `/frg:implement` waves → `/frg:review` → `/frg:verify` → closing) with one subagent per phase, and keeps this main session small. The runners follow `.claude/commands/_autonomous-mode.md` at every point where a command would ask the user.
+Runs the whole spec cycle (`/frg:research` → `/frg:specify` → spec-gate → `/frg:plan` → plan-gate → `/frg:breakdown` → `/frg:implement` waves → `/frg:review` → `/frg:verify` → closing) with one subagent per phase, and keeps this main session small. The runners follow `.claude/commands/_autonomous-mode.md` and, at each point where a command would ask the user, the step's autonomous line.
 
 ## Usage
 ```
@@ -83,7 +83,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 Phase runner (fill `<…>` as `CLAUDE.md` → "Prompts for Agents" says; add only the listed inputs; the first line is parsed by `scripts/forge/spec-cost.py`):
 ```
 Forge conductor mode, phase runner. Phase: <phase>[ task <NNN> | wave W<n>]. Feature: <specs/<KEY|NNN>-* or "new: <topic>">. Branch: <branch>.
-Follow .claude/commands/_autonomous-mode.md at every interactive point and in "What Every Runner Follows". Invoke Skill "<command>" with args "<args>" and run it to completion.
+Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, do what the step's **Autonomous mode** line says. Invoke Skill "<command>" with args "<args>" and run it to completion.
 Inputs: <the roadmap row or description; the previous phase's result block; the feature directory for /frg:specify; the feature directory and the authoring run report path for a gate phase; the bug file for /frg:fix; each intent question with the user's answer, verbatim, for a resumed /frg:verify>.
 Wait for your nested agents by their completion notifications: never with sleep loops, background timers or `until` polls; stop every background shell you started before you return.
 Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md. Return only the result block (`_autonomous-mode.md` → "Result block").

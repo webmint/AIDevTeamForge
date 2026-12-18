@@ -53,7 +53,7 @@ A value within what the spec allows (a timeout, an interval, a batch size) is no
 - One that changes what an acceptance criterion, an Out of Scope line or a spec decision says, or adds what the request did not ask for (a new feature, channel or flow), is not a plan decision. Filling a case the criteria leave open (an error message, the behaviour on an edge case) is. For one that is not a plan decision, say so, list the other answers given so far in the stop message so the user can give them again on the re-run, and stop before Phase 2; `/frg:plan` runs again after `/frg:specify` revises the spec; that run rewrites the files this one saved.
 - **They hold.** A plan-gate fix or a HARD GATE change that would overturn one goes back to the user, never into the fix loop.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): each open choice is answered as that point says; one that is a costly product decision or needs a constitution change stops the run (STOP 1 or 2). A choice that takes the recommended option has the why `recommended, not settled (autonomous)`.
+**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open choice from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"). When they do not answer it, take the recommended option; its why is `recommended, not settled (autonomous)`. A costly product decision or a needed constitution change is a STOP (1 or 2).
 
 ## Runtime
 

@@ -208,6 +208,8 @@ Commit the review report:
 git add specs/[feature]/review.md && git diff --cached --quiet || git commit -m "[WIP] Review report: [feature-name]"
 ```
 
+**Autonomous mode**: a conductor runner lists every Critical under `blockers:` (status `done`) and fixes nothing; the conductor runs one `/frg:fix` per Critical (`/frg:conduct` → "Runner Outcomes").
+
 ## PHASE 6: Present Summary
 
 Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the User"):

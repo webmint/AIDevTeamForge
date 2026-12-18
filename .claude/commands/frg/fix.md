@@ -110,7 +110,7 @@ Test files the fix adds or updates (its **Test** line) do not count toward the 5
 
 **Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1 — return `blocked` with the scope estimate; never proceed.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:specify`; never proceed.
 
 ## PHASE 2: Diagnose
 
@@ -157,7 +157,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path) and record it in the fix report; the code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 

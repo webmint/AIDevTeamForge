@@ -152,7 +152,7 @@ Warning (should fix): [file:line] — [description]
 Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the Warnings go to <OPEN>) · 3. Stop (keep WIP state)
 ```
 
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the diagnosis's approved copies list) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred. When the "Verify" checks that confirm a Warning fix fail, revert that fix and record the Warning in `<OPEN>`; this is not a STOP, and neither the 3-attempt self-repair loop nor the stop after 3 attempts applies.
+**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the diagnosis's approved copies list) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred. Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review, never folded into it. When the "Verify" checks fail after it, return to the commit it started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and neither the 3-attempt self-repair loop nor the stop after 3 attempts applies.
 
 Wait for the user's response:
 - **Address now**: launch a repair agent to fix the review issues; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
@@ -160,7 +160,7 @@ Wait for the user's response:
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
-  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md` or `.claude/project-config.json` is reported to the user, not fixed.
+  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed.
 - **Continue**: only with no Critical issues. Go on with the Warnings in `<OPEN>`.
 - **Stop**: keep the WIP marker and commits. Report the state for manual handling.
 
