@@ -38,9 +38,9 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 51702 ;; setup-wizard.md) echo 40673 ;; implement.md) echo 29953 ;;
-    fix.md) echo 26815 ;; plan.md) echo 22120 ;; conduct.md) echo 23990 ;;
-    _autonomous-mode.md) echo 20531 ;;
+    audit.md) echo 51702 ;; setup-wizard.md) echo 40673 ;;
+    plan.md) echo 22120 ;; conduct.md) echo 23990 ;;
+    _autonomous-mode.md) echo 20525 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -73,6 +73,8 @@ check "specify checks partial installed" '[ -f "$P2/.claude/commands/_specify-ch
 check "test rules partial installed" '[ -f "$P2/.claude/commands/_test-rules.md" ]'
 check "decompose parts partial installed" '[ -f "$P2/.claude/commands/_decompose-parts.md" ]'
 check "fix change partial installed" '[ -f "$P2/.claude/commands/_fix-change.md" ]'
+check "implement pipeline partial installed" '[ -f "$P2/.claude/commands/_implement-pipeline.md" ]'
+check "source repo partial installed" '[ -f "$P2/.claude/commands/_source-repo.md" ]'
 # partials are read by path, never run as commands: hidden from the / menu and from the model's skill listing
 check "every partial is hidden from users and the model" '(for f in "$P2/.claude/commands/"_*.md; do fm="$(awk "NR==1&&!/^---\$/{exit} NR>1&&/^---\$/{exit} NR>1" "$f")"; echo "$fm" | grep -qx "disable-model-invocation: true" && echo "$fm" | grep -qx "user-invocable: false" || exit 1; done)'
 check "quality scripts installed executable" 'for f in quality_profile ratchet audit-gate hub-files new-exports count-tools check-canonical-sources check-enforcement-map check-task-evidence check-decision-records; do [ -x "$P2/scripts/forge/$f.py" ] || exit 1; done'

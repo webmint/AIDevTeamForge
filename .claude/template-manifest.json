@@ -38,6 +38,8 @@
       ".claude/commands/_decompose-parts.md",
       ".claude/commands/_approval.md",
       ".claude/commands/_fix-change.md",
+      ".claude/commands/_implement-pipeline.md",
+      ".claude/commands/_source-repo.md",
       ".claude/commands/frg/conduct.md",
       ".claude/template-manifest.json",
       ".claude/storage-rules.md",

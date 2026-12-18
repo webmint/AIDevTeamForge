@@ -28,27 +28,11 @@ Use `/frg:specify` instead when:
 - The fix requires architectural decisions or trade-offs
 - You're unsure of the scope
 
-## Source Repo Auto-Commit (Wrapper Mode)
+## Shared Steps
 
-Skip this section when `SOURCE_ROOT` is `.` (standalone mode).
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s); `<ASKED>` the bug, its root cause and the approved approach (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3); `<RERUN>` `/frg:fix`; `<RECORD>` no.
 
-**Checkpoint** (Phase 3.1), an empty commit in the source repo:
-`git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty` → store hash as `$SOURCE_CHECKPOINT`
-
-**WIP commit**: After code passes verification (Phase 5), commit all source changes:
-`git -C $SOURCE_ROOT add -A && git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -m "[WIP] source changes"`
-
-**Squash** (at Phase 8.1.1): Propose a commit message and ask user to confirm before committing:
-1. Extract ticket ID from source branch name — first match of `[A-Z]{2,}-[0-9]+`
-2. Generate description from bug description (Phase 2.4), without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them
-3. Present to user: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
-   **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.
-4. On confirmation: `git -C $SOURCE_ROOT reset --soft $SOURCE_CHECKPOINT && git -C $SOURCE_ROOT commit -m "<confirmed message>"`
-5. If WIP commits were already pushed to remote, skip squash and warn user
-
-No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
-
-**Recovery**: Phase 0 checks source repo state via wip.md's `## Source Repo Checkpoint` section. Rollback resets source: `git -C $SOURCE_ROOT reset --hard $SOURCE_CHECKPOINT`.
+Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
 ## PHASE 0: Recovery Check
 
@@ -64,7 +48,9 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name. A conductor runner's `/frg:fix` is a bug or a change spec.
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's `/frg:fix` is a bug or a change spec.
+
+**Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
 1. Read the bug file
@@ -84,7 +70,7 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 1. Read `constitution.md`
 2. Read `.claude/memory/MEMORY.md`
 3. Read `CLAUDE.md` — note the Source Root (if not `.`, this is a wrapper project)
-   - **Source repo tracking** (wrapper mode only, `SOURCE_ROOT != "."`): Record the source repo's current HEAD as `$SOURCE_CHECKPOINT` (`git -C $SOURCE_ROOT rev-parse HEAD`) and the source branch name (`git -C $SOURCE_ROOT branch --show-current`).
+4. Run `_implement-pipeline.md` → "Checkpoint", its **Clean start** paragraph only, now, so a staged change or a dirty source repository stops the run before the diagnosis; Phase 3 runs it again.
 
 ### 1.1.5: AC Verification Readiness Check
 
@@ -120,6 +106,8 @@ Proceed with /frg:fix anyway? (not recommended)
 
 Wait for the user to decide: proceed or stop.
 
+**Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
+
 **Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1 — return `blocked` with the scope estimate; never proceed.
 
 ## PHASE 2: Diagnose
@@ -137,7 +125,7 @@ Identify the root cause BEFORE writing any code.
 - Identify where the actual behavior diverges from expected behavior
 - Check type definitions for mismatches
 
-**If the bug is a build/compilation error** (TypeScript errors, import issues, dependency problems):
+**If the bug is a build/compilation error** (type errors, import issues, dependency problems):
 - Run the build/type-check command and read the error output
 - Trace each error to its source file
 - Check for recent changes that may have caused the regression (`git log --oneline -10`)
@@ -172,52 +160,19 @@ Present this to the user. **HARD GATE**: apply no fix until the user agrees with
 Before writing ANY code, verify:
 
 1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:fix`."
-2. **Constitution compliance**: Does the planned fix violate any NON-NEGOTIABLE rules?
-3. **Memory check**: Does MEMORY.md have any warnings about similar changes or this area of code?
-4. **File state check**: Are the target files in a clean state? (`git status`)
-5. **Scope constraint**: The fix must touch ONLY the files identified in the diagnosis. If more files need changing, re-assess scope (Phase 1.3).
+2. **Scope constraint**: The fix must touch ONLY the files identified in the diagnosis. If more files need changing, re-assess scope (Phase 1.3).
 
-If ANY pre-flight check fails, stop and inform the user with specifics.
+Then run `_implement-pipeline.md` → "Checkpoint".
 
-### 3.1: Create WIP Marker and Clean Checkpoint
+### 3.1: WIP Marker Block
 
-1. Create a git checkpoint BEFORE any changes:
-   ```
-   git commit -m "[checkpoint] Pre-fix: [short bug description]" --allow-empty
-   ```
-
-2. **Source repo checkpoint** (wrapper mode only, `SOURCE_ROOT != "."`):
-   - Check for pre-existing uncommitted source changes: `git -C $SOURCE_ROOT status --porcelain`. If uncommitted changes exist, warn the user and let them decide to proceed or stop.
-   - Create source checkpoint:
-     ```
-     git -C $SOURCE_ROOT commit -m "[WIP] checkpoint" --allow-empty
-     ```
-   - Record this hash as `$SOURCE_CHECKPOINT`.
-
-3. Write `.claude/wip.md`:
-   ```markdown
-   # Work In Progress
-
-   ## Command
-   fix
-
-   ## Fix
-   Bug: [short description]
-   Type: bugfix
-
-   ## Started
-   Phase: 4 (Apply Fix)
-
-   ## Files Being Modified
-   - [list from diagnosis]
-
-   ## Rollback Point
-   Commit: [hash from the checkpoint commit above]
-
-   ## Source Repo Checkpoint
-   Commit: [source-checkpoint-hash or N/A for standalone]
-   Branch: [source-branch-name or N/A]
-   ```
+The `## Fix` block of the WIP marker, and its first phase:
+```markdown
+## Fix
+Bug: [short description]
+Type: bugfix
+```
+`Phase: 4 (Apply Fix)`
 
 ## PHASE 4: Apply Fix
 
@@ -246,126 +201,44 @@ You are fixing a diagnosed bug.
 [Content from related docs/ files found in Phase 1.2 step 5, if any. Describes intended behavior for this area. Omit if no docs were found.]
 
 ## Reuse
-[The search scopes: resolve `.claude/quality-profile.json` → `searchScopes` minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`; when unset: the source directories), and the generated type files: the `generatedDirs` entries, or "none listed: find them from the codegen config"; write both here. A new exported symbol gets a Reuse check (search the scopes by name, signature and meaning before adding it); when `canonicalSources` is set, the registry is consulted by concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`), never read whole.]
+[As `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Rules
-1. Make the smallest possible change that fixes the bug — nothing more
-2. Read `constitution.md` → [the sections that govern the layers this fix touches] and follow them
-3. Known pitfalls for this area: [from MEMORY.md]
-4. No refactoring of surrounding code
-5. No feature additions
-6. No "while I'm here" improvements
-7. Early returns over deep nesting
-8. No magic values — use named constants
-9. No debug artifacts (console.log, debugger, etc.)
-10. Handle both success and error paths
-11. Every file you change must pass the project's type checker (see Type Check Command in CLAUDE.md)
-12. Every file you change must pass the project's linter (see Lint Command in CLAUDE.md)
-13. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When your change would spell a shape that an existing type describes, use the existing type and say so in your report
+1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy and list the copies in your report; a fix in one copy only leaves the defect in the others
+[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
+10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
 ## Do NOT
 - Refactor surrounding code
 - Add features not related to the bug
 - Change files not listed above (unless absolutely necessary for compilation)
-- Skip the project's type checker or linter
 ```
 
-After the agent completes, commit:
-```
-git add [files you modified] && git commit -m "[WIP] Fix: [short description] — fix applied"
-```
+Then run `_implement-pipeline.md` → "WIP Commit" (`fix applied`).
 
 Update `.claude/wip.md` — change Phase to `5 (Verify)`.
 
 ## PHASE 5: Verify (with Self-Repair)
 
-Run verification on all changed files. Run each command check through `scripts/forge/gate.sh fix-<check> -- <command>`, so only its result and first error lines enter the context:
-
-1. **Type checker passes**: Run the Type Check Command from CLAUDE.md (e.g. `tsc --noEmit` for TypeScript, `mypy` for Python, `go vet` for Go)
-2. **Linter passes**: Run the Lint Command from CLAUDE.md on all changed files
-3. **Project builds** (if Build Command is specified in CLAUDE.md): Run the build command. For wrapper mode projects, run inside the Source Root directory. Skip this check if no Build Command is configured.
-4. **Bug is actually fixed**: Verify the root cause identified in Phase 2 is addressed by the change
-5. **No regressions**: Check that the fix doesn't break the obvious happy path
-6. **Wrapper isolation check** (wrapper mode only): Verify no Claude artifacts were created inside the Source Root
-
-**Source repo WIP** (wrapper mode only): After all checks pass, run the **WIP commit** from the Source Repo Auto-Commit section above.
-
-**If ALL checks pass** → proceed to Phase 6.
-
-**If any check fails** → enter the self-repair loop (max 3 attempts):
-
-For each repair attempt:
-1. Collect all error output (tsc errors, lint errors, build errors)
-2. Apply a targeted fix for ONLY those errors
-3. Commit:
-   ```
-   git add [files you modified] && git commit -m "[WIP] Fix: [short description] — repair attempt [M]/3"
-   ```
-4. Re-run ALL verification checks
-
-**If verification passes after any attempt** → proceed to Phase 6.
-
-**If all 3 repair attempts are exhausted** → STOP:
-- Report the remaining errors to the user
-- Keep the WIP marker and commits for inspection
-- Suggest: "Run `/frg:fix` again after manually addressing these errors, or use recovery options"
+Run `_implement-pipeline.md` → "Verify", with these checks of its own: the root cause found in 2.4 is addressed; the obvious happy path still works. **Change:** each After criterion holds in the changed code.
 
 ## PHASE 6: Code Review
 
 Update `.claude/wip.md` — change Phase to `6 (Code Review)`.
 
-Launch the **code-reviewer** agent on ALL changed files.
-
-Provide the agent with:
-1. The list of changed files (`git diff --name-only` against the checkpoint commit)
-2. The bug description and root cause
-3. The constitution
-4. Relevant entries from `.claude/memory/MEMORY.md`
-5. **Types**: the generated type files from the agent's `## Reuse` section, and the "Existing types" section, pasted verbatim as in rule 13. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union)."
-
-The agent will check: constitution compliance, architecture & patterns, type safety, security basics, code quality, and memory pitfalls.
-
-**If verdict is APPROVE or warnings only** → proceed to Phase 7. Include warnings in the report.
-
-**If verdict is REQUEST CHANGES or BLOCK** → report findings to the user immediately:
-
-```
-⚠️ Code review found issues:
-
-#### Critical (blocks completion)
-- [file:line] — [description]
-
-#### Warning (should fix)
-- [file:line] — [description]
-
-Options:
-1. **Address now** — fix the issues, then re-run review
-2. **Continue** — proceed despite warnings (Critical issues CANNOT be skipped)
-3. **Stop** — halt execution, keep WIP state for manual handling
-```
-
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" always; a Warning fix failing Phase 5 checks is reverted and recorded in the fix report, not a STOP.
-
-Wait for user response:
-- **Address now**: Launch a repair agent to fix the review issues. Review effort follows severity:
-  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `/frg:fix`."
-  - **Warning** (no Critical left): the fix is confirmed by re-running the Phase 5 checks (type check, lint, tests), without another review.
-  - **Suggestion / Info**: record in the report; do not fix.
-  - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
-  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md` or `.claude/project-config.json` is reported to the user, not fixed.
-- **Continue**: Only allowed with no Critical issues. Proceed to Phase 7 with warnings noted.
-- **Stop**: Keep WIP marker and commits. Report state for manual handling.
+Run `_implement-pipeline.md` → "Code Review"; input 2 is the bug and its root cause (2.4). **Change:** input 2 is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
 
 ## PHASE 7: Test Assessment
 
 Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
-Launch the **qa-engineer** agent to assess test impact.
+Launch the **qa-engineer** agent to assess test impact. It runs as a separate agent every time, never a self-review.
 
 Provide the agent with:
 1. The changed files and the nature of the fix
 2. The existing test files related to the changed code (find them via Grep/Glob)
 3. The bug description
+4. `.claude/commands/_test-rules.md`: tests it writes follow it
 
 The agent should:
 1. **Check if existing tests need updating** — does the fix change behavior that existing tests assert?
@@ -378,10 +251,9 @@ The agent should:
 - If a test is written, it must follow existing test patterns in the codebase
 - Run the test suite on changed areas to confirm nothing is broken
 
-If tests were added or modified, commit:
-```
-git add [test files you modified] && git commit -m "[WIP] Fix: [short description] — tests"
-```
+**Change:** tests that assert Now are updated. After gets a test decision with reasoning; a test's title names the criterion it proves (change spec) or the After behaviour (direct change).
+
+If tests were added or modified, run `_implement-pipeline.md` → "WIP Commit" (`tests`).
 
 ## PHASE 7.5: Documentation Update (MANDATORY)
 
@@ -423,10 +295,7 @@ Launch the tech-writer agent with the combined prompt.
 
 ### 7.5.3: Commit
 
-If the tech-writer made changes, commit:
-```
-git add docs/ [source files with doc changes] && git commit -m "[WIP] Fix: [short description] — doc update"
-```
+If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`).
 
 Report the tech-writer's decision in Phase 8.3's report as: `**Documentation**: [Updated docs/features/X.md / No doc update needed — [justification]]`.
 
@@ -442,10 +311,10 @@ First, verify WIP commits haven't been pushed to the remote:
 ```
 git log --oneline origin/$(git branch --show-current)..HEAD 2>/dev/null
 ```
-- If this shows commits (or fails because there's no upstream) → WIP commits are **local only** → safe to squash:
+- If this shows commits (or fails because there's no upstream) → WIP commits are **local only** → safe to squash, to the checkpoint's base (`_implement-pipeline.md` → "Checkpoint"):
   ```
-  git reset --soft [checkpoint-commit-hash]
-  git commit -q -m "fix([area]): [concise description of what was fixed]"
+  git reset --soft <base>
+  git diff --cached --quiet || git commit -q -m "fix([area]): [concise description of what was fixed]"
   ```
 - If this shows **no commits** (HEAD matches remote) → WIP commits were already pushed → **skip squashing** and keep commits as-is.
 
@@ -453,9 +322,7 @@ Follow the **Commit Convention** section in CLAUDE.md (format and attribution ru
 
 ### 8.1.1: Source Repo Squash
 
-Skip if `SOURCE_ROOT` is `.` or no `[WIP]` commits in source repo.
-
-Run the **Squash** procedure from the Source Repo Auto-Commit section above.
+Skip when `SOURCE_ROOT` is `.`. Run `_source-repo.md` → "Squash" with the source base (its "Checkpoint") and the bug description (2.4) as the description.
 
 ### 8.1.5: Update Bug File (if applicable)
 
@@ -481,15 +348,9 @@ Delete `.claude/wip.md`.
 **Fix**: [what was changed, 1-2 sentences]
 **Class**: [class — siblings found n, fixed n; issue #n for the rest, if filed]
 
-**Changes**:
-- [file]: [what changed, 1 line]
-- [file]: [what changed, 1 line]
+[`_implement-pipeline.md` → "Report Block": Changes and Verification]
 
-**Verification**:
-- Type checker: PASS
-- Linter: PASS
-- Build: PASS [or SKIP if no build command configured]
-- Code review: [APPROVE / issues addressed]
+**Open findings**: [Warnings continued or reverted, comment-lint false positives, or "none"]
 
 **Tests**: [Added regression test in [file] / Existing tests sufficient / No test needed — [reason]]
 
@@ -498,38 +359,12 @@ Delete `.claude/wip.md`.
 **Commit**: `fix([area]): [description]`
 ```
 
+**Change:** `**Now**`, `**After**`, `**Answers**` (or the spec path) replace Root cause, Fix and Class. The commit line is `feat(...)` (direct change) or "WIP, squashed at /frg:finalize" (change spec). A change spec's report ends with: `Next: /frg:review specs/<KEY|NNN>-*`, then `/frg:verify`, then `/frg:finalize`.
+
 ## PHASE 9: Memory Update
 
-If anything noteworthy happened during the fix, update `.claude/memory/MEMORY.md`:
-
-- **Bug pattern**: a pattern that could recur (e.g., "null checks missing on API responses in the cart module"): record it under Known Pitfalls
-- **What caused it**: a root cause that reveals a systemic issue (e.g., "type definitions don't enforce required fields"): note it
-- **Fix approach**: a non-obvious technique in the diagnosis or fix: record it under What Worked
-
-Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md (Known Pitfalls, What Worked, What Failed, External API Quirks, etc.).
+Run `_implement-pipeline.md` → "Memory".
 
 ## PHASE 10: Session State Update
 
-If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWRITE the file (same sliding-window pattern as `/frg:implement`):
-
-1. Read the current session-state.md
-2. Increment "Tasks completed this session" by 1 (when Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is)
-3. Update "Last completed" to reference this bug fix (use the commit message as the title)
-4. Update "Files Modified Recently" with the files changed in this fix
-5. Re-estimate context load based on the new task count
-
-Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Files Modified Recently."
-
-## IMPORTANT RULES
-
-1. **Diagnose before fixing** — never apply a fix without understanding the root cause. Guessing wastes time and can introduce new bugs
-2. **Minimal changes only** — fix the bug, nothing else. No refactoring, no improvements, no "while I'm here" changes. Consolidation exception: when the defect sits in logic that is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), the fix either extracts the shared definition and fixes it once (within the 5-file limit of rule 6) or fixes every copy and lists the copies in the report; a fix in one copy only leaves the defect in the others
-3. **Constitution is law** — all fixes must comply with constitution rules. Constitution violations are always critical
-4. **Hard gate on diagnosis** — 2.4
-5. **Self-repair before escalation** — Phase 5
-6. **Scope discipline** — if the fix grows beyond 5 files, stop and recommend `/frg:specify`. Small bugs get `/frg:fix`, big bugs get the full pipeline
-7. **Crash safety** — always write `wip.md` before making changes and delete it only after the final commit. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
-8. **Verify everything** — Phase 5, even after hooks
-9. **Test intentionally** — not every fix needs a test, but every fix needs a test *decision* with reasoning
-10. **Memory is selective** — only record genuinely useful patterns and pitfalls, not routine fixes
-11. **Review agents are not optional** — Phase 6 (code-reviewer) and Phase 7 (qa-engineer) run as separate agents every time. Never replace either with a self-review, even when the change looks trivial. The Phase 8 report states both verdicts.
+Read `.claude/commands/_context-maintenance.md` and follow "After /frg:fix".
