@@ -29,7 +29,7 @@ You are scanning a potentially large codebase. Context is a finite resource. Fol
 
 ### Subagent Usage (for 50+ file projects)
 
-When the scan strategy requires subagents, launch them using the Agent tool. Each subagent scans ONE module.
+When the scan strategy requires subagents, launch them using the Agent tool. Each subagent scans ONE module. The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 **Subagent prompt template:**
 ```

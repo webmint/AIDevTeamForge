@@ -45,7 +45,7 @@ Rules:
    - Untracked files listed by the status line are not in the diff: say so in the report and to the user. Never `git add` them.
    - When the diff file is empty, stop the check: record the Warning `Intent check could not run: empty diff` in "Issues Found" (not blocking; an autonomous runner also lists it under `## For the register` in its run report) and write that line in the report.
    - `<DIFF_PATH>` is `$D/intent-check.diff` (absolute).
-4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). After the prompt block, append:
+4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents"). After the prompt block, append:
    - always: `Do not read specs/, .claude/, bugs/, research/ or docs/.`
    - in wrapper mode: `The repository after the change is <absolute Source Root path, from CLAUDE.md's Source Root>; read its code there.`
 5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, then `history.md`), and `<DIFF_PATH>` with the absolute diff path:

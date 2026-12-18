@@ -73,12 +73,16 @@ Launch the **security-reviewer** agent with:
 4. Related files for data flow context (if file mode)
 5. Instruction: "Review the provided code for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and remediation suggestions."
 
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+
 ### Full codebase mode
 
 For each module/batch, launch a security-reviewer subagent with:
 1. The module's source files
 2. Constitution security rules
 3. Instruction: "Scan for security vulnerabilities. Focus on: hardcoded secrets, injection vectors, auth gaps, unsafe code patterns, data exposure, input validation gaps. Return structured findings."
+
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 After all subagents complete, consolidate:
 - Merge all findings

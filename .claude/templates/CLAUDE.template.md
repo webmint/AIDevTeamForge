@@ -77,6 +77,10 @@ Every message to the user (a summary, a HARD GATE, a question, a report, a relay
 - **Counts in words**: "1 critical, 7 warnings, no notes", never `C1 W7 N0`.
 - **Forge's machine ids** (`.claude/storage-rules.md` → "Labels") stay in files; a message says what they mean.
 
+## Prompts for Agents
+
+When a Forge command gives an agent's prompt, fill it as written: its fixed text, each `Instruction: "…"` and each section it says to paste, unchanged and whole (never a path or pointer in its place). Fill each part it asks you to fill (a bracketed part, a listed input, a label, brief or note it names) with exactly that. Beyond that, add only these facts, each with its source: file lists, script outputs, decisions quoted with their source (the spec, the diagnosis, `history.md`), the user's words quoted, and on a re-review the previous findings quoted. Add no instruction, judgement, severity or verdict of your own, and never turn a fact into what the agent should skip or how severe something is: no "note it as Info", no "do not flag …", no "the tests come later". If you think a finding will be wrong, say so after the agent reports (a runner: in its run report), not in the prompt.
+
 ## Key Rules
 
 ### Always

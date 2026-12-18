@@ -130,6 +130,8 @@ Provide the agent with:
 4. Existing `docs/` content (output of Glob on `docs/`)
 5. Instruction: "Write or update feature-level documentation for `docs/`. Do not add doc comments to source files (correct one only if the feature made it wrong) — focus on how the feature works as a whole, architecture decisions, and usage examples. Use the document-when/skip-when criteria from your workflow."
 
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+
 If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification and skip.
 
 If the tech-writer agent fails (error, timeout, context limit):

@@ -46,6 +46,8 @@ Provide the agent with:
 
 Instruct the agent: "If any finding involves a constitution rule violation, mark it Critical regardless of other severity factors."
 
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+
 Collect the agent's findings with severity levels (Critical, High, Medium, Info).
 
 If the agent doesn't exist, skip this phase and note in the report: _Skipped — no security-reviewer agent configured._
@@ -61,6 +63,8 @@ Provide the agent with:
 4. Relevant entries from MEMORY.md (known performance anti-patterns)
 5. The scale questions: "For each entry point and write path the changed files add or change: N+1 queries; independent remote calls made one after another; a write path or entry point with no Runtime row. Check the code against each Runtime row: every layer that can run a write twice, what a second attempt returns after the first took effect (committed or sent, also past a deadline the caller saw fail), what delivers a failed delivery again, who learns of a failure without polling, and the worst case against the platform limit at the row's scale. Without a Runtime section, answer the same questions from the code for each such path; a missing row is then not a finding. Rate each finding High, Medium or Low."
 
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+
 Collect the agent's findings with impact levels (High, Medium, Low).
 
 If the agent doesn't exist, launch the **code-reviewer** agent instead, with the same five items and "Answer only the scale questions"; its `### Performance` findings fill the report's "Performance Review", which notes: _Covered by the code reviewer; no performance-analyst agent configured._ If neither agent exists, skip this phase and note in the report: _Skipped — no performance-analyst or code-reviewer agent configured._
@@ -74,6 +78,8 @@ Provide the agent with:
 2. The spec's acceptance criteria (for AC-to-test traceability)
 3. The feature's test files (if any were created or modified across tasks)
 4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
+
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). It does NOT write tests — report only.
 
@@ -89,6 +95,8 @@ Launch the **code-reviewer** agent (or, when it does not exist, do it yourself a
 1. The registry's concepts, one line each: `python3 scripts/forge/check-canonical-sources.py --concepts`; the registry rows this spec added or changed (diff of the registry document against `<base>`); and the plan's Reuse Map, when it has one.
 2. The spec's new exports: `python3 scripts/forge/new-exports.py --base <base>`, and the registry's forbidden forms in the files the spec changes: `python3 scripts/forge/check-canonical-sources.py --forbidden --base <base>` (an `added` line is a bypass in this spec, and so is a `kept` line inside code the spec changed or wraps; another `kept` line is older code; any line may be shown not to be that concept).
 3. Instruction: "Read the spec's diff (`git diff <base>` over the search scopes). For every registry concept that the diff's added or changed lines compute, decide, enumerate, bound or format, in exported and file-local code alike, read its row (`python3 scripts/forge/check-canonical-sources.py --rows '<concept>'`) and confirm that code goes through the row's single definition; another derivation, a redeclared constant or literal, or a copy of its rule is a bypass. A line the diff adds or changes is this spec's code, also when it extends, generalizes or keeps using older code: a changed line that calls a local copy of a registered helper, or reads a local copy of a registered constant, is a bypass in this spec, not in older code. List the concepts you matched to the diff. For every registry row the spec added or changed, also search the scopes by name, signature and meaning for other derivations of the same concept, outside its single definition. For every `reuse` or `extend` row of the Reuse Map, confirm the code consumes the named source. Where the per-task code reviews already searched a new export (their new-exports check), reuse that result; search the rest. Report each hit with file:line and whether the hit is in this spec's changed files or in older code."
+
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 Findings:
 - A bypass in this spec's code (a derivation outside the single definition, a Reuse Map `reuse` row the code does not follow, a new export that duplicates an older source): **Critical**, fixed before `/frg:verify`.
@@ -113,6 +121,8 @@ When a key is unset, run the step by hand (the clone detector on the changed fil
 A comment that names other code (its readers, callers, targets, the rule it follows) is true when its task writes it and goes false when a later task changes that code; the per-task review saw only its own task. Run `python3 scripts/forge/comment-claims.py --base <base>` (the `<base>` of PHASE 4.5). It lists, in the files the spec changed, each comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the spec created or changed in another file. When it lists none, record 0 and skip the launch.
 
 Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and say so in the report), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
+
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 Each false sentence is a **Warning**, fixed before `/frg:verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
 

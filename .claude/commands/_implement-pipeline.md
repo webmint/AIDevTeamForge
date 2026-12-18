@@ -85,7 +85,7 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 ## Implementer Rules
 
-Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own.
+Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own. The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 ```
 2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them
 3. Known pitfalls for this area: [from MEMORY.md]
@@ -118,7 +118,7 @@ After the caller lists its own checks, run these. Run each command check (type c
 
 **If any check fails** → the self-repair loop (max 3 attempts). For each attempt:
 1. Collect all error output (type-check errors, lint errors, build errors, test failures, the caller's failed checks).
-2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; the full error output; the files changed so far; the caller's repair inputs; and the instruction: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed."**
+2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; the full error output; the files changed so far; the caller's repair inputs; and the instruction: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed."** The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 3. Run "WIP Commit" (`repair attempt [M]/3`).
 4. Re-run ALL the checks.
 
@@ -126,7 +126,7 @@ After the caller lists its own checks, run these. Run each command check (type c
 
 ## Code Review
 
-The reviewer prompt holds facts only: the items below, each `Instruction: "…"` pasted unchanged, and each section named as pasted ("Existing types") whole. Add no instruction, judgement, severity or verdict of your own about the change: no "note it as Info", no "do not flag …", no "the tests come later". Facts allowed: file lists, script outputs, the caller's values (`<ASKED>`), decisions with their source (diagnosis, spec, `history.md`), the user's words quoted, and on a re-review the previous review's findings quoted. If you think a finding is wrong, say so to the user after the review, not in the prompt.
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 Launch the **code-reviewer** agent on all changed files, with:
 1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits).

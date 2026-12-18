@@ -120,6 +120,7 @@ Identify the root cause BEFORE writing any code.
 
 **If the bug is a runtime error** (console errors, crashes, white screens, API failures, rendering issues):
 - Launch the **runtime-debugger** agent with the bug description
+- The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 - It takes screenshots (if a browser is available), checks console/logs, traces the error to source code and reports the root cause; it fixes nothing yet. Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
 
 **If the bug is a logic error** (wrong behavior, incorrect calculations, missing validation, data issues):
@@ -183,6 +184,8 @@ Type: bugfix
 
 Use the Agent tool to launch the agent selected in Phase 2.3. You are the orchestrator — delegate the fix, do not write implementation code yourself.
 
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+
 Provide the agent with all context (it reads only `constitution.md` itself; everything else comes from this prompt):
 
 ```
@@ -240,6 +243,8 @@ Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
 Launch the **qa-engineer** agent as an independent check of the fix's tests. It runs as a separate agent every time, never a self-review.
 
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
+
 Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
 
 The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
@@ -285,6 +290,8 @@ Use the document-when/skip-when criteria from the tech-writer workflow (Part 1).
 ```
 
 Launch the tech-writer agent with the combined prompt.
+
+The prompt holds facts only (`CLAUDE.md` → "Prompts for Agents").
 
 ### 7.5.3: Commit
 
