@@ -51,7 +51,7 @@ A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing co
 
 **Answers.** Each user answer is reflected in the spec as `_intent-check.md` → "The Request Record" says: in the criterion it decides or the Out of Scope line it gives, with a `DEC` line only when no criterion or Out of Scope line states it. A value picked within an answer's or the request's words, and a stated try count or interval, still get a `DEC` line, as "One number, not a range" says; so does every autonomous answer (Autonomous mode).
 
-**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): each open point is answered as that point says, from the sources of truth as `_autonomous-mode.md` → "Sources of Truth" lists them, the code included. A point that falls under STOP 1 or 2 is a STOP. A point that takes the recommended option has a Decision whose why is `recommended, not settled (autonomous)`. These answers are decisions, never request-record entries.
+**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open point from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"), the code included. When they do not answer it, take the recommended option; its Decision's why is `recommended, not settled (autonomous)`. A point under STOP 1 or 2 is a STOP. These answers are Decisions, never request-record entries.
 
 ## Small Change
 
@@ -64,7 +64,7 @@ The signal holds when all five do, judged from the request, the research report 
 4. The request changes existing behaviour and adds no new part of the product (a page, screen, flow or entity).
 5. At most two layers change (the layers of `.claude/storage-rules.md` → "Feature Size": database, API, interface, another module). A change through the database, the API and the interface needs a plan for the contract between them.
 
-When it holds, show the user the five facts with their numbers (the files by path) and ask: "A change spec, built by `/frg:fix` (recommended)" or "A full spec". The user decides; autonomous point `small-change`. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
+When it holds, show the user the five facts with their numbers (the files by path) and ask: "A change spec, built by `/frg:fix` (recommended)" or "A full spec". The user decides. **Autonomous mode** (`_autonomous-mode.md`, point `small-change`): never chosen: return `blocked (user gate small-change)` with the five facts and the two options. Record the options and the answer as a `### Q-N` entry in `history.md`, source `small-change check` (`_intent-check.md` → "The Request Record").
 
 - **Change spec**: `**Type**: change` (`/frg:specify` → "Spec type"). Phase 2 asks its Decision Points as for any spec.
 - **Full spec**: the run goes on as before. When the signal does not hold, nothing is asked.

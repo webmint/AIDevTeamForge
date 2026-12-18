@@ -45,7 +45,7 @@ Rules:
    - Untracked files listed by the status line are not in the diff: say so in the report and to the user. Never `git add` them.
    - When the diff file is empty, stop the check: record the Warning `Intent check could not run: empty diff` in "Issues Found" (not blocking; an autonomous runner also lists it under `## For the register` in its run report) and write that line in the report.
    - `<DIFF_PATH>` is `$D/intent-check.diff` (absolute).
-4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). After the prompt block, append:
+4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents"). After the prompt block, append:
    - always: `Do not read specs/, .claude/, bugs/, research/ or docs/.`
    - in wrapper mode: `The repository after the change is <absolute Source Root path, from CLAUDE.md's Source Root>; read its code there.`
 5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, then `history.md`), and `<DIFF_PATH>` with the absolute diff path:
@@ -83,7 +83,7 @@ UNCOVERED-BROADER:
   - A surface the request record already answers is not asked again: an Include answer makes it the Critical issue, an Exclude answer closes it. Match a surface to an answer by the entry point it names (screen, route, command, use case), not by its wording; when unsure, it is a new surface. The report quotes the matching record entry for each surface treated as answered.
 - **Scope rule**: only the user's answer closes a DIRECT item. The spec's Out of Scope, the plan, a task or a test that keeps the old behaviour is never a reason to close or downgrade it; when only those exclude it, that is the finding.
 - **UNCOVERED-BROADER**: each surface goes to the report as Info; no question.
-- **Autonomous mode** (`_autonomous-mode.md`, point `intent`): unanswered DIRECT surfaces are STOP 1. Write the run report and return `blocked (intent: <n> questions)` with each surface as a question; never answer them from the sources of truth or the spec. On resume, a fresh `/frg:verify` runner receives the user's answers in its Inputs and applies step 2 of "Running the Check".
+- **Autonomous mode** (`_autonomous-mode.md`, point `intent`): unanswered DIRECT surfaces are STOP 1. Write the run report and return `blocked (intent: <n> questions)` with each surface as a question; never answer them from the sources of truth or the spec. On resume (`/frg:conduct` → "Runner Outcomes"), a fresh `/frg:verify` runner receives the user's answers in its Inputs and applies step 2 of "Running the Check".
 
 **Report**: the verification report's "Intent Check" subsection holds:
 ```markdown

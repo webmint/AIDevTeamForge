@@ -34,7 +34,7 @@ Determine the repository's default branch using these methods in order:
 3. If that fails, check if `master` exists: `git show-ref --verify --quiet refs/heads/master`
 4. If none found, ask the user what their default branch is
 
-**Autonomous mode** (`_autonomous-mode.md`, point `default-branch`): use `DEFAULT_BRANCH` from `.claude/project-config.json`; never ask.
+**Autonomous mode** (`_autonomous-mode.md`, point `default-branch`): use `DEFAULT_BRANCH` from `.claude/project-config.json` as the default branch; never detect or ask.
 
 ### 0.3: Branch Decision
 
@@ -56,7 +56,7 @@ Options:
 
 Wait for user choice and execute accordingly.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `branch`): switch to the default branch, then create the spec branch.
+**Autonomous mode** (`_autonomous-mode.md`, point `branch`): take option 2: switch to `DEFAULT_BRANCH`, then create the spec branch.
 
 ### 0.4: Audit Gate
 
@@ -69,9 +69,11 @@ When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge
 
 When `auditGate` is unset, or the script reports the state as unknown, note it in the HARD GATE summary and continue.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `audit-gate`): exit 2 on a remediation request after the retry is STOP 8 too; a spec type that is unsure is chosen as that point says and recorded under Decisions.
+**Autonomous mode** (`_autonomous-mode.md`, point `audit-gate`): exit 2 on a remediation request after the retry is STOP 8 too. When the spec type is unsure, choose `structural` only when the request names no behaviour change (a remediation request included), otherwise `feature`, and record the choice under Decisions.
 
 ## Pre-Step: Reset Session State
+
+**Autonomous mode**: a runner skips this step (`_autonomous-mode.md` → "Session state").
 
 Delete `.claude/session-state.md` if it exists (or overwrite with the empty placeholder). A new spec means a new feature scope — previous session tracking is irrelevant.
 

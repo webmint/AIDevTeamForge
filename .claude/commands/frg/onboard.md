@@ -58,6 +58,8 @@ Based on total source file count:
 
 Launch the tech-writer agent using the Agent tool with the prompt built below. The tech-writer does ALL the heavy lifting.
 
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+
 **CRITICAL**: The tech-writer agent prompt must include:
 1. The project brief from Phase 1.1
 2. The module map from Phase 1.2

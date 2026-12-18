@@ -110,7 +110,7 @@ Test files the fix adds or updates (its **Test** line) do not count toward the 5
 
 **Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1 — return `blocked` with the scope estimate; never proceed.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:specify`; never proceed.
 
 ## PHASE 2: Diagnose
 
@@ -120,6 +120,7 @@ Identify the root cause BEFORE writing any code.
 
 **If the bug is a runtime error** (console errors, crashes, white screens, API failures, rendering issues):
 - Launch the **runtime-debugger** agent with the bug description
+- Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 - It takes screenshots (if a browser is available), checks console/logs, traces the error to source code and reports the root cause; it fixes nothing yet. Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
 
 **If the bug is a logic error** (wrong behavior, incorrect calculations, missing validation, data issues):
@@ -156,7 +157,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path) and record it in the fix report; the code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, review input 2), write `self-confirmed (autonomous)` instead: nobody approved it. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 
@@ -182,6 +183,8 @@ Type: bugfix
 ### 4.1: Launch Fix Agent
 
 Use the Agent tool to launch the agent selected in Phase 2.3. You are the orchestrator — delegate the fix, do not write implementation code yourself.
+
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Provide the agent with all context (it reads only `constitution.md` itself; everything else comes from this prompt):
 
@@ -240,6 +243,8 @@ Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
 Launch the **qa-engineer** agent as an independent check of the fix's tests. It runs as a separate agent every time, never a self-review.
 
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+
 Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
 
 The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
@@ -285,6 +290,8 @@ Use the document-when/skip-when criteria from the tech-writer workflow (Part 1).
 ```
 
 Launch the tech-writer agent with the combined prompt.
+
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ### 7.5.3: Commit
 

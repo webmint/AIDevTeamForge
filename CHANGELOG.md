@@ -5,6 +5,46 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.68.0] - 2026-12-18
+
+Each autonomous-mode rule now has one copy, at the step it governs. A new `CLAUDE.md` section says what may go into an agent's prompt, and every agent launch points to it.
+
+### Added
+- **`CLAUDE.md` → "Prompts for Agents"**, which every command that launches an agent follows:
+  - The fixed text of a prompt, each `Instruction: "…"` and each section to paste go in unchanged and whole.
+  - The session fills only what the command asks for, plus a short list of facts with their source.
+  - It may add a line on how to work that the command's steps need, such as "do not commit".
+  - It adds no other instruction and no judgement of its own: no "note it as Info", no "do not flag …".
+  - Each of the 30 agent launches in the commands has a one-line pointer to the section. Before 1.68.0 only the implementer pipeline had the rule; 1.67.0's runs showed sessions softening the reviewer's prompt without it.
+- **`tests/templates/test_autonomous_points.py`**: every point in the autonomous-mode index has its `**Autonomous mode**` line at a step, and every step names a point the index knows.
+
+### Changed
+- **Autonomous behaviour lives at the step.** The "Interactive Points" table in `_autonomous-mode.md` is now an index: the point, where it is, a gist. What a runner does at a point is written once, in the step's `**Autonomous mode**` line. Each line now holds the full rule; before, some clauses were only in the table and some only at the step. For example:
+  - `/frg:fix`'s diagnosis: without evidence, three attempts and then a STOP.
+  - The spec-type choice at `/frg:specify`'s audit gate.
+  - The `ticket`, `scope` and `small-change` points, which before had only a pointer.
+- **Runners read `_autonomous-mode.md` whole.** The runner prompt says so, so "When It Applies" (`DELIVERY_GATES`), the STOP conditions and the decision rules still apply.
+- **`_autonomous-mode.md` is reordered.** The STOP conditions come before the points that use them. Text that `conduct.md` or the implementer pipeline already holds is gone. The file is down from 20,525 to about 17,000 bytes, and its size ceiling is gone.
+- **In a conductor run, `/frg:specify` uses `DEFAULT_BRANCH` from the config**, both as the default branch and as the branch to start a spec from. Before, the detected default branch could differ from the branch the pull request targets.
+- **Autonomous `/frg:research` reuses a same-ticket directory without asking**, when its report is committed and unchanged. Otherwise it returns to you.
+- **A self-confirmed diagnosis is not an approval.** In autonomous `/frg:fix`, the prompts after the diagnosis say `self-confirmed (autonomous)`, and a Warning can no longer be deferred because of that diagnosis.
+- **Steps that write `.claude/session-state.md` say that a runner skips them**, instead of leaving the rule only in `_autonomous-mode.md`.
+- **`/frg:review` states its runner rule.** A runner lists every Critical under `blockers:`, and the conductor runs one `/frg:fix` per Critical.
+- **The "do not reword instruction and config files" rule** is written once, in the implementer pipeline. It now covers `.claude/commands/**/*.md`, in both modes.
+- `conduct.md`: its first important rule was the same check as PHASE 0 step 1, so it is gone; the approval rule is shorter. Its ceiling went down to 23,970 bytes. `audit.md`'s ceiling went up by 139 bytes for its two pointer lines; the `audit.md` split comes next.
+- The push guard names the "Pull Requests" section with its exact heading.
+- Docs: `docs/autonomous-mode.md`, `docs/agents.md`, `docs/other-commands.md`; `DEVELOPMENT-STATUS.md`.
+- Template version: 1.67.0 → 1.68.0
+
+### For existing projects
+- `update.sh` replaces the changed commands (an edited copy is backed up), and the three-way merge brings "Prompts for Agents" into your `CLAUDE.md`.
+- No setting changes. A project that sets `DEFAULT_BRANCH` to a branch other than the repository's default now gets conductor spec branches from `DEFAULT_BRANCH`.
+- The measured runs (one `/frg:review`, two autonomous `/frg:fix`; one run per text version) show that the pointer to `CLAUDE.md` holds: instructions arrived unchanged and nothing was softened. One run each shows it can hold, not that it always does.
+- **Not changed yet:**
+  - A runner is told to act on the context guard's messages, while the guard tells subagents to ignore them; whether a runner receives them is not measured.
+  - Who fixes `/frg:review` Warnings in a conductor run is not stated.
+  - `/frg:review` has no fallback base when the project has no remote.
+
 ## [1.67.0] - 2026-12-18
 
 `/frg:fix` and `/frg:implement` share one implementer pipeline. Each rule now has one copy, and `/frg:fix` gets the same tests and code review as `/frg:implement`.

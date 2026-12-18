@@ -113,43 +113,44 @@ Source: `.claude/commands/frg/conduct.md` ("PHASE 0: Preconditions")
 
 ## Where the runners decide instead of asking
 
-Every Forge command has points where, run by hand, it would stop and ask you. In a conductor run, each such point has a fixed autonomous rule. The full list is the "Interactive Points" table in `_autonomous-mode.md`; in plain terms they fall into four groups.
+Every Forge command has points where, run by hand, it would stop and ask you. In a conductor run, each such point has a fixed autonomous rule, written once as the **Autonomous mode** line at the step that asks. The "Interactive Points" table in `_autonomous-mode.md` is the index of these points and where each step is; in plain terms they fall into four groups.
 
 **Decided by the runner, and recorded.**
 
-- Clarifying questions in `/frg:specify`, `/frg:plan` and `/frg:fix` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec, the plan or the fix report.
-- Branch handling: on an unrelated branch it switches to the default branch and creates the spec branch; with no default branch detected it uses `DEFAULT_BRANCH` from the config.
+- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan.
+- Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. On an unrelated branch it switches to `DEFAULT_BRANCH` and creates the spec branch there.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
-- Saving the research report: always yes; this creates the feature folder and its spec branch.
-- Code review findings during a task: a Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes instead. Suggestions are only recorded.
-- The `/frg:fix` diagnosis gate: the runner confirms the root cause itself once the evidence shows it (a reproduction, a failing test or a quoted code path). Without such evidence, three attempts and then a STOP.
+- Saving the research report: always yes; this creates the feature folder and its spec branch. A folder of the same ticket with no spec yet is reused without asking when its report is committed and unchanged; an uncommitted or changed report there comes back to you.
+- Code review findings during a task: every Critical and every Warning is fixed, also one the runner thinks is wrong; only a Warning that contradicts a decision recorded with its source is deferred. A Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes (for `/frg:fix`, the fix report) instead. Suggestions are only recorded.
+- The `/frg:fix` diagnosis gate: the runner confirms the root cause itself once the evidence shows it (a reproduction, a failing test or a quoted code path). Without such evidence, three attempts and then a STOP. The prompts after it call the approach `self-confirmed (autonomous)`, never approved, and a Warning cannot be deferred on the strength of that diagnosis.
 - `/frg:verify` bug filing: every issue found is filed as a bug; the runner never fixes product code itself. The conductor then runs one `/frg:fix` per bug.
 - Review checkpoints between tasks: continue. A crash marker left by the same command, task and feature: resume. The wrapper-mode source commit message: the proposed one.
 - A context warning inside a runner: finish the current task, run the batch checks, and return "paused" so the conductor can launch a fresh runner.
 
-**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. In autonomous mode a Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive. The idea behind this is stated in the source: an artifact you never saw is approved on evidence, not on trust.
+**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. A Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive. The idea behind this is stated in the source: an artifact you never saw is approved on evidence, not on trust.
 
-**Always returned to you.** These are never chosen by a runner. The runner stops, writes its run report, and returns `blocked (user gate …)`; the conductor asks you and resumes:
+**Always returned to you.** These are never chosen by a runner. The runner stops, writes its run report, and returns the status in the table; the conductor asks you and resumes, or parks the feature:
 
-| Point | Why it comes back |
-|-------|-------------------|
-| Spec approval and plan approval | You approve every spec and plan (next section) |
-| Several ticket keys in one request | One feature has exactly one ticket; only you know which |
-| A size signal fired and no split choice is recorded | Splitting or keeping a feature whole is your call |
-| The small-change path applies | Whether to take the short path is your call |
-| Intent questions from `/frg:verify` | Behaviour the request record does not answer yet; only you answer these |
-| A `/frg:fix` that is larger than expected | The conductor parks it and proposes a `/frg:specify` instead |
-| An audit is due | An audit and its triage need you |
+| Point | Returns | Why it comes back |
+|-------|---------|-------------------|
+| Spec approval and plan approval | `blocked (user gate specify)`, `blocked (user gate plan)` | You approve every spec and plan (next section) |
+| Several ticket keys in one request | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
+| A size signal fired and no split choice is recorded | `blocked (user gate scope)` | Splitting or keeping a feature whole is your call |
+| The small-change path applies | `blocked (user gate small-change)` | Whether to take the short path is your call |
+| A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
+| Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
+| A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to run `/frg:specify` | The conductor parks it; a `/frg:specify` is the better path |
+| An audit is due | `blocked (audit due)` (STOP 8) | An audit and its triage need you |
 
 When research finds that an existing spec already covers the topic, the runner returns that spec and the conductor resumes it instead of starting a duplicate.
 
-**Not part of autonomous mode at all.** `/frg:audit`, `/frg:constitute`, `/frg:onboard` and `/frg:setup-wizard` are not conductor phases and stay interactive. `/frg:review` has no interactive point; its runner simply lists every Critical finding as a blocker.
+**Not part of autonomous mode at all.** A command that no conductor runner runs, or that you run by hand, stays interactive ("When It Applies"). `/frg:review` has no interactive point; its runner simply lists every Critical finding as a blocker.
 
 ### Keeping points interactive
 
-`DELIVERY_GATES` lets you keep chosen points interactive, for example `"breakdown=interactive fix=interactive"`. At such a point the runner stops exactly as at a user gate, and the conductor brings you the runner's summary. The value `all` keeps every point interactive except the context point (a subagent cannot compact itself), so you still get one runner per phase but approve every step. Pairs for `specify` and `plan` are ignored, because those always come to you anyway.
+`DELIVERY_GATES` lets you keep chosen points interactive, for example `"breakdown=interactive fix=interactive"`. At such a point the runner stops exactly as at a user gate, and the conductor brings you the runner's summary. The value `all` keeps every point interactive except the context point (a subagent cannot compact itself), so you still get one runner per phase but approve every step. Pairs for `specify`, `plan` and `pr` are ignored, because those always come to you anyway.
 
-Source: `.claude/commands/_autonomous-mode.md` ("Interactive Points", "Self-Approval at a HARD GATE")
+Source: `.claude/commands/_autonomous-mode.md` ("Interactive Points", "Self-Approval at a HARD GATE") and the **Autonomous mode** line at each step it lists
 
 ## What you still approve, and how
 
@@ -174,7 +175,7 @@ Every autonomous decision is recorded where it is made: the spec's Decisions, th
 
 A runner also never rewords `CLAUDE.md`, agent files, command files or `project-config.json` to fix a finding (beyond what an acceptance criterion requires). Such findings are recorded for you instead.
 
-Source: `.claude/commands/_autonomous-mode.md` ("Sources of Truth", "Decisions", "What Every Runner Follows")
+Source: `.claude/commands/_autonomous-mode.md` ("Sources of Truth", "Decisions"), `.claude/commands/_implement-pipeline.md` ("Code Review")
 
 ## STOP conditions
 
@@ -193,7 +194,7 @@ A runner stops, reports and waits for you in these cases:
 
 Every STOP report says what is blocked, gives the options with a recommendation, and gives the exact command to resume. STOPs 1, 3, 4 and 6 that concern a single feature only park that feature; STOPs 2, 5, 7 and 8 stop the whole run.
 
-Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions")
+Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions"), `.claude/commands/frg/conduct.md` ("Park and Continue")
 
 ## Parking and the roadmap
 

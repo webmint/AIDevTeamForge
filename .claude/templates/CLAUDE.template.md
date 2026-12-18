@@ -59,7 +59,7 @@ Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (
 
 ### Delivery Mode
 - **Manual** (`DELIVERY_MODE: interactive`, or the key missing): every command stops at its gates and questions.
-- **Conductor** (`DELIVERY_MODE: autonomous`, the setup wizard's default): a request for work in the main session runs `/frg:conduct` (a start hook, `.claude/hooks/forge/conductor-start.py`, says so); it runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`, and each pull request before it opens; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
+- **Conductor** (`DELIVERY_MODE: autonomous`, the setup wizard's default): a request for work in the main session runs `/frg:conduct` (a start hook, `.claude/hooks/forge/conductor-start.py`, says so); it runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` and each step's **Autonomous mode** line (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`, and each pull request before it opens; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
 
 ### Automated Guards (run automatically)
 - **PostToolUse hook**: Type Check Command runs automatically after every file Edit/Write (Lint Command runs during explicit verification phases, not per-edit — this is intentional to avoid noise)
@@ -76,6 +76,10 @@ Every message to the user (a summary, a HARD GATE, a question, a report, a relay
 - **Constitution sections by name**: "the error-handling rule (§ 2.2)", never "§ 2.2" alone.
 - **Counts in words**: "1 critical, 7 warnings, no notes", never `C1 W7 N0`.
 - **Forge's machine ids** (`.claude/storage-rules.md` → "Labels") stay in files; a message says what they mean.
+
+## Prompts for Agents
+
+When a Forge command gives an agent's prompt, fill it as written: its fixed text, each `Instruction: "…"` and each section it says to paste, unchanged and whole (never a path or pointer in its place). Fill each part it asks you to fill (a bracketed part, a listed input, a label, brief or note it names) with exactly that. Beyond that, add only these facts, each with its source: file lists, script outputs, decisions quoted with their source (the spec, the diagnosis, `history.md`), the user's words quoted, and on a re-review the previous findings quoted. A line on how to work that the command's own steps need is allowed (do not commit: the command commits; the report format its next step reads); never one on what to check or skip, or how severe something is. Add no other instruction, and no judgement, severity or verdict of your own, and never turn a fact into what the agent should skip or how severe something is: no "note it as Info", no "do not flag …", no "the tests come later". If you disagree with a finding, say so after the agent reports (a runner: in its run report), not in the prompt.
 
 ## Key Rules
 

@@ -4,7 +4,7 @@
 During autonomous delivery an agent pushes its own branch and opens a pull request; everything
 past that is the user's. This hook refuses the Bash commands that would go past it. It stops
 accidental and instruction-following actions, not a hostile agent. Out of scope, covered by
-the written rule only (.claude/commands/_autonomous-mode.md -> "Pull requests"): interpreters
+the written rule only (.claude/commands/_autonomous-mode.md -> "Pull Requests"): interpreters
 (`python -c`, `node -e`) and script files, edits of git or gh configuration files and of this
 hook, reading token environment variables or gh's hosts file, and `--no-verify` (local hooks
 are the project's, not a push boundary).
@@ -120,7 +120,7 @@ DEFAULT_REMOTE = "origin"
 DEFAULT_PREFIXES = ("spec/", "fix/", "refactor/", "chore/")
 DEFAULT_BRANCH = "main"
 
-FLOW_REF = '.claude/commands/_autonomous-mode.md -> "Pull requests"'
+FLOW_REF = '.claude/commands/_autonomous-mode.md -> "Pull Requests"'
 USER_ONLY = "only the user merges, force-pushes, tags or changes settings"
 ALT_PUSH = "push"            # alternative built from the config (see Deny.line)
 ALT_MERGE = ("Report the pull request as ready for the user to merge instead; %s (%s)"

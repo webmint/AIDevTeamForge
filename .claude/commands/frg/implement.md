@@ -106,6 +106,7 @@ In a multi-task queue the current task is always the first item; after it comple
      - **Feature matches** → use the session state as-is (context load count carries over).
      - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale.
    - If context load is "heavy", recommend /compact to the user before proceeding.
+   - **Autonomous mode**: a runner skips the reset and the /compact recommendation (`_autonomous-mode.md` → "Session state"); reading the file stays.
 1. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
 2. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
 3. Read the feature's `spec.md` and `plan.md`
@@ -152,6 +153,8 @@ Task file: specs/[feature]/tasks/[NNN-title.md]
 ### 3.1: Launch Agent
 
 **MANDATORY**: Use the Agent tool to launch the agent in the task's "Agent" field for every task, even a one-line change, a boilerplate file, or "trivial" work. You are the orchestrator: you delegate, verify, and coordinate; agents write the code.
+
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 The agent prompt:
 

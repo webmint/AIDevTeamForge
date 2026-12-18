@@ -30,6 +30,8 @@ Referenced by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:brea
 
 ## Reviewer Prompt
 
+Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+
 Fill `<…>`; add only the gate's inputs, and paste these lines verbatim, never paraphrased:
 - spec-gate: the lines of "Spec-gate checks" step 2.
 - plan-gate: from `.claude/commands/_plan-checks.md`, the "Runtime", "Reuse wording" and "Existing types" sections into the architect lens's prompt and "CI-unrun tests" into the QA lens's.

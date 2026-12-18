@@ -6,6 +6,8 @@ user-invocable: false
 
 This file is read by `/frg:implement` after every task completion (Phase 5.2), and by `/frg:fix` Phase 10 ("After /frg:fix"). It manages session state and context health.
 
+**Autonomous mode**: a runner skips this file (`_autonomous-mode.md` → "Session state").
+
 Context from the caller: the current feature directory, the task number and title just completed. `/frg:fix` gives: the fix's commit message and the files it changed.
 
 ## Update Session State
