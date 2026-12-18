@@ -226,7 +226,7 @@ Run `_implement-pipeline.md` → "Verify", with these checks of its own: the roo
 
 Update `.claude/wip.md` — change Phase to `6 (Code Review)`.
 
-Run `_implement-pipeline.md` → "Code Review"; input 2 is the bug and its root cause (2.4). **Change:** input 2 is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
+Run `_implement-pipeline.md` → "Code Review"; input 2 is the bug, its root cause and the approved approach (2.4). **Change:** input 2 is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
 
 ## PHASE 7: Test Assessment
 

@@ -64,7 +64,7 @@ After Phase 5.2 completes for the current task:
 
 1. Run the Build Command from CLAUDE.md through `scripts/forge/gate.sh batch-build -- <command>` (skip if none is configured), with the cache-bypass flag when a build cache is in use (`_implement-pipeline.md` → "Verify", "Build caches").
 2. Run the project's full test suite through `scripts/forge/gate.sh batch-test -- <command>` (the test command from CLAUDE.md's Development Commands, or the test script detected from package.json / the build file). Skip if the project has no test runner.
-3. If either fails, enter the self-repair loop of `_implement-pipeline.md` → "Verify" (max 3 attempts), each repair committed with its "WIP Commit" (`<LABEL>` `Batch gate`, step `repair attempt [M]/3`). Give the repair agent the failing output and the files changed by the batch's tasks.
+3. If either fails, enter the self-repair loop of `_implement-pipeline.md` → "Verify" (max 3 attempts), each repair committed with its "WIP Commit" (`<LABEL>` `Batch gate`, step `repair attempt [M]/3`). In the batch gate: the agent of the last task, the batch's files as scope, the failing output; each attempt re-runs the build and the full suite; after 3 failures, step 4 below.
 4. If it still fails after 3 attempts, STOP. Set **Status** back to `In Progress` in the task files of the tasks this gate covers (and in `tasks/README.md`), add `Batch gate failed: [summary]` to their Completion Notes, and report the failure in the Final Report. Tasks must not stay `Complete` on code that does not build or pass its tests.
 
 ## Multi-Task Final Report

@@ -33,7 +33,9 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 
 Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task description and its Change Details; `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [N]`; `<RECORD>` yes.
 
-Wrapper mode: read `.claude/commands/_source-repo.md` now as well. The source `[WIP]` commits are not squashed here; `/frg:finalize` squashes them. Never run `git reset --soft` during `/frg:implement`. After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
+WIP commits accumulate for `/frg:finalize`; never run `git reset --soft` during `/frg:implement`.
+
+Wrapper mode: read `.claude/commands/_source-repo.md` now as well; its source `[WIP]` commits are squashed by `/frg:finalize` too. After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
 ## PHASE 0: Recovery Check
 
@@ -228,7 +230,7 @@ Update `.claude/wip.md` — change Phase to `4 (Complete)`.
 
 ### 4.2: Commit & Cleanup
 
-Commit the task files and the review record, with any changes still uncommitted: run `_implement-pipeline.md` → "WIP Commit" (`complete`), with `specs/` among its paths. The task-review guard hook refuses it unless the review record covers this code.
+Commit the task files and the review record, with the run's files still uncommitted (never a path in `## Changed Before the Run`): run `_implement-pipeline.md` → "WIP Commit" (`complete`), with `specs/` among its paths. The task-review guard hook refuses it unless the review record covers this code.
 
 Delete `.claude/wip.md`.
 

@@ -28,7 +28,7 @@ The files the run changed: `git -C $SOURCE_ROOT diff --name-only -M $SOURCE_CHEC
 
 ## Isolation
 
-Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`. If any are found, flag as a verification failure.
+Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` (on `add -A` it would become an embedded repository). If any are found, flag as a verification failure.
 
 ## Rollback
 
