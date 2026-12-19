@@ -22,7 +22,7 @@ Where it is kept follows the spec's format, never mixed:
 
 Rules:
 - Never paraphrased or summarised. In an older spec, a dated entry reads `Q (<source>, YYYY-MM-DD): <question as asked>` and `A: <answer as given>`, or `User (HARD GATE, YYYY-MM-DD): <words>`. `<source>` is `Phase 2` for clarification questions and `intent check` for the intent check's.
-- After the spec is approved, entries are only appended (items 5 and 6); nothing is edited or removed.
+- After the spec is approved, entries are only appended (items 5 and 6); nothing is edited or removed. Entries are written with the Write or Edit tool, never a shell command (`cat >>`, a heredoc, a script).
 - **`history.md` entries** (Format 2), each dated and sourced:
   - The request (items 1–3): `### Request (<source>, YYYY-MM-DD)` over its block; `<source>` is `/frg:specify arguments` (or the reply when they were empty), `conductor Inputs`, the path of the report or file it comes from, or `research Topic line, not verbatim`.
   - A question with its answer (items 4–6): `### Q-N <question as asked> (<source>, YYYY-MM-DD)`, then `A: <answer as given>`. `<source>` is `/frg:specify Phase 2`, `/frg:specify Phase 1.6`, `/frg:specify HARD GATE`, `/frg:verify intent`, `size check` or `small-change check`. A HARD GATE change request's question is the gate's own. A `/frg:plan HARD GATE` entry in `history.md` is a plan decision (`_plan-checks.md` → "Open Decisions", **Answers**), not a request-record item.
