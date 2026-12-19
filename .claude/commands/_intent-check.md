@@ -14,7 +14,7 @@ Where it is kept follows the spec's format, never mixed:
 
 "The request record" means that place. It holds, each as a quoted or fenced block:
 1. `$ARGUMENTS` exactly as `/frg:specify` received it. When it was empty, the description the user gave in reply.
-2. When `/frg:specify` starts from a `/frg:research` report (`$ARGUMENTS` is it or its feature directory, the user names it, or Phase 4 reuses the directory that holds it): the report's `**Request (verbatim)**` block (the run of `>` lines after the field), copied whole, labels included. A report from before this block existed: its `**Topic**:` line, labelled `research Topic line, not verbatim`. Arguments beyond the path are recorded separately, labelled `/frg:specify arguments`; a bare path is not recorded as item 1.
+2. When `/frg:specify` starts from a `/frg:research` report (`$ARGUMENTS` is it or its feature directory, or the user names it): the report's `**Request (verbatim)**` block (the run of `>` lines after the field), copied whole, labels included. A report from before this block existed: its `**Topic**:` line, labelled `research Topic line, not verbatim`. Arguments beyond the path are recorded separately, labelled `/frg:specify arguments`; a bare path is not recorded as item 1.
 3. When the request names another file: the part of it that states the request, verbatim.
 4. Each Phase 2 clarification question as asked and the user's answer as given, as Q/A pairs.
 5. At the `/frg:specify` HARD GATE, a change request that adds or excludes scope: the user's words, dated.

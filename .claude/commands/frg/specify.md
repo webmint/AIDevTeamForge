@@ -12,7 +12,7 @@ Create a structured specification for a feature or change. This command takes a 
 
 ## PHASE 0: Branch Setup
 
-Before any spec work, ensure you're on a dedicated spec branch.
+Checks git and decides where the spec branch comes from. A branch that already exists is checked out here; a new one is created in Phase 4, once the directory is named.
 
 ### 0.0: Prerequisites
 
@@ -158,19 +158,13 @@ Since there's little or no existing code:
 
 ## PHASE 4: Write the Specification
 
-Use the feature directory of `$ARGUMENTS` when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); a reused directory's `research-report.md` is the research report: check it and record its Request block as Phase 1 step 5 says, before the spec is written. Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
+Use the feature directory of `$ARGUMENTS` when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); when Phase 1 read no research report and the directory reused here holds one, stop and tell the user to run `/frg:specify specs/<directory>`, so the report is read from the start (**Autonomous mode**: note it under the run report's `## HARD GATE notes` and go on without it). Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
 
 **The spec branch**: unless the run is on a `spec/*` branch or the user chose at 0.3 to stay, before writing any files create `spec/<directory name>` from the current branch (`git checkout -b spec/<directory name>`; `git checkout spec/<directory name>` when it exists) and tell the user. The branch and the directory share the name.
 
-### Structural criteria
+### An existing spec keeps its format
 
-The acceptance criteria of a structural spec are invariants, each with the check that proves it. They read the project binding `.claude/quality-profile.json`:
-- **One definition**: "one definition of <concept> at <path> (<symbol>); a search of the search scopes finds no other derivation", naming the search (scopes as in Phase 1.5). When the concept has a row in the canonical sources registry (`canonicalSources`), the AC cites the row, and the spec updates the row's single definition and consumers; otherwise the spec adds the row.
-- **Ratchet**: "ratchet <name> lowered from <n> to at most <m>", for a count the binding defines (`ratchets`); when the spec adds a machine check (a lint rule, a catalog test or a new ratchet), an AC says it lands before the copies are migrated, so no new copy appears during the change.
-- **Regression**: "the existing tests pass unchanged"; no test is weakened to pass.
-- A binding key that is unset uses the manual form: the AC names the search or the counting command itself, and the spec says so.
-
-Once the criteria are written, check the type again: a criterion that changes user-facing behaviour makes it a feature spec, or a split.
+When the directory already has a `spec.md` (a revision, for example when `/frg:verify` or the intent check sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
 
 ### Spec Format:
 
@@ -196,7 +190,7 @@ A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" 
 
 ## 2a. Prior art
 
-[From Phase 1.5. One row per candidate; evidence is file:line of what was read. Or "None: no candidate for <need>; searched <scopes and terms>, read <docs>".]
+[Phase 1.5 step 4]
 
 | Candidate | What this spec needs from it | Decision | Evidence read |
 |-----------|------------------------------|----------|---------------|
@@ -239,7 +233,15 @@ A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" 
 | RISK-1 | [risk] | Low/Med/High | Low/Med/High | [how to handle] |
 ```
 
-**An existing spec keeps its format.** When the directory already has a `spec.md` (a revision, for example when `/frg:verify` or the intent check sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
+### Structural criteria
+
+The acceptance criteria of a structural spec are invariants, each with the check that proves it. They read the project binding `.claude/quality-profile.json`:
+- **One definition**: "one definition of <concept> at <path> (<symbol>); a search of the search scopes finds no other derivation", naming the search (scopes as in Phase 1.5). When the concept has a row in the canonical sources registry (`canonicalSources`), the AC cites the row, and the spec updates the row's single definition and consumers; otherwise the spec adds the row.
+- **Ratchet**: "ratchet <name> lowered from <n> to at most <m>", for a count the binding defines (`ratchets`); when the spec adds a machine check (a lint rule, a catalog test or a new ratchet), an AC says it lands before the copies are migrated, so no new copy appears during the change.
+- **Regression**: "the existing tests pass unchanged"; no test is weakened to pass.
+- A binding key that is unset uses the manual form: the AC names the search or the counting command itself, and the spec says so.
+
+Once the criteria are written, check the type again: a criterion that changes user-facing behaviour makes it a feature spec, or a split.
 
 ### Size Check
 
@@ -260,4 +262,3 @@ Read `.claude/commands/_approval.md` and run it: the user approves the spec by a
 
 Once approved, the user runs `/frg:plan` (a change spec: `/frg:fix specs/<KEY|NNN>-*`).
 
-A change request that adds or excludes scope is appended to the request record, verbatim and dated.

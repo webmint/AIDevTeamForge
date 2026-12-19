@@ -16,13 +16,14 @@ The second release of the one-command-at-a-time review: `/frg:specify`. Its bran
   - A run from a feature directory or on `spec/*` no longer jumps over the audit gate. A revision (the directory already has a `spec.md`) skips the gate and keeps its `Audit gate:` line.
   - The step that generated a separate "short description" for the branch is gone: the directory's name follows "Feature Directories".
 - **The spec type is set before the questions** (Phase 1.6, after the small-change check), not in Phase 4: the audit gate and the change spec already needed it. When it is unsure you are asked, and the answer goes into `history.md` (source `/frg:specify Phase 1.6`); in a conductor run the new point `spec-type` picks structural only when the request names no behaviour change. An existing spec keeps its type. A structural spec whose written criteria change behaviour becomes a feature spec, or is split.
-- **Research reports in `/frg:specify`.** A feature-directory argument counts as giving the report. A report found in a reused directory is checked for staleness and its request recorded, as one given in the arguments is. A stale report in a conductor run is noted for the approval summary and the spec is written from the request alone.
+- **Research reports in `/frg:specify`.** A feature-directory argument counts as giving the report. When the run started from a description and the directory it reuses for the ticket holds a report it never read, it stops and asks you to run `/frg:specify specs/<directory>`, so the report is read from the start (a conductor run notes it and goes on). A stale report in a conductor run is noted for the approval summary and the spec is written from the request alone.
 - **Smaller text.**
   - Phase 3 is one list: docs, code, dependencies and patterns, pitfalls from memory. The greenfield web search for framework practice is gone; that belongs to `/frg:plan`.
   - The spec template points to `_writing.md` → "Specs" instead of restating it (its Summary had drifted).
   - The structural spec's gate lenses are named once, in `_independent-gate.md`.
+  - Phase 4 runs in the order it is done: directory and branch, an existing spec, the template, structural criteria, the size check. The Prior art placeholder and the HARD GATE change-request line no longer repeat Phase 1.5 and `_approval.md`.
 - **Ticket keys.** A match of `ISSUE_KEY_PATTERN` that names a standard, an algorithm or an encoding (`SHA-256`, `UTF-8`, `ISO-8601`), or that the tracker does not know, is not a key. Such a match no longer makes a second ticket to ask about. This holds for `/frg:research`'s Depends-on keys too.
-- `_autonomous-mode.md`: new point `spec-type`; `audit-gate` keeps only the audit; `branch` and `scope` name the new steps. `_intent-check.md` names the feature-directory and reused-directory reports, and the Phase 1.6 source.
+- `_autonomous-mode.md`: new point `spec-type`; `audit-gate` keeps only the audit; `branch` and `scope` name the new steps. `_intent-check.md` names the feature-directory report and the Phase 1.6 source.
 - Docs: `docs/feature-flow-spec-to-tasks.md`, `docs/autonomous-mode.md`, `DEVELOPMENT-STATUS.md` (its specify line still named the old branch form).
 - Template version: 1.70.1 → 1.70.2
 

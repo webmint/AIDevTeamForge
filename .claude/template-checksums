@@ -6,7 +6,7 @@
 3ac58724bc49f80f5f863dc2bf9530d88fd58fc1ba9691071f116bcf94f7be85  .claude/commands/_fix-change.md
 be9b2d1f69fa0bfa47796e77f4b8dec8d88cb5b2d98baa15e8daedd1bf4505b1  .claude/commands/_implement-pipeline.md
 35d4bd8bbe0a917f0180f637468047043735d6cd25813d12700296b4636409c0  .claude/commands/_independent-gate.md
-15efbf3aa77d06b201d41fed06a9e1b125d928e8b1d1b2fc28c80072441313e2  .claude/commands/_intent-check.md
+65c0055c26981e2b326eeb8206292b2ced08007eb6fc058e162974411fa0c201  .claude/commands/_intent-check.md
 ac37435bac152cbd9af22773ff24ac214a1cab47cbb35e8b66056300d55e2a0a  .claude/commands/_multi-task-continuation.md
 38b64953bb4bd88944e0f51c425f0a185910c09e7aeffa4c856437214aecb385  .claude/commands/_plan-checks.md
 3309f56b04c6538356ac7bc38ccca935ca131f54d8f2951a77a0346268288d08  .claude/commands/_recovery.md
@@ -33,7 +33,7 @@ a2c08d024b9866c75ec3f6d1ec8443868b91375f3257a539e6ee1617698ba3b3  .claude/comman
 413e18e5dc890f48d92162fb50206d6c0e7642456f163aa902cb0604fb4c225f  .claude/commands/frg/review.md
 03fea45f296eca831898626ab19a909ff67614ce22fc210edb783aa62e729703  .claude/commands/frg/security.md
 e30fe18e804fcd1713a007266f8fcd97edbdb85ebd903af9545c2cd626bb309a  .claude/commands/frg/setup-wizard.md
-b6d8d792a7d915535c2f9512797c8b159b530ea10eedd38d9b6238872cb968fc  .claude/commands/frg/specify.md
+e5b3dcdceceec12d77357b42cbe6dbca577bbc5b78a125594b3ca88fa34854c5  .claude/commands/frg/specify.md
 43440a4ba13cea24030b55a0a0d92c3c8dcda86564ea79a2995bf2d5e052865d  .claude/commands/frg/verify.md
 b862890b1e5de2f9b458957c8c1d1b2576779c53a89fd09ad148054726ec7efd  .claude/hooks/forge/conductor-start.py
 505b35a643c07cb47a8b7e07cffed0c259411cff77158720ebc6b9429a6c6363  .claude/hooks/forge/context-guard.py
