@@ -5,6 +5,44 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.1] - 2026-12-19
+
+The first release of a one-command-at-a-time review of the commands every feature runs through: `/frg:research`. Its steps now run in an order that uses what earlier steps found, its report holds facts only, and a too-large request comes with one recommended split. Measured before and after on two test projects.
+
+### Changed
+- **`/frg:research` checks the ticket and existing specs before it reads the issue.**
+  - Phase 1 now runs: your request, the feature's ticket, existing specs, the issue, then the issues it depends on (its own step).
+  - A request with several ticket keys is asked about first, before any reading. In autonomous mode, `blocked (user gate ticket)` comes before the investigation, not after it, and saving does not ask again.
+  - A folder of the same ticket that has no `spec.md` is no longer treated as an existing spec. Saving reuses it, as it already did. In autonomous mode, such a folder no longer blocks the runner with `existing spec`.
+  - Several Jira sites and no `JIRA_SITE`: it asks which site, as `/frg:review-pr` does. In autonomous mode it proceeds without the issue (new point `jira-site`) and the report's Issue line says why.
+- **The size check comes after the report, with one recommended split.**
+  - The report is shown first, then the size check, then the save question. The lines the size check adds (`**This part**:`, `## Split`) are printed before you are asked to save, so what you see is what is saved.
+  - The parts are the items your request lists, or its behaviours in the order written. A failure case, a limit or a check belongs to the part it constrains. A part is something a user can use and see work on its own, never one step of a flow.
+  - One option is marked (Recommended), with its reason: this feature is the part that builds on no other part and that most other parts build on; everything else becomes one follow-up request, which gets its own size check when you research it. With fewer than two parts it recommends keeping the request whole.
+- **The report holds facts only.**
+  - The Complexity Assessment (Low/Med/High ratings and a "Risk" line) is gone. Nothing read it, and it was a judgement in a command that decides nothing.
+  - The `**Topic**:` line is gone; it repeated the request.
+  - The constitution check lists the rules that govern the code the request touches, instead of asking whether the architecture "supports" the feature. Alternatives found on the web are listed with facts, not pros and cons ("Libraries/Tools Found").
+  - The search starts from 3–7 terms and adds one whenever it finds a concept they missed.
+- `_autonomous-mode.md`: the `ticket`, `existing-spec` and `scope` points name the new research steps; new point `jira-site`. `storage-rules.md` "Feature Size": research checks after showing its report.
+- Docs: `docs/feature-flow-spec-to-tasks.md`, `docs/autonomous-mode.md`, `DEVELOPMENT-STATUS.md` (its research line also gave the pre-1.39.0 report path).
+- Template version: 1.70.0 → 1.70.1
+
+### For existing projects
+- `update.sh` replaces `/frg:research`, `_autonomous-mode.md` and `storage-rules.md`; an edited copy is backed up. No setting changes.
+- Behaviour changes to expect:
+  - A too-large request now comes with a recommended split, and "keep it whole" stays a valid answer. In a conductor run, `blocked (user gate scope)` shows the recommended option and its reason.
+  - Research reports no longer have Complexity Assessment or Topic. Older reports keep them; nothing reads either.
+  - `/frg:specify` still offers its own size check without a recommended option. It gets the same rule in its own review release.
+- **Measured** (`/frg:research` on two test projects, 4 runs each on 1.70.0 and on this release, same request and answers; about $33 in all):
+  - Large request (shipments): an option marked recommended in 4/4 runs (1.70.0: 0/4). "Take the recommended option" settled the size question in 4/4 (1.70.0: left open in 3/4, the first listed option taken in 1/4). The recommended first part is the shipment document a user can create and save in 4/4.
+  - Small request (an order email): no split in 4/4, as before. A first version of the parts rule split it in 1 of 4 runs; the "constrains" rule fixed that.
+  - Held in every run: all 9 known pieces of existing code named, no cited path that does not exist, no advice, the request kept word for word, the report committed alone. Cost per run unchanged ($0.70–1.49). Runs needed 2 sessions instead of up to 5.
+- **Not changed yet:**
+  - Shared parts for the lines several commands repeat (Source Root, search scopes, the repeated-blocks definition, reading a ticket by key). Each goes with the command that holds its largest copy.
+  - A pattern match like `SHA-256` still counts as a ticket key, so it can trigger the several-keys question (`storage-rules.md` "The ticket", shared with `/frg:specify`).
+  - A conductor runner stopped at `ticket`, `existing-spec` or `scope` cannot write its run report, because that report is the unsaved research report.
+
 ## [1.70.0] - 2026-12-19
 
 Defect fixes found after 1.69.0: data a re-run could overwrite, findings that reached nobody, gates weaker than they read, gaps in wrapper mode and without a remote, and stale or duplicated text. No command was restructured.
