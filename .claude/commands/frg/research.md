@@ -1,6 +1,6 @@
 # /frg:research — Find What Exists for a Request
 
-Pre-step before `/frg:specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension. The report holds no verdict, no recommended approach and no advice to reuse, extend, replace or extract (an agreement leaf's Proposed interface excepted). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
+Pre-step before `/frg:specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension. The report holds no verdict, no recommended approach and no advice (the Size Check's recommended split is about scope, not approach) to reuse, extend, replace or extract (an agreement leaf's Proposed interface excepted). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
 
 ## Usage
 ```
@@ -9,7 +9,7 @@ Pre-step before `/frg:specify`. It finds all the code a request touches, with ea
 ```
 
 ## Arguments
-- `$ARGUMENTS` — The topic, idea, or question to research. Can be vague. If empty, ask the user what they want to investigate.
+- `$ARGUMENTS` — The topic, idea, or question to research. Can be vague; when empty, Phase 1 step 5 asks for it.
 
 ## Context in the Workflow
 
@@ -30,21 +30,22 @@ Pre-step before `/frg:specify`. It finds all the code a request touches, with ea
 2. Read `.claude/memory/MEMORY.md` for lessons from past work in related areas
 3. Read `CLAUDE.md` for project structure, tech stack, and available patterns
 4. Read `docs/architecture.md` if it exists — for current architecture patterns
-5. Scan `specs/` directory names to check if this topic overlaps with an existing or in-progress feature (a directory named after the request's ticket key is that feature)
-6. Parse `$ARGUMENTS` for the research topic. If empty, use AskUserQuestion to ask what the user wants to investigate. Keep `$ARGUMENTS` exactly (or the user's reply when you asked) for the report's `**Request (verbatim)**` block; in autonomous mode, the roadmap row or the description from the conductor's Inputs. Never paraphrase it; a split leaves it whole (the part goes in `**This part**:`).
-7. **Issue** (when `ISSUE_TRACKER` in `.claude/project-config.json` is `jira` or `github`): if the topic (or, in autonomous mode, the conductor's Inputs) contains matches of `ISSUE_KEY_PATTERN`, read the issue the way `/frg:review-pr` PHASE 1 step 6 does (same keys: `JIRA_MCP_SERVER`, `JIRA_SITE`; in wrapper mode `gh issue view` runs inside the Source Root; the first match the tracker returns is the issue) and fold its summary and description into the topic; copy its description verbatim into the report's `**Request (verbatim)**` block, under the label line `> Issue <KEY> — <title (summary)>:`, preceded by a lone `>` line: the issue says what is wanted, Phase 2 finds what already exists and how to build it. No key in the topic or the Inputs: proceed without an issue; never search for one. The issue cannot be read (tools not available, several Jira sites and no `JIRA_SITE`): proceed without it; the report's `**Issue**` line says why. After the issue is read, read what it depends on, one hop. Its `Depends on:` section runs from the paragraph whose text, markup removed (bold, or Atlassian Document Format strong text), starts with `Depends on:` to the next paragraph whose text, markup removed, opens with another label of `/frg:decompose`'s leaf template (`Open questions:`), or to the end of the description, its list items included. Read the keys in it that match `ISSUE_KEY_PATTERN`, at most 5, in the order written, the same way as the issue, summary and description only, not folded into the topic; never the keys inside those issues. They go into the report's `**Depends on**` field, never the Request block. A key that cannot be read: proceed without it. The field names it, and each key past the fifth, as not read. No such section, or no keys in it: omit the field.
-
-If an existing spec already covers this topic, inform the user and ask whether they want to proceed with research anyway or work with the existing spec.
-
-**Autonomous mode** (`_autonomous-mode.md`, point `existing-spec`): return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec instead.
+5. **Request**: Parse `$ARGUMENTS` for the research topic. If empty, use AskUserQuestion to ask what the user wants to investigate. Keep `$ARGUMENTS` exactly (or the user's reply when you asked) for the report's `**Request (verbatim)**` block; in autonomous mode, the roadmap row or the description from the conductor's Inputs. Never paraphrase it; a split leaves it whole (the part goes in `**This part**:`).
+6. **Ticket**: the feature's ticket (`.claude/storage-rules.md` → "Feature Directories", The ticket). Several keys in the request: ask which one names the feature. **Autonomous mode** (`_autonomous-mode.md`, point `ticket`): return `blocked (user gate ticket)` with the keys found, before step 7.
+7. **Existing spec**: scan `specs/` directory names. A directory of the feature's ticket that has a `spec.md`, or another directory whose name shows its spec covers this request, is an existing spec: inform the user and ask whether to proceed with research anyway or work with the existing spec. A same-ticket directory with no `spec.md` is not one: Phase 5 "If yes" item 1 reuses it. **Autonomous mode** (`_autonomous-mode.md`, point `existing-spec`): return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec instead.
+8. **Issue** (when `ISSUE_TRACKER` in `.claude/project-config.json` is `jira` or `github`): when step 6 found the feature's ticket, read that issue the way `/frg:review-pr` PHASE 1 step 6 does (same keys: `JIRA_MCP_SERVER`, `JIRA_SITE`; in wrapper mode `gh issue view` runs inside the Source Root) and fold its summary and description into the topic; copy its description verbatim into the report's `**Request (verbatim)**` block, under the label line `> Issue <KEY> — <title (summary)>:`, preceded by a lone `>` line: the issue says what is wanted, Phase 2 finds what already exists for it. No key in the topic or the Inputs: proceed without an issue; never search for one. The issue cannot be read (tools not available): proceed without it; the report's `**Issue**` line says why. Several Jira sites and no `JIRA_SITE`: ask which site, as `/frg:review-pr` does. **Autonomous mode** (`_autonomous-mode.md`, point `jira-site`): proceed without the issue; the `**Issue**` line says why.
+9. **Depends on**: after the issue is read, read what it depends on, one hop.
+   - **The section**: from the paragraph whose text, markup removed (bold, or Atlassian Document Format strong text), starts with `Depends on:` to the next paragraph whose text, markup removed, opens with another label of `/frg:decompose`'s leaf template (`Open questions:`), or to the end of the description, its list items included.
+   - **The keys**: those in it that match `ISSUE_KEY_PATTERN`, at most 5, in the order written, read the same way as the issue: summary and description only, not folded into the topic; never the keys inside those issues.
+   - **Where they go**: the report's `**Depends on**` field, never the Request block. A key that cannot be read: proceed without it; the field names it, and each key past the fifth, as not read. No such section, or no keys in it: omit the field.
 
 ## PHASE 2: Codebase Investigation
 
-The `**Depends on**` field (Phase 1 step 7), when present, is constraints this work must meet (an interface it consumes or provides, a result it builds on): weigh it here with the codebase, never as scope to deliver.
+The `**Depends on**` field (Phase 1 step 9), when present, is constraints this work must meet (an interface it consumes or provides, a result it builds on): weigh it here with the codebase, never as scope to deliver.
 
 ### Step 1: Keyword Extraction
 
-From the user's description, extract 3-7 search terms:
+From the request (with the issue folded into it), extract 3-7 search terms to start; add a term whenever the search finds a concept the first terms missed:
 - Technical terms (e.g., "cache", "WebSocket", "auth")
 - Domain concepts (e.g., "payment", "notification", "user role")
 - Library/tool names (e.g., "Redis", "Socket.io", "JWT")
@@ -71,11 +72,10 @@ Map what you find:
 
 ### Step 3: Constitution Check
 
-Cross-reference the idea against constitution rules:
-- Does the architecture support this kind of feature? (layer boundaries, dependency rules)
-- Which NON-NEGOTIABLE rules apply to the code the request touches?
-- Does the project's tech stack align, or would this require introducing new technology?
-- Are there patterns in the constitution that this idea should follow?
+Cross-reference the request against the constitution, as facts:
+- The architecture rules (layer boundaries, dependency rules) that govern the code the request touches
+- The NON-NEGOTIABLE rules that apply to that code
+- The constitution patterns that govern code of this kind
 
 Constitution Constraints (Phase 4) names every architecture rule and every NON-NEGOTIABLE rule that applies.
 
@@ -109,14 +109,14 @@ For each signal detected, choose the appropriate tool:
 
 **For comparing alternatives or architectural patterns:**
 - Use WebSearch for the alternatives in use and their current status
-- List 2-3 alternatives with brief pros/cons, without picking one
+- List 2-3 alternatives with facts about each (the checks below), without picking one
 - Check: maintenance status, community adoption, compatibility with project stack
 
 Keep it concise: facts about each alternative, not an evaluation
 
 ## PHASE 4: Generate Research Report
 
-Generate the full report and **render it directly in the console** so the user can read it immediately. Do NOT save to a file yet — saving happens in Phase 5 after user confirmation. Read `.claude/commands/_writing.md` → "Reports" first.
+Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full report and **render it directly in the console** so the user can read it immediately, and run the **Size Check** below. Do NOT save to a file yet — saving happens in Phase 5 after user confirmation.
 
 ### Report Format
 
@@ -126,20 +126,19 @@ Generate the full report and **render it directly in the console** so the user c
 **Date**: [YYYY-MM-DD]
 **Investigated at**: [`git rev-parse <ref>` at investigation time, `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
 **Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them]
-**Topic**: [user's original description]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
-**This part**: [after a split (Phase 5): the part this report covers; omit otherwise]
+**This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]
 **Request (verbatim)**:
-> [the request kept in Phase 1 step 6, word for word; every line prefixed `> `, a blank line as `>`]
+> [the request kept in Phase 1 step 5, word for word; every line prefixed `> `, a blank line as `>`]
 >
 > Issue [KEY] — [title]:
-> [the issue's description from step 7, quoted the same way; omit these lines when no issue was read]
+> [the issue's description from step 8, quoted the same way; omit these lines when no issue was read]
 
 **Depends on**:
 > [KEY] — [title]:
-> [that issue's description from step 7, quoted the same way; one such block per issue read, in the order written, a blank line between blocks]
+> [that issue's description from step 9, quoted the same way; one such block per issue read, in the order written, a blank line between blocks]
 
-[KEY — not read (<reason>), one line per key step 7 did not read; omit the whole field when step 7 found no keys. Never part of the Request (verbatim) block]
+[KEY — not read (<reason>), one line per key step 9 did not read; omit the whole field when step 9 found no keys. Never part of the Request (verbatim) block]
 
 ## Summary
 
@@ -179,7 +178,7 @@ Generate the full report and **render it directly in the console** so the user c
 
 [Only if Phase 3 ran. Otherwise omit this section entirely.]
 
-### Libraries/Tools Evaluated
+### Libraries/Tools Found
 | Library | Status | Compatibility | Notes |
 |---------|--------|---------------|-------|
 | [name] | Active/Maintained | Yes/No | [brief] |
@@ -187,31 +186,34 @@ Generate the full report and **render it directly in the console** so the user c
 ### References
 - [links to docs or articles consulted]
 
-## Complexity Assessment
-
-| Dimension | Rating | Notes |
-|-----------|--------|-------|
-| Codebase changes | Low/Med/High | [estimated scope] |
-| New dependencies | Low/Med/High | [packages/services needed] |
-| Risk | Low/Med/High | [what could go wrong] |
-
 ## Split
 
-[Only when a size signal fired (Phase 5): the signals and numbers; the question and answer word for word, dated; after a split, each other part as a request, one per line; omit the section otherwise]
+[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; after a split, each other request of the split as written in the answer (the recommended option has one), one per line; omit the section otherwise]
 ```
+
+### Size Check
+
+`.claude/storage-rules.md` → "Feature Size", on your estimate of the spec's parts, criteria and Affected Areas rows.
+
+- **The parts** come from the request (its Request (verbatim) block, issue description included, in the order written): its listed items, or, when it lists none, its stated behaviours, in that order; for a Structural request (one that names no behaviour change) whose signal is its layers, its layers. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none.
+- **The options**: when a signal fires and there are two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then 1–2 other splits and "keep it whole" with what that risks.
+- **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in the request's order. Every other part goes, in the request's order, into one second request; when that request is researched, its own Size Check splits it again if a signal fires. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
+- **After the answer**: print the `**This part**:` line (after a split) and the `## Split` section: the saved report is the report above plus these lines; nothing else is rewritten.
+
+**Autonomous mode** (`_autonomous-mode.md`, point `scope`): the `blocked (user gate scope)` summary carries the options with the (Recommended) mark and its reason.
 
 ## PHASE 5: Ask to Save
 
-The full report was already displayed in Phase 4. Now ask the user whether to save it.
+The full report was already displayed in Phase 4, with the lines its Size Check added. Now ask the user whether to save it.
 
 ### Step 1: Ask to Save
 
-First the size check of `.claude/storage-rules.md` → "Feature Size"; after a split, the saved report is the Phase 4 report plus `**This part**:` and `## Split`; nothing else is rewritten. Then use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory>/`?"**, naming the directory it will create. Recommend Yes when an issue was read (an unsaved report's `/frg:specify` line carries only the request, not the issue text) or after a split (an unsaved report records no choice).
+Use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory>/`?"**, naming the directory it will create. Recommend Yes when an issue was read (an unsaved report's `/frg:specify` line carries only the request, not the issue text) or after a size answer (an unsaved report records no choice, and `/frg:specify` asks again).
 
-**Autonomous mode** (`_autonomous-mode.md`, point `research-save`): when the request holds several ticket keys, first return `blocked (user gate ticket)` with the keys found, before creating anything (point `ticket`). Otherwise save it without asking, as "If yes" below, reusing without asking a same-ticket directory that has no `spec.md` and whose report is tracked and unmodified (`git status --porcelain <report>` prints nothing); when that report is untracked or modified, return `blocked (user gate research-save)` with its path. The result block names the directory.
+**Autonomous mode** (`_autonomous-mode.md`, point `research-save`): save it without asking, as "If yes" below, reusing without asking a same-ticket directory that has no `spec.md` and whose report is tracked and unmodified (`git status --porcelain <report>` prints nothing); when that report is untracked or modified, return `blocked (user gate research-save)` with its path. The result block names the directory.
 
 - **If yes**: the report starts the feature's directory and spec branch.
-  1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories". When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 5.
+  1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket chosen in Phase 1 step 6 (not asked again). When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 7.
   2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3 (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
   3. **Write** `specs/<directory>/research-report.md`, then commit it alone (follow the **Commit Convention** section in CLAUDE.md): `git add specs/<directory>/research-report.md && git commit -m "[WIP] Research: <directory>"`.
   4. Confirm: `Saved to specs/<directory>/research-report.md on branch spec/<directory>`
@@ -228,4 +230,4 @@ Next steps:
 - To shelve: no action needed
 ```
 
-When the report was not saved, the proceed line is `/frg:specify "[the request, verbatim]"`: the request kept in Phase 1 step 6, unchanged, never a refined description. After a split, the next steps also list each other part: `/frg:research "<its request from Split>"`.
+When the report was not saved, the proceed line is `/frg:specify "[the request, verbatim]"`: the request kept in Phase 1 step 5, unchanged, never a refined description. After a split, the next steps also list each other part: `/frg:research "<its request from Split>"`.
