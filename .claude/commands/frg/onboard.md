@@ -88,7 +88,7 @@ You are operating in **ONBOARDING MODE**. This is NOT your normal task-documenta
 
 ## Your Mission
 
-Generate complete project documentation in `docs/` that will serve as the **knowledge base for all Claude Code agents**. Every agent reads from `docs/` before making changes. The quality of your documentation directly determines how well agents understand and work with this codebase.
+Generate complete project documentation in `docs/` that will serve as the **knowledge base for all Claude Code agents**. Every agent reads from `docs/` before making changes. The quality of your documentation directly determines how well agents understand and work with this codebase. The readers are Claude Code agents, not humans: be explicit, structured and precise, never vague. When the signatures and types do not show what a module does, say so in the docs instead of guessing.
 
 ## Existing Docs
 
@@ -180,14 +180,3 @@ Present to the user:
 
 All agents will now use these docs as their knowledge base when executing tasks.
 ```
-
-## IMPORTANT RULES
-
-1. **Tech-writer owns everything** — this command ONLY orchestrates. The tech-writer agent does all scanning and writing
-2. **Never modify source files** — onboarding generates `docs/` only. No inline docs, no code changes
-3. **Context safety** — follow the scan strategy thresholds strictly. Do NOT read all files in a 500-file project in a single agent
-4. **Accuracy over coverage** — if you can't determine what a module does from its signatures and types, say so honestly in the docs rather than guessing
-5. **Real code only** — every code example in docs must be copied from the actual codebase, never invented
-6. **No constitution duplication** — docs describe HOW the code works. The constitution describes the RULES. Don't repeat constitution rules in docs
-7. **Preserve existing docs** — the prompt lists the non-stub files in `docs/` ("Existing Docs"); the tech-writer updates them in place and never rewrites one whole
-8. **This is for agents** — the primary audience is Claude Code agents, not humans. Write docs that help an AI understand the codebase quickly: be explicit, structured, and precise. Avoid vague descriptions

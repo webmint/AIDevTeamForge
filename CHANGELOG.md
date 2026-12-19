@@ -5,6 +5,47 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.69.0] - 2026-12-18
+
+No command ends with an "Important Rules" block any more. Each rule is written once, at the step it governs, or in the command's opening paragraph when it holds for the whole run.
+
+### Changed
+- **The "Important Rules" blocks are gone from all 17 commands that had one** (119 rules, about 12 KB less in the commands).
+  - A rule that only repeated a step is deleted.
+  - Where a rule said more than its step, the step now says it. For example: `/frg:finalize` now stops when there is nothing to finalize, and `/frg:verify` writes its memory lessons even when everything passed.
+  - A rule held nowhere else moved to its step. Rules for the whole run went into the opening paragraph: `/frg:review-pr` is read-only and posts nothing to the PR, `/frg:verify` and `/frg:review` fix no code, and `/frg:research` changes no code.
+- **Phases that run together now say so where they start.** `/frg:review` (Phases 2–4.7) and `/frg:review-pr` (Phases 2–5) had that only in the last rule of the file.
+- **Rules written for an agent are now in that agent's prompt**, because since 1.68.0 the session may not add them on its own:
+  - `/frg:review-pr`: a new pattern is a Warning even in a small bug fix.
+  - `/frg:security`: a specific fix for every finding, and tracing user input from its entry point to storage and output.
+  - `/frg:onboard`: the docs are written for agents, and they say so when a module's purpose is unclear.
+  - `/frg:refresh-docs`: an accurate doc stays as it is.
+- **`/frg:specify` and `/frg:plan` read `_writing.md` → "Rules"** ("the spec says WHAT, the plan says HOW", each fact written once). Before, only the end-of-file rule pointed there.
+- **`/frg:plan` reads `MEMORY.md`** at its first step, as `/frg:specify` and `/frg:research` do.
+- **Stale rules are deleted, not moved.** The step was right each time:
+  - `/frg:specify`: "be exhaustive on out of scope" went against the decision-point checks.
+  - `/frg:finalize`: "the squash is the last operation", but the session-state step runs after it.
+  - `/frg:refresh-docs`: "only the git delta", but `--module` reads the whole module.
+  - `/frg:onboard`: "this command only orchestrates", but it writes `MEMORY.md` and the project binding itself.
+  - `/frg:audit`: "two batches", but there are three.
+- **`/frg:onboard` keeps copying the constitution's boundaries into `docs/architecture.md`**, as its template says. The block's opposite rule never reached the agent, and `docs/setup-and-configuration.md` no longer claims it.
+- `_autonomous-mode.md`: a sentence that repeated the index rows on who approves the spec and the plan is gone.
+- `/frg:audit`'s opening paragraph lists all its writes, including the temp files and `audits/.gitignore`.
+- Size ceilings lowered: `audit.md` 48,889, `setup-wizard.md` 40,477, `plan.md` 21,495, `conduct.md` 23,603 bytes.
+- Docs: `docs/setup-and-configuration.md`.
+- Template version: 1.68.0 → 1.69.0
+
+### Added
+- **`tests/templates/test_no_rules_block.py`**: no installed command has an "Important Rules" heading.
+
+### For existing projects
+- `update.sh` replaces the changed commands; an edited copy is backed up. No setting changes.
+- No measured runs. The rules' meaning did not change, except the agent-prompt rules above, which restore what the blocks meant. Every rule was mapped to its new place, and an independent review of the built change found none lost.
+- **Not changed yet:**
+  - A re-run of `/frg:setup-wizard` overwrites `constitution.md` and `MEMORY.md` without asking.
+  - `/frg:finalize` collects only some forms of `/frg:review`'s skip notes.
+  - The performance and test agents of `/frg:review-pr` have no "a constitution violation is Critical" line.
+
 ## [1.68.0] - 2026-12-18
 
 Each autonomous-mode rule now has one copy, at the step it governs. A new `CLAUDE.md` section says what may go into an agent's prompt, and every agent launch points to it.

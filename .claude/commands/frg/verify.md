@@ -1,6 +1,6 @@
 # /frg:verify — Post-Task Verification
 
-Verifies completed tasks against the original specification's acceptance criteria, performs integration checks, and renders a verdict. Incorporates findings from `/frg:review` if available.
+Verifies completed tasks against the original specification's acceptance criteria, performs integration checks, and renders a verdict. Incorporates findings from `/frg:review` if available. It fixes no source code and starts no other command (not `/frg:fix`): the user decides what follows; docs and the squash are `/frg:finalize`'s.
 
 ## Usage
 ```
@@ -141,7 +141,7 @@ Run these on ALL changed files across all tasks. Run each command check through 
 - **Type checker**: Run the Type Check Command from CLAUDE.md and report result
 - **Linter**: Run the Lint Command from CLAUDE.md on all changed files and report result
 - **Build** (if Build Command is specified in CLAUDE.md): Run the build command and report result. For wrapper mode projects, run inside the Source Root directory. Skip if no Build Command is configured
-- **Scope creep**: Compare changed files against the spec's scope boundaries — flag files outside scope. Files changed to cover a surface the user included (an Include answer in the request record, `_intent-check.md` → "The Request Record") are in scope
+- **Scope creep**: Compare changed files against the spec's scope boundaries — flag files outside scope. Files changed to cover a surface the user included (an Include answer in the request record, `_intent-check.md` → "The Request Record") are in scope. Behaviour that neither the spec nor an Include answer asked for, even useful, is scope creep too
 - **Leftover artifacts**: Check for debug logs, bare TODOs, commented-out code across all changed files
 
 ## PHASE 5: Generate Verification Report
@@ -188,7 +188,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 [List Critical/High findings that affect the verdict]
 
 ### Issues Found
-[List any issues, categorized by severity]
+[List any issues, categorized by severity; a constitution violation is always Critical]
 
 #### Critical (must fix before merge)
 - [issue description, file, suggested fix]
@@ -226,7 +226,7 @@ If issues found:
 
 ## PHASE 7: Memory Update
 
-Update `.claude/memory/MEMORY.md` with lessons learned from this feature:
+Update `.claude/memory/MEMORY.md` with lessons learned from this feature (always, even when everything passed):
 
 - **What went well**: Patterns that worked, good decisions in the spec
 - **What went wrong**: Issues discovered during verification, things that should have been caught earlier
@@ -336,12 +336,3 @@ Bug files created:
 To fix: run `/frg:fix bugs/NNN-xxx.md` for each issue.
 After fixes, run `/frg:verify` to confirm.
 ```
-
-## IMPORTANT RULES
-
-1. **Verify against spec, not assumptions** — the spec is the contract. If the code does something useful but the spec didn't ask for it, that's scope creep. The one exception is the intent check (Phase 3.5), which checks the change against the user's verbatim request: there, only the user's answer excludes a surface, never the spec's Out of Scope
-2. **Be specific about failures** — "AC-2 fails because `orderState.soldToParty` is null when ShippingTypeEnum is SoldTo, but it should return the party data" not "AC-2 fails"
-3. **Verification does not fix code** — /frg:verify does not modify source code or invoke /frg:fix. It verifies, reports findings, and renders a verdict. The user decides next steps. Docs and squashing are handled by `/frg:finalize`
-4. **Memory updates are mandatory** — even if everything passed, record what you learned
-5. **Constitution violations are always critical** — never downgrade a constitution violation to "warning"
-6. **Review findings inform the verdict** — if a review report exists, Critical/High security findings become Critical issues in the verdict. Missing review report does not block verification but weakens the verdict. For production-ready features, always run `/frg:review` before `/frg:verify` to catch security and performance issues

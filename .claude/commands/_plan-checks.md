@@ -27,7 +27,7 @@ Run in 1.7, after 1.6 and before Phase 2. A design choice that two runs of `/frg
 - the spec: its criteria, Out of Scope and Decisions;
 - `constitution.md` and `CLAUDE.md`;
 - a fresh `/frg:research` report (above);
-- an existing pattern in the code (IMPORTANT RULES 3);
+- an existing pattern in the code (`/frg:plan` 1.3);
 - `plan.md` itself: 1.5 (the owner by Information Expert, the layer directions, no abstraction without a confirmed axis, the extraction threshold, a seam task before a second copy) and 1.6, whose deferral keeps its own question;
 - on a re-run, the earlier `specs/[feature-name]/plan.md`'s rows whose why names the user's answer, while its `**Spec hash**:` line equals what `python3 scripts/forge/spec_lint.py hash specs/[feature-name]` prints now (no flag: it prints and writes nothing). They are carried into the new plan unchanged. A different hash, or no such line, asks them again.
 

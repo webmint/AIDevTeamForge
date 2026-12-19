@@ -1,6 +1,6 @@
 # /frg:research — Find What Exists for a Request
 
-Pre-step before `/frg:specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension.
+Pre-step before `/frg:specify`. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension. The report holds no verdict, no recommended approach and no advice to reuse, extend, replace or extract (an agreement leaf's Proposed interface excepted). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
 
 ## Usage
 ```
@@ -76,6 +76,8 @@ Cross-reference the idea against constitution rules:
 - Which NON-NEGOTIABLE rules apply to the code the request touches?
 - Does the project's tech stack align, or would this require introducing new technology?
 - Are there patterns in the constitution that this idea should follow?
+
+Constitution Constraints (Phase 4) names every architecture rule and every NON-NEGOTIABLE rule that applies.
 
 ## PHASE 3: External Research (Signal-Based)
 
@@ -227,12 +229,3 @@ Next steps:
 ```
 
 When the report was not saved, the proceed line is `/frg:specify "[the request, verbatim]"`: the request kept in Phase 1 step 6, unchanged, never a refined description. After a split, the next steps also list each other part: `/frg:research "<its request from Split>"`.
-
-## IMPORTANT RULES
-
-1. **Facts, not decisions** — no verdict, no recommended approach, no advice to reuse, extend, replace or extract: `/frg:specify` decides what, `/frg:plan` decides how. The search is complete for the request and stops there (Phase 2 Step 2).
-2. **Signal-based external research** — do not web search unless signals justify it. Simple ideas that only touch existing codebase patterns need no external research.
-3. **No code modifications** — this command only reads and reports. Its only writes are a saved report, its feature directory, its spec branch and that one commit.
-4. **Constitution awareness** — Constitution Constraints name every architecture and NON-NEGOTIABLE rule that applies to the code the request touches.
-5. **Next command concretely** — always suggest a specific next command the user can copy-paste: `/frg:specify` with the saved report's path, or with the request verbatim; never a refined description.
-6. **Consult memory** — check `MEMORY.md` for lessons, gotchas, or decisions about similar areas.

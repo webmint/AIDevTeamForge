@@ -75,7 +75,7 @@ Create atomic tasks following these rules:
 - **Types/interfaces first** — define the data shapes before using them
 - **Core/domain before presentation** — business logic before UI
 - **Data layer before domain** — repositories before use cases
-- **Independent tasks before dependent ones**
+- **Independent tasks before dependent ones**: a task that uses what another task defines (a type, a function, a file) lists that task in its Depends on
 - **Riskiest changes first** — catch problems early
 - **Structural specs** (spec **Type** `structural`): follow the plan's "Migration" order — the machine check is the first task, the single definition next, then the consumer migrations (a few per task), and lowering the baselines is the last task. Every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
 - **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag keeps a grep unique. A feature with UI gets a dedicated end-to-end test task (agent: `qa-engineer`) unless the project has no end-to-end runner. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
@@ -83,7 +83,7 @@ Create atomic tasks following these rules:
 
 ### Agent Assignment Rules
 
-Agent assignment is a two-step decision: first determine the task's **nature** (does it involve design decisions, or is it mechanical pattern-following?), then assign based on both nature and file layer.
+Agent assignment is a two-step decision: first determine the task's **nature** (does it involve design decisions, or is it mechanical pattern-following?), then assign based on both nature and file layer. One agent per task; a task that needs two is split.
 
 #### Step 1: Classify Task Nature
 
@@ -178,6 +178,7 @@ After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
 - Every "Expects" item must either already be true in the current codebase OR be produced by an upstream task's "Produces"
 - If any contract is orphaned (Produces not consumed) or unsatisfied (Expects with no source), flag it in the breakdown summary
+- Every task maps to at least one AC, and every AC to at least one task
 
 ### Wave Rules
 
@@ -292,15 +293,3 @@ Please review the task files. You can:
 3. Reject → I'll revisit the plan
 
 Tasks should be executed in order (dependencies are marked)."
-
-## IMPORTANT RULES
-
-1. **Atomic tasks** — each task must be independently verifiable. Never bundle unrelated changes
-2. **Explicit dependencies** — if task B uses types defined in task A, mark it. Missing dependencies cause bugs
-3. **Agent per task** — assign ONE agent per task. If a task needs both, split it
-4. **Include verification in every task** — every task's "Done when" must include the type check and lint checks
-5. **Reference spec criteria** — every task must map to at least one acceptance criterion (AC-N)
-6. **All ACs covered** — every acceptance criterion from the spec must be addressed by at least one task
-7. **Don't over-split** — a simple find-and-replace across 5 files is ONE task, not five tasks
-8. **Contract chain integrity** — every task's "Produces" must be consumed by a downstream "Expects" or map to a spec AC. Every "Expects" must trace to an upstream "Produces" or existing codebase state. Broken chains indicate missing tasks or wrong dependencies
-9. **Reuse field in every task** — it carries the plan's Reuse Map rows and touched themes into the task, so the implementer's Reuse check starts from them

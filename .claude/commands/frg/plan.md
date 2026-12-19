@@ -36,7 +36,9 @@ Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first. Th
 - Read relevant source files to understand current patterns
 - Check how similar features are implemented
 - Identify reusable code and patterns
-- For greenfield projects: check the constitution's scaffolding guide for pattern references
+- For greenfield projects: check the constitution's scaffolding guide for pattern references, and follow the guide (or the document it points to) for where things go
+- Read `.claude/memory/MEMORY.md` for lessons in this area
+- Docs context comes from the spec's "Current State" and "Affected Areas"; do not re-read `docs/` (excepted: 1.5 for a spec without Prior art; the document the scaffolding guide points to). Stale or missing docs the spec notes become a Risk Assessment row
 
 ### Step 2: Signal Scan
 
@@ -138,7 +140,7 @@ For existing codebases, 1.1 and 1.2 reference the existing types, queries and en
 
 ### 1.3: Architecture Decisions
 
-Document HOW the feature maps to the project's architecture. This is the core of the plan; each decision is a "Key Design Decisions" row.
+Document HOW the feature maps to the project's architecture. This is the core of the plan; each decision is a "Key Design Decisions" row. Reference actual file paths and existing patterns; propose no new pattern where an existing one works.
 
 ### 1.4: Structural specs
 
@@ -190,7 +192,7 @@ Read `.claude/commands/_plan-checks.md` → "Open Decisions" and ask the user ea
 
 ## PHASE 2: Write the Plan
 
-Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → "Plans": it says what the Summary holds and what an older spec's plan leaves out (the Format line, the Id columns). Read `.claude/commands/_plan-checks.md` → "Runtime" and "CI-unrun tests" and write what they ask for.
+Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → "Rules" and "Plans"; "Plans" says what the Summary holds and what an older spec's plan leaves out (the Format line, the Id columns). Read `.claude/commands/_plan-checks.md` → "Runtime" and "CI-unrun tests" and write what they ask for.
 
 ```markdown
 # Plan: [Feature Name]
@@ -213,7 +215,7 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 
 ## Constitution Compliance
 
-[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules]
+[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules; a plan that would violate one is redesigned, or the rule is flagged here]
 - Rule X: [compliant / requires attention]
 - Rule Y: [compliant / requires attention]
 
@@ -329,15 +331,3 @@ Read `.claude/commands/_independent-gate.md` and run the **plan-gate** on the pl
 **HARD GATE**: The plan MUST be approved before `/frg:breakdown` can generate tasks.
 
 Read `.claude/commands/_approval.md` and run it: the user approves the plan by answering its items, one at a time, in both delivery modes (a `/frg:conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words the plan's path, the supporting documents written, and whether the spec changed since its review (Prerequisites step 2). Once approved, the user runs `/frg:breakdown`.
-
-## IMPORTANT RULES
-
-1. **Plans describe HOW, not WHAT** (`_writing.md`) — translate requirements into technical decisions, never repeat them
-2. **Constitution compliance is mandatory** — verify before presenting to user. If the plan would violate a rule, redesign or flag it
-3. **Reference existing code** — for existing codebases, always reference actual file paths and existing patterns. Don't propose new patterns when existing ones work
-4. **Greenfield: follow the scaffolding guide** — the constitution's Section 7 (or the document it points to) defines where things go. Follow it
-5. **Minimal supporting docs** — only create research.md, data-model.md, contracts.md if they're actually needed. Don't create empty files
-6. **Memory check** — consult MEMORY.md for lessons about similar technical decisions
-7. **Keep it scannable** — tables over paragraphs, decisions over discussions
-8. **Docs context comes from the spec** — do not re-read docs; use the spec's "Current State" and "Affected Areas" sections. If the spec notes stale or missing docs, carry that forward as a plan risk
-9. **Reuse map is mandatory** — with its searches (1.5) and a decision per touched open theme (1.6)

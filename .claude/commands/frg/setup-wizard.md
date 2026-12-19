@@ -1,6 +1,6 @@
 # /frg:setup-wizard — Project Initialization Wizard
 
-You are running the initial setup wizard for AIDevTeamForge. Your job is to analyze the current project, ask the user targeted questions, and generate all configuration files.
+You are running the initial setup wizard for AIDevTeamForge. Your job is to analyze the current project, ask the user targeted questions, and generate all configuration files. Never guess: a value you cannot detect is asked, except the defaults and generated text this file names (`N/A`, greenfield defaults).
 
 ## STEP 0: Workspace Mode Detection
 
@@ -35,6 +35,7 @@ Store the result for use in all subsequent steps:
 
 If wrapper mode:
 - Inform the user: "Wrapper mode activated. Source root: `[folder-name]/`. All Claude artifacts will live in the wrapper root. I'll scan the source code inside `[folder-name]/`."
+- Never create a Claude artifact (`.claude/`, `specs/`, `docs/`, `constitution.md`, `CLAUDE.md`) inside SOURCE_ROOT
 - Verify the inner folder exists and contains files
 
 ## STEP 0.5: Greenfield Detection
@@ -297,7 +298,7 @@ Used by `/frg:decompose`. "Does work in this workspace span other repositories (
 
 ## STEP 3: Generate Configuration Files
 
-Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files.
+Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When `CLAUDE.md` or `.claude/settings.json` already exists, warn and ask before overwriting it.
 
 ### 3.1: Generate CLAUDE.md
 
@@ -408,7 +409,7 @@ Read agent templates from `.claude/templates/agents/` and generate `.claude/agen
 
 For each agent:
 - **Preserve ALL template content** — do NOT condense, simplify, or remove sections from the template
-- Replace `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ARCHITECTURE}}`, `{{ERROR_HANDLING}}`, `{{PROJECT_PATHS}}` (the project's source paths), `{{TESTING}}`, `{{LINT_CONFIG}}` (the linting setup) and `{{STYLING}}` with the actual values
+- Replace `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ARCHITECTURE}}`, `{{ERROR_HANDLING}}`, `{{PROJECT_PATHS}}` (the project's actual source directories; greenfield: planned paths, marked as the Greenfield note says), `{{TESTING}}`, `{{LINT_CONFIG}}` (the linting setup) and `{{STYLING}}` with the actual values
 - Replace `{{TYPE_SAFETY_RULES}}` with language-appropriate type safety rules. Generate 3-5 bullet points covering: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and any language-specific type concerns. Base these on `{{LANGUAGE}}` — use your knowledge of the language's type system. Example for TypeScript: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." Example for Dart: "No `dynamic` without justification, proper null safety with `late`/`required`, avoid `as` casts." For unfamiliar languages, generate generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
 - Add project-specific patterns you discovered during detection (existing projects) or framework best-practice patterns (greenfield) — add these as NEW sections or append to existing sections, never replace template content
 - Replace `{{MODEL_THINK}}`, `{{MODEL_DO}}`, or `{{MODEL_VERIFY}}` with the model chosen for each tier in Question 8 (defaults: opus/sonnet/sonnet). Each template uses the placeholder for its tier.
@@ -564,6 +565,8 @@ Use the exact same values you substituted into the templates. For multi-line val
 
 Create `.claude/quality-profile.json`, the per-project binding of the generic quality mechanisms: `python3 scripts/forge/quality_profile.py init --integration-ref origin/<DEFAULT_BRANCH>` writes every key present and unset (an empty value; the mechanism then runs in its manual form), except `integrationRef` and `auditGate`. The audit gate is on by default, active from the first feature spec (an audit after every 3 merged feature specs), so a project is audited while its patterns are still cheap to fix. Then run `python3 scripts/forge/quality_profile.py validate`. Fill nothing else here: `/frg:constitute` and `/frg:onboard` fill most keys from the constitution and the codebase; `ratchets`, `baselineFile` and `semanticClones` are filled by hand when the project adopts a clone detector or a counted rule. When `scripts/forge/` is not installed, write the same file by hand: a JSON object with every key of the validator set to `[]`, `{}` or `""`.
 
+Read back every generated file: no `{{…}}` may remain (`<N>`, `<KEY>`, `<HEAD>` and the greenfield token are intended).
+
 ## STEP 4: Cleanup & Summary
 
 1. Ask the user: "Setup is complete. Should I remove the `.claude/templates/` directory? (It's no longer needed but can be kept for re-running the wizard.)"
@@ -612,12 +615,3 @@ Create `.claude/quality-profile.json`, the per-project binding of the generic qu
    Generated files: CLAUDE.md, .claude/settings.json, agents, memory, constitution.md stub, specs/, docs/
    ```
    This marker allows other commands to detect whether setup-wizard ran to completion. If the file is missing, setup may have been interrupted mid-generation.
-
-## IMPORTANT RULES
-
-1. **Never guess** — if you can't detect something, ask
-2. **Use real paths** — all generated paths must point to actual directories in the project
-3. **Use real commands** — all generated commands must come from the project's actual scripts
-4. **Preserve existing files** — if `CLAUDE.md` or `.claude/settings.json` already exists, warn the user and ask before overwriting
-5. **Validate after generation** — read back each generated file to verify it has no unresolved `{{PLACEHOLDER}}` variables
-6. **Wrapper isolation** — in wrapper mode, never create any Claude artifact (`.claude/`, `specs/`, `docs/`, `constitution.md`, `CLAUDE.md`) inside SOURCE_ROOT. All Claude artifacts belong in the wrapper root.

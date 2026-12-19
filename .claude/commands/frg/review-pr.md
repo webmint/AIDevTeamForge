@@ -4,6 +4,8 @@ Ad-hoc review of a pull request (merge request) that never went through the spec
 
 Not part of the workflow chain. `/frg:conduct` also starts it after it opens a pull request, in a separate session off the PR branch (`_review-after-pr.md`). Use `/frg:review` for a feature built with `/frg:specify` → `/frg:implement`.
 
+Read-only: no edits, no commits, no comments on the PR; the only writes are the fetched refs, deleted before it ends. The report is printed in chat, never written to `specs/` (there is no spec); save it only when the user asks. It runs only the PR and issue commands `.claude/project-config.json` configures and the tools they name, and never falls back to a host or tracker the project did not configure.
+
 ## Usage
 ```
 /frg:review-pr <PR number | PR URL | issue key>
@@ -85,6 +87,8 @@ Presets the wizard offers (any host works with its own commands):
    - **Tell every agent**: "A defect against a requirement needs a criterion from the list that the code contradicts. A point the criteria do not settle, criteria that disagree, or code that takes a side on an open question goes to a separate 'Open questions' list, with each side quoted (author, date) and what the code does. An AC id in a test title is not a defect."
 7. Read `.claude/memory/MEMORY.md` for pitfalls in the touched areas.
 
+PHASES 2–5 are independent: launch them together.
+
 ## PHASE 2: Constitution & Architecture Review
 
 `/frg:review` does not run this pass: there `/frg:implement` already enforced the constitution per task. Nothing did here.
@@ -94,7 +98,7 @@ Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and i
 2. The criteria list (PHASE 1 step 6a) as the specification, with step 6a's agent instruction; when an issue resolved, the PR description too, labelled as the author's claim to verify.
 3. `constitution.md` in full.
 4. The checklist `.claude/checklists/task-review.md`, when it exists and its `**Gate**:` line does not say `off`: report every failed item by its id.
-5. Instruction: "Run your whole checklist at maximum strictness. The author's skill level is unknown: verify every claim against the file content at the PR head, not against the diff's framing. For architecture and patterns, search the rest of the repository (not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds. A new way of doing something the repository already has a pattern for is at least a Warning, even when the new code works. A hand-written type that overlaps a generated or shared type is Critical. Constitution violations are Critical. A fix that reads a value from another field or source names each place that writes that source and what it writes there; a fix not checked that way says 'unverified'."
+5. Instruction: "Run your whole checklist at maximum strictness. The author's skill level is unknown: verify every claim against the file content at the PR head, not against the diff's framing. For architecture and patterns, search the rest of the repository (not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds. A new way of doing something the repository already has a pattern for is at least a Warning, even when the new code works and even in a small bug fix: a minimal-change framing does not excuse leaving the codebase less consistent. A hand-written type that overlaps a generated or shared type is Critical. Constitution violations are Critical. A fix that reads a value from another field or source names each place that writes that source and what it writes there; a fix not checked that way says 'unverified'."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -126,7 +130,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 6: Report
 
-Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`), then print:
+Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). Never lower an agent's severity: if you disagree with a rating, add a note under it. Then print:
 
 ```
 PR #<N> — <title> — <issue key, or "no issue">
@@ -157,7 +161,7 @@ Performance: High <n> | Medium <n> | Low <n>
 Verdict: APPROVE | APPROVE WITH WARNINGS | REQUEST CHANGES | BLOCK — open questions: <n>
 ```
 
-The Open questions section merges the agents' lists and step 6a's open questions, one item per point; `<n>` counts its items. Open questions do not count toward the verdict. An agent finding on an open point keeps its severity (rule 2); add a note under it naming the open question.
+The Open questions section merges the agents' lists and step 6a's open questions, one item per point; `<n>` counts its items. Open questions do not count toward the verdict. An agent finding on an open point keeps its severity; add a note under it naming the open question.
 
 - `BLOCK`: any Critical.
 - `REQUEST CHANGES`: any Warning, High or Medium finding that is cheap to fix before merge.
@@ -167,13 +171,3 @@ The Open questions section merges the agents' lists and step 6a's open questions
 The review holds for the head commit in the header only: a new commit to the PR needs a new run.
 
 Never soften a verdict to make the review feel less harsh.
-
-## IMPORTANT RULES
-
-1. **Agents run in parallel**: PHASES 2–5 are independent; launch them together.
-2. **No downgrades by you**: never lower an agent's severity when presenting the report. If you disagree with a rating, add a note; do not change it.
-3. **Constitution violations are always Critical.**
-4. **A divergent new pattern is at least a Warning**, even in a small bug fix: reuse was cheap, and a minimal-change framing does not excuse leaving the codebase less consistent.
-5. **Read-only**: no edits, no commits, no comments on the PR. The only writes are the fetched refs, deleted before the command ends.
-6. **Chat only**: the report is not written to `specs/` (there is no spec). Save it only when the user asks.
-7. **Configured commands only**: run the PR and issue commands from `.claude/project-config.json` and the tools they name; never fall back to a host or tracker the project did not configure.

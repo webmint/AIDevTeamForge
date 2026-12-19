@@ -75,7 +75,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 
 ## Self-Approval at a HARD GATE
 
-Only the breakdown self-approves; the user approves the spec and the plan (`_approval.md`). The breakdown's HARD GATE self-approves only after its independent gate (`_independent-gate.md`):
+The breakdown's HARD GATE self-approves only after its independent gate (`_independent-gate.md`):
 - The gate must run. When its checklist says `**Gate**: off` (or the file is missing), the point is interactive: stop as at a point kept interactive. A breakdown-gate that `_independent-gate.md` skips for a structural spec is not off: the runner checks itself that every copy the plan lists and every Reuse Map row lands in a task, records that in its run report, and self-approves.
 - The gate's loop ends with no open Critical. A Critical the author `rejected` stays open unless the fresh re-check reviewer (`_independent-gate.md` → "Loop" step 1) accepts the rejection. A Critical still open after the loop, or a finding that Loop step 2 or 5 sends to the HARD GATE as open, is STOP 6 (the conductor parks the spec).
 - Then set the artifact's `**Status**: Approved`, add `Self-approved (autonomous mode, <date>): <checks performed>; gate <gate> C<n> W<n> N<n>, open Critical: none` under the header, and continue.

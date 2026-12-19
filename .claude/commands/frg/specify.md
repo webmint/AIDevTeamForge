@@ -151,7 +151,7 @@ Each question as asked and the user's answer as given go verbatim into the reque
 Since there's little or no existing code:
 
 1. **Read the constitution** — especially Section 7 (Scaffolding Guide, or the document it points to) for directory structure and pattern references
-2. **Identify what needs to be CREATED** — list the new files/modules this feature requires
+2. **Identify what needs to be CREATED** — list the new files/modules this feature requires (directory structure, types, foundational modules): each goes in the "Affected Areas" table with Impact "Create new"
 3. **Check the constitution's pattern references** — use those as the starting templates
 4. **Reference framework docs** — use WebSearch if needed for framework-specific best practices for this feature type
 5. **Check MEMORY.md** — for any lessons from previous features in this project
@@ -184,7 +184,7 @@ The acceptance criteria of a structural spec are invariants, each with the check
 
 ### Spec Format:
 
-A new spec takes this template. Read `.claude/commands/_writing.md` → "Specs" now: each section holds what it says. Before a new or a revised spec is saved, apply `_specify-checks.md` → "Decision Points": points found later, one number, Open Questions only by the user's choice. Save the request record to a new `specs/<KEY|NNN>-feature-name/history.md` (`_intent-check.md` → "The Request Record").
+A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" and "Specs" now: each section holds what it says. Before a new or a revised spec is saved, apply `_specify-checks.md` → "Decision Points": points found later, one number, Open Questions only by the user's choice. Save the request record to a new `specs/<KEY|NNN>-feature-name/history.md` (`_intent-check.md` → "The Request Record").
 
 ```markdown
 # Spec: [Feature Name]
@@ -271,14 +271,3 @@ Read `.claude/commands/_approval.md` and run it: the user approves the spec by a
 Once approved, the user runs `/frg:plan` (a change spec: `/frg:fix specs/<KEY|NNN>-*`).
 
 A change request that adds or excludes scope is appended to the request record, verbatim and dated.
-
-## IMPORTANT RULES
-
-1. **Specs are contracts** — once approved, the implementation must satisfy every acceptance criterion
-2. **Be exhaustive on "out of scope"** — this prevents the most common problem (scope creep)
-3. **Every AC must be testable** — "improved UX" is not testable, "modal closes after successful save" is
-4. **Reference specific files** — use `path/to/file.ts:line` for existing code. For greenfield, reference the constitution's directory structure for where files should be created
-5. **Check MEMORY.md** — if similar work was done before, reference what went right/wrong
-6. **Don't propose solutions** — the spec says WHAT (`_writing.md` → "Rules")
-7. **Greenfield: include scaffolding needs** — if the feature requires creating directory structure, types, or foundational modules that don't exist yet, list them in the "Affected Areas" table with Impact = "Create new"
-8. **Prior art before questions** — Phase 1.5 runs before Phase 2, and the spec carries its "2a. Prior art" section; a spec without it is incomplete. The decision is about behaviour (reuse, extend, new); the symbol to call is the plan's decision

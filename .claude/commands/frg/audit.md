@@ -1,6 +1,6 @@
 # /frg:audit — Adversarial Codebase Audit
 
-Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report and the learning step's checklist items (Phase 5). Writes a dated report to `audits/YYYY-MM-DD-audit.md` (with its Structure section, the theme status against the previous audit and a drafted theme triage) and prints inline. **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
+Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report, its temp files and `audits/.gitignore` under `audits/`, and the learning step's checklist items (Phase 5). Writes a dated report to `audits/YYYY-MM-DD-audit.md` (with its Structure section, the theme status against the previous audit and a drafted theme triage) and prints inline. **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
 
 > This command writes audit reports for the **user's project** to `audits/` at the workspace root. It is unrelated to the AIDevTeamForge template repo's own `QUALITY-AUDIT.md` file (which audits the template itself).
 
@@ -429,7 +429,7 @@ A triage view over the validated findings; it never merges findings or changes t
 1. `mkdir -p audits` (top-level `audits/` directory at workspace root, **not** `docs/audits/`, even in wrapper mode).
 2. **First-run only**: if `audits/.gitignore` does not exist, create it with the single line `.tmp-*.md`. This prevents temp files from ever being committed even if `audits/` is added to git.
 3. Compute output path: `audits/YYYY-MM-DD-audit.md`. If exists, append `-2`, `-3`, ... until unused.
-4. Write the report (format below).
+4. Write the report (format below). Describe the code, never the people; no hostile language.
 5. **Audit learning step** (broad mode; skip when `.claude/checklists/` does not exist and list the proposed items in the report only): for every root cause in "Root causes and gate learning", name the earliest gate that should have caught it (spec-gate, plan-gate, breakdown-gate, task-review, test-lens, or a machine check) and append at most ONE generic, reusable item to that gate's checklist `.claude/checklists/<gate>.md` (item format per `.claude/storage-rules.md` → "Checklist Rules", the same checklists `/frg:finalize`'s learning step writes):
    - worded as a check, never as this code base's instance (no file, concept or domain noun of this project);
    - with the next free id and the origin `audit YYYY-MM-DD/<theme>` (the report date);
@@ -603,25 +603,6 @@ A broad-mode audit ends with a drafted `## Theme triage` table; the user triages
 - Without an issue tracker, a remediation spec names the themes instead of issues (`audit-gate.py start-line --remediation T1,T3`), and plans and tasks refer to a theme by its triage id (`fixes T1`).
 - **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage (and the learning step's checklist items) and merge it there. Until then, `/frg:specify` keeps reporting the audit as due.
 - Validate with `python3 scripts/forge/audit-gate.py triage-check --report audits/YYYY-MM-DD-audit.md` (exit 1 names each problem; with `auditGate` unset it prints one line and exits 0). `python3 scripts/forge/audit-gate.py status` shows whether the gate is open.
-
-## IMPORTANT RULES
-
-1. **Read-only** — no source modifications, no fixes, no auto-commit of the audit report. The only writes are the report and the learning step's checklist items (Phase 5 step 5), both left uncommitted by `/frg:audit` (with `auditGate` set, the user commits them after triage: see "Audit Gate").
-2. **Standalone** — `/frg:audit` is NEVER invoked by another command, never part of any workflow chain, never auto-triggered.
-3. **Grounded adversarial bias** — false positives are acceptable ONLY when grounded in verbatim quotes from real code. Fabrications are forbidden. Phase 4 validation discards ungrounded findings.
-4. **Constitution violations always Critical** — never downgraded, regardless of confidence.
-5. **Critique code, not people** — findings describe what is wrong with the code, never who is wrong. No hostile language in committed output.
-6. **Algorithmic merging only** — cross-agent consensus and recurring-issue tags are computed by exact-match hash keys, never by LLM "is this similar" judgment. No semantic dedupe.
-7. **Dated reports, not overwritten** — re-runs on the same day append `-2`, `-3` suffix. The user keeps history across audits.
-8. **Not committed by `/frg:audit`** — the user decides whether to keep audit history in git; with `auditGate` set, the triaged report must be committed and merged, or the gate stays due. Temp files (`audits/.tmp-*`) are gitignored on first run.
-9. **Context-aware batching** — large codebases use the two-batch + module-subagent strategy AND stream-consolidation. Do NOT fan out all agents on all files at once, do NOT load all findings into context at once (CHANGELOG 1.27.0 documents the failure mode).
-10. **Skip missing agents gracefully** — note them in the report; only fail if all four are missing. Failed agents (ran but errored) are tracked separately from missing agents.
-11. **Wrapper-mode aware** — pass Source Root to every agent for source files; `audits/` always lives at workspace root, never under Source Root.
-12. **Mode reminder is the last instruction** — every agent prompt ends with the Adversarial Mode reminder so the most-recent instruction wins over the agent's baked-in polite tone.
-13. **Cap findings per agent at 30** — agents must self-triage. The Output Contract enforces this.
-14. **Verbatim Evidence required** — every finding must include a literal quote from the actual file. The Output Contract enforces this; Phase 4.2 validates it.
-15. **Structure is measured, not sampled** — the structural lens runs once over the whole search scope (never per module), counts copies and sites, and reports one finding per concept with every copy cited. GRASP names the responsibility problem; a SOLID principle is named only on a confirmed axis of change.
-16. **Themes carry over** — every open theme of the previous audit gets a status backed by counts; every theme names its machine check, and a grown theme is escalated so the check lands before the next feature spec; triage dispositions are defaults that need no ruling.
 
 ## The Adversarial Preamble (verbatim, injected per agent invocation)
 

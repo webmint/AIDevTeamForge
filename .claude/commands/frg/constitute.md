@@ -145,6 +145,8 @@ Write the constitution using:
 - Proposed directory structure
 - Strictness level preferences
 
+No rule without one of these sources.
+
 **Key difference from Existing Codebase mode**: Instead of code examples from the project, use **framework-idiomatic examples** for the ALWAYS/NEVER/PREFER rules.
 
 For example, for a Vue 3 + Clean Architecture project at maximum strictness:
@@ -257,7 +259,7 @@ Check for existing code quality rules:
 
 ### E-PHASE 2: Draft Constitution
 
-Write `constitution.md` at the project root. Every rule must be backed by evidence from the codebase. Tag rules with their source:
+Write `constitution.md` at the project root. Every rule must be backed by evidence from the codebase; every project-specific ALWAYS/NEVER/PREFER rule (4.1.1, 4.2.1, 4.3.1) gets a concrete code example from it. Tag rules with their source:
 
 - `[extracted]` — observed pattern from existing code (include file reference)
 - `[enforced]` — from ESLint/TSConfig/CI rules already in place
@@ -271,7 +273,7 @@ Now proceed to **PHASE 3** (User Review) below.
 
 Write the constitution to `constitution.md` at project root.
 
-First, read `.claude/templates/constitution.template.md`. All sections tagged `[universal]` (3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 6.1, 6.2, 6.3, 6.4) must be copied **verbatim** into the generated constitution. Only populate `[project-specific]` sections from your analysis and interview answers.
+First, read `.claude/templates/constitution.template.md`. All sections tagged `[universal]` (3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 6.1, 6.2, 6.3, 6.4) must be copied **verbatim** into the generated constitution. Only populate `[project-specific]` sections from your analysis and interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets.
 
 Use this structure:
 
@@ -409,14 +411,3 @@ After approval:
 
    Then run `python3 scripts/forge/quality_profile.py validate` (and, when `enforcementMap` is set, `python3 scripts/forge/check-enforcement-map.py`) and fix every problem they print.
 5. **For existing projects**: Inform the user that the next step is to run `/frg:onboard` to generate comprehensive codebase documentation that will serve as the knowledge base for all agents
-
-## IMPORTANT RULES
-
-1. **Greenfield: research, don't guess** — use WebSearch for framework best practices. Don't invent rules from thin air
-2. **Existing: extract, don't invent** — every rule must be backed by evidence from the codebase
-3. **Tag every rule** — `[convention]`/`[extracted]`/`[enforced]`/`[recommended]` so the user knows the source
-4. **Be specific** — "follow best practices" is useless. "Use `Either<Error, T>` for all repository return types" is useful
-5. **Prioritize** — put the most impactful rules first in each section
-6. **Keep it scannable** — bullet points, not paragraphs
-7. **Include examples** — for every ALWAYS/NEVER/PREFER rule, include a concrete code example
-8. **Greenfield constitutions are temporary** — include the "When to Re-Constitute" section so the user knows to re-run once the codebase matures
