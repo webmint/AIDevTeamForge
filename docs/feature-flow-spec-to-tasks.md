@@ -8,7 +8,7 @@ This page explains the first half of building a feature with Forge: how a reques
  request: "add CSV export to the orders page" (ticket PROJ-123)
     │
     ▼
- /frg:research (optional) ── report shown in the console ── save it? ─► specs/PROJ-123-csv-export/research-report.md
+ /frg:research (optional) ── report in the console ── size check ── save it? ─► specs/PROJ-123-csv-export/research-report.md
     │                                                               + branch spec/PROJ-123-csv-export
     ▼
  /frg:specify ── prior art ── small change? ──yes, change spec──► /frg:fix builds it (no plan, no tasks)
@@ -61,7 +61,7 @@ Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
 ## /frg:research: find what already exists
 
-`/frg:research "topic"` is an optional first step. Its job is narrow: find all the code a request touches and report what exists. It deliberately **decides nothing**. It gives no recommendation, no "reuse this", no preferred approach; `/frg:specify` decides what must be done and `/frg:plan` decides how. A project can make it mandatory before every `/frg:specify` by saying so in its `CLAUDE.md`, because its search is what stops a new spec from re-implementing something that is already there.
+`/frg:research "topic"` is an optional first step. Its job is narrow: find all the code a request touches and report what exists. It deliberately **decides nothing**. It gives no recommendation, no "reuse this", no preferred approach (the one exception is which split of a too-large request to take first); `/frg:specify` decides what must be done and `/frg:plan` decides how. A project can make it mandatory before every `/frg:specify` by saying so in its `CLAUDE.md`, because its search is what stops a new spec from re-implementing something that is already there.
 
 **What it reads first.** The constitution, project memory, `CLAUDE.md` and `docs/architecture.md`; then your request, word for word. When the request holds several ticket keys, it asks which one names the feature. Then it checks the names of existing `specs/` directories: if a spec already covers the request, it tells you and asks whether to continue or work with that spec (a folder of the same ticket that holds only an earlier research report is not a spec; saving reuses it). When an issue tracker (Jira or GitHub) is configured and the request has a ticket, it reads that issue and folds it into the topic; with several Jira sites and no `JIRA_SITE` it asks which site. It also reads the issues listed in the ticket's "Depends on:" section, at most five, one hop only; those are treated as constraints the work must meet, never as extra scope.
 
@@ -71,7 +71,7 @@ Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
 **The report** is printed in the console: the request word for word, a summary, existing related code, patterns, a "Definitions and Copies" table, gaps, the constitution constraints, and external research when it ran. It records the commit it investigated (`Investigated at`) and the paths it searched, so later commands can tell whether the code has changed since.
 
-**Size check.** After the report it runs the size check (see [Feature size](#feature-size-and-splitting) below). When a signal fires, the parts are the items your request lists (or its behaviours, in the order written), and one option is marked recommended: this feature is the base part, the one that builds on no other part and that most other parts build on, and everything else becomes one follow-up request, which gets its own size check when you research it. Your answer is added to the report as a `## Split` section, and it is shown to you before the save question.
+**Size check.** After the report it runs the size check (see [Feature size](#feature-size-and-splitting) below). When a signal fires, the parts are the items your request lists (or its behaviours, in the order written; a failure case or a limit belongs to the part it constrains), and one option is marked recommended: this feature is the base part, the one that builds on no other part and that most other parts build on, and everything else becomes one follow-up request, which gets its own size check when you research it. With fewer than two parts it recommends keeping the request whole. Your answer is added to the report as a `## Split` section, and it is shown to you before the save question.
 
 **Saving.** It asks: "Save this research as feature `specs/<directory>/`?" It recommends Yes when it read an issue or after you answered the size question, because an unsaved report keeps neither. Yes creates the feature directory, creates or checks out `spec/<directory>`, writes `research-report.md` and commits it alone (`[WIP] Research: <directory>`). No leaves the report in the console only. Either way it ends with the exact next command to paste: `/frg:specify specs/<directory>` for a saved report, or `/frg:specify "<your request, verbatim>"` for an unsaved one.
 
