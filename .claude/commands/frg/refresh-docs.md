@@ -183,19 +183,15 @@ For each affected module, launch a separate tech-writer agent with only that mod
 
 Run up to 3 tech-writer agents in parallel if modules are independent.
 
-### 3.3: Full Rescan (`--all` flag)
-
-If `--all` was specified, this was handled in Phase 1.2 — execution was delegated to `/frg:onboard`. This phase is not reached.
-
 ## PHASE 4: Verify & Commit
 
 ### 4.1: Verify Documentation
 
 After the tech-writer completes:
 
-1. **Check for updated files**: Run `git diff --name-only` to see what the tech-writer changed. If no files were changed, the tech-writer determined no updates were needed — report this to the user and skip to Phase 5.
+1. **Check for updated files**: Run `git diff --name-only` (wrapper mode: also `git -C [SOURCE_ROOT] diff --name-only`, each path prefixed with `[SOURCE_ROOT]/`) to see what the tech-writer changed. If no files were changed, the tech-writer determined no updates were needed — report this to the user and skip to Phase 5.
 
-2. **Verify no logic changes**: Run `tsc --noEmit` (or project equivalent from CLAUDE.md) and lint on all changed source files. If either fails, the tech-writer accidentally modified logic — revert the source file changes and re-invoke the tech-writer with stricter instruction.
+2. **Verify no logic changes**: Run `tsc --noEmit` (or project equivalent from CLAUDE.md) and lint on all changed source files. If either fails, the tech-writer accidentally modified logic — revert the source file changes (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer with stricter instruction.
 
 3. **Verify doc comment corrections**: For each source file that was changed by the tech-writer, verify that:
    - Every corrected doc comment matches the actual signature, and none was added
@@ -212,7 +208,7 @@ If changes were made, commit only documentation-related files:
 git add docs/ && git diff --name-only --cached --diff-filter=M
 ```
 
-For source files with corrected doc comments, add them individually:
+For source files with corrected doc comments, add them individually (wrapper mode: `git -C [SOURCE_ROOT] add`, each path without its `[SOURCE_ROOT]/` prefix, and a commit there, its message formed as `_source-repo.md` → "Squash" steps 3–5 say):
 ```
 git add [each source file the tech-writer modified]
 git commit -m "docs: refresh documentation for [list affected modules]"
@@ -250,7 +246,7 @@ Do NOT use `git add -A` — only add files the tech-writer was supposed to modif
 If anything noteworthy was discovered during the refresh, update `.claude/memory/MEMORY.md`:
 
 - **Documentation gaps**: If certain modules consistently lack docs, note the pattern
-- **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — Phase 5 was skipped during `/frg:implement all`")
+- **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — no `/frg:finalize` docs step ran for it")
 - **New patterns**: If the tech-writer introduced documentation for a pattern not previously documented
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`.

@@ -221,7 +221,7 @@ If all acceptance criteria pass, code quality checks pass and no included intent
 
 If issues found:
 1. Keep spec status as "In Progress"
-2. Add issues to the relevant task files
+2. Add the issues to the relevant task files (when Phase 9 runs: at its end, only those it files no bug for)
 3. Suggest next steps
 
 ## PHASE 7: Memory Update
@@ -336,3 +336,7 @@ Bug files created:
 To fix: run `/frg:fix bugs/NNN-xxx.md` for each issue.
 After fixes, run `/frg:verify` to confirm.
 ```
+
+### 9.5: Task Files
+
+After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to its task file (Phase 6 step 2).

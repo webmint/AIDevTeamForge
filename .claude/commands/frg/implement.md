@@ -194,6 +194,7 @@ These postconditions will be independently verified after you complete.
 - Refactor surrounding code (consolidating a copy your change touches is not refactoring; see rule 1)
 - Add features not in the task
 - Change files not listed above (unless absolutely necessary for compilation)
+- Commit (the command commits)
 ```
 
 After the agent completes, run `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`).

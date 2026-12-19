@@ -28,7 +28,7 @@ Run `git branch --show-current` to get the current branch name.
 
 ### 0.2: Detect Default Branch
 
-Determine the repository's default branch using these methods in order:
+Use `DEFAULT_BRANCH` from `.claude/project-config.json`. Only when it is missing, detect it with these methods in order:
 1. `git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null` — parse the branch name from the output
 2. If that fails, check if `main` exists: `git show-ref --verify --quiet refs/heads/main`
 3. If that fails, check if `master` exists: `git show-ref --verify --quiet refs/heads/master`
@@ -98,7 +98,7 @@ Before doing ANY analysis, read these files for context:
    - `docs/features/*.md` — scan for features related to the request
    - `docs/api/*.md` — if the request involves API changes
    - If `docs/` doesn't exist or is empty, skip — rely on codebase analysis in Phase 3
-5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when the user names one or `$ARGUMENTS` is its path. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin`, run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/frg:research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale.
+5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when the user names one or `$ARGUMENTS` is its path. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/frg:research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale.
 
 ## PHASE 1.5: Prior Art
 

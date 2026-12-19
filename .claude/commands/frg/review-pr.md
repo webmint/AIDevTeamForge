@@ -104,7 +104,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 2.5: Comment and Document Truth
 
-When step 5 fetched the PR head, run `/frg:review` → PHASE 4.7 with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`, telling the agent to read the final code at that ref (`git show refs/forge/review-pr/<N>:<path>`). Each false sentence is a **Warning** under Constitution & Architecture. Without the PR head, list the check under "Not reviewed".
+When step 5 fetched the PR head, read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`, telling the agent to read the final code at that ref (`git show refs/forge/review-pr/<N>:<path>`). Each false sentence is a **Warning** under Constitution & Architecture. Without the PR head, list the check under "Not reviewed".
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -118,7 +118,7 @@ If the agent doesn't exist, note in the report: _Skipped — no security-reviewe
 
 ## PHASE 4: Performance Review
 
-If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent with the diff, the changed files and how to read them at the PR head, the criteria list as in PHASE 2 item 2 (performance-relevant criteria) and the MEMORY.md anti-patterns. If it doesn't exist, launch the **code-reviewer** agent instead, with the same inputs and "Answer only the scale questions"; its `### Performance` findings fill the performance section, which notes: _Covered by the code reviewer; no performance-analyst agent configured._ If neither agent exists, note: _Skipped — no performance-analyst or code-reviewer agent configured._
+If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent with the diff, the changed files and how to read them at the PR head, the criteria list as in PHASE 2 item 2 (performance-relevant criteria), the MEMORY.md anti-patterns and the scale questions of `/frg:review` PHASE 3 item 5, pasted verbatim from `.claude/commands/frg/review.md`. If it doesn't exist, launch the **code-reviewer** agent instead, with the same inputs and "Answer only the scale questions"; its `### Performance` findings fill the performance section, which notes: _Covered by the code reviewer; no performance-analyst agent configured._ If neither agent exists, note: _Skipped — no performance-analyst or code-reviewer agent configured._
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -130,7 +130,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 ## PHASE 6: Report
 
-Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). Never lower an agent's severity: if you disagree with a rating, add a note under it. Then print:
+Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). Never lower an agent's severity: if you disagree with a rating, add a note under it. A constitution violation from any agent is Critical. Then print:
 
 ```
 PR #<N> — <title> — <issue key, or "no issue">

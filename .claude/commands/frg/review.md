@@ -1,6 +1,6 @@
 # /frg:review — Expert Code Review
 
-Launches specialist review agents (security, performance, test assessment) on completed feature code. Produces a structured review report for `/frg:verify` to incorporate into its verdict. It renders no overall verdict (`/frg:verify` does) and fixes no code.
+Launches specialist review agents (security, performance, test assessment) and runs the adoption, structural and comment-truth checks on completed feature code. Produces a structured review report for `/frg:verify` to incorporate into its verdict. It renders no overall verdict (`/frg:verify` does) and fixes no code.
 
 ## Usage
 ```
@@ -12,17 +12,17 @@ Launches specialist review agents (security, performance, test assessment) on co
 
 ## PHASE 1: Load Context
 
-**Source Root**: Read `CLAUDE.md` and note the Source Root (default: `.`). When reading task completion notes, changed files are listed relative to the repository root. In wrapper mode (`SOURCE_ROOT != "."`), source files live under the Source Root path — inform agents of this so they read files from the correct location.
+**Source Root**: Read `CLAUDE.md` and note the Source Root (default: `.`). In wrapper mode (`SOURCE_ROOT != "."`), source files live under the Source Root path and the changed files (step 6) are relative to it — inform agents of this so they read files from the correct location.
 
 1. Read the spec file (from `$ARGUMENTS` or most recent feature directory in `specs/`)
-2. Read the feature's `plan.md` (for architecture decisions and its "Runtime" section, needed by PHASE 3)
+2. Read the feature's `plan.md` (architecture decisions and "Runtime" for PHASE 3, the Reuse Map for 4.5, "Copies and Hubs" for 4.6)
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/` — extract:
    - Task titles and completion status
    - Completion Notes (files changed, deviations)
 4. Read `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review`."
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
-6. Collect the list of all changed files across all tasks (from task completion notes) and deduplicate
+6. The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (`<base>` as in PHASE 4.5; in the Source Root in wrapper mode)
 
 **Completeness warning**: Read `specs/[feature]/tasks/README.md`. If any task has Status other than `Complete`:
 ```
@@ -30,18 +30,18 @@ Launches specialist review agents (security, performance, test assessment) on co
 Proceeding with review of current state.
 ```
 
-**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2, 3 and 6 and the completeness warning. The changed files are `git diff --name-only <base>` (`<base>` as in Phase 4.5; in the Source Root in wrapper mode). A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
+**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
 Phases 2–4.7 run together: set `<base>` (Phase 4.5) first, then launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run.
 
 ## PHASE 2: Security Review
 
-If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent on all files changed across the feature's tasks.
+If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent on the changed files (PHASE 1 step 6).
 
 Read `.claude/agents/security-reviewer.md` and include its **full content** as the opening section of the agent prompt.
 
 Provide the agent with:
-1. The list of all changed files (from all task completion notes)
+1. The list of all changed files (PHASE 1 step 6)
 2. The feature spec (for context on what was built)
 3. The constitution's security-related rules (if any)
 4. Relevant entries from MEMORY.md (known security pitfalls, past incidents)
@@ -56,7 +56,7 @@ If the agent doesn't exist, skip this phase and note in the report: _Skipped —
 
 ## PHASE 3: Performance Review
 
-If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent on all files changed across the feature's tasks.
+If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent on the changed files (PHASE 1 step 6).
 
 Provide the agent with:
 1. The list of all changed files
@@ -76,7 +76,7 @@ If the agent doesn't exist, launch the **code-reviewer** agent instead, with the
 If `.claude/agents/qa-engineer.md` exists, launch the **qa-engineer** agent.
 
 Provide the agent with:
-1. The list of all changed files (from all task completion notes)
+1. The list of all changed files (PHASE 1 step 6)
 2. The spec's acceptance criteria (for AC-to-test traceability)
 3. The feature's test files (if any were created or modified across tasks)
 4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
@@ -89,9 +89,9 @@ If the agent doesn't exist, skip this phase and note in the report: _Skipped —
 
 ## PHASE 4.5: Adoption Check
 
-A shared source helps only when it is consumed. This phase reads the project binding `.claude/quality-profile.json`: the canonical sources registry (`canonicalSources`), the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) and the export patterns (`newExports`). When the registry is unset, skip the registry part (items 1 and 3 below) and note in the report: Registry checks: not applicable (no canonical sources registry set).
+A shared source helps only when it is consumed. This phase reads the project binding `.claude/quality-profile.json`: the canonical sources registry (`canonicalSources`), the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) and the export patterns (`newExports`). When the registry is unset, skip the registry part (items 1 and 3 below) and note in the report: _Skipped — registry checks: no canonical sources registry set._
 
-`<base>` is the branch's merge base with the binding's `integrationRef` (else `origin/[DEFAULT_BRANCH]`, from `.claude/project-config.json`): `git merge-base HEAD <ref>`.
+`<base>` is `git merge-base HEAD <ref>` (wrapper mode: run in the Source Root, `git -C <Source Root>`, as is the ref check), `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`).
 
 Launch the **code-reviewer** agent (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._) with:
 1. The registry's concepts, one line each: `python3 scripts/forge/check-canonical-sources.py --concepts`; the registry rows this spec added or changed (diff of the registry document against `<base>`); and the plan's Reuse Map, when it has one.
@@ -116,13 +116,13 @@ The gates above measure correctness, and a copied block looks clean in a per-tas
 4. **Placement and layers**: the layer and file-placement checks of the lint (the binding's `layers`) ran in the task gates; a suppression they added shows in step 1.
 5. **Comments**: `python3 scripts/forge/comment_lint.py --base <base>`. A `C` line is **Critical** (TR-27 in `.claude/checklists/task-review.md`), except a line a task's Completion Notes record as `false positive: <reason>`: list it with that reason. `A` lines are not reported.
 
-When a key is unset, run the step by hand (the clone detector on the changed files, `git log` on the hub candidates) and say so. Record the counts in the report: ratchets grown, copies, hub edits decided / undecided, comment-lint `C` lines.
+When a key is unset, run the step by hand (the clone detector on the changed files, `git log` on the hub candidates) and note in the report: _Covered by hand — <step>: <key> unset._ Record the counts in the report: ratchets grown, copies, hub edits decided / undecided, comment-lint `C` lines.
 
 ## PHASE 4.7: Comment and Document Truth
 
 A comment that names other code (its readers, callers, targets, the rule it follows) is true when its task writes it and goes false when a later task changes that code; the per-task review saw only its own task. Run `python3 scripts/forge/comment-claims.py --base <base>` (the `<base>` of PHASE 4.5). It lists, in the files the spec changed, each comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the spec created or changed in another file. When it lists none, record 0 and skip the launch.
 
-Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and say so in the report), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
+Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -188,12 +188,16 @@ _Skipped — test-lens checklist off or missing._
 
 ## Structural Check
 
+[PHASE 4.6's `_Covered by …_` lines first]
+
 - Ratchets grown: [N] (Critical) | lowered: [names] | Copies added: [N] (Critical unless decided) | Hub edits: [N decided / M undecided]
 
 [For each finding:]
 - **[Critical / Warning / follow-up]** — [ratchet name, copy group regions, or hub path]: [what grew or was copied] — plan decision: [row or "none"]
 
 ## Comment and Document Truth
+
+[PHASE 4.7's `_Covered by …_` line first]
 
 - Blocks listed: [N] | False sentences: [N] (Warning)
 
@@ -210,7 +214,7 @@ Commit the review report:
 git add specs/[feature]/review.md && git diff --cached --quiet || git commit -m "[WIP] Review report: [feature-name]"
 ```
 
-**Autonomous mode**: a conductor runner lists every Critical under `blockers:` (status `done`) and fixes nothing; the conductor runs one `/frg:fix` per Critical (`/frg:conduct` → "Runner Outcomes").
+**Autonomous mode**: a conductor runner lists every Critical and every Warning "fixed before `/frg:verify`" (PHASE 4.7) under `blockers:`, each with its severity and location (status `done`) and fixes nothing; the conductor runs one `/frg:fix` per listed finding (`/frg:conduct` → "Runner Outcomes").
 
 ## PHASE 6: Present Summary
 
@@ -228,5 +232,5 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 Full report: specs/[feature]/review.md
 
-Next: Run `/frg:verify` to validate acceptance criteria and render verdict.
+Next: [when there are Criticals or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix`, then"] run `/frg:verify` to validate acceptance criteria and render verdict.
 ```

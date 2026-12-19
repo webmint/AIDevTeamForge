@@ -145,7 +145,7 @@ Document HOW the feature maps to the project's architecture. This is the core of
 ### 1.4: Structural specs
 
 When the spec's **Type** is `structural`, the plan adds a section "Migration" after "Implementation Approach". It reads the project binding `.claude/quality-profile.json`:
-- **Copies**: every derivation of the concept, found by searching the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) by name, by signature and by meaning, each with file:line. Cite the concept's row in the canonical sources registry (`canonicalSources`), or write the row this plan adds: concept, kind, owner, single definition, how to consume, consumers.
+- **Copies**: every derivation of the concept, found by searching the search scopes (as 1.5 resolves them) by name, by signature and by meaning, each with file:line. Cite the concept's row in the canonical sources registry (`canonicalSources`), or write the row this plan adds: concept, kind, owner, single definition, how to consume, consumers.
 - **Owner**: the module that holds the data the concept needs (Information Expert), and why; the layer that consumers reach it from.
 - **Order**: the machine check first (a lint rule, a catalog test, or a ratchet with its baseline), then the single definition, then the consumer migrations (a few per task), then lowering the baselines. The existing tests stay green after every step.
 - **Seam**: when the spec adds a seam for a concept that varies, list the planned variations from the planning sources (`planningSources`) with their item ids, and the seam's contract (preconditions, postconditions, invariants). Add a seam only on a confirmed axis; nothing is abstracted for the future.
@@ -155,7 +155,7 @@ For a structural spec the "Migration" section is the reuse map of the concept it
 
 ### 1.5: Reuse Map, Responsibilities and Seams (every spec)
 
-Every plan, feature or structural, has a Reuse Map: no later gate asks "does this already exist?" unless the plan does. It reads the project binding `.claude/quality-profile.json`: the search scopes (`searchScopes`; the source directories when unset), the canonical sources registry (`canonicalSources`; when unset, the plan says so and the map rests on the searches alone), the planning sources (`planningSources`) and the layer directions (`layers`).
+Every plan, feature or structural, has a Reuse Map: no later gate asks "does this already exist?" unless the plan does. It reads the project binding `.claude/quality-profile.json`: the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset), the canonical sources registry (`canonicalSources`; when unset, the plan says so and the map rests on the searches alone), the planning sources (`planningSources`) and the layer directions (`layers`).
 
 0. **Start from the spec's "Prior art"** (written by `/frg:specify` from the feature docs and a search). Each candidate decided `reuse` or `extend` becomes a row of the map, with the search that confirms its entry symbol and callers; a candidate decided `unrelated` needs no row. A spec without a "Prior art" section gets that read here (the `docs/features/` docs of the touched area plus a search in the search scopes), and the plan says so.
 1. **Entries**: one row for each new operation, derived value, helper, type, closed-set member or seam the plan introduces:

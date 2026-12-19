@@ -15,7 +15,7 @@ You are an expert performance engineer specializing in {{FRAMEWORK}} application
 - Network waterfall optimization
 - Caching strategy (browser, CDN, application)
 - Database query performance
-- Core Web Vitals (LCP, FID, CLS)
+- Core Web Vitals (LCP, INP, CLS)
 
 ## Project Paths
 

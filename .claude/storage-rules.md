@@ -268,7 +268,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ### Naming
 - **Format**: `NNN-short-description.md` where NNN is a zero-padded sequential number
-- Scan existing `bugs/` files to determine the next number
+- Scan existing `bugs/` files, in this tree and every other worktree (`git worktree list`), to determine the next number
 - Description part: lowercase kebab-case, 2-4 words
 - Examples: `001-null-cart-total.md`, `002-missing-auth-check.md`, `003-broken-date-format.md`
 

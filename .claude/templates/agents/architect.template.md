@@ -58,6 +58,8 @@ You are an expert software architect specializing in {{FRAMEWORK}} development w
 
 ## Output Format
 
+For an implementation task, report as the task prompt asks. For a design question:
+
 ```
 ## Architecture Decision
 

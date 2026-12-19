@@ -298,7 +298,7 @@ Used by `/frg:decompose`. "Does work in this workspace span other repositories (
 
 ## STEP 3: Generate Configuration Files
 
-Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When `CLAUDE.md` or `.claude/settings.json` already exists, warn and ask before overwriting it.
+Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, `.claude/settings.json`, `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it.
 
 ### 3.1: Generate CLAUDE.md
 
@@ -580,8 +580,8 @@ Read back every generated file: no `{{…}}` may remain (`<N>`, `<KEY>`, `<HEAD>
 - CLAUDE.md — Project configuration and workflow
 - .claude/settings.json — Hooks and plugins
 - .claude/agents/[list agents].md — Specialized agents
-- .claude/memory/MEMORY.md — Persistent memory (pre-seeded)
-- constitution.md — Constitution stub (run /frg:constitute to populate)
+- .claude/memory/MEMORY.md — Persistent memory (pre-seeded, or kept)
+- constitution.md — Constitution stub (run /frg:constitute to populate), or kept
 - .claude/quality-profile.json — Project binding, audit gate on, other keys unset (/frg:constitute and /frg:onboard fill most; ratchets by hand)
 - specs/ — Feature specifications directory
 - docs/ — Project documentation directory

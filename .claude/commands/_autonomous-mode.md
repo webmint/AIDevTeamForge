@@ -105,7 +105,7 @@ status: done | paused (<reason>) | blocked (<reason>) | failed
 artifacts: <paths created or changed; the last commit's short sha>
 gates: <name=exit (counts)>, …
 decisions logged: <n> in <file> | none
-blockers: <one line each, with its STOP number or finding id> | none
+blockers: <one line each, with its STOP number, finding id, or severity and location; past the line cap, Criticals first, then "+<n> more: <report path>"> | none
 duration: <h:mm>
 nested: all completed (<n>) | none | pending <ids> (a STOP only)
 next: <exact next command>
@@ -121,7 +121,7 @@ follow-ups: "<request>"; … (the other parts of a split, point `scope`) | none
 
 `MERGE_MODE` in `.claude/project-config.json` (missing = `local`):
 - `local`: the closing runner ends after `/frg:finalize`; the user merges the spec branch.
-- `pr`: the closing runner stops after `/frg:finalize` and returns `blocked (user gate pr)` with a `## Pull request` section in its run report: the branch, the squash commit's subject (the title), the body path `specs/<KEY|NNN>-*/summary.md`, the review and verify outcome in one line each, and the open register items. After the user's yes, a **pr-open** runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squash commit's subject, or the user's title>" --body-file specs/<KEY|NNN>-*/summary.md`). It writes no run report and commits nothing; the PR URL goes into `artifacts:`.
+- `pr`: the closing runner stops after `/frg:finalize` and returns `blocked (user gate pr)` with a `## Pull request` section in its run report: the branch, the squash commit's subject (the title), the body path `specs/<KEY|NNN>-*/summary.md`, the review and verify outcome in one line each, and the open register items. After the user's yes, a **pr-open** runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squash commit's subject, or the user's title>" --body-file specs/<KEY|NNN>-*/summary.md`). It writes no run report and commits nothing; the PR URL goes into `artifacts:`. Wrapper mode (`SOURCE_ROOT` not `.`): no pr-open runner; the conductor hands the user the source branch (`/frg:conduct` → "Merge").
 - Only the user merges. An open pull request is never force-pushed and gets no new commit.
 - **Update** (a rebase because the default branch moved, a fix after red CI, or fixes chosen after the review that follows the pull request), run by a PR update runner after any `/frg:fix` runner landed its commits on the spec branch:
   1. `git fetch <PUSH_REMOTE>`; `git switch -c <branch>-r<n>` (the next free `n`); `git rebase -q <PUSH_REMOTE>/<DEFAULT_BRANCH>` when it moved (a conflict that is not mechanical: `blocked`).

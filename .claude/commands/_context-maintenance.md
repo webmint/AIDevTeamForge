@@ -66,7 +66,7 @@ Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Fi
 
 ## Context Health Check
 
-Read the "Tasks completed this session" count from the session-state you just wrote.
+Read the "Tasks completed this session" count from the session-state you just wrote. Skip the rest of this section when `/frg:implement` has more tasks queued and a `CONTEXT GUARD` wind-down or stop message appeared since this task started, or, without the guard, the count is 6 or more: 5.3 then pauses with its own compaction prompt.
 
 **If light (1-2 tasks):** No action. Report task completion normally.
 

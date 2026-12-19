@@ -9,7 +9,7 @@ This is a **one-time command** run after `/frg:constitute`. It delegates ALL sca
 1. `/frg:setup-wizard` must have been run — `CLAUDE.md`, agents, settings, memory must exist
 2. `/frg:constitute` must have been run — `constitution.md` must exist and be approved
 3. `docs/` folder must exist (created by setup wizard)
-4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. If missing, verify 6+ source files exist. For greenfield projects, docs are built incrementally via `/frg:implement`
+4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. If missing, verify 6+ source files exist. For greenfield projects, docs are built incrementally via `/frg:finalize`
 
 If any prerequisite is missing, inform the user and suggest running the missing command first.
 
@@ -51,7 +51,7 @@ Based on total source file count:
 |---|---|---|
 | **< 50** | Single tech-writer scans everything directly | 0 (direct scan) |
 | **50–200** | Split by top-level source dirs, one subagent per module | 1 per module |
-| **200–1000** | Two-pass: structural scan first, then subagents with smart extraction | 1 per module |
+| **200–1000** | As 50–200: one subagent per module, each reading by Smart Extraction | 1 per module |
 | **1000+** | Sample-based: entry points + type files + 2-3 representative files per module | 1 per module |
 
 ## PHASE 2: Execute Onboarding Scan
@@ -84,7 +84,7 @@ You are operating in **ONBOARDING MODE**. This is NOT your normal task-documenta
 
 ## Scan Strategy
 
-[Insert strategy from Phase 1.3: direct / subagent-per-module / two-pass / sample-based]
+[Insert strategy from Phase 1.3: direct / subagent-per-module / sample-based]
 
 ## Your Mission
 
@@ -167,7 +167,7 @@ Present to the user:
 ### Scan Summary:
 - Source files scanned: [count]
 - Modules identified: [count]
-- Strategy used: [direct / subagent-per-module / two-pass / sample-based]
+- Strategy used: [direct / subagent-per-module / sample-based]
 
 ### Memory Updated:
 - [count] module boundaries documented

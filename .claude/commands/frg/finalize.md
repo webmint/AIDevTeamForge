@@ -65,11 +65,14 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    ### Acceptance criteria
    - [x] AC-1: [short description]
 
+   ### Structural follow-ups
+   - [from `review.md`: the Warning and follow-up items of "Structural Check" and every item of "Follow-ups", seam first]
+
    ### Checks not run
    [Omit the section when every check ran.]
    - [the check, in words]: [why] ("performance: covered by the code reviewer; no performance agent configured")
    ```
-   Describe behaviour and outcomes in user-facing language ("Added email validation to signup", not "Created validateEmail in utils/validation.ts"), group files by area, and state only what the spec, plan, task files and git history say. "Checks not run" is the exception: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
+   Describe behaviour and outcomes in user-facing language ("Added email validation to signup", not "Created validateEmail in utils/validation.ts"), group files by area, and state only what the spec, plan, task files and git history say. "Structural follow-ups" is one exception (its source is `review.md`, as its template line says); "Checks not run" is the other: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
    - `review.md`: its `_Skipped …_` and `_Covered by …_` lines, an older report's included;
    - `verification.md`: the `**Verified by**:` line when it says code reading, AC rows marked SKIPPED or MANUAL, and the intent check's skip or could-not-run line;
    - `runs/{spec-gate,plan-gate,breakdown,review,verify}.md`, when present: each `**Gate**:` line and `## HARD GATE notes`;
@@ -115,7 +118,7 @@ Records where each defect of this feature came from and which gate should have s
 Skip when `.claude/quality-profile.json` does not set `ratchets` and `specs/[<KEY|NNN>-feature]/review.md` has no "Structural Check" section.
 
 1. **Baselines** (a catch-up: a structural spec lowers its baselines in its last task; any feature may lower one by accident): when the binding sets `ratchets`, run `python3 scripts/forge/ratchet.py check`; for each ratchet it reports `LOWER`, run `python3 scripts/forge/ratchet.py update <name>`. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
-2. **Follow-ups**: from `review.md` → "Structural Check" and "Follow-ups", list the undecided hub edits and copies as seam-first follow-ups for a later spec, in the Phase 4 output.
+2. **Follow-ups**: from `review.md`, list the Warning and follow-up items of "Structural Check" and every item of "Follow-ups" as seam-first follow-ups for a later spec, in the Phase 4 output.
 
 ## PHASE 2: Feature Documentation
 

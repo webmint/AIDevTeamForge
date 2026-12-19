@@ -58,7 +58,7 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
    - `canonicalSources`: the canonical sources registry (the table under that heading): the concepts with a single definition, checked by the structural lens (S2, S3). Unset or an empty table: the lens builds its concept list from its other sources (S2) and proposes the first rows.
    - `planningSources`: the documents that declare future variations (roadmap, brief, open questions): read by the structural lens for variation points (S4). Unset: S4 uses the code signals only.
    - `layers`: the declared layer directions; the structural lens checks imports against them (S5). Unset: S5 uses the layering the constitution states.
-   - `auditGate` and `integrationRef`: where audit reports live (`auditGate.auditReports`) and the branch whose history dates the previous audit (`integrationRef`, else `origin/[DEFAULT_BRANCH]` from `.claude/project-config.json`). Unset: the previous audit is the newest `audits/*-audit.md` by name, dated from the working tree.
+   - `auditGate` and `integrationRef`: where audit reports live (`auditGate.auditReports`) and the branch whose history dates the previous audit (the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`). Unset: the previous audit is the newest `audits/*-audit.md` by name, dated from the working tree.
 
 6. **Recurring-issues lookup (broad mode only — skip entirely in narrow mode)**:
    - Glob `specs/*/review.md`, filter to files modified in the **last 90 days**. If none qualify, skip this step with a note for the report: "No recent reviews to cross-reference."
@@ -119,7 +119,7 @@ If `CLAUDE.md` specifies `SOURCE_ROOT != "."`, source files live under that path
 
 ## PHASE 3 — Launch Adversarial Agents
 
-First delete any `audits/.tmp-*.md` left by an interrupted run: Phase 4 would read it as this run's output. For each **available** agent (from Phase 1 step 2), build the prompt as follows:
+First `mkdir -p audits` (at the workspace root, **not** `docs/audits/`, even in wrapper mode); when `audits/.gitignore` does not exist, create it with the single line `.tmp-*.md`, so temp files are never committed. Then delete any `audits/.tmp-*.md` left by an interrupted run: Phase 4 would read it as this run's output. For each **available** agent (from Phase 1 step 2), build the prompt as follows:
 
 1. Read `.claude/agents/<agent>.md` and include its **full content** as the opening section of the agent prompt.
 2. Append the **Adversarial Preamble** (verbatim, see below).
@@ -408,7 +408,7 @@ Sort descending. Take the top 10 (or top 5 in narrow mode).
 
 ### 4.6 — Truncation safety
 
-If the parent's context fills before consolidation completes (e.g., on very large codebases with 4 large temp files), the partial consolidated list still goes into the report with a note: `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` Better partial than nothing. The temp files left undeleted will be cleaned up by the next `/frg:audit` run (Phase 5 step 0).
+If the parent's context fills before consolidation completes (e.g., on very large codebases with 4 large temp files), the partial consolidated list still goes into the report with a note: `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` Better partial than nothing. The temp files left undeleted will be cleaned up by the next `/frg:audit` run (PHASE 3, its first step).
 
 ### 4.7 — Themes and theme status (broad mode only)
 
@@ -426,16 +426,14 @@ A triage view over the validated findings; it never merges findings or changes t
 
 ## PHASE 5 — Write Report
 
-1. `mkdir -p audits` (top-level `audits/` directory at workspace root, **not** `docs/audits/`, even in wrapper mode).
-2. **First-run only**: if `audits/.gitignore` does not exist, create it with the single line `.tmp-*.md`. This prevents temp files from ever being committed even if `audits/` is added to git.
-3. Compute output path: `audits/YYYY-MM-DD-audit.md`. If exists, append `-2`, `-3`, ... until unused.
-4. Write the report (format below). Describe the code, never the people; no hostile language.
-5. **Audit learning step** (broad mode; skip when `.claude/checklists/` does not exist and list the proposed items in the report only): for every root cause in "Root causes and gate learning", name the earliest gate that should have caught it (spec-gate, plan-gate, breakdown-gate, task-review, test-lens, or a machine check) and append at most ONE generic, reusable item to that gate's checklist `.claude/checklists/<gate>.md` (item format per `.claude/storage-rules.md` → "Checklist Rules", the same checklists `/frg:finalize`'s learning step writes):
+1. Compute output path: `audits/YYYY-MM-DD-audit.md`. If exists, append `-2`, `-3`, ... until unused.
+2. Write the report (format below). Describe the code, never the people; no hostile language.
+3. **Audit learning step** (broad mode; skip when `.claude/checklists/` does not exist and list the proposed items in the report only): for every root cause in "Root causes and gate learning", name the earliest gate that should have caught it (spec-gate, plan-gate, breakdown-gate, task-review, test-lens, or a machine check) and append at most ONE generic, reusable item to that gate's checklist `.claude/checklists/<gate>.md` (item format per `.claude/storage-rules.md` → "Checklist Rules", the same checklists `/frg:finalize`'s learning step writes):
    - worded as a check, never as this code base's instance (no file, concept or domain noun of this project);
    - with the next free id and the origin `audit YYYY-MM-DD/<theme>` (the report date);
    - deduplicated: when an existing item covers it, add the origin to that item instead.
    List the items in the report.
-6. **Do NOT commit. Do NOT stage.** Let the user decide whether to keep the audit and its checklist items in git history (with `auditGate` set, the report must be committed after triage: see "Audit Gate").
+4. **Do NOT commit. Do NOT stage.** Let the user decide whether to keep the audit and its checklist items in git history (with `auditGate` set, the report must be committed after triage: see "Audit Gate").
 
 ### Report format
 
@@ -544,6 +542,8 @@ Layer-direction, cohesion, coupling, information-expert and indirection findings
 - Recurring (unresolved): N
 - Agents skipped (not installed): [list]
 - Agents failed (ran but errored): [list with reasons]
+- Enforcement map problems (narrow mode or lens skipped): [list, none, or not set]
+- Proposed machine checks (`review-only` rules violated in this and the previous audit): [list, none, or not set]
 - **Findings discarded by validation**: N total
   - Failed file-exists check: N
   - Failed line-number sanity: N
