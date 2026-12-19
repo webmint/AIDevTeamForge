@@ -36,14 +36,14 @@ Run in 1.5, after 1.4 and before Phase 2. A design choice that two runs of `/frg
 **Open, asked.** Scan each category. A choice in it that no source settles, with two or more valid options, is asked:
 1. **Placement**: which module or layer holds new behaviour, when two existing ones could.
 2. **Timing**: in the request, after the response, or in a background or scheduled job.
-3. **Failure**: how a failed attempt is retried and counted; what a crash mid-way, a repeat or a second instance does.
+3. **Failure**: whether a failed attempt is retried, and whether it is given up after a count, a deadline or never; what a crash mid-way, a repeat or a second instance does. The pause between attempts and the count or deadline are values (below), kept within the outside service's stated limits (a rate limit, a charge per call), which the reason names.
 4. **Sharing**: a shared helper or local code, where the extraction threshold does not decide.
 5. **Data**: the storage model (a field on an existing record, or a new collection or table) and what happens to existing records.
-6. **Contracts**: a choice that changes compatibility or errors: a breaking change or a new version, the error contract of a new endpoint or message. Names and types of fields follow existing patterns and are not asked.
+6. **Contracts**: a choice that changes compatibility or errors: a breaking change or a new version, the error contract of a new endpoint or message. Names and types of fields, and the text a user sees in a new error or notice, follow the existing ones and are not asked; with none to follow, the plan words it and the reader's version shows it.
 7. **Dependencies**: a new library or code of the project's own, where the constitution does not decide.
-8. **Tests**: the seam through which tests replace an outside service, a clock or a store.
+8. **Tests**: the seam through which tests replace an outside service, a clock or a store. A `constitution.md` rule on test doubles settles it even when it does not name this dependency, as does an existing test that replaces another outside service, the clock or the same store with one outcome.
 
-A value within what the spec allows (a timeout, an interval, a batch size) is not a choice to ask: the plan picks it, names it (a constant, or a configuration default where the project configures such values) and gives its reason.
+A value within what the spec allows (a timeout, an interval, the pause between retries, a batch size) is not a choice to ask: the plan picks it, names it (a constant, or a configuration default where the project configures such values) and gives its reason.
 
 **Asking.** `AskUserQuestion`, in rounds of up to 4 questions: the recommended option first, each option with one sentence of what it changes. A question whose options depend on another answer waits for it. There is no cap; the sources are the filter.
 
