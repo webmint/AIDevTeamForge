@@ -82,7 +82,7 @@ Source: `.claude/hooks/forge/context-guard.py`, `.claude/commands/_multi-task-co
 
 `/frg:implement` commits each finished task as `[WIP] Task <N>: <title> — complete`. Before any Bash command that looks like that commit, this hook runs `task-review.py check` (see "Review records and evidence" below). If the code reviewer's last record does not cover the code being committed, because there is no review, the last verdict was BLOCK, or the code changed after the review, the commit is refused with one line explaining why.
 
-The hook does nothing when there is no `.claude/wip.md` (no task in progress), when the review script is missing, or when `task-review.py` itself reports bad input. `FORGE_REVIEW_GUARD=0` turns it off. It is active in interactive and autonomous mode alike.
+It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It does nothing when the review script is missing or when `task-review.py` itself reports bad input. `FORGE_REVIEW_GUARD=0` in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike.
 
 Source: `.claude/hooks/forge/task-review-guard.py`
 

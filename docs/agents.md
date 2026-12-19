@@ -147,7 +147,7 @@ When `/frg:implement` launches one of them it adds its own rules on top: the tas
 
 ### architect
 
-The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and a layered rule set (dependencies point inward, the domain layer has no external dependencies, the data layer implements domain interfaces) plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and its report has an "Architecture Decision" shape: context, decision, components, dependencies, trade-offs.
+The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and a layered rule set (dependencies point inward, the domain layer has no external dependencies, the data layer implements domain interfaces) plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and for a design question its report has an "Architecture Decision" shape (context, decision, components, dependencies, trade-offs); for an implementation task it reports as the task prompt asks.
 
 It has a second life as a reviewer. In `/frg:plan` it is the architect lens of the plan-gate, checking traceability from ACs to plan items, module boundaries, responsibility placement, contracts, reuse decisions, variation points and copies (the architect section of `.claude/checklists/plan-gate.md`), on the `MODEL_ARCHITECT_LENS` model. In `/frg:audit` it hunts cross-module contradictions ("two files that can't both be right") and runs the structural lens that measures duplication and single sources. It is also the fallback whenever the assignment table names an agent the project does not have.
 
@@ -205,9 +205,9 @@ Source: `.claude/templates/agents/runtime-debugger.template.md`, `.claude/comman
 
 ### performance-analyst
 
-Measures before and after and fixes the biggest bottleneck first: bundle size and code splitting, N+1 queries, independent remote calls made one after another, caching, Core Web Vitals, and mobile startup, memory, battery and frame rate. It stops when targets are met. In `/frg:review` it receives the plan's "Runtime" section and a fixed list of scale questions (N+1 queries, sequential independent calls, write paths with no Runtime row, what happens on a retry) and rates findings High, Medium or Low. Without it, `/frg:review` gives the same questions to the code-reviewer.
+Measures before and after and fixes the biggest bottleneck first: bundle size and code splitting, N+1 queries, independent remote calls made one after another, caching, Core Web Vitals, and mobile startup, memory, battery and frame rate. It stops when targets are met. In `/frg:review` it receives the plan's "Runtime" section and a fixed list of scale questions (N+1 queries, sequential independent calls, write paths with no Runtime row, what happens on a retry) and rates findings High, Medium or Low. Without it, `/frg:review` and `/frg:review-pr` give the same questions to the code-reviewer; `/frg:review-pr` gives them to the performance-analyst too.
 
-Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/frg/review.md` (Phase 3)
+Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/frg/review.md` (Phase 3), `.claude/commands/frg/review-pr.md` (Phase 4)
 
 ### design-auditor
 

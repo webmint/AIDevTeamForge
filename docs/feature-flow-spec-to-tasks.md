@@ -83,7 +83,7 @@ Source: `.claude/commands/frg/research.md`
 
 ### Before any writing
 
-**Branch.** It checks that you are in a git repository and finds the default branch. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to branch off the current branch, switch to the default branch first, or continue without a spec branch.
+**Branch.** It checks that you are in a git repository and takes the default branch from the config (`DEFAULT_BRANCH`), detecting it only when the key is missing. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to branch off the current branch, switch to the default branch first, or continue without a spec branch.
 
 **Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/frg:audit` is due or blocking issues are open. If it is blocked, you choose: run `/frg:audit` first, or start anyway, and your reason is written into the spec header. Where the project runs `check-pr` in CI, a spec started anyway fails it until the gate opens; the question says so.
 

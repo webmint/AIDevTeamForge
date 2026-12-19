@@ -10,6 +10,8 @@ You are generating the project's constitution — a persistent document that cap
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
+When `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask before replacing it; a no ends the run.
+
 ## MODE DETECTION
 
 Before starting, determine which mode to use:

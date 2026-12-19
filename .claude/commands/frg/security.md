@@ -38,7 +38,7 @@ On-demand security review of specific files, directories, or the entire codebase
 3. Read prioritized files (up to 20)
 
 ### If empty (uncommitted changes):
-1. Run `git diff` and `git diff --cached` to identify changed files
+1. Run `git diff` and `git diff --cached` (wrapper mode: `git -C <Source Root>`) to identify changed files
 2. Read the changed files completely
 3. If no uncommitted changes, inform user: "No uncommitted changes found. Specify a file, directory, or use `--full` for full codebase scan."
 

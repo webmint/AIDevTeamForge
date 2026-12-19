@@ -20,7 +20,7 @@ No commit. For the WIP marker's `## Source Repo Checkpoint`: `Commit:` is `git -
 
 ## WIP Commit
 
-With every workspace `[WIP]` commit of the run, with the same message: `git -C $SOURCE_ROOT add -A && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -q -m "<message>")`. When nothing changed, nothing is committed. Run it as one command, as written: the `diff --cached --quiet ||` guard keeps a step with no source change from failing.
+With every workspace `[WIP]` commit of the run, with the same message. First `git -C $SOURCE_ROOT status --porcelain --untracked-files=all`: a line ending in `/` or `/"` is a new nested repository (with that flag git lists a directory only for one). When there is such a line, stage nothing: it is a failed "Verify" check (item 6, "Isolation") at whatever step runs this commit; run `_implement-pipeline.md` → "Verify"'s self-repair loop on it, then this commit again. Otherwise `git -C $SOURCE_ROOT add -A && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -q -m "<message>")`. When nothing changed, nothing is committed. Run the `add -A` command as one command, as written: the `diff --cached --quiet ||` guard keeps a step with no source change from failing.
 
 ## Scope
 
@@ -28,7 +28,7 @@ The files the run changed: `git -C $SOURCE_ROOT diff --name-only -M $SOURCE_CHEC
 
 ## Isolation
 
-Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` (on `add -A` it would become an embedded repository). If any are found, flag as a verification failure.
+Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` ("WIP Commit" checks for one before it stages). If any are found, flag as a verification failure.
 
 ## Rollback
 

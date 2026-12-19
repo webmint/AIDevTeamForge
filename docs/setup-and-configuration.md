@@ -89,7 +89,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 | `.claude/quality-profile.json` | The project binding of the quality mechanisms, almost empty at this point (see [the quality profile](#6-the-quality-profile)) |
 | `.claude/setup-complete` | A marker with the date, written last, so an interrupted run can be told apart from a finished one |
 
-After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}` is left. If `CLAUDE.md` or `settings.json` already exist, it warns and asks before overwriting. At the end it offers to delete `.claude/templates/`; keep it if you may want to re-run the wizard.
+After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}` is left. If `CLAUDE.md`, `settings.json`, `MEMORY.md` or a filled-in `constitution.md` already exist, it warns and asks before overwriting; a no keeps the file. At the end it offers to delete `.claude/templates/`; keep it if you may want to re-run the wizard.
 
 Source: `.claude/commands/frg/setup-wizard.md`
 
@@ -122,12 +122,12 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `MODEL_THINK` / `MODEL_DO` / `MODEL_VERIFY` | Model per agent tier | `opus` / `sonnet` / `sonnet` | Agent `model:` lines; `/frg:conduct` for its phase runners |
 | `MODEL_LIGHT` | Model for the task-wave runners of `/frg:conduct` | `haiku` when missing | `/frg:conduct` only; not asked by the wizard |
 | `MODEL_ARCHITECT_LENS` | Model for the architect lens of the plan gate | the `MODEL_DO` value when missing | The independent gate in `/frg:plan`; not asked by the wizard |
-| `AC_VERIFICATION` | `auto`, `browser-only`, `api-only` or `off` | Auto for front ends, Off for libraries | `/frg:verify`, `/frg:fix`, `ac-verifier` |
+| `AC_VERIFICATION` | `auto`, `browser-only`, `api-only` or `off` | Auto for front ends, Off for libraries | `/frg:verify`, `ac-verifier` |
 | `AC_VERIFICATION_URL` | Where the dev server serves the app | detected from scripts | `/frg:verify`, `ac-verifier` |
 | `AC_VERIFICATION_API_BASE` | Base URL of the API | detected from framework defaults, or empty | `/frg:verify`, `ac-verifier` |
 | `DELIVERY_MODE` | `interactive` or `autonomous` | `interactive` (the wizard proposes `autonomous`) | `/frg:conduct`, the conductor start note, the push guard, the hand-back guard |
 | `DELIVERY_GATES` | Autonomous points that stay interactive (`<point>=interactive` pairs, or `all`) | none | `/frg:conduct`, autonomous-mode rules |
-| `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only) | `local` | `/frg:conduct` |
+| `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only; not in wrapper mode, where you get the source branch to push yourself) | `local` | `/frg:conduct` |
 | `REVIEW_PR_AFTER_OPEN` | `on` or `off`: an independent `/frg:review-pr` in a separate session after each PR opens | `on` | `/frg:conduct` |
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
@@ -180,7 +180,7 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 ### 4.2 How it works
 
-`/frg:constitute` needs the wizard's output. It reads `PROJECT_MODE` (or counts files) and runs one of two modes:
+`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to replace it. It reads `PROJECT_MODE` (or counts files) and runs one of two modes:
 
 - **Existing codebase**: it maps the architecture, reads 10 to 15 representative files to extract naming, imports, error handling, state, API and test patterns, notes domain entities and integrations, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
 - **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a major decision, a changed convention, or three months).
@@ -193,7 +193,7 @@ After approval it links the constitution from memory, checks that `CLAUDE.md` re
 
 - **Guard.** `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
 - **Implementation.** `/frg:implement` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
-- **Review.** In `/frg:review`, a security finding that breaks a constitution rule is always Critical.
+- **Review.** In `/frg:review` and `/frg:review-pr`, a finding from any agent that breaks a constitution rule is Critical.
 
 Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.template.md`
 
@@ -201,7 +201,7 @@ Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.te
 
 ## 5. /frg:onboard
 
-`/frg:onboard` is a one-time command for existing projects, run after `/frg:constitute`. It turns the code into the documentation that agents read before they change anything. Greenfield projects skip it: their docs grow feature by feature through `/frg:implement`.
+`/frg:onboard` is a one-time command for existing projects, run after `/frg:constitute`. It turns the code into the documentation that agents read before they change anything. Greenfield projects skip it: their docs grow feature by feature through `/frg:finalize`.
 
 It works in four steps:
 
@@ -212,7 +212,7 @@ It works in four steps:
    |--------------|----------|
    | under 50 | One tech-writer reads everything |
    | 50 to 200 | One subagent per module |
-   | 200 to 1000 | A structural pass first, then one subagent per module |
+   | 200 to 1000 | One subagent per module, as for 50 to 200 |
    | over 1000 | Samples: all type, entry-point and route files plus two or three representative files per module; `docs/overview.md` then says the scan was sample-based |
 
    Subagents read type, index and route files in full, but only signatures of implementation files and only the names of tests. At most eight run at once, and each returns at most 50 lines.
@@ -231,7 +231,7 @@ Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_tech-writer-onboar
 
 | Key | What it binds | Filled by |
 |-----|---------------|-----------|
-| `integrationRef` | The branch changes are compared against (`origin/<default branch>`) | `/frg:setup-wizard` |
+| `integrationRef` | The branch changes are compared against (`origin/<default branch>`). When it does not resolve, the commands fall back to `origin/<default branch>`, then to the local default branch; the scripts that read it (the task-evidence check in `/frg:finalize`, the hub check, the audit gate) still need it to resolve: without a remote, set it to your local default branch | `/frg:setup-wizard` |
 | `auditGate` | When an audit is due: by default after every 3 merged feature specs, plus open critical audit issues that block (a `gh` command; set it to `""` without GitHub) | `/frg:setup-wizard`, on by default |
 | `searchScopes`, `generatedDirs` | Folders agents may search, and generated folders inside them to skip | `/frg:constitute`, `/frg:onboard` |
 | `layers` | Layers, their folders and what each may import | `/frg:constitute` |
@@ -307,6 +307,6 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 
 `project-config.json` matters beyond the moment: on each update, `update.sh` fills the new templates with these values and three-way merges them with your files using the saved baselines, so your edits to agents and `CLAUDE.md` survive and template improvements still arrive. A value changed in the config therefore also reaches those files on the next update.
 
-**Re-running the wizard.** `/frg:setup-wizard` can be run again to regenerate the configuration files, as long as `.claude/templates/` still exists. It asks before overwriting an existing `CLAUDE.md` or `settings.json`, and never overwrites an existing `docs/` folder in an existing project. Re-run `/frg:constitute` when the architecture or conventions change; re-run `/frg:onboard` after large changes, or use `/frg:refresh-docs` for drift (see [other commands](other-commands.md)).
+**Re-running the wizard.** `/frg:setup-wizard` can be run again to regenerate the configuration files, as long as `.claude/templates/` still exists. It asks before overwriting an existing `CLAUDE.md`, `settings.json`, `MEMORY.md` or filled-in `constitution.md`, and never overwrites an existing `docs/` folder in an existing project. Re-run `/frg:constitute` when the architecture or conventions change; re-run `/frg:onboard` after large changes, or use `/frg:refresh-docs` for drift (see [other commands](other-commands.md)).
 
 Source: `.claude/commands/frg/setup-wizard.md` (step 3, step 4), `update.sh`

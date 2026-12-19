@@ -124,7 +124,7 @@ Generate the full report and **render it directly in the console** so the user c
 # Research: [Topic Name]
 
 **Date**: [YYYY-MM-DD]
-**Investigated at**: [`git rev-parse <ref>` at investigation time, `<ref>` = the binding's `integrationRef`, else `origin/[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
+**Investigated at**: [`git rev-parse <ref>` at investigation time, `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
 **Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them]
 **Topic**: [user's original description]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]

@@ -72,16 +72,6 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 3. Read `CLAUDE.md` — note the Source Root (if not `.`, this is a wrapper project)
 4. Run `_implement-pipeline.md` → "Checkpoint", its **Clean start** paragraph only, now, so a staged change or a dirty source repository stops the run before the diagnosis; Phase 3 runs it again.
 
-### 1.1.5: AC Verification Readiness Check
-
-Read `AC_VERIFICATION` from `.claude/project-config.json`. When it is `"off"` or missing, skip this check.
-
-If `AC_VERIFICATION` is `"auto"` or `"browser-only"`:
-1. Call `mcp__chrome-devtools__list_pages` as a lightweight probe.
-2. If it **fails** (MCP not available):
-   - Display: "Note: Chrome DevTools MCP is not running. When `/frg:verify` runs, frontend AC items will be verified by code reading instead of browser interaction. To enable browser-based AC verification, start the WebStorm JS debugger before running `/frg:verify`." It is informational only: never block execution.
-3. If it **succeeds**: no message needed.
-
 ### 1.2: Locate Affected Code
 
 Based on the bug description (and `--file` flag if provided):
@@ -150,14 +140,17 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Root cause**: [what's actually wrong and why]
 **File(s)**: [affected file paths with line numbers]
 **Fix approach**: [what needs to change — 1-3 sentences]
+**Copies**: [the copies of the faulty logic (4.1 rule 1's command or search) and which of them the fix changes, their files in **File(s)**, or "none"]
 **Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason; constitution 3.4 says when a test is required]
 **Fix agent**: [selected agent name]
 **Risk**: [what could go wrong with this fix]
 ```
 
+When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope check again first.
+
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, review input 2), write `self-confirmed (autonomous)` instead: nobody approved it. The code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, review input 2), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`; their files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 
@@ -213,7 +206,7 @@ You are fixing a diagnosed bug.
 [As `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Rules
-1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy and list the copies in your report; a fix in one copy only leaves the defect in the others
+1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed (their files are in File(s)) and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others
 [the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
 10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
@@ -221,6 +214,7 @@ You are fixing a diagnosed bug.
 - Refactor surrounding code
 - Add features not related to the bug
 - Change files not listed above (unless absolutely necessary for compilation)
+- Commit (the command commits)
 ```
 
 Then run `_implement-pipeline.md` → "WIP Commit" (`fix applied`).
@@ -247,7 +241,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
 
-The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
+The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
 
 If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks, then "Code Review" with inputs 1, 2, 3 and 5 only (items 6–10 skipped), input 1 being those files: Instruction: "Review only these test files, added by the test assessment after the fix's review."
 
@@ -333,6 +327,7 @@ If this fix was initiated from a bug file (detected in Phase 1.0):
    - The root cause from Phase 2.4
    - A 1-2 sentence summary of what was changed
    - The commit reference from Phase 8.1
+4. Commit it alone, following the **Commit Convention** in CLAUDE.md: `git add <bug file> && git commit -m "docs: bug — <bug title>"` (the form of the Memory commit, `_implement-pipeline.md` → "Memory")
 
 ### 8.2: Delete WIP Marker
 
