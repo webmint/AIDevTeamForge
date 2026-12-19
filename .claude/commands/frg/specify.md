@@ -60,7 +60,9 @@ Option 1 switches now. Options 1 and 2 create the spec branch in Phase 4, named 
 
 ### 0.4: Audit Gate
 
-When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge/audit-gate.py start-line`. A request that remediates audit themes gets its type at Phase 1.6 like any spec's. The spec runs `start-line --remediation "#n,#m"` instead, naming the blocking issues it fixes (without an issue tracker, the theme ids: `--remediation T1,T3`):
+Skip this step when the feature directory already has a `spec.md`: its header keeps its `Audit gate:` line.
+
+When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge/audit-gate.py start-line`. A request that remediates audit themes gets its type at Phase 1.6 like any spec's, and runs `start-line --remediation "#n,#m"` instead, naming the blocking issues it fixes (without an issue tracker, the theme ids: `--remediation T1,T3`):
 - **Exit 0**: keep the printed `Audit gate: …` line; Phase 4 writes it verbatim into the spec header.
 - **Exit 1**: show the printed reason and ask the user: run `/frg:audit` first (stop here), or start anyway (where the project runs `check-pr`, the PR fails it until the gate opens). On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`.
   **Autonomous mode** (`_autonomous-mode.md`, point `audit-gate`): STOP 8 — return `blocked (audit due)`; never start anyway.
@@ -98,7 +100,7 @@ Before doing ANY analysis, read these files for context:
    - `docs/features/*.md` — scan for features related to the request
    - `docs/api/*.md` — if the request involves API changes
    - If `docs/` doesn't exist or is empty, skip — rely on codebase analysis in Phase 3
-5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when `$ARGUMENTS` is it or its feature directory, the user names one, or the directory of the request's ticket (`.claude/storage-rules.md` → "Feature Directories") holds one. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/frg:research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under `## HARD GATE notes` and go on with its Request block only.
+5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when `$ARGUMENTS` is it or its feature directory, or the user names one. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/frg:research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
 
 ## PHASE 1.5: Prior Art
 
@@ -123,7 +125,7 @@ A spec is a **change** spec when the user chose it at the small-change check abo
 
 A structural spec runs a lean pipeline (`_independent-gate.md` → "When It Runs"): fewer plan-gate lenses and no breakdown-gate. Everything else runs as for a feature spec.
 
-When the type is unsure, ask the user.
+A directory that already has a `spec.md` keeps its `**Type**:`. When the type is unsure, ask the user, and record the question and answer as a `### Q-N` entry in `history.md`, source `/frg:specify Phase 1.6` (`_intent-check.md` → "The Request Record").
 
 **Autonomous mode** (`_autonomous-mode.md`, point `spec-type`): when the type is unsure, choose `structural` only when the request names no behaviour change (a remediation request included), otherwise `feature`, and record the choice under Decisions.
 
@@ -156,7 +158,7 @@ Since there's little or no existing code:
 
 ## PHASE 4: Write the Specification
 
-Use the feature directory of `$ARGUMENTS` when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); a reused directory's `research-report.md` is the research report. Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
+Use the feature directory of `$ARGUMENTS` when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); a reused directory's `research-report.md` is the research report: check it and record its Request block as Phase 1 step 5 says, before the spec is written. Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
 
 **The spec branch**: unless the run is on a `spec/*` branch or the user chose at 0.3 to stay, before writing any files create `spec/<directory name>` from the current branch (`git checkout -b spec/<directory name>`; `git checkout spec/<directory name>` when it exists) and tell the user. The branch and the directory share the name.
 

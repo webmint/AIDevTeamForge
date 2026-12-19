@@ -111,12 +111,12 @@ blockers: <one line each, with its STOP number, finding id, or severity and loca
 duration: <h:mm>
 nested: all completed (<n>) | none | pending <ids> (a STOP only)
 next: <exact next command>
-follow-ups: "<request>"; … (the other parts of a split, point `scope`) | none
+follow-ups: "<request>"; … (the other requests of a split, point `scope`) | none
 ```
 - `duration` is the runner's own wall time (`date -u` at its start and before it returns).
 - `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `paused`, `blocked (user gate …)`, `blocked (write refused …)`) waits for the notifications first.
 - The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
-- `follow-ups` holds only the other parts of a split, each as the request the user will start; open items go under `## For the register`.
+- `follow-ups` holds only the other requests of a split, each written as the user will start it; open items go under `## For the register`.
 - What reaches the user (a user-gate summary, a `blockers:` line, a STOP report) is in words: `CLAUDE.md` → "Talking to the User".
 
 ## Pull Requests

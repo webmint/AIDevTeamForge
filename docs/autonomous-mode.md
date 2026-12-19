@@ -209,7 +209,7 @@ A blocker confined to one feature **parks** it: the conductor adds a row to the 
 
 A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command.
 
-When a `/frg:research` or `/frg:specify` run splits a large request, the other parts come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
+When a `/frg:research` or `/frg:specify` run splits a large request, the other requests of the split come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
 
 Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes")
 

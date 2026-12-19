@@ -118,7 +118,7 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 - **`blocked (existing spec …)`** from research: resume that spec instead.
 - **`blocked (crash marker …)`**: a marker of another command or task is in the tree; STOP 6 for the spec, with the marker summary in the report.
 - **`blocked (user gate <point>)`**: `specify`, `plan` and `pr`: asked at once in a task run, parked in a roadmap run ("Task and Roadmap Runs"; `_approval.md` → "Conductor Mode"; `pr`: "Merge"). Other points: show the user the runner's summary and the point, take the answer, and resume the same runner with it.
-- **`follow-ups:`** (the other parts of a split, point `scope`): tell the user each request in one line, to start as its own feature; never queue or start them.
+- **`follow-ups:`** (the other requests of a split, point `scope`): tell the user each request in one line, to start as its own feature; never queue or start them.
 - **`blocked (intent: <n> questions)`** from verify (STOP 1): a task run asks at once; a roadmap run parks the spec, with the questions in its ledger row, and asks on resume (`/frg:conduct specs/<KEY|NNN>-*`). Asking: show the user each surface with its Include/Exclude options, take the answers verbatim, and launch a fresh `/frg:verify` runner whose Inputs carry each question with its answer, verbatim (`_intent-check.md` records them before its auditor runs).
 - **`blocked (write refused: <path>)`**: save the content the runner returned verbatim to that path, commit it as `[WIP] Docs: <feature> — <file>`, and resume the runner.
 - **`/frg:verify` files bugs**: run one `fix` runner per bug, sequentially (pre-wave check before each), then `/frg:verify` again. A spec still failing after 3 verify cycles is STOP 6.

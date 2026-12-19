@@ -107,7 +107,7 @@ When it holds, you see the five facts with their numbers and the files by path, 
 
 The spec's type is set here too, before any question: feature, structural or change (the table below). When it is unclear you are asked; a conductor runner picks structural only when the request names no behaviour change. Once the criteria are written, a structural spec whose criteria change behaviour becomes a feature spec, or is split.
 
-Source: `.claude/commands/_specify-checks.md` ("Small Change")
+Source: `.claude/commands/_specify-checks.md` ("Small Change"), `.claude/commands/frg/specify.md` (Phase 1.6)
 
 ### Questions to you
 
@@ -148,13 +148,13 @@ A big spec is a strong hint that the work should be several features. There are 
 | structural | more than 15 rows in Affected Areas, or 3 or more layers at once |
 | change | never (it already passed the small-change check) |
 
-A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report, its parts being the items your request lists; `/frg:specify` runs it once the criteria are written, its parts being the spec's behaviour groups. Both follow one rule. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains. When a signal fires you see which signals fired with the numbers, and one split marked recommended with its reason: the base part (the one the most other parts build on) now, everything else as one second request, which gets its own size check later. Then 1–2 other splits and "keep it whole" with what that risks. With fewer than two parts, keeping it whole is the recommendation. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes), the other parts become Out of Scope lines citing your answer, and the run hands you each other part as its own command to start: `/frg:research "<that part's request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
+A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report, its parts being the items your request lists; `/frg:specify` runs it once the criteria are written, its parts being the spec's behaviour groups. Both follow one rule. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains. When a signal fires you see which signals fired with the numbers, and one split marked recommended with its reason: the base part (the one the most other parts build on) now, everything else as one second request, which gets its own size check later. Then 1–2 other splits and "keep it whole" with what that risks. With fewer than two parts, keeping it whole is the recommendation. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes), the other requests become Out of Scope lines citing your answer, and the run hands you each as its own command to start: `/frg:research "<that request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
 
 Source: `.claude/storage-rules.md` ("Feature Size")
 
 ### Gate and approval
 
-The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary, every value Forge picked inside one of your answers (with the answer it came from), and, after a split, the commands for the other parts. Once approved, the next command is `/frg:plan` (for a change spec, `/frg:fix`).
+The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary, every value Forge picked inside one of your answers (with the answer it came from), and, after a split, the commands for the other requests. Once approved, the next command is `/frg:plan` (for a change spec, `/frg:fix`).
 
 Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
