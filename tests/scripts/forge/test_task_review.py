@@ -125,9 +125,14 @@ class Guard(Base):
         shutil.copy(SCRIPT, os.path.join(self.repo, "scripts", "forge", "task-review.py"))
         self.env = {"CLAUDE_PROJECT_DIR": self.repo}
 
-    def decide(self, command, **env):
-        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": self.repo})
+    def decide(self, command, cwd=None, **env):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or self.repo})
         return guard.decide(payload, {**self.env, **env})
+
+    def tempdir(self):
+        path = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, path)
+        return path
 
     def test_complete_commit_is_refused_without_a_record_and_allowed_with_one(self):
         self.write("src/a.ts", "export const a = 2;\n")
@@ -142,8 +147,41 @@ class Guard(Base):
         self.assertEqual(self.decide("echo Task 3: complete"), (0, ""))
         self.assertEqual(self.decide('git commit -m "[WIP] Task 3: Spin — agent execution complete"'), (0, ""))
         self.assertEqual(self.decide(COMPLETE, FORGE_REVIEW_GUARD="0"), (0, ""))
+
+    def test_complete_commit_without_wip_is_refused_unless_switched_off(self):
+        os.remove(self.wip)
+        code, line = self.decide(COMPLETE)
+        self.assertEqual(code, 2)
+        self.assertIn("no .claude/wip.md", line)
+        self.assertEqual(self.decide(COMPLETE, FORGE_REVIEW_GUARD="0"), (0, ""))
+        self.assertEqual(self.decide('git commit -m "[WIP] Task 3: Spin — agent execution complete"'), (0, ""))
+        self.assertEqual(self.decide("echo Task 3: complete"), (0, ""))
+
+    def test_without_the_review_script_it_allows(self):
+        os.remove(os.path.join(self.repo, "scripts", "forge", "task-review.py"))
         os.remove(self.wip)
         self.assertEqual(self.decide(COMPLETE), (0, ""))
+
+    def test_marker_found_from_the_command_cwd(self):
+        self.write("src/a.ts", "export const a = 2;\n")
+        self.env = {"CLAUDE_PROJECT_DIR": self.tempdir()}
+        code, line = self.decide(COMPLETE, cwd=os.path.join(self.repo, "src"))
+        self.assertEqual(code, 2)
+        self.assertIn("no code review recorded", line)
+        self.run_script("record", "--verdict", "APPROVE")
+        self.assertEqual(self.decide(COMPLETE, cwd=os.path.join(self.repo, "src")), (0, ""))
+
+    def test_falls_back_to_the_project_dir(self):
+        source = self.tempdir()
+        subprocess.run(["git", "-C", source, "init", "-q"], check=True)
+        code, line = self.decide(COMPLETE, cwd=source)
+        self.assertEqual(code, 2)
+        self.assertIn("no code review recorded", line)
+
+    def test_non_repo_cwd_falls_back_to_the_project_dir(self):
+        code, line = self.decide(COMPLETE, cwd=self.tempdir())
+        self.assertEqual(code, 2)
+        self.assertIn("no code review recorded", line)
 
 
 if __name__ == "__main__":
