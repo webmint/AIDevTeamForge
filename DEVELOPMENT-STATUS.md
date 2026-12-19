@@ -145,7 +145,7 @@ Setup wizard decides which agents to generate based on detected stack and user p
 - Context-safe scanning via size-based strategies:
   - < 50 files: single agent, direct scan
   - 50-200 files: one subagent per module, parallel
-  - 200-1000 files: two-pass (structure first, then depth via subagents)
+  - 200-1000 files: one subagent per module, as 50-200
   - 1000+ files: sample-based (entry points + types + 2-3 representative files per module)
 - Smart extraction: types read fully, implementation files read signatures only, tests read names only
 - Fixed-size output contract: each subagent returns max 50 lines per module
