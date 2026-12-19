@@ -39,7 +39,7 @@ Each command stops at a **HARD GATE**: nothing moves to the next command until y
 
 Everything a feature produces lives in one directory under `specs/`, and work happens on a matching branch.
 
-**Name.** The directory is `<KEY|NNN>-feature-name`. When the request carries a ticket key (matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json`, when an issue tracker is set), the key comes first: `specs/PROJ-123-csv-export/`. Without a key, Forge takes the highest number already used in `specs/` plus one: `specs/007-csv-export/`. The name part is 2–4 words in lowercase kebab-case. A GitHub key `#123` is written `GH-123` in directory and branch names, because `#` starts a comment in a shell; in text (specs, commit messages) it keeps its `#123` form.
+**Name.** The directory is `<KEY|NNN>-feature-name`. When the request carries a ticket key (matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json`, when an issue tracker is set; a name such as `SHA-256` or `UTF-8` that the pattern also matches is not a key), the key comes first: `specs/PROJ-123-csv-export/`. Without a key, Forge takes the highest number already used in `specs/` plus one: `specs/007-csv-export/`. The name part is 2–4 words in lowercase kebab-case. A GitHub key `#123` is written `GH-123` in directory and branch names, because `#` starts a comment in a shell; in text (specs, commit messages) it keeps its `#123` form.
 
 **One ticket, one feature.** If the request holds several ticket keys, Forge asks which one names the feature. If a directory for the same ticket already exists, it is reused instead of creating a second one.
 
@@ -85,11 +85,11 @@ Source: `.claude/commands/frg/research.md`
 
 ### Before any writing
 
-**Branch.** It checks that you are in a git repository and takes the default branch from the config (`DEFAULT_BRANCH`), detecting it only when the key is missing. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to branch off the current branch, switch to the default branch first, or continue without a spec branch.
+**Branch.** It checks that you are in a git repository and takes the default branch from the config (`DEFAULT_BRANCH`), detecting it only when the key is missing. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to switch to the default branch (recommended), branch off the current branch, or stay without a spec branch; either branch is created once the directory is named, so it carries the directory's name. Every path then runs the audit gate check below.
 
 **Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/frg:audit` is due or blocking issues are open. If it is blocked, you choose: run `/frg:audit` first, or start anyway, and your reason is written into the spec header. Where the project runs `check-pr` in CI, a spec started anyway fails it until the gate opens; the question says so.
 
-**Reading.** It reads the constitution (and stops if `/frg:constitute` has never filled it in), memory, `CLAUDE.md` and the relevant `docs/`. If a research report is given, it checks the report is still fresh: it compares the investigated commit with the current integration branch on the scoped paths. If anything there changed, the report's findings are not used (its request still is), and you are asked to re-run `/frg:research`.
+**Reading.** It reads the constitution (and stops if `/frg:constitute` has never filled it in), memory, `CLAUDE.md` and the relevant `docs/`. If a research report is given (or the directory of the request's ticket holds one), it checks the report is still fresh: it compares the investigated commit with the current integration branch on the scoped paths. If anything there changed, the report's findings are not used (its request still is), and you are asked to re-run `/frg:research` (a conductor runner notes it and goes on with the request alone).
 
 **Prior art.** Before asking you anything, it checks whether the product already does this, or something that overlaps or contradicts it. It picks up to five candidates (from the research report, the feature docs and a search), reads only those, and records each in the spec's "Prior art" section with a decision: reuse the behaviour, extend it, build new, or unrelated after reading. This exists because a spec that re-specifies an existing capability as new, or contradicts it without saying so, is one of the defects Forge is built to prevent.
 
@@ -104,6 +104,8 @@ Right after prior art, `/frg:specify` checks whether the request is small enough
 5. at most two layers change (database, API, interface, another module).
 
 When it holds, you see the five facts with their numbers and the files by path, and choose between **a change spec, built by `/frg:fix`** (recommended) and **a full spec**. A change spec is short: its Current State quotes the code as it is now, its criteria say how it should be after, and it lists the files. It has no independent gate, no `/frg:plan`, no `/frg:breakdown` and no size check. Once you approve it, you run `/frg:fix specs/<directory>`, then `/frg:review`, `/frg:verify` and `/frg:finalize` as for any spec. When the signal does not hold, nothing is asked. Your choice is recorded in `history.md`.
+
+The spec's type is set here too, before any question: feature, structural or change (the table below). When it is unclear you are asked; a conductor runner picks structural only when the request names no behaviour change. Once the criteria are written, a structural spec whose criteria change behaviour becomes a feature spec, or is split.
 
 Source: `.claude/commands/_specify-checks.md` ("Small Change")
 
@@ -124,7 +126,7 @@ Source: `.claude/commands/_specify-checks.md` ("Decision Points"), `.claude/comm
 
 ### The spec itself
 
-After a codebase analysis (guided by the docs when they exist; for a new project, by the constitution's scaffolding guide), the spec is written. There are three kinds:
+After a codebase analysis (guided by the docs when they exist, then the code, its dependencies and the pitfalls memory records; for a new project, by the constitution's scaffolding guide), the spec is written. There are three kinds:
 
 | Type | When | What changes downstream |
 |------|------|-------------------------|
@@ -146,7 +148,7 @@ A big spec is a strong hint that the work should be several features. There are 
 | structural | more than 15 rows in Affected Areas, or 3 or more layers at once |
 | change | never (it already passed the small-change check) |
 
-A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report, and marks one split recommended (the base part now, the rest as one request); `/frg:specify` runs it once the criteria are written. When it fires you see which signals fired with the numbers, and 2–3 ways to split plus "keep it whole" with what that risks. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`), the other parts become Out of Scope lines citing your answer, and the run hands you each other part as its own command to start: `/frg:research "<that part's request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
+A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report, its parts being the items your request lists; `/frg:specify` runs it once the criteria are written, its parts being the spec's behaviour groups. Both follow one rule. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains. When a signal fires you see which signals fired with the numbers, and one split marked recommended with its reason: the base part (the one the most other parts build on) now, everything else as one second request, which gets its own size check later. Then 1–2 other splits and "keep it whole" with what that risks. With fewer than two parts, keeping it whole is the recommendation. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes), the other parts become Out of Scope lines citing your answer, and the run hands you each other part as its own command to start: `/frg:research "<that part's request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
 
 Source: `.claude/storage-rules.md` ("Feature Size")
 
