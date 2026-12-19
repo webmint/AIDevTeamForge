@@ -39,7 +39,7 @@ CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
     audit.md) echo 49048 ;; setup-wizard.md) echo 40605 ;;
-    plan.md) echo 21466 ;; conduct.md) echo 24368 ;;
+    conduct.md) echo 24368 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -68,6 +68,7 @@ check "independent gate partial installed" '[ -f "$P2/.claude/commands/_independ
 check "intent check partial installed" '[ -f "$P2/.claude/commands/_intent-check.md" ]'
 check "writing partial installed" '[ -f "$P2/.claude/commands/_writing.md" ]'
 check "plan checks partial installed" '[ -f "$P2/.claude/commands/_plan-checks.md" ]'
+check "plan templates partial installed" '[ -f "$P2/.claude/commands/_plan-templates.md" ]'
 check "specify checks partial installed" '[ -f "$P2/.claude/commands/_specify-checks.md" ]'
 check "test rules partial installed" '[ -f "$P2/.claude/commands/_test-rules.md" ]'
 check "decompose parts partial installed" '[ -f "$P2/.claude/commands/_decompose-parts.md" ]'

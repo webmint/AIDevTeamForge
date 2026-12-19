@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Plan Checks: What Every Plan Asks Before It Is Written
 
-Referenced by `/frg:plan` ("The /frg:research Report" in Phase 0, "Existing types" in 1.1 and 1.2, "Open Decisions" in 1.7, the other sections in Phase 2), by `_implement-pipeline.md` (for `/frg:implement` and `/frg:fix`), which pastes "Existing types" verbatim into the implementer and code-reviewer prompts, and by `_independent-gate.md` → "Reviewer Prompt", which pastes four sections verbatim into gate prompts: "Runtime", "Reuse wording" and "Existing types" into the plan-gate architect lens's, "CI-unrun tests" into the QA lens's, and "Reuse wording" and "Existing types" into the breakdown-gate's. A lens reads only its own checklist section, so a rule here reaches it only through that paste; the first two sections are not pasted.
+Referenced by `/frg:plan` ("The /frg:research Report" in Phase 0, "Existing types" in 1.1 and 1.2, "Open Decisions" in 1.5, the other sections in Phase 2), by `_implement-pipeline.md` (for `/frg:implement` and `/frg:fix`), which pastes "Existing types" verbatim into the implementer and code-reviewer prompts, and by `_independent-gate.md` → "Reviewer Prompt", which pastes four sections verbatim into gate prompts: "Runtime", "Reuse wording" and "Existing types" into the plan-gate architect lens's, "CI-unrun tests" into the QA lens's, and "Reuse wording" and "Existing types" into the breakdown-gate's. A lens reads only its own checklist section, so a rule here reaches it only through that paste; the first two sections are not pasted.
 
 ## The /frg:research Report
 
@@ -13,22 +13,22 @@ Read in Phase 0, before Step 1.
 1. **Which report**: the feature directory's `research-report.md`; otherwise the `research/YYYY-MM-DD-<slug>.md` report the request record names (the source of a `### Request` entry in `history.md`, or an older spec's Request section). None: Phase 0 runs without one.
 2. **Fresh or stale**: `git fetch origin`, then `git diff --name-only <Investigated at> <ref> -- <Scoped paths>`, `<ref>` being the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (as `/frg:specify` Phase 1 step 5). A failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is. Any output, or no `**Investigated at**:` line: the report is stale. It is read for leads only; it settles nothing and is not cited.
 3. **A fresh report**:
-   - Step 1 starts from its Codebase Findings and Definitions and Copies rows (a report older than 1.56.0: its Reuse or Extend rows, whose advice settles nothing). Where they and the spec's "Prior art" disagree, Prior art wins (1.5 step 0).
-   - Each Definitions and Copies row whose concept the plan's code uses, changes or copies gets a Reuse Map row (1.5), and its copies a "Copies and Hubs" row decided by 1.5 step 5: the report lists them and decides nothing.
+   - Step 1 starts from its Codebase Findings and Definitions and Copies rows (a report older than 1.56.0: its Reuse or Extend rows, whose advice settles nothing). Where they and the spec's "Prior art" disagree, Prior art wins (1.3 step 0).
+   - Each Definitions and Copies row whose concept the plan's code uses, changes or copies gets a Reuse Map row (1.3), and its copies a "Copies and Hubs" row decided by 1.3 step 5: the report lists them and decides nothing.
    - A signal it answers (its External Research) is not researched again: the Key Design Decisions row cites the report and quotes the finding it uses, in a line or two.
    - A version, API or limit it states is checked again (Context7 first), because the report may predate a release; a difference goes into `research.md`.
    - `research.md` holds only the signals the report does not answer and those differences. With none, there is no `research.md`, and Supporting Documents lists the report.
 
 ## Open Decisions
 
-Run in 1.7, after 1.6 and before Phase 2. A design choice that two runs of `/frg:plan` could take two ways is the user's.
+Run in 1.5, after 1.4 and before Phase 2. A design choice that two runs of `/frg:plan` could take two ways is the user's.
 
-**Settled, not asked.** A choice that one of these decides. The spec, `constitution.md`, `CLAUDE.md` and the report decide it only by naming the case (a crash mid-send, a missing file), not by implying it or allowing two readings; a rule of 1.5 or an existing pattern decides it when it applies with one outcome. When the choice has a Key Design Decisions row, the row names the source as its why:
+**Settled, not asked.** A choice that one of these decides. The spec, `constitution.md`, `CLAUDE.md` and the report decide it only by naming the case (a crash mid-send, a missing file), not by implying it or allowing two readings; a rule of 1.3 or an existing pattern decides it when it applies with one outcome. When the choice has a Key Design Decisions row, the row names the source as its why:
 - the spec: its criteria, Out of Scope and Decisions;
 - `constitution.md` and `CLAUDE.md`;
 - a fresh `/frg:research` report (above);
-- an existing pattern in the code (`/frg:plan` 1.3);
-- `plan.md` itself: 1.5 (the owner by Information Expert, the layer directions, no abstraction without a confirmed axis, the extraction threshold, a seam task before a second copy) and 1.6, whose deferral keeps its own question;
+- an existing pattern in the code (`/frg:plan` Phase 1);
+- `plan.md` itself: 1.3 (the owner by Information Expert, the layer directions, no abstraction without a confirmed axis, the extraction threshold, a seam task before a second copy) and 1.4, whose deferral keeps its own question;
 - on a re-run, the earlier `specs/[feature-name]/plan.md`'s rows whose why names the user's answer, while its `**Spec hash**:` line equals what `python3 scripts/forge/spec_lint.py hash specs/[feature-name]` prints now (no flag: it prints and writes nothing). They are carried into the new plan unchanged. A different hash, or no such line, asks them again.
 
 `research.md` settles no choice between valid options: its comparison gives the recommended one.
@@ -49,7 +49,7 @@ A value within what the spec allows (a timeout, an interval, a batch size) is no
 
 **Answers.**
 - Each is a Key Design Decisions row whose why names the user's answer: a `DEC` row in a `**Format**: 2` plan (`_writing.md` → "Plans"), a row without an id in an older one. It is not a request-record entry.
-- One that changes `data-model.md` or `contracts.md` updates them; one that changes File Impact re-runs 1.5 step 5 and 1.6 for the changed files.
+- One that changes `data-model.md` or `contracts.md` updates them; one that changes File Impact re-runs 1.3 step 5 and 1.4 for the changed files.
 - One that changes what an acceptance criterion, an Out of Scope line or a spec decision says, or adds what the request did not ask for (a new feature, channel or flow), is not a plan decision. Filling a case the criteria leave open (an error message, the behaviour on an edge case) is. For one that is not a plan decision, say so, list the other answers given so far in the stop message so the user can give them again on the re-run, and stop before Phase 2; `/frg:plan` runs again after `/frg:specify` revises the spec; that run rewrites the files this one saved.
 - **They hold.** A plan-gate fix or a HARD GATE change that would overturn one goes back to the user, never into the fix loop.
 
