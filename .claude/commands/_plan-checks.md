@@ -49,7 +49,7 @@ A value within what the spec allows (a timeout, an interval, a batch size) is no
 
 **Answers.**
 - Each is a Key Design Decisions row whose why names the user's answer: a `DEC` row in a `**Format**: 2` plan (`_writing.md` → "Plans"), a row without an id in an older one. It is not a request-record entry.
-- One that changes `data-model.md` or `contracts.md` updates them; one that changes File Impact re-runs 1.3 step 5 and 1.4 for the changed files.
+- One that picks an option `research.md` did not recommend leaves its comparison as is; the row names the option it overrides. One that changes `data-model.md` or `contracts.md` updates them; one that changes File Impact re-runs 1.3 step 5 and 1.4 for the changed files.
 - One that changes what an acceptance criterion, an Out of Scope line or a spec decision says, or adds what the request did not ask for (a new feature, channel or flow), is not a plan decision. Filling a case the criteria leave open (an error message, the behaviour on an edge case) is. For one that is not a plan decision, say so, list the other answers given so far in the stop message so the user can give them again on the re-run, and stop before Phase 2; `/frg:plan` runs again after `/frg:specify` revises the spec; that run rewrites the files this one saved.
 - **They hold.** A plan-gate fix or a HARD GATE change that would overturn one goes back to the user, never into the fix loop.
 

@@ -1,6 +1,6 @@
 # /frg:plan — Technical Implementation Plan
 
-Turns an approved spec into a technical plan: research, data model, contracts and design decisions, between `/frg:specify` and `/frg:breakdown`.
+Turns an approved spec into a technical plan, between `/frg:specify` and `/frg:breakdown`: it answers the technical questions the spec left open.
 
 ## Usage
 ```
@@ -23,9 +23,9 @@ Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first.
 
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, resolve all source file references relative to that path.
 
-### Step 1: Codebase Research (always)
+### Step 1: Codebase Research
 
-- Read the source files the spec's Current State and Affected Areas name: the current patterns, and whether the codebase already has the pattern a signal below names (the reuse search is 1.3)
+- Read the source files the spec's Current State and Affected Areas and a fresh report's findings name, and how a similar feature already does what the spec asks (where it lives, when it runs, how it retries and is tested); the reuse search is 1.3
 - Greenfield: follow the constitution's scaffolding guide (or the document it points to) for patterns and where things go
 - Read `.claude/memory/MEMORY.md` for lessons in this area
 - Docs context comes from the spec's "Current State" and "Affected Areas"; do not re-read `docs/` (excepted: 1.3 for a spec without Prior art; the document the scaffolding guide points to). Stale or missing docs the spec notes become a Risk Assessment row
@@ -36,12 +36,12 @@ Read the spec and check for these signals. **Only flag signals for things NOT al
 
 | Signal | Example |
 |--------|---------|
-| External library/package **not in project dependencies** | "use Stripe SDK" (and Stripe is not in package.json) |
-| New integration with **unconfigured** third-party service | "connect to payment gateway" (no payment config exists) |
+| External library/package **not in project dependencies** | "use Stripe SDK" (not in package.json) |
+| New integration with **unconfigured** third-party service | "connect to payment gateway" (no config) |
 | Architectural decision where multiple valid approaches exist (always a signal) | "real-time updates" (polling vs SSE vs WebSocket) |
-| Greenfield pattern not yet present in the codebase | first use of caching, first background job |
+| Pattern not yet in the codebase (search it first) | first use of caching, first background job |
 | Performance constraints that need benchmarking (always a signal) | "handle 10k concurrent users", "< 200ms response" |
-| Technology **not part of the project's current stack** | new protocol or tool the codebase hasn't used |
+| Technology **not in the project's stack** | a protocol or tool the codebase hasn't used |
 
 No signal: go on to Phase 1. One or more: Step 3.
 
@@ -73,9 +73,9 @@ Define the feature's data entities, if any, in `specs/[feature-name]/data-model.
 
 Define the contracts of the feature's API calls (REST, GraphQL, etc.), if any, in `specs/[feature-name]/contracts.md`, as `.claude/commands/_plan-templates.md` → "contracts.md" says.
 
-Both are drafts until 1.5: an answer there updates them (`_plan-checks.md` → "Answers"). For existing codebases, 1.1 and 1.2 reference the existing types, queries and endpoints and document only NEW or CHANGED ones; `_plan-checks.md` → "Existing types".
+Both are drafts until 1.5: an answer there updates them (`_plan-checks.md` → "Open Decisions"). For existing codebases, 1.1 and 1.2 reference the existing types, queries and endpoints and document only NEW or CHANGED ones; `_plan-checks.md` → "Existing types".
 
-### 1.3: Reuse Map, Responsibilities and Seams (every spec)
+### 1.3: Reuse Map, Responsibilities and Seams
 
 Every plan, feature or structural, has a Reuse Map: no later gate asks "does this already exist?" unless the plan does. From `.claude/quality-profile.json`: the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset), the canonical sources registry (`canonicalSources`; when unset, the plan says so and the map rests on the searches alone), the planning sources (`planningSources`) and the layer directions (`layers`).
 
@@ -92,7 +92,7 @@ Every plan, feature or structural, has a Reuse Map: no later gate asks "does thi
    - no abstraction without a confirmed axis (config for constants, plugin points, strategy hierarchies for fixed rules): that is soft-coding; a deliberate exception is named and justified in "Key Design Decisions";
    - a client (a screen, a role, a caller) gets only the operations it may use, not the whole entity API; one security mode per operation family;
    - business and application code depend on contracts named in the domain's language; infrastructure SDKs, ORMs and transport clients stay in the layers the layer directions allow.
-5. **Copies and Hubs on the touched files** (the same ratchets `/frg:audit` reads, so a plan cannot add what the next audit would flag), from the clone ratchets' `groupsCommand` (`ratchets`) and the hub list (`hubFiles`). Run, on the existing files of File Impact:
+5. **Copies and Hubs on the touched files** (the same ratchets `/frg:audit` reads, so a plan cannot add what the next audit would flag), from `.claude/quality-profile.json`: the clone ratchets' `groupsCommand` (`ratchets`) and the hub list (`hubFiles`). Run, on the existing files of File Impact:
    - `python3 scripts/forge/ratchet.py copies --files <files> --min-copies 2`: every copy group (exact, renamed or similar clones) with a copy in a touched file;
    - `python3 scripts/forge/hub-files.py check --files <files>`: every touched file that most feature changes edit (`hub`) or that this plan makes one (`new-hub`).
 
@@ -160,8 +160,6 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 | Data | [repositories, API calls] | [file paths] |
 | Presentation | [components, views, state] | [file paths] |
 
-[A structural spec: `## Migration` here, as 1.3 step 6 says]
-
 ### Key Design Decisions
 
 | Id | Decision | Chosen Approach | Why | Alternatives Rejected |
@@ -174,6 +172,8 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 |------|--------|-------------|
 | [path] | Create/Modify | [brief description] |
 | [path] | Create/Modify | [brief description] |
+
+[Structural spec: `## Migration` (1.3 step 6)]
 
 ## Reuse Map
 
