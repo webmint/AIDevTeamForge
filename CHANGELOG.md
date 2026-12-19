@@ -5,6 +5,27 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.4] - 2026-12-19
+
+A follow-up to the `/frg:plan` review, from a hand read of the 78 questions it asked in the 1.70.3 measurement: two rules that said opposite things, and the way answers were written to `history.md`.
+
+### Fixed
+- **Retries: what is asked and what the plan picks.** "Open Decisions" asked "how a failed attempt is retried", while the next paragraph said an interval is a value the plan picks; the pause between retries was asked as a choice in 3 of 8 runs and stated for confirmation in 4. Now the question is whether a failed attempt is retried and how it is given up (after a count, a deadline, or never); the pause and the count or deadline are values the plan picks, within the outside service's stated limits (a rate limit, a charge per call), which its reason names.
+- **The text of a new error or notice** follows the existing messages and is not asked; with none to follow, the plan words it and the reader's version shows it (it was asked in 4 of 8 runs).
+- **The test seam** is settled by a `constitution.md` rule on test doubles, even one that does not name this dependency, or by an existing test that replaces another outside service, the clock or the same store with one outcome.
+- **`history.md` entries are written with the Edit or Write tool**, never a shell command (`cat >>`, a heredoc, a script). A shell append was refused by the permission check in 6 of 16 runs; in a live session it asks for permission, and under the conductor it is denied. Stated in `_approval.md` (where the gate answers are recorded) and `_intent-check.md`.
+
+### Changed
+- Docs: `docs/feature-flow-spec-to-tasks.md` (what `/frg:plan` does not ask).
+- Template version: 1.70.3 → 1.70.4
+
+### For existing projects
+- `update.sh` replaces `_plan-checks.md`, `_approval.md` and `_intent-check.md`; an edited copy is backed up. No setting changes.
+- **Measured** (`/frg:plan`, 4 runs on each of two test projects from the same approved specs as 1.70.3, same answers; about $20):
+  - The pause between retries asked as a choice: 2/4 → 0/4 (it is stated for confirmation instead). A new message's wording asked: 2/4 → 0/4. Shell appends to `history.md` refused: 5/8 → 0/8.
+  - The test seam is still asked in 2/4 runs, correctly: that project's constitution only prefers small functions and has no rule on test doubles, and no existing test replaces an outside service.
+  - Held: the real choices (the mail library, the locks, where waiting emails live, when they are sent) still reach the user; keeping copies of code is still the user's decision; plans approved in the current format; no unsearched Reuse Map row, no missing path. Cost about the same.
+
 ## [1.70.3] - 2026-12-19
 
 The third release of the one-command-at-a-time review: `/frg:plan`. It refuses a change spec, its Phase 1 steps run in the order they depend on each other, `research.md` recommends but no longer decides, and the command is back under the 20,000-byte budget. Measured before and after on two test projects.
