@@ -5,6 +5,70 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.0] - 2026-12-19
+
+Defect fixes found after 1.69.0: data a re-run could overwrite, findings that reached nobody, gates weaker than they read, gaps in wrapper mode and without a remote, and stale or duplicated text. No command was restructured.
+
+### Changed
+- **A re-run no longer overwrites a filled constitution or memory without asking.**
+  - `/frg:setup-wizard` asks before overwriting `MEMORY.md` or a filled-in `constitution.md`, as it already did for `CLAUDE.md` and `settings.json`; a no keeps the file. Its summary says when a file was kept.
+  - `/frg:constitute` asks at the start, before any interview or analysis, when `constitution.md` is already filled in; a no ends the run.
+- **Review findings meant to be fixed before `/frg:verify` now get fixed in autonomous mode.**
+  - A false sentence in a comment or a doc is listed with the Criticals, and the conductor runs one `/frg:fix` runner for each.
+  - False sentences get that one round. Any false sentence a later review lists, new or not, goes to the open items and does not hold the feature; a runner that finds a sentence true changes nothing. Criticals keep their three rounds.
+  - Hub edits the plan did not decide stay Warnings. They go to the follow-ups, and now also to a "Structural follow-ups" section of `summary.md`, the pull request's body.
+  - In an interactive run, `/frg:review`'s summary says to fix those findings with `/frg:fix` before `/frg:verify`.
+- **`/frg:fix` keeps copied logic only when you decided it.**
+  - The diagnosis gets a **Copies** line: the other copies of the faulty logic and which of them the fix changes. Their files count as the fix's files.
+  - The fix may change only the copies that line lists. Any other copy is extracted into one shared definition, or the fix stops and reports it.
+  - The code review exempts a copy group only when a diagnosis, change spec or change Gate answer that you approved lists it. A self-confirmed diagnosis (autonomous mode) and the implementer's own report no longer exempt anything.
+- **The task-review hook refuses a task's "complete" commit when no `.claude/wip.md` can be found.** It looks in the repository of the command's working directory, then in the project directory. The docs now also say that `FORGE_REVIEW_GUARD=0` turns it off only when set in Claude Code's environment, not as a prefix of the git command (unchanged behaviour).
+- **Every review skip note now reaches the feature summary.** `/frg:review`'s three remaining free-text notes use the `_Skipped …_` / `_Covered by …_` form that `/frg:finalize` collects, and the report template has a place for them.
+- **`/frg:review-pr` rates a constitution violation from any agent Critical**, as `/frg:review` does. Its performance agent now gets the scale questions.
+- **Commands work in a repository with no remote.** Every merge base and staleness diff resolves its ref in one order: the binding's `integrationRef`, `origin/<default branch>`, then the local default branch. `/frg:specify` takes the default branch from the config and notes a failed fetch.
+- **Wrapper mode:**
+  - A new nested repository in the source tree is caught before `git add -A` stages it. Finding one is a failed isolation check, and the self-repair loop runs.
+  - With `MERGE_MODE` `pr`, the conductor does not push or open a pull request. It gives you the source repository's branch and squash commit to push yourself.
+  - `/frg:security` without arguments and `/frg:refresh-docs`' verify and commit steps use the source repository.
+- **`/frg:fix` commits the bug file after the squash**, so the next runner starts on a clean tree. It no longer probes the browser for a `/frg:verify` it does not run, and it re-runs its scope check when the diagnosis's copies take it past 5 files.
+- **The implementer, repair and test-assessment agents are told not to commit; the code reviewer is told to report only.**
+- **`/frg:verify` no longer tracks one issue twice**: an issue filed as a bug is not also added to the task file. When no bug is filed, issues go to the task files as before.
+- **`/frg:review` takes the changed files from git for every feature**, without Forge's own files (`specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`, `.claude/`, `CLAUDE.md`, the constitution), instead of from the task notes. In wrapper mode the base is computed in the source repository. One source for every phase.
+- Stale and duplicated text:
+  - `/frg:audit` creates `audits/` and its `.gitignore` before it writes temp files, and its Summary has lines for the enforcement-map items.
+  - `/frg:plan` defines its search scopes once.
+  - `_approval.md` points to the one list of destructive behaviours, and still lists every deletion.
+  - `/frg:onboard` no longer names a "two-pass" strategy that nothing defines.
+  - `/frg:refresh-docs` loses a section that was never reached.
+  - Bug numbering counts every worktree.
+  - The architect reports as the task prompt asks when it implements a task.
+  - The performance agent names INP instead of FID.
+  - A `/frg:plan` gate answer in `history.md` is not read as a request-record item.
+  - When `/frg:implement` pauses between tasks with its own compaction prompt, it no longer shows a second one.
+- Size ceilings: `audit.md` 49,048, `setup-wizard.md` 40,605 and `conduct.md` 24,368 bytes (raised by the growth of this release); `plan.md` lowered to 21,466.
+- Docs: `docs/setup-and-configuration.md`, `docs/machine-checks.md`, `docs/other-commands.md`, `docs/feature-flow-build-to-finish.md`, `docs/feature-flow-spec-to-tasks.md`, `docs/autonomous-mode.md`, `docs/agents.md`.
+- Template version: 1.69.0 → 1.70.0
+
+### Added
+- **`tests/templates/test_base_ref_chain.py`**: the six commands that resolve the base ref use the same words, and none keeps the old form.
+- **Task-review hook tests**: the refusal without `.claude/wip.md`, the lookup from the command's directory, the fallback to the project directory (also from outside a repository), and a project without the review script.
+
+### For existing projects
+- `update.sh` replaces the changed commands and the hook; an edited copy is backed up. No setting changes.
+- The architect, code-reviewer and performance-analyst template changes reach installed agents through the usual three-way merge on update; your own edits to an agent are kept.
+- Behaviour changes to expect:
+  - More `/frg:fix` runs that stop on copied logic: without a copies decision you approved, the fix must extract one definition or stop.
+  - A Claude commit named `Task N: … — complete` outside `/frg:implement` is refused.
+  - Issues that `/frg:verify` files as bugs are no longer in the task files.
+- No measured runs. Each change is a clause or a sentence, not a restructure. The checks were a dry run of every edit against the tree, two independent reviews of the plan, two rounds of review of the built change, and the new tests.
+- **Not changed yet:**
+  - A full design for pull requests in wrapper mode. This release only stops before the push.
+  - The wizard still seeds `integrationRef` as `origin/<default branch>` in a repository with no remote. Set it to your local default branch, as the docs say.
+  - The context guard inside a conductor runner needs a measurement first.
+  - Which agents are sent fixes versus consulted, in `_agent-assignment.md`.
+  - `/frg:finalize` still gives the tech-writer the changed files from the task notes.
+  - A re-run of the wizard still regenerates the agents and the project binding without asking. That is the documented way to change them.
+
 ## [1.69.0] - 2026-12-18
 
 No command ends with an "Important Rules" block any more. Each rule is written once, at the step it governs, or in the command's opening paragraph when it holds for the whole run.
