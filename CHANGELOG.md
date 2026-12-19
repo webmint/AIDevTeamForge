@@ -5,6 +5,35 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.3] - 2026-12-19
+
+The third release of the one-command-at-a-time review: `/frg:plan`. It refuses a change spec, its Phase 1 steps run in the order they depend on each other, `research.md` recommends but no longer decides, and the command is back under the 20,000-byte budget. Measured before and after on two test projects.
+
+### Changed
+- **A change spec is refused.** A spec with `**Type**: change` has no plan; `/frg:plan` stops and points to `/frg:fix specs/<directory>`. Before, it wrote a plan for it.
+- **`research.md` recommends, it does not decide.** Its comparison marks one option (Recommended) with its reason; the "Verdict: Chosen / Rejected" column and the "**Decision**" line are gone. A choice between valid options is settled in Open Decisions: by a source that names the case, or by your answer. The old template said the opposite of `_plan-checks.md` → "Open Decisions". When your answer picks an option `research.md` did not recommend, the decision row names the option it overrides.
+- **Phase 1 in order.**
+  - The one rule of the old 1.3 (use actual paths and existing patterns, no new pattern where one works) opens the phase.
+  - The Reuse Map is 1.3. The structural spec's "Migration" is its step 6: before, it came first and pointed forward to the map it depends on.
+  - Open Themes is 1.4, Open Decisions 1.5. `_plan-checks.md` names the new numbers.
+  - `data-model.md` and `contracts.md` are drafts until the Open Decisions answers.
+  - Each step names the settings it reads from `.claude/quality-profile.json`; the sentence that introduced them is no longer repeated four times.
+- **Phase 0 Step 1** reads the files the spec and a fresh research report name, and looks at how a similar feature already does what the spec asks (an existing pattern settles a choice without asking). The reuse search itself is 1.3, no longer half-repeated here.
+- **Plan template.** "Documentation Impact" is its own section (it was nested under Open Themes Touched); a slot shows where a structural spec's "Migration" goes.
+- **Smaller text.** The templates of `research.md`, `data-model.md` and `contracts.md` moved to the new part `_plan-templates.md`, read when that document is written; the plan's own template stays in the command. The workflow chain that repeated `/frg:research` is one sentence. `plan.md` 21,466 → 19,988 bytes, so the installer test no longer keeps a size ceiling for it.
+- Docs: `docs/feature-flow-spec-to-tasks.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.70.2 → 1.70.3
+
+### For existing projects
+- `update.sh` replaces `/frg:plan` and `_plan-checks.md` and adds `_plan-templates.md`; an edited copy is backed up. No setting changes.
+- Behaviour changes to expect: `/frg:plan` on a change spec stops; `research.md` reads "Recommended" where it read "Decision"; the step numbers 1.3–1.7 you may know are now 1.3–1.5.
+- **Measured** (`/frg:plan` on two test projects from the same approved specs, 4 runs each on 1.70.2 and on this release, same answers, gates off; about $41 in all):
+  - `research.md` with a comparison of options: 1.70.2 decided in it 3 of 3 times ("Chosen" and "Decision"); now 0 of 4, each marking one option recommended. The recommended choices were then asked as questions or settled by a source.
+  - "Documentation Impact" as its own section: 0/8 → 8/8.
+  - Held in every run: plan approved in the current format, every Reuse Map row with its search (one row without, as before), Copies and Hubs, Open Themes and Runtime present, no cited path that does not exist, every acceptance criterion of the small spec in the plan.
+  - Cost per run up about 15% (email $1.76–2.22, was $1.62–1.93; shipments $2.53–3.61, was $2.40–2.97).
+  - Mixed: on the small spec the number of decisions, risks and files varies less between runs than before; on the large one decisions and questions vary more (questions 4–8, was 4–5).
+
 ## [1.70.2] - 2026-12-19
 
 The second release of the one-command-at-a-time review: `/frg:specify`. Its branch always carries the directory's name, the audit gate runs on every first run, the spec type is set before the questions, and its size check now follows the same split rule as `/frg:research`. Measured before and after on two test projects.
