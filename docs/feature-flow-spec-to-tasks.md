@@ -160,11 +160,11 @@ Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
 ## /frg:plan: decide how to build it
 
-`/frg:plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft. It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review.
+`/frg:plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft, and a change spec, which has no plan (`/frg:fix` builds it). It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review.
 
 ### Research and design
 
-**Research.** If there is a research report, `/frg:plan` checks it is fresh the same way `/frg:specify` does; a stale one is used only for leads. It reads the relevant source files, then scans for signals that need outside research (a library not in the project, an unconfigured service, an architectural choice with several valid approaches, a performance target, technology new to the project). For each signal it researches with library docs or a web search, compares 2–3 alternatives, and verifies the external limits the plan relies on. Findings go to `research.md`, only for what the research report did not already answer.
+**Research.** If there is a research report, `/frg:plan` checks it is fresh the same way `/frg:specify` does; a stale one is used only for leads. It reads the relevant source files, then scans for signals that need outside research (a library not in the project, an unconfigured service, an architectural choice with several valid approaches, a performance target, technology new to the project). For each signal it researches with library docs or a web search, compares 2–3 alternatives, and verifies the external limits the plan relies on. Findings go to `research.md`, only for what the research report did not already answer. `research.md` marks one alternative recommended but decides nothing: a choice between valid options is settled by a source that names the case, or asked as an open decision (below).
 
 **Design.** It writes, when needed, `data-model.md` (entities, relationships, validation) and `contracts.md` (each endpoint's input, output and errors). For existing code it documents only what is new or changed. A type whose shape already exists (a generated type, a shared one) is named or derived from it, never spelled out again.
 
@@ -174,7 +174,7 @@ Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
 **Open themes touched.** If the last `/frg:audit` left open themes in files this plan touches, the plan must either fix them in place (they become tasks) or defer them with a reason. A deferral holds only once: the next spec that touches the same files fixes it, or you decide.
 
-Source: `.claude/commands/frg/plan.md` (Phases 0–1), `.claude/commands/_plan-checks.md` ("The /frg:research Report", "Existing types")
+Source: `.claude/commands/frg/plan.md` (Phases 0–1), `.claude/commands/_plan-checks.md` ("The /frg:research Report", "Existing types"), `.claude/commands/_plan-templates.md`
 
 ### Design questions to you
 
