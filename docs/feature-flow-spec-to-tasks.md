@@ -113,13 +113,13 @@ Source: `.claude/commands/_specify-checks.md` ("Small Change"), `.claude/command
 
 `/frg:specify` asks you every **decision point**: a choice that would change an acceptance criterion, an Out of Scope line or a decision. It does not ask about *how* to build (placement, timing, retries, storage model, dependencies, test seams); those belong to `/frg:plan`, and no choice is asked by both. Where a topic is shared, the split is by what the user observes: `/frg:specify` asks whether you accept a duplicate result or what status code you see; `/frg:plan` decides the retry count or the error body shape.
 
-A choice is **not asked** when a source already settles it by naming the case: your request and earlier answers, the constitution and `CLAUDE.md`, a fresh research report, or an existing convention applied to a new instance of itself (for example the format of one more error message). Facts about the code are read, not asked.
+A choice is **not asked** when a source already settles it by naming the case: your request and earlier answers, the constitution and `CLAUDE.md`, a fresh research report, or an existing convention applied to a new instance of itself (for example the wording pattern of one more error message, though not what a message for a new case names). Facts about the code are read, not asked.
 
 Everything else is scanned in eight categories, in order: scope; existing behaviour the feature reaches and would change; inputs and defaults; what is counted and shown; empty and failing results; order, repeats and restarts; output format; compatibility with existing consumers. Before the first round you see the scan (open points and the settled points that change a criterion, each with its source).
 
-Questions come in rounds of up to four, with the recommended option first and one sentence per option on what it changes. There is no cap on rounds; the sources are the filter. Questions found later, while analysing code or drafting criteria, are asked the same way before the spec is saved, never silently picked. Two details worth knowing:
+Questions come in rounds of up to four, with the recommended option first and one sentence per option on what it changes. Additions your request neither names nor needs (a status field, a list screen) are not asked. There is no cap on rounds; the sources are the filter. Questions found later, while analysing code or drafting criteria, are asked the same way before the spec is saved, never silently picked. Two details worth knowing:
 
-- **One number, not a range.** A limit you observe is always one number. If your answer leaves a number open ("a few retries"), Forge picks one inside your words and records it as a decision citing your answer, and shows it to you at approval.
+- **One number, not a range.** A limit you observe is always one number. If your answer leaves a number open ("a few retries"), Forge picks one inside your words, records it as a decision citing your answer, and shows it to you at approval. A word with no quantity ("later") is asked instead, and so is what a limit counts from.
 - **Every question and answer** goes word for word into `history.md`. The spec then reflects each answer as a criterion, an Out of Scope line or a decision.
 
 Source: `.claude/commands/_specify-checks.md` ("Decision Points"), `.claude/commands/_intent-check.md` ("The Request Record")

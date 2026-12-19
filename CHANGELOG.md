@@ -5,6 +5,28 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.5] - 2026-12-19
+
+A follow-up to the `/frg:specify` review, from a hand read of the 197 questions it asked in the 1.70.2 measurement: three places where two rules said opposite things, so runs asked a question in one run and picked the answer themselves in another.
+
+### Fixed
+- **A bound from a word with no number.** "One number, not a range" picks a value inside a number, range or count word the request or an answer states ("within a day", "a few tries"). A word that names no quantity ("later", "soon") states none: the value is asked. What a bound counts from (the order, the first attempt) is asked whenever no source names it, never picked. Before, runs picked "within 1 minute" or "within 15 minutes" from "later", and the start of a 24-hour limit, with different outcomes.
+- **What a new message names.** An existing convention settles the wording pattern of a new message and where it appears, not what a message for a new case names (which item, which amount). That is asked, unless an existing message for the same case names it; a request saying messages work as elsewhere settles their form only. Before, half the runs settled a generic "could not post" and half asked and named the product.
+- **Format and unit.** A choice of format or unit with two valid outcomes (plain text or HTML, a currency) is asked unless an existing output fixes it; the exact wording and the order and labels of fields are drafted. Before, plain text or HTML was asked in some runs and drafted in others.
+- **Additions the request does not ask for.** Category 1 now says an addition the request's words neither name nor need (a new field in an existing response, a list or screen, a status shown to the user, a new restriction) is not asked; a bound or a failing case is not an addition, and an addition the request needs is still scanned. This restates the existing "Stop by coverage" rule; it had no measured effect (below).
+
+### Changed
+- Docs: `docs/feature-flow-spec-to-tasks.md` (what `/frg:specify` asks and picks).
+- Template version: 1.70.4 → 1.70.5
+
+### For existing projects
+- `update.sh` replaces `_specify-checks.md`; an edited copy is backed up. No setting changes.
+- **Measured** (`/frg:specify`, 4 runs on each of two test projects, same requests and answers as 1.70.2; about $28 including the dropped rule below):
+  - A limit picked from "later", or the start of a limit picked: 3 of 8 → 0 of 8 (asked instead). What a refusal message names, asked: 2/4 → 4/4. Plain text or HTML, asked: 2/4 → 4/4.
+  - Not better: questions about additions the request does not ask for stayed at 3 of 8 (a status field once, a shipment list twice, argued as needed for bulk delete).
+  - Held: the genuine questions are asked in every run, every spec approved, the branch named after the directory, the large request split with the base part recommended, cost about the same.
+  - **Tried and dropped:** a rule for choosing the recommended option when no source favours one (the option that loses nothing, then the one that adds least). It did not make the recommendations agree between runs, and it pushed two of four runs to recommend never giving up on a failing email and three to refuse start-up without mail settings. It is not in this release.
+
 ## [1.70.4] - 2026-12-19
 
 A follow-up to the `/frg:plan` review, from a hand read of the 78 questions it asked in the 1.70.3 measurement: two rules that said opposite things, and the way answers were written to `history.md`.
