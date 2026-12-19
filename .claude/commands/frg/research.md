@@ -36,7 +36,7 @@ Pre-step before `/frg:specify`. It finds all the code a request touches, with ea
 8. **Issue** (when `ISSUE_TRACKER` in `.claude/project-config.json` is `jira` or `github`): when step 6 found the feature's ticket, read that issue the way `/frg:review-pr` PHASE 1 step 6 does (same keys: `JIRA_MCP_SERVER`, `JIRA_SITE`; in wrapper mode `gh issue view` runs inside the Source Root) and fold its summary and description into the topic; copy its description verbatim into the report's `**Request (verbatim)**` block, under the label line `> Issue <KEY> — <title (summary)>:`, preceded by a lone `>` line: the issue says what is wanted, Phase 2 finds what already exists for it. No key in the topic or the Inputs: proceed without an issue; never search for one. The issue cannot be read (tools not available): proceed without it; the report's `**Issue**` line says why. Several Jira sites and no `JIRA_SITE`: ask which site, as `/frg:review-pr` does. **Autonomous mode** (`_autonomous-mode.md`, point `jira-site`): proceed without the issue; the `**Issue**` line says why.
 9. **Depends on**: after the issue is read, read what it depends on, one hop.
    - **The section**: from the paragraph whose text, markup removed (bold, or Atlassian Document Format strong text), starts with `Depends on:` to the next paragraph whose text, markup removed, opens with another label of `/frg:decompose`'s leaf template (`Open questions:`), or to the end of the description, its list items included.
-   - **The keys**: those in it that match `ISSUE_KEY_PATTERN`, at most 5, in the order written, read the same way as the issue: summary and description only, not folded into the topic; never the keys inside those issues.
+   - **The keys**: those in it that match `ISSUE_KEY_PATTERN` (not the names `.claude/storage-rules.md` → "The ticket" excludes), at most 5, in the order written, read the same way as the issue: summary and description only, not folded into the topic; never the keys inside those issues.
    - **Where they go**: the report's `**Depends on**` field, never the Request block. A key that cannot be read: proceed without it; the field names it, and each key past the fifth, as not read. No such section, or no keys in it: omit the field.
 
 ## PHASE 2: Codebase Investigation
@@ -193,14 +193,10 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 
 ### Size Check
 
-`.claude/storage-rules.md` → "Feature Size", on your estimate of the spec's parts, criteria and Affected Areas rows.
+Read `.claude/storage-rules.md` → "Feature Size" now and apply it on your estimate of the spec's parts, criteria and Affected Areas rows.
 
-- **The parts** come from the request (its Request (verbatim) block, issue description included, in the order written): its listed items, or, when it lists none, its stated behaviours, in that order; for a Structural request (one that names no behaviour change) whose signal is its layers, its layers. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none.
-- **The options**: when a signal fires and there are two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then 1–2 other splits and "keep it whole" with what that risks.
-- **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in the request's order. Every other part goes, in the request's order, into one second request; when that request is researched, its own Size Check splits it again if a signal fires. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
+- **The parts** come from the request (its Request (verbatim) block, issue description included, in the order written): its listed items, or, when it lists none, its stated behaviours, in that order. What a part is, the options, the recommended option and autonomous mode: "Feature Size".
 - **After the answer**: print the `**This part**:` line (after a split) and the `## Split` section: the saved report is the report above plus these lines; nothing else is rewritten.
-
-**Autonomous mode** (`_autonomous-mode.md`, point `scope`): the `blocked (user gate scope)` summary carries the options with the (Recommended) mark and its reason.
 
 ## PHASE 5: Ask to Save
 
@@ -214,7 +210,7 @@ Use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory
 
 - **If yes**: the report starts the feature's directory and spec branch.
   1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket chosen in Phase 1 step 6 (not asked again). When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 7.
-  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3 (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
+  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3, where options 1 and 2 create `spec/<directory>` now (check it out when it exists) (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
   3. **Write** `specs/<directory>/research-report.md`, then commit it alone (follow the **Commit Convention** section in CLAUDE.md): `git add specs/<directory>/research-report.md && git commit -m "[WIP] Research: <directory>"`.
   4. Confirm: `Saved to specs/<directory>/research-report.md on branch spec/<directory>`
 - **If no**: Do nothing. The research stays in the console only.
