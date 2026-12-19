@@ -53,10 +53,11 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `branch` | `/frg:specify` 0.3; `/frg:research` Phase 5 "If yes" item 2 | Switch to `DEFAULT_BRANCH`, then create the spec branch |
 | `default-branch` | `/frg:specify` 0.2 | Use `DEFAULT_BRANCH`; never ask |
 | `audit-gate` | `/frg:specify` 0.4 | Audit due: STOP 8; an unsure spec type: choose, record |
-| `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 5 | Several ticket keys: `blocked (user gate ticket)` |
-| `scope` | `.claude/storage-rules.md` → "Feature Size" | A size signal fires: `blocked (user gate scope)` |
+| `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
+| `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)` |
 | `small-change` | `_specify-checks.md` → "Small Change" | Signal holds: `blocked (user gate small-change)` |
-| `existing-spec` | `/frg:research` Phase 1 | Return `blocked (existing spec …)` |
+| `existing-spec` | `/frg:research` Phase 1 step 7 | Return `blocked (existing spec …)` |
+| `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |
 | `clarify` | `_specify-checks.md` → "Decision Points"; `_plan-checks.md` → "Open Decisions" | Sources of truth first, else the recommended option |
 | `specify` | `_approval.md` → "Conductor Mode" (`/frg:specify` Phase 5) | Never self-approved: the user answers the items |
 | `plan` | `_approval.md` → "Conductor Mode" (`/frg:plan` Phase 3) | Never self-approved: the user answers the items |
