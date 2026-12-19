@@ -5,6 +5,41 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.2] - 2026-12-19
+
+The second release of the one-command-at-a-time review: `/frg:specify`. Its branch always carries the directory's name, the audit gate runs on every first run, the spec type is set before the questions, and its size check now follows the same split rule as `/frg:research`. Measured before and after on two test projects.
+
+### Changed
+- **One split rule for both commands.** The rule `/frg:research` got in 1.70.1 now lives in `storage-rules.md` → "Feature Size": what a part is (something a user can use and see work on its own; a failure case, a limit or a check joins the part it constrains), one option marked (Recommended) with its reason (the base part now, everything else as one second request), and the autonomous summary keeping the mark. `/frg:research` takes its parts from the request; `/frg:specify` from the spec's behaviour groups. A split keeps one part and returns the other requests (the wording no longer says "the first part").
+- **`/frg:specify` branch handling.**
+  - On a branch that is neither the default nor `spec/*`, the options are: switch to the default branch (Recommended), branch off the current branch, or stay without a spec branch. Either branch is created once the directory is named, so it always carries the directory's name (before, these two options created an unnamed branch at once).
+  - A run from a feature directory or on `spec/*` no longer jumps over the audit gate. A revision (the directory already has a `spec.md`) skips the gate and keeps its `Audit gate:` line.
+  - The step that generated a separate "short description" for the branch is gone: the directory's name follows "Feature Directories".
+- **The spec type is set before the questions** (Phase 1.6, after the small-change check), not in Phase 4: the audit gate and the change spec already needed it. When it is unsure you are asked, and the answer goes into `history.md` (source `/frg:specify Phase 1.6`); in a conductor run the new point `spec-type` picks structural only when the request names no behaviour change. An existing spec keeps its type. A structural spec whose written criteria change behaviour becomes a feature spec, or is split.
+- **Research reports in `/frg:specify`.** A feature-directory argument counts as giving the report. When the run started from a description and the directory it reuses for the ticket holds a report it never read, it stops and asks you to run `/frg:specify specs/<directory>`, so the report is read from the start (a conductor run notes it and goes on). A stale report in a conductor run is noted for the approval summary and the spec is written from the request alone.
+- **Smaller text.**
+  - Phase 3 is one list: docs, code, dependencies and patterns, pitfalls from memory. The greenfield web search for framework practice is gone; that belongs to `/frg:plan`.
+  - The spec template points to `_writing.md` → "Specs" instead of restating it (its Summary had drifted).
+  - The structural spec's gate lenses are named once, in `_independent-gate.md`.
+  - Phase 4 runs in the order it is done: directory and branch, an existing spec, the template, structural criteria, the size check. The Prior art placeholder and the HARD GATE change-request line no longer repeat Phase 1.5 and `_approval.md`.
+- **Ticket keys.** A match of `ISSUE_KEY_PATTERN` that names a standard, an algorithm or an encoding (`SHA-256`, `UTF-8`, `ISO-8601`), or that the tracker does not know, is not a key. Such a match no longer makes a second ticket to ask about. This holds for `/frg:research`'s Depends-on keys too.
+- `_autonomous-mode.md`: new point `spec-type`; `audit-gate` keeps only the audit; `branch` and `scope` name the new steps. `_intent-check.md` names the feature-directory report and the Phase 1.6 source.
+- Docs: `docs/feature-flow-spec-to-tasks.md`, `docs/autonomous-mode.md`, `DEVELOPMENT-STATUS.md` (its specify line still named the old branch form).
+- Template version: 1.70.1 → 1.70.2
+
+### For existing projects
+- `update.sh` replaces `/frg:specify`, `/frg:research`, `_autonomous-mode.md`, `_intent-check.md` and `storage-rules.md`; an edited copy is backed up. No setting changes.
+- Behaviour changes to expect:
+  - A too-large spec now comes with a recommended split (the base part now, the rest as one request). Before, there was no rule for it, and in the measurement the model recommended keeping the spec whole. "Keep it whole" is still a valid answer.
+  - On another branch, `/frg:specify` recommends switching to the default branch.
+- **Measured** (`/frg:specify` on two test projects, 4 runs each on 1.70.1 and on this release, same request and answers, spec-gate off; plus 4 `/frg:research` runs as a control; about $34 in all):
+  - Large request (shipments, from a description, started on another branch): the size check recommended the base part (create, edit, save and post a shipment) with the rest as one second request in 4/4, and it was taken in 4/4. 1.70.1: "keep it whole" was recommended and taken in 3 of 3 runs that asked; the fourth counted no parts. `/frg:research` recommends the same base part for this request, so the two commands now agree.
+  - Branch named after the directory 8/8 in both versions. The "switch to the default branch" recommendation now comes from the command; before, the model added it on its own in 3/4.
+  - Small request (an order email, from a saved research report): no split, the report used, in 4/4, as before.
+  - Held in every run: spec written in the current format and approved, the summary without labels or paths, no cited path that does not exist (missing ones are files to create). Cost per run: email $1.28–1.54 (was $1.25–1.40); shipments $2.00–2.23 (was $1.64–2.12), as it now writes a smaller spec plus the second request.
+  - Not as good: on the shipments request, the number of questions and prior-art rows varies more between runs than before (questions 6–11). The specs now cover part 1, and each run cut it slightly differently, so the two sets are not fully comparable.
+  - `/frg:research` control: recommended option 4/4, the base part with save and post 4/4, all 9 known pieces of existing code named; unchanged by the move.
+
 ## [1.70.1] - 2026-12-19
 
 The first release of a one-command-at-a-time review of the commands every feature runs through: `/frg:research`. Its steps now run in an order that uses what earlier steps found, its report holds facts only, and a too-large request comes with one recommended split. Measured before and after on two test projects.

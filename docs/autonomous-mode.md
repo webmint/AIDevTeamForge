@@ -118,8 +118,9 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 **Decided by the runner, and recorded.**
 
 - Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan.
-- Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. On an unrelated branch it switches to `DEFAULT_BRANCH` and creates the spec branch there.
+- Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. On an unrelated branch it switches to `DEFAULT_BRANCH`; the spec branch is created there once the directory is named.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
+- A stale research report in `/frg:specify`: the runner notes it for the approval summary and writes the spec from the request alone.
 - Several Jira sites and no `JIRA_SITE` in `/frg:research`: it proceeds without the issue, and the report's Issue line says why.
 - Saving the research report: always yes; this creates the feature folder and its spec branch. A folder of the same ticket with no spec yet is reused without asking when its report is committed and unchanged; an uncommitted or changed report there comes back to you.
 - Code review findings during a task: every Critical and every Warning is fixed, also one the runner thinks is wrong; only a Warning that contradicts a decision recorded with its source is deferred. A Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes (for `/frg:fix`, the fix report) instead. Suggestions are only recorded.
@@ -208,7 +209,7 @@ A blocker confined to one feature **parks** it: the conductor adds a row to the 
 
 A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command.
 
-When a `/frg:research` or `/frg:specify` run splits a large request, the other parts come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
+When a `/frg:research` or `/frg:specify` run splits a large request, the other requests of the split come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
 
 Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes")
 
