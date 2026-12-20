@@ -112,7 +112,7 @@ Source: `.claude/commands/frg/implement.md`, `.claude/commands/_implement-pipeli
 
 With a range, a list, a wave or `all`, each task gets the full treatment above, and between tasks the command does four more things.
 
-**Dependency check.** If the next task depends on one that is not Complete, the run stops and reports how many of the queued tasks were done.
+**Dependency check.** Before the first task, every queued task's dependencies must be Complete or earlier in the queue; otherwise the run stops before it starts and names the blocking task. A task already Complete is skipped (a single task named that way stops).
 
 **Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause (the batch gate runs over the finished tasks) and resume later with the command it shows (the same wave, range or `all`; a list's remaining tasks).
 

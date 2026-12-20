@@ -26,8 +26,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 ## Prerequisites
 
 1. Task files must exist in `specs/<KEY|NNN>-feature/tasks/`
-2. The specified task's dependencies must all be completed (status: Complete)
-3. If dependencies are not met, inform the user which tasks must be completed first
+2. Each task's dependencies are Complete or come earlier in the same queue (checked in 1.1.1)
 
 ## Shared Steps
 
@@ -67,7 +66,6 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 **If `$ARGUMENTS` contains `,`** (e.g. `1,3,5`):
 - Parse as comma-separated list of task numbers
 - Task queue = those tasks in the given order
-- Validate each task exists and is not already Complete
 
 **If `$ARGUMENTS` matches the pattern `number-number`** (e.g. `1-5`, `01-10` — both parts must be numeric):
 - Parse as range: start number to end number (inclusive)
@@ -96,33 +94,32 @@ Validate every task number in the queue before proceeding:
 
 1. For each task number in the queue, check that a matching task file exists in `specs/<KEY|NNN>-feature/tasks/` (glob `NNN-*.md`, NNN being the task number, zero-padded).
 2. If any task number has no matching file, STOP with: "Task [N] does not exist in `specs/[feature]/tasks/`. Available tasks: [list available task numbers and titles]."
-3. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
+3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it in the report (a range, a wave and `all` skip it already).
+4. Every task in a queued task's "Depends on" is Complete or comes earlier in the queue; otherwise STOP with: "Task [N] is blocked by Task [M], which is not Complete and not earlier in the queue. Run it first or add it to the queue."
+5. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
 
 In a batch the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
 
 ### 1.2: Load Context
 
-0. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under the Source Root.
-0b. Read `.claude/session-state.md` if it exists.
+1. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under the Source Root.
+2. Read `.claude/session-state.md` if it exists.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
      - **Feature matches** → use the session state as-is (context load count carries over).
      - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale.
    - If context load is "heavy", recommend /compact to the user before proceeding.
    - **Autonomous mode**: a runner skips the reset and the /compact recommendation (`_autonomous-mode.md` → "Session state"); reading the file stays.
-1. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
-2. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
-3. Read the feature's `spec.md` and `plan.md`
-4. Read `constitution.md`
-5. Read `.claude/memory/MEMORY.md`
-6. Read the files in the task's "Files" section: whole up to about 500 lines in all; beyond that, only the functions or blocks the Change Details name.
-7. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
-8. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
+3. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
+4. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
+5. Read the feature's `spec.md` and `plan.md`
+6. Read `constitution.md`
+7. Read `.claude/memory/MEMORY.md`
+8. Read the files in the task's "Files" section: whole up to about 500 lines in all; beyond that, only the functions or blocks the Change Details name.
+9. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
+10. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
 
-Verify:
-- Task exists and is not already completed
-- All dependencies (listed in "Depends on") are marked complete
-- The assigned agent matches what's available
+Verify that the task's "Agent" has a file in `.claude/agents/`; if not, STOP: "Task [N] names agent `[name]`, which is not in `.claude/agents/`. Correct the task's Agent field, then run `/frg:implement [Feature]/[N]` again." Autonomous mode: return `blocked` with `blockers: STOP 4 (agent [name] missing)`.
 
 ## PHASE 2: Pre-Flight Check
 
@@ -136,7 +133,7 @@ Before writing code, verify:
      - Identify which upstream task should have produced it (check the task's "Depends on" and the upstream task's "Produces")
      - If the upstream task is marked Complete but its postcondition is not met, report: **"Contract violation: Task [N] expects [X] but it's not present. Task [M] (which should have produced it) is marked Complete. Task [M]'s output may be semantically incorrect. Review Task [M]'s code before proceeding."**
      - If the precondition references something that should already exist in the codebase (no upstream task), report: **"Contract violation: Task [N] expects [X] but it's not present in the codebase. The breakdown may be based on stale assumptions."**
-     - STOP execution — do not proceed to Phase 3
+     - STOP execution — do not proceed to Phase 3. Autonomous mode: return `blocked` with `blockers: STOP 2 (contract violation: [X])`.
 
 Then run `_implement-pipeline.md` → "Checkpoint".
 
@@ -199,7 +196,7 @@ These postconditions will be independently verified after you complete.
 ## Do NOT
 - Refactor surrounding code (consolidating a copy your change touches is not refactoring; see rule 1)
 - Add features not in the task
-- Change files not listed above (unless absolutely necessary for compilation)
+- Change files not listed above, except an extraction's direct consumers (rule 1) or a file compilation needs
 - Commit (the command commits)
 ```
 
