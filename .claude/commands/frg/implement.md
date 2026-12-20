@@ -21,7 +21,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
   - **Comma-separated** (e.g. `1,3,5`): Execute these tasks sequentially in the active feature. Each task gets the full Phase 0–5 treatment.
   - **Range** (e.g. `1-5`): Execute tasks 1 through 5 sequentially.
   - **Wave** (e.g. `W2`): Execute the tasks of that wave, as listed in the feature's `tasks/README.md` "Waves" table.
-  - **`all`**: Execute all pending tasks in the active feature, in dependency order.
+  - **`all`**: Execute all pending tasks in the active feature, in number order (the breakdown numbers a task after its dependencies).
 
 ## Prerequisites
 
@@ -61,7 +61,7 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 - Task queue = `[part after /]` (single task)
 
 **If `$ARGUMENTS` is `all`**:
-- Task queue = all pending tasks in the active feature, sorted by number, filtered to those whose dependencies are already satisfied or will be satisfied by earlier tasks in the queue
+- Task queue = all pending tasks in the active feature, sorted by number (dependencies: 1.1.1)
 
 **If `$ARGUMENTS` contains `,`** (e.g. `1,3,5`):
 - Parse as comma-separated list of task numbers
@@ -94,9 +94,10 @@ Validate every task number in the queue before proceeding:
 
 1. For each task number in the queue, check that a matching task file exists in `specs/<KEY|NNN>-feature/tasks/` (glob `NNN-*.md`, NNN being the task number, zero-padded).
 2. If any task number has no matching file, STOP with: "Task [N] does not exist in `specs/[feature]/tasks/`. Available tasks: [list available task numbers and titles]."
-3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it in the report (a range, a wave and `all` skip it already).
-4. Every task in a queued task's "Depends on" is Complete or comes earlier in the queue; otherwise STOP with: "Task [N] is blocked by Task [M], which is not Complete and not earlier in the queue. Run it first or add it to the queue."
-5. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
+3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it under "Tasks skipped/blocked" in the Multi-Task Final Report (a range, a wave and `all` skip it already).
+4. Every task in a queued task's "Depends on" is Complete or comes earlier in the queue; otherwise STOP with: "Task [N] is blocked by Task [M], which is not Complete and not earlier in the queue. Run it first or add it to the queue." Autonomous mode: return `blocked` with `blockers: STOP 6 (Task [N] blocked by Task [M])`.
+5. Every queued task's "Agent" has a file in `.claude/agents/`; otherwise STOP with: "Task [N] names agent `[name]`, which is not in `.claude/agents/`. Correct the task's Agent field, then run `/frg:implement` with the same arguments again." Autonomous mode: return `blocked` with `blockers: STOP 4 (agent [name] missing)`.
+6. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
 
 In a batch the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
 
@@ -119,8 +120,6 @@ In a batch the current task is always the first item; after it completes (Phase 
 9. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
 10. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
 
-Verify that the task's "Agent" has a file in `.claude/agents/`; if not, STOP: "Task [N] names agent `[name]`, which is not in `.claude/agents/`. Correct the task's Agent field, then run `/frg:implement [Feature]/[N]` again." Autonomous mode: return `blocked` with `blockers: STOP 4 (agent [name] missing)`.
-
 ## PHASE 2: Pre-Flight Check
 
 Before writing code, verify:
@@ -133,7 +132,7 @@ Before writing code, verify:
      - Identify which upstream task should have produced it (check the task's "Depends on" and the upstream task's "Produces")
      - If the upstream task is marked Complete but its postcondition is not met, report: **"Contract violation: Task [N] expects [X] but it's not present. Task [M] (which should have produced it) is marked Complete. Task [M]'s output may be semantically incorrect. Review Task [M]'s code before proceeding."**
      - If the precondition references something that should already exist in the codebase (no upstream task), report: **"Contract violation: Task [N] expects [X] but it's not present in the codebase. The breakdown may be based on stale assumptions."**
-     - STOP execution — do not proceed to Phase 3. Autonomous mode: return `blocked` with `blockers: STOP 2 (contract violation: [X])`.
+     - STOP execution — do not proceed to Phase 3. Autonomous mode: return `blocked` with `blockers: STOP 6 (contract violation: [X])`; the conductor parks the spec.
 
 Then run `_implement-pipeline.md` → "Checkpoint".
 

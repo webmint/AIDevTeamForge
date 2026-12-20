@@ -56,10 +56,10 @@ After Phase 5.2 completes for the current task:
 
 **When it runs**:
 - after the last task of each wave in the queue (the "Waves" table in `tasks/README.md`), so a queue that spans several waves (`all`, a long range) is still checked at every wave boundary; without a Waves table, after the last task of the queue;
-- when execution stops early (Critical, wind-down, a Pause at a review checkpoint), over the tasks completed so far;
+- when execution stops early (Critical, a contract violation, wind-down, a Pause at a review checkpoint), over the tasks completed so far;
 - **not** on a context-guard STOP: then finish the current task, write `Batch gate pending: [task numbers]` into `.claude/session-state.md`, and stop. The next batch gate (or the build of the next single-task run) covers those tasks too; remove the line once a gate has passed.
 
-**Covers**: every task completed since the last passing batch gate, including tasks listed in a `Batch gate pending:` line of session-state.md.
+**Covers**: every task completed since the last passing batch gate, including tasks listed in a `Batch gate pending:` line of session-state.md. A gate that covers no task (one just passed at the wave boundary) is skipped.
 
 **Steps**:
 

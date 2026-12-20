@@ -110,7 +110,7 @@ Source: `.claude/commands/frg/implement.md`, `.claude/commands/_implement-pipeli
 
 ### Several tasks in one run
 
-With a range, a list, a wave or `all`, each task gets the full treatment above, and between tasks the command does four more things.
+With a range, a list, a wave or `all`, each task gets the full treatment above, and the command does four more things: one before the first task, three between tasks.
 
 **Dependency check.** Before the first task, every queued task's dependencies must be Complete or earlier in the queue; otherwise the run stops before it starts and names the blocking task. A task already Complete is skipped (a single task named that way stops).
 
