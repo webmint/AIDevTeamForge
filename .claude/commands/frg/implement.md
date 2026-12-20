@@ -55,8 +55,6 @@ First, resolve the **active feature** (used by all formats except `feature/task`
 - Otherwise the one directory in `specs/` with a task not marked Complete. With several, STOP: "Several features have pending tasks: [directories]. Check out (or create: `git checkout -b spec/<directory>`) the feature's `spec/` branch to run a wave or `all`, or name one task (`/frg:implement <directory>/<task>`)."
 - With none, inform the user there are no pending tasks
 
-Then, for the resolved feature (the `feature/task` form's too): its `tasks/README.md` says `**Status**: Approved`, or has no Status line (a breakdown from before 1.70.8). A Draft one: ask "The breakdown at `specs/<directory>/tasks/` is not approved. Approve it now?"; yes → set `**Status**: Approved` and add `Approved by user (<date>, at /frg:implement)` under its header; no → stop. Autonomous mode: return `blocked` with `blockers: STOP 6 (breakdown not approved)`.
-
 Then, build the **task queue** based on `$ARGUMENTS`:
 
 **If `$ARGUMENTS` contains a `/`** (e.g. `001/3`, `user-auth/3`):
@@ -90,6 +88,8 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 - STOP with: "Unrecognized argument format: `[input]`. Expected: a task number (e.g. `3`), range (`1-5`), wave (`W2`), comma list (`1,3,5`), `all`, or feature/task (`001/3`)."
 
 Every form but a single task (a number, `feature/task`, empty) makes a **batch**, even when it resolves to one task: the batch gate runs at its end (5.3).
+
+Then, for the feature the queue belongs to: its `tasks/README.md` says `**Status**: Approved`, or has no `**Status**:` header line (a breakdown from before 1.70.8). `Rejected`: STOP: "The breakdown of `<directory>` was rejected: run `/frg:breakdown specs/<directory>` again." `Draft`: ask "The breakdown at `specs/<directory>/tasks/` is not approved ([the count line of `gates/breakdown-gate.md`, or "no breakdown-gate report"]). Approve it now?"; yes → set `**Status**: Approved`, add `Approved by user (<date>, at /frg:implement)` under its header, and commit it alone (`git add specs/<directory>/tasks/README.md`, message `[WIP] Docs: <directory> — breakdown approved`); no → stop. Autonomous mode (a conductor breakdown self-approves, so a Draft one did not finish): return `blocked` with `blockers: STOP 6 (breakdown not approved: run /frg:breakdown again)`.
 
 ### 1.1.1: Validate Task Queue
 
@@ -255,7 +255,7 @@ Provide a concise summary to the user:
 - Done conditions: [all met / exceptions]
 - Contracts: Expects [X/Y] | Produces [X/Y]
 
-**Spec criteria addressed**: AC-[numbers]
+**Spec criteria addressed**: AC-[numbers], or none (<plan item>)
 
 **Next task**: [NNN]-[title] (ready / blocked by [NNN])
 ```

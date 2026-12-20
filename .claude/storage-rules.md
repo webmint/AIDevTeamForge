@@ -162,7 +162,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 
 ## Task Index Format
 
-`/frg:breakdown` writes `specs/<KEY|NNN>-feature/tasks/README.md` with `**Status**: Draft`; its approval sets `Approved` and adds the approval line under the header. A README with no Status line (a breakdown from before 1.70.8) counts as Approved.
+`/frg:breakdown` writes `specs/<KEY|NNN>-feature/tasks/README.md` with `**Status**: Draft`; its approval sets `Approved` and adds the approval line under the header, a rejection sets `Rejected`. A README with no `**Status**:` header line (a breakdown from before 1.70.8) counts as Approved.
 
 ````markdown
 # Tasks: [Feature Name]
@@ -247,7 +247,8 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 
 ### Task Index Status (in tasks/README.md header)
 - `Draft` — written by /frg:breakdown, not yet approved
-- `Approved` — approved, ready for /frg:implement (no Status line: a breakdown from before 1.70.8, treated as Approved)
+- `Approved` — approved, ready for /frg:implement (no `**Status**:` header line: a breakdown from before 1.70.8, treated as Approved)
+- `Rejected` — rejected at approval; /frg:implement refuses it, /frg:breakdown writes a new one
 
 ### Task Status (in each task file header)
 - `Pending` — not yet started

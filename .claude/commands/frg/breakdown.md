@@ -18,7 +18,7 @@ Takes an approved specification and breaks it into ordered, atomic tasks with de
 1. `spec.md` is Approved; otherwise STOP: "Run `/frg:specify` first, then get it approved." A change spec (`**Type**: change`) has no plan and no breakdown: STOP: "Run `/frg:fix specs/<directory>` once the change spec is approved."
 2. `plan.md` is Approved; otherwise STOP: "Run `/frg:plan` first, then get it approved."
 3. The spec has not changed since the plan: run `python3 scripts/forge/spec_lint.py hash specs/<directory>`; when its hash differs from the plan's `**Spec hash**:` line, STOP: "spec.md changed after the plan was written: run `/frg:plan specs/<directory>` again." A plan without the line passes. Autonomous mode: return `blocked` with `blockers: STOP 6 (spec changed after plan)`.
-4. When `tasks/` exists, every task in it is `Pending`; otherwise STOP: "Tasks of `<directory>` have started ([numbers and status]); a new breakdown would discard them. Finish them with `/frg:implement`, or edit the remaining task files by hand." Autonomous mode: return `blocked` with `blockers: STOP 6 (tasks started: <numbers>)`. With every task Pending and the README `**Status**: Draft` (interactive only), ask first: "A breakdown of `<directory>` exists and is not approved. 1. Approve it as is 2. Write a new one (the old task files are deleted)". Approve: record it as Phase 5 does on "Approve" and stop. A new one: Phase 4 deletes the old task files and README before writing.
+4. When `tasks/` exists, every task in it is `Pending`; otherwise STOP: "Tasks of `<directory>` have started ([numbers and status]); a new breakdown would discard them. Finish them with `/frg:implement`, or edit the remaining task files by hand." Autonomous mode: return `blocked` with `blockers: STOP 6 (tasks started: <numbers>)`. With every task Pending and the README not `Rejected` (interactive only), ask: "A breakdown of `<directory>` exists ([its `**Status**:`, or Approved when it has none]). 1. Keep it (stop here; `/frg:implement` asks to approve a Draft one) 2. Write a new one (the old task files, README and breakdown-gate report are deleted)". Keep: stop. A new one, a Rejected one, or autonomous mode: Phase 4 deletes them before writing.
 
 ## PHASE 1: Load Context
 
@@ -177,7 +177,7 @@ Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency 
 
 ## PHASE 4: Save the Breakdown
 
-Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md` (`.claude/storage-rules.md` → "Task File Format"), and the index `tasks/README.md` (read `.claude/storage-rules.md` → "Task Index Format" now) with `**Status**: Draft`. A new breakdown over an old one (Prerequisites item 4) deletes the old task files and README first.
+Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md` (`.claude/storage-rules.md` → "Task File Format"), and the index `tasks/README.md` (read `.claude/storage-rules.md` → "Task Index Format" now) with `**Status**: Draft`. A new breakdown over an old one (Prerequisites item 4) first deletes the old task files, README and `gates/breakdown-gate.md` (its findings cite the old numbers).
 
 ## PHASE 4.5: Independent Gate (breakdown-gate)
 
@@ -207,8 +207,8 @@ Contract orphans: [any Produces items not consumed by downstream Expects, or 'no
 Please review the task files. You can:
 1. Approve → I record the approval; then run `/frg:implement W1`
 2. Request changes → I'll update the tasks
-3. Reject → run `/frg:plan` again; the breakdown stays Draft
+3. Reject → I mark it Rejected; run `/frg:plan` again, then `/frg:breakdown`
 
 Tasks should be executed in order (dependencies are marked)."
 
-On "Approve", set `**Status**: Approved` in `tasks/README.md` and add `Approved by user (<date>)` under its header (with the Edit tool); the task files stay `Pending`. Any other answer leaves it Draft.
+On "Approve", set `**Status**: Approved` in `tasks/README.md` and add `Approved by user (<date>)` under its header (with the Edit tool); the task files stay `Pending`. On "Reject", set `**Status**: Rejected`. Requested changes leave it Draft.
