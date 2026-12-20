@@ -5,6 +5,25 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.12] - 2026-12-20
+
+The `/frg:review` review, the next of the daily-pipeline commands: the command could take another feature, used the diff base before it was set, and left two kinds of findings without an owner.
+
+### Fixed
+- **The feature comes from the spec branch.** With no argument the command took the most recently modified spec. Now: the directory of the checked-out `spec/<directory>` branch; otherwise the one feature whose tasks are all Complete (a change spec once `/frg:fix` has built it) and that has no `review.md`; with several or none it stops and asks for one. The same rule as `/frg:implement` (1.70.7) and `/frg:breakdown` (1.70.8).
+- **The diff base is set before it is used.** Phase 1 listed the changed files with `<base>` "as in Phase 4.5", which came later. The base (merge base with the integration ref) is now set in Phase 1 step 6, and the later phases, `/frg:verify` and `/frg:finalize` point there.
+- **A High security finding is fixed before `/frg:verify`.** `/frg:verify` counts a security finding of severity Critical or High as Critical, but the review listed only Criticals (and false comment sentences) for fixing, so a High finding failed verify and came back as a bug, one round later. The review now lists it with the Criticals; the conductor runs a fix for it.
+- **An undecided hub edit has an owner.** The structural check rates it a Warning; it now says that `/frg:verify` checks it again (it is not a review blocker).
+
+### Changed
+- Docs: `docs/feature-flow-build-to-finish.md` (the feature with no argument, what is fixed before verify, hub edits).
+- Template version: 1.70.11 → 1.70.12
+
+### For existing projects
+- `update.sh` replaces `frg/review.md`, `frg/verify.md`, `frg/finalize.md` and `frg/conduct.md`; an edited copy is backed up. No setting changes.
+- Not measured: the branch rule is the one measured in 1.70.7 and 1.70.8 (the checked-out branch's feature taken in 2 of 2 runs, before 0 of 2 and 1 of 2); the other fixes were checked by reading.
+- Not changed: `/frg:verify` and `/frg:finalize` still take the most recently modified spec with no argument; their reviews come next.
+
 ## [1.70.11] - 2026-12-20
 
 A follow-up to 1.70.10: the conductor resumed a breakdown that had stopped on its plan by running the breakdown again, which stopped again.

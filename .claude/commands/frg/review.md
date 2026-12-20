@@ -10,7 +10,7 @@ Launches specialist review agents (security, performance, test assessment) and r
 ## Arguments
 - `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty:
   - on a branch `spec/<directory>` (`git branch --show-current`) whose directory exists in `specs/`: that directory;
-  - otherwise the one feature whose tasks are all `Complete` and that has no `review.md`. With several, STOP: "Several features are ready for a review: [directories]. Name one: `/frg:review specs/<directory>`." With none, STOP: "No finished feature without a review: name it: `/frg:review specs/<directory>`."
+  - otherwise the one feature whose tasks are all `Complete` (a change spec, which has none, once `/frg:fix` has built it) and that has no `review.md`. With several, STOP: "Several features are ready for a review: [directories]. Name one: `/frg:review specs/<directory>`." With none, STOP: "No finished feature without a review: name it: `/frg:review specs/<directory>`."
 
 ## PHASE 1: Load Context
 
