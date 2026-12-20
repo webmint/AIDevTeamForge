@@ -5,6 +5,43 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.8] - 2026-12-20
+
+The `/frg:breakdown` follow-up: a duplication and logic audit of the command after 1.70.6. The approval of a breakdown was recorded nowhere, the command could take the wrong feature, and several Phase 3 rules used a value before it was set or asked for something the task format could not hold.
+
+### Fixed
+- **The approval is recorded and checked.** `tasks/README.md` now has `**Status**: Draft`; approving sets `Approved` with an approval line, rejecting sets `Rejected` (task files stay `Pending`). Before, nothing recorded it, and the autonomous self-approval rule ("set the artifact's Status: Approved") had no field to set: a literal runner could write it into the task files. `/frg:implement` checks the index once the queue names its feature: a Draft breakdown is shown with its gate result and the user is asked to approve it (the approval is committed); a Rejected one is refused; a missing index is an unfinished breakdown; an autonomous run stops (STOP 6). A breakdown from before 1.70.8 (no Status line) counts as approved.
+- **The feature comes from the spec branch.** With no argument the command took the most recently modified feature directory. Now: the checked-out `spec/<directory>`, otherwise the one feature with an approved plan and no tasks; with several it stops and asks for one.
+- **A spec changed after its plan stops the breakdown.** The command compares `spec_lint.py hash` with the plan's `**Spec hash**:` line and sends a changed spec back to `/frg:plan`.
+- **A breakdown run again over existing tasks.** Started tasks stop it (STOP 6 in autonomous mode); with every task pending it asks whether to keep the breakdown or write a new one, which first deletes the old task files, index and gate report.
+- **Task risk is rated before it is used.** The order, the review checkpoints and the waves used the risk rating, which only the index's Risk Assessment set, later.
+- **A task with no criterion names the plan item it serves.** "Every task maps to at least one AC" could not hold for a seam, a theme fix or a machine check; `**Spec criteria**: none (<plan item>)` is now the form, and the implementer prompt gets that plan item.
+- **The contract check fixes gaps**: an Expects with no source gets its task or dependency, a criterion with no task gets a task; an unconsumed Produces is dropped or listed.
+- **Phase 2 is one per-file list** (a file that exists, a file to be created) instead of an "existing codebase" and a "greenfield" branch.
+- **Every task names an agent that exists.** Mechanical tasks were assigned from a table that names agents a project may lack; the missing-agent rule of `_agent-assignment.md` now applies to every task, and a chain that ends at `general-purpose` stops the breakdown (`/frg:implement` refuses an agent without a file). A task that needs two agents is two tasks.
+- **A checkpoint changed at approval** changes the task header, the index table and the wave split. Tasks in one wave do not edit the same file unless one depends on the other.
+- **Bundled tasks are renumbered** so that ranges in `/frg:implement` find every number. The unread `**Blocks**` field is gone from the task format.
+- `_agent-assignment.md`: the performance and security rows apply to a change primarily about performance or security (also for `/frg:fix`); other changes go by their layer.
+- STOP 6 also covers a blocker only the spec has and the runner cannot clear (a contract violation, a spec changed after its plan, started tasks, a breakdown not approved).
+
+### Changed
+- The task index template moved to `.claude/storage-rules.md` → "Task Index Format", next to the task file format (`breakdown.md` was near its size budget).
+- Duplicated rules said once: the empty-argument rule, the batch gate, the checkpoint default, the files-outside-the-plan exclusions, Phase 4's directory and format lines; the prerequisites read as one condition per line with its message.
+- Docs: `docs/feature-flow-spec-to-tasks.md` (feature from the branch, the spec-hash and started-task stops, risk, criteria, agents, approval), `docs/feature-flow-build-to-finish.md` (the approval check), `docs/autonomous-mode.md` (STOP 6, where the self-approval goes).
+- Template version: 1.70.7 → 1.70.8
+
+### For existing projects
+- `update.sh` replaces `frg/breakdown.md`, `frg/implement.md`, `frg/review.md`, `_autonomous-mode.md`, `_agent-assignment.md`, `_plan-checks.md` and `storage-rules.md`; an edited copy is backed up. No setting changes.
+- `.claude/checklists/breakdown-gate.md` is project-owned and is not replaced: BG-02 (every criterion with behaviour has a test titled with its id, in the task that changes its code), BG-04 (same file in a wave only when one task depends on the other) and BG-06 (the agent has a file; tests in the task that changes the code) reach new installs; copy them by hand to align an existing project.
+- Existing breakdowns keep working: no Status line counts as approved, and a `**Blocks**` line is ignored.
+- **Measured** (`/frg:breakdown` on the same frozen spec and plan: a small feature 4 times and a large one 4 times, plus two features with no argument, a spec changed after its plan, and a breakdown run again with a task done, twice each; about $117 in all):
+  - No argument, two features ready: 1 of 2 → 2 of 2 took the checked-out branch's feature.
+  - The approval: recorded in 8 of 8 runs on both sides, before by improvisation (the index template had no Status field), now by the rule. A changed spec and started tasks stopped the run in 2 of 2 on both sides; both are now rules, not the model's judgement.
+  - Held: every plan criterion in a task (14 of 14, 12 of 12), no forward dependencies, no wave over 4 tasks. Cost 1.06x (small) and 1.03x (large); gate Critical + Warning findings 19 → 15 and 24 → 25.
+  - More tasks: 8 → 9 and about 13 → 16. Seams, shared code and docs are now their own tasks marked `none (<plan item>)` (3 and 8–9 per run) instead of carrying criteria they do not meet.
+  - Not fixed: on the large feature the gate found "a task creates an export the plan does not list" (Critical) in 4 of 4 runs (before, 1 of 3); the breakdown fixed each by adding rows to the approved plan. That is the breakdown searching and editing the plan; the next release takes it up.
+  - Dropped after measuring: giving the author the gate's own checks (the reuse-wording lint, the existing-types and copy rules) raised the gate findings on those rules (6 → 14), the plan edits and the large feature's cost (1.21x).
+
 ## [1.70.7] - 2026-12-20
 
 The `/frg:implement` review, the fifth of the daily-pipeline commands: the command could take another feature's tasks, a one-task wave skipped the full test suite, and the agents did not get the decisions a task cites.
