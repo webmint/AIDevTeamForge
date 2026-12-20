@@ -140,7 +140,7 @@ Before presenting the plan, verify completeness:
 2. For each AC, verify the plan addresses it: files or components in "Layer Map" and "File Impact", approach decisions in "Key Design Decisions"
 3. If any AC has no clear implementation path in the plan:
    - Revise the plan to add the missing coverage
-   - If you cannot determine the implementation path, add it to the plan's Risk Assessment as: "AC-[N] has no clear implementation path — requires clarification during breakdown"
+   - If you cannot determine the implementation path, add it to the plan's Risk Assessment as: "AC-[N] has no clear implementation path", and ask it as an Open Decision (1.5): the breakdown stops on a criterion no step serves
 4. Check the reverse: a File Impact file NOT in the spec's Affected Areas gets a note in File Impact as an addition discovered during planning.
 5. Every new symbol or concept in File Impact, the data model and the contracts has a Reuse Map row with its search (a type that only types a planned row's parameter or result: in its step's Produces instead); every "Prior art" candidate of the spec decided `reuse` or `extend` has its row (1.3 step 0); every theme of 1.4 whose files the plan touches has a decision in "Open Themes Touched".
 6. Every copy group and hub that 1.3 step 5 listed for a touched file has a row in "Copies and Hubs", and every group the plan would bring to a second copy has a seam task before the copy, or a copy item (`_approval.md`).
