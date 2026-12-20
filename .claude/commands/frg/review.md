@@ -24,7 +24,7 @@ Launches specialist review agents (security, performance, test assessment) and r
 4. Read `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review`."
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
-6. `<base>` is `git merge-base HEAD <ref>` (wrapper mode: run in the Source Root, `git -C <Source Root>`, as is the ref check), `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (`.claude/quality-profile.json`), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`). The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (in the Source Root in wrapper mode)
+6. `<base>` is `git merge-base HEAD <ref>` (wrapper mode: run in the Source Root, `git -C <Source Root>`, as is the ref check), `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`). The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (in the Source Root in wrapper mode)
 
 **Completeness warning**: Read `specs/[feature]/tasks/README.md`. If any Task Index row has Status other than `Complete`:
 ```
