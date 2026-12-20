@@ -31,7 +31,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task file's path, its description and Change Details, the spec criteria it addresses and its decisions (verbatim, as the implementer prompt's `## Acceptance Criteria` and `## Decisions`); `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [N]`; `<RECORD>` yes.
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task file's path, its description and Change Details, the spec criteria it addresses and its decisions (verbatim, as the implementer prompt's `## Acceptance Criteria` and `## Decisions`); `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [Feature]/[N]` (the directory name); `<RECORD>` yes.
 
 WIP commits accumulate for `/frg:finalize`; never run `git reset --soft` during `/frg:implement`.
 
@@ -52,7 +52,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 First, resolve the **active feature** (used by all formats except `feature/task`):
 - A runner: the `Feature:` of its prompt.
 - Otherwise, on a branch `spec/<directory>` (the workspace's current branch, `git branch --show-current`, never `-C $SOURCE_ROOT`; `/frg:specify` names the spec branch after its directory) whose directory exists in `specs/`: that directory; with no `tasks/` in it, STOP: "No tasks yet for `<directory>`: run `/frg:breakdown` first."
-- Otherwise the one directory in `specs/` with a task not marked Complete. With several, STOP: "Several features have pending tasks: [directories]. Check out the feature's `spec/` branch to run a wave or `all`, or name one task (`/frg:implement <directory>/<task>`)."
+- Otherwise the one directory in `specs/` with a task not marked Complete. With several, STOP: "Several features have pending tasks: [directories]. Check out (or create: `git checkout -b spec/<directory>`) the feature's `spec/` branch to run a wave or `all`, or name one task (`/frg:implement <directory>/<task>`)."
 - With none, inform the user there are no pending tasks
 
 Then, build the **task queue** based on `$ARGUMENTS`:
@@ -98,7 +98,7 @@ Validate every task number in the queue before proceeding:
 2. If any task number has no matching file, STOP with: "Task [N] does not exist in `specs/[feature]/tasks/`. Available tasks: [list available task numbers and titles]."
 3. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
 
-In a multi-task queue the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
+In a batch the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
 
 ### 1.2: Load Context
 
@@ -278,7 +278,9 @@ Context: the current feature directory, the task number and title just completed
 
 ### 5.3: Multi-Task Continuation
 
-Only in a batch (Phase 1.1); a single task skips this step. After a Phase 0 Resume, build the queue here from `$ARGUMENTS` (Phase 1.1), skipping tasks already Complete; a single task other than the resumed one runs from Phase 1.
+Right after a Phase 0 Resume (once, for the resumed task): build the queue from `$ARGUMENTS` (Phase 1.1), skipping tasks already Complete. Empty arguments: stop (the resumed task was the next pending one). A number or `feature/task` naming another task: run it from Phase 1. A batch: go on below.
+
+Otherwise, only in a batch (Phase 1.1); a single task skips this step.
 
 Read `.claude/commands/_multi-task-continuation.md` and follow its instructions.
 Context: the remaining task queue, the current feature directory.
