@@ -13,7 +13,7 @@ Takes an approved specification and breaks it into ordered, atomic tasks with de
 
 ## Prerequisites
 
-1. A spec must exist in `specs/[feature-name]/spec.md` with **Status: Approved**
+1. A spec must exist in `specs/[feature-name]/spec.md` with **Status: Approved**; a change spec (`**Type**: change`) has no plan and no breakdown: stop and tell the user to run `/frg:fix specs/<KEY|NNN>-*` once it is approved
 2. A plan must exist in `specs/[feature-name]/plan.md` with **Status: Approved**
 3. If the spec is not approved: "Run `/frg:specify` first, then get it approved."
 4. If the plan is not approved: "Run `/frg:plan` first, then get it approved."
@@ -34,31 +34,24 @@ Read these files in order:
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, all source file paths are relative to the workspace root (e.g., `SOURCE_ROOT/src/components/...`). Claude artifact paths (`specs/`, `docs/`) remain at the workspace root.
 
 ### If existing codebase:
-For every file listed in the spec's "Affected Areas" section:
+For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
 1. **Read the file** completely
 2. **Map its dependencies**: What does it import? What imports it?
 3. **Identify the change points**: Exactly which lines/functions/blocks need to change
 4. **Estimate scope**: How many lines will change? Is it a simple rename or a logic change?
-5. **Check for cascading effects**: Will changing this file require changes in other files not listed in the spec?
+5. **Check for cascading effects**: Will changing this file require changes in other files that File Impact does not list?
 6. **Identify verifiable semantics**: What exports, interfaces, functions, or call patterns must exist after the change? What must be imported from where? These become the basis for cross-task contracts.
 
-If you discover files that should have been in the spec but weren't, note them as additions.
+A file the tasks change that File Impact does not list (a spec file it omits included) goes in the README's "Files Outside the Plan", with why.
 
 ### If greenfield (creating new files):
-For every file listed in the spec's "Affected Areas" section:
+For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
 1. **Check if the file exists** — if not, this is a "create" task
 2. **Read the constitution's scaffolding guide** — verify the file will be in the correct directory per the architecture rules
 3. **Identify the pattern reference** — find the closest pattern example from the constitution's Section 7.2 (or the document Section 7 points to)
 4. **Map required dependencies** — what types, interfaces, or modules must be created first?
 5. **Check for infrastructure needs** — does this feature need new directories, config changes, or package installations?
 6. **Identify verifiable semantics** — what exports, interfaces, or functions must exist after each creation step? These become cross-task contracts.
-
-**Greenfield task ordering is different** — instead of "types first, then core, then UI", it's:
-1. **Infrastructure** — create directories, install packages, add config
-2. **Types/interfaces** — define the data shapes
-3. **Core logic** — domain/business logic, use cases, repositories
-4. **Presentation** — UI components, views, routes
-5. **Integration** — wire everything together (DI, routing, store registration)
 
 ## PHASE 3: Generate Task Breakdown
 
@@ -72,11 +65,7 @@ Create atomic tasks following these rules:
 - If a task would take longer, break it into sub-tasks
 
 ### Task Ordering Rules
-- **Types/interfaces first** — define the data shapes before using them
-- **Core/domain before presentation** — business logic before UI
-- **Data layer before domain** — repositories before use cases
-- **Independent tasks before dependent ones**: a task that uses what another task defines (a type, a function, a file) lists that task in its Depends on
-- **Riskiest changes first** — catch problems early
+- **Order**: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package) and lists them in Depends on. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests; within one step, the task with the higher risk in the README's Risk Assessment first. A structural spec follows the plan's Migration order instead (below).
 - **Structural specs** (spec **Type** `structural`): follow the plan's "Migration" order — the machine check is the first task, the single definition next, then the consumer migrations (a few per task), and lowering the baselines is the last task. Every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
 - **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag keeps a grep unique. A feature with UI gets a dedicated end-to-end test task (agent: `qa-engineer`) unless the project has no end-to-end runner. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
 - **Tests go with the code under test** — a test task or test file belongs to the agent and the task that changes the code it tests, not to the agent that owns the test directory
@@ -245,9 +234,9 @@ Also create a `specs/<KEY|NNN>-feature/tasks/README.md` index file:
 
 Run a wave with `/frg:implement W1`. The batch gate (full build + full test suite) runs once at the end of each wave.
 
-## Additions to Spec
+## Files Outside the Plan
 
-[Files or changes discovered that weren't in the original spec]
+[Files the tasks change that the plan's File Impact does not list, each with why; or "None"]
 
 ## Risk Assessment
 
