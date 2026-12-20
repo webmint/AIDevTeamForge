@@ -33,7 +33,7 @@ None of these commands pushes or opens a pull request. That stays with you.
 | `/frg:implement W2` | The tasks of wave 2, as the "Waves" table in `tasks/README.md` lists them |
 | `/frg:implement all` | Every pending task, in dependency order |
 
-The "active feature" is the one whose `spec/` branch is checked out (a conductor runner: the feature it was given; a feature with no tasks yet stops with "run `/frg:breakdown` first"); on another branch, the one feature in `specs/` with unfinished tasks (with several, the command stops and lists them; name the task as `<feature>/<task>` instead). A task number with no file, an unknown wave, or an argument in no known form stops the command with a message that shows what is available.
+The "active feature" is the one whose `spec/` branch is checked out (a conductor runner: the feature it was given; a feature with no tasks yet stops with "run `/frg:breakdown` first"); on another branch, the one feature in `specs/` with unfinished tasks (with several, the command stops and lists them; name the task as `<feature>/<task>` instead). The breakdown must be approved (`**Status**: Approved` in `tasks/README.md`; an older breakdown without that line counts as approved): on a Draft one the command asks you to approve it first, and an autonomous run stops. A task number with no file, an unknown wave, or an argument in no known form stops the command with a message that shows what is available.
 
 ### One task, step by step
 

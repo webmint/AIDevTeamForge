@@ -110,8 +110,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Agent**: [assigned agent name]
 **Status**: Pending | In Progress | Complete
 **Depends on**: [task numbers] or None
-**Blocks**: [task numbers] or None
-**Spec criteria**: AC-[numbers]
+**Spec criteria**: AC-[numbers], or none (<the plan item it serves>)
 **Decisions**: DEC-[numbers] or None
 **Review checkpoint**: Yes/No
 **Context docs**: [doc file paths] or None
@@ -161,6 +160,61 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Notes**: [as `.claude/commands/_writing.md` → "Tasks" says]
 ```
 
+## Task Index Format
+
+`/frg:breakdown` writes `specs/<KEY|NNN>-feature/tasks/README.md` with `**Status**: Draft`; its approval sets `Approved` and adds the approval line under the header. A README with no Status line (a breakdown from before 1.70.8) counts as Approved.
+
+````markdown
+# Tasks: [Feature Name]
+
+**Spec**: [path to spec.md]
+**Plan**: [path to plan.md]
+**Status**: Draft
+**Generated**: [date and time]
+**Total tasks**: [count]
+
+## Dependency Graph
+
+```
+001 (types) ──→ 002 (core) ──→ 004 (UI)
+             ──→ 003 (core) ──→ 004 (UI)
+                             ──→ 005 (cleanup)
+```
+
+## Task Index
+
+| # | Title | Agent | Depends on | Status |
+|---|-------|-------|-----------|--------|
+| 001 | [title] | [agent] | None | Pending |
+| 002 | [title] | [agent] | 001 | Pending |
+| ... | ... | ... | ... | ... |
+
+## Waves
+
+| Wave | Tasks | Why it ends here |
+|------|-------|------------------|
+| W1 | 001–003 | [fan-in at 004 / large task / 4 tasks / checkpoint at 004] |
+| W2 | 004–005 | [...] |
+
+Run a wave with `/frg:implement W1`. The batch gate (full build + full test suite) runs once at the end of each wave.
+
+## Files Outside the Plan
+
+[As `/frg:breakdown` Phase 2 says, each with why; or "None"]
+
+## Risk Assessment
+
+| Task | Risk | Reason |
+|------|------|--------|
+| 001 | Low/Med/High | [why] |
+
+## Review Checkpoints
+
+| Before Task | Reason | What to Review |
+|-------------|--------|----------------|
+| [NNN] | [convergence / layer crossing / high risk] | [what to verify before proceeding] |
+````
+
 ## File Lifecycle
 
 ```
@@ -191,6 +245,10 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 - `Draft` — initial creation
 - `Approved` — user approved, ready for /frg:breakdown
 
+### Task Index Status (in tasks/README.md header)
+- `Draft` — written by /frg:breakdown, not yet approved
+- `Approved` — approved, ready for /frg:implement (no Status line: a breakdown from before 1.70.8, treated as Approved)
+
 ### Task Status (in each task file header)
 - `Pending` — not yet started
 - `In Progress` — currently being executed
@@ -219,7 +277,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 ## Cross-Referencing
 
 - Every plan.md MUST reference its spec
-- Every task file MUST reference which acceptance criteria (AC-N) it addresses
+- Every task file MUST reference which acceptance criteria (AC-N) it addresses, or `none (<plan item>)` for a task no criterion needs (a seam, a theme fix, a machine check)
 - Task dependencies reference other task numbers within the same feature
 - The /frg:verify command reads the spec and all task files to cross-check
 

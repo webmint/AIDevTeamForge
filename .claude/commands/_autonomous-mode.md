@@ -23,7 +23,7 @@ Stop, report, and wait for the user:
 3. Credentials, accounts, paid or external services: a push other than the routine one under "Pull Requests", any force push, merging a pull request or any merge into a remote branch, a deploy, a change to repository, CI or cloud settings or secrets. A local fast-forward of the default branch to its remote (`git merge --ff-only`) is routine.
 4. A system-level install (a package manager, a runtime, a global tool), or an environment problem the agent cannot fix. Project-local installs justified in `plan.md` or by a task's boundary done condition are routine.
 5. A destructive or irreversible operation outside the spec branch (rewriting the default branch's history, deleting user files).
-6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item).
+6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item); or a blocker confined to the spec that the runner cannot clear (a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved).
 7. The context guard's stop message in the conductor session, or its phase-boundary `--report` above ~250k tokens (`/frg:conduct` → "Context Limit").
 8. The audit gate is closed (an audit is due, or its blocking themes are unfixed): an audit and its triage need the user.
 
@@ -80,7 +80,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 The breakdown's HARD GATE self-approves only after its independent gate (`_independent-gate.md`):
 - The gate must run. When its checklist says `**Gate**: off` (or the file is missing), the point is interactive: stop as at a point kept interactive. A breakdown-gate that `_independent-gate.md` skips for a structural spec is not off: the runner checks itself that every copy the plan lists and every Reuse Map row lands in a task, records that in its run report, and self-approves.
 - The gate's loop ends with no open Critical. A Critical the author `rejected` stays open unless the fresh re-check reviewer (`_independent-gate.md` → "Loop" step 1) accepts the rejection. A Critical still open after the loop, or a finding that Loop step 2 or 5 sends to the HARD GATE as open, is STOP 6 (the conductor parks the spec).
-- Then set the artifact's `**Status**: Approved`, add `Self-approved (autonomous mode, <date>): <checks performed>; gate <gate> C<n> W<n> N<n>, open Critical: none` under the header, and continue.
+- Then set the artifact's `**Status**: Approved` (the breakdown: in `tasks/README.md`, with the Edit tool, committed with the breakdown; its task files stay Pending), add `Self-approved (autonomous mode, <date>): <checks performed>; gate <gate> C<n> W<n> N<n>, open Critical: none` under the header, and continue.
 
 An artifact that the user never saw is approved on evidence, not on trust: the gate is what makes self-approval acceptable.
 

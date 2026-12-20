@@ -27,6 +27,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 
 1. Task files must exist in `specs/<KEY|NNN>-feature/tasks/`
 2. Each task's dependencies are Complete or come earlier in the same queue (checked in 1.1.1)
+3. The breakdown is approved (checked in 1.1)
 
 ## Shared Steps
 
@@ -53,6 +54,8 @@ First, resolve the **active feature** (used by all formats except `feature/task`
 - Otherwise, on a branch `spec/<directory>` (the workspace's current branch, `git branch --show-current`, never `-C $SOURCE_ROOT`; `/frg:specify` names the spec branch after its directory) whose directory exists in `specs/`: that directory; with no `tasks/` in it, STOP: "No tasks yet for `<directory>`: run `/frg:breakdown` first."
 - Otherwise the one directory in `specs/` with a task not marked Complete. With several, STOP: "Several features have pending tasks: [directories]. Check out (or create: `git checkout -b spec/<directory>`) the feature's `spec/` branch to run a wave or `all`, or name one task (`/frg:implement <directory>/<task>`)."
 - With none, inform the user there are no pending tasks
+
+Then, for the resolved feature (the `feature/task` form's too): its `tasks/README.md` says `**Status**: Approved`, or has no Status line (a breakdown from before 1.70.8). A Draft one: ask "The breakdown at `specs/<directory>/tasks/` is not approved. Approve it now?"; yes → set `**Status**: Approved` and add `Approved by user (<date>, at /frg:implement)` under its header; no → stop. Autonomous mode: return `blocked` with `blockers: STOP 6 (breakdown not approved)`.
 
 Then, build the **task queue** based on `$ARGUMENTS`:
 
@@ -165,7 +168,7 @@ You are executing Task [N] from an approved task breakdown.
 [Full task description from breakdown]
 
 ## Acceptance Criteria
-[The spec's acceptance criteria this task addresses, verbatim]
+[The spec's acceptance criteria this task addresses, verbatim; for `Spec criteria: none (…)`, the plan item it names, verbatim]
 
 ## Decisions
 [Each decision the task's `Decisions` field or its Change Details cite, verbatim with its source: the spec's Decisions item, or the plan's Key Design Decisions row with its Chosen Approach, Why and Alternatives Rejected. Omit this section when the task cites none.]

@@ -129,7 +129,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 - Review checkpoints (before a task, also the first of a run): continue. A crash marker left by the same command, task and feature: resume. The wrapper-mode source commit message: the proposed one.
 - A context warning inside a runner: finish the current task, run the batch checks, and return "paused" so the conductor can launch a fresh runner.
 
-**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. A Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive. The idea behind this is stated in the source: an artifact you never saw is approved on evidence, not on trust.
+**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. A Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved in its index, `tasks/README.md` (the task files stay Pending), and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive. The idea behind this is stated in the source: an artifact you never saw is approved on evidence, not on trust.
 
 **Always returned to you.** These are never chosen by a runner. The runner stops, writes its run report, and returns the status in the table; the conductor asks you and resumes, or parks the feature:
 
@@ -190,7 +190,7 @@ A runner stops, reports and waits for you in these cases:
 | 3 | Anything touching credentials, accounts, paid or external services: any push beyond the routine spec-branch push, any force push, merging a pull request or merging into a remote branch, a deploy, or a change to repository, CI or cloud settings or secrets. |
 | 4 | A system-level install (package manager, runtime, global tool) or an environment problem the agent cannot fix. Project-local installs justified in the plan are routine. |
 | 5 | A destructive or irreversible operation outside the spec branch. |
-| 6 | The same blocker after three attempts: failing tests, flaky infrastructure, a review block after repair, a breakdown-gate Critical after its loop. |
+| 6 | The same blocker after three attempts: failing tests, flaky infrastructure, a review block after repair, a breakdown-gate Critical after its loop. Or a blocker only this feature has and the runner cannot clear: a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved. |
 | 7 | The context limit of the conductor session (see below). |
 | 8 | The audit gate is closed: an audit is due, or its blocking themes are unfixed. |
 
