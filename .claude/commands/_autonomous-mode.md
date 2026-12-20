@@ -65,7 +65,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `pr` | "Pull Requests" below; the closing prompt (`/frg:conduct` → "Reference Prompts") | Never self-approved: `blocked (user gate pr)` |
 | `breakdown` | `/frg:breakdown` Phase 5 HARD GATE | Self-approval ("Self-Approval at a HARD GATE") |
 | `task-review` | `_implement-pipeline.md` → "Code Review" | "Address now" for every Critical and Warning |
-| `checkpoint` | `_multi-task-continuation.md` review checkpoint | "Continue" |
+| `checkpoint` | `_multi-task-continuation.md` review checkpoint; `/frg:implement` 1.1.1 item 7 (first task of a run) | "Continue" |
 | `context` | `_multi-task-continuation.md` context health | Ignore the task count; a guard message pauses |
 | `recovery` | `_recovery.md` 0.3 | "Resume" its own marker, else `blocked (crash marker …)` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
