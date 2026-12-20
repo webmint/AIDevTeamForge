@@ -5,6 +5,31 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.10] - 2026-12-20
+
+The breakdown only divides the plan. After 1.70.9 the plan writes the order of the work, but `/frg:breakdown` still searched the codebase, edited the approved plan to fix what it found, and merged steps; the plan's gaps were patched quietly instead of going back to the plan.
+
+### Changed
+- **One step, one task.** Each step of the plan's Build Order becomes a task in step order; a step too large for one task or needing two agents splits along its files into tasks that depend on each other in order; two steps never share a task. Bundling of mechanical tasks is gone.
+- **No search, no plan edits.** The breakdown reads the plan's files (and the spec's Affected Areas) to find the change points and the scope, no longer the importers and the cascade. It does not edit `plan.md` or its documents and adds no file, export, seam, registry row or decision the plan does not have.
+- **A plan gap stops the run.** What a task cannot be written without (a file the work must change that no step lists, an export no step produces and neither the Reuse Map nor the read files have, a criterion no step serves, a directory, config or package the plan does not name, a breakdown-gate Critical that needs a plan change) is collected before any task file is written, then the run stops: "The plan misses: … Run `/frg:plan` again." Autonomous mode: STOP 6. Excepted: the tests of a step's code, the registry rows the plan wrote, and a boundary test's dev dependency (manifest and lockfile).
+- **A plan without a Build Order stops** (Prerequisites item 4): a plan approved before 1.70.9 has to be planned again. The layer-order fallback is gone.
+- Context docs and the examples of a mechanical task come from what the plan, the spec, the constitution or `CLAUDE.md` name, or a listing of `docs/`; the end-to-end task is the plan's end-to-end step; an Expects with no source gets a dependency only on an earlier step's task; a Produces the step lists is never dropped.
+- `/frg:plan`: an AC with no clear implementation path is asked as an Open Decision instead of being left "for the breakdown".
+- `storage-rules.md`: the task index has no "Files Outside the Plan" section.
+- Docs: `docs/feature-flow-spec-to-tasks.md` (the breakdown section), `docs/autonomous-mode.md` (STOP 6).
+- Template version: 1.70.9 → 1.70.10
+
+### For existing projects
+- `update.sh` replaces `frg/breakdown.md`, `frg/plan.md`, `_autonomous-mode.md` and `storage-rules.md`; an edited copy is backed up. No setting changes.
+- **An approved plan without a Build Order** (planned before 1.70.9) whose breakdown is not written yet now stops the breakdown: run `/frg:plan` on it again (a new plan-gate and approval). A conductor run parks the spec (STOP 6); its resume relaunches the breakdown, so re-plan by hand first. This replaces the 1.70.9 note that such plans keep the layer order.
+- `.claude/checklists/breakdown-gate.md` is project-owned and is not replaced: BG-03 (the order follows the Build Order), BG-07 (nothing outside the plan, with the three exceptions) and BG-10 (its step's Produces; test helpers excepted) reach new installs; copy them by hand.
+- **Measured** (`/frg:breakdown` on three approved plans of the large feature from the 1.70.9 runs, against their 1.70.9 breakdowns; about $17 in all):
+  - The breakdown edited the approved plan in 0 of 3 runs (before, 2 of 3).
+  - Two runs stopped on a plan gap, both real when checked against the plan's contracts: a step needing a type that a later, independent step creates; a link column that no step writes on save. The 1.70.9 breakdown had patched the second by adding a row to the approved plan.
+  - The third wrote 15 tasks, every one inside one step, in step order, every criterion covered, no forward dependencies, no Critical gate finding. Its cost was 1.15x the earlier mean for this feature (one run; within the 1.70.8 range for it).
+  - Search commands in the breakdown: 32 → 21.
+
 ## [1.70.9] - 2026-12-20
 
 The plan orders the work; the breakdown divides it. Until now `/frg:breakdown` decided the order of the work from the project's layers and found missing pieces itself, editing the approved plan to add them. The plan already knows what each change produces and needs, so it now writes the order.
