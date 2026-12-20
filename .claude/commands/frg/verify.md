@@ -31,7 +31,7 @@ Check if `specs/[feature]/review.md` exists.
   1. **Security findings**: any finding with severity Critical or High → add as a Critical issue in Phase 5's "Issues Found" section. Medium/Info findings → add as Warning/Info respectively.
   2. **Performance findings**: include in the report's "Review Findings" section. High-impact bottlenecks that violate spec criteria → add as Warning issues.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. If GAPS FOUND, add coverage gaps as Warning issues.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7; written before the fixes, which come before `/frg:verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of 4.5; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7; written before the fixes, which come before `/frg:verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
   ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
