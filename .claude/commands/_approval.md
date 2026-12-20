@@ -45,7 +45,7 @@ Write `<dir>/gates/<a>-reader.md`, in the language the user writes in. It is wha
 - **Words first**: an item's code (`AC-3`, `DEC-14`) comes only in brackets after the words it stands for. No `file:line`; a code name only where the reader needs it to recognise the thing, after a word saying what it is. Each term the reader may not know is explained once.
 - **Why with what**: each decision says what was chosen, what else was possible, and why, in one or two sentences.
 - **Spec sections**: what a user can do after this; every behaviour, grouped by screen or flow; what it does not do; dangerous actions (every behaviour that deletes anything or that the item "Spec, destructive behaviour" describes, decided or not; one line each, with its consequence); decisions and choices (the user's earlier answers marked as theirs); risks.
-- **Plan sections**: the shape of the change (the modules and how they connect); what is reused and what is new, and why; the copies it keeps, with their count; every design decision with the option not taken; the order of the work; risks.
+- **Plan sections**: the shape of the change (the modules and how they connect); what is reused and what is new, and why; the copies it keeps, with their count; every design decision with the option not taken; the order of the work (the Build Order); risks.
 - **No list of questions**: the items are asked in the dialog (section 3). The last line says how many items follow.
 
 Run `python3 scripts/forge/spec_lint.py reader <dir> <a>` and fix the reader's version and the items until it exits 0 (exit 2: note the message in the HARD GATE summary and go on).

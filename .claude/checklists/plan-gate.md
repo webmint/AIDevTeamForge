@@ -28,6 +28,7 @@
 - **PG-A13** A plan that adds a shared helper, config block or dependency lists every existing file that must change with it, found by reading the guards, lint rules and manifests that cover the new file's location: the allow or option lists the new file would trip, the manifest that holds its sibling dependencies, and config constraints that an intermediate state breaks (an empty file list, for example). A helper that the callers moved onto the shared module will need and that it does not offer yet is planned in the same change (reuse decided per PG-A08). A missing entry is a Warning. — field
 - **PG-A14** The plan's `## Runtime` section meets `_plan-checks.md` → "Runtime" (pasted into this prompt); a failure there is reported under this id. — field
 - **PG-A15** Every reuse, extend or new decision of the Reuse Map meets `_plan-checks.md` → "Reuse wording" (pasted into this prompt); a failure there is reported under this id. — field
+- **PG-A16** The Build Order covers every File Impact row, each step is one logical change verifiable alone, no step uses what a later step produces, and every name a step produces that is a new concept has its Reuse Map row. — field
 
 ## Security lens
 

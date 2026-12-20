@@ -80,7 +80,7 @@ Both are drafts until 1.5: an answer there updates them (`_plan-checks.md` → "
 Every plan, feature or structural, has a Reuse Map: no later gate asks "does this already exist?" unless the plan does. From `.claude/quality-profile.json`: the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset), the canonical sources registry (`canonicalSources`; when unset, the plan says so and the map rests on the searches alone), the planning sources (`planningSources`) and the layer directions (`layers`).
 
 0. **Start from the spec's "Prior art"** (written by `/frg:specify` from the feature docs and a search). Each candidate decided `reuse` or `extend` becomes a row of the map, with the search that confirms its entry symbol and callers; a candidate decided `unrelated` needs no row. A spec without a "Prior art" section gets that read here (the `docs/features/` docs of the touched area plus a search in the search scopes), and the plan says so.
-1. **Entries**: one row for each new operation, derived value, helper, type, closed-set member or seam the plan introduces:
+1. **Entries**: one row for each new operation, derived value, helper, type, closed-set member or seam the plan introduces (a type that only types a planned row's parameter or result is named in its Build Order step instead, 1.6):
    - the search done: the query (name, signature and meaning: what it computes, not only what it is called) and the scope, with the hits as file:line, or "none";
    - the registry row it matches, if any;
    - the decision: `reuse <X>` · `extend <X>` · `new, because <reason>`. A `new` shared source adds its registry row in this plan (the registry's columns: a Kind from `check-canonical-sources.py`'s list, repo-root paths, its expected consumers).
@@ -101,7 +101,7 @@ Every plan, feature or structural, has a Reuse Map: no later gate asks "does thi
 6. **Structural spec**: when the spec's **Type** is `structural`, the plan adds a section "Migration" after "Implementation Approach":
    - **Copies**: every derivation of the concept, found by searching the search scopes by name, by signature and by meaning, each with file:line. Cite the concept's row in the canonical sources registry (`canonicalSources`), or write the row this plan adds: concept, kind, owner, single definition, how to consume, consumers.
    - **Owner**: the module that holds the data the concept needs (Information Expert), and why; the layer that consumers reach it from.
-   - **Order**: the machine check first (a lint rule, a catalog test, or a ratchet with its baseline), then the single definition, then the consumer migrations (a few per task), then lowering the baselines. The existing tests stay green after every step.
+   - **Order**: the machine check first (a lint rule, a catalog test, or a ratchet with its baseline), then the single definition, then the consumer migrations (a few per step), then lowering the baselines. The existing tests stay green after every step.
    - **Seam**: when the spec adds a seam for a concept that varies, list the planned variations from the planning sources (`planningSources`) with their item ids, and the seam's contract (preconditions, postconditions, invariants). Add a seam only on a confirmed axis; nothing is abstracted for the future.
    - **Behaviour**: state that the change preserves behaviour and name the existing tests that pin it. A step that would change behaviour is a blocker: the spec goes back to `/frg:specify` (split it, or make it a feature spec).
 
@@ -121,124 +121,16 @@ A plan that touches a theme's files and records neither is incomplete. A copy gr
 
 Read `.claude/commands/_plan-checks.md` → "Open Decisions" and ask the user each choice it calls open, before the plan is written.
 
+### 1.6: Build Order
+
+The plan orders the work; `/frg:breakdown` turns each step into a task. List the steps in order, numbered 1, 2, … (cited as "step 2"):
+- **A step** is one logical change that can be verified on its own, in 1–3 files (a rename across many files is one step). Every File Impact row is in a step; a file may be in several. Tests go in the step of the code they test; a feature with UI gets an end-to-end test step unless the project has no end-to-end runner or the spec is structural. Documentation Impact is not a step: `/frg:finalize` writes the docs.
+- **Order**: a step comes after every step that produces what it uses. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests. A seam task of Copies and Hubs is a step before the step that would add the copy; a theme fixed in place (1.4) is in the step that touches its files, or its own. A structural spec's steps follow its Migration order (1.3 step 6).
+- **Produces**: every new exported name the step adds (a function, a type, a table, a file). A name that is a new concept has its Reuse Map row; a type that only types a planned row's parameter or result needs none.
+
 ## PHASE 2: Write the Plan
 
-Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → "Rules" and "Plans" (the Summary; what an older spec's plan leaves out: the Format line, the Id columns). Read `.claude/commands/_plan-checks.md` → "Runtime" and "CI-unrun tests" and write what they ask for.
-
-```markdown
-# Plan: [Feature Name]
-
-**Date**: [YYYY-MM-DD]
-**Spec**: [path to spec.md]
-**Spec hash**: [what `python3 scripts/forge/spec_lint.py hash specs/[feature-name]` prints]
-**Status**: Draft
-**Format**: 2 [only when the spec has it]
-
-## Summary
-
-[As "Plans" says]
-
-## Technical Context
-
-**Architecture**: [from constitution — which layers are involved]
-**Error Handling**: [pattern to use]
-**State Management**: [approach for this feature]
-
-## Constitution Compliance
-
-[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules; a plan that would violate one is redesigned, or the rule is flagged here]
-- Rule X: [compliant / requires attention]
-- Rule Y: [compliant / requires attention]
-
-## Implementation Approach
-
-### Layer Map
-
-| Layer | What | Files (existing or new) |
-|-------|------|------------------------|
-| Domain | [types, interfaces, use cases] | [file paths] |
-| Data | [repositories, API calls] | [file paths] |
-| Presentation | [components, views, state] | [file paths] |
-
-### Key Design Decisions
-
-| Id | Decision | Chosen Approach | Why | Alternatives Rejected |
-|----|----------|----------------|-----|----------------------|
-| DEC-[N] | [decision] | [approach] | [rationale] | [alternatives] |
-
-### File Impact
-
-| File | Action | What Changes |
-|------|--------|-------------|
-| [path] | Create/Modify | [brief description] |
-| [path] | Create/Modify | [brief description] |
-
-[Structural spec: `## Migration` (1.3 step 6)]
-
-## Reuse Map
-
-| New symbol or concept | Search (query · scope) | Hits (file:line) | Registry row | Decision |
-|-----------------------|------------------------|------------------|--------------|----------|
-| [operation / figure / helper / type / closed-set member / seam] | [name, signature, meaning · scopes] | [file:line or none] | [row or —] | reuse X / extend X / new, because … |
-
-**Registry rows added**: [concept · kind · owner · single definition · consumers, or "none"]
-
-### Copies and Hubs
-
-| Group or hub (from `ratchet.py copies` / `hub-files.py check`) | Copies or edits | Touched by | Decision |
-|----------------------------------------------------------------|-----------------|------------|----------|
-| [ratchet copies=N regions, or hub n/window path] | [N] | [task or file] | seam task before [task] / reuse [seam] / registration seam [X] / not a copy: [reason] / hub edit stays: [reason] |
-
-[Or: "No copy group with a copy in a touched file; no hub touched." with the two command summary lines.]
-
-### Responsibilities and Variation Points
-
-| Use case or figure | Controller / owner | Variation point consumed | Seam (reuse / new) | Planning item |
-|--------------------|--------------------|--------------------------|--------------------|---------------|
-| [use case] | [layer or module, and why] | [concept or "none"] | [seam] | [item id] |
-
-### Seams and Contracts
-
-[For each new seam or new implementation of a seam: the contract (pre, post, invariants) and the shared contract suite it runs. "No new seam" otherwise.]
-
-## Open Themes Touched
-
-| Theme issue | Touched files | Decision |
-|-------------|---------------|----------|
-| #[n] [title] | [paths] | fix in place (task) / defer: [reason] |
-
-[Or: "No open theme touches this plan's files."]
-
-## Documentation Impact
-
-| Doc File | Action | What Changes |
-|----------|--------|-------------|
-| docs/features/[name].md | Update/Create | [what needs documenting] |
-| docs/api/[name].md | Update | [new endpoints or changed contracts] |
-| docs/architecture.md | Update | [if architecture patterns change] |
-
-[If no documentation impact: "No documentation changes expected — internal implementation only."]
-
-## Runtime
-
-[As `_plan-checks.md` → "Runtime" says]
-
-## Risk Assessment
-
-| Id | Risk | Likelihood | Impact | Mitigation |
-|----|------|-----------|--------|------------|
-| RISK-[N] | [risk] | Low/Med/High | Low/Med/High | [how to handle] |
-
-## Dependencies
-
-[Any external dependencies: packages to install, services to configure, environment variables]
-
-## Supporting Documents
-
-- [Research](research.md) — if research was performed
-- [Data Model](data-model.md) — if data entities are involved
-- [Contracts](contracts.md) — if API changes are involved
-```
+Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → "Rules" and "Plans" (the Summary; what an older spec's plan leaves out: the Format line, the Id columns). Read `.claude/commands/_plan-checks.md` → "Runtime" and "CI-unrun tests" and write what they ask for. Read `.claude/commands/_plan-templates.md` → "plan.md" now and write the plan in that form.
 
 ## PHASE 2.5: Plan-Spec Cross-Reference Check
 
@@ -250,10 +142,11 @@ Before presenting the plan, verify completeness:
    - Revise the plan to add the missing coverage
    - If you cannot determine the implementation path, add it to the plan's Risk Assessment as: "AC-[N] has no clear implementation path — requires clarification during breakdown"
 4. Check the reverse: a File Impact file NOT in the spec's Affected Areas gets a note in File Impact as an addition discovered during planning.
-5. Every new symbol or concept in File Impact, the data model and the contracts has a Reuse Map row with its search; every "Prior art" candidate of the spec decided `reuse` or `extend` has its row (1.3 step 0); every theme of 1.4 whose files the plan touches has a decision in "Open Themes Touched".
+5. Every new symbol or concept in File Impact, the data model and the contracts has a Reuse Map row with its search (a type of a planned row: in a step's Produces); every "Prior art" candidate of the spec decided `reuse` or `extend` has its row (1.3 step 0); every theme of 1.4 whose files the plan touches has a decision in "Open Themes Touched".
 6. Every copy group and hub that 1.3 step 5 listed for a touched file has a row in "Copies and Hubs", and every group the plan would bring to a second copy has a seam task before the copy, or a copy item (`_approval.md`).
-7. Every Key Design Decisions row with an Alternatives Rejected entry names as its why the source that rules them out, the user's answer, or `recommended, not settled (autonomous)` (1.5).
-8. Run `python3 scripts/forge/spec_lint.py labels specs/[feature-name]/plan.md` and fix its blocking findings.
+7. Every File Impact row is in a Build Order step, every AC is served by a step, and a step's After names only earlier steps.
+8. Every Key Design Decisions row with an Alternatives Rejected entry names as its why the source that rules them out, the user's answer, or `recommended, not settled (autonomous)` (1.5).
+9. Run `python3 scripts/forge/spec_lint.py labels specs/[feature-name]/plan.md` and fix its blocking findings.
 
 ## PHASE 2.6: Independent Gate (plan-gate)
 
