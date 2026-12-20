@@ -33,7 +33,7 @@ None of these commands pushes or opens a pull request. That stays with you.
 | `/frg:implement W2` | The tasks of wave 2, as the "Waves" table in `tasks/README.md` lists them |
 | `/frg:implement all` | Every pending task, in dependency order |
 
-The "active feature" is the lowest-numbered feature in `specs/` that still has unfinished tasks, so earlier features get finished first. A task number with no file, an unknown wave, or an argument in no known form stops the command with a message that shows what is available.
+The "active feature" is the one whose `spec/` branch is checked out (a conductor runner: the feature it was given; a feature with no tasks yet stops with "run `/frg:breakdown` first"); on another branch, the one feature in `specs/` with unfinished tasks (with several, the command stops and lists them). A task number with no file, an unknown wave, or an argument in no known form stops the command with a message that shows what is available.
 
 ### One task, step by step
 
@@ -65,7 +65,7 @@ A failed precondition stops the run with a "contract violation" message. If an e
 
 **Checkpoint.** The command stops if anything is staged in git: commit or unstage it first, so your own work never ends up in the task's commits. An empty `[checkpoint] Pre-task N` commit gives a clean rollback point. Then `.claude/wip.md` records the task, the phase, the files being changed, the checkpoint hash and the files that were already changed or untracked before the task (the scope check leaves those alone). This file is gitignored and is never committed.
 
-**The agent writes the code.** The command never writes product code itself, even for a trivial task: it launches the agent named in the task's "Agent" field and acts as the orchestrator. The agent's prompt carries the task text, the files, the change details, the "Produces" contract (which will be checked independently), the done conditions, the relevant memory warnings, and the names of the constitution sections that govern the layers being touched. Its rules say, in short:
+**The agent writes the code.** The command never writes product code itself, even for a trivial task: it launches the agent named in the task's "Agent" field and acts as the orchestrator. The agent's prompt carries the task text, the files, the change details, the decisions it cites (with the rejected alternatives), the "Produces" contract (which will be checked independently), the done conditions, the relevant memory warnings, and the names of the constitution sections that govern the layers being touched. Its rules say, in short:
 
 - change only what the task describes. The one allowed extra is consolidation: if the change would add a second copy of existing logic, reuse or extract the shared version, or stop and report the copy;
 - pass the project's type checker and linter;
@@ -91,7 +91,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 **The repair loop.** If any check fails, a repair agent (the task's own agent) gets the exact errors (for a contract failure, what was expected and what was found) and is told to fix only those, inside the same files. Each attempt is committed and every check runs again. After three failed attempts the command stops completely, including any tasks still queued, keeps the commits and the marker for you to inspect, and suggests re-running the task after a manual fix.
 
-**Code review.** When the checks pass, the code-reviewer agent reviews every file the task changed. It receives the task, the whole constitution, memory entries, and the two review checklists (`task-review.md` and `test-lens.md`, each unless switched off) together with the test rules. Several machine outputs go with it so it does not rely on the implementer's word:
+**Code review.** When the checks pass, the code-reviewer agent reviews every file the task changed. It receives the task, its criteria and decisions, the whole constitution, memory entries, and the two review checklists (`task-review.md` and `test-lens.md`, each unless switched off) together with the test rules. Several machine outputs go with it so it does not rely on the implementer's word:
 
 - a list of the new exports in the diff. The reviewer is told not to trust the implementer's "Reuse check" lines and to search for duplicates itself; a duplicate of existing code is Critical;
 - the "Existing types" rules, so it checks every type the diff adds, inline ones included;
@@ -114,9 +114,9 @@ With a range, a list, a wave or `all`, each task gets the full treatment above, 
 
 **Dependency check.** If the next task depends on one that is not Complete, the run stops and reports how many of the queued tasks were done.
 
-**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause and resume later with `/frg:implement N`.
+**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause (the batch gate runs over the finished tasks) and resume later with the same command.
 
-**The batch gate.** In a batch, the per-task build is skipped (the tests of the changed directories still run). Instead the full build and the full test suite run once at the end of every wave, so a run over several waves is still checked at each wave boundary; without a Waves table, at the end of the queue. The gate also runs when the batch stops early, over the tasks finished so far. A failure goes to the same three-attempt repair loop. If it still fails, the tasks it covers are set back to In Progress with a note in their Completion Notes: a task must not stay Complete on code that does not build or pass its tests.
+**The batch gate.** In a batch, the per-task build is skipped (the tests of the changed directories still run). Every run but a single task is a batch (a wave, a range, a list, `all`), even when only one task is left in it. Instead the full build and the full test suite run once at the end of every wave, so a run over several waves is still checked at each wave boundary; without a Waves table, at the end of the queue. The gate also runs when the batch stops early, over the tasks finished so far. A failure goes to the same three-attempt repair loop. If it still fails, the tasks it covers are set back to In Progress with a note in their Completion Notes: a task must not stay Complete on code that does not build or pass its tests.
 
 **Context pauses.** A long batch fills Claude's context. The context-guard hook adds a warning to a tool result when the session passes 75% of the window and a stop message at 85% (both configurable). On the warning, the run finishes the current task, runs the batch gate, pauses and shows a `/compact` command with what to preserve and the task ids to resume with. On the stop message it finishes the current task but skips the batch gate. It writes a "Batch gate pending" line into `session-state.md` instead, so the next gate, or the build of the next single-task run, covers those tasks too. Without the hook, the run pauses after six tasks in the session. It never compacts on its own; you run `/compact` and resume. After any compaction while a command is still running, the `CLAUDE.md` rule "After a Compaction" has Claude re-read what the current step uses (its shared parts, checklists, `wip.md`) and, when the command's own text did not come back, the command itself, then continue at the same step.
 
