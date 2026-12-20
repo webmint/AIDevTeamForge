@@ -194,7 +194,7 @@ A runner stops, reports and waits for you in these cases:
 | 7 | The context limit of the conductor session (see below). |
 | 8 | The audit gate is closed: an audit is due, or its blocking themes are unfixed. |
 
-Every STOP report says what is blocked, gives the options with a recommendation, and gives the exact command to resume. STOPs 1, 3, 4 and 6 that concern a single feature only park that feature; STOPs 2, 5, 7 and 8 stop the whole run.
+Every STOP report says what is blocked, gives the options with a recommendation, and gives the exact command to resume. STOPs 1, 3, 4 and 6 that concern a single feature only park that feature; STOPs 2, 5, 7 and 8 stop the whole run. A breakdown that stops on the plan (a plan gap, a spec changed after its plan, a plan with no Build Order) parks the feature at the plan: resuming it runs `/frg:plan` again with the breakdown's findings, and the new plan comes back to you for approval.
 
 Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions"), `.claude/commands/frg/conduct.md` ("Park and Continue")
 

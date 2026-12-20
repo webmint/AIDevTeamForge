@@ -5,6 +5,23 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.11] - 2026-12-20
+
+A follow-up to 1.70.10: the conductor resumed a breakdown that had stopped on its plan by running the breakdown again, which stopped again.
+
+### Fixed
+- **A breakdown stopped on its plan resumes at the plan.** `/frg:conduct` parks a spec whose breakdown returned STOP 6 for a plan gap, a spec changed after its plan or a plan with no Build Order at the phase `plan re-run`, with the stop reasons; its resume launches a fresh `/frg:plan` runner given them, and the new plan comes back to the user for approval. Before, the resume asked an open question there was none of, or relaunched the breakdown. A breakdown-gate Critical still open parks the spec as before.
+- **`/frg:plan` over an existing plan** writes it again whole, as Draft, through the plan-gate and approval, and settles each point the breakdown's stop named; the old approval and gate report do not carry over. Before, nothing said what a re-run did with the approved plan.
+
+### Changed
+- `conduct.md` stays under its size ceiling: restated phrases are gone (a "local ignore" note, the reason behind running the conductor on Sonnet, an example list after the **Current** line template); in wrapper mode the conductor names the spec branch instead of a command for it.
+- Docs: `docs/autonomous-mode.md` (STOP Conditions: where a breakdown stopped on its plan resumes).
+- Template version: 1.70.10 → 1.70.11
+
+### For existing projects
+- `update.sh` replaces `frg/conduct.md` and `frg/plan.md`; an edited copy is backed up. No setting changes.
+- Not measured: a one-line conductor rule, checked by reading.
+
 ## [1.70.10] - 2026-12-20
 
 The breakdown only divides the plan. After 1.70.9 the plan writes the order of the work, but `/frg:breakdown` still searched the codebase, edited the approved plan to fix what it found, and merged steps; the plan's gaps were patched quietly instead of going back to the plan.
