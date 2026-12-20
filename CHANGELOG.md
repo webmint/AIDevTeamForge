@@ -5,6 +5,19 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.14] - 2026-12-21
+
+A duplication pass over `/frg:review` after 1.70.12. No behaviour changes.
+
+### Changed
+- **Said once**: the rule that an agent prompt carries only facts (five copies, one per agent launch) now stands where the agents are launched together; the "Skipped" and "Covered by" notes are written by their phases and put first in their report section (the report template no longer repeats each note's text).
+- **The test files are defined**: the test agent gets the test files among the changed files (before: "the feature's test files (if any were created or modified across tasks)", never defined how to find them). The performance agent's file list points to Phase 1 step 6 like the others.
+- `review.md`: 18,412 → 17,572 bytes.
+- Template version: 1.70.13 → 1.70.14
+
+### For existing projects
+- `update.sh` replaces `frg/review.md`; an edited copy is backed up. No setting changes.
+
 ## [1.70.13] - 2026-12-20
 
 The `/frg:verify` review: the command took the wrong feature with no argument, never said when a verdict is APPROVED, sent failed criteria to a command that skips finished tasks, and its REJECTED advice led into a breakdown that refuses started tasks.
