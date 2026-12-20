@@ -190,7 +190,7 @@ Source: `.claude/commands/_plan-checks.md` ("Open Decisions")
 
 The **Runtime** section exists because failures in production often come from retries and time limits nobody wrote down. For server-side work it has a row per write path (what can run it twice, what a second attempt sees after the first took effect, what redelivers a failed send, who learns of a failure) and a row per entry point (the platform time limit, the worst case, the scale it was computed at). A client feature lists, per write, whether the user can trigger it twice and what they see when it fails. A feature with none of this says "No runtime paths."
 
-Before the gate, `/frg:plan` cross-checks: every criterion has a path in the plan, every new symbol has a reuse row, every touched theme and copy group has a decision, and a label check (`spec_lint.py labels`) passes. Then come the plan-gate and the approval dialog; once approved, you run `/frg:breakdown`.
+Before the gate, `/frg:plan` cross-checks: every criterion has a path in the plan, every new symbol has a reuse row, every touched theme and copy group has a decision, every File Impact file and every criterion is in a Build Order step, and a label check (`spec_lint.py labels`) passes. Then come the plan-gate and the approval dialog; once approved, you run `/frg:breakdown`.
 
 Source: `.claude/commands/frg/plan.md` (Phases 2–3), `.claude/commands/_plan-checks.md` ("Runtime")
 
@@ -272,7 +272,7 @@ Source: `.claude/checklists/spec-gate.md`, `.claude/checklists/plan-gate.md`, `.
 
 ### Tasks
 
-A task is **one logical change** that can be verified on its own: 1–3 files (a rename across many files is still one task), 5–30 minutes of work, with a clear "done when". Each task is rated Low, Med or High risk with one reason; the order, review checkpoints and waves use that rating. Each step of the plan's Build Order becomes a task in that order (a step too large for one task splits along its files); for an older plan without one, a task comes after every task that produces what it uses, and where that leaves a choice, the order is infrastructure, types and schema, logic and data access, UI, wiring, then end-to-end tests, and within one step the riskier task first. A structural spec follows the plan's migration order, and every task must keep the existing tests passing unchanged.
+A task is **one logical change** that can be verified on its own: 1–3 files (a rename across many files is still one task), 5–30 minutes of work, with a clear "done when". Each task is rated Low, Med or High risk with one reason; the order, review checkpoints and waves use that rating. Each step of the plan's Build Order becomes a task in that order (a step too large for one task splits along its files); for an older plan without one, a task comes after every task that produces what it uses, and where that leaves a choice, the order is infrastructure, types and schema, logic and data access, UI, wiring, then end-to-end tests, and within one layer the riskier task first. A structural spec follows the plan's migration order, and every task must keep the existing tests passing unchanged.
 
 Tests travel with the code: the task that changes some code also writes its tests. Every criterion with observable behaviour gets at least one test whose title starts with the criterion id and spec tag (for example `AC-3 [spec-007]: shows the total after a discount`), so a search finds it. A feature with a UI gets a dedicated end-to-end test task for `qa-engineer`, unless the project has no end-to-end runner.
 

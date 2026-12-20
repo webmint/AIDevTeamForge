@@ -70,7 +70,7 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 | Group or hub (from `ratchet.py copies` / `hub-files.py check`) | Copies or edits | Touched by | Decision |
 |----------------------------------------------------------------|-----------------|------------|----------|
-| [ratchet copies=N regions, or hub n/window path] | [N] | [task or file] | seam task before [task] / reuse [seam] / registration seam [X] / not a copy: [reason] / hub edit stays: [reason] |
+| [ratchet copies=N regions, or hub n/window path] | [N] | [step or file] | seam task before step [N] / reuse [seam] / registration seam [X] / not a copy: [reason] / hub edit stays: [reason] |
 
 [Or: "No copy group with a copy in a touched file; no hub touched." with the two command summary lines.]
 
