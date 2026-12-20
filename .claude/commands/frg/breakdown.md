@@ -19,6 +19,7 @@ Takes an approved specification and breaks it into ordered, atomic tasks with de
 2. `plan.md` is Approved; otherwise STOP: "Run `/frg:plan` first, then get it approved."
 3. The spec has not changed since the plan: run `python3 scripts/forge/spec_lint.py hash specs/<directory>`; when its hash differs from the plan's `**Spec hash**:` line, STOP: "spec.md changed after the plan was written: run `/frg:plan specs/<directory>` again." A plan without the line passes. Autonomous mode: return `blocked` with `blockers: STOP 6 (spec changed after plan)`.
 4. When `tasks/` exists, every task in it is `Pending`; otherwise STOP: "Tasks of `<directory>` have started ([numbers and status]); a new breakdown would discard them. Finish them with `/frg:implement`, or edit the remaining task files by hand." Autonomous mode: return `blocked` with `blockers: STOP 6 (tasks started: <numbers>)`. With every task Pending, a `tasks/README.md` that is not `Rejected` and not older than `plan.md` (interactive only), ask: "A breakdown of `<directory>` exists ([its `**Status**:`, or Approved when it has none]). 1. Keep it (stop here; `/frg:implement` asks to approve a Draft one) 2. Write a new one (the old task files, README and breakdown-gate report are deleted)". Keep: stop. A new one, any other case, or autonomous mode: Phase 4 deletes them before writing.
+5. `plan.md` has a `## Build Order`; otherwise STOP: "plan.md has no Build Order (written before 1.70.9): run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan has no Build Order)`.
 
 ## PHASE 1: Load Context
 
@@ -36,11 +37,11 @@ Read these files in order:
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, all source file paths are relative to the workspace root (e.g., `SOURCE_ROOT/src/components/...`). Claude artifact paths (`specs/`, `docs/`) remain at the workspace root.
 
 For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
-1. **A file that exists**: read it completely; map what it imports and what imports it; find the change points (functions or blocks, never line numbers); estimate the scope (how many lines; a rename or a logic change); check the cascade into files File Impact does not list.
+1. **A file that exists**: read it completely; find the change points (functions or blocks, never line numbers); estimate the scope (how many lines; a rename or a logic change).
 2. **A file to be created**: its directory per the constitution's scaffolding guide; its pattern reference (the constitution's Section 7.2, or the document Section 7 points to); what must exist before it (types, interfaces, modules).
 3. **Both**: the verifiable semantics (the exports, interfaces, functions and imports that must exist after the change), the basis of the cross-task contracts; and any directory, config or package the feature needs.
 
-A file the tasks change that File Impact does not list (a spec file it omits included) goes in the README's "Files Outside the Plan", with why; the tests of a task's code, the end-to-end test task's files and the registry row the plan wrote do not count.
+**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents, or add a file, an export, a seam, a registry row or a decision the plan does not have. A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (the tests of a step's code excepted), an export a task needs that no step produces and the codebase does not have, a criterion no step serves, a gate finding that needs a change to the plan. Collect every gap, then STOP: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
 
 ## PHASE 3: Generate Task Breakdown
 
@@ -57,8 +58,8 @@ Create atomic tasks following these rules:
 Rate each task Low, Med or High with one reason (High: a change many tasks build on, possible data loss, security, a public contract). The order, the checkpoints and the waves below use it; the README's Risk Assessment records it.
 
 ### Task Ordering Rules
-- **Order**: when the plan has a `## Build Order`, each step becomes a task in its order, and Depends on names the tasks made from the steps its After lists (the last task of each); bundling never merges two steps, and a step too large for one task or needing two agents splits along its files, in order. Otherwise: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package) and lists them in Depends on. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests; within one layer, the higher-risk task (Task Risk) first. A structural spec follows the plan's Migration order instead of this layer order (next bullet).
-- **Structural specs** (spec **Type** `structural`): follow the plan's "Migration" order (a Build Order already does) — the machine check is the first task, the single definition next, then the consumer migrations (a few per task), and lowering the baselines is the last task. Every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
+- **Order**: each step of the plan's `## Build Order` becomes a task, in step order, and Depends on names the tasks made from the steps its After lists (the last task of each). A step too large for one task or needing two agents splits along its files, in order (within the step, the higher-risk part first); two steps never share a task.
+- **Structural specs** (spec **Type** `structural`): every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
 - **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag keeps a grep unique. A feature with UI gets a dedicated end-to-end test task (agent: `qa-engineer`) unless the project has no end-to-end runner. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
 - **Tests go with the code under test** — a test task or test file belongs to the agent and the task that changes the code it tests, not to the agent that owns the test directory
 
@@ -95,24 +96,15 @@ For **mechanical** tasks, assign to the agent who owns the **nearest dependency*
 
 Every task, design or mechanical, names an agent that has a file in `.claude/agents/`: when the chosen one has none, apply `_agent-assignment.md`'s missing-agent rule (its intro). When that rule ends at `general-purpose`, STOP: "No agent in `.claude/agents/` fits task [N] ([the table row]): add one, then run `/frg:breakdown` again." Autonomous mode: return `blocked` with `blockers: STOP 4 (no agent for task [N])`.
 
-#### Step 3: Consider Bundling Mechanical Tasks
-
-After assignment, check whether any mechanical task should be **bundled into its dependency** rather than standing alone:
-
-- **Bundle when**: The mechanical task is <30 lines, has exactly one dependency, and is assigned to the same agent as that dependency. Keeping it separate adds an execution wave and agent launch for trivial work.
-- **Keep separate when**: The mechanical task touches files in a different layer than its dependency, has multiple dependents that need its output as a checkpoint, or the combined task would exceed the 1-3 file limit, or the two tasks come from different Build Order steps.
-
-When bundling, merge the mechanical task's files, contracts and Done When into the parent task, then renumber so the numbers stay consecutive (`/frg:implement` ranges need every number); the dependencies, the README graph and index follow.
-
 ### Task Format
 
 For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) the fields and sections of `.claude/storage-rules.md` → "Task File Format"; Phase 4 writes each task to its file.
 
 ### Reuse Rules
 
-- Every row of the plan's Reuse Map lands in the `Reuse` field of at least one task: a `reuse` or `extend` row in every task that writes a consumer of it, a `new` row in the task that creates the shared source (that task also adds the registry row the plan wrote). A seam task from the plan's "Copies and Hubs" is ordered before the task that would add the copy.
+- Every row of the plan's Reuse Map lands in the `Reuse` field of at least one task: a `reuse` or `extend` row in every task that writes a consumer of it, a `new` row in the task that creates the shared source (with the registry row, when its step lists the registry file).
 - Every theme the plan's "Open Themes Touched" fixes in place gets a task (or a part of the task that touches its files) whose `Reuse` field says `fixes #n in <paths>` and whose Done When proves the fix.
-- A task that creates a new exported symbol that neither the Reuse Map nor a Build Order step's Produces lists is a breakdown gap: add the row to the plan (with its search) or drop the symbol.
+- A task creates no exported symbol that neither its step's Produces nor the Reuse Map lists; one it cannot do without is a plan gap (Phase 2).
 
 ### Contract Generation Rules
 
@@ -159,7 +151,7 @@ After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
 - Every "Expects" item must either already be true in the current codebase OR be produced by an upstream task's "Produces"
 - Every AC maps to at least one task, and every task to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
-- Fix what fails: an Expects with no source gets its producing task or dependency; an AC with no task gets a task; a task's `### Produces` item that no task expects and no AC needs is dropped, or kept and listed under "Contract orphans" in the summary
+- Fix what fails: an Expects with no source gets a dependency on the task that produces it; an Expects no task produces, and an AC with no task, is a plan gap (Phase 2); a task's `### Produces` item that no task expects and no AC needs is dropped, or kept and listed under "Contract orphans" in the summary
 
 ### Wave Rules
 
@@ -180,7 +172,7 @@ Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md
 
 ## PHASE 4.5: Independent Gate (breakdown-gate)
 
-Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `specs/[<KEY|NNN>-feature]/tasks/`. Apply its loop before presenting the breakdown.
+Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `specs/[<KEY|NNN>-feature]/tasks/`. Apply its loop before presenting the breakdown; a finding that needs a change to the plan is a plan gap (Phase 2), not a plan edit.
 
 ## PHASE 5: User Approval
 

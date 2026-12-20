@@ -190,7 +190,7 @@ A runner stops, reports and waits for you in these cases:
 | 3 | Anything touching credentials, accounts, paid or external services: any push beyond the routine spec-branch push, any force push, merging a pull request or merging into a remote branch, a deploy, or a change to repository, CI or cloud settings or secrets. |
 | 4 | A system-level install (package manager, runtime, global tool) or an environment problem the agent cannot fix. Project-local installs justified in the plan are routine. |
 | 5 | A destructive or irreversible operation outside the spec branch. |
-| 6 | The same blocker after three attempts: failing tests, flaky infrastructure, a review block after repair, a breakdown-gate Critical after its loop. Or a blocker only this feature has and the runner cannot clear: a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved. |
+| 6 | The same blocker after three attempts: failing tests, flaky infrastructure, a review block after repair, a breakdown-gate Critical after its loop. Or a blocker only this feature has and the runner cannot clear: a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved, a plan the breakdown cannot divide (a plan gap, or no Build Order). |
 | 7 | The context limit of the conductor session (see below). |
 | 8 | The audit gate is closed: an audit is due, or its blocking themes are unfixed. |
 
