@@ -93,7 +93,7 @@ For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.
 - **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then run `.claude/commands/_source-repo.md` → "Rollback" with the source base
 - Delete `.claude/wip.md`
 - Re-run the calling command from PHASE 1:
-  - `implement`: re-run `/frg:implement [same task number]`
+  - `implement`: re-run the interrupted task, `/frg:implement [Feature]/[N]` (wip.md's `Feature:` and task number); when the arguments were a batch or named another task, then, once it completes, run `/frg:implement` with them
   - `fix`: re-run `/frg:fix [same arguments]`
 
 **If Rollback and skip/abandon:**

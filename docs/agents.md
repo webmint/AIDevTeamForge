@@ -118,7 +118,7 @@ A generic Claude asked to "add an endpoint" will happily write a fresh helper ne
 - **Test rules.** Tests follow `.claude/commands/_test-rules.md`.
 - **Scope.** Read before editing, check `constitution.md` and `.claude/memory/MEMORY.md` first, change only what the task needs (consolidating a copy the change touches is allowed), run the type checker and linter afterwards.
 
-When `/frg:implement` launches one of them it adds its own rules on top: the task's files and change details, the constitution sections that govern those layers, the search scopes and registry for the reuse check, the "Existing types" rules pasted verbatim, and "make only the changes described". See [build to finish](feature-flow-build-to-finish.md).
+When `/frg:implement` launches one of them it adds its own rules on top: the task's files, change details, criteria and decisions, the constitution sections that govern those layers, the search scopes and registry for the reuse check, the "Existing types" rules pasted verbatim, and "make only the changes described". See [build to finish](feature-flow-build-to-finish.md).
 
 ## Summary
 

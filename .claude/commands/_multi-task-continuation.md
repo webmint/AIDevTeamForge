@@ -4,19 +4,21 @@ user-invocable: false
 ---
 # Multi-Task Continuation
 
-This file is read by `/frg:implement` when the task queue (built in Phase 1.1) contains more than one task. Read this after Phase 5.2 (context maintenance) completes for the current task.
+This file is read by `/frg:implement` for a batch (Phase 1.1: every argument form but a single task). Read this after Phase 5.2 (context maintenance) completes for the current task.
 
 Context from the caller: the remaining task queue, the current feature directory.
 
 ## Queue Processing
+
+**The run's argument** (for a resume): a wave, a range or `all` as given (each skips tasks already Complete); a list: its remaining task ids.
 
 After Phase 5.2 completes for the current task:
 
 1. Remove the completed task from the queue
 2. If the queue is empty → run the **Batch Gate** below, then report the Multi-Task Final Report.
 3. If the queue has remaining tasks:
-   a. **Dependency check**: Verify the next task's dependencies are all satisfied (marked Complete). If not, stop and report: "Task [N] is blocked by incomplete dependency Task [M]. Completed [X] of [Y] queued tasks."
-   a2. **Review checkpoint gate**: Read the next task's header. If `Review checkpoint: Yes`:
+   a. **Wave boundary**: if the task just completed is the last task of its wave and more tasks remain in the queue, run the **Batch Gate** now (before the next wave starts).
+   b. **Review checkpoint gate**: Read the next task's header. If `Review checkpoint: Yes`:
       ```
       ⏸️ REVIEW CHECKPOINT before Task [N]: [title]
 
@@ -27,15 +29,14 @@ After Phase 5.2 completes for the current task:
       Options:
       1. **Continue** — contracts pass, proceed to Task [N]
       2. **Review** — show git diff from preceding tasks before continuing
-      3. **Pause** — stop execution here, resume later with /frg:implement [N]
+      3. **Pause** — stop execution here, resume later with /frg:implement [the run's argument]
       ```
       **Autonomous mode** (`_autonomous-mode.md`, point `checkpoint`): "Continue".
       Wait for user response:
-      - **Continue**: proceed to step b.
+      - **Continue**: proceed to step c.
       - **Review**: show `git diff` for the preceding tasks' commits. After user reviews, ask again: Continue or Pause.
-      - **Pause**: clean up WIP state (delete `.claude/wip.md`), stop execution. Report completed tasks so far.
-   a3. **Wave boundary**: if the task just completed is the last task of its wave and more tasks remain in the queue, run the **Batch Gate** now (before the next wave starts).
-   b. **Context health**: The context guard hook (`.claude/hooks/forge/context-guard.py`) adds a `CONTEXT GUARD` message to a tool result when the main-session context passes its thresholds (default 75 % / 85 % of the window).
+      - **Pause**: clean up WIP state (delete `.claude/wip.md`), run the **Batch Gate** over the tasks completed so far, stop execution. Report completed tasks so far.
+   c. **Context health**: The context guard hook (`.claude/hooks/forge/context-guard.py`) adds a `CONTEXT GUARD` message to a tool result when the main-session context passes its thresholds (default 75 % / 85 % of the window).
       **Autonomous mode** (`_autonomous-mode.md`, point `context`): a runner ignores the task count; on a guard message it finishes the current task, runs the Batch Gate over the completed tasks (unless the stop message forbids it), and returns `status: paused (context)` with `next` naming the remaining tasks — never the compaction prompt.
       - If a `CONTEXT GUARD` **stop** message appeared since the current task started: do not run the Batch Gate; record `Batch gate pending:` as described there, then **pause execution** and present the compaction command below.
       - If a `CONTEXT GUARD` **wind-down** message appeared, **or** — when the guard is not installed — 6+ tasks were completed this session (the "Tasks completed this session" count in session-state.md): run the **Batch Gate** over the tasks completed so far, then **pause execution** and present the compaction command:
@@ -45,20 +46,20 @@ After Phase 5.2 completes for the current task:
 
         /compact Preserve: (1) Current task statuses from specs/[feature]/tasks/README.md, (2) All entries from .claude/memory/MEMORY.md, (3) Constitution rules referenced during this session, (4) Next task's file list and change details from its task file, (5) Session state from .claude/session-state.md, (6) Comment rule: implementing agents add a doc comment only on exported or public API whose name and types do not say it all; the code-reviewer checks comments (TR-27, TR-28). Feature-level docs in docs/ are handled by the tech-writer at /frg:finalize time, (7) Completion Notes sections from all completed task files in specs/[feature]/tasks/ — these contain prior decisions, actual files changed, and deviations that inform later tasks. Discard: file contents already committed, old error outputs, superseded diffs, resolved discussions.
 
-        Then resume with: /frg:implement [remaining-task-ids]
+        Then resume with: /frg:implement [the run's argument]
         ```
         Stop execution here. Do NOT continue to the next task without user-initiated compaction.
       - Otherwise: continue without compaction.
-   c. **Loop back** to Phase 1 for the next task in the queue. The task queue carries over — do not re-parse `$ARGUMENTS`.
+   d. **Loop back** to Phase 1 for the next task in the queue. The task queue carries over — do not re-parse `$ARGUMENTS`.
 
 ## Batch Gate
 
 **When it runs**:
 - after the last task of each wave in the queue (the "Waves" table in `tasks/README.md`), so a queue that spans several waves (`all`, a long range) is still checked at every wave boundary; without a Waves table, after the last task of the queue;
-- when execution stops early (blocked dependency, Critical, wind-down), over the tasks completed so far;
+- when execution stops early (Critical, a contract violation, wind-down, a Pause at a review checkpoint), over the tasks completed so far;
 - **not** on a context-guard STOP: then finish the current task, write `Batch gate pending: [task numbers]` into `.claude/session-state.md`, and stop. The next batch gate (or the build of the next single-task run) covers those tasks too; remove the line once a gate has passed.
 
-**Covers**: every task completed since the last passing batch gate, including tasks listed in a `Batch gate pending:` line of session-state.md.
+**Covers**: every task completed since the last passing batch gate, including tasks listed in a `Batch gate pending:` line of session-state.md. A gate that covers no task (one just passed at the wave boundary) is skipped.
 
 **Steps**:
 
@@ -69,7 +70,7 @@ After Phase 5.2 completes for the current task:
 
 ## Multi-Task Final Report
 
-When all queued tasks are complete (or execution stops due to failure/blocked dependency):
+When all queued tasks are complete (or execution stops early):
 
 ```
 ## Batch Execution Complete

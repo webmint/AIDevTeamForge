@@ -21,17 +21,16 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
   - **Comma-separated** (e.g. `1,3,5`): Execute these tasks sequentially in the active feature. Each task gets the full Phase 0–5 treatment.
   - **Range** (e.g. `1-5`): Execute tasks 1 through 5 sequentially.
   - **Wave** (e.g. `W2`): Execute the tasks of that wave, as listed in the feature's `tasks/README.md` "Waves" table.
-  - **`all`**: Execute all pending tasks in the active feature, in dependency order.
+  - **`all`**: Execute all pending tasks in the active feature, in number order (the breakdown numbers a task after its dependencies).
 
 ## Prerequisites
 
 1. Task files must exist in `specs/<KEY|NNN>-feature/tasks/`
-2. The specified task's dependencies must all be completed (status: Complete)
-3. If dependencies are not met, inform the user which tasks must be completed first
+2. Each task's dependencies are Complete or come earlier in the same queue (checked in 1.1.1)
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task description and its Change Details; `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [N]`; `<RECORD>` yes.
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task file's path, its description and Change Details, the spec criteria it addresses and its decisions (verbatim, as the implementer prompt's `## Acceptance Criteria` and `## Decisions`); `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [Feature]/[N]` (the directory name); `<RECORD>` yes.
 
 WIP commits accumulate for `/frg:finalize`; never run `git reset --soft` during `/frg:implement`.
 
@@ -50,9 +49,10 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 ### 1.1: Resolve Feature Directory and Build Task Queue
 
 First, resolve the **active feature** (used by all formats except `feature/task`):
-- Find the feature directory in `specs/` with incomplete tasks (at least one task not marked Complete)
-- If multiple features have incomplete tasks, use the **lowest numbered** one (finish earlier features first)
-- If all features are complete, inform the user there are no pending tasks
+- A runner: the `Feature:` of its prompt.
+- Otherwise, on a branch `spec/<directory>` (the workspace's current branch, `git branch --show-current`, never `-C $SOURCE_ROOT`; `/frg:specify` names the spec branch after its directory) whose directory exists in `specs/`: that directory; with no `tasks/` in it, STOP: "No tasks yet for `<directory>`: run `/frg:breakdown` first."
+- Otherwise the one directory in `specs/` with a task not marked Complete. With several, STOP: "Several features have pending tasks: [directories]. Check out (or create: `git checkout -b spec/<directory>`) the feature's `spec/` branch to run a wave or `all`, or name one task (`/frg:implement <directory>/<task>`)."
+- With none, inform the user there are no pending tasks
 
 Then, build the **task queue** based on `$ARGUMENTS`:
 
@@ -61,12 +61,11 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 - Task queue = `[part after /]` (single task)
 
 **If `$ARGUMENTS` is `all`**:
-- Task queue = all pending tasks in the active feature, sorted by number, filtered to those whose dependencies are already satisfied or will be satisfied by earlier tasks in the queue
+- Task queue = all pending tasks in the active feature, sorted by number (dependencies: 1.1.1)
 
 **If `$ARGUMENTS` contains `,`** (e.g. `1,3,5`):
 - Parse as comma-separated list of task numbers
 - Task queue = those tasks in the given order
-- Validate each task exists and is not already Complete
 
 **If `$ARGUMENTS` matches the pattern `number-number`** (e.g. `1-5`, `01-10` — both parts must be numeric):
 - Parse as range: start number to end number (inclusive)
@@ -87,39 +86,40 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 **If `$ARGUMENTS` matches none of the above patterns**:
 - STOP with: "Unrecognized argument format: `[input]`. Expected: a task number (e.g. `3`), range (`1-5`), wave (`W2`), comma list (`1,3,5`), `all`, or feature/task (`001/3`)."
 
+Every form but a single task (a number, `feature/task`, empty) makes a **batch**, even when it resolves to one task: the batch gate runs at its end (5.3).
+
 ### 1.1.1: Validate Task Queue
 
 Validate every task number in the queue before proceeding:
 
 1. For each task number in the queue, check that a matching task file exists in `specs/<KEY|NNN>-feature/tasks/` (glob `NNN-*.md`, NNN being the task number, zero-padded).
 2. If any task number has no matching file, STOP with: "Task [N] does not exist in `specs/[feature]/tasks/`. Available tasks: [list available task numbers and titles]."
-3. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
+3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it under "Tasks skipped/blocked" in the Multi-Task Final Report (a range, a wave and `all` skip it already).
+4. Every task in a queued task's "Depends on" is Complete or comes earlier in the queue; otherwise STOP with: "Task [N] is blocked by Task [M], which is not Complete and not earlier in the queue. Run it first or add it to the queue." Autonomous mode: return `blocked` with `blockers: STOP 6 (Task [N] blocked by Task [M])`.
+5. Every queued task's "Agent" has a file in `.claude/agents/`; otherwise STOP with: "Task [N] names agent `[name]`, which is not in `.claude/agents/`. Correct the task's Agent field, then run `/frg:implement` with the same arguments again." Autonomous mode: return `blocked` with `blockers: STOP 4 (agent [name] missing)`.
+6. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
+7. In a batch, at the start of the run only (not on the continuation's step d loop back: its step b has shown it): when the queue's first task says `Review checkpoint: Yes` and a task in its "Depends on" is Complete, show the review checkpoint of `.claude/commands/_multi-task-continuation.md` → step b (read it now; the preceding tasks are those in its "Depends on") before Phase 2. Autonomous mode (point `checkpoint`): "Continue".
 
-In a multi-task queue the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
+In a batch the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
 
 ### 1.2: Load Context
 
-0. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under the Source Root.
-0b. Read `.claude/session-state.md` if it exists.
+1. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under the Source Root.
+2. Read `.claude/session-state.md` if it exists.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
      - **Feature matches** → use the session state as-is (context load count carries over).
      - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale.
    - If context load is "heavy", recommend /compact to the user before proceeding.
    - **Autonomous mode**: a runner skips the reset and the /compact recommendation (`_autonomous-mode.md` → "Session state"); reading the file stays.
-1. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
-2. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
-3. Read the feature's `spec.md` and `plan.md`
-4. Read `constitution.md`
-5. Read `.claude/memory/MEMORY.md`
-6. Read the files in the task's "Files" section: whole up to about 500 lines in all; beyond that, only the functions or blocks the Change Details name.
-7. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
-8. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
-
-Verify:
-- Task exists and is not already completed
-- All dependencies (listed in "Depends on") are marked complete
-- The assigned agent matches what's available
+3. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
+4. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
+5. Read the feature's `spec.md` and `plan.md`
+6. Read `constitution.md`
+7. Read `.claude/memory/MEMORY.md`
+8. Read the files in the task's "Files" section: whole up to about 500 lines in all; beyond that, only the functions or blocks the Change Details name.
+9. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
+10. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
 
 ## PHASE 2: Pre-Flight Check
 
@@ -133,7 +133,7 @@ Before writing code, verify:
      - Identify which upstream task should have produced it (check the task's "Depends on" and the upstream task's "Produces")
      - If the upstream task is marked Complete but its postcondition is not met, report: **"Contract violation: Task [N] expects [X] but it's not present. Task [M] (which should have produced it) is marked Complete. Task [M]'s output may be semantically incorrect. Review Task [M]'s code before proceeding."**
      - If the precondition references something that should already exist in the codebase (no upstream task), report: **"Contract violation: Task [N] expects [X] but it's not present in the codebase. The breakdown may be based on stale assumptions."**
-     - STOP execution — do not proceed to Phase 3
+     - STOP execution — do not proceed to Phase 3. Autonomous mode: return `blocked` with `blockers: STOP 6 (contract violation: [X])`; the conductor parks the spec.
 
 Then run `_implement-pipeline.md` → "Checkpoint".
 
@@ -167,6 +167,9 @@ You are executing Task [N] from an approved task breakdown.
 ## Acceptance Criteria
 [The spec's acceptance criteria this task addresses, verbatim]
 
+## Decisions
+[Each decision the task's `Decisions` field or its Change Details cite, verbatim with its source: the spec's Decisions item, or the plan's Key Design Decisions row with its Chosen Approach, Why and Alternatives Rejected. Omit this section when the task cites none.]
+
 ## Files to Change
 [List from breakdown]
 
@@ -193,7 +196,7 @@ These postconditions will be independently verified after you complete.
 ## Do NOT
 - Refactor surrounding code (consolidating a copy your change touches is not refactoring; see rule 1)
 - Add features not in the task
-- Change files not listed above (unless absolutely necessary for compilation)
+- Change files not listed above, except an extraction's direct consumers (rule 1) or a file compilation needs
 - Commit (the command commits)
 ```
 
@@ -272,7 +275,9 @@ Context: the current feature directory, the task number and title just completed
 
 ### 5.3: Multi-Task Continuation
 
-Only when the task queue (built in Phase 1.1) holds more than one task; in single-task mode, skip this step.
+Right after a Phase 0 Resume (once, for the resumed task): build the queue from `$ARGUMENTS` (Phase 1.1), skipping tasks already Complete. Empty arguments, or the resumed task itself: stop. A number or `feature/task` naming another task: run it from Phase 1. A batch: go on below.
+
+Otherwise, only in a batch (Phase 1.1); a single task skips this step.
 
 Read `.claude/commands/_multi-task-continuation.md` and follow its instructions.
 Context: the remaining task queue, the current feature directory.

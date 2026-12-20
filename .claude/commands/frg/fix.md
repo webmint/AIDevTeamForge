@@ -213,7 +213,7 @@ You are fixing a diagnosed bug.
 ## Do NOT
 - Refactor surrounding code
 - Add features not related to the bug
-- Change files not listed above (unless absolutely necessary for compilation)
+- Change files not listed above, except a shared definition rule 1 extracts (within the 5-file limit) or a file compilation needs
 - Commit (the command commits)
 ```
 
