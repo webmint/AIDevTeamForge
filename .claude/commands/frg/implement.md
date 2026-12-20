@@ -97,7 +97,8 @@ Validate every task number in the queue before proceeding:
 3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it under "Tasks skipped/blocked" in the Multi-Task Final Report (a range, a wave and `all` skip it already).
 4. Every task in a queued task's "Depends on" is Complete or comes earlier in the queue; otherwise STOP with: "Task [N] is blocked by Task [M], which is not Complete and not earlier in the queue. Run it first or add it to the queue." Autonomous mode: return `blocked` with `blockers: STOP 6 (Task [N] blocked by Task [M])`.
 5. Every queued task's "Agent" has a file in `.claude/agents/`; otherwise STOP with: "Task [N] names agent `[name]`, which is not in `.claude/agents/`. Correct the task's Agent field, then run `/frg:implement` with the same arguments again." Autonomous mode: return `blocked` with `blockers: STOP 4 (agent [name] missing)`.
-6. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
+6. At the start of the run only (on a loop back from 5.3, step b of the continuation has shown it): when the queue's first task says `Review checkpoint: Yes` and a task in its "Depends on" is Complete, show the review checkpoint of `.claude/commands/_multi-task-continuation.md` → step b (read it now; the preceding tasks are those in its "Depends on") before Phase 2. Autonomous mode (point `checkpoint`): "Continue".
+7. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
 
 In a batch the current task is always the first item; after it completes (Phase 4), Phase 5.3 (Multi-Task Continuation) processes the rest.
 

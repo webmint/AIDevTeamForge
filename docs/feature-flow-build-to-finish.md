@@ -110,11 +110,11 @@ Source: `.claude/commands/frg/implement.md`, `.claude/commands/_implement-pipeli
 
 ### Several tasks in one run
 
-With a range, a list, a wave or `all`, each task gets the full treatment above, and the command does four more things: one before the first task, three between tasks.
+With a range, a list, a wave or `all`, each task gets the full treatment above, and the command does four more things.
 
 **Dependency check.** Before the first task, every queued task's dependencies must be Complete or earlier in the queue; otherwise the run stops before it starts and names the blocking task. A task already Complete is skipped (a single task named that way stops).
 
-**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause (the batch gate runs over the finished tasks) and resume later with the command it shows (the same wave, range or `all`; a list's remaining tasks).
+**Review checkpoints.** The breakdown can mark a task `Review checkpoint: Yes`, usually where a risky part starts. Before such a task, also when it is the first task of the run (a wave starts at it), the run pauses and lists the preceding tasks with their contract counts. You can continue, look at the diff of those tasks first, or pause (the batch gate runs over the finished tasks) and resume later with the command it shows (the same wave, range or `all`; a list's remaining tasks).
 
 **The batch gate.** Every run but a single task is a batch (a wave, a range, a list, `all`), even when only one task is left in it. In a batch, the per-task build is skipped (the tests of the changed directories still run). Instead the full build and the full test suite run once at the end of every wave, so a run over several waves is still checked at each wave boundary; without a Waves table, at the end of the queue. The gate also runs when the batch stops early, over the tasks finished so far. A failure goes to the same three-attempt repair loop. If it still fails, the tasks it covers are set back to In Progress with a note in their Completion Notes: a task must not stay Complete on code that does not build or pass its tests.
 
