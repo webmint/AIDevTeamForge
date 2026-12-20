@@ -57,8 +57,8 @@ Create atomic tasks following these rules:
 Rate each task Low, Med or High with one reason (High: a change many tasks build on, possible data loss, security, a public contract). The order, the checkpoints and the waves below use it; the README's Risk Assessment records it.
 
 ### Task Ordering Rules
-- **Order**: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package) and lists them in Depends on. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests; within one step, the higher-risk task (Task Risk) first. A structural spec follows the plan's Migration order instead of this layer order (next bullet).
-- **Structural specs** (spec **Type** `structural`): follow the plan's "Migration" order — the machine check is the first task, the single definition next, then the consumer migrations (a few per task), and lowering the baselines is the last task. Every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
+- **Order**: when the plan has a `## Build Order`, each step becomes a task in its order, and Depends on names the tasks made from the steps its After lists (the last task of each); bundling never merges two steps, and a step too large for one task or needing two agents splits along its files, in order. Otherwise: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package) and lists them in Depends on. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests; within one layer, the higher-risk task (Task Risk) first. A structural spec follows the plan's Migration order instead of this layer order (next bullet).
+- **Structural specs** (spec **Type** `structural`): follow the plan's "Migration" order (a Build Order already does) — the machine check is the first task, the single definition next, then the consumer migrations (a few per task), and lowering the baselines is the last task. Every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
 - **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag keeps a grep unique. A feature with UI gets a dedicated end-to-end test task (agent: `qa-engineer`) unless the project has no end-to-end runner. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
 - **Tests go with the code under test** — a test task or test file belongs to the agent and the task that changes the code it tests, not to the agent that owns the test directory
 
@@ -100,7 +100,7 @@ Every task, design or mechanical, names an agent that has a file in `.claude/age
 After assignment, check whether any mechanical task should be **bundled into its dependency** rather than standing alone:
 
 - **Bundle when**: The mechanical task is <30 lines, has exactly one dependency, and is assigned to the same agent as that dependency. Keeping it separate adds an execution wave and agent launch for trivial work.
-- **Keep separate when**: The mechanical task touches files in a different layer than its dependency, has multiple dependents that need its output as a checkpoint, or the combined task would exceed the 1-3 file limit.
+- **Keep separate when**: The mechanical task touches files in a different layer than its dependency, has multiple dependents that need its output as a checkpoint, or the combined task would exceed the 1-3 file limit, or the two tasks come from different Build Order steps.
 
 When bundling, merge the mechanical task's files, contracts and Done When into the parent task, then renumber so the numbers stay consecutive (`/frg:implement` ranges need every number); the dependencies, the README graph and index follow.
 
@@ -112,7 +112,7 @@ For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) 
 
 - Every row of the plan's Reuse Map lands in the `Reuse` field of at least one task: a `reuse` or `extend` row in every task that writes a consumer of it, a `new` row in the task that creates the shared source (that task also adds the registry row the plan wrote). A seam task from the plan's "Copies and Hubs" is ordered before the task that would add the copy.
 - Every theme the plan's "Open Themes Touched" fixes in place gets a task (or a part of the task that touches its files) whose `Reuse` field says `fixes #n in <paths>` and whose Done When proves the fix.
-- A task that creates a new exported symbol the Reuse Map does not list is a breakdown gap: add the row to the plan (with its search) or drop the symbol.
+- A task that creates a new exported symbol that neither the Reuse Map nor a Build Order step's Produces lists is a breakdown gap: add the row to the plan (with its search) or drop the symbol.
 
 ### Contract Generation Rules
 
@@ -159,7 +159,7 @@ After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
 - Every "Expects" item must either already be true in the current codebase OR be produced by an upstream task's "Produces"
 - Every AC maps to at least one task, and every task to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
-- Fix what fails: an Expects with no source gets its producing task or dependency; an AC with no task gets a task; a Produces no task expects and no AC needs is dropped, or kept and listed under "Contract orphans" in the summary
+- Fix what fails: an Expects with no source gets its producing task or dependency; an AC with no task gets a task; a task's `### Produces` item that no task expects and no AC needs is dropped, or kept and listed under "Contract orphans" in the summary
 
 ### Wave Rules
 

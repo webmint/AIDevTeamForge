@@ -5,6 +5,31 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.9] - 2026-12-20
+
+The plan orders the work; the breakdown divides it. Until now `/frg:breakdown` decided the order of the work from the project's layers and found missing pieces itself, editing the approved plan to add them. The plan already knows what each change produces and needs, so it now writes the order.
+
+### Added
+- **The plan writes a Build Order** (`/frg:plan` Phase 1.6, a `## Build Order` table in `plan.md`): numbered steps, each one logical change in 1–3 files, with its files, what it produces (every new exported name: function, type, table, file), what it serves (criteria, decisions, a seam, a theme) and the earlier steps it follows. Every File Impact row lies in a step; tests go with their code; a feature with UI gets an end-to-end step unless the project has no runner; a seam from "Copies and Hubs" comes before the step that would add the copy; a structural spec follows its Migration order. Documentation Impact is not a step. A type that only types a planned row's parameter or result is named in its step's Produces instead of a Reuse Map row.
+- The plan's cross-check (Phase 2.5) adds: every File Impact row is in a step, every criterion is served by a step, a step follows only earlier steps. The plan-gate adds PG-A16 for the same.
+
+### Changed
+- **The breakdown follows the Build Order**: each step becomes a task in its order, Depends on names the tasks of the steps the step follows, bundling never merges two steps, and a step too large for one task or needing two agents splits along its files. A plan without a Build Order (written before 1.70.9) keeps the old ordering by layers. A new export that neither the Reuse Map nor a step's Produces lists is still a gap (BG-10).
+- The `plan.md` template moved from `/frg:plan` to `.claude/commands/_plan-templates.md` → "plan.md", next to the templates of the supporting documents; Phase 2 reads it.
+- `_approval.md`: the plan's reader's version includes the order of the work.
+- Docs: `docs/feature-flow-spec-to-tasks.md` (the Build Order, the breakdown's order, the cross-check, the plan-gate).
+- Template version: 1.70.8 → 1.70.9
+
+### For existing projects
+- `update.sh` replaces `frg/plan.md`, `frg/breakdown.md`, `_plan-templates.md` and `_approval.md`; an edited copy is backed up. No setting changes.
+- `.claude/checklists/plan-gate.md` and `breakdown-gate.md` are project-owned and are not replaced: PG-A16 (the Build Order covers File Impact and the criteria, steps follow only earlier steps), BG-03 (the order follows the plan's Build Order, else the project's layers) and BG-10 (a step's Produces counts as listed) reach new installs; copy them by hand, or an old BG-03 may ask the breakdown to reorder a Build Order that departs from layer order.
+- Plans approved before 1.70.9 have no Build Order; their breakdown orders by layers as before.
+- **Measured** (`/frg:plan` then `/frg:breakdown` on the same approved specs: a small feature 3 times and a large one 3 times per side; about $90 in all):
+  - Every plan wrote a Build Order with every changed File Impact file in a step (6 of 6; before, none).
+  - The breakdown edited the approved plan in fewer places: 24 → 10 changed lines over 6 runs (the small feature: 3 → 0). Gate findings 36 → 28; "an export the plan does not list" 1 → 0.
+  - Tasks followed the step order in 5 of 6 runs. Where a task left its step, the breakdown had added something the plan did not have: a seam for a copy it found, registry rows the plan left to `/frg:finalize`, or two steps' files in one task. That is the breakdown still deciding; the next release takes it up.
+  - Held: every criterion in a task, no forward dependencies, the same number of tasks. Cost of plan and breakdown together 0.97x (small) and 0.91x (large).
+
 ## [1.70.8] - 2026-12-20
 
 The `/frg:breakdown` follow-up: a duplication and logic audit of the command after 1.70.6. The approval of a breakdown was recorded nowhere, the command could take the wrong feature, and several Phase 3 rules used a value before it was set or asked for something the task format could not hold.
