@@ -8,20 +8,23 @@ Verifies completed tasks against the original specification's acceptance criteri
 ```
 
 ## Arguments
-- `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty, use the most recently modified spec in `specs/`.
+- `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty:
+  - on a branch `spec/<directory>` (`git branch --show-current`) whose directory exists in `specs/`: that directory;
+  - otherwise the one feature whose spec is not `Complete` and whose tasks are all `Complete` (a change spec, which has none, once `/frg:fix` has built it). With several, STOP: "Several features are ready to verify: [directories]. Name one: `/frg:verify specs/<directory>`." With none, STOP: "No built feature to verify: name it: `/frg:verify specs/<directory>`."
 
 ## PHASE 1: Load Context
 
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, run type-checking and linting commands inside that directory.
 
-1. Read the spec file (from `$ARGUMENTS` or most recent feature directory in `specs/`)
+1. Read the spec file of the feature resolved under Arguments
 2. Read the feature's `plan.md`
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/`
 4. Read `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:verify`."
 5. Read `.claude/memory/MEMORY.md`
+6. The changed files: `/frg:review` Phase 1 step 6 (its `<base>` and exclusions; in the Source Root in wrapper mode)
 
-**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/frg:review` Phase 1 step 6, in the Source Root in wrapper mode. Where a step names `/frg:implement`, `/frg:plan` or `/frg:breakdown` to fix a gap, read `/frg:fix bugs/NNN-*.md` for each issue Phase 9 files (the spec is In Progress, so `/frg:fix specs/<KEY|NNN>-*` no longer applies).
+**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). Where a step names `/frg:implement`, `/frg:plan` or `/frg:breakdown` to fix a gap, read `/frg:fix bugs/NNN-*.md` for each issue Phase 9 files (the spec is In Progress, so `/frg:fix specs/<KEY|NNN>-*` no longer applies).
 
 ## PHASE 2: Read Review Report
 
@@ -77,7 +80,7 @@ If it exists, launch the **ac-verifier** agent with:
 3. `AC_VERIFICATION_URL` from `.claude/project-config.json`
 4. `AC_VERIFICATION_API_BASE` from `.claude/project-config.json`
 5. `AC_VERIFICATION` mode (`auto`/`browser-only`/`api-only`)
-6. The list of changed files across all tasks (for code-reading fallback on items that cannot be browser/API verified)
+6. The changed files (Phase 1 step 6; for code-reading fallback on items that cannot be browser/API verified)
 7. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
@@ -112,10 +115,7 @@ Generate the same checklist table (without the Category column), and record why 
 
 ### 3.4: Handle Failures
 
-If ANY criterion is FAIL or PARTIAL:
-- Identify what's missing
-- Suggest which task needs to be re-executed or a new task to address the gap
-- Do NOT attempt to fix it in this command — that's what `/frg:implement` is for
+A criterion that is FAIL or PARTIAL is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`. This command fixes nothing.
 
 ## PHASE 3.5: Intent Check
 
@@ -137,7 +137,7 @@ Flag any inconsistencies as Critical issues.
 
 ### 4.2: Automated Checks
 
-Run these on ALL changed files across all tasks. Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>` and bypass build caches (see `_implement-pipeline.md` → "Verify", "Build caches"):
+Run these on the changed files (Phase 1 step 6). Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>` and bypass build caches (see `_implement-pipeline.md` → "Verify", "Build caches"):
 - **Type checker**: Run the Type Check Command from CLAUDE.md and report result
 - **Linter**: Run the Lint Command from CLAUDE.md on all changed files and report result
 - **Build** (if Build Command is specified in CLAUDE.md): Run the build command and report result. For wrapper mode projects, run inside the Source Root directory. Skip if no Build Command is configured
@@ -145,6 +145,11 @@ Run these on ALL changed files across all tasks. Run each command check through 
 - **Leftover artifacts**: Check for debug logs, bare TODOs, commented-out code across all changed files
 
 ## PHASE 5: Generate Verification Report
+
+**The verdict**:
+- **APPROVED**: every criterion PASS (MANUAL and SKIPPED rows listed for the user), no Critical issue, the type check, lint and build pass, and no included intent surface is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
+- **NEEDS WORK**: a Critical issue, a FAIL or PARTIAL criterion, or a failed check that code can fix.
+- **REJECTED**: the spec itself is wrong (the request cannot be met as specified, or meeting it needs another design); the rework is a new feature (Phase 8).
 
 Read `.claude/commands/_writing.md` → "Reports" first, then save the report to `specs/[feature]/verification.md` (a rerun overwrites it):
 
@@ -202,8 +207,8 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 ### Overall Verdict
 [APPROVED / NEEDS WORK / REJECTED]
 
-[If NEEDS WORK: specific tasks that need re-execution or new tasks needed]
-[If APPROVED: ready for finalize]
+[If NEEDS WORK: the issues to fix]
+[If APPROVED: ready for finalize; the Warnings left open]
 ```
 
 Commit the verification report:
@@ -221,8 +226,7 @@ If all acceptance criteria pass, code quality checks pass and no included intent
 
 If issues found:
 1. Keep spec status as "In Progress"
-2. Add the issues to the relevant task files (when Phase 9 runs: at its end, only those it files no bug for)
-3. Suggest next steps
+2. Suggest next steps (Phase 8); Phase 9.5 adds the issues it files no bug for to their task files
 
 ## PHASE 7: Memory Update
 
@@ -241,9 +245,9 @@ Keep memory entries concise (1-2 lines each). Link to specific files if relevant
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
 
-- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash."
+- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open, one line each.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
-- If REJECTED: "Critical issues found that require revisiting the spec. [Describe the fundamental problem]. To address: revise the spec with `/frg:specify`, then re-run `/frg:plan` and `/frg:breakdown`. The current task breakdown should not be re-executed as-is."
+- If REJECTED: "The spec itself needs revisiting: [the fundamental problem]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:specify` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 
@@ -286,8 +290,8 @@ Based on the number of Critical + Warning issues, add context-aware guidance:
 
 **7+ issues:**
 ```
-[N] issues found. This many failures may indicate deeper issues with the implementation.
-Consider re-running `/frg:implement` for the affected tasks rather than fixing individually.
+[N] issues found. This many failures may mean the spec or the plan was wrong:
+check that before fixing them one by one (a wrong spec is REJECTED, a new feature).
 ```
 
 ### 9.3: Offer Batch Bug Filing
@@ -339,4 +343,4 @@ After fixes, run `/frg:verify` to confirm.
 
 ### 9.5: Task Files
 
-After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to its task file (Phase 6 step 2).
+After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to the task file whose code it concerns.

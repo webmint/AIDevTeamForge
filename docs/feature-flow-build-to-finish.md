@@ -204,7 +204,7 @@ Source: `.claude/commands/frg/review.md`
 
 ## /frg:verify: does the feature do what was asked?
 
-`/frg:verify` checks the finished feature against its spec and against your original request, runs the integration checks, and gives a verdict. It never changes source code and never calls `/frg:fix`; you decide what happens next.
+`/frg:verify` checks the finished feature against its spec and against your original request, runs the integration checks, and gives a verdict. It never changes source code and never calls `/frg:fix`; you decide what happens next. With no argument it takes the feature of the checked-out `spec/<directory>` branch, else the one built feature whose spec is not yet complete.
 
 **Review findings.** If `review.md` exists, Critical and High security findings become Critical issues, Medium becomes Warning, performance problems that break a criterion become Warnings, and test-coverage gaps become Warnings. For the adoption, structural and comment-truth sections, `/frg:verify` re-runs the structural commands and re-reads each cited line: a finding still there keeps its severity, a fixed one is noted as fixed after review. Without a review report, `/frg:verify` warns and goes on, but the verdict is weaker.
 
@@ -232,13 +232,13 @@ The check is skipped only for old specs that never recorded the request. An empt
 
 | Verdict | Meaning | Next step |
 |---------|---------|-----------|
-| APPROVED | All criteria pass, the checks pass, no included intent item is open | `/frg:finalize` |
+| APPROVED | All criteria pass, no Critical issue, the checks pass, no included intent item is open; Warnings stay open items | `/frg:finalize` |
 | NEEDS WORK | Fixable issues | Fix them (see below), then `/frg:verify` again |
-| REJECTED | A fundamental problem with the spec itself | Revise the spec with `/frg:specify`, then `/frg:plan` and `/frg:breakdown` again; do not re-run the current tasks as they are |
+| REJECTED | A fundamental problem with the spec itself | Start the rework as a new feature with `/frg:specify`, naming this one and its verification report; this feature's tasks are done and are not re-run |
 
 On approval, and only if every task file is Complete, the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec stays In Progress, and each issue not filed as a bug (below) is added to its task file. Either way, `/frg:verify` adds lessons to `MEMORY.md`, even when everything passed.
 
-**Issues and bug files.** With "needs work", the issues are listed with a suggested action each: `/frg:fix` for code issues, `/frg:refresh-docs` for documentation gaps. The advice depends on how many there are: with one to three, fix them in this session; with four to six, run `/compact` every two or three fixes; with seven or more, the implementation may have deeper problems and re-running the affected tasks is suggested. You can then file all, some or none of the issues as bug files. Each file in `bugs/` gets the next free number (checked across all worktrees) and holds the acceptance criterion, the expected and actual behaviour, the files by area rather than line number, the evidence, and the other bugs filed in the same batch. That is enough context for a fresh `/frg:fix bugs/NNN-….md` session.
+**Issues and bug files.** With "needs work", the issues are listed with a suggested action each: `/frg:fix` for code issues, `/frg:refresh-docs` for documentation gaps. The advice depends on how many there are: with one to three, fix them in this session; with four to six, run `/compact` every two or three fixes; with seven or more, it asks you to check whether the spec or the plan was wrong before fixing them one by one. You can then file all, some or none of the issues as bug files. Each file in `bugs/` gets the next free number (checked across all worktrees) and holds the acceptance criterion, the expected and actual behaviour, the files by area rather than line number, the evidence, and the other bugs filed in the same batch. That is enough context for a fresh `/frg:fix bugs/NNN-….md` session.
 
 Source: `.claude/commands/frg/verify.md`, `.claude/commands/_intent-check.md`, `.claude/storage-rules.md` → "Bug Report Rules"
 
