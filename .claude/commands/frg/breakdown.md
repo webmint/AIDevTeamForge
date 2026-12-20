@@ -106,14 +106,13 @@ When bundling, merge the mechanical task's files, contracts and Done When into t
 
 ### Task Format
 
-For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) the fields and sections of `.claude/storage-rules.md` → "Task File Format"; Phase 4 writes each task to its file. The breakdown-gate checks two more rules, so meet them now: a Done When that restates a rule of `constitution.md` or `contracts.md` cites it (file and section); a task that tells the implementer to repeat a neighbour's block counts that block's copies first (`_independent-gate.md` → "Reviewer Prompt", the line "A task that tells the implementer to repeat a block…").
+For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) the fields and sections of `.claude/storage-rules.md` → "Task File Format"; Phase 4 writes each task to its file.
 
 ### Reuse Rules
 
 - Every row of the plan's Reuse Map lands in the `Reuse` field of at least one task: a `reuse` or `extend` row in every task that writes a consumer of it, a `new` row in the task that creates the shared source (that task also adds the registry row the plan wrote). A seam task from the plan's "Copies and Hubs" is ordered before the task that would add the copy.
 - Every theme the plan's "Open Themes Touched" fixes in place gets a task (or a part of the task that touches its files) whose `Reuse` field says `fixes #n in <paths>` and whose Done When proves the fix.
 - A task that creates a new exported symbol the Reuse Map does not list is a breakdown gap: add the row to the plan (with its search) or drop the symbol.
-- The `Reuse` fields meet `.claude/commands/_plan-checks.md` → "Reuse wording" and "Existing types" (read them now). Before Phase 4.5, run `python3 scripts/forge/spec_lint.py reuse specs/<directory> --tasks-only` and fix each line it prints.
 
 ### Contract Generation Rules
 
