@@ -143,7 +143,7 @@ Source: `.claude/commands/_multi-task-continuation.md`
 | Option | What it does |
 |--------|--------------|
 | Resume | In wrapper mode it first checks that no client-repository file outside the task's list changed since the crash (if one did, it asks, or stops in autonomous mode). Re-runs type check, lint and build on the files in the marker. If they pass, it resumes at the recorded phase, which may not have finished (an interrupted code review runs again); after the implementing phase it moves to the checks. If they fail, it recommends rolling back. A crash during completion finishes the task file and the commit if they are missing, then goes to bookkeeping. |
-| Rollback and retry | Stashes uncommitted changes (just in case), resets to the commit before the checkpoint, so the empty checkpoint goes too (in wrapper mode the client repository's uncommitted changes go into a stash named `forge rollback <date>` and it is reset to its checkpoint), deletes the marker and runs the task again from the start |
+| Rollback and retry | Stashes uncommitted changes (just in case), resets to the commit before the checkpoint, so the empty checkpoint goes too (in wrapper mode the client repository's uncommitted changes go into a stash named `forge rollback <date>` and it is reset to its checkpoint), deletes the marker and runs the task again from the start, then the rest of the batch or the other task you named |
 | Rollback and skip | The same reset, then the task is set to Pending and you decide what to do next |
 | Keep changes, mark manual | Deletes only the marker; git is left as it is and you finish the task by hand |
 

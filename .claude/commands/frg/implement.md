@@ -278,7 +278,7 @@ Context: the current feature directory, the task number and title just completed
 
 ### 5.3: Multi-Task Continuation
 
-Right after a Phase 0 Resume (once, for the resumed task): build the queue from `$ARGUMENTS` (Phase 1.1), skipping tasks already Complete. Empty arguments: stop (the resumed task was the next pending one). A number or `feature/task` naming another task: run it from Phase 1. A batch: go on below.
+Right after a Phase 0 Resume (once, for the resumed task): build the queue from `$ARGUMENTS` (Phase 1.1), skipping tasks already Complete. Empty arguments, or the resumed task itself: stop. A number or `feature/task` naming another task: run it from Phase 1. A batch: go on below.
 
 Otherwise, only in a batch (Phase 1.1); a single task skips this step.
 
