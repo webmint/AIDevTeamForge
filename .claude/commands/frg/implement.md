@@ -27,6 +27,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 
 1. Task files must exist in `specs/<KEY|NNN>-feature/tasks/`
 2. Each task's dependencies are Complete or come earlier in the same queue (checked in 1.1.1)
+3. The breakdown is approved (checked in 1.1)
 
 ## Shared Steps
 
@@ -87,6 +88,8 @@ Then, build the **task queue** based on `$ARGUMENTS`:
 - STOP with: "Unrecognized argument format: `[input]`. Expected: a task number (e.g. `3`), range (`1-5`), wave (`W2`), comma list (`1,3,5`), `all`, or feature/task (`001/3`)."
 
 Every form but a single task (a number, `feature/task`, empty) makes a **batch**, even when it resolves to one task: the batch gate runs at its end (5.3).
+
+Then, for the feature the queue belongs to: no `tasks/README.md`: STOP: "The breakdown of `<directory>` is incomplete: run `/frg:breakdown specs/<directory>` again." Otherwise it says `**Status**: Approved`, or has no `**Status**:` header line (a breakdown from before 1.70.8). `Rejected`: STOP: "The breakdown of `<directory>` was rejected: run `/frg:breakdown specs/<directory>` again." `Draft`: ask "The breakdown at `specs/<directory>/tasks/` is not approved ([the gate result in words from `gates/breakdown-gate.md`, as `_independent-gate.md` → "At the HARD GATE" says; or "the breakdown-gate did not run"]). Approve it now?"; yes → set `**Status**: Approved`, add `Approved by user (<date>, at /frg:implement)` under its header, and commit it alone (`git add specs/<directory>/tasks/README.md`, message `[WIP] Docs: <directory> — breakdown approved`); no → stop. Autonomous mode (a conductor breakdown self-approves, so a Draft one did not finish): return `blocked` with `blockers: STOP 6 (breakdown not approved: run /frg:breakdown again)`.
 
 ### 1.1.1: Validate Task Queue
 
@@ -165,7 +168,7 @@ You are executing Task [N] from an approved task breakdown.
 [Full task description from breakdown]
 
 ## Acceptance Criteria
-[The spec's acceptance criteria this task addresses, verbatim]
+[The spec's acceptance criteria this task addresses, verbatim; for `Spec criteria: none (…)`, the plan item it names, verbatim]
 
 ## Decisions
 [Each decision the task's `Decisions` field or its Change Details cite, verbatim with its source: the spec's Decisions item, or the plan's Key Design Decisions row with its Chosen Approach, Why and Alternatives Rejected. Omit this section when the task cites none.]
@@ -252,7 +255,7 @@ Provide a concise summary to the user:
 - Done conditions: [all met / exceptions]
 - Contracts: Expects [X/Y] | Produces [X/Y]
 
-**Spec criteria addressed**: AC-[numbers]
+**Spec criteria addressed**: AC-[numbers], or none (<plan item>)
 
 **Next task**: [NNN]-[title] (ready / blocked by [NNN])
 ```

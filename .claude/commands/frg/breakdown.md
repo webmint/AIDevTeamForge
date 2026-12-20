@@ -8,20 +8,22 @@ Takes an approved specification and breaks it into ordered, atomic tasks with de
 ```
 
 ## Arguments
-- `$ARGUMENTS` — Optional. Any of: the feature directory (`specs/<KEY|NNN>-feature/`), its `spec.md`, or its `plan.md`; all three resolve to the same feature directory. If empty, use the most recently modified feature directory in `specs/`.
-- **Consumes**: `spec.md` and `plan.md` of that directory (both must be Approved). **Produces**: `tasks/README.md` and `tasks/NNN-*.md` in the same directory.
+- `$ARGUMENTS` — Optional. Any of: the feature directory (`specs/<KEY|NNN>-feature/`), its `spec.md`, or its `plan.md`; all three resolve to the same feature directory. If empty:
+  - on a branch `spec/<directory>` (the current branch, `git branch --show-current`) whose directory exists in `specs/`: that directory;
+  - otherwise the one directory whose `plan.md` is Approved and that has no `tasks/`. With several, STOP: "Several features are ready for a breakdown: [directories]. Name one: `/frg:breakdown specs/<directory>`." With none, STOP: "No approved plan without tasks: run `/frg:plan` first, or name the feature: `/frg:breakdown specs/<directory>`."
+- **Consumes**: `spec.md` and `plan.md` of that directory. **Produces**: `tasks/README.md` and `tasks/NNN-*.md` in the same directory.
 
 ## Prerequisites
 
-1. A spec must exist in `specs/[feature-name]/spec.md` with **Status: Approved**; a change spec (`**Type**: change`) has no plan and no breakdown: stop and tell the user to run `/frg:fix specs/<KEY|NNN>-*` once it is approved
-2. A plan must exist in `specs/[feature-name]/plan.md` with **Status: Approved**
-3. If the spec is not approved: "Run `/frg:specify` first, then get it approved."
-4. If the plan is not approved: "Run `/frg:plan` first, then get it approved."
+1. `spec.md` is Approved; otherwise STOP: "Run `/frg:specify` first, then get it approved." A change spec (`**Type**: change`) has no plan and no breakdown: STOP: "Run `/frg:fix specs/<directory>` once the change spec is approved."
+2. `plan.md` is Approved; otherwise STOP: "Run `/frg:plan` first, then get it approved."
+3. The spec has not changed since the plan: run `python3 scripts/forge/spec_lint.py hash specs/<directory>`; when its hash differs from the plan's `**Spec hash**:` line, STOP: "spec.md changed after the plan was written: run `/frg:plan specs/<directory>` again." A plan without the line passes. Autonomous mode: return `blocked` with `blockers: STOP 6 (spec changed after plan)`.
+4. When `tasks/` exists, every task in it is `Pending`; otherwise STOP: "Tasks of `<directory>` have started ([numbers and status]); a new breakdown would discard them. Finish them with `/frg:implement`, or edit the remaining task files by hand." Autonomous mode: return `blocked` with `blockers: STOP 6 (tasks started: <numbers>)`. With every task Pending, a `tasks/README.md` that is not `Rejected` and not older than `plan.md` (interactive only), ask: "A breakdown of `<directory>` exists ([its `**Status**:`, or Approved when it has none]). 1. Keep it (stop here; `/frg:implement` asks to approve a Draft one) 2. Write a new one (the old task files, README and breakdown-gate report are deleted)". Keep: stop. A new one, any other case, or autonomous mode: Phase 4 deletes them before writing.
 
 ## PHASE 1: Load Context
 
 Read these files in order:
-1. The feature's `spec.md` (in the feature directory resolved from `$ARGUMENTS`, or the most recent feature directory in `specs/`)
+1. The feature's `spec.md` (the directory resolved under Arguments)
 2. The feature's `plan.md` — technical decisions and file impact
 3. The feature's supporting docs if they exist: `research.md`, `data-model.md`, `contracts.md`
 4. `constitution.md` — architecture rules and constraints
@@ -33,25 +35,12 @@ Read these files in order:
 
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, all source file paths are relative to the workspace root (e.g., `SOURCE_ROOT/src/components/...`). Claude artifact paths (`specs/`, `docs/`) remain at the workspace root.
 
-### If existing codebase:
 For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
-1. **Read the file** completely
-2. **Map its dependencies**: What does it import? What imports it?
-3. **Identify the change points**: Exactly which lines/functions/blocks need to change
-4. **Estimate scope**: How many lines will change? Is it a simple rename or a logic change?
-5. **Check for cascading effects**: Will changing this file require changes in other files that File Impact does not list?
-6. **Identify verifiable semantics**: What exports, interfaces, functions, or call patterns must exist after the change? What must be imported from where? These become the basis for cross-task contracts.
+1. **A file that exists**: read it completely; map what it imports and what imports it; find the change points (functions or blocks, never line numbers); estimate the scope (how many lines; a rename or a logic change); check the cascade into files File Impact does not list.
+2. **A file to be created**: its directory per the constitution's scaffolding guide; its pattern reference (the constitution's Section 7.2, or the document Section 7 points to); what must exist before it (types, interfaces, modules).
+3. **Both**: the verifiable semantics (the exports, interfaces, functions and imports that must exist after the change), the basis of the cross-task contracts; and any directory, config or package the feature needs.
 
 A file the tasks change that File Impact does not list (a spec file it omits included) goes in the README's "Files Outside the Plan", with why; the tests of a task's code, the end-to-end test task's files and the registry row the plan wrote do not count.
-
-### If greenfield (creating new files):
-For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
-1. **Check if the file exists** — if not, this is a "create" task
-2. **Read the constitution's scaffolding guide** — verify the file will be in the correct directory per the architecture rules
-3. **Identify the pattern reference** — find the closest pattern example from the constitution's Section 7.2 (or the document Section 7 points to)
-4. **Map required dependencies** — what types, interfaces, or modules must be created first?
-5. **Check for infrastructure needs** — does this feature need new directories, config changes, or package installations?
-6. **Identify verifiable semantics** — what exports, interfaces, or functions must exist after each creation step? These become cross-task contracts.
 
 ## PHASE 3: Generate Task Breakdown
 
@@ -64,15 +53,18 @@ Create atomic tasks following these rules:
 - Tasks should take **5-30 minutes** to implement (not hours)
 - If a task would take longer, break it into sub-tasks
 
+### Task Risk
+Rate each task Low, Med or High with one reason (High: a change many tasks build on, possible data loss, security, a public contract). The order, the checkpoints and the waves below use it; the README's Risk Assessment records it.
+
 ### Task Ordering Rules
-- **Order**: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package) and lists them in Depends on. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests; within one step, the task you rate higher risk (the rating the README's Risk Assessment records) first. A structural spec follows the plan's Migration order instead of this layer order (next bullet).
+- **Order**: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package) and lists them in Depends on. Where that leaves a choice: infrastructure (directories, packages, config), then types and schema, then logic and data access, then UI, then wiring (DI, routes, registration), then end-to-end tests; within one step, the higher-risk task (Task Risk) first. A structural spec follows the plan's Migration order instead of this layer order (next bullet).
 - **Structural specs** (spec **Type** `structural`): follow the plan's "Migration" order — the machine check is the first task, the single definition next, then the consumer migrations (a few per task), and lowering the baselines is the last task. Every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
 - **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag keeps a grep unique. A feature with UI gets a dedicated end-to-end test task (agent: `qa-engineer`) unless the project has no end-to-end runner. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
 - **Tests go with the code under test** — a test task or test file belongs to the agent and the task that changes the code it tests, not to the agent that owns the test directory
 
 ### Agent Assignment Rules
 
-Agent assignment is a two-step decision: first determine the task's **nature** (does it involve design decisions, or is it mechanical pattern-following?), then assign based on both nature and file layer. One agent per task; a task that needs two is split.
+Agent assignment is a two-step decision: first determine the task's **nature** (does it involve design decisions, or is it mechanical pattern-following?), then assign based on both nature and file layer. One agent per task; a task that needs two (the table's "architect first, then frontend-engineer" row included) is two tasks, the first one's Produces the second one's Expects.
 
 #### Step 1: Classify Task Nature
 
@@ -101,6 +93,8 @@ For **mechanical** tasks, assign to the agent who owns the **nearest dependency*
 | Config/environment additions following existing pattern | devops-engineer | Infrastructure concern regardless of what the config enables |
 | State management boilerplate with no business logic (e.g., simple CRUD store, pass-through BLoC) | frontend-engineer | When the state layer has no orchestration logic, it's UI plumbing |
 
+Every task, design or mechanical, names an agent that has a file in `.claude/agents/`: when the chosen one has none, apply `_agent-assignment.md`'s missing-agent rule (its intro). When that rule ends at `general-purpose`, STOP: "No agent in `.claude/agents/` fits task [N] ([the table row]): add one, then run `/frg:breakdown` again." Autonomous mode: return `blocked` with `blockers: STOP 4 (no agent for task [N])`.
+
 #### Step 3: Consider Bundling Mechanical Tasks
 
 After assignment, check whether any mechanical task should be **bundled into its dependency** rather than standing alone:
@@ -108,9 +102,7 @@ After assignment, check whether any mechanical task should be **bundled into its
 - **Bundle when**: The mechanical task is <30 lines, has exactly one dependency, and is assigned to the same agent as that dependency. Keeping it separate adds an execution wave and agent launch for trivial work.
 - **Keep separate when**: The mechanical task touches files in a different layer than its dependency, has multiple dependents that need its output as a checkpoint, or the combined task would exceed the 1-3 file limit.
 
-When bundling, merge the mechanical task's files, contracts, and done-when conditions into the parent task. Update the dependency graph accordingly.
-
-**Note**: `performance-analyst` and `security-reviewer` run during `/frg:review` on all changed files. Assign them to individual tasks only when the task itself is primarily about performance or security work.
+When bundling, merge the mechanical task's files, contracts and Done When into the parent task, then renumber so the numbers stay consecutive (`/frg:implement` ranges need every number); the dependencies, the README graph and index follow.
 
 ### Task Format
 
@@ -153,30 +145,30 @@ For each task, determine if the agent needs documentation context beyond what's 
 
 ### Review Checkpoint Placement
 
-For each task, set `**Review checkpoint**: Yes` or `No` in the header. Auto-place checkpoints at:
+Set each task's `**Review checkpoint**:` header to `Yes` at:
 
 1. **Convergence points** — task depends on 2+ other tasks
 2. **Layer boundary crossings** — first presentation-layer task after domain/data-layer tasks
-3. **High-risk tasks** — any task rated High in the risk assessment
+3. **High-risk tasks** — any task rated High (Task Risk)
 
-All other tasks get `**Review checkpoint**: No`. Users can add or remove checkpoints during the approval phase.
+All other tasks get `No`. A checkpoint the user adds or removes at approval changes the task's header, the README's Review Checkpoints table and the wave split (a wave starts at a checkpoint task).
 
 ### Contract Consistency Check
 
 After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
 - Every "Expects" item must either already be true in the current codebase OR be produced by an upstream task's "Produces"
-- If any contract is orphaned (Produces not consumed) or unsatisfied (Expects with no source), flag it in the breakdown summary
-- Every task maps to at least one AC, and every AC to at least one task
+- Every AC maps to at least one task, and every task to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
+- Fix what fails: an Expects with no source gets its producing task or dependency; an AC with no task gets a task; a Produces no task expects and no AC needs is dropped, or kept and listed under "Contract orphans" in the summary
 
 ### Wave Rules
 
-Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency order, executed together with `/frg:implement W<n>`. Each task keeps its own verification, code review, WIP commits and completion notes; only the full build and the full test suite move to the end of the wave (they also run at every wave boundary when one `/frg:implement` call spans several waves).
+Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency order, executed together with `/frg:implement W<n>`; the full build and test suite run once at the wave's end.
 
-- A wave contains only tasks whose dependencies are completed by earlier waves or by earlier tasks of the same wave.
+- A wave contains only tasks whose dependencies are completed by earlier waves or by earlier tasks of the same wave. Tasks in one wave do not edit the same file unless one depends on the other.
 - Start a new wave:
   - at a dependency fan-in (a task that depends on two or more tasks);
-  - after a large task (many files, or High risk in the Risk Assessment);
+  - after a large task (many files, or High in Task Risk);
   - after 4 tasks;
   - before a task that has a review checkpoint.
 - A task that runs the full end-to-end suite may be a wave on its own.
@@ -184,72 +176,7 @@ Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency 
 
 ## PHASE 4: Save the Breakdown
 
-Create the `tasks/` directory inside the feature's spec directory and save each task as a separate numbered file.
-
-### Output Structure
-
-Create `specs/<KEY|NNN>-feature/tasks/` directory. For each task, create a separate file:
-
-```
-specs/<KEY|NNN>-feature/tasks/
-  001-short-title.md
-  002-short-title.md
-  003-short-title.md
-```
-
-Each task file follows the format defined in `.claude/storage-rules.md`.
-
-Also create a `specs/<KEY|NNN>-feature/tasks/README.md` index file:
-
-```markdown
-# Tasks: [Feature Name]
-
-**Spec**: [path to spec.md]
-**Plan**: [path to plan.md]
-**Generated**: [date and time]
-**Total tasks**: [count]
-
-## Dependency Graph
-
-```
-001 (types) ──→ 002 (core) ──→ 004 (UI)
-             ──→ 003 (core) ──→ 004 (UI)
-                             ──→ 005 (cleanup)
-```
-
-## Task Index
-
-| # | Title | Agent | Depends on | Status |
-|---|-------|-------|-----------|--------|
-| 001 | [title] | [agent] | None | Pending |
-| 002 | [title] | [agent] | 001 | Pending |
-| ... | ... | ... | ... | ... |
-
-## Waves
-
-| Wave | Tasks | Why it ends here |
-|------|-------|------------------|
-| W1 | 001–003 | [fan-in at 004 / large task / 4 tasks] |
-| W2 | 004–005 | [...] |
-
-Run a wave with `/frg:implement W1`. The batch gate (full build + full test suite) runs once at the end of each wave.
-
-## Files Outside the Plan
-
-[Files the tasks change that the plan's File Impact does not list, each with why (not counting tests of a task's code, end-to-end test files, the registry row); or "None"]
-
-## Risk Assessment
-
-| Task | Risk | Reason |
-|------|------|--------|
-| 001 | Low/Med/High | [why] |
-
-## Review Checkpoints
-
-| Before Task | Reason | What to Review |
-|-------------|--------|----------------|
-| [NNN] | [convergence / layer crossing / high risk] | [what to verify before proceeding] |
-```
+Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md` (`.claude/storage-rules.md` → "Task File Format"), and the index `tasks/README.md` (read `.claude/storage-rules.md` → "Task Index Format" now) with `**Status**: Draft`. A new breakdown over an old one (Prerequisites item 4) first deletes the old task files, README and `gates/breakdown-gate.md` (its findings cite the old numbers).
 
 ## PHASE 4.5: Independent Gate (breakdown-gate)
 
@@ -259,7 +186,7 @@ Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `
 
 **HARD GATE**: The task breakdown MUST be approved before execution begins.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `breakdown`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting.
+**Autonomous mode** (`_autonomous-mode.md`, point `breakdown`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting, and put the summary below in the run report.
 
 Present a summary (`CLAUDE.md` → "Talking to the User"):
 
@@ -277,8 +204,10 @@ Contract orphans: [any Produces items not consumed by downstream Expects, or 'no
 [the gate result from `_independent-gate.md` → "At the HARD GATE"]
 
 Please review the task files. You can:
-1. Approve as-is → run `/frg:implement W1` to start
+1. Approve → I record the approval; then run `/frg:implement W1`
 2. Request changes → I'll update the tasks
-3. Reject → I'll revisit the plan
+3. Reject → I mark it Rejected; run `/frg:plan` again, then `/frg:breakdown`
 
 Tasks should be executed in order (dependencies are marked)."
+
+On "Approve", set `**Status**: Approved` in `tasks/README.md` and add `Approved by user (<date>)` under its header (with the Edit tool); the task files stay `Pending`. On "Reject", set `**Status**: Rejected`. Requested changes leave it Draft.

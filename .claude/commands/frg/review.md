@@ -24,7 +24,7 @@ Launches specialist review agents (security, performance, test assessment) and r
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
 6. The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (`<base>` as in PHASE 4.5; in the Source Root in wrapper mode)
 
-**Completeness warning**: Read `specs/[feature]/tasks/README.md`. If any task has Status other than `Complete`:
+**Completeness warning**: Read `specs/[feature]/tasks/README.md`. If any Task Index row has Status other than `Complete`:
 ```
 ⚠️ Not all tasks are Complete. Review findings may change after remaining tasks are executed.
 Proceeding with review of current state.

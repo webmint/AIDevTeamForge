@@ -19,8 +19,8 @@ Each command reads this table and selects the agent whose row best matches the f
 | Mobile screens, navigation, native modules, platform-specific code, app lifecycle | mobile-engineer |
 | Both core + UI (tightly coupled change) | architect first, then frontend-engineer |
 | Bug investigation with runtime symptoms | runtime-debugger |
-| Performance-critical path or optimization task | performance-analyst |
-| Auth, secrets, input validation, security hardening | security-reviewer |
+| Performance-critical path or optimization task (a change primarily about performance; other changes go by their layer) | performance-analyst |
+| Auth, secrets, input validation, security hardening (a change primarily about security; other changes go by their layer) | security-reviewer |
 | Database schemas, migrations, queries, seed data | db-engineer |
 | API contract design, OpenAPI specs, endpoint structure | api-designer |
 | CI/CD, Docker, deployment config, infrastructure | devops-engineer |
