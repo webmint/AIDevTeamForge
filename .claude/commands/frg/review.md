@@ -8,13 +8,15 @@ Launches specialist review agents (security, performance, test assessment) and r
 ```
 
 ## Arguments
-- `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty, use the most recently modified spec in `specs/`.
+- `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty:
+  - on a branch `spec/<directory>` (`git branch --show-current`) whose directory exists in `specs/`: that directory;
+  - otherwise the one feature whose tasks are all `Complete` (a change spec, which has none, once `/frg:fix` has built it) and that has no `review.md`. With several, STOP: "Several features are ready for a review: [directories]. Name one: `/frg:review specs/<directory>`." With none, STOP: "No finished feature without a review: name it: `/frg:review specs/<directory>`."
 
 ## PHASE 1: Load Context
 
 **Source Root**: Read `CLAUDE.md` and note the Source Root (default: `.`). In wrapper mode (`SOURCE_ROOT != "."`), source files live under the Source Root path and the changed files (step 6) are relative to it — inform agents of this so they read files from the correct location.
 
-1. Read the spec file (from `$ARGUMENTS` or most recent feature directory in `specs/`)
+1. Read the spec file of the feature resolved under Arguments
 2. Read the feature's `plan.md` (architecture decisions and "Runtime" for PHASE 3, the Reuse Map for 4.5, "Copies and Hubs" for 4.6)
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/` — extract:
    - Task titles and completion status
@@ -22,7 +24,7 @@ Launches specialist review agents (security, performance, test assessment) and r
 4. Read `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review`."
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
-6. The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (`<base>` as in PHASE 4.5; in the Source Root in wrapper mode)
+6. `<base>` is `git merge-base HEAD <ref>` (wrapper mode: run in the Source Root, `git -C <Source Root>`, as is the ref check), `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`). The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (in the Source Root in wrapper mode)
 
 **Completeness warning**: Read `specs/[feature]/tasks/README.md`. If any Task Index row has Status other than `Complete`:
 ```
@@ -32,7 +34,7 @@ Proceeding with review of current state.
 
 **Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
-Phases 2–4.7 run together: set `<base>` (Phase 4.5) first, then launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run.
+Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run.
 
 ## PHASE 2: Security Review
 
@@ -91,8 +93,6 @@ If the agent doesn't exist, skip this phase and note in the report: _Skipped —
 
 A shared source helps only when it is consumed. This phase reads the project binding `.claude/quality-profile.json`: the canonical sources registry (`canonicalSources`), the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) and the export patterns (`newExports`). When the registry is unset, skip the registry part (items 1 and 3 below) and note in the report: _Skipped — registry checks: no canonical sources registry set._
 
-`<base>` is `git merge-base HEAD <ref>` (wrapper mode: run in the Source Root, `git -C <Source Root>`, as is the ref check), `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`).
-
 Launch the **code-reviewer** agent (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._) with:
 1. The registry's concepts, one line each: `python3 scripts/forge/check-canonical-sources.py --concepts`; the registry rows this spec added or changed (diff of the registry document against `<base>`); and the plan's Reuse Map, when it has one.
 2. The spec's new exports: `python3 scripts/forge/new-exports.py --base <base>`, and the registry's forbidden forms in the files the spec changes: `python3 scripts/forge/check-canonical-sources.py --forbidden --base <base>` (an `added` line is a bypass in this spec, and so is a `kept` line inside code the spec changed or wraps; another `kept` line is older code; any line may be shown not to be that concept).
@@ -108,11 +108,11 @@ Findings:
 
 ## PHASE 4.6: Structural Check
 
-The gates above measure correctness, and a copied block looks clean in a per-task diff. This phase reads the same ratchets as `/frg:audit`, so the spec cannot add what the next audit would flag. It is mechanical: run it yourself (no agent) while the agents run, with the same `<base>` as PHASE 4.5. It reads the project binding: `ratchets` (counts and the clone ratchets' `groupsCommand`) and `hubFiles`.
+The gates above measure correctness, and a copied block looks clean in a per-task diff. This phase reads the same ratchets as `/frg:audit`, so the spec cannot add what the next audit would flag. It is mechanical: run it yourself (no agent) while the agents run, with the `<base>` of PHASE 1 step 6. It reads the project binding: `ratchets` (counts and the clone ratchets' `groupsCommand`) and `hubFiles`.
 
 1. **Ratchets**: `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check`. A `GREW` line is **Critical** (the spec added duplication, a suppression or a layer breach). A `LOWER` line is recorded for `/frg:finalize`'s baseline update.
 2. **Copies**: `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <base>`. Each listed group is a block of logic with two or more copies to which this spec added or changed lines. It is **Critical** unless the plan's "Copies and Hubs" decided it (`not a copy: <reason>` that the code bears out, or the user's answer); a seam task that landed leaves no such group. This also covers logic that is not a new export (a copied body inside an existing function).
-3. **Hubs**: `python3 scripts/forge/hub-files.py check --base <base>`. Each `hub` or `new-hub` file the spec edited is checked against the plan's "Copies and Hubs" decision: an edit the plan did not decide is a **Warning**; a `new-hub` that no decision covers is a seam-first follow-up.
+3. **Hubs**: `python3 scripts/forge/hub-files.py check --base <base>`. Each `hub` or `new-hub` file the spec edited is checked against the plan's "Copies and Hubs" decision: an edit the plan did not decide is a **Warning** that `/frg:verify` checks again (not a blocker here); a `new-hub` that no decision covers is a seam-first follow-up.
 4. **Placement and layers**: the layer and file-placement checks of the lint (the binding's `layers`) ran in the task gates; a suppression they added shows in step 1.
 5. **Comments**: `python3 scripts/forge/comment_lint.py --base <base>`. A `C` line is **Critical** (TR-27 in `.claude/checklists/task-review.md`), except a line a task's Completion Notes record as `false positive: <reason>`: list it with that reason. `A` lines are not reported.
 
@@ -120,7 +120,7 @@ When a key is unset, run the step by hand (the clone detector on the changed fil
 
 ## PHASE 4.7: Comment and Document Truth
 
-A comment that names other code (its readers, callers, targets, the rule it follows) is true when its task writes it and goes false when a later task changes that code; the per-task review saw only its own task. Run `python3 scripts/forge/comment-claims.py --base <base>` (the `<base>` of PHASE 4.5). It lists, in the files the spec changed, each comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the spec created or changed in another file. When it lists none, record 0 and skip the launch.
+A comment that names other code (its readers, callers, targets, the rule it follows) is true when its task writes it and goes false when a later task changes that code; the per-task review saw only its own task. Run `python3 scripts/forge/comment-claims.py --base <base>` (the `<base>` of PHASE 1 step 6). It lists, in the files the spec changed, each comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the spec created or changed in another file. When it lists none, record 0 and skip the launch.
 
 Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
 
@@ -214,7 +214,7 @@ Commit the review report:
 git add specs/[feature]/review.md && git diff --cached --quiet || git commit -m "[WIP] Review report: [feature-name]"
 ```
 
-**Autonomous mode**: a conductor runner lists every Critical and every Warning "fixed before `/frg:verify`" (PHASE 4.7) under `blockers:`, each with its severity and location (status `done`) and fixes nothing; the conductor runs one `/frg:fix` per listed finding (`/frg:conduct` → "Runner Outcomes").
+**Autonomous mode**: a conductor runner lists every Critical, every High security finding (`/frg:verify` counts it Critical) and every Warning "fixed before `/frg:verify`" (PHASE 4.7) under `blockers:`, each with its severity and location (status `done`) and fixes nothing; the conductor runs one `/frg:fix` per listed finding (`/frg:conduct` → "Runner Outcomes").
 
 ## PHASE 6: Present Summary
 
@@ -232,5 +232,5 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 Full report: specs/[feature]/review.md
 
-Next: [when there are Criticals or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix`, then"] run `/frg:verify` to validate acceptance criteria and render verdict.
+Next: [when there are Criticals or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix` (High security findings too), then"] run `/frg:verify` to validate acceptance criteria and render verdict.
 ```

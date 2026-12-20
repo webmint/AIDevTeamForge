@@ -21,7 +21,7 @@ Verifies completed tasks against the original specification's acceptance criteri
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:verify`."
 5. Read `.claude/memory/MEMORY.md`
 
-**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/frg:review` Phase 4.5, in the Source Root in wrapper mode. Where a step names `/frg:implement`, `/frg:plan` or `/frg:breakdown` to fix a gap, read `/frg:fix bugs/NNN-*.md` for each issue Phase 9 files (the spec is In Progress, so `/frg:fix specs/<KEY|NNN>-*` no longer applies).
+**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task cross-check, task README and task files: its issues go to Phase 9). The changed files are `git diff --name-only <base>`, with `<base>` as `/frg:review` Phase 1 step 6, in the Source Root in wrapper mode. Where a step names `/frg:implement`, `/frg:plan` or `/frg:breakdown` to fix a gap, read `/frg:fix bugs/NNN-*.md` for each issue Phase 9 files (the spec is In Progress, so `/frg:fix specs/<KEY|NNN>-*` no longer applies).
 
 ## PHASE 2: Read Review Report
 
@@ -31,7 +31,7 @@ Check if `specs/[feature]/review.md` exists.
   1. **Security findings**: any finding with severity Critical or High → add as a Critical issue in Phase 5's "Issues Found" section. Medium/Info findings → add as Warning/Info respectively.
   2. **Performance findings**: include in the report's "Review Findings" section. High-impact bottlenecks that violate spec criteria → add as Warning issues.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. If GAPS FOUND, add coverage gaps as Warning issues.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7; written before the fixes, which come before `/frg:verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of 4.5; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7; written before the fixes, which come before `/frg:verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
   ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
