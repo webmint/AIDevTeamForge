@@ -23,7 +23,7 @@ Stop, report, and wait for the user:
 3. Credentials, accounts, paid or external services: a push other than the routine one under "Pull Requests", any force push, merging a pull request or any merge into a remote branch, a deploy, a change to repository, CI or cloud settings or secrets. A local fast-forward of the default branch to its remote (`git merge --ff-only`) is routine.
 4. A system-level install (a package manager, a runtime, a global tool), or an environment problem the agent cannot fix. Project-local installs justified in `plan.md` or by a task's boundary done condition are routine.
 5. A destructive or irreversible operation outside the spec branch (rewriting the default branch's history, deleting user files).
-6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item); or a blocker confined to the spec that the runner cannot clear (a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved, a plan gap or a plan without a Build Order at the breakdown).
+6. The same blocker after 3 attempts (failing tests, flaky infrastructure, a review BLOCK after repair, a breakdown-gate Critical after its loop; at the spec-gate and plan-gate an open Critical is an approval item); or a blocker confined to the spec that the runner cannot clear (a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved, a plan gap or a plan without a Build Order at the breakdown, a REJECTED verify).
 7. The context guard's stop message in the conductor session, or its phase-boundary `--report` above ~250k tokens (`/frg:conduct` → "Context Limit").
 8. The audit gate is closed (an audit is due, or its blocking themes are unfixed): an audit and its triage need the user.
 
@@ -69,7 +69,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `context` | `_multi-task-continuation.md` context health | Ignore the task count; a guard message pauses |
 | `recovery` | `_recovery.md` 0.3 | "Resume" its own marker, else `blocked (crash marker …)` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
-| `bugs` | `/frg:verify` 9.3 | "Yes": file every issue; fix no product code |
+| `bugs` | `/frg:verify` 9.3 | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
 | `fix-scope` | `/frg:fix` 1.3 | STOP 1: `blocked`, recommend `/frg:specify` |
 | `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` (a change spec) | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
