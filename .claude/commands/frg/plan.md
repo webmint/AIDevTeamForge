@@ -14,6 +14,7 @@ Turns an approved spec into a technical plan, between `/frg:specify` and `/frg:b
 
 1. A spec must exist with **Status: Approved**; if it is still "Draft", stop and inform the user. A change spec (`**Type**: change`) has no plan: stop and tell the user to run `/frg:fix specs/<KEY|NNN>-*` once it is approved
 2. Run `python3 scripts/forge/spec_lint.py hash specs/[feature-name] --check`. Its line (whether the spec changed after its last spec-gate review, and any unreviewed changes) goes into the HARD GATE summary; exit 2 (no gate report or no hash, e.g. gate off or a spec gated before 1.37.1) is noted there, not a stop
+3. A `plan.md` that exists is written again whole, as Draft, through the plan-gate and approval; a re-run after a breakdown stop (a plan gap, a changed spec, no Build Order: the user's message or the conductor's Inputs) settles each point it names. The old approval and gate report do not carry over.
 
 ## PHASE 0: Research Evaluation
 
