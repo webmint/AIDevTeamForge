@@ -5,6 +5,26 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.13] - 2026-12-20
+
+The `/frg:verify` review: the command took the wrong feature with no argument, never said when a verdict is APPROVED, sent failed criteria to a command that skips finished tasks, and its REJECTED advice led into a breakdown that refuses started tasks.
+
+### Fixed
+- **The feature comes from the spec branch.** With no argument the command took the most recently modified spec. Now: the directory of the checked-out `spec/<directory>` branch; otherwise the one built feature (every task Complete, or a change spec `/frg:fix` has built) whose spec is not Complete; with several or none it stops and asks for one.
+- **The verdict rule is written down.** APPROVED: every criterion passes (MANUAL and SKIPPED rows listed for the user), no Critical issue, the type check, lint and build pass, no included intent surface open. NEEDS WORK: a Critical issue, a failed or partial criterion, or a failed check. REJECTED: the spec itself is wrong. Before, the report had the three words and no rule; the spec was marked Complete on passing criteria even with a Critical review finding open.
+- **Warnings do not block.** An APPROVED verdict keeps its Warnings as open items: the summary names them, `/frg:finalize` lists them, and in autonomous mode they go to the run report's `## For the register` (the conductor's open items) instead of becoming bugs. Before, a Warning either went nowhere (APPROVED skipped the issue phase) or was filed and fixed like a Critical in autonomous mode.
+- **A failed criterion goes to `/frg:fix`.** It is a Critical issue filed as a bug, as is a failed type check, lint or build. Before, the command suggested re-running the task with `/frg:implement`, which skips Complete tasks; with seven or more issues it now suggests checking the spec and the plan instead.
+- **REJECTED starts the rework as a new feature.** The advice to revise the spec and run `/frg:plan` and `/frg:breakdown` again led into the breakdown's refusal of started tasks (1.70.8). The feature stays as built; the rework is a new `/frg:specify` that names it and its verification report. Autonomous mode: STOP 6, the conductor parks the spec.
+- The changed files are defined once (`/frg:review` Phase 1 step 6) and used by the verifier and the automated checks (before: "changed files across all tasks", never defined); the rule that unfiled issues go to the task files is said once.
+
+### Changed
+- Docs: `docs/feature-flow-build-to-finish.md` (the feature with no argument, the verdict table, the advice for many issues), `docs/autonomous-mode.md` (bug filing, STOP 6).
+- Template version: 1.70.12 → 1.70.13
+
+### For existing projects
+- `update.sh` replaces `frg/verify.md`, `frg/finalize.md` and `_autonomous-mode.md`; an edited copy is backed up. No setting changes.
+- Not measured: the branch rule is the one measured in 1.70.7 and 1.70.8; the rest was checked by reading and an independent review. The maintainer chose that Warnings do not block and that REJECTED starts a new feature.
+
 ## [1.70.12] - 2026-12-20
 
 The `/frg:review` review, the next of the daily-pipeline commands: the command could take another feature, used the diff base before it was set, and left two kinds of findings without an owner.

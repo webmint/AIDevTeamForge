@@ -69,7 +69,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `context` | `_multi-task-continuation.md` context health | Ignore the task count; a guard message pauses |
 | `recovery` | `_recovery.md` 0.3 | "Resume" its own marker, else `blocked (crash marker …)` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
-| `bugs` | `/frg:verify` 9.3 | "Yes": file every issue; fix no product code |
+| `bugs` | `/frg:verify` 9.3 | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
 | `fix-scope` | `/frg:fix` 1.3 | STOP 1: `blocked`, recommend `/frg:specify` |
 | `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` (a change spec) | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |

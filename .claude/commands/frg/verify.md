@@ -115,7 +115,7 @@ Generate the same checklist table (without the Category column), and record why 
 
 ### 3.4: Handle Failures
 
-A criterion that is FAIL or PARTIAL is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`. This command fixes nothing.
+A criterion that is FAIL or PARTIAL, and a failed type check, lint or build (4.2), is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`. This command fixes nothing.
 
 ## PHASE 3.5: Intent Check
 
@@ -198,7 +198,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 #### Critical (must fix before merge)
 - [issue description, file, suggested fix]
 
-#### Warning (should fix, not blocking)
+#### Warning (not blocking: open items)
 - [issue description, file, suggested fix]
 
 #### Info (nice to have)
@@ -218,13 +218,13 @@ git add specs/[feature]/verification.md && git diff --cached --quiet || git comm
 
 ## PHASE 6: Update Spec Status
 
-If all acceptance criteria pass, code quality checks pass and no included intent surface is open (Phase 3.5):
+If the verdict is APPROVED (Warnings left open do not hold the spec):
 1. **Task completion cross-check**: Before marking spec Complete, verify all task files in `specs/<KEY|NNN>-feature/tasks/` (excluding README.md) have `Status: Complete`. If any task is not Complete, keep spec as "In Progress" and report: "Spec cannot be marked Complete — Task [N] is still [status]."
 2. Update the spec file status to "Complete"
    - In the spec, change `- [ ]` to `- [x]` for every AC that passed verification
 3. Update the task index README.md with a completion summary
 
-If issues found:
+If the verdict is NEEDS WORK or REJECTED:
 1. Keep spec status as "In Progress"
 2. Suggest next steps (Phase 8); Phase 9.5 adds the issues it files no bug for to their task files
 
@@ -245,7 +245,7 @@ Keep memory entries concise (1-2 lines each). Link to specific files if relevant
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
 
-- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open, one line each.
+- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open, one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
 - If REJECTED: "The spec itself needs revisiting: [the fundamental problem]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:specify` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 
@@ -309,7 +309,7 @@ expected/actual behavior, and affected files — enough context for a fresh
 
 Wait for user response.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `bugs`): "Yes" — file every issue; this run never fixes product code.
+**Autonomous mode** (`_autonomous-mode.md`, point `bugs`): "Yes" for every Critical issue; this run never fixes product code. Warnings are not filed: they go under `## For the register` in the run report.
 
 ### 9.4: Create Bug Files (if requested)
 
