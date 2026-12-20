@@ -268,11 +268,11 @@ Source: `.claude/checklists/spec-gate.md`, `.claude/checklists/plan-gate.md`, `.
 
 ## /frg:breakdown: turn the plan into tasks
 
-`/frg:breakdown specs/<directory>` needs both the spec and the plan approved. It reads them with the supporting documents, the constitution, memory and `CLAUDE.md`, then reads **every file** in the spec's Affected Areas completely: what it imports and what imports it, exactly which functions change, how big the change is, what else it ripples into, and which names must exist afterwards (the basis for contracts). Files that should have been in the spec are noted as additions.
+`/frg:breakdown specs/<directory>` needs both the spec and the plan approved; a change spec is refused (it has no plan or tasks; `/frg:fix` builds it). It reads them with the supporting documents, the constitution, memory and `CLAUDE.md`, then reads **every file** in the plan's File Impact (and any spec file it omits) completely: what it imports and what imports it, exactly which functions change, how big the change is, what else it ripples into, and which names must exist afterwards (the basis for contracts). Files the tasks change beyond the plan are listed as files outside the plan.
 
 ### Tasks
 
-A task is **one logical change** that can be verified on its own: 1–3 files (a rename across many files is still one task), 5–30 minutes of work, with a clear "done when". Ordering puts types and interfaces first, data before domain, domain before presentation, independent before dependent, and the riskiest changes early. A new project instead goes infrastructure, types, core logic, presentation, then wiring. A structural spec follows the plan's migration order, and every task must keep the existing tests passing unchanged.
+A task is **one logical change** that can be verified on its own: 1–3 files (a rename across many files is still one task), 5–30 minutes of work, with a clear "done when". A task comes after every task that produces what it uses; where that leaves a choice, the order is infrastructure, types and schema, logic and data access, UI, wiring, then end-to-end tests, and within one step the riskier task first. A structural spec follows the plan's migration order, and every task must keep the existing tests passing unchanged.
 
 Tests travel with the code: the task that changes some code also writes its tests. Every criterion with observable behaviour gets at least one test whose title starts with the criterion id and spec tag (for example `AC-3 [spec-007]: shows the total after a discount`), so a search finds it. A feature with a UI gets a dedicated end-to-end test task for `qa-engineer`, unless the project has no end-to-end runner.
 
@@ -303,7 +303,7 @@ A task gets a **review checkpoint** when it is a convergence point (it depends o
 
 Tasks are grouped into **waves**: runs of consecutive tasks in dependency order, run together with `/frg:implement W1`. Each task in a wave still gets its own verification, code review and commits; only the full build and full test suite move to the end of the wave. A new wave starts at a dependency fan-in, after a large or high-risk task, after four tasks, and before a task with a review checkpoint. A single-task wave is allowed; unrelated tasks are not merged just to fill one. Note that tasks in a wave may depend on earlier tasks of the same wave: a wave is a batch for the build and test run, not a set of independent tasks.
 
-`tasks/README.md` is the index: a dependency graph, a task table (number, title, agent, dependencies, status), the waves with why each ends where it does, additions to the spec, a risk table and the review checkpoints.
+`tasks/README.md` is the index: a dependency graph, a task table (number, title, agent, dependencies, status), the waves with why each ends where it does, files outside the plan, a risk table and the review checkpoints.
 
 Source: `.claude/commands/frg/breakdown.md` ("Review Checkpoint Placement", "Wave Rules", Phase 4)
 

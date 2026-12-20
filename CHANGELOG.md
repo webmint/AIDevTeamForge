@@ -5,6 +5,27 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.6] - 2026-12-20
+
+The `/frg:breakdown` review, the fourth of the daily-pipeline commands: three places where the command pointed the wrong way or held rules that disagreed.
+
+### Fixed
+- **A change spec is refused.** A spec of type `change` has no plan and no breakdown. `/frg:breakdown` stops and names `/frg:fix`; before, it asked for a plan first, and `/frg:plan` refuses a change spec, so the user was sent in a circle.
+- **Files come from the plan.** Phase 2 reads every file of the approved plan's File Impact (and any spec file the plan leaves out), not the spec's Affected Areas: the plan's list is the later and wider one (files found while planning, audit theme fixes, seam moves). The task index's "Additions to Spec" is now "Files Outside the Plan": files the tasks change that File Impact does not list, each with why; a task's own tests, the end-to-end test files and the registry row do not count.
+- **One task order.** Three orders disagreed ("riskiest first" and "data before domain" against dependency order, plus a separate list for new projects). Now: a task comes after every task that produces what it uses (a type, a function, a file, a schema, an installed package); where that leaves a choice, infrastructure, then types and schema, then logic and data access, then UI, then wiring, then end-to-end tests, the higher-risk task first within a step. A structural spec keeps the plan's Migration order. The layer order is the one the breakdown-gate already checks.
+
+### Changed
+- Docs: `docs/feature-flow-spec-to-tasks.md` (what `/frg:breakdown` reads, refuses and how it orders tasks).
+- Template version: 1.70.5 → 1.70.6
+
+### For existing projects
+- `update.sh` replaces `frg/breakdown.md`; an edited copy is backed up. No setting changes. A task index written before keeps its "Additions to Spec" heading; nothing reads it.
+- **Measured** (`/frg:breakdown`, 4 runs on each of two test projects with the same approved spec and plan, plus 2 runs on a change spec; about $74 including the two frozen plans):
+  - Change spec: 0 of 2 → 2 of 2 stop and name only `/frg:fix` (before, one recommended `/frg:plan`, the other offered it).
+  - Order findings of the independent reviewer (tests run before the task that installs packages, a module loaded before the test that needs it absent): 6 → 0.
+  - Held: every plan file in a task or noted, every criterion in a task, no task depending on a later one, waves of at most 4, no open critical at approval, task boundaries as stable as before. Cost: small project 1.19x, large 0.94x.
+  - Not changed, measured for later: which agent gets a domain-plus-service file (stable on the small project, one run of four differed on the large one); how many lines of the approved plan a run adds (0–21 before, 0–8 after).
+
 ## [1.70.5] - 2026-12-19
 
 A follow-up to the `/frg:specify` review, from a hand read of the 197 questions it asked in the 1.70.2 measurement: three places where two rules said opposite things, so runs asked a question in one run and picked the answer themselves in another.
