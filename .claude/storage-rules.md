@@ -198,10 +198,6 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 
 Run a wave with `/frg:implement W1`. The batch gate (full build + full test suite) runs once at the end of each wave.
 
-## Files Outside the Plan
-
-[As `/frg:breakdown` Phase 2 says, each with why; or "None"]
-
 ## Risk Assessment
 
 | Task | Risk | Reason |
