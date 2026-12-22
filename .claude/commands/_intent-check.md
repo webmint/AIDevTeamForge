@@ -78,7 +78,7 @@ UNCOVERED-BROADER:
     2. Exclude — this change leaves it as it is
   ```
   Append the question and the user's answer to the request record, verbatim and dated, either way.
-  - **Include**: record the Critical issue `Intent: <surface> not covered`; the verdict is NEEDS WORK, and the issue goes through `/frg:verify` Phase 9 like any other. When covering it is more than a small fix (new behaviour, new ACs), the next step is a spec revision with `/frg:specify`, not `/frg:fix`.
+  - **Include**: record the Critical issue `Intent: <surface> not covered`; the verdict is NEEDS WORK, and the issue goes through `/frg:verify` Phase 9 like any other. When covering it needs more than a small fix (new behaviour, new ACs), the verdict is REJECTED instead, and the surface goes into the rework's request (`/frg:verify` Phase 8).
   - **Exclude**: the item is closed.
   - A surface the request record already answers is not asked again: an Include answer makes it the Critical issue, an Exclude answer closes it. Match a surface to an answer by the entry point it names (screen, route, command, use case), not by its wording; when unsure, it is a new surface. The report quotes the matching record entry for each surface treated as answered.
 - **Scope rule**: only the user's answer closes a DIRECT item. The spec's Out of Scope, the plan, a task or a test that keeps the old behaviour is never a reason to close or downgrade it; when only those exclude it, that is the finding.
