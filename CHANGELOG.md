@@ -5,6 +5,26 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.16] - 2026-12-22
+
+A duplication pass over `/frg:verify` after 1.70.13, with the logic gaps it found.
+
+### Fixed
+- **Unfinished tasks stop verify at the start.** The task check ran in Phase 6, after the whole verification, and only on APPROVED. It is now a Phase 1 guard; an issue added to a task file leaves the task Complete, so a re-run is not blocked.
+- **An intent gap that needs new behaviour is REJECTED.** An included request surface that needs new behaviour or new ACs led to "a spec revision with `/frg:specify`", the path that ends in the breakdown's refusal of started tasks. It is now a REJECTED verdict (the rework is a new feature that takes the surface into its request), in the verdict rule, Phase 3.5, Phase 8 and `_intent-check.md`.
+- **One acceptance-criteria table.** The checked table with its evidence was never saved; the report kept a second table with PASS/FAIL only. The report now holds the checked table (PARTIAL, MANUAL and SKIPPED included; a structural spec's command results), and the Result line counts manual and skipped rows.
+- A stale change-spec sentence about steps that send a gap to `/frg:implement`, `/frg:plan` or `/frg:breakdown` (none since 1.70.13) removed.
+
+### Changed
+- Said once: the Source Root note (type check, lint and build), when Phase 9 runs, the NEEDS WORK causes (3.4), the changed-file scope of the checks.
+- Docs: `docs/feature-flow-build-to-finish.md` (the task stop, the REJECTED row, autonomous bug filing).
+- `verify.md`: 19,257 → 18,996 bytes.
+- Template version: 1.70.15 → 1.70.16
+
+### For existing projects
+- `update.sh` replaces `frg/verify.md` and `_intent-check.md`; an edited copy is backed up. No setting changes.
+- Not measured: checked by reading and an independent review.
+
 ## [1.70.15] - 2026-12-22
 
 The `/frg:finalize` review (a logic pass and a duplication pass). The documentation and the summary missed the fixes made after the tasks, the push check before the squash looked the wrong way, and `/frg:fix` had the same check.

@@ -234,9 +234,9 @@ The check is skipped only for old specs that never recorded the request. An empt
 |---------|---------|-----------|
 | APPROVED | All criteria pass, no Critical issue, the checks pass, no included intent item is open; Warnings stay open items | `/frg:finalize` |
 | NEEDS WORK | Fixable issues | Fix them (see below), then `/frg:verify` again |
-| REJECTED | A fundamental problem with the spec itself | Start the rework as a new feature with `/frg:specify`, naming this one and its verification report; this feature's tasks are done and are not re-run |
+| REJECTED | A fundamental problem with the spec itself, or an included intent surface that needs new behaviour or new ACs | Start the rework as a new feature with `/frg:specify`, naming this one and its verification report; this feature's tasks are done and are not re-run |
 
-On approval, and only if every task file is Complete, the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec stays In Progress, and each issue not filed as a bug (below) is added to its task file. Either way, `/frg:verify` adds lessons to `MEMORY.md`, even when everything passed.
+`/frg:verify` stops at the start if a task is not Complete. On approval the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec stays In Progress, and each issue not filed as a bug (below) is added to its task file. Either way, `/frg:verify` adds lessons to `MEMORY.md`, even when everything passed.
 
 **Issues and bug files.** With "needs work", the issues are listed with a suggested action each: `/frg:fix` for code issues, `/frg:refresh-docs` for documentation gaps. The advice depends on how many there are: with one to three, fix them in this session; with four to six, run `/compact` every two or three fixes; with seven or more, it asks you to check whether the spec or the plan was wrong before fixing them one by one. You can then file all, some or none of the issues as bug files. Each file in `bugs/` gets the next free number (checked across all worktrees) and holds the acceptance criterion, the expected and actual behaviour, the files by area rather than line number, the evidence, and the other bugs filed in the same batch. That is enough context for a fresh `/frg:fix bugs/NNN-….md` session.
 
@@ -284,4 +284,4 @@ These scripts and hooks run as code, not as instructions Claude might forget. De
 | `check-task-evidence.py`, `check-decision-records.py` | `/frg:finalize`'s gate check |
 | `audit-gate.py` | Counts features finalized since the last audit |
 
-In autonomous mode (`/frg:conduct`) the questions in this half get fixed answers: review findings are always fixed, checkpoints continue, recovery resumes only its own task, and all `/frg:verify` issues are filed as bugs. Unanswered intent questions are the exception: they stop the run and come back to you. See [autonomous-mode.md](autonomous-mode.md).
+In autonomous mode (`/frg:conduct`) the questions in this half get fixed answers: review findings are always fixed, checkpoints continue, recovery resumes only its own task, and every Critical `/frg:verify` issue is filed as a bug (Warnings go to the feature's open items). Unanswered intent questions are the exception: they stop the run and come back to you. See [autonomous-mode.md](autonomous-mode.md).
