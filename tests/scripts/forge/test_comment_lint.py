@@ -367,6 +367,17 @@ class ChangedLinesOnly(Case):
         code, out, _e = self.run_lint()
         self.assertEqual(self.codes(out), [(1, "C1")])
 
+    def test_head_reads_the_other_revision_and_not_the_working_tree(self):
+        self.write("src/pr.js", "// From AC-4.\nconst n = 1;\n")
+        self.commit()
+        self.git("branch", "pr")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.write("src/local.js", "// From AC-7.\nconst m = 1;\n")
+        code, out, _e = self.run_lint("--head", "pr")
+        self.assertEqual((code, self.codes(out, "src/pr.js"), self.codes(out, "src/local.js")), (1, [(1, "C1")], []))
+        code, _o, err = self.run_lint("--head", "no-such-rev")
+        self.assertEqual((code, "no-such-rev" in err), (2, True))
+
     def test_ratio_flag_and_threshold(self):
         self.write("src/h.js", "// a why\n" * 9 + "\n" + "const h = 1;\n" * 11)
         code, out, _e = self.run_lint("--ratio", "35")
