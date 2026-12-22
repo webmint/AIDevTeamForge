@@ -27,6 +27,7 @@ The commands and the agents read against each other as one system. Each had been
 - A doc comment corrected at `/frg:finalize` is checked and committed.
 - A comment-check false positive accepted in `/frg:fix` no longer comes back as Critical in `/frg:review`.
 - A copy you decided to keep is no longer Critical for the code reviewer.
+- **`/frg:review-pr`**, from its first run on a real pull request: the session no longer loads the whole diff, which brought it to the context limit, since the agents read it themselves; decisions in the parent, the subtasks and linked issues count as criteria; a long list goes to the agent as the command that prints it; the constitution is given as a path.
 - `comment_lint.py` reads each language by its own comment and string rules: comments in Vue and Svelte styles, SQL, PHP, PowerShell, Lua, Terraform and YAML were missed or invented, and `RFC 7231 §6`, `OpenAPI spec 3.1` or `finding S3 objects` counted as internal ids.
 - `update.sh` stopped looking for unfilled placeholders at the first config value that is not text.
 
