@@ -6,9 +6,9 @@ Latin-1 file). Each hostile git setting is given through `GIT_CONFIG_GLOBAL`. Al
 """
 from __future__ import annotations
 
+import ast
 import glob
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +21,7 @@ SCRIPTS = os.path.join(REPO, "scripts", "forge")
 sys.path.insert(0, SCRIPTS)
 import git_read  # noqa: E402
 
+GIT = tuple(int(n) for n in subprocess.run(["git", "version"], capture_output=True, text=True).stdout.split()[2].split(".")[:2])
 CHANGED = ("plain.ts", "with space.ts", "\u043a\u0456\u0442.ts", 'a"q".ts')
 HOSTILE = {
     "none": "",
@@ -67,6 +68,7 @@ class GitReadCase(unittest.TestCase):
             handle.write(text)
         return mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": path})
 
+    @unittest.skipIf(GIT < (2, 32), "GIT_CONFIG_GLOBAL needs git 2.32")
     def test_no_developer_setting_changes_the_answer(self) -> None:
         for label, text in HOSTILE.items():
             with self.subTest(label), self.settings(text):
@@ -112,8 +114,14 @@ class GitReadCase(unittest.TestCase):
         self.assertEqual(git_read.unquote("b/plain name.ts\t"), "b/plain name.ts")
 
     def test_no_other_script_calls_git(self) -> None:
-        own = [os.path.basename(path) for path in glob.glob(os.path.join(SCRIPTS, "*.py"))
-               if re.search(r"""\[\s*["']git["']""", open(path, encoding="utf-8").read())]
+        """No other script holds the string "git" by itself, however it would be passed to a subprocess."""
+        own = []
+        for path in glob.glob(os.path.join(SCRIPTS, "*.py")):
+            with open(path, encoding="utf-8") as handle:
+                tree = ast.parse(handle.read())
+            if any(isinstance(node, ast.Constant) and (node.value == "git" or str(node.value).startswith("git -C"))
+                   for node in ast.walk(tree)):
+                own.append(os.path.basename(path))
         self.assertEqual(own, ["git_read.py"])
 
 

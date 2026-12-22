@@ -4,12 +4,14 @@
 `/frg:implement` Phase 4.2 commits a finished task as `[WIP] Task <N>: <title> — complete`. This hook refuses that
 commit unless the code reviewer's record covers the code being committed: `python3 scripts/forge/task-review.py check`
 (the last block of `specs/<feature>/reviews/task-<NNN>.md` holds the current tree hash and a verdict other than
-BLOCK). It stops a skipped or stale review, not a hostile agent.
+BLOCK). It refuses too when the script cannot check (exit 2, for example an unreadable wip.md or project config) and
+passes its reason on. It stops a skipped or stale review, not a hostile agent.
 
 A command is guarded when it runs `git ... commit` and its text holds `[WIP] Task <N>:` followed on the same
 line by `— complete` (a dash of its own right before `complete`: not `auto-complete`, nor the earlier `— agent execution
 complete` commit). The marker is looked up in the git top level of the command's working directory, then in CLAUDE_PROJECT_DIR. When neither holds `.claude/wip.md`, it refuses (the review cannot be checked: `/frg:implement` 4.2 commits before it deletes the marker). With FORGE_REVIEW_GUARD=0 in the hook's environment, or without `scripts/forge/task-review.py`, the hook allows; when `git` cannot run, it allows (as for any internal error).
-Exit 0 allows; exit 2 refuses with one line on stderr. Any internal error allows.
+Exit 0 allows; exit 2 refuses with one line on stderr. Any internal error of this hook allows, and so does a check
+that takes longer than the hook waits.
 """
 import json
 import os
@@ -18,7 +20,7 @@ import subprocess
 import sys
 
 COMMIT = re.compile(r"\bgit\b[^\n;&|]*\bcommit\b")
-COMPLETE = re.compile(r"\[WIP\]\s+Task\s+\d+:[^\n]*\s[—-]\s*complete\b")
+COMPLETE = re.compile(r"\[WIP\]\s+Task\s+\d+:[^\n]*\s[—–-]\s*complete\b")
 
 
 def decide(raw, env):
@@ -51,8 +53,10 @@ def decide(raw, env):
         return 0, ""
     done = subprocess.run([sys.executable, script, "check", "--wip", wip], capture_output=True, text=True,
                           cwd=project, timeout=8)
-    if done.returncode == 1:
-        reason = (done.stdout.strip().splitlines() or ["the task's code review does not cover this code"])[-1]
+    if done.returncode != 0:
+        # 1: the review does not cover the code; 2 or a crash: it could not be checked, and stderr says why.
+        said = (done.stdout.strip() or done.stderr.strip()).splitlines()
+        reason = (said or ["the task's code review does not cover this code"])[-1]
         return 2, f"task-review-guard: commit refused, {reason.removeprefix('task-review: ')}"
     return 0, ""
 
