@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Push guard (PreToolUse hook, matcher Bash, Forge-owned).
+"""Push guard (PreToolUse hook, matcher Bash|Monitor, Forge-owned).
 
 During autonomous delivery an agent pushes its own branch and opens a pull request; everything
 past that is the user's. This hook refuses the Bash commands that would go past it. It stops
@@ -7,7 +7,8 @@ accidental and instruction-following actions, not a hostile agent. Out of scope,
 the written rule only (.claude/commands/_autonomous-mode.md -> "Pull Requests"): interpreters
 (`python -c`, `node -e`) and script files, edits of git or gh configuration files and of this
 hook, reading token environment variables or gh's hosts file, and `--no-verify` (local hooks
-are the project's, not a push boundary).
+are the project's, not a push boundary), and the pull-request tools of hosts other than GitHub
+(git pushes to them are guarded like any push).
 
 Rules (a denial names one):
 - G1  push only to PUSH_REMOTE, only with an explicit literal refspec, only to a branch whose
@@ -17,15 +18,15 @@ Rules (a denial names one):
       current branch (`git -C <dir> rev-parse --abbrev-ref HEAD`, <dir> from `git -C`, a literal
       `cd` or the hook's cwd), which then must pass the same rules; an unresolvable directory, a
       failed lookup or a detached HEAD is refused. Plumbing pushes (send-pack, http-push) and
-      `--repo` are refused.
+      `--repo` are refused, and so is `git subtree push`.
 - G2  no force push: -f, --force, --force-with-lease, --force-if-includes, `+refspec`.
 - G3  no tags or bulk pushes: --tags, --follow-tags, --all, --branches, --mirror,
       refs/tags/ destinations, `gh release create|delete|edit|upload`.
 - G4  no remote branch deletion or rewrite: -d, --delete, --prune, `:branch`, `gh pr close
       --delete-branch`, `gh api -X DELETE .../git/refs/...`, `gh repo sync`.
-- G5  no merges or repository writes through gh: `gh pr merge`, `gh api` with a non-GET method
+- G5  no merges or repository writes through gh: `gh pr merge`, an approving `gh pr review`, `gh api` with a non-GET method
       (-f/-F/--input imply POST; GraphQL only as one literal read-only query), repo
-      edit/delete/rename/archive, any `gh secret` / `gh variable`, `gh workflow
+      create/edit/delete/rename/archive, `gh gist create`, any `gh secret` / `gh variable`, `gh workflow
       run|enable|disable` and `gh run rerun|cancel|delete` (a dispatch or rerun can deploy),
       `gh label create|edit|delete|clone`, alias/extension/config writes. A gh command group or
       verb that is not a literal is refused too.
@@ -81,6 +82,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forge_config import is_autonomous, project_config  # noqa: E402  (sibling module; path set above)
+
 MAX_DEPTH = 5
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "!", "{", "}", "fi", "done"}
@@ -115,7 +119,6 @@ PKG_RUNNERS = ("pnpm", "npx", "npm", "yarn", "bunx", "pnpx")
 PKG_OPT_ARG = ("--filter", "-F", "-C", "--dir", "--package", "-p", "--prefix", "--workspace",
                "-w", "--call")
 
-CONFIG_FILE = os.path.join(".claude", "project-config.json")
 DEFAULT_REMOTE = "origin"
 DEFAULT_PREFIXES = ("spec/", "fix/", "refactor/", "chore/")
 DEFAULT_BRANCH = "main"
@@ -712,6 +715,8 @@ def do_git(args, st, xargs=False):
         check_config(rest)
     elif sub[0] in ("send-pack", "http-push"):
         raise Deny("G1", "git %s (plumbing push)" % sub[0])
+    elif sub[0] == "subtree" and any(a[0] == "push" for a in rest):
+        raise Deny("G1", "git subtree push")
     elif sub[0].startswith("credential"):
         raise Deny("G6", "git credential (prints stored credentials)", ALT_USER)
     elif sub[0] == "remote":
@@ -774,6 +779,24 @@ def gh_api(args):
         raise Deny(rule, "gh api %s %s" % (m, endpoint or ""), ALT_MERGE)
 
 
+def approves(words):
+    """Whether the words of a `gh pr review` hold an approval flag; the text after -b, -F or their long forms is no flag."""
+    skip = False
+    for w in words:
+        if skip or not w.startswith("-"):
+            skip = False
+        elif w.startswith("--"):
+            if w.startswith("--approve"):
+                return True
+            skip = w in ("--body", "--body-file")
+        else:
+            letters = re.split(r"[bF]", w[1:], maxsplit=1)
+            if "a" in letters[0]:
+                return True
+            skip = len(letters) == 2 and not letters[1]
+    return False
+
+
 def do_gh(args, xargs=False):
     """Rules G3 (releases), G4 (pr close -d, repo sync), G5 (merge, api, repository writes,
     non-literal or xargs-supplied verbs) and G6 (auth, keys) for gh."""
@@ -796,6 +819,8 @@ def do_gh(args, xargs=False):
     flags = [a[0] for a in rest if a[0].startswith("-")]
     if g == "pr" and v == "merge":
         raise Deny("G5", "gh pr merge", ALT_MERGE)
+    if g == "pr" and v == "review" and approves([a[0] for a in rest]):
+        raise Deny("G5", "gh pr review with an approval", ALT_MERGE)
     if g == "pr" and v == "close" and any(
             f == "--delete-branch" or (not f.startswith("--") and "d" in f[1:]) for f in flags):
         raise Deny("G4", "gh pr close with branch deletion")
@@ -813,7 +838,8 @@ def do_gh(args, xargs=False):
             g == "repo" and v == "deploy-key" and third in ("add", "delete")):
         raise Deny("G6", "gh %s %s%s" % (g, v, " " + third if g == "repo" else ""), ALT_USER)
     bad = (
-        (g == "repo" and v in ("edit", "delete", "rename", "archive", "unarchive"))
+        (g == "repo" and v in ("create", "edit", "delete", "rename", "archive", "unarchive"))
+        or (g == "gist" and v == "create")
         or g in ("secret", "variable")
         or (g == "workflow" and v in ("enable", "disable", "run"))
         or (g == "run" and v in ("rerun", "cancel", "delete"))
@@ -980,37 +1006,13 @@ def text_value(data, key, default):
     return value.strip() if isinstance(value, str) and value.strip() else default
 
 
-def load_config(project_dir):
-    """The parsed project config (a dict), or None when it is missing or invalid."""
-    try:
-        with open(os.path.join(project_dir, CONFIG_FILE), encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def find_config(start):
-    """The project config found walking up from start to the git toplevel, or None."""
-    d = os.path.abspath(start)
-    while True:
-        if os.path.isfile(os.path.join(d, CONFIG_FILE)):
-            return load_config(d)
-        parent = os.path.dirname(d)
-        if os.path.exists(os.path.join(d, ".git")) or parent == d:
-            return None
-        d = parent
-
-
 def settings(env, cwd):
     """(active, Config) from the environment and the project config."""
     force = env.get("FORGE_PUSH_GUARD", "").strip()
     if force == "0":
         return False, None
-    project = env.get("CLAUDE_PROJECT_DIR")
-    data = (load_config(project) if project else find_config(cwd)) or {}
-    mode = data.get("DELIVERY_MODE")
-    active = force == "1" or (isinstance(mode, str) and mode.strip().lower() == "autonomous")
+    data = project_config(env, cwd)
+    active = force == "1" or is_autonomous(data)
     cfg = Config(text_value(data, "PUSH_REMOTE", DEFAULT_REMOTE),
                  parse_prefixes(data.get("PUSH_BRANCH_PREFIXES")),
                  text_value(data, "DEFAULT_BRANCH", DEFAULT_BRANCH))
@@ -1023,7 +1025,7 @@ def decide(raw, env):
         data = json.loads(raw)
     except ValueError:
         return 0, ""
-    if not isinstance(data, dict) or data.get("tool_name") != "Bash":
+    if not isinstance(data, dict) or data.get("tool_name") not in ("Bash", "Monitor"):
         return 0, ""
     tool_input = data.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None

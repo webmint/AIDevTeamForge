@@ -85,7 +85,7 @@ Phase runner (fill `<…>` as `CLAUDE.md` → "Prompts for Agents" says; add onl
 Forge conductor mode, phase runner. Phase: <phase>[ task <NNN> | wave W<n>]. Feature: <specs/<KEY|NNN>-* or "new: <topic>">. Branch: <branch>.
 Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, follow the text at the place the index names. Invoke Skill "<command>" with args "<args>" and run it to completion.
 Inputs: <the roadmap row or description; the previous phase's result block; the feature directory for /frg:specify; the feature directory and the authoring run report path for a gate phase; the "Parked" Reason for a `plan re-run`; the bug file for /frg:fix; the user's answer to another gate, verbatim; each intent question with the user's answer, verbatim, for a resumed /frg:verify>.
-Wait for your nested agents by their completion notifications: never with sleep loops, background timers or `until` polls; stop every background shell you started before you return.
+Launch your agents in the foreground (no run_in_background); before you return, no background command of yours still runs.
 Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md. Return only the result block (`_autonomous-mode.md` → "Result block").
 ```
 
@@ -114,7 +114,6 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 
 - **STOP 6 from breakdown**: park the spec. A plan gap, a changed spec or no Build Order: Phase reached `plan re-run`, Reason its `blockers:`; resumed by a fresh `plan` runner.
 - **`failed`**, or a dead runner that cannot be resumed: a fresh runner of the same phase, at most two; then STOP 6.
-- **`paused (context)`**: a wave runner stopped at a context guard message; launch a fresh wave runner for the tasks its `next` names (pre-wave check first).
 - **`/frg:review` findings** (Criticals, security Highs and Warnings "fixed before `/frg:verify`", listed under `blockers:` with severity and location): run one `fix` per finding (`fix "<severity> <location>: <one line> — see specs/<KEY|NNN>-*/review.md"`), sequentially, then `/frg:review` again. A Warning's prompt adds: "When the code shows the sentence is true, change nothing and return `done`." Warnings get that one round: a Warning any later review lists, new or not, gets no runner, goes to the spec's Open items, and neither holds the spec nor counts toward STOP 6. Still Critical after 3 rounds: STOP 6.
 - **`blocked (existing spec …)`** from research: resume that spec instead.
 - **`blocked (crash marker …)`**: a marker of another command or task is in the tree; STOP 6 for the spec, with the marker summary in the report.

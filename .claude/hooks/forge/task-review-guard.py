@@ -6,8 +6,9 @@ commit unless the code reviewer's record covers the code being committed: `pytho
 (the last block of `specs/<feature>/reviews/task-<NNN>.md` holds the current tree hash and a verdict other than
 BLOCK). It stops a skipped or stale review, not a hostile agent.
 
-A command is guarded when it runs `git ... commit` and its text holds `Task <N>:` followed on the same line by
-`— complete` (a dash right before `complete`: not the earlier `— agent execution complete` commit). The marker is looked up in the git top level of the command's working directory, then in CLAUDE_PROJECT_DIR. When neither holds `.claude/wip.md`, it refuses (the review cannot be checked: `/frg:implement` 4.2 commits before it deletes the marker). With FORGE_REVIEW_GUARD=0 in the hook's environment, or without `scripts/forge/task-review.py`, the hook allows; when `git` cannot run, it allows (as for any internal error).
+A command is guarded when it runs `git ... commit` and its text holds `[WIP] Task <N>:` followed on the same
+line by `— complete` (a dash of its own right before `complete`: not `auto-complete`, nor the earlier `— agent execution
+complete` commit). The marker is looked up in the git top level of the command's working directory, then in CLAUDE_PROJECT_DIR. When neither holds `.claude/wip.md`, it refuses (the review cannot be checked: `/frg:implement` 4.2 commits before it deletes the marker). With FORGE_REVIEW_GUARD=0 in the hook's environment, or without `scripts/forge/task-review.py`, the hook allows; when `git` cannot run, it allows (as for any internal error).
 Exit 0 allows; exit 2 refuses with one line on stderr. Any internal error allows.
 """
 import json
@@ -17,7 +18,7 @@ import subprocess
 import sys
 
 COMMIT = re.compile(r"\bgit\b[^\n;&|]*\bcommit\b")
-COMPLETE = re.compile(r"\bTask\s+\d+:[^\n]*[—-]\s*complete\b")
+COMPLETE = re.compile(r"\[WIP\]\s+Task\s+\d+:[^\n]*\s[—-]\s*complete\b")
 
 
 def decide(raw, env):

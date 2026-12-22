@@ -58,7 +58,10 @@ def _load_hook():
     if spec is None or spec.loader is None or not os.path.isfile(path):
         raise Unresolvable(f"cannot load the parser at {path}")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    try:
+        spec.loader.exec_module(module)
+    except ImportError as error:
+        raise Unresolvable(f"cannot load the parser at {path}: {error}") from error
     return module
 
 

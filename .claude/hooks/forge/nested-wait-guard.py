@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Nested-wait guard (PreToolUse hook, matcher SubagentHandback, Forge-owned).
+"""Nested-wait guard (PreToolUse hook, matcher Agent|SubagentHandback, Forge-owned).
+
+1. `Agent` called inside a subagent with `run_in_background`: refused. In the foreground the report comes back as the
+   tool result, several calls in one message still run in parallel, and there is nothing left to wait for.
+2. `SubagentHandback`: refused while work the runner launched is pending, as below. What can still be pending is a
+   background shell (`run_in_background`, or a command that outlasted its timeout) or an agent the harness moved to the
+   background. Claude Code stops such a shell when the runner hands back, so its result would be lost.
 
 A runner (a subagent) hands its result back with the tool `SubagentHandback`; the call ends its run. When the runner
 launched an agent or a background shell and has not yet seen its final completion notification, handing back early
 leaves that work running unwatched, and the next phase starts in a tree it still writes to (`_autonomous-mode.md` ->
-"Wait for nested agents"). Text rules did not stop it; this hook does, from the runner's own transcript.
+"Nested agents in the foreground"). Text rules did not stop it; this hook does, from the runner's own transcript.
 
 Input: the PreToolUse JSON on stdin (`tool_input.message`, `tool_use_id`, `agent_id`, `session_id`, `transcript_path`,
 `cwd`, optional `agent_transcript_path`). Exit codes: 0 allow (silent, or one warning line on stderr when the guard
@@ -13,7 +19,8 @@ fails open); 2 deny, with the reason on stderr (the model reads it). The message
 How the pending work is found: the calling subagent's own transcript (JSONL) is replayed in order. Launches are
 `Agent` results with `toolUseResult.agentId` and `isAsync`/`status == "async_launched"`, and any tool result with a
 `toolUseResult.backgroundTaskId` (a `run_in_background` shell, or a foreground one that timed out and was moved to
-the background). Completions are task notifications and peer hand-backs, taken only from trusted record shapes (a
+the background). Since about Claude Code 2.1.337 a subagent's transcript mostly leaves `toolUseResult` out; then the
+fixed first sentence of the tool's own result gives the id (LAUNCHED_AGENT, LAUNCHED_SHELL). Completions are task notifications and peer hand-backs, taken only from trusted record shapes (a
 record whose `origin.kind` is `task-notification`, a `queued_command` attachment with `commandMode`
 `task-notification`, or an `isMeta` user record that starts with the tag), never from tool output text, which can quote
 the tag. A notification with a final status ends the item unless its summary or note says the agent is "waiting on its
@@ -30,8 +37,9 @@ Allowed anyway:
     `key:` line plus the continuation lines up to the next `key:` line, and markdown bold or backticks around a key
     (`**status**: blocked`) are tolerated;
   - the loop guard: after LOOP_LIMIT refused hand-backs since the last notification or peer hand-back (other tool calls
-    between the attempts do not reset the count), the guard lets the call through with a logged warning, so a runner
-    trapped by a false pending is not stuck;
+    between the attempts do not reset the count), the guard lets the call through with a logged warning. After a refused
+    hand-back Claude Code asks for the report up to three times when the runner ends its turn, then ends the run without
+    a report, so the limit stays below that;
   - fail open: the transcript cannot be found or read, or the hook itself fails. One warning line goes to stderr and a
     line (ids, paths and the reason only) to the guard log, `<git common dir>/forge/nested-wait-guard.log` of the
     project (outside the working tree; no log when the project is not a git repository).
@@ -40,10 +48,6 @@ Activation (as the push guard): active only when `.claude/project-config.json` (
 unset, the first one found walking up from the payload's cwd to the git toplevel) has DELIVERY_MODE "autonomous", or
 when the environment sets FORGE_NESTED_WAIT_GUARD=1. FORGE_NESTED_WAIT_GUARD=0 forces it off. A missing or invalid
 config file counts as interactive (inactive). Inactive = exit 0, silent.
-
-Deliberately NO SubagentStop/Stop hook: ending a turn without a hand-back is the correct way to wait. The harness marks
-the runner as waiting and the completion notification wakes it. Blocking the stop would force the runner to keep acting,
-that is, to sleep-poll.
 
 The parser (`scan`, `pending_work`, `launched_work`) is pure and importable (scripts/forge/nested-pending.py loads it
 by path). Python 3.9+, standard library only.
@@ -59,18 +63,25 @@ import subprocess
 import sys
 from typing import Any, NamedTuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forge_config import is_autonomous, project_config  # noqa: E402  (sibling module; path set above)
+
 TOOL_NAME = "SubagentHandback"
 ENV_SWITCH = "FORGE_NESTED_WAIT_GUARD"
-CONFIG_FILE = os.path.join(".claude", "project-config.json")
 LOG_NAME = os.path.join("forge", "nested-wait-guard.log")
 # Refused hand-backs since the last notification or peer hand-back (other tool calls between them do not reset the
 # count; a successful hand-back does) after which the guard lets the call through.
-LOOP_LIMIT = 5
+LOOP_LIMIT = 2
 # Newest subagent transcripts searched for this call's tool_use_id when no direct path is known.
 SEARCH_CAP = 32
 SEARCH_CHUNK = 1 << 20
 # The tool that launches an agent: the current name and the legacy one.
 AGENT_TOOLS = frozenset({"Agent", "Task"})
+SHELL_TOOLS = frozenset({"Bash", "PowerShell"})
+# The first sentence of the tool's own result for a launch, anchored at the start: output that quotes it later is not one.
+LAUNCHED_AGENT = re.compile(r"\s*Async agent launched successfully\b.{0,400}?\bagentId: ([\w-]+)", re.S)
+LAUNCHED_SHELL = re.compile(r"\s*Command (?:running in background with ID: |[^\n]{0,120}?moved to the background \(ID: )"
+                            r"([\w-]+)")
 # Notification statuses that mean "not finished yet"; every other status is final.
 IN_FLIGHT_STATUSES = frozenset({"running", "pending", "in_progress", "queued"})
 WAITING_MARKERS = ("waiting on its own background work", "may resume on its own")
@@ -266,8 +277,14 @@ def scan(records: list[dict[str, Any]]) -> Scan:
                 denials = denials + 1 if failed else 0
             agent_id = result.get("agentId")
             shell_id = result.get("backgroundTaskId") or result.get("shellId")
-            if name in AGENT_TOOLS and isinstance(agent_id, str) and (
-                    result.get("isAsync") is True or result.get("status") == "async_launched"):
+            launched_async = result.get("isAsync") is True or result.get("status") == "async_launched"
+            if not result and not failed:
+                text = result_text(block)
+                if name in AGENT_TOOLS and (match := LAUNCHED_AGENT.match(text)):
+                    agent_id, launched_async = match.group(1), True
+                elif name in SHELL_TOOLS and (match := LAUNCHED_SHELL.match(text)):
+                    shell_id = match.group(1)
+            if name in AGENT_TOOLS and isinstance(agent_id, str) and launched_async:
                 label = tool_input.get("subagent_type")
                 launch(Pending("agent", agent_id, label if isinstance(label, str) and label else "unspecified",
                                timestamp), use_id)
@@ -343,31 +360,22 @@ def deny_reason(pending: list[Pending]) -> str:
     """The text the model reads when the hand-back is refused. It names ids, kinds and timestamps only."""
     listing = "; ".join(describe(item) for item in pending)
     return (f"[nested-wait-guard] Hand-back refused: work you launched has no final completion notification yet: "
-            f"{listing}. Wait for each completion notification: end your turn without calling {TOOL_NAME}; "
-            f"the notification wakes you. Do not sleep-poll. Stop work you no longer need with TaskStop; a wait "
-            f"loop you started never ends on its own.")
+            f"{listing}. Its notification reaches you with your next tool results. Do not end your turn: after a "
+            f"refused hand-back that can end your run without a report. Wait with a short foreground command "
+            f"(`sleep 90`), again until the notification has come, or stop work you no longer need with TaskStop; read the "
+            f"result, then hand back.")
 
 
-def load_config(project_dir: str) -> dict[str, Any] | None:
-    """The parsed project config (a dict), or None when it is missing or invalid."""
-    try:
-        with open(os.path.join(project_dir, CONFIG_FILE), encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+LAUNCH_REFUSED = ("[nested-wait-guard] Launch refused: a runner starts its agents in the foreground. Call Agent again "
+                  "without run_in_background: the report comes back as the tool result. For parallel agents, put "
+                  "several Agent calls in one message.")
 
 
-def find_config(start: str) -> dict[str, Any] | None:
-    """The project config found walking up from start to the git toplevel, or None."""
-    folder = os.path.abspath(start)
-    while True:
-        if os.path.isfile(os.path.join(folder, CONFIG_FILE)):
-            return load_config(folder)
-        parent = os.path.dirname(folder)
-        if os.path.exists(os.path.join(folder, ".git")) or parent == folder:
-            return None
-        folder = parent
+def background_launch(payload: dict[str, Any]) -> bool:
+    """Whether the call is a subagent starting an agent in the background."""
+    tool_input = payload.get("tool_input")
+    wanted = tool_input.get("run_in_background") if isinstance(tool_input, dict) else None
+    return bool(payload.get("agent_id")) and str(wanted).lower() == "true"
 
 
 def is_active(env, cwd: str) -> bool:
@@ -377,10 +385,7 @@ def is_active(env, cwd: str) -> bool:
         return False
     if force == "1":
         return True
-    project = env.get("CLAUDE_PROJECT_DIR")
-    data = (load_config(project) if project else find_config(cwd)) or {}
-    mode = data.get("DELIVERY_MODE")
-    return isinstance(mode, str) and mode.strip().lower() == "autonomous"
+    return is_autonomous(project_config(env, cwd))
 
 
 def log_path(root: str) -> str | None:
@@ -475,6 +480,11 @@ def check(payload: Any, root: str) -> int:
     """The guard on one parsed payload (the guard is active): 0 allow, 2 deny."""
     if not isinstance(payload, dict):
         return fail_open(root, "payload is not a JSON object")
+    if payload.get("tool_name") in AGENT_TOOLS:
+        if background_launch(payload):
+            print(LAUNCH_REFUSED, file=sys.stderr)
+            return 2
+        return 0
     if payload.get("tool_name") not in (None, TOOL_NAME):
         return 0
     ids = {"agent": str(payload.get("agent_id") or ""), "session": str(payload.get("session_id") or "")}
@@ -485,8 +495,6 @@ def check(payload: Any, root: str) -> int:
         records = load_records(path)
     except OSError as error:
         return fail_open(root, f"transcript unreadable ({error.__class__.__name__})", path=path, **ids)
-    if not records:
-        return fail_open(root, "transcript has no parseable record", path=path, **ids)
     result = scan(records)
     if not result.pending:
         return 0

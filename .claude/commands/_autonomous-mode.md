@@ -66,7 +66,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `breakdown` | `/frg:breakdown` Phase 5 HARD GATE | Self-approval ("Self-Approval at a HARD GATE") |
 | `task-review` | `_implement-pipeline.md` → "Code Review" | "Address now" for every Critical and Warning |
 | `checkpoint` | `_multi-task-continuation.md` review checkpoint; `/frg:implement` 1.1.1 item 7 (first task of a run) | "Continue" |
-| `context` | `_multi-task-continuation.md` context health | Ignore the task count; a guard message pauses |
+| `context` | `_multi-task-continuation.md` context health | Never pauses |
 | `recovery` | `_recovery.md` 0.3 | "Resume" its own marker, else `blocked (crash marker …)` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
 | `bugs` | `/frg:verify` 9.3 | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
@@ -87,7 +87,7 @@ An artifact that the user never saw is approved on evidence, not on trust: the g
 ## What Every Runner Follows
 
 - **Run the skill**: a phase runner invokes the Forge command its prompt names (Skill tool) and runs it to completion, applying "When It Applies" and, at each interactive point, the text at the place the index names. It launches the command's specialist agents itself.
-- **Wait for nested agents**: return only after the completion notification of every agent you launched, and after every background shell command you started has ended or been stopped. Never hand back while one runs: ending your turn without a hand-back is how you wait, and the notification wakes you on its own. Never wait with sleep loops, background `sleep` timers or `until` polls; a wait on an external condition is one foreground command with a bounded timeout. A busy nested agent is never a reason to return `blocked`: wait for its completion notification. In autonomous mode `.claude/hooks/forge/nested-wait-guard.py` refuses a hand-back while work you launched is pending.
+- **Nested agents in the foreground**: launch every agent without `run_in_background`, so its report comes back as the tool result; parallel agents are several Agent calls in one message. A check that may outlast the Bash timeout gets a longer `timeout`. Before you hand back, no background command of yours still runs: Claude Code stops it at the hand-back and its result is lost. Wait for one with a short foreground command (`sleep 90`, again until its notification has come), never with a loop or a background timer. `.claude/hooks/forge/nested-wait-guard.py` refuses an agent launched in the background, and a hand-back while something is pending.
 - **Check output stays out of context**: run every check (type check, lint, tests, build) through `scripts/forge/gate.sh <name> -- <command>`; read the log only with a targeted search, to diagnose a failure.
 - **Searches on Haiku**: launch read-only codebase searches as `subagent_type: Explore` with the Agent tool's `model: haiku`. A long file you only need to locate something in: the same. What the command tells you to read, and what you review or change, you read yourself.
 - **Reading budget**: read each file once per run, and only the part you need (`offset`/`limit`, a heading, `grep`) unless you need all of it; re-read it only when it changed since. A Bash command whose output may run past ~50 lines (other than the checks, which go through `gate.sh`) writes to a file that you read with `tail` or `grep`.
@@ -103,7 +103,7 @@ An artifact that the user never saw is approved on evidence, not on trust: the g
 ```
 phase: <phase>[ task NNN | wave W<n>]
 spec: <specs/<KEY|NNN>-slug>
-status: done | paused (<reason>) | blocked (<reason>) | failed
+status: done | blocked (<reason>) | failed
 artifacts: <paths created or changed; the last commit's short sha>
 gates: <name=exit (counts)>, …
 decisions logged: <n> in <file> | none
@@ -114,7 +114,7 @@ next: <exact next command>
 follow-ups: "<request>"; … (the other requests of a split, point `scope`) | none
 ```
 - `duration` is the runner's own wall time (`date -u` at its start and before it returns).
-- `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `paused`, `blocked (user gate …)`, `blocked (write refused …)`) waits for the notifications first.
+- `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `blocked (user gate …)`, `blocked (write refused …)`) comes after that work has ended.
 - The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
 - `follow-ups` holds only the other requests of a split, each written as the user will start it; open items go under `## For the register`.
 - What reaches the user (a user-gate summary, a `blockers:` line, a STOP report) is in words: `CLAUDE.md` → "Talking to the User".

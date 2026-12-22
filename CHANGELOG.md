@@ -5,6 +5,28 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.7] - 2026-12-22
+
+The five hooks, read against the current Claude Code and against saved sessions.
+
+### Fixed
+- **The hand-back guard was blind.** Since about Claude Code 2.1.337 a subagent's transcript mostly lacks the field the guard read launches from, so it allowed every hand-back without a word; `nested-pending.py` and the pre-wave check use the same parser. It now also reads the launch sentence of the tool's result. In 634 saved runs of these versions 3 had handed back early, each with a background command still running.
+- **A refused hand-back could lose the report.** The guard told the runner to end its turn and wait. Claude Code then asks for the report again a few times and ends the runner without one. The refusal now says to wait with one foreground command, and the guard gives way after two refusals (was five). Tried live: the runner waited and its report arrived.
+- **The context guard no longer speaks in subagents.** It measured the main session, while the commands told a runner to pause on its message. In 1,669 saved runs no runner had ever received one. A runner now never pauses for context (Claude Code compacts a subagent by itself); the `paused` status is gone.
+- **`FORGE_CONTEXT_STOP` below the default warning** (150k of a 200k window) did nothing until the warning was reached.
+- `context-guard.py --report` measures the current session, not whichever session of the project was written to last.
+- **The task-review guard** refused ordinary commits whose text held "Task 3:" and a word such as "auto-complete". It now looks only at the final `[WIP] Task N: … — complete` commit.
+- **The push guard** also reads commands run through the `Monitor` tool, and refuses `git subtree push`, `gh pr review --approve`, `gh repo create` and `gh gist create`.
+
+### Changed
+- **Runners launch their agents in the foreground**, several in one message when they can run in parallel: the report comes back as the tool result and there is nothing to wait for. The hand-back guard refuses a background launch inside a subagent (autonomous mode).
+- The project config is read in one place, `.claude/hooks/forge/forge_config.py`; three hooks had their own copy.
+- Docs: `docs/machine-checks.md`, `docs/autonomous-mode.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.72.6 → 1.72.7
+
+### For existing projects
+- `update.sh` replaces the hooks and their entries in `.claude/settings.json`. A running session picks them up by itself.
+
 ## [1.72.6] - 2026-12-22
 
 The project templates and the storage rules, read against the commands as they are now.
