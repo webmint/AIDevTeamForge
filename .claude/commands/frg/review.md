@@ -34,7 +34,7 @@ Proceeding with review of current state.
 
 **Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
-Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run.
+Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents"). A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
 
 ## PHASE 2: Security Review
 
@@ -50,7 +50,6 @@ Provide the agent with:
 
 Instruct the agent: "If any finding involves a constitution rule violation, mark it Critical regardless of other severity factors."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Collect the agent's findings with severity levels (Critical, High, Medium, Info).
 
@@ -61,13 +60,12 @@ If the agent doesn't exist, skip this phase and note in the report: _Skipped —
 If `.claude/agents/performance-analyst.md` exists, launch the **performance-analyst** agent on the changed files (PHASE 1 step 6).
 
 Provide the agent with:
-1. The list of all changed files
+1. The list of all changed files (PHASE 1 step 6)
 2. The feature spec (especially any performance-related acceptance criteria)
 3. The plan's architecture decisions and its "Runtime" section (from `plan.md`, for context on expected data flow; a plan with no "Runtime" section (older plans): say so)
 4. Relevant entries from MEMORY.md (known performance anti-patterns)
 5. The scale questions: "For each entry point and write path the changed files add or change: N+1 queries; independent remote calls made one after another; a write path or entry point with no Runtime row. Check the code against each Runtime row: every layer that can run a write twice, what a second attempt returns after the first took effect (committed or sent, also past a deadline the caller saw fail), what delivers a failed delivery again, who learns of a failure without polling, and the worst case against the platform limit at the row's scale. Without a Runtime section, answer the same questions from the code for each such path; a missing row is then not a finding. Rate each finding High, Medium or Low."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Collect the agent's findings with impact levels (High, Medium, Low).
 
@@ -80,10 +78,9 @@ If `.claude/agents/qa-engineer.md` exists, launch the **qa-engineer** agent.
 Provide the agent with:
 1. The list of all changed files (PHASE 1 step 6)
 2. The spec's acceptance criteria (for AC-to-test traceability)
-3. The feature's test files (if any were created or modified across tasks)
+3. The test files among the changed files
 4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). It does NOT write tests — report only.
 
@@ -98,7 +95,6 @@ Launch the **code-reviewer** agent (or, when it does not exist, do it yourself a
 2. The spec's new exports: `python3 scripts/forge/new-exports.py --base <base>`, and the registry's forbidden forms in the files the spec changes: `python3 scripts/forge/check-canonical-sources.py --forbidden --base <base>` (an `added` line is a bypass in this spec, and so is a `kept` line inside code the spec changed or wraps; another `kept` line is older code; any line may be shown not to be that concept).
 3. Instruction: "Read the spec's diff (`git diff <base>` over the search scopes). For every registry concept that the diff's added or changed lines compute, decide, enumerate, bound or format, in exported and file-local code alike, read its row (`python3 scripts/forge/check-canonical-sources.py --rows '<concept>'`) and confirm that code goes through the row's single definition; another derivation, a redeclared constant or literal, or a copy of its rule is a bypass. A line the diff adds or changes is this spec's code, also when it extends, generalizes or keeps using older code: a changed line that calls a local copy of a registered helper, or reads a local copy of a registered constant, is a bypass in this spec, not in older code. List the concepts you matched to the diff. For every registry row the spec added or changed, also search the scopes by name, signature and meaning for other derivations of the same concept, outside its single definition. For every `reuse` or `extend` row of the Reuse Map, confirm the code consumes the named source. Where the per-task code reviews already searched a new export (their new-exports check), reuse that result; search the rest. Report each hit with file:line and whether the hit is in this spec's changed files or in older code."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Findings:
 - A bypass in this spec's code (a derivation outside the single definition, a Reuse Map `reuse` row the code does not follow, a new export that duplicates an older source): **Critical**, fixed before `/frg:verify`.
@@ -124,7 +120,6 @@ A comment that names other code (its readers, callers, targets, the rule it foll
 
 Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Each false sentence is a **Warning**, fixed before `/frg:verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
 
@@ -141,8 +136,6 @@ Read `.claude/commands/_writing.md` → "Reports", then save the structured revi
 
 ## Security Review
 
-[If PHASE 2 was skipped: _Skipped — no security-reviewer agent configured._]
-
 - Critical: [N] | High: [N] | Medium: [N] | Info: [N]
 
 [For each finding:]
@@ -151,11 +144,6 @@ Read `.claude/commands/_writing.md` → "Reports", then save the structured revi
 
 ## Performance Review
 
-[Include if PHASE 3 ran, by either agent. When code-reviewer ran it, first:]
-_Covered by the code reviewer; no performance-analyst agent configured._
-[If neither agent exists, instead:]
-_Skipped — no performance-analyst or code-reviewer agent configured._
-
 - High: [N] | Medium: [N] | Low: [N]
 
 [For each finding:]
@@ -163,11 +151,6 @@ _Skipped — no performance-analyst or code-reviewer agent configured._
   Recommendation: [suggested optimization]
 
 ## Test Assessment
-
-[Include if qa-engineer ran, otherwise:]
-_Skipped — no qa-engineer agent configured._
-[If the test-lens checklist did not run:]
-_Skipped — test-lens checklist off or missing._
 
 - AC items with test coverage: [N] of [M]
 - Coverage gaps: [list uncovered areas]
@@ -178,8 +161,6 @@ _Skipped — test-lens checklist off or missing._
 
 ## Adoption Check
 
-[If PHASE 4.5 noted a `_Skipped …_` or `_Covered by …_` line, it goes first]
-
 - Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
 - Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
 
@@ -188,16 +169,12 @@ _Skipped — test-lens checklist off or missing._
 
 ## Structural Check
 
-[PHASE 4.6's `_Covered by …_` lines first]
-
 - Ratchets grown: [N] (Critical) | lowered: [names] | Copies added: [N] (Critical unless decided) | Hub edits: [N decided / M undecided]
 
 [For each finding:]
 - **[Critical / Warning / follow-up]** — [ratchet name, copy group regions, or hub path]: [what grew or was copied] — plan decision: [row or "none"]
 
 ## Comment and Document Truth
-
-[PHASE 4.7's `_Covered by …_` line first]
 
 - Blocks listed: [N] | False sentences: [N] (Warning)
 
