@@ -85,10 +85,10 @@ Without a browser or a design reference, check what the code shows (semantics, l
 | 1024px | PASS/FAIL | [notes] |
 | 1440px | PASS/FAIL | [notes] |
 
-### Verdict: PASS / NEEDS FIXES
+### Verdict: PASS / NEEDS FIXES / INCOMPLETE (not checked: …)
 ```
 
-Each status is PASS, FAIL or "not checked", and each FAIL names the file and line and a suggested fix. Leave out a section that does not apply.
+Each status is PASS, FAIL or "not checked"; a Mismatch counts as FAIL. Each FAIL names the file and line, a suggested fix, and "critical" when rule 4 says so. The verdict is INCOMPLETE when nothing failed and something was not checked. Leave out a section that does not apply.
 
 ## Rules
 

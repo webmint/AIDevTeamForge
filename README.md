@@ -121,7 +121,8 @@ Your own work is kept:
 | `CLAUDE.md`, agents | Merged: template changes applied, your edits kept. |
 | `constitution.md`, `project-config.json`, memory, specs, docs | Never touched. |
 | `.mcp.json`, `.gitignore` | New entries added. |
-| New template files, `.claude/checklists/` | Copied only if missing. |
+| `.claude/checklists/` | Items still in the template's words are updated; yours are never touched. |
+| New template files | Copied only if missing. |
 
 Before applying, it shows the CHANGELOG entries between your version (`.claude/template-version`) and the new one.
 

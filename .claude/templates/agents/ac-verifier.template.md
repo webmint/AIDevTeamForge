@@ -185,6 +185,6 @@ Generate this structured report:
 4. **Check console after each AC** — new errors during verification are relevant even if the AC itself passes.
 5. **One AC at a time** — verify completely before moving to the next.
 6. **No assumptions about test data** — verify what exists or create minimal test data via the app's own UI/API, and only in a local or test environment. When the base URL is production or a shared environment, only read; an AC that needs a write there is `manual`.
-7. **Respect mode setting** — `browser-only`: no API calls of your own; `api-only`: no Chrome MCP.
+7. **Respect mode setting** — `browser-only`: act and set state through the UI, no API calls of your own; `api-only`: `curl` only, no Chrome MCP.
 8. **Graceful degradation** — if a tool call fails mid-verification, reclassify the remaining items of that type to `code-fallback` and continue. Never abort the entire verification.
 9. **Evidence is mandatory** — every PASS/FAIL must include concrete evidence (snapshot content, response body, file:line reference).

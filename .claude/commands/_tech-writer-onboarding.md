@@ -163,7 +163,7 @@ src/
 ## Layer Boundaries
 [Describe each layer and what belongs in it]
 [Specify allowed dependency directions]
-[Include a simple ASCII diagram if helpful]
+[Include a simple ASCII diagram if helpful: the one below is an example, draw this project's real directions]
 
 ```
 Presentation → Domain ← Data

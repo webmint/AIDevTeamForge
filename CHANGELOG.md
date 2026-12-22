@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.72.4] - 2026-12-22
 
-The last two groups of the agent review: `devops-engineer`, `migration-engineer`, `runtime-debugger`, `ac-verifier`, `design-auditor`, `tech-writer`. All 16 agent templates have been reviewed.
+The last two groups of the agent review: `devops-engineer`, `migration-engineer`, `runtime-debugger`, `ac-verifier`, `design-auditor`, `tech-writer`. All 16 agent templates have been reviewed. And `update.sh` now delivers such changes: it left most customised agents, and every checklist, as they were.
 
 ### Fixed
+- **Agent updates reach projects.** The setup wizard adds a project's notes after an agent's last line; as soon as the template changed that line, the merge stopped on a conflict and the agent stayed as it was, with one warning among many. On copies of four projects 36 of 47 agent merges stopped this way; none does now. The notes are set aside for the merge and put back.
+- **A real conflict can be finished.** The attempt, with both sides marked, is saved under `.claude/.update-backup/<…>/conflicts/`, and the report ends with the files that were not updated and a sentence to give Claude.
 - **Agents no longer promise or attempt what they may not do.** `devops-engineer` was to "test changes in a branch before merging" and "verify builds pass", though agents neither push nor merge here; it checks locally and lists what the first pipeline run must confirm. It never deploys or changes cloud, repository or CI settings. `migration-engineer` was to test on "a copy of production data"; it uses a local or test database only.
 - **`runtime-debugger` knows a diagnosis from a repair.** `/frg:fix` launches it to diagnose only, while its own file called the fix loop mandatory and ended in a memory edit. It also works on the errors it was asked about instead of every error in the application, undoes its own edit only (never a file that held your changes), and does not wait by a fixed `sleep`.
 - **`ac-verifier` writes test data only in a local or test environment.** The base URL may point anywhere, and it creates data through the application. It takes a test account from the prompt, seed data or docs, never from `.env`. In `browser-only` and `api-only` mode the other kind of criterion had no defined outcome; it is checked by reading the code. It is no longer told to create tasks, a tool it does not have.
@@ -20,13 +22,16 @@ The last two groups of the agent review: `devops-engineer`, `migration-engineer`
 - `/frg:fix`, `/frg:finalize` and `/frg:refresh-docs` no longer paste the documentation agent's file into its own prompt.
 - The onboarding docs template drew the domain layer depending on data, like the architect's before 1.72.2.
 
+### Added
+- **Checklists follow the template where the project left them alone.** `update.sh` never updated them, so each release listed items to copy by hand, and projects kept old text. An item or header line whose text is still one the template shipped is updated or removed, new items are added, and an item the project wrote or changed is never touched; it is named when the template changed it too. This needs the Forge repository's git history (a clone, not an archive).
+
 ### Changed
 - `devops-engineer`'s practices are defaults that the project's own pipelines and constitution override; CodePush, which was retired, is gone.
 - Docs: `docs/agents.md`.
 - Template version: 1.72.3 → 1.72.4
 
 ### For existing projects
-- `update.sh` merges the agents and replaces the commands. The constitution is yours: when its section 6.4 says "After every task, the tech-writer agent updates `docs/`", change it to "when a feature or a fix is finished".
+- `update.sh` merges the agents, replaces the commands and updates the checklists' unchanged items, those of 1.72.0 to 1.72.2 included: the lists to copy by hand in those releases are no longer needed. The constitution is yours: when its section 6.4 says "After every task, the tech-writer agent updates `docs/`", change it to "when a feature or a fix is finished".
 
 ## [1.72.3] - 2026-12-22
 

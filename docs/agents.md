@@ -210,7 +210,7 @@ Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/com
 
 ### design-auditor
 
-Compares the implementation with a design reference (a Figma screenshot or design spec it is given), audits accessibility against WCAG 2.1 (semantic HTML, ARIA, keyboard navigation, contrast ratios, labels), checks responsiveness at 320, 768, 1024 and 1440 px, and checks native mobile UI against platform conventions. It documents issues and suggests fixes but does not fix CSS during an audit; accessibility failures are always critical. No command calls it by name.
+Compares the implementation with a design reference (a Figma screenshot or design spec it is given), audits accessibility against WCAG 2.1 (semantic HTML, ARIA, keyboard navigation, contrast ratios, labels), checks responsiveness at 320, 768, 1024 and 1440 px, and checks native mobile UI against platform conventions. In an audit it documents issues and suggests fixes and changes no file; in a task it makes the fix. What it could not check is marked so, never passed; a failure that keeps someone from using the feature is critical. No command calls it by name.
 
 Source: `.claude/templates/agents/design-auditor.template.md`
 
@@ -258,7 +258,7 @@ Source: `.claude/templates/agents/security-reviewer.template.md`
 
 ### tech-writer
 
-Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what exists and is verified, read only what the task touched, update an existing file before creating a new one, every documented API gets a real code example, wrong docs are worse than none. It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
+Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what is implemented, read only what the prompt lists and a caller or test of what it documents, update an existing file before creating a new one, one usage example from real code per public API, wrong docs are worse than none. It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
 
 It has three modes, chosen by its prompt:
 

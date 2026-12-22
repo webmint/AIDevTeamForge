@@ -233,6 +233,35 @@ check "forge and project SessionStart hooks each once after two updates" '[ "$(j
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 check "update keeps an existing research/" '[ -d "$P1/research" ]'
 
+echo "== agents: project notes after the template's last line, and a real conflict"
+P5="$WORK/agents"; mkdir -p "$P5"
+"$TPL/install.sh" "$P5" >/dev/null
+AG="$P5/.claude/agents"; mkdir -p "$AG/.baseline"
+echo '{"PROJECT_PATHS": "src/", "MODEL_DO": "sonnet", "MODEL_VERIFY": "sonnet", "DEFAULT_BRANCH": "main"}' > "$P5/.claude/project-config.json"
+fill() { sed -e 's/{{PROJECT_PATHS}}/src\//g; s/{{MODEL_DO}}/sonnet/g; s/{{MODEL_VERIFY}}/sonnet/g; s/{{DEFAULT_BRANCH}}/main/g' "$1"; }
+for a in devops-engineer migration-engineer design-auditor; do
+  fill "$TPL/.claude/templates/agents/$a.template.md" > "$AG/.baseline/$a.md"
+  awk 1 "$AG/.baseline/$a.md" > "$AG/$a.md"
+done
+printf '\n## Project notes\n\n- Deploys go through the release job.\n' >> "$AG/devops-engineer.md"
+sed -i.bak 's/^tools: .*/tools: Read, ProjectTool/' "$AG/design-auditor.md" && rm -f "$AG/design-auditor.md.bak"
+for a in devops-engineer migration-engineer; do
+  t="$TPL/.claude/templates/agents/$a.template.md"
+  awk 1 "$t" | sed '$ s/$/ CHANGED-LAST-LINE/' > "$t.new" && mv "$t.new" "$t"
+done
+sed -i.bak 's/^tools: .*/tools: Read, TemplateTool/' "$TPL/.claude/templates/agents/design-auditor.template.md" && rm -f "$TPL/.claude/templates/agents/design-auditor.template.md.bak"
+(cd "$TPL" && ./update.sh --write-checksums >/dev/null)
+"$TPL/update.sh" --force "$P5" < /dev/null > "$WORK/agents.txt" 2>&1; rc=$?
+check "agents: update exits 0" '[ $rc -eq 0 ]'
+check "agents: a changed last line arrives under project notes" 'grep -q "CHANGED-LAST-LINE" "$AG/devops-engineer.md" && [ "$(tail -1 "$AG/devops-engineer.md")" = "- Deploys go through the release job." ]'
+check "agents: a changed last line arrives without notes" 'grep -q "CHANGED-LAST-LINE" "$AG/migration-engineer.md"'
+check "agents: no conflict marker in an installed agent" '! grep -lE "^(<<<<<<<|>>>>>>>)" "$AG"/*.md | grep -q .'
+C5="$(ls -d "$P5"/.claude/.update-backup/*/conflicts 2>/dev/null | tail -1)"
+check "agents: a real conflict leaves the agent alone" 'grep -q "^tools: Read, ProjectTool" "$AG/design-auditor.md" && ! grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
+check "agents: the attempt is saved with both sides and the new baseline" 'grep -q "^<<<<<<< project" "$C5/.claude/agents/design-auditor.md" && grep -q TemplateTool "$C5/.claude/agents/design-auditor.md" && grep -q TemplateTool "$C5/.claude/agents/design-auditor.md.baseline"'
+check "agents: the report names it at the end" 'tail -12 "$WORK/agents.txt" | grep -q "agents/design-auditor.md"'
+check "tools/ not installed" '[ ! -d "$P5/tools" ]'
+
 echo "== attribution off in settings.json when CLAUDE.md forbids AI attribution"
 P3="$WORK/attribution"; mkdir -p "$P3"
 "$TPL/install.sh" "$P3" >/dev/null

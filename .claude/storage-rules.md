@@ -412,7 +412,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ## Checklist Rules
 
-- **Location**: `.claude/checklists/{spec-gate,plan-gate,breakdown-gate,task-review,test-lens}.md`. Installed once, then project-owned: `update.sh` never overwrites them, and restores a missing one.
+- **Location**: `.claude/checklists/{spec-gate,plan-gate,breakdown-gate,task-review,test-lens}.md`. Installed once, then project-owned: `update.sh` restores a missing one, and brings an item or header line up to date only when its text is still the template's; an item the project wrote or changed is never touched.
 - **Switch**: the header line `**Gate**: on | off`. `off` skips that gate (`.claude/commands/_independent-gate.md`) or that review input.
 - **Item format**: `- **<ID>** <check, worded as a check> — <origin>[; <origin>…]`. Ids are never reused.
 - **Origins**: `seed` / `field` (shipped with Forge), `escape <KEY|NNN>/E<n>` (`/frg:finalize` learning step), `audit YYYY-MM-DD/<theme>` (`/frg:audit`). A new escape that an existing item covers adds its origin to that item.

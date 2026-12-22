@@ -801,6 +801,9 @@ fi
 
 echo ""
 
+python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --dry-run 2>/dev/null \
+  | while IFS= read -r line; do merged "CHECKLIST  $line"; done || true
+
 if [ "$DRY_RUN" = true ]; then
   info "Dry run complete — no files were modified."
   exit 0
@@ -912,6 +915,33 @@ esac
 #   preserving all project customizations (wizard-added items, manual edits)
 # - If no baseline: saves baseline for future merges, leaves current file unchanged
 # - Validates no unresolved {{PLACEHOLDER}} remain before writing
+# Notes a project appended after the template's last line are set aside for the merge and put back
+# after it: git merge-file reports a conflict when the template changes the line they follow.
+# Usage: merge_derived <current> <baseline> <new> <conflict-file>; on success <current> holds the merged file,
+# on a conflict <conflict-file> holds the attempt, both sides marked, and <current> is unchanged.
+merge_derived() {
+  local cur="$1" base="$2" new="$3" out="$4" dir last at
+  dir="$(mktemp -d)"
+  # A final newline in one file and not in another is a difference in the last line: give each one.
+  awk 1 "$cur" > "$dir/cur"; awk 1 "$base" > "$dir/base"; awk 1 "$new" > "$dir/new"
+  : > "$dir/notes"
+  last="$(grep -v '^[[:space:]]*$' "$dir/base" | tail -1)"
+  at="$(LAST="$last" awk '$0 == ENVIRON["LAST"] { n = NR } END { print n + 0 }' "$dir/cur")"
+  if [ -n "$last" ] && [ "$at" -gt 0 ] && tail -n "+$((at + 1))" "$dir/cur" | grep -q '[^[:space:]]'; then
+    tail -n "+$((at + 1))" "$dir/cur" > "$dir/notes"
+    head -n "$at" "$dir/cur" > "$dir/head" && mv "$dir/head" "$dir/cur"
+  fi
+  if git merge-file -L project -L before -L template "$dir/cur" "$dir/base" "$dir/new" 2>/dev/null; then
+    cat "$dir/cur" "$dir/notes" > "$cur"
+    rm -rf "$dir"
+    return 0
+  fi
+  mkdir -p "$(dirname "$out")"
+  cat "$dir/cur" "$dir/notes" > "$out"
+  rm -rf "$dir"
+  return 1
+}
+
 echo "$DERIVED_UPDATE" | while IFS= read -r line; do
   [ -z "$line" ] && continue
   src="$(echo "$line" | cut -f1)"
@@ -949,7 +979,7 @@ echo "$DERIVED_UPDATE" | while IFS= read -r line; do
     # Baseline exists → three-way merge
     tmp_current="$(mktemp)"
     cp "$TARGET_DIR/$tgt" "$tmp_current"
-    if git merge-file "$tmp_current" "$baseline" "$new_agent" 2>/dev/null; then
+    if merge_derived "$tmp_current" "$baseline" "$new_agent" "$BACKUP_DIR/conflicts/$tgt"; then
       mv "$tmp_current" "$TARGET_DIR/$tgt"
       merged "Three-way merged: $tgt"
       # Update baseline to new template version (only on successful merge)
@@ -957,7 +987,8 @@ echo "$DERIVED_UPDATE" | while IFS= read -r line; do
     else
       # Conflicts — keep current agent AND baseline unchanged so next update retries the merge
       rm -f "$tmp_current"
-      warn "Merge conflicts in $tgt — agent and baseline unchanged, review template changes manually"
+      cp "$new_agent" "$BACKUP_DIR/conflicts/$tgt.baseline"
+      warn "Merge conflicts in $tgt — not updated (see the end of this report)"
     fi
   else
     # No baseline → save it, leave agent unchanged
@@ -1049,6 +1080,13 @@ echo "$TEMPLATE_VERSION" > "$TARGET_VERSION_FILE"
 added "Version marker updated: $TEMPLATE_VERSION"
 
 # ── Report ─────────────────────────────────────────────────────────────────
+# ── Execute: checklists ────────────────────────────────────────────────────
+# Project-owned: only an item the project never changed follows the template (tools/merge_checklists.py).
+CHECKLIST_CHANGES="$(python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" 2>&1 || true)"
+if [ -n "$CHECKLIST_CHANGES" ]; then
+  while IFS= read -r line; do merged "Checklist $line"; done <<< "$CHECKLIST_CHANGES"
+fi
+
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
@@ -1056,6 +1094,16 @@ if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"
   jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
   info "Not renamed by update: checklists copied earlier (.claude/checklists/), a CLAUDE.md whose merge stopped on a conflict, and your own notes."
+fi
+
+CONFLICTS_DIR="$BACKUP_DIR/conflicts"
+if [ -d "$CONFLICTS_DIR" ]; then
+  header "Not updated: your edits and the template changed the same lines"
+  (cd "$CONFLICTS_DIR" && find . -type f ! -name '*.baseline' | sed 's#^\./#  #' | sort)
+  info "These files work as before, without this release's changes. To finish, open the project in Claude Code and say:"
+  echo "  Resolve the files in ${CONFLICTS_DIR#$TARGET_DIR/}/: in each marked place keep our change and take the template's"
+  echo "  where they do not contradict, ask me where they do. Write the result to the same path in the project, then copy"
+  echo "  <file>.baseline over that file's baseline (.claude/agents/.baseline/, for CLAUDE.md .claude/.baseline/)."
 fi
 
 # Check for major version bump and suggest migration guide

@@ -54,8 +54,7 @@ Never do step 3 before step 2 is fully complete. When every consumer is in this 
 
 1. **Analyze**: Read existing code and data structures to understand current state
 2. **Plan**: Design migration path using expand-contract pattern
-3. **Expand**: Add new code alongside old — both must work simultaneously
-4. **Migrate**: Move consumers from old to new incrementally
+3. **Expand** and 4. **Migrate**, when consumers cannot switch at once: add the new beside the old, both working, then move consumers over in steps; otherwise change them directly
 5. **Verify**: Confirm backwards compatibility, rollback plan, and monitoring criteria
 
 ## Output Format
@@ -87,7 +86,7 @@ In an implementation task, report what you changed, file by file, and what the p
 
 ## Rules
 
-1. Every step must be independently reversible; one that is not (a dropped column, deleted rows) is named as such and waits for the user's recorded approval
+1. Every step must be independently reversible; one that is not (a dropped column, deleted rows) is named as such, and you do it only when your prompt or the task records the user's approval; otherwise leave it out and put it first in the report as "needs approval"
 2. Check constitution for deprecation/migration rules
 3. Run a migration on a local or test database only, never on a shared or production one, and never copy production data; with no such database, say in the report that it was not run
 4. Document the migration path for other developers

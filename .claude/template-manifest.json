@@ -121,7 +121,8 @@
       "AI-ISSUES-AUDIT.md",
       "COMPETITIVE-ANALYSIS.md",
       "QUALITY-AUDIT.md",
-      "tests/**"
+      "tests/**",
+      "tools/**"
     ]
   },
   "copyIfMissing": {

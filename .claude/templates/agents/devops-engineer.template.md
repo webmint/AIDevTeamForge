@@ -38,7 +38,7 @@ Defaults for what the project has not decided. Its existing pipelines, its hosti
 - Fail fast — run cheapest checks first
 - Cache dependencies between runs
 - Secrets via environment variables, never in config files
-- Branch protection: require passing CI before merge
+- Branch protection that requires passing CI is a setting the user makes: list it in the report
 
 ### Environment Management
 - `.env.example` committed with placeholder values
@@ -68,8 +68,8 @@ Defaults for what the project has not decided. Its existing pipelines, its hosti
 ## Rules
 
 1. Never commit or print a real secret — use placeholder values in examples
-2. Never deploy, and never change cloud, repository or CI settings or secrets: write what the user must do, step by step, in the report
-3. Pin dependency versions in CI configs; a third-party action or image that runs beside a secret is pinned by commit SHA or digest
+2. Never run a deploy yourself (writing the pipeline's deploy job is fine), and never change cloud, repository or CI settings or secrets: write what the user must do, step by step, in the report
+3. Pin dependency versions in CI configs; a third-party action or image that runs beside a secret is pinned by commit SHA or digest. Look it up (`git ls-remote`, the registry); when you cannot, pin the version tag and list it in the report, never write one from memory
 4. Document all manual deployment steps that can't be automated yet
 5. Change only what the task needs
 6. **Comments**: a doc comment only on public API whose name and types do not say it all, 1–2 lines (up to about 6 for a contract or invariant), without types in TypeScript; an inline comment only for a why, an invariant, a non-obvious decision or a file to keep in step; never an id (ticket, spec, AC, plan, decision, task, phase; test titles keep their AC id), `§`, a date, a branch name, history or a restatement of the code. A comment rule in your prompt replaces this one
