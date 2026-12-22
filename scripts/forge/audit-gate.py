@@ -86,7 +86,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; the path is set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 START_LINE = re.compile(r"Audit gate: started at (\d+)/(\d+) after (\S+)")
 REMEDIATION_LINE = re.compile(r"Audit gate: remediation of (\S+)")
@@ -96,17 +97,7 @@ ISSUES_TIMEOUT_SECONDS = 120
 
 
 class GateError(Exception):
-    """A git call failed or the profile is unusable."""
-
-
-def git(repo: str, *args: str) -> str:
-    """Run git in the repository and return stdout; raise GateError on failure. Paths are printed unquoted
-    (`core.quotepath=off`), so a spec directory with a non-ASCII name reads as itself."""
-    result = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], capture_output=True, text=True,
-                            encoding="utf-8", errors="replace")
-    if result.returncode != 0:
-        raise GateError(f"git {' '.join(args)}: {result.stderr.strip()}")
-    return result.stdout
+    """The profile, the ref or the report is unusable."""
 
 
 def matches(path: str, pattern: str) -> bool:
@@ -128,14 +119,14 @@ def static_prefix(pattern: str) -> str:
 def added_files(repo: str, rev_range: str, pattern: str) -> list[tuple[str, str, str]]:
     """(commit, date, path) for every file matching `pattern` added in `rev_range`, newest first."""
     # `%cd` with `--date=short`: the short-date placeholder (`%c` + `s`) needs git 2.25 or later.
-    out = git(repo, "log", "--diff-filter=A", "--date=short", "--format=@%H %cd", "--name-only", rev_range, "--",
+    out = git_read.text(repo, "log", "--diff-filter=A", "--date=short", "--format=@%H %cd", "--name-only", rev_range, "--",
               f":(glob){pattern}")
     rows, commit, date = [], "", ""
     for line in out.splitlines():
         if line.startswith("@"):
             commit, date = line[1:].split(" ", 1)
-        elif line.strip() and matches(line.strip(), pattern):
-            rows.append((commit, date, line.strip()))
+        elif line.strip() and matches(git_read.unquote(line), pattern):
+            rows.append((commit, date, git_read.unquote(line)))
     return rows
 
 
@@ -196,8 +187,8 @@ def is_remediation(repo: str, ref: str, spec_dir: str, spec_file: str) -> bool:
     """Whether the merged spec in `spec_dir` recorded a remediation line in its spec file."""
     name = spec_file.rsplit("/", 1)[-1]
     try:
-        text = git(repo, "show", f"{ref}:{spec_dir}/{name}")
-    except GateError:
+        text = git_read.text(repo, "show", f"{ref}:{spec_dir}/{name}")
+    except git_read.GitError:
         return False
     return bool(REMEDIATION_LINE.search(text))
 
@@ -210,8 +201,8 @@ def unresolved_ref(ref: str) -> str:
 def resolves(repo: str, ref: str) -> bool:
     """Whether `ref` names a commit."""
     try:
-        git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-    except GateError:
+        git_read.text(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    except git_read.GitError:
         return False
     return True
 
@@ -219,11 +210,11 @@ def resolves(repo: str, ref: str) -> bool:
 def no_history_yet(repo: str, gate: dict) -> bool:
     """A fresh project: no remote, and the working branch (when it has a commit) holds no audit report and no merged
     spec. The gate then has nothing to count, so a missing integration ref cannot hide a due audit."""
-    if git(repo, "remote").strip():
+    if git_read.text(repo, "remote").strip():
         return False
     if not resolves(repo, "HEAD"):
         return True
-    listing = git(repo, "ls-tree", "-r", "--name-only", "HEAD").splitlines()
+    listing = git_read.paths(repo, "ls-tree", "-r", "--name-only", "HEAD")
     return not any(matches(p, gate["auditReports"]) or matches(p, gate["mergedSpecMarker"]) for p in listing)
 
 
@@ -244,11 +235,11 @@ def compute(repo: str, gate: dict, ref: str, issues: list[dict] | None = None, u
             "noHistory": f"{ref} does not resolve and the repository has no remote, audits or merged specs",
         }
     # A shallow clone's grafted root commit "adds" every file it holds, so audits and specs would be miscounted.
-    if git(repo, "rev-parse", "--is-shallow-repository").strip() == "true":
+    if git_read.text(repo, "rev-parse", "--is-shallow-repository").strip() == "true":
         raise GateError("shallow clone: fetch full history (e.g. fetch-depth: 0)")
     prefix = static_prefix(gate["auditReports"])
-    listing = git(repo, "ls-tree", "-r", "--name-only", ref, *([prefix] if prefix else []))
-    reports = sorted(p for p in listing.splitlines() if matches(p, gate["auditReports"]))
+    listing = git_read.paths(repo, "ls-tree", "-r", "--name-only", ref, *([prefix] if prefix else []))
+    reports = sorted(p for p in listing if matches(p, gate["auditReports"]))
 
     audits = added_files(repo, ref, gate["auditReports"])
     last = None
@@ -267,7 +258,7 @@ def compute(repo: str, gate: dict, ref: str, issues: list[dict] | None = None, u
 
     triage, pending = None, 0
     if last:
-        text = git(repo, "show", f"{ref}:{last['report']}")
+        text = git_read.text(repo, "show", f"{ref}:{last['report']}")
         present, pending = triage_section(text, gate["triageHeading"])
         triage = present and not pending
 
@@ -427,9 +418,9 @@ def unknown_note(state: dict) -> list[str]:
 
 def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, list[str]]:
     """Whether the change base...head may pass, the base state and the notes explaining the verdict."""
-    diff = git(repo, "diff", "--name-only", "--diff-filter=A", "--no-renames", f"{base}...{head}")
-    specs = [p for p in diff.splitlines() if matches(p, gate["specFile"])]
-    reports = [p for p in diff.splitlines() if matches(p, gate["auditReports"])]
+    new = git_read.changed_paths(repo, "--diff-filter=A", f"{base}...{head}")
+    specs = [p for p in new if matches(p, gate["specFile"])]
+    reports = [p for p in new if matches(p, gate["auditReports"])]
     state = compute(repo, gate, base)
     if not specs:
         # The way out (fixes, chores, the audit itself) never depends on the tracker: when it is unknown the counter
@@ -438,7 +429,7 @@ def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, l
         known = state["blockingIssuesUnknown"] is None
         open_numbers = {issue["number"] for issue in state["blockingIssues"]} if known else None
         for report in reports:
-            problems = triage_problems(git(repo, "show", f"{head}:{report}"), gate["triageHeading"], open_numbers,
+            problems = triage_problems(git_read.text(repo, "show", f"{head}:{report}"), gate["triageHeading"], open_numbers,
                                        state["issueTracker"])
             passed = passed and not problems
             notes += [f"{report}: triage: {problem}" for problem in problems] or [f"{report}: triage check passed"]
@@ -448,7 +439,7 @@ def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, l
 
     notes, passed = unknown_note(state), True
     for spec in specs:
-        text = git(repo, "show", f"{head}:{spec}")
+        text = git_read.text(repo, "show", f"{head}:{spec}")
         start, fix = START_LINE.search(text), REMEDIATION_LINE.search(text)
         if fix and state["triage"] is not False:
             notes.append(f"{spec}: remediation of {fix.group(1)} — allowed")
@@ -465,7 +456,7 @@ def blocking_themes(repo: str, gate: dict, state: dict) -> list[str]:
     last = state["lastAudit"]
     if not last:
         return []
-    header, rows = triage_table(git(repo, "show", f"{state['ref']}:{last['report']}"), gate["triageHeading"])
+    header, rows = triage_table(git_read.text(repo, "show", f"{state['ref']}:{last['report']}"), gate["triageHeading"])
     if "theme" not in header or "blocks" not in header:
         return []
     theme, blocks = header.index("theme"), header.index("blocks")
@@ -560,7 +551,7 @@ def triage_check(repo: str, gate: dict, ref: str, report: str | None) -> int:
         if not state["lastAudit"]:
             raise GateError(f"no audit report on {ref}")
         name = state["lastAudit"]["report"]
-        text = git(repo, "show", f"{ref}:{name}")
+        text = git_read.text(repo, "show", f"{ref}:{name}")
     issues, unknown = blocking_issues(repo, gate)
     open_numbers = None if unknown else {issue["number"] for issue in issues}
     if unknown:
@@ -625,7 +616,7 @@ def main(argv: list[str]) -> int:
     except quality_profile.MissingProfile:
         print(f"audit-gate: {quality_profile.MISSING}")
         return 0
-    except (GateError, quality_profile.ProfileError, OSError) as exc:
+    except (GateError, git_read.GitError, quality_profile.ProfileError, OSError) as exc:
         print(f"audit-gate: error: {exc}", file=sys.stderr)
         return 2
 

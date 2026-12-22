@@ -35,23 +35,15 @@ import argparse
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 
 class HubError(Exception):
     """A git call failed or the binding is unusable."""
-
-
-def git(repo: str, *args: str) -> str:
-    """Stdout of one git command in the repository; a failure raises HubError."""
-    result = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise HubError(f"git {args[0]}: {result.stderr.strip()}")
-    return result.stdout
 
 
 def in_scope(path: str, section: dict) -> bool:
@@ -64,7 +56,7 @@ def edit_counts(repo: str, section: dict, ref: str) -> tuple[dict[str, int], int
     """Per file in scope, how many of the newest `window` feature commits on `ref` edited it; and the commits read."""
     pattern = re.compile(section["commitPattern"])
     commits = []
-    for line in git(repo, "log", "--first-parent", "--format=%H%x09%s", ref).splitlines():
+    for line in git_read.text(repo, "log", "--first-parent", "--format=%H%x09%s", ref).splitlines():
         sha, _, subject = line.partition("\t")
         if pattern.search(subject):
             commits.append(sha)
@@ -73,7 +65,8 @@ def edit_counts(repo: str, section: dict, ref: str) -> tuple[dict[str, int], int
     counts: dict[str, int] = {}
     if commits:
         # A merge commit (a merge-commit workflow) lists its change against the first parent, as a squash would.
-        out = git(repo, "show", "--no-renames", "--name-only", "-m", "--first-parent", "--format=@%H", *commits)
+        out = git_read.text(repo, "show", "--no-renames", "--name-only", "--relative", "-m", "--first-parent",
+                            "--format=@%H", *commits)
         for name in {(sha, path) for sha, path in _pairs(out)}:
             if in_scope(name[1], section):
                 counts[name[1]] = counts.get(name[1], 0) + 1
@@ -87,7 +80,7 @@ def _pairs(out: str):
         if line.startswith("@"):
             sha = line[1:]
         elif line.strip():
-            yield sha, line.strip()
+            yield sha, git_read.unquote(line)
 
 
 def classify(paths: list[str], counts: dict[str, int], threshold: int) -> list[tuple[str, int, str]]:
@@ -145,9 +138,7 @@ def main(argv: list[str]) -> int:
         if args.files:
             paths = [quality_profile.source_path(os.path.normpath(f), workspace) for f in args.files]
         else:
-            changed = git(repo, "diff", "--name-only", "--no-renames", f"{args.base}...{args.head}", "--",
-                          *section["paths"])
-            paths = [p for p in changed.splitlines() if p.strip()]
+            paths = git_read.changed_paths(repo, f"{args.base}...{args.head}", "--", *section["paths"])
         rows = classify([p for p in paths if in_scope(p, section)], counts, threshold)
         for kind, count, path in rows:
             print(f"{kind} {count}/{window} {path}")
@@ -157,7 +148,7 @@ def main(argv: list[str]) -> int:
     except quality_profile.MissingProfile:
         print(f"hub-files: {quality_profile.MISSING}")
         return 0
-    except (HubError, quality_profile.ProfileError) as exc:
+    except (HubError, git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"hub-files: error: {exc}", file=sys.stderr)
         return 2
 

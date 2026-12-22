@@ -111,7 +111,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import re
 import sys
@@ -179,7 +178,6 @@ _TICKET_BEFORE_RE = re.compile(r"(?<![A-Za-z0-9-])(?!AC-)([A-Z][A-Z0-9]+)-\d+(?:
 # Standard names with a number (`UTF-8`, `SHA-256`, `ISO-8601`) are not tickets.
 _STANDARD_PREFIXES = frozenset("UTF SHA ISO RFC CVE CWE ECMA ES TLS SSL HTTP IEEE PEP JSR AES RSA MD W3C WCAG IEC".split())
 _SECTION_REF_RE = re.compile(r"§(\d+[a-z]?(?:\.\d+)*)(?![A-Za-z0-9])")
-_H2_RE = re.compile(r"^ {0,3}##[ \t]+(.*)$")
 _HEADING_LINE_RE = re.compile(r"^ {0,3}#{1,6}[ \t]")
 _QUALIFIER_RE = re.compile(r"([A-Za-z0-9'’]+)[*_]*\s+[*_]*$")
 _MASK = "\x01"  # placeholder for a code span or quote when looking for a qualifier (not a space, not a word char)
@@ -283,7 +281,7 @@ def _scan(text: str) -> Tuple[List[Line], Optional[Tuple[int, bool]]]:
     fence: Optional[str] = None
     opened = 0
     for number, raw in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
-        if fence is not None and in_request and _H2_RE.match(raw):
+        if fence is not None and in_request and spec_refs.H2_RE.match(raw):
             fence = None  # a fence left open in the Request ends at the next `## ` heading
         new = spec_refs.fence_update(fence, raw)
         fenced = fence is not None or new is not None
@@ -292,7 +290,7 @@ def _scan(text: str) -> Tuple[List[Line], Optional[Tuple[int, bool]]]:
         fence = new
         if fenced:
             continue
-        m = _H2_RE.match(raw)
+        m = spec_refs.H2_RE.match(raw)
         if m:
             section = m.group(1).strip()
             in_request = section.lower().startswith("request")
@@ -535,7 +533,7 @@ def _check_evidence(lines: List[Line]) -> List[Finding]:
 def is_format2(text: str) -> bool:
     """True when a header line (before the first `## ` heading) is `**Format**: 2`."""
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if _H2_RE.match(raw):
+        if spec_refs.H2_RE.match(raw):
             return False
         if _FORMAT2_RE.match(raw):
             return True
@@ -559,7 +557,7 @@ def _header(text: str) -> List[str]:
     """The lines before the first `## ` heading."""
     out: List[str] = []
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if _H2_RE.match(raw):
+        if spec_refs.H2_RE.match(raw):
             break
         out.append(raw)
     return out
@@ -676,17 +674,6 @@ def render_scope(result: Scope) -> str:
     return "\n".join(out) + "\n"
 
 
-def project_key(root: str) -> Optional["re.Pattern[str]"]:
-    """`ISSUE_KEY_PATTERN` of `<root>/.claude/project-config.json` when it starts with a literal prefix, else None."""
-    try:
-        with open(os.path.join(root, ".claude", "project-config.json"), encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return None
-    value = data.get("ISSUE_KEY_PATTERN", "") if isinstance(data, dict) else ""
-    return comment_lint.issue_key_regex(value) if isinstance(value, str) else None
-
-
 def _known_label(token: str, prefix: str, key: Optional["re.Pattern[str]"], definition: bool) -> bool:
     """A label, a ticket key or a standard name; outside a definition also a Forge machine id."""
     return (prefix in _LABEL_PREFIXES or prefix in _LABEL_STANDARD_PREFIXES or token in _LABEL_STANDARD_TOKENS
@@ -765,7 +752,7 @@ def _unclosed_finding(unclosed: Tuple[int, bool]) -> Finding:
 
 
 def lint(text: str, key: Optional["re.Pattern[str]"] = None) -> Tuple[List[Finding], List[Finding]]:
-    """All checks; B5 and A4 only in a Format 2 spec. `key` is the project's ticket-key pattern (`project_key`)."""
+    """All checks; B5 and A4 only in a Format 2 spec. `key` is the project's ticket-key pattern (`comment_lint.project_key`)."""
     lines, unclosed = _scan(text)
     blocking, defined = _check_ac_ids(lines)
     blocking += _check_ac_refs(lines, defined)
@@ -1097,7 +1084,7 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
         if not os.path.isfile(path):
             raise SpecError("no file at {}".format(path))
     problems: List[str] = []
-    key = project_key(root)
+    key = comment_lint.project_key(root)
     own = re.match(r"[A-Z]+-\d+", os.path.basename(os.path.normpath(feature)))  # the feature's own ticket key
     reader = _read_text(reader_path)
     plain = _outside_code(reader)
@@ -1191,7 +1178,7 @@ def _run_labels(root: str, name: str) -> int:
     if not is_format2(text):
         print("labels: not checked ({} has no `**Format**: 2` header line)".format(name))
         return 0
-    blocking, advisory = labels(text, project_key(root))
+    blocking, advisory = labels(text, comment_lint.project_key(root))
     sys.stdout.write(render_lint(blocking, advisory, "labels"))
     return 1 if blocking else 0
 
@@ -1238,7 +1225,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 sys.stdout.write(render_scope(result))
             return 0
         if args.verb == "lint":
-            blocking, advisory = lint(_read_text(spec_path), project_key(root))
+            blocking, advisory = lint(_read_text(spec_path), comment_lint.project_key(root))
             report = render_lint(blocking, advisory)
             _atomic_write(os.path.join(feature, "gates", "spec-lint.txt"), report)
             sys.stdout.write(report)

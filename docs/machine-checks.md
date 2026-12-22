@@ -221,6 +221,12 @@ When `ratchets` is unset, which is the state after setup, every mode says so and
 
 Source: `scripts/forge/ratchet.py`, `scripts/forge/count-tools.py`
 
+### git_read.py
+
+`git_read.py` is the shared library every script here reads git through; it is not run directly. It overrides the developer's own git settings (diff prefixes, external diff tools, signatures), reads files in any encoding and names with any characters, and raises an error when git fails, so a check never passes because it read nothing.
+
+Source: `scripts/forge/git_read.py`
+
 ### hub-files.py
 
 A hub is a file that most feature changes have to edit: a route list, a composition root, a navigation table. Each feature makes the hub grow by hand. The script reads the last N feature commits on the integration branch and lists files that at least a threshold of them edited (`list`), or tells whether given files are hubs or would become one (`check`). `/frg:plan` runs it on the files the plan touches and decides each hub edit (add a registration seam, or record a reason). `/frg:review`'s structural check runs it on the spec's diff: a hub edit the plan did not decide is a Warning.
@@ -233,7 +239,7 @@ The canonical sources registry is a table in a project document listing each con
 
 - **No flag**: checks the registry itself. Every cited path must exist and every named symbol must occur in its file, so a rename or move breaks the check. A task that changes the registry document runs it with its lint step.
 - **`--concepts`, `--rows <regex>`**: lookups. Implementers and reviewers read the registry by concept instead of loading the whole document; `/frg:research`, `/frg:fix`, `/frg:implement` and `/frg:review` pass these commands to agents.
-- **`--forbidden [--base <rev>]`**: searches the code for each row's forbidden form (a regex describing what a bypass looks like). With a base, matches are tagged `added` (this change wrote it) or `kept`. `/frg:review` passes the result to its reuse check; the plan-gate uses it for registry rows the plan adds.
+- **`--forbidden [--base <rev>]`**: searches the code for each row's forbidden form (a regex describing what a bypass looks like). With a base, matches are tagged `added` (this change wrote it) or `kept`. In a wrapper project the nested source repository is searched too, and the base is a revision of it. `/frg:review` passes the result to its reuse check; the plan-gate uses it for registry rows the plan adds.
 - **`--plan <plan.md>`**: flags Reuse Map rows whose search found a registered definition that the decision ignores or turns down, and "Copies and Hubs" rows that keep two or more copies without a seam. The plan-gate checks these rows, and the approval step turns each into a question for the user.
 
 Source: `scripts/forge/check-canonical-sources.py`

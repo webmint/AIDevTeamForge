@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SCRIPT = os.path.join(REPO, "scripts", "forge", "audit-register.py")
@@ -113,6 +114,14 @@ class AgeTests(Case):
         self.assertFalse(os.path.exists(os.path.join(self.repo, "audits", "register",
                                                      f"debt-{reg.sha('src/total.js')}.md")))
 
+
+    def test_a_blame_setting_for_a_missing_file_does_not_make_old_code_new(self):
+        settings = os.path.join(self.repo, ".git", "developer-config")
+        with open(settings, "w", encoding="utf-8") as handle:
+            handle.write("[blame]\n\tignoreRevsFile = .no-such-file\n")
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": settings}):
+            result = self.add([finding(file="src/legacy.js", evidence=LEGACY_LINE)])
+        self.assertEqual(result["findings"][0]["age"], "old")
 
     def test_reindented_old_line_stays_old(self):
         self.write("src/legacy.js", LEGACY.replace("  return", "\t\treturn"))

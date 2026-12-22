@@ -23,13 +23,15 @@ and audits. `source_root()` resolves it, and every script follows one contract:
     Paths given on a command line (`--files`) are relative to the source root too.
     A path that starts with `<SOURCE_ROOT>/` (the workspace-relative form specs and tasks use) is accepted and
     read without that prefix (`source_path()`).
+  - Every script calls git through `git_read.py`, which no setting of the developer's git changes.
   - Scripts about wrapper artifacts stay in the wrapper root: `audit-gate.py` (specs, audits),
     `check-task-evidence.py`, `check-decision-records.py`, `check-canonical-sources.py`, `check-enforcement-map.py`.
     Ratchet commands (`countCommand`, `locationsCommand`, `groupsCommand`) run in the wrapper root, so
     `scripts/forge/...` resolves; a command that runs a product tool changes into the source root itself
     (`cd <SOURCE_ROOT> && ...`).
   - `searchScopes` and `generatedDirs` are paths that agents search from the workspace root, and they may name
-    wrapper directories such as `docs/`. They stay workspace-relative (`app/src/`), and no script hands them to git.
+    wrapper directories such as `docs/`. They stay workspace-relative (`app/src/`); `check-canonical-sources.py
+    --forbidden` is the one script that hands them to git, and it translates them for the source repository.
 A git call that fails, for example because a revision or a path is in neither repository, exits 2 with git's reason;
 the script never prints a count of 0 in that case.
 

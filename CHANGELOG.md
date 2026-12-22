@@ -5,6 +5,32 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.8] - 2026-12-22
+
+The check scripts, read for repeated code. Thirteen of them each called git in their own way, and the copies missed different things.
+
+### Fixed
+- **A check could pass because it read nothing.** With `diff.noprefix`, `diff.mnemonicPrefix` or an external diff tool in the developer's git settings, `comment_lint.py`, `new-exports.py` and `check-canonical-sources.py --forbidden --base` saw no changed file and reported a clean result.
+- **`check-canonical-sources.py --forbidden` searched only the wrapper repository** in a wrapper project, so it always answered 0 matches for the product code. It now searches the nested source repository too, and `--base` takes a revision of it, which is what `/frg:review` passes.
+- **A changed file that is not UTF-8** crashed `check-canonical-sources.py --forbidden --base` and `ratchet.py copies --added-since`.
+- **File names with non-ASCII letters or quotes**: `task-review.py` hashed such a file as deleted, so a change to it after the review went unnoticed; `check-canonical-sources.py --forbidden` skipped it.
+- **A removed SQL or Lua comment line** (`-- …`) was read as a file header by `comment-claims.py`, which then lost the file's later removed lines.
+- **`audit-register.py` recorded old code as new** when the developer's `blame.ignoreRevsFile` names a file the project does not have (git 2.32 or later).
+- **The task-review guard let a commit through when the review could not be checked** (an unreadable project config or `wip.md`, a checkpoint git does not know). It now refuses and prints the reason. A change of more than about 800 files also passed unchecked, because hashing it took longer than the hook waits; the hash now takes one git call.
+- **A project that is a folder of a larger repository**: `task-review.py` wrote the review record to the repository's top folder, and `/frg:finalize` then stopped on a finished task.
+- `gate.sh` reads the age of a build slot on Linux with the right `stat` form.
+- `spec-cost.py` treats an empty `CLAUDE_CONFIG_DIR` as unset, as the other scripts do.
+
+### Changed
+- New `scripts/forge/git_read.py`: the one place the scripts call git and read a diff. A test keeps it the only one.
+- `audit-register.py` and `task-review.py` read `SOURCE_ROOT` through `quality_profile.py`; an unusable value is an error (exit 2) instead of a silent fallback to the workspace.
+- Other repeated code merged: the ticket-key reader, two regular expressions, the runner of ratchet commands.
+- Docs: `docs/machine-checks.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.72.7 → 1.72.8
+
+### For existing projects
+- A task that is between its review and its commit while you update may be refused once with "the code changed after its last review", when it renames files or has non-ASCII file names: the record's hash is computed differently for those. Have it reviewed again.
+
 ## [1.72.7] - 2026-12-22
 
 The five hooks, read against the current Claude Code and against saved sessions.

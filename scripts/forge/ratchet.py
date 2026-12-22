@@ -38,7 +38,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 COMMAND_TIMEOUT_SECONDS = 600
 # The audit report section whose measurements table `report` writes and reads back as the previous audit's counts.
@@ -106,30 +107,23 @@ def write_baselines(path: str, baselines: dict[str, int]) -> None:
         handle.write("\n")
 
 
-def measure(command: str, repo: str) -> int:
-    """Run a count command from the repo root and parse the last non-empty stdout line as an integer."""
-    result = subprocess.run(
-        command, shell=True, cwd=repo, capture_output=True, text=True, timeout=COMMAND_TIMEOUT_SECONDS, check=False
-    )
+def output_lines(kind: str, command: str, repo: str) -> list[str]:
+    """Run one of the profile's commands from the repo root; return its non-empty stdout lines."""
+    result = subprocess.run(command, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8",
+                            errors="replace", timeout=COMMAND_TIMEOUT_SECONDS, check=False)
     if result.returncode != 0:
         tail = (result.stderr or result.stdout).strip().splitlines()[-3:]
-        raise RatchetError(f"count command failed (exit {result.returncode}): {command}: {' | '.join(tail)}")
-    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        raise RatchetError(f"{kind} command failed (exit {result.returncode}): {command}: {' | '.join(tail)}")
+    return [line.rstrip() for line in result.stdout.splitlines() if line.strip()]
+
+
+def measure(command: str, repo: str) -> int:
+    """Run a count command and parse its last non-empty stdout line as an integer."""
+    lines = output_lines("count", command, repo)
     try:
         return int(lines[-1])
     except (IndexError, ValueError) as exc:
         raise RatchetError(f"count command did not print an integer: {command}") from exc
-
-
-def list_locations(command: str, repo: str) -> list[str]:
-    """Run a locations command from the repo root; return its non-empty stdout lines (largest first, as printed)."""
-    result = subprocess.run(
-        command, shell=True, cwd=repo, capture_output=True, text=True, timeout=COMMAND_TIMEOUT_SECONDS, check=False
-    )
-    if result.returncode != 0:
-        tail = (result.stderr or result.stdout).strip().splitlines()[-3:]
-        raise RatchetError(f"locations command failed (exit {result.returncode}): {command}: {' | '.join(tail)}")
-    return [line.rstrip() for line in result.stdout.splitlines() if line.strip()]
 
 
 def previous_counts(report_text: str) -> dict[str, int]:
@@ -213,7 +207,7 @@ def report(names: list[str], profile_path: str, previous_path: str | None, top: 
         if not command:
             continue
         try:
-            locations = list_locations(command, repo)
+            locations = output_lines("locations", command, repo)
         except (RatchetError, subprocess.TimeoutExpired) as exc:
             sections.append(f"Locations of {name}: ERROR {exc}")
             failed = True
@@ -294,31 +288,16 @@ def run(mode: str, names: list[str], profile_path: str) -> int:
 
 def added_lines(source: str, rev: str, path: str) -> set[int]:
     """Line numbers of `path` (relative to the source root `source`) added since `rev`, read with git in the source
-    root: an untracked file has every line added, a file deleted since `rev` none. Raise RatchetError when the diff
-    fails or the path is neither in the source repository nor in its working tree."""
-    def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", source, "-c", "core.quotepath=off", *args],
-                              capture_output=True, text=True, check=False)
-
+    root: an untracked file has every line added, a file deleted since `rev` none. Raise RatchetError when the path is
+    neither in the source repository nor in its working tree, GitError when the diff fails."""
+    if git_read.try_text(source, "ls-files", "--error-unmatch", "--", path) is not None:
+        return set(git_read.added(source, rev, pathspecs=[path]).lines.get(os.path.normpath(path), {}))
     full = os.path.join(source, path)
-    tracked = git("ls-files", "--error-unmatch", "--", path).returncode == 0
-    if not tracked:
-        if os.path.isfile(full):
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                return set(range(1, sum(1 for _ in handle) + 1))
-        if git("cat-file", "-e", f"{rev}:{path}").returncode == 0:
-            return set()
-        raise RatchetError(f"{path}: not in the source repository {source} at {rev} nor in its working tree")
-    diff = git("diff", "-U0", "--no-color", "--no-ext-diff", rev, "--", path)
-    if diff.returncode != 0:
-        raise RatchetError(f"git diff {rev} -- {path} failed in {source}: {diff.stderr.strip()}")
-    added: set[int] = set()
-    for line in diff.stdout.splitlines():
-        if line.startswith("@@"):
-            new_part = line.split("+", 1)[1].split(" ", 1)[0]
-            start, _, count = new_part.partition(",")
-            added.update(range(int(start), int(start) + (int(count) if count else 1)))
-    return added
+    if os.path.isfile(full):
+        return set(range(1, len(git_read.file_lines(full) or []) + 1))
+    if git_read.try_text(source, "cat-file", "-e", f"{rev}:./{path}") is not None:
+        return set()
+    raise RatchetError(f"{path}: not in the source repository {source} at {rev} nor in its working tree")
 
 
 def parse_group(line: str) -> tuple[int, int, list[tuple[str, int, int]]] | None:
@@ -367,7 +346,7 @@ def copies(names: list[str], profile_path: str, files: list[str], minimum: int, 
     listed = 0
     for entry in selected:
         try:
-            lines = list_locations(entry["groupsCommand"], repo)
+            lines = output_lines("groups", entry["groupsCommand"], repo)
         except (RatchetError, subprocess.TimeoutExpired) as exc:
             print(f"{entry['name']}=ERROR {exc}")
             return 1
@@ -386,7 +365,7 @@ def copies(names: list[str], profile_path: str, files: list[str], minimum: int, 
                     if path not in added_cache:
                         try:
                             added_cache[path] = added_lines(source, since, path)
-                        except RatchetError as exc:
+                        except (RatchetError, git_read.GitError) as exc:
                             print(f"ratchet: {exc}", file=sys.stderr)
                             return 2
                     known = added_cache[path]

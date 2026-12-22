@@ -410,7 +410,7 @@ class Labels(Base):
 
     def test_literal_ticket_key_passes(self):
         self.config("PROJ-[0-9]+")
-        key = spec_lint.project_key(self.root)
+        key = spec_lint.comment_lint.project_key(self.root)
         text = FORMAT2_SPEC + "\n- **PROJ-1301** the parent ticket\n\nSee PROJ-1302.\n"
         self.assertEqual(self.lint(text, key), [])
         self.assertEqual([c for c, _n, _m in self.lint(text)], ["B5", "A4"])  # without the project's pattern
@@ -423,7 +423,7 @@ class Labels(Base):
 
     def test_default_jira_pattern_is_ignored(self):
         self.config("[A-Z][A-Z0-9]+-[0-9]+")
-        self.assertIsNone(spec_lint.project_key(self.root))
+        self.assertIsNone(spec_lint.comment_lint.project_key(self.root))
         self.write("spec.md", FORMAT2_SPEC + "\n- **KD-2** Use the cache.\n")
         code, out, _err = self.run_cli("lint", FEATURE)
         self.assertEqual(code, 1)
@@ -432,7 +432,7 @@ class Labels(Base):
     def test_qualified_old_label_passes(self):
         self.config("PROJ-[0-9]+")
         text = FORMAT2_SPEC + "\nAs spec 001 D-3, 001's KD-2, ticket OQ-1 and PROJ-1301 D-4 said.\n"
-        self.assertEqual(self.lint(text, spec_lint.project_key(self.root)), [])
+        self.assertEqual(self.lint(text, spec_lint.comment_lint.project_key(self.root)), [])
 
     def test_quotes_code_spans_and_fences_are_skipped(self):
         text = FORMAT2_SPEC + '\nThe user said "keep KD-2" and “drop D1”; see `KD-3`.\n\n```\n- **KD-4** x\n```\n'

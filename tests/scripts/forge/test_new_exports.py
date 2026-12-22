@@ -125,11 +125,6 @@ class NewExportsCase(unittest.TestCase):
         self.write("src/billing/loose.ts", "export const LOOSE = 1;\n")
         self.assertEqual(self.names(), ["LOOSE"])
 
-    def test_unquote_reads_git_c_style_quoting(self) -> None:
-        self.assertEqual(new_exports.unquote('"b/src/caf\\303\\251.ts"'), "b/src/caf\u00e9.ts")
-        self.assertEqual(new_exports.unquote('"b/a\\"q\\"\\tz"'), 'b/a"q"\tz')
-        self.assertEqual(new_exports.unquote("b/plain name.ts\t"), "b/plain name.ts")
-
     def moved_profile(self) -> str:
         """Commit a base profile whose SQL pattern covers db/, then bind the working tree to schemas/ (same regex)."""
         profile = os.path.join(self.repo, ".claude", "quality-profile.json")

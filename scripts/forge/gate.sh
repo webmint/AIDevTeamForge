@@ -91,7 +91,8 @@ slot_is_stale() {
     kill -0 "$pid" 2>/dev/null && return 1
     return 0
   fi
-  mtime=$(stat -f %m "$d" 2>/dev/null || stat -c %Y "$d" 2>/dev/null || date +%s)
+  # GNU first: `stat -f` there means the file system, and prints it before it fails.
+  mtime=$(stat -c %Y "$d" 2>/dev/null || stat -f %m "$d" 2>/dev/null || date +%s)
   age=$(( $(date +%s) - mtime ))
   [[ $age -gt 10 ]]
 }
