@@ -100,8 +100,11 @@ stale="$WORK/stale-slots"; mkdir -p "$stale/slot.1"; echo 999999 > "$stale/slot.
 printf '#!/bin/bash\necho 1 >> "%s/busy.log"; sleep 1; echo -1 >> "%s/busy.log"\n' "$WORK" "$WORK" > "$WORK/busy.sh"; chmod +x "$WORK/busy.sh"
 for n in 1 2 3 4; do FORGE_GATE_SLOT_DIR="$stale" FORGE_HEAVY_SLOTS=1 FORGE_GATE_HEAVY=1 FORGE_GATE_QOS=none "$GATE" "race$n" -- "$WORK/busy.sh" >/dev/null 2>&1 & done; wait
 check "waiters never share a slot that was stale" '[ "$(awk "{c+=\$1; if(c>m)m=c} END{print m}" "$WORK/busy.log")" = 1 ] && [ "$(grep -c "^1" "$WORK/busy.log")" = 4 ]'
-FORGE_GATE_SLOT_DIR="$stale" FORGE_GATE_HEAVY=1 FORGE_GATE_QOS=none "$GATE" stopped -- sleep 20 >/dev/null 2>&1 & gate_pid=$!
+echo piped | "$GATE" stdin -- cat >/dev/null
+check "a gated command reads its stdin" 'grep -qx piped "$FORGE_LOG_DIR/stdin.log"'
+FORGE_GATE_SLOT_DIR="$stale" FORGE_GATE_HEAVY=1 FORGE_GATE_QOS=none "$GATE" stopped -- bash -c "sleep 7341 & sleep 7342; wait" >/dev/null 2>&1 & gate_pid=$!
 sleep 1; kill -TERM "$gate_pid"; wait "$gate_pid" 2>/dev/null; rc=$?
+sleep 0.3; check "a stopped gate leaves no process of its command" '! pgrep -f "sleep 734[12]" >/dev/null'
 check "a stopped gate ends at once and frees its slot" '[ $rc -eq 143 ] && [ -z "$(ls -A "$stale")" ]'
 
 echo ""; echo "passed: $PASS  failed: $FAIL"; [ "$FAIL" -eq 0 ]

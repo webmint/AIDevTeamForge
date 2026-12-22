@@ -60,6 +60,7 @@ COMMENT_LINT
 - `QUALITY-AUDIT.md`: it described the state of March 2026.
 
 ### For existing projects
+- A project with neither `integrationRef` nor a default branch that resolves: `/frg:finalize` now stops at the evidence check and names what to set. It used to skip the check.
 - `new-exports.py` lists more names than before: likely copies. That is the point of the list.
 - A finding registered in a wrapper project under both `<source root>/src/…` and `src/…` has two records; close one by hand.
 

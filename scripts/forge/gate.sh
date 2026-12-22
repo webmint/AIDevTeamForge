@@ -169,9 +169,11 @@ fi
 
 run_start=$(date +%s)
 # In the background and waited for, so a signal is handled at once: bash runs a trap only between commands.
-(cd "$run_dir" && exec "${prefix[@]+"${prefix[@]}"}" "$@") >"$log" 2>&1 &
+(cd "$run_dir" && exec "${prefix[@]+"${prefix[@]}"}" "$@") <&0 >"$log" 2>&1 &   # `<&0`: a background command would otherwise read nothing
 child=$!
-stop_child() { kill -TERM "$child" 2>/dev/null; pkill -TERM -P "$child" 2>/dev/null; wait "$child" 2>/dev/null; }
+# The whole tree, children first listed: once a parent is gone its children cannot be found through it.
+tree_of() { local p; for p in $(pgrep -P "$1" 2>/dev/null); do tree_of "$p"; done; echo "$1"; }
+stop_child() { kill -TERM $(tree_of "$child") 2>/dev/null; wait "$child" 2>/dev/null; }
 trap 'stop_child; exit 130' INT
 trap 'stop_child; exit 143' TERM
 wait "$child"
