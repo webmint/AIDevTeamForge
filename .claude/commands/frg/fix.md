@@ -301,16 +301,13 @@ Update `.claude/wip.md` — change Phase to `8 (Report & Clean Up)`.
 
 Squash all `[WIP]` and `[checkpoint]` commits for this fix into a single clean commit.
 
-First, verify WIP commits haven't been pushed to the remote:
-```
-git log --oneline origin/$(git branch --show-current)..HEAD 2>/dev/null
-```
-- If this shows commits (or fails because there's no upstream) → WIP commits are **local only** → safe to squash, to the checkpoint's base (`_implement-pipeline.md` → "Checkpoint"):
+First, check that none of the commits to squash is on a remote (as `_source-repo.md` → "Squash" step 1): compare `git rev-list --count <base>..HEAD --not --remotes` with `git rev-list --count <base>..HEAD`.
+- Equal counts (also no remote, or no upstream) → the commits are **local only** → safe to squash, to the checkpoint's base (`_implement-pipeline.md` → "Checkpoint"):
   ```
   git reset --soft <base>
   git diff --cached --quiet || git commit -q -m "fix([area]): [concise description of what was fixed]"
   ```
-- If this shows **no commits** (HEAD matches remote) → WIP commits were already pushed → **skip squashing** and keep commits as-is.
+- A lower first count → some were already pushed (as last fetched) → **skip squashing** and keep commits as-is.
 
 Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules).
 
