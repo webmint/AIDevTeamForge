@@ -27,11 +27,11 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
 | `ratchet.py` | Counted problems (duplication, suppressions) never grow; copies are decided | `/frg:review`, `/frg:verify`, `/frg:finalize`, `/frg:audit`, `/frg:plan`, task review, implementers | A `GREW` line or an undecided copy is Critical |
 | `count-tools.py` | Helper counters for ratchets | Inside ratchet commands | n/a |
-| `hub-files.py` | Files every feature edits get a decision | `/frg:plan`, `/frg:review` | Undecided hub edit is a Warning |
+| `hub-files.py` | Files every feature edits get a decision | `/frg:plan`, `/frg:review`, `/frg:verify` | Undecided hub edit is a Warning |
 | `check-canonical-sources.py` | Registry rows point at real code; no bypass of a single definition | `/frg:plan`, plan-gate, approvals, task checks, `/frg:review`; lookups everywhere | Problems or matches listed |
-| `new-exports.py` | Lists new exported symbols for an independent reuse search | Task review, `/frg:review` | Informational (the reviewer judges) |
-| `comment_lint.py` | Comments carry no ids, dates, history or essays | Task review, `/frg:review` | A `C` line is Critical |
-| `comment-claims.py` | Comments that a later task may have made false get re-read | `/frg:review`, `/frg:review-pr` | Informational (a reviewer judges) |
+| `new-exports.py` | Lists new exported symbols for an independent reuse search | Task review (`/frg:implement`, `/frg:fix`), `/frg:review` | Informational (the reviewer judges) |
+| `comment_lint.py` | Comments carry no ids, dates, history or essays | Task review (`/frg:implement`, `/frg:fix`), `/frg:review`, `/frg:verify` | A `C` line is Critical |
+| `comment-claims.py` | Comments that a later task may have made false get re-read | `/frg:review`, `/frg:review-pr` (`/frg:verify` re-reads the findings) | Informational (a reviewer judges) |
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
 | `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
@@ -234,7 +234,7 @@ Source: `scripts/forge/check-canonical-sources.py`
 
 ### new-exports.py
 
-Lists every exported symbol a change adds, using per-language patterns from the binding. It judges nothing. Its purpose is to make the reviewer do its own reuse search instead of trusting the implementer's notes: the task reviewer (`/frg:implement`) and `/frg:review` get the list and search for an existing equivalent of each new export themselves. A semantic duplicate is Critical. When the patterns are unset, the reviewer lists new exports from the diff by hand.
+Lists every exported symbol a change adds, using per-language patterns from the binding. It judges nothing. Its purpose is to make the reviewer do its own reuse search instead of trusting the implementer's notes: the task reviewer (`/frg:implement`, and `/frg:fix` for its own review) and `/frg:review` get the list and search for an existing equivalent of each new export themselves. A semantic duplicate is Critical. When the patterns are unset, the reviewer lists new exports from the diff by hand.
 
 Source: `scripts/forge/new-exports.py`
 
@@ -242,7 +242,7 @@ Source: `scripts/forge/new-exports.py`
 
 Checks only the comment blocks a change adds or touches. Blocking findings (`C` lines): an id in a comment (AC, spec, task, decision or ticket numbers), a `§` or a reference into a Forge document section, a date next to a word like "verified" or "as of", a branch name, a new doc comment longer than 6 lines, a type annotation inside a TypeScript doc comment, and text about future work ("in a later task"). Advisory findings (`A` lines) include long comments that must state a contract, files that are more than about a third comments, and history words such as "previously". In wrapper mode it also checks added lines of product Markdown files for spec ids.
 
-The code reviewer agent gets its output during the task review (checklist item TR-27), and `/frg:review` runs it over the whole spec. Each `C` line is Critical unless the reviewer marks it a false positive with a reason, which is recorded in the task's Completion Notes. `stats` prints comment measurements of a change.
+The code reviewer agent gets its output during the task review (checklist item TR-27), and `/frg:review` runs it over the whole spec (and `/frg:verify` again after the fixes). Each `C` line is Critical unless the reviewer marks it a false positive with a reason, which is recorded in the task's Completion Notes. `stats` prints comment measurements of a change.
 
 Source: `scripts/forge/comment_lint.py`, `.claude/checklists/task-review.md`
 

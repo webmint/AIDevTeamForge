@@ -5,6 +5,25 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.17] - 2026-12-22
+
+The documentation checked against the commands after the 1.70.x reviews. Documentation only; no command changes.
+
+### Fixed
+- `README.md`: `/frg:audit` is due after every 3 merged features only with the audit gate on.
+- `docs/feature-flow-spec-to-tasks.md`: a re-run of `/frg:plan` writes the plan again whole (also how a breakdown stop is settled) and keeps your design answers while the spec is unchanged; the breakdown is saved as Draft, a change the plan lacks is a plan gap, and a breakdown-gate Critical that needs a plan change stops it.
+- `docs/autonomous-mode.md`: the review's blockers are Criticals, High security findings and Warnings (the one-round rule covers all Warnings); the review after a PR is skipped when the default branch has no Forge files, and without auto mode it reads the PR through git only.
+- `docs/feature-flow-build-to-finish.md`: the task-review hook refuses the final commit with no `wip.md`; autonomous review fixes skip a Warning that contradicts a recorded decision; a failed criterion goes to `/frg:fix`, and an intent surface that needs new behaviour is REJECTED (before: re-run the task, revise the spec).
+- `docs/other-commands.md`: a broad `/frg:audit` runs three agent batches; the conductor starts `/frg:review-pr` after a PR opens; `refactor.md` is removed, not kept as a stub.
+- `docs/agents.md`: the `general-purpose` fallback is `/frg:fix`'s only (breakdown and implement stop); no task bundling; the qa-engineer in `/frg:fix` checks the fix's own tests; the implementer gets the cited decisions verbatim.
+- `docs/machine-checks.md`, `docs/setup-and-configuration.md`, `docs/install-update-files.md`: the commands that call each check script, the autonomous `SessionStart` hook note, `install.sh` adding Forge's ignore lines, `/frg:plan` writing to `history.md`.
+
+### Changed
+- Template version: 1.70.16 → 1.70.17
+
+### For existing projects
+- Nothing to do: `update.sh` brings the version files only; `README.md` and `docs/` stay in the Forge repository.
+
 ## [1.70.16] - 2026-12-22
 
 A duplication pass over `/frg:verify` after 1.70.13, with the logic gaps it found.
