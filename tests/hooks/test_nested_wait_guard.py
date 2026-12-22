@@ -136,6 +136,28 @@ class GuardParser(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(self.pending(self.r.agent("u1", "AG1"), self.r.notify("AG1", kind=kind)), [])
 
+    def test_launches_are_read_from_the_result_text_when_the_structured_result_is_missing(self):
+        # Observed shape since Claude Code 2.1.332: a subagent's transcript has no `toolUseResult`.
+        agent = ("Async agent launched successfully. (This tool result is internal metadata \u2014 never quote it, "
+                 "including the agentId below.)\nagentId: AG1 (internal ID - do not mention to user.)")
+        for name, text, wanted in (
+                ("Agent", agent, "AG1"),
+                ("Bash", "Command running in background with ID: bsh1. Output is being written to: /x", "bsh1"),
+                ("Bash", "Command did not complete within its 120s timeout and was moved to the background (ID: bsh1). "
+                         "Output is being written to: /x", "bsh1"),
+                ("Bash", "Command was moved to the background (ID: bsh1) after running for 180s.", "bsh1")):
+            with self.subTest(text=text[:40]):
+                launch = [self.r.use("u1", name), self.r.result("u1", text=text)]
+                self.assertEqual(self.pending(launch), [wanted])
+                self.assertEqual(self.pending(launch, self.r.notify(wanted)), [])
+
+    def test_a_foreground_report_or_quoted_text_is_no_launch(self):
+        report = "This agent's report was delivered to you as a message from \"AG1\".\nagentId: AG1 (use SendMessage)"
+        quoted = "log:\nCommand running in background with ID: bsh1."
+        for name, text in (("Agent", report), ("Bash", quoted), ("Read", "Command running in background with ID: b1.")):
+            with self.subTest(name=name):
+                self.assertEqual(self.pending([self.r.use("u1", name), self.r.result("u1", text=text)]), [])
+
     def test_waiting_notification_keeps_the_agent_pending_until_a_peer_handback(self):
         # Observed shape: status completed, summary "is waiting on its own background work".
         self.assertEqual(self.pending(self.r.agent("u1", "AG1"), self.r.waiting("AG1")), ["AG1"])
@@ -337,7 +359,7 @@ class GuardHelpers(unittest.TestCase):
     def test_deny_reason_names_ids_and_the_way_to_wait_but_no_text(self):
         reason = guard.deny_reason([guard.Pending("agent", "AG1", "backend-engineer", "2026-01-02T12:00:01Z"),
                                     guard.Pending("shell", "bsh1", "Bash", "")])
-        for fragment in ("AG1", "bsh1", "end your turn", "Do not sleep-poll", "launched unknown", "TaskStop"):
+        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 90", "launched unknown", "TaskStop"):
             self.assertIn(fragment, reason)
 
     def test_notification_text_and_is_final_directly(self):
@@ -430,7 +452,7 @@ class GuardHook(HookCase):
     def test_pending_agent_is_denied_with_ids_and_the_wait_instructions(self):
         result = self.run_with(self.r.agent("u1", "AG1") + self.r.shell("u2", "bsh1"))
         self.assertEqual(result.returncode, 2, result.stderr)
-        for fragment in ("AG1", "bsh1", "end your turn", "Do not sleep-poll"):
+        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 90"):
             self.assertIn(fragment, result.stderr)
         self.assertNotIn(SECRET, result.stderr + result.stdout)
         self.assertIn("deny", self.log_text())
@@ -471,6 +493,7 @@ class GuardHook(HookCase):
         self.assertEqual(self.run_with(agents, message=vague).returncode, 2)
 
     def test_loop_guard_releases_after_the_limit_and_not_before(self):
+        self.assertEqual(guard.LOOP_LIMIT, 2)  # below the three times Claude Code asks for a refused report
         def with_refusals(count, between=False):
             records = self.r.agent("u1", "AG1")
             for i in range(count):
@@ -507,10 +530,25 @@ class GuardHook(HookCase):
         self.write_transcript([])
         empty = self.hook(env=self.ON)
         self.assertEqual(empty.returncode, 0)
-        self.assertIn("no parseable record", empty.stderr)
         self.write_transcript([], raw="garbage\n{broken\n")
         self.assertEqual(self.hook(env=self.ON).returncode, 0)
         self.assertIn("fail-open", self.log_text())
+
+    def test_a_background_launch_inside_a_subagent_is_refused(self):
+        def launch(background, agent_id="A1"):
+            payload = {"tool_name": "Agent", "agent_id": agent_id, "tool_input": {"prompt": SECRET}}
+            if background is not None:
+                payload["tool_input"]["run_in_background"] = background
+            return self.hook(payload, env=self.ON)
+
+        for background in (True, "true"):
+            refused = launch(background)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn("without run_in_background", refused.stderr)
+            self.assertNotIn(SECRET, refused.stderr)
+        self.assertEqual(launch(None).returncode, 0)
+        self.assertEqual(launch(False).returncode, 0)
+        self.assertEqual(launch(True, agent_id="").returncode, 0)  # the main session starts its runners in the background
 
     def test_other_tools_are_ignored(self):
         self.write_transcript(self.r.agent("u1", "AG1"))
@@ -620,10 +658,10 @@ class InternalError(unittest.TestCase):
 
 
 class Registration(unittest.TestCase):
-    def test_fragment_registers_the_guard_on_the_handback_tool(self):
+    def test_fragment_registers_the_guard_on_launch_and_hand_back(self):
         with open(FRAGMENT, encoding="utf-8") as handle:
             hooks = json.load(handle)["hooks"]
-        entries = [h for group in hooks.get("PreToolUse", []) if group.get("matcher") == HANDBACK
+        entries = [h for group in hooks.get("PreToolUse", []) if group.get("matcher") == "Agent|" + HANDBACK
                    for h in group["hooks"]]
         found = [h for h in entries if "nested-wait-guard.py" in h.get("command", "")]
         self.assertEqual(len(found), 1)

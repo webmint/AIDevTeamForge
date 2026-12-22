@@ -37,7 +37,7 @@ After Phase 5.2 completes for the current task:
       - **Review**: show `git diff` for the preceding tasks' commits. After user reviews, ask again: Continue or Pause.
       - **Pause**: run the **Batch Gate** over the tasks completed so far, stop execution. Report completed tasks so far.
    c. **Context health**: The context guard hook (`.claude/hooks/forge/context-guard.py`) adds a `CONTEXT GUARD` message to a tool result when the main-session context passes its thresholds (default 75 % / 85 % of the window).
-      **Autonomous mode** (`_autonomous-mode.md`, point `context`): a runner ignores the task count; on a guard message it finishes the current task, runs the Batch Gate over the completed tasks (unless the stop message forbids it), and returns `status: paused (context)` with `next` naming the remaining tasks and, after a stop message, the tasks no gate has covered (a runner does not write session-state.md) — never the compaction prompt.
+      **Autonomous mode** (`_autonomous-mode.md`, point `context`): a runner skips this step and never pauses: the guard watches the main session only, and Claude Code compacts a subagent by itself (then `CLAUDE.md` → "After a Compaction").
       - If a `CONTEXT GUARD` **stop** message appeared since the current task started: do not run the Batch Gate; record `Batch gate pending:` as "Batch Gate" says, then **pause execution** and present the compaction command below.
       - If a `CONTEXT GUARD` **wind-down** message appeared, **or** — when the guard is not installed — the "Tasks completed this session" count in session-state.md is 6 or more: run the **Batch Gate** over the tasks completed so far, then **pause execution** and present the compaction command:
         ```

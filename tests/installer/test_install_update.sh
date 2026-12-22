@@ -39,7 +39,7 @@ CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
     audit.md) echo 48115 ;; setup-wizard.md) echo 40218 ;;
-    conduct.md) echo 24202 ;;
+    conduct.md) echo 23985 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -107,7 +107,7 @@ rm -f "$P2/.claude/settings.json"
 check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/frg/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
 check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/push-guard.py" ] && [ -x "$P2/scripts/forge/wave-preflight.py" ]'
 check "nested-wait guard and nested-pending installed" '[ -f "$P2/.claude/hooks/forge/nested-wait-guard.py" ] && [ -x "$P2/scripts/forge/nested-pending.py" ]'
-check "nested-wait guard registered for SubagentHandback" 'jq -e "[.hooks.PreToolUse[] | select(.matcher == \"SubagentHandback\") | .hooks[].command] | any(contains(\"nested-wait-guard.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
+check "nested-wait guard registered for agent launches and hand-backs" 'jq -e "[.hooks.PreToolUse[] | select(.matcher == \"Agent|SubagentHandback\") | .hooks[].command] | any(contains(\"nested-wait-guard.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 check "push guard registered in the hook fragment" 'jq -e "[.hooks.PreToolUse[].hooks[].command] | any(contains(\"push-guard.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 check "conductor start note registered for SessionStart, no matcher" 'jq -e "[.hooks.SessionStart[] | select(has(\"matcher\") | not) | .hooks[].command] | any(contains(\"conductor-start.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 FORCE='{"tool_name":"Bash","tool_input":{"command":"git push --force origin spec/001-x"}}'

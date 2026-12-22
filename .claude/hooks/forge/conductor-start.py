@@ -16,11 +16,11 @@ current directory to the git toplevel. Anything else, or any error: print nothin
 
 Always exits 0: a session is never blocked by this hook.
 """
-import json
 import os
 import sys
 
-CONFIG_FILE = os.path.join(".claude", "project-config.json")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forge_config import is_autonomous, project_config  # noqa: E402  (sibling module; path set above)
 
 NOTE = """Forge conductor mode is on in this project (DELIVERY_MODE autonomous).
 - When the user asks for work to be built, changed or fixed (a ticket key, an issue link, or a described task), this session is the conductor: read .claude/commands/frg/conduct.md and follow it, with the user's words as its argument. When it stops at its preconditions, tell the user its message and stop.
@@ -29,38 +29,11 @@ NOTE = """Forge conductor mode is on in this project (DELIVERY_MODE autonomous).
 - When this session's own instructions give it another role (for example a coordinator that dispatches tickets to other sessions), that role wins and this note does not apply."""
 
 
-def load_config(project_dir):
-    """The parsed config of project_dir when it is a JSON object, else None."""
-    try:
-        with open(os.path.join(project_dir, CONFIG_FILE), encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def find_config(start):
-    """The project config found walking up from start to the git toplevel, or None."""
-    d = os.path.abspath(start)
-    while True:
-        if os.path.isfile(os.path.join(d, CONFIG_FILE)):
-            return load_config(d)
-        parent = os.path.dirname(d)
-        if os.path.exists(os.path.join(d, ".git")) or parent == d:
-            return None
-        d = parent
-
-
 def note(env, cwd):
     """The note to print, or an empty string."""
     if env.get("FORGE_CONDUCTOR", "").strip() == "0":
         return ""
-    project = env.get("CLAUDE_PROJECT_DIR")
-    data = (load_config(project) if project else find_config(cwd)) or {}
-    mode = data.get("DELIVERY_MODE")
-    if isinstance(mode, str) and mode.strip().lower() == "autonomous":
-        return NOTE
-    return ""
+    return NOTE if is_autonomous(project_config(env, cwd)) else ""
 
 
 def main():

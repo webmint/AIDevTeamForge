@@ -17,7 +17,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `task-review-guard.py` | A task is reviewed before its "complete" commit | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
-| `nested-wait-guard.py` | A subagent does not hand back while its own agents still run | Before every hand-back, autonomous mode only | Refuses the hand-back |
+| `nested-wait-guard.py` | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
@@ -65,7 +65,7 @@ After every tool call, the context guard reads the session transcript, finds the
 - At 75 % of the context window it adds a "wind down" note: finish the current task or command, start nothing new.
 - At 85 % it adds a "stop" note: finish only the current atomic step, leave the tree consistent (a WIP commit or checkpoint), update `.claude/session-state.md`, then stop and tell the user to run `/compact` or `/clear`.
 
-`/frg:implement` reacts to these notes in its continuation step: on wind-down it runs the batch gate over the finished tasks and pauses with a compaction prompt; on stop it skips the batch gate and records it as pending. In autonomous mode a runner instead returns "paused (context)" with the remaining tasks.
+`/frg:implement` reacts to these notes in its continuation step: on wind-down it runs the batch gate over the finished tasks and pauses with a compaction prompt; on stop it skips the batch gate and records it as pending. Subagents never get these notes: the size would be the main session's, and Claude Code compacts a subagent by itself.
 
 The default window is 200,000 tokens. If the measured context is already larger, the guard assumes a 1M window. `/frg:setup-wizard` asks which window your session uses and, for 1M, sets `FORGE_CONTEXT_WINDOW` in `settings.json`. Without that setting, every guard message also says the 200k window was assumed.
 
@@ -74,7 +74,7 @@ The default window is 200,000 tokens. If the measured context is already larger,
 | `FORGE_CONTEXT_WINDOW` | Context window in tokens (default 200000) |
 | `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Absolute token thresholds that replace the 75 % / 85 % shares |
 
-`python3 .claude/hooks/forge/context-guard.py --report` prints the context size of the newest session of this project.
+`python3 .claude/hooks/forge/context-guard.py --report` prints the context size of the current session (from a terminal: of the project's newest session).
 
 Source: `.claude/hooks/forge/context-guard.py`, `.claude/commands/_multi-task-continuation.md`
 
@@ -94,7 +94,7 @@ Source: `.claude/hooks/forge/conductor-start.py`; details in [autonomous mode](a
 
 ### Push guard (autonomous mode)
 
-In autonomous delivery an agent pushes its own branch and opens a pull request; everything after that is the user's job. The push guard refuses Bash commands that would go further. It is active only when `.claude/project-config.json` has `DELIVERY_MODE` set to `autonomous`, or when `FORGE_PUSH_GUARD=1`; `FORGE_PUSH_GUARD=0` forces it off.
+In autonomous delivery an agent pushes its own branch and opens a pull request; everything after that is the user's job. The push guard refuses shell commands (the `Bash` and `Monitor` tools) that would go further. It is active only when `.claude/project-config.json` has `DELIVERY_MODE` set to `autonomous`, or when `FORGE_PUSH_GUARD=1`; `FORGE_PUSH_GUARD=0` forces it off.
 
 | Rule | Refused |
 |---|---|
@@ -102,7 +102,7 @@ In autonomous delivery an agent pushes its own branch and opens a pull request; 
 | Force push (G2) | `--force`, `--force-with-lease`, `+branch` and similar |
 | Tags and bulk pushes (G3) | `--tags`, `--all`, `--mirror`, tag destinations, `gh release` writes |
 | Branch deletion (G4) | Deleting or pruning remote branches, `gh pr close --delete-branch`, `gh repo sync` |
-| Repository writes via gh (G5) | `gh pr merge`, non-GET `gh api` calls, repo edits, secrets, variables, workflow runs and re-runs, label writes |
+| Repository writes via gh (G5) | `gh pr merge`, approving a pull request, non-GET `gh api` calls, creating or editing repositories, creating gists, secrets, variables, workflow runs and re-runs, label writes |
 | Credentials (G6) | Reading tokens, `gh auth login/logout/token`, SSH and deploy key changes |
 | Git configuration (G7) | Config keys that re-route pushes, credentials or hooks; `git remote add/set-url/rename` |
 
@@ -112,9 +112,9 @@ Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autono
 
 ### Nested-wait guard (autonomous mode)
 
-A runner subagent ends its run with the `SubagentHandback` tool. If it launched agents or background shells and has not yet seen their completion notifications, handing back early leaves that work running while the next phase starts in the same tree. This hook replays the runner's own transcript before the hand-back and refuses it while any launched work is still pending.
+A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: Claude Code stops a background shell at the hand-back, so its result would be lost.
 
-The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after five refused attempts in a row (so a false "pending" cannot trap a runner), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`.
+The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`.
 
 Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode](autonomous-mode.md)
 

@@ -158,6 +158,17 @@ ROWS = [
     ("gh pr create --base main --title x", None),
     ("gh pr checks 12 --watch", None),
     ("gh repo view", None),
+    ("gh repo create x --private", "G5"),
+    ("gh gist create notes.md", "G5"),
+    ("gh gist list", None),
+    ("gh pr review 12 --approve", "G5"),
+    ("gh pr review 12 -a", "G5"),
+    ("gh pr review 12 -ab lgtm", "G5"),
+    ("gh pr review 12 -c -b '-a'", None),
+    ("gh pr review 12 -c -b'a safe change'", None),
+    ("gh pr review 12 --comment -b 'a question'", None),
+    ("git subtree push --prefix=a origin main", "G1"),
+    ("git subtree pull --prefix=a origin main", None),
     ("gh run list", None),
     ("gh run view 1 --log", None),
     ("gh workflow list", None),
@@ -613,6 +624,7 @@ class HookProcessTest(unittest.TestCase):
     def test_other_tools_and_bad_payloads_are_allowed(self):
         self.config({"DELIVERY_MODE": "autonomous"})
         self.assertEqual(self.run_hook("git push origin main", tool="Write")[0], 0)
+        self.assertEqual(self.run_hook("git push origin main", tool="Monitor")[0], 2)
         self.assertEqual(self.run_hook(stdin="not json")[0], 0)
         self.assertEqual(self.run_hook(stdin="git push origin main {")[0], 0)
         bad = json.dumps({"tool_name": "Bash", "tool_input": "git push origin main"})
@@ -660,7 +672,7 @@ class RegistrationTest(unittest.TestCase):
     def test_fragment_registers_the_guard(self):
         with open(FRAGMENT) as f:
             hooks = json.load(f)["hooks"]
-        entries = [h for group in hooks.get("PreToolUse", []) if group.get("matcher") == "Bash"
+        entries = [h for group in hooks.get("PreToolUse", []) if group.get("matcher") == "Bash|Monitor"
                    for h in group["hooks"]]
         found = [h for h in entries if "push-guard.py" in h.get("command", "")]
         self.assertEqual(len(found), 1)

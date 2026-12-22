@@ -148,6 +148,12 @@ class Guard(Base):
         self.assertEqual(self.decide('git commit -m "[WIP] Task 3: Spin — agent execution complete"'), (0, ""))
         self.assertEqual(self.decide(COMPLETE, FORGE_REVIEW_GUARD="0"), (0, ""))
 
+    def test_an_ordinary_commit_is_not_the_final_one(self):
+        for command in ('git commit -m "Task 3: add auto-complete field"',
+                        'git commit -m "[WIP] Task 3: add auto-complete — tests"',
+                        'git commit -m "feat: x" && echo "Task 3: done — complete"'):
+            self.assertEqual(self.decide(command), (0, ""), command)
+
     def test_complete_commit_without_wip_is_refused_unless_switched_off(self):
         os.remove(self.wip)
         code, line = self.decide(COMPLETE)
