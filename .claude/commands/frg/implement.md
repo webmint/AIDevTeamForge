@@ -31,7 +31,7 @@ Picks up one or more tasks from the breakdown, selects the assigned agent for ea
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task file's path, its description and Change Details, the spec criteria it addresses and its decisions (verbatim, as the implementer prompt's `## Acceptance Criteria` and `## Decisions`); `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [Feature]/[N]` (the directory name); `<RECORD>` yes.
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Task [N]: [title]`; `<GATE>` the task number; `<CHECKPOINT>` `Pre-task [N]: [title]`; `<SCOPE>` the task's "Files"; `<ASKED>` the task file's path, its description and Change Details, the spec criteria it addresses and its decisions (verbatim, as the implementer prompt's `## Acceptance Criteria` and `## Decisions`), and for a task with UI the design source the spec names, if any; `<AGENT>` the task's agent; `<OPEN>` the task's Completion Notes and the task report (4.3); `<RERUN>` `/frg:implement [Feature]/[N]` (the directory name); `<RECORD>` yes.
 
 WIP commits accumulate for `/frg:finalize`; never run `git reset --soft` during `/frg:implement`.
 
@@ -172,6 +172,8 @@ You are executing Task [N] from an approved task breakdown.
 ## Decisions
 [Each decision the task's `Decisions` field or its Change Details cite, verbatim with its source: the spec's Decisions item, or the plan's Key Design Decisions row with its Chosen Approach, Why and Alternatives Rejected. Omit this section when the task cites none.]
 
+[A task with UI: `## Design`, the design source the spec names, if any]
+
 ## Files to Change
 [List from breakdown]
 
@@ -239,7 +241,7 @@ Update `.claude/wip.md` — change Phase to `4 (Complete)`.
 
 ### 4.2: Commit & Cleanup
 
-Commit the task files and the review record, with the run's files still uncommitted (never a path in `## Changed Before the Run`): run `_implement-pipeline.md` → "WIP Commit" (`complete`), with `specs/` among its paths. The task-review guard hook refuses it unless the review record covers this code.
+Commit the task files and the review record, with the run's files still uncommitted: run `_implement-pipeline.md` → "WIP Commit" (`complete`). The task-review guard hook refuses it unless the review record covers this code.
 
 Delete `.claude/wip.md`.
 

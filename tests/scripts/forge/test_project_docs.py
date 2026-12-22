@@ -223,6 +223,13 @@ class Index(Case):
         self.assertEqual(self.run_docs("stamp", "docs/features/cart.md")[0], 1)
         self.assertEqual(self.text("docs/features/cart.md"), old)
 
+    def test_a_placeholder_of_the_wizard_is_no_document_in_free_form(self):
+        self.write("docs/overview.md", "# Shop\n\nTODO: populate after /frg:constitute\n")
+        self.write("docs/guides/deploy.md", "# Deploy\n" + "A step.\n" * 20 + "TODO: populate the last step\n")
+        out = self.run_docs("check")[1].splitlines()
+        self.assertIn("docs/overview.md: stub, not written yet", out)
+        self.assertIn("docs/guides/deploy.md: free form", out)
+
     def test_a_document_of_an_older_forge_is_told_from_a_hand_written_one(self):
         self.write("docs/features/cart.md", "# Cart\n\n## Overview\nLines.\n\n## Key Components\n\n## Business Rules\n")
         self.write("docs/guides/deploy.md", "# Deploy\n\n## Overview\nAsk the team first.\n\n## Contacts\n")
@@ -270,6 +277,7 @@ class Wrapper(Case):
 
     def test_paths_may_be_relative_to_the_source_root(self):
         self.assertTrue(self.run_docs("index", "--for", "src/auth/service.ts")[1].startswith(DOC))
+        self.assertTrue(self.run_docs("index", "--for", "src/auth/deleted.ts")[1].startswith(DOC))
         self.write(DOC, self.text().replace("## Rules\n\nNone found.", "## Rules\n\nSee `src/cart/cart.ts:1`."))
         self.assertEqual(self.run_docs("check")[0], 0)
         self.assert_problem(self.text().replace("`app/src/auth/`", "`app/`"), "source is the whole source root")

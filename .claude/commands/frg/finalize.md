@@ -21,7 +21,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 1. Read the spec file of the feature resolved under Arguments. Its overview (for Phase 1.4 and the squash messages) is `## 1. Overview`, or `## 1. Summary` in a `**Format**: 2` spec
    - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first." Finalize does not verify the code again.
 2. Read the feature's `plan.md` (architecture context for tech-writer)
-3. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`.
+3. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`. `<feature base>`, for this command's history and squash: `git merge-base HEAD <DEFAULT_BRANCH> <PUSH_REMOTE>/<DEFAULT_BRANCH>` (of the two only those that resolve; `PUSH_REMOTE` missing = `origin`): after a rebase the local branch alone is behind, and its merge base would take in other people's commits.
 4. The changed files: `/frg:review` Phase 1 step 6 with those values (its `<base>`, from the binding's `integrationRef` and `DEFAULT_BRANCH`, and its exclusions; in the Source Root in wrapper mode); they include the `/frg:fix` runs after the tasks, which no task's Completion Notes list. Read all task files in `specs/<KEY|NNN>-feature/tasks/` for their Completion Notes (deviations)
    - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/frg:implement` to complete it first."
    - **Evidence check**: run `python3 scripts/forge/check-task-evidence.py`: a Complete task without filled Completion Notes, a review record or a task commit stops finalize with the script's lines. Exit 2 (nothing could be checked): show its line and stop until the ref or the file it names is fixed. When the binding sets `decisionRecords` (the project keeps one decision file per unit of work), also run `python3 scripts/forge/check-decision-records.py` and stop on its problems.
@@ -33,7 +33,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 
 5. Check for WIP/checkpoint commits:
    ```
-   git log --oneline --grep="\[WIP\]\|\[checkpoint\]" [DEFAULT_BRANCH]..HEAD
+   git log --oneline --grep="\[WIP\]\|\[checkpoint\]" <feature base>..HEAD
    ```
    If no WIP or checkpoint commits found: "Nothing to finalize — no WIP commits found. Feature may have already been finalized." Then stop; this is not an error.
 
@@ -41,7 +41,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 
 Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the audit gate counts finished features by it, `auditGate.mergedSpecMarker`). It runs before the squash, which needs the `[WIP]` history. An existing `summary.md` is overwritten.
 
-1. **Change data**: `git diff --stat [DEFAULT_BRANCH]...HEAD` and `git log --oneline [DEFAULT_BRANCH]...HEAD`; in wrapper mode also `git -C $SOURCE_ROOT diff --stat [source squash base]` and `git -C $SOURCE_ROOT log --oneline [source squash base]..HEAD` (skip these when Phase 1 found no source `[WIP]` commit). The changed files are Phase 1 step 4's.
+1. **Change data**: `git diff --stat <feature base>..HEAD` and `git log --oneline <feature base>..HEAD`; in wrapper mode also `git -C $SOURCE_ROOT diff --stat [source squash base]` and `git -C $SOURCE_ROOT log --oneline [source squash base]..HEAD` (skip these when Phase 1 found no source `[WIP]` commit). The changed files are Phase 1 step 4's.
 2. **Write** (read `.claude/commands/_writing.md` → "Reports" first) in this format, each section 1–5 lines; omit a section that would be empty:
    ```markdown
    ## Feature Summary: [<KEY|NNN> — feature name]
@@ -74,7 +74,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    ```
    Describe behaviour and outcomes in user-facing language ("Added email validation to signup", not "Created validateEmail in utils/validation.ts"), group files by area, and state only what the spec, plan, task files and git history say. "Structural follow-ups" is one exception (read from `review.md`); "Checks not run" is the other: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
    - `review.md`: its `_Skipped …_` and `_Covered by …_` lines, an older report's included;
-   - `verification.md`: the `**Verified by**:` line when it says code reading, AC rows marked SKIPPED or MANUAL, the Warnings an APPROVED verdict left open, and the intent check's skip or could-not-run line;
+   - `verification.md`: the `**Verified by**:` line when it says code reading, AC rows marked MANUAL, the Warnings an APPROVED verdict left open, and the intent check's skip or could-not-run line;
    - `runs/{spec-gate,plan-gate,breakdown,review,verify}.md`, when present: each `**Gate**:` line and `## HARD GATE notes`;
    - the gate reports in `gates/`: a first line `(general-purpose; …)` and `Not run: …` lines. For the spec-gate, each plan-gate lens and the breakdown-gate, a missing report gives a line only when that gate's checklist `**Gate**:` line is on and `_independent-gate.md` → "When It Runs" runs it for this spec type; a gate switched off gives "<the gate, in words, e.g. the plan review>: switched off in this project". A feature with no `gates/` folder gives one line: "independent gates: none recorded".
 3. **Commit** (follow the **Commit Convention** section in CLAUDE.md): `git add specs/[feature]/summary.md && git commit -m "[WIP] Feature summary: <KEY|NNN>-feature-name"`; skip the commit when `summary.md` is unchanged (a rerun)
@@ -86,7 +86,7 @@ Records where each defect of this feature came from and which gate should have s
 1. **Collect** every defect found during this feature:
    - gate findings that required a fix (`specs/<KEY|NNN>-*/gates/*.md`, Dispositions `fixed`);
    - code-review Critical findings in the task Completion Notes;
-   - `review.md` findings that required a fix;
+   - `review.md` findings that required a fix, those under its `## Fixed since an earlier review` too;
    - bug files in `bugs/` whose `**Feature**:` points at this spec (the `/frg:verify` triage);
    - any defect the user reported in this session.
 2. **Record** each one in `specs/<KEY|NNN>-*/escapes.md`:
@@ -121,6 +121,8 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 ## PHASE 2: Feature Documentation
 
+A change spec skips this phase: `/frg:fix` documented the change.
+
 Launch the **tech-writer** agent to generate or update feature-level documentation in `docs/`.
 
 Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
@@ -129,12 +131,12 @@ Provide the agent with:
 1. The feature spec (what was built and why)
 2. The feature's `plan.md` (architecture decisions and data flow)
 3. The changed files (Phase 1 step 4)
-4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>`
+4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
 5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none. Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
-If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification and skip.
+If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification; the covering documents it stamped are still committed.
 
 If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
 ```
@@ -142,9 +144,9 @@ If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails 
 Proceeding with squash — you may need to manually write/update docs after PR creation.
 ```
 
-If documentation was created or updated, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit:
+If documentation was created or updated, a document only stamped included, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
 ```
-git add docs/ && git commit -m "[WIP] Feature docs: [feature-name]"
+git add docs/ [corrected source files] && git commit -m "[WIP] Feature docs: [feature-name]"
 ```
 
 ## PHASE 2.5: Pre-Scaffolding Notes
@@ -166,7 +168,7 @@ List the remaining hits in the Phase 4 summary under "Pre-scaffolding notes left
 Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single clean commit.
 
 1. Find the squash base (`DEFAULT_BRANCH` from Phase 1 step 3):
-   - **If on a feature branch** (not on DEFAULT_BRANCH): `git merge-base HEAD [DEFAULT_BRANCH]` — this is the commit where the feature branch diverged. No commit message parsing needed.
+   - **If on a feature branch** (not on DEFAULT_BRANCH): `<feature base>` (Phase 1 step 3).
    - **If on DEFAULT_BRANCH** (no feature branch): fall back to finding the oldest `[checkpoint]` commit via `git log --oneline --grep="\[checkpoint\]" | tail -1`, then use its parent as the squash base.
 2. Check that none of the commits to squash is on a remote (as `_source-repo.md` → "Squash" step 1): `git rev-list --count [squash-base]..HEAD --not --remotes` lower than `git rev-list --count [squash-base]..HEAD` means some are on a remote branch, as last fetched. Equal counts (also no remote, or no upstream): local only.
 3. If commits are local only — safe to squash:

@@ -34,7 +34,7 @@ those that differ from the commit that last changed its `**Checked**` line.
 A document with none of the header fields is in free form (written by hand, or by Forge before this structure). It has no
 problems and no stamp: `index` shows its title and first line, and `--for` finds it by the file names in its text or by
 its own name (`docs/features/auth.md` covers a file in a directory `auth/`). One with at least two headings of the
-formats Forge wrote before is printed as `free form, by an older Forge`; any other counts as written by hand.
+formats Forge wrote before is printed as `free form, by an older Forge`; any other counts as written by hand. A placeholder of `/frg:setup-wizard` is printed as `stub, not written yet`.
 
 Paths in a document are relative to the project root. In a wrapper project (`SOURCE_ROOT` in project-config.json) a path
 relative to the source root is accepted too, and git runs in the repository the source belongs to.
@@ -67,6 +67,7 @@ LAYOUT = {"overview": "docs/overview.md", "architecture": "docs/architecture.md"
           "api": "docs/api/<resource>.md", "guides": "docs/guides/<topic>.md"}
 LAYOUT_KEY = "DOCS_LAYOUT"  # of .claude/project-config.json
 MAX_SUMMARY = 160
+STUB_LINES = 15  # a longer document with a TODO in it is somebody's text
 
 _FIELD_RE = re.compile(r"^\*\*(%s)\*\*:[ \t]*(.*?)[ \t]*$" % "|".join(FIELDS))
 _CHECKED_RE = re.compile(r"^\d{4}-\d{2}-\d{2}, sources ([0-9a-f]{12})$")
@@ -177,8 +178,16 @@ class Project:
         return None
 
     def absolute(self, path: str) -> str:
-        """As `locate`; a path that does not exist (a deleted file) is taken from the project root."""
-        return self.locate(path) or os.path.normpath(os.path.join(self.root, path))
+        """As `locate`; a path that does not exist (a deleted file) is taken from the base that still has the longest
+        part of it, the project root when both have none."""
+        found = self.locate(path)
+        if found:
+            return found
+        def known(base: str) -> int:
+            parts = os.path.normpath(path).split(os.sep)
+            return max((n for n in range(len(parts)) if n and os.path.isdir(os.path.join(base, *parts[:n]))), default=0)
+        base = self.source if known(self.source) > known(self.root) else self.root
+        return os.path.normpath(os.path.join(base, path))
 
     def shown(self, full: str) -> str:
         return os.path.relpath(full, self.root).replace(os.sep, "/")
@@ -353,6 +362,8 @@ def summary(doc: Doc) -> str:
 
 def form(doc: Doc) -> str:
     """How a free-form document is printed: who most likely wrote it decides whether converting it is advised."""
+    if "TODO: populate" in doc.text and len(doc.text.splitlines()) <= STUB_LINES:
+        return "stub, not written yet"
     headings = set(re.findall(r"^## (.+?)\s*$", doc.text, re.M))
     return "free form, by an older Forge" if len(headings & OLD_FORGE_HEADINGS) >= 2 else "free form"
 

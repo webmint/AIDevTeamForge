@@ -16,8 +16,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 AGENTS = os.path.join(REPO, ".claude", "templates", "agents")
 PIPELINE = os.path.join(REPO, ".claude", "commands", "_implement-pipeline.md")
 
-REUSE_AGENTS = ["architect", "frontend-engineer", "mobile-engineer", "backend-engineer", "db-engineer", "api-designer"]
-COMMENT_AGENTS = REUSE_AGENTS + ["devops-engineer", "migration-engineer", "qa-engineer"]
+REUSE_AGENTS = ["architect", "frontend-engineer", "mobile-engineer", "backend-engineer", "db-engineer", "api-designer",
+                "migration-engineer"]
+COMMENT_AGENTS = REUSE_AGENTS + ["devops-engineer", "qa-engineer"]
 
 REUSE_LINE = re.compile(r"^\d+\. \*\*Reuse check\*\*: (.*)$", re.M)
 COMMENT_LINE = re.compile(r"^\d+\. \*\*Comments\*\*: (.*)$", re.M)

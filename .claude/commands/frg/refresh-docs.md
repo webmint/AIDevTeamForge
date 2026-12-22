@@ -28,7 +28,6 @@ Finds the documents whose source files changed after they were last checked, and
 | Docs are slightly stale (a few tasks ran without doc updates) | **`/frg:refresh-docs`** |
 | Docs are severely out of date (many features behind) | `/frg:refresh-docs --all` |
 | Just completed a single task | Nothing: `/frg:finalize` documents the feature |
-| Verification flagged missing docs | `/frg:finalize` handles feature docs, or run `/frg:refresh-docs` directly |
 
 ## Prerequisites
 
@@ -77,7 +76,7 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
    git diff [base-commit]..HEAD --name-only -- [SOURCE_ROOT]
    ```
 
-3. Add the baseline's files to the list (deduplicate). With no arguments, also the files on the `stale:` lines of `python3 scripts/forge/project-docs.py check`: a commit that touched `docs/` for another area hides them from step 1. A line that says the changed files are unknown: every source of that document.
+3. Add the baseline's files to the list (deduplicate). With no arguments, also the files on the `stale:` lines of `python3 scripts/forge/project-docs.py check`: a commit that touched `docs/` for another area hides them from step 1. A line that says the changed files are unknown: every source of that document. Then drop, with no arguments, every file whose covering documents `check` does not call stale: `/frg:finalize` or `/frg:fix` has already checked them against it.
 
 4. Filter out non-source files from the combined list: remove `node_modules/`, `dist/`, `build/`, `.git/`, lock files, binary files, `.claude/`, `specs/`, `docs/`.
 

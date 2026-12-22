@@ -98,7 +98,7 @@ Before doing ANY analysis, read these files for context:
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:specify`."
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
-4. `docs/architecture.md`, and the documents related to the request: `python3 scripts/forge/project-docs.py index` prints one line per document of `docs/` with what it covers, its sources and entry points. `stale` means the code changed since: check it in the code. No documents: rely on the codebase analysis of Phase 3
+4. `docs/architecture.md` (`DOCS_LAYOUT` set: where `project-docs.py places` says), and the documents related to the request: `python3 scripts/forge/project-docs.py index` prints one line per document of `docs/` with what it covers, its sources and entry points. `stale` means the code changed since: check it in the code. No documents: rely on the codebase analysis of Phase 3
 5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when `$ARGUMENTS` is it or its feature directory, or the user names one. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale and have `/frg:research` re-run against the current code. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
 
 ## PHASE 1.5: Prior Art
@@ -163,7 +163,7 @@ Use the feature directory of `$ARGUMENTS`, or the one 0.3 names, when there is o
 
 ### An existing spec keeps its format
 
-When the directory already has a `spec.md` (a revision, for example when `/frg:verify` or the intent check sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
+When the directory already has a `spec.md` (a revision, for example when `/frg:plan` or `/frg:breakdown` sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. With the first edit set `**Status**: Draft` and drop its `Approved by user` line: the approval was for the old text. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
 
 ### Spec Format:
 

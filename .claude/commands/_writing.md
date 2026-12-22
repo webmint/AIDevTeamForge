@@ -21,7 +21,7 @@ A spec with the header line `**Format**: 2` holds in each section only what the 
 - **1. Summary**: for people, 5–10 plain lines: what is built and why it is needed, what is not built, and what the user decides. No labels, paths or quotes.
 - **2. Current State**: only the facts the criteria and the plan depend on, with `file:line`; for the rest, a link to `research-report.md` when there is one, never a retelling of it. `/frg:plan` reads this section and Affected Areas instead of `docs/`, so the docs facts it needs are here.
 - **3. Behaviour and Acceptance Criteria**: one `### 3.N <name>` group per behaviour. Each group has at most a few lines of behaviour (who acts, when, on what), then its criteria, numbered across the spec. A rule is stated once, in its criterion; the behaviour lines do not repeat it.
-- **5. Out of Scope**: one line per entry.
+- **5. Out of Scope**: one line per entry; one that leaves out something the request describes ends with what allows it in brackets (the request's words, `Q-N`, `DEC-N`).
 - **6. Technical Constraints**: what `constitution.md` and `CLAUDE.md` do not already say (a rule they hold is named, not copied): the external systems the change depends on and the existing features it must not break.
 - **7. Decisions**: one sentence of why each; numbered after the highest `DEC` in the spec and its plan, so a revision after the plan does not reuse a number.
 - **8. Open Questions**: numbered as `_intent-check.md` → "The Request Record" says. Once answered, the answer goes to `history.md` and the line goes.

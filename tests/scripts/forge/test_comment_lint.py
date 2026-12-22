@@ -152,7 +152,7 @@ class IdsAndMarkers(Case):
             "// Checked by [spec-lint].",              # 5 nothing
             "// A spec-compliant parser.",             # 6 nothing
             "const t = 1;",
-            "// Implements spec 7 of the protocol.",   # 8 C1: a number after `spec`; the reviewer marks it
+            "// Implements spec 7.",                  # 8 C1: a number after `spec`; the reviewer marks it ("spec 7 of" is no id)
             "const u = 2;",
             "",
         ]))

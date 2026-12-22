@@ -31,7 +31,7 @@ Every command launches an agent by its name, so Claude Code uses the agent's own
 
 ## Model tiers
 
-`/frg:setup-wizard` (Question 8) groups the agents into three tiers by how much reasoning their work needs, and asks which model each tier should use.
+`/frg:setup-wizard` (Question 7) groups the agents into three tiers by how much reasoning their work needs, and asks which model each tier should use.
 
 | Tier | Default | Choice | Agents | Why |
 |------|---------|--------|--------|-----|
@@ -39,7 +39,7 @@ Every command launches an agent by its name, so Claude Code uses the agent's own
 | **Do** (implementation) | sonnet | sonnet or opus | backend-engineer, frontend-engineer, mobile-engineer, db-engineer, devops-engineer, migration-engineer, runtime-debugger, performance-analyst, design-auditor | Building code along established patterns benefits from speed |
 | **Verify** (review and tests) | sonnet | sonnet or opus | code-reviewer, ac-verifier, qa-engineer | Needs to understand intent, not design from scratch |
 
-The tech-writer is outside the tiers: its template says `sonnet`, whatever you choose. `/frg:finalize` overrides that for one call (see below).
+The tech-writer is outside the tiers: its template says `sonnet`, whatever you choose. `/frg:onboard` overrides that (see below).
 
 The answers are stored as `MODEL_THINK`, `MODEL_DO` and `MODEL_VERIFY` in `.claude/project-config.json` and written into each agent's `model:` line. Effort is fixed in the templates: `high` for the Think tier, `medium` for everyone else. A project may edit either later.
 
@@ -52,7 +52,7 @@ Some commands override an agent's model for one call:
 
 Neither `MODEL_ARCHITECT_LENS` nor `MODEL_LIGHT` is asked by the wizard; you add them to `project-config.json` by hand if you want a non-default value.
 
-Source: `.claude/commands/frg/setup-wizard.md` (Question 8, 3.1), `.claude/commands/_independent-gate.md`, `.claude/commands/frg/conduct.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/implement.md` (3.3)
+Source: `.claude/commands/frg/setup-wizard.md` (Question 7, 3.1), `.claude/commands/_independent-gate.md`, `.claude/commands/frg/conduct.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/implement.md` (3.3)
 
 ## Which agents your project gets
 
@@ -74,7 +74,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (Question 8, 3.1), `.claude/comma
 | Frontend or API project | performance-analyst |
 | Existing code with deprecated code or migration keywords in recent commits | migration-engineer |
 | Mobile framework (React Native, Expo, Flutter, Swift/Xcode, Kotlin/Android) | mobile-engineer |
-| Acceptance-criteria verification not switched off (Question 9) | ac-verifier |
+| Acceptance-criteria verification not switched off (Question 8) | ac-verifier |
 
 Source: `.claude/commands/frg/setup-wizard.md` (3.2)
 
@@ -84,8 +84,8 @@ Source: `.claude/commands/frg/setup-wizard.md` (3.2)
 
 | Files in... | Agent |
 |-------------|-------|
-| Domain models, interfaces, contracts, architectural decisions; state management that carries business rules | architect |
-| API endpoints, controllers, middleware, services, server-side logic | backend-engineer |
+| Domain models, interfaces of repositories and use cases, contracts, architectural decisions; state management that carries business rules | architect |
+| API endpoints, controllers, middleware, services, server-side logic; implementations of use cases and repositories (in an app: the specialist of its layer) | backend-engineer |
 | UI components, styles, routes, composables, stores | frontend-engineer |
 | Mobile screens, navigation, native modules, platform code, app lifecycle | mobile-engineer |
 | Core and UI changed together, tightly coupled | architect first, then frontend-engineer |
@@ -110,7 +110,7 @@ Source: `.claude/commands/_agent-assignment.md`, `.claude/commands/frg/breakdown
 
 A generic Claude asked to "add an endpoint" will happily write a fresh helper next to an existing one. Forge's implementing agents (architect, api-designer, backend, frontend, mobile, db) are built to resist that.
 
-- **Reuse check.** Before writing any new exported symbol (function, type, constant map, component, database function or view), the agent searches the source by name, by signature and by meaning, and reuses or extends what exists. It never writes the second copy of a block: it uses or extracts the shared definition when that stays within the task's files and their direct consumers, and otherwise stops and reports the copy. With the full rule, before copying a neighbour's pattern it counts that pattern's copies (`scripts/forge/ratchet.py copies`, or a text search when ratchets are not set up). A copy the user's answer keeps stays. It reports one `Reuse check:` line per new export, stating what it searched, what it found and what it decided. The code-reviewer does not trust these lines and repeats the search (see [machine checks](machine-checks.md)).
+- **Reuse check.** Before writing any new exported symbol (function, type, constant map, component, database function or view), the agent searches the source by name, by signature and by meaning, and reuses or extends what exists. It never writes the second copy of a block: it uses or extracts the shared definition when that stays within the task's files and their direct consumers, and otherwise stops and reports the copy. A stop is not a failed check: the command shows you the reason and asks (a runner returns it as a blocker), instead of sending a repair agent after it. With the full rule, before copying a neighbour's pattern it counts that pattern's copies (`scripts/forge/ratchet.py copies`, or a text search when ratchets are not set up). A copy the user's answer keeps stays. It reports one `Reuse check:` line per new export, stating what it searched, what it found and what it decided. The code-reviewer does not trust these lines and repeats the search (see [machine checks](machine-checks.md)).
 - **Comment rule.** A doc comment only on public API whose name and types do not already say it all, one or two lines; inline comments only for a reason, an invariant, a non-obvious decision or a file that must stay in step. Never ticket, spec, AC, task or phase ids, dates or history in a comment. The devops-engineer and migration-engineer carry the same rule.
 - **Test rules.** Tests follow `.claude/commands/_test-rules.md`.
 - **Scope.** Read before editing, check `constitution.md` and `.claude/memory/MEMORY.md` first, change only what the task needs (consolidating a copy the change touches is allowed), run the type checker and linter afterwards.
@@ -146,7 +146,7 @@ When `/frg:implement` launches one of them it adds its own rules on top: the tas
 
 ### architect
 
-The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and the layers your constitution sets (in a project with a domain layer: presentation and data both depend on the domain, never the reverse, and presentation does not orchestrate use cases), no abstraction without a present need, plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and for a design question its report has an "Architecture Decision" shape (context, decision, components, dependencies, trade-offs); for an implementation task it reports as the task prompt asks.
+The designer of the core: domain models, the interfaces of repositories and use cases, state with business rules, module boundaries and the types that form domain contracts. Building behind those interfaces is the engineers' work. Its template is built around SOLID and the layers your constitution sets (in a project with a domain layer: presentation and data both depend on the domain, never the reverse, and presentation does not orchestrate use cases), no abstraction without a present need, plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and for a design question its report has an "Architecture Decision" shape (context, decision, components, dependencies, trade-offs); for an implementation task it reports as the task prompt asks.
 
 It has a second life as a reviewer. In `/frg:plan` it is the architect lens of the plan-gate, checking traceability from ACs to plan items, module boundaries, responsibility placement, contracts, reuse decisions, variation points and copies (the architect section of `.claude/checklists/plan-gate.md`), on the `MODEL_ARCHITECT_LENS` model. In `/frg:audit` it hunts cross-module contradictions ("two files that can't both be right") and runs the structural lens that measures duplication and single sources. It is also the fallback whenever the assignment table names an agent the project does not have.
 
@@ -172,13 +172,13 @@ Source: `.claude/templates/agents/frontend-engineer.template.md`
 
 ### mobile-engineer
 
-The mobile counterpart: typed navigation and deep links, native modules, app lifecycle, permission requests that degrade gracefully, a defined behaviour without a network (offline data where the spec asks for it), 60 fps rendering, iOS and Android build configuration. It tests on both platforms for cross-platform changes and never writes platform-specific logic without a platform guard. Created instead of the frontend-engineer for mobile-only projects.
+The mobile counterpart: typed navigation and deep links, native modules, app lifecycle, permission requests that degrade gracefully, a defined behaviour without a network (offline data where the spec asks for it), 60 fps rendering, iOS and Android build configuration. It runs the app on a simulator only when the task asks for it, since the command builds the project itself, and never writes platform-specific logic without a platform guard. Created instead of the frontend-engineer for mobile-only projects.
 
 Source: `.claude/templates/agents/mobile-engineer.template.md`
 
 ### db-engineer
 
-Schema design (3NF unless a performance reason is documented, NOT NULL by default, real data types, constraints in the database rather than only in code), migrations and query optimisation. Its migration rules: one logical change per migration, an applied migration is never edited, a down migration unless the project is forward-only, never mix data and schema changes, run only against a local or test database, and never delete data unless the task or spec records the user's approval. An index is added where it pays, with the query it serves.
+Schema design (3NF unless a performance reason is documented, NOT NULL by default, real data types, constraints in the database rather than only in code), migrations and query optimisation. Its migration rules: one logical change per migration, an applied migration is never edited, a down migration unless the project is forward-only, never mix data and schema changes, run only against a local or test database, and never delete data unless the task records the user's approval; without it the step is left out and reported as "needs approval". An index is added where it pays, with the query it serves.
 
 Source: `.claude/templates/agents/db-engineer.template.md`
 

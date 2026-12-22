@@ -19,14 +19,52 @@ Every document under `docs/` has one structure, written for the agents that read
 - `/frg:onboard`: one agent per area reads the code and writes that area's documents, on the Think model; architecture and overview come last, from their reports. Before, one agent wrote everything from summaries of signatures, and the rules inside function bodies were lost.
 - `/frg:finalize`, `/frg:fix` and `/frg:refresh-docs` update the document that covers the changed files. The tech-writer runs on `sonnet` there.
 - `/frg:research`, `/frg:specify`, `/frg:plan` and `/frg:breakdown` take their documents from `project-docs.py index`; a task names the sections it needs.
-- Template version: 1.72.10 → 1.73.0
+- Template version: 1.72.11 → 1.73.0
 
 ### Removed
 - `.claude/commands/_tech-writer-onboarding.md`.
 
 ### For existing projects
 - Documents you have keep working in their own form. `/frg:onboard` asks before it converts one, and recommends it only for documents an older Forge wrote.
-- MEASURED
+- Measured on one small project, documented by both versions, with three runs of the same `/frg:research` on each: the same findings and no false claims on both sides, 12 % cheaper research, 30 % dearer writing. It shows the new form is no worse; a larger project may show more.
+
+## [1.72.11] - 2026-12-23
+
+The commands and the agents read against each other as one system. Each had been rewritten alone; what broke was between them.
+
+### Fixed
+- **An agent that stopped with a reason was sent a repair agent.** Agents are told to stop at a second copy, a contract they would have to change or data they may not delete, and no command had a step for it. `/frg:implement` and `/frg:fix` now show the reason and ask; a runner returns it as a blocker.
+- **Nobody recorded the approval to delete stored data**, so an approved "drop the column" task stopped. It is an approval item of the plan now, with what is lost and the backup; the answer goes into the plan and the task.
+- **`/frg:finalize` took its base from the local default branch.** After the conductor's rebase that branch is behind: the squash was skipped as "already pushed", and the summary listed other people's work.
+- **`/frg:verify`**: a security finding fixed after the review stayed Critical for ever; the spec's Complete status, the ticked criteria and the memory entries were never committed, so the pull request carried an unfinished spec; the full test suite did not run although other texts said so; a High performance finding that broke no criterion was lost; `ac-verifier` did not get the spec's tag and could take another feature's test as proof.
+- **`/frg:review`**: a rerun forgot what the first review had caught, so the escape analysis did not learn from it; a criterion the plan proves by hand was Critical; the project's own checklist items were skipped where no registry is set, and had no place in the report.
+- **`/frg:audit`** on 50 to 200 files kept the findings of the last module only. A project with no tests lost that very finding, and a theme already in the register could be judged fixed.
+- **A criterion behind a login** passed `/frg:verify` unchecked when no test account was known. It is checked in the code now.
+- **A roadmap run stopped at the first parked feature**: its crash marker blocked every later one.
+- A batch that stopped on a failed task ran its build and tests over that task's unfinished code and reopened the good ones.
+- Resuming after a crash advised a rollback when the checks failed, though the next step is there to repair them.
+- Spec, plan and task files written by hand-run commands were left out of the feature's commits.
+- Gate reports: findings are numbered in all three gates, so a re-check knows which one it checks. Lens reviewers read the severity scale of their checklist.
+- The intent check no longer reads your plan answers as part of the request.
+- A revised spec is a draft again until you approve it.
+- A doc comment corrected at `/frg:finalize` is checked and committed.
+- A comment-check false positive accepted in `/frg:fix` no longer comes back as Critical in `/frg:review`.
+- A copy you decided to keep is no longer Critical for the code reviewer.
+- **`/frg:review-pr`**, from its first run on a real pull request: the session no longer loads the whole diff, which brought it to the context limit, since the agents read it themselves; decisions in the parent, the subtasks and linked issues count as criteria; a long list goes to the agent as the command that prints it; the constitution is given as a path.
+- `comment_lint.py` reads each language by its own comment and string rules: comments in Vue and Svelte styles, SQL, PHP, PowerShell, Lua, Terraform and YAML were missed or invented, and `RFC 7231 §6`, `OpenAPI spec 3.1` or `finding S3 objects` counted as internal ids.
+- `update.sh` stopped looking for unfilled placeholders at the first config value that is not text.
+
+### Changed
+- The assignment table and the agents agree on who builds what: `architect` designs interfaces and boundaries, the engineers implement use cases and repositories.
+- Engineers run the tests they wrote. `mobile-engineer` no longer builds the project in every task.
+- `backend-engineer` and `mobile-engineer` see the project's type rules they are reviewed by; `migration-engineer` gets the reuse rule.
+- `/frg:setup-wizard` no longer asks how strict enforcement should be: nothing used the answer.
+- Each fix runner writes its own report; they used to overwrite one another.
+- Template version: 1.72.10 → 1.72.11
+
+### For existing projects
+- Plans approved earlier hold no approval for deleting data. A task that needs one stops and asks.
+- `/frg:verify` takes longer by one run of the full test suite.
 
 ## [1.72.10] - 2026-12-23
 

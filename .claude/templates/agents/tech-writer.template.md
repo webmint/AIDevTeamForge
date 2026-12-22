@@ -51,7 +51,7 @@ Skip documentation when:
 - Type-only changes
 - Test-only changes
 
-A skipped change can still have moved or renamed what a document cites: correct those paths and symbols.
+A skipped change can still have moved or renamed what a document cites: correct those paths and symbols. A covering document that needed no change is stamped too (Step 5), or it counts as stale from now on.
 
 ### Step 3: Correct Stale Doc Comments
 
@@ -59,7 +59,7 @@ For each changed source file, check the doc comments of the declarations the cha
 
 ### Step 4: Write or Update `docs/`
 
-Update the documents that cover the changed files; for a new area or API resource with none, create `docs/features/<area>.md` or `docs/api/<resource>.md`; a changed pattern, layer or boundary goes to `docs/architecture.md`. Change what the feature or fix made wrong or missing, in the section it belongs to, and leave the rest.
+Update the documents that cover the changed files; for a new area or API resource with none, create `docs/features/<area>.md` or `docs/api/<resource>.md`; a changed pattern, layer or boundary goes to `docs/architecture.md`, and a new area gets its line in `docs/overview.md`; either one that is still a stub of the setup wizard is written anew, as far as the code goes. Change what the feature or fix made wrong or missing, in the section it belongs to, and leave the rest.
 
 ### Step 5: Finish
 

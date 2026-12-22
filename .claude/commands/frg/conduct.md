@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /frg:conduct — Autonomous Delivery (Conductor)
 
-Runs the whole spec cycle (`/frg:research` → `/frg:specify` → spec-gate → `/frg:plan` → plan-gate → `/frg:breakdown` → `/frg:implement` waves → `/frg:review` → `/frg:verify` → closing) with one subagent per phase, and keeps this main session small.
+Runs the whole spec cycle with one subagent per phase ("Phases"), and keeps this main session small.
 
 ## Usage
 ```
@@ -30,10 +30,10 @@ Runs the whole spec cycle (`/frg:research` → `/frg:specify` → spec-gate → 
 This session runs only the loop:
 1. Pick the next phase of the current spec, or the next eligible spec.
 2. Launch the phase runner with the reference prompt.
-3. Accept its result block. Open the run report only when `status` is not `done` or `blockers:` is not `none`, and then read only the part that names the blocker.
+3. Accept its result block. Of the run report read only the `## For the register` section, for `fix` its two verdicts, and with a blocker the part that names it.
 4. Update the ledger. Runners commit their own output and run reports.
 
-- It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, and `_review-after-pr.md`, excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages its own commits by explicit path.
+- It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages its own commits by explicit path.
 - Its messages to the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
 - It does only conducting: side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
 - Target: at most ~40k tokens of its own context per spec.
@@ -86,7 +86,7 @@ Forge conductor mode, phase runner. Phase: <phase>[ task <NNN> | wave W<n>]. Fea
 Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, follow the text at the place the index names. Invoke Skill "<command>" with args "<args>" and run it to completion.
 Inputs: <the roadmap row or description; the previous phase's result block; the feature directory for /frg:specify; the feature directory and the authoring run report path for a gate phase; the "Parked" Reason for a `plan re-run`; the bug file for /frg:fix; the user's answer to another gate, verbatim; each intent question with the user's answer, verbatim, for a resumed /frg:verify>.
 Launch your agents in the foreground (no run_in_background); before you return, no background command of yours still runs.
-Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md. Return only the result block (`_autonomous-mode.md` → "Result block").
+Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n> for a fix, the next free number].md. Return only the result block (`_autonomous-mode.md` → "Result block").
 ```
 
 - **Branch**: the spec branch the runner works on; for `research` the default branch: it creates the feature directory and the spec branch (point `research-save`), which later runners get as `Feature:` and `Branch:`.
@@ -140,6 +140,7 @@ When two specs in flight (parallel sessions, git worktrees) overlap in files, se
 
 A blocker confined to one spec (STOP 1, 3, 4 or 6, a user gate in a roadmap run, or a question the user put off) parks it:
 - Add it to "Parked" in the ledger with the reason, the phase reached (at `pr`, also the closing sha), the unmerged branch and the exact resume command (`/frg:conduct specs/<KEY|NNN>-*`; no directory yet: `/frg:conduct "<the request as given>"`).
+- A `.claude/wip.md` the runner left would stop every later spec: move it to `$(git rev-parse --git-path forge)/wip-<dir>.md`. The resume moves it back and skips the marker line of the pre-wave check.
 - A task run reports and stops here. A roadmap run returns to `DEFAULT_BRANCH` and continues with the next eligible item: the next `ROADMAP_FILE` item, in order, whose dependencies are all merged into `DEFAULT_BRANCH`. Without a roadmap there is nothing to continue with: report and stop.
 
 STOP the run only when no eligible item remains, or for a STOP that is not confined to one spec (2, 5, 7, 8). The STOP report (`_autonomous-mode.md` → "STOP Conditions") also lists every parked spec.

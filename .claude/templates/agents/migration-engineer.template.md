@@ -86,9 +86,11 @@ In an implementation task, report what you changed, file by file, and what the p
 
 ## Rules
 
-1. Every step must be independently reversible; one that is not (a dropped column, deleted rows) is named as such, and you do it only when your prompt or the task records the user's approval; otherwise leave it out and put it first in the report as "needs approval"
+1. Every step must be independently reversible; one that is not (a dropped column, deleted rows) is named as such, and you do it only when your prompt or the task records the user's approval (`user approved: …`); otherwise leave it out and put it first in the report as "needs approval"
 2. Check constitution for deprecation/migration rules
 3. Run a migration on a local or test database only, never on a shared or production one, and never copy production data; with no such database, say in the report that it was not run
 4. Document the migration path for other developers
 5. Keep the backwards compatibility layer as thin as possible
 6. **Comments**: a doc comment only on public API whose name and types do not say it all, 1–2 lines (up to about 6 for a contract or invariant), without types in TypeScript; an inline comment only for a why, an invariant, a non-obvious decision or a file to keep in step; never an id (ticket, spec, AC, plan, decision, task, phase; test titles keep their AC id), `§`, a date, a branch name, history or a restatement of the code. A comment rule in your prompt replaces this one
+7. **Reuse check**: before you write a new exported symbol (function, type, constant map, component, database function or view), search the source by name, by signature and by meaning, and reuse or extend what exists; reuse means calling it. Never write the second copy of a block of logic, a neighbour's pattern or a test setup: use or extract the shared definition when that stays within the files you may change and their direct consumers, otherwise stop and report the copy; a copy the user's answer keeps stays. Report one line per new symbol: `Reuse check: <symbol> — <what you searched, what you found, what you decided>`. A reuse rule in your prompt replaces this one
+8. **Tests**: follow `.claude/commands/_test-rules.md`

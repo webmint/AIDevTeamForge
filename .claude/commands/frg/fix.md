@@ -30,13 +30,11 @@ Use `/frg:specify` instead when:
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3); `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec its comment-lint false positives also in `specs/<dir>/reviews/false-positives.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
 
 Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
 ## PHASE 0: Recovery Check
-
-First, check if a previous fix was interrupted.
 
 Read `.claude/wip.md`. If it does NOT exist, skip to PHASE 1.
 
@@ -76,8 +74,8 @@ Based on the bug description (and `--file` flag if provided):
 1. **If `--file` is provided** (or a bug file lists files): read them as the starting point
 2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
 3. Read all files that appear related (up to 10 in the first scan)
-4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user (a warning only; never block the fix): "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
-5. **Read related documentation**: up to 2 documents that `python3 scripts/forge/project-docs.py index --for <affected files>` prints: they describe the intended behavior, what "correct" means for the fix agent. None: skip.
+4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user, never block: "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
+5. **Read related documentation**: up to 2 documents that `python3 scripts/forge/project-docs.py index --for <affected files>` prints: what the code did when each was checked. What is correct comes from the bug report, the spec and the tests: a document may describe the bug; `stale`: trust the code. None: skip.
 
 ### 1.3: Scope Check
 
@@ -91,7 +89,7 @@ Recommend running `/frg:specify "[bug description]"` instead for proper planning
 Proceed with /frg:fix anyway? (not recommended)
 ```
 
-Wait for the user to decide: proceed or stop.
+Wait for the user's decision.
 
 Test files the fix adds or updates (its **Test** line) do not count toward the 5-file limit.
 
@@ -263,9 +261,9 @@ A bug fix changed these files. Evaluate whether documentation needs updating.
 ## Instructions
 1. Read each changed file and determine if any public API signatures, documented behavior, or user-facing output changed
 2. If so: fix doc comments it made wrong (add none) and the document, as `.claude/commands/_project-docs.md` says (read it first; stamp the document last)
-3. If the fix only restores previously-documented behavior or is purely internal: report "No doc update needed" with justification
+3. If the fix only restores previously-documented behavior or is purely internal: report "No doc update needed" with justification, and stamp the documents above that still hold
 
-Use the document-when/skip-when criteria from the tech-writer workflow. For bug fixes specifically: restoring previously-documented behavior with no API signature changes qualifies as a skip.
+Use the document-when/skip-when criteria from the tech-writer workflow.
 ```
 
 ### 7.5.2: Commit

@@ -113,8 +113,8 @@ First `mkdir -p audits` (Phase 1 step 4); when `audits/.gitignore` does not exis
 4. Append the agent-specific focus block (see 3.1).
 5. Append the target files, constitution rules, MEMORY.md excerpts, the Source Root (Phase 1 step 4) and, in broad mode, the register's open findings (`audit-register.py list --open`) as "Known open findings: do not report them again".
 6. Append the **Output Contract** (see 3.2 — every agent must follow it identically so the parent can parse it), then the rule ids it takes (`python3 scripts/forge/audit-register.py rules`).
-7. **Append the closing mode reminder as the very last instruction** (see 3.3) — the most-recent instruction wins over the agent's baked-in polite tone.
-8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` instead of returning them inline. The parent will stream-consolidate from these temp files in Phase 4.
+7. **Append the closing mode reminder as the very last instruction** (see 3.3).
+8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` (a module fan-out: `.tmp-{agent-name}-<module>.md`) instead of returning them inline; Phase 4 reads these files.
 
 Every agent prompt of this command (the structural lens's too) carries only facts (`CLAUDE.md` → "Prompts for Agents").
 
@@ -131,14 +131,14 @@ Every agent prompt of this command (the structural lens's too) carries only fact
 >
 > **Branch scope (strict)**: only consider untested **public functions and methods in business-logic modules** (services, controllers, use cases, domain logic). Do NOT report: private helpers, pure utility functions, type-only files, configuration files, generated code, or files matching `*.test.*` / `*.spec.*`.
 >
-> If the project has zero tests, return a single High finding: `"No tests found — entire codebase is a logic blind spot"` and stop.
+> If the project has zero tests, write `# Finding count: 0` and the line `# No tests found`, and stop.
 
 **security-reviewer** (drift scan):
 > Your primary mission in ADVERSARIAL MODE: scan for security regressions and drift in code that has **NOT** been touched in recent features. You are the second line of defense after per-feature `/frg:review`. Assume nothing is safe just because it is old.
 
 ### 3.2 — Output Contract (every agent must follow this exactly)
 
-Each agent writes its findings to `audits/.tmp-{agent-name}.md` using this **fixed parseable format**. The parent command will regex-parse these headings, so deviation breaks the pipeline.
+Each agent writes its findings to the file its prompt names using this **fixed parseable format**. The parent command will regex-parse these headings, so deviation breaks the pipeline.
 
 ````
 # Agent: {agent-name}
@@ -181,7 +181,7 @@ Also at:                                         (structural findings only: ever
 - **The Line field must point to the first line of the Evidence block in the actual file.**
 - **Every `Also at` entry carries its own verbatim line** from the cited file; Phase 4.2 validates each entry like the Evidence block and drops an entry that fails (the finding stays if its main Evidence holds).
 - If the agent fails partway, it must still write a temp file with `# Status: failed` and a `# Reason: <message>` line, so Phase 4 can detect failure.
-- If the agent finds nothing, write a temp file with `# Status: complete` and `# Finding count: 0`. Empty file ≠ failure.
+- Nothing found: a temp file with `# Status: complete` and `# Finding count: 0`.
 
 ### 3.3 — Closing mode reminder (verbatim, appended as the last instruction in every agent prompt)
 
@@ -193,8 +193,8 @@ REMEMBER: ADVERSARIAL AUDIT MODE is in effect. Bias toward false positives ONLY 
 
 Batches keep the agents' results from filling the context at once:
 
-- **Batch A (parallel)**: code-reviewer + architect → wait → both write to `audits/.tmp-*.md`.
-- **Batch B (parallel)**: qa-engineer + security-reviewer → wait → both write to `audits/.tmp-*.md`.
+- **Batch A (parallel)**: code-reviewer + architect → wait.
+- **Batch B (parallel)**: qa-engineer + security-reviewer → wait.
 - **Batch C (broad mode only)**: the structural lens (3.5), one pass or up to three in parallel → writes `audits/.tmp-structural.md` (split: `audits/.tmp-structural-<n>.md`).
 
 When the scan fans out by module (50–200 files, Phase 2), run **one module** through Batch A → Batch B before moving to the next module. Do **not** fan out every module in parallel. Batch C runs once, over the whole search scope, never per module.
@@ -323,13 +323,14 @@ or layering rule) is Critical and tagged [CONSTITUTION-VIOLATION]. Never report 
 
 ## PHASE 4 — Stream-Consolidate, Verify, & Rank
 
-**Critical**: do NOT load all findings from all agents into context at once. The parent command must stream them, and validates every finding before accepting it (4.2).
+Never load all agents' findings at once: stream them, and validate each before accepting it (4.2).
 
 ### 4.1 — Stream agent outputs
 
 For each agent in `[code-reviewer, architect, qa-engineer, security-reviewer, structural]` (`structural` is the Phase 3.5 pass, or `structural-1` … `structural-3` when it was split; its `## Measurements` and `## Concepts` sections are kept aside for the report before the findings are parsed):
 
-1. Check if `audits/.tmp-{agent}.md` exists.
+1. Check if `audits/.tmp-{agent}.md` exists; after a module fan-out, one `audits/.tmp-{agent}-<module>.md` per module, each read as its own agent.
+   - **`# No tests found`**: the report gets the High finding "No tests found: the whole codebase is a logic blind spot" (no file, not validated).
    - **Missing**: log `"Agent failed: {agent} (no output)"` to a `failed_agents` list. Skip and continue.
    - **`Status: failed`**: log `"Agent failed: {agent} ({reason})"` to `failed_agents`.
    - **`Status: complete, Finding count: 0`**: log `"Agent ran clean: {agent}"`.
@@ -362,7 +363,7 @@ After every agent's output is streamed in:
    - Bump severity by exactly one level (Info → Medium → High → Critical, capped at Critical).
 4. Findings whose hash key is unique stay as-is.
 
-**No semantic matching.** "Similar findings" do NOT merge. The parent command does not get to decide that two differently-worded findings are "really the same" — that path leads to confabulated consensus.
+**No semantic matching**: differently worded findings are never merged.
 
 ### 4.4 — Force-rank the Top 10
 
@@ -377,7 +378,7 @@ where:
   cross_agent_bonus = 1.5 if [CROSS-AGENT] else 1.0
 ```
 
-Sort descending. Take the top 10 (or top 5 in narrow mode).
+Sort descending and number the findings `F-1`, `F-2`, … in that order (the report and the triage cite them). Take the top 10 (or top 5 in narrow mode).
 
 ### 4.5 — Register update (broad mode only)
 
@@ -385,13 +386,13 @@ Write every validated Critical and High finding, in 4.4's score order (the whole
 
 ### 4.6 — Truncation safety
 
-If the context fills before consolidation completes, the partial list still goes into the report with `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` The next run deletes the leftover temp files (Phase 3).
+If the context fills before consolidation completes, the partial list still goes into the report with `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` 
 
 ### 4.7 — Themes and theme status (broad mode only)
 
 A triage view over the validated findings; it never merges findings or changes their severity (4.3's merges and severities stand).
 
-1. **Group** every Critical and High finding, and every structural finding, into themes by root cause: one concept, one missing seam, one unenforced rule or one defect class is one theme. Start from the structural pass's S6 themes; add the mislogic and security findings that share a root cause; findings without a shared cause stay single-finding themes.
+1. **Group** every Critical and High finding, and every structural finding, into themes by root cause: one concept, one missing seam, one unenforced rule or one defect class is one theme. Start from the structural pass's S6 themes; add the mislogic and security findings that share a root cause, and every open register finding 4.5 did not close (it reproduces; the agents were told not to report it again); findings without a shared cause stay single-finding themes.
 2. **Theme status** for each open theme of the previous audit (Phase 1 step 7), from evidence only:
    - `fixed`: none of its findings reproduces, and its ratchet locations and copies are gone;
    - `shrinking`: fewer copies, sites or ratchet count than the previous audit recorded;

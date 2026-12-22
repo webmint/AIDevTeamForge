@@ -8,7 +8,7 @@ Run it once, after `/frg:constitute`; later changes go through `/frg:refresh-doc
 
 1. `/frg:setup-wizard` must have been run — `CLAUDE.md`, agents, settings, memory must exist
 2. `/frg:constitute` must have been run — `constitution.md` must exist and be approved
-3. `docs/` folder must exist (created by setup wizard)
+3. `docs/`: created here when it is missing
 4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. Missing: 6+ source files. `"greenfield"` with 20 or more source files: the project has grown; run `/frg:constitute` again first (it updates the mode). For greenfield projects, docs are built incrementally via `/frg:finalize`
 
 If any prerequisite is missing, inform the user and suggest running the missing command first.

@@ -60,7 +60,7 @@ Rate each task Low, Med or High with one reason (High: a change many tasks build
 ### Task Ordering Rules
 - **Order**: each step of the plan's `## Build Order` becomes a task, in step order, and Depends on names the tasks made from the steps its After lists (the last task of each). A step too large for one task or needing two agents splits along its files into tasks that depend on each other in order (where neither part uses the other, the higher-risk part first); a one-file step stays one task; two steps never share a task.
 - **Structural specs** (spec **Type** `structural`): every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
-- **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag keeps a grep unique. The plan's end-to-end test step becomes the end-to-end task (agent: `qa-engineer`); a feature with UI whose plan has none, in a project with an end-to-end runner, is a plan gap. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
+- **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag (`.claude/storage-rules.md` → "Labels") keeps a grep unique. Except an AC whose level in the plan's Serves is a manual check or a command: that check is a done condition of its task instead. The plan's end-to-end test step becomes the end-to-end task (agent: `qa-engineer`); a feature with UI whose plan has none, in a project with an end-to-end runner, is a plan gap. A task adding or changing behaviour across an external boundary has a done condition for its boundary test: read `.claude/commands/_test-rules.md` → "The real boundary"
 - **Tests go with the code under test** — a test task or test file belongs to the agent and the task that changes the code it tests, not to the agent that owns the test directory
 
 ### Agent Assignment Rules
@@ -98,7 +98,7 @@ Every task, design or mechanical, names an agent that has a file in `.claude/age
 
 ### Task Format
 
-For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) the fields and sections of `.claude/storage-rules.md` → "Task File Format"; Phase 4 writes each task to its file.
+For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) the fields and sections of `.claude/storage-rules.md` → "Task File Format"; Phase 4 writes each task to its file. A task that deletes stored data quotes its step's `user approved: Q-N` and that answer in its Change Details, or the answer in `history.md` that names the deletion; neither exists: a plan gap (Phase 2).
 
 ### Reuse Rules
 
@@ -128,7 +128,7 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 
 ### Doc Reference Rules
 
-For each task, determine if the agent needs documentation context beyond what's in the task description. Context docs come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>`; a self-contained task (new types, isolated logic) needs none.
+For each task, determine if the agent needs documentation context beyond what's in the task description. Context docs come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>` (one marked `stale` is named with that word: the code wins); a self-contained task (new types, isolated logic) needs none.
 - **Maximum 2 doc references per task**, each with the sections the task needs (`docs/features/auth.md` (Contracts, Rules)) unless it needs the whole document — if more context is needed, name its section (path and heading) in the task description
 
 ### Review Checkpoint Placement
