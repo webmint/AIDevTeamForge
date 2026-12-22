@@ -119,6 +119,13 @@ class NewExportsCase(unittest.TestCase):
         found = new_exports.new_exports(self.repo, self.base, PATTERNS)
         self.assertEqual(found, [("src/billing/total.ts", 4, "HIDDEN")])
 
+    def test_an_own_key_beside_empty_patterns_is_unset_a_misspelled_one_is_an_error(self) -> None:
+        for section, code in (({"patterns": [], "note": "x"}, 0), ({"pattern": [{"files": ["a"], "kind": "file"}]}, 2)):
+            path = os.path.join(self.repo, ".claude", "quality-profile.json")
+            self.write(".claude/quality-profile.json", json.dumps({"newExports": section}))
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(new_exports.run(None, path), code, section)
+
     def test_an_untracked_broken_link_or_directory_link_is_skipped(self) -> None:
         os.symlink("/nonexistent-target", os.path.join(self.repo, "src", "billing", "broken.ts"))
         os.symlink("billing", os.path.join(self.repo, "src", "dirlink.ts"))

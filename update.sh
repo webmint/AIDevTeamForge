@@ -573,11 +573,15 @@ fi
 #   UNKNOWN    — no checksum recorded (installed before 1.29.0) and target differs → backup, then overwrite
 #   KEEP       — differs, and the project lists it in .claude/forge-local-edits → backup, then a three-way merge
 LOCAL_EDITS_REL=".claude/forge-local-edits"   # one path per line; a line starting with # is a comment
-kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && tr -d '\r' < "$TARGET_DIR/$LOCAL_EDITS_REL" | grep -qxF -- "$1"; }
+kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && sed 's/[[:space:]]*$//' "$TARGET_DIR/$LOCAL_EDITS_REL" | grep -xF -- "$1" >/dev/null; }
 # The template text a listed file was last merged with: its saved baseline, else the file as the project's version
-# shipped it (from this repository's tag). Fails when neither is known.
+# shipped it (from this repository's tag). Fails when neither is known. `<baseline>.unmerged` marks a file that missed
+# an update because its base was not known: the tag of the version it was then stamped with would hide that miss, so
+# the file waits until somebody merges it by hand and saves its baseline.
 local_edit_base() {   # $1 path, $2 output file
-  if [ -f "$TARGET_DIR/.claude/.baseline/$1" ]; then cp "$TARGET_DIR/.claude/.baseline/$1" "$2"; return 0; fi
+  local saved="$TARGET_DIR/.claude/.baseline/$1"
+  if [ -f "$saved" ]; then cp "$saved" "$2"; return 0; fi
+  [ ! -f "$saved.unmerged" ] || return 1
   git -C "$TEMPLATE_DIR" show "v$TARGET_VERSION:$1" > "$2" 2>/dev/null
 }
 OLD_CHECKSUMS="$TARGET_DIR/$CHECKSUMS_REL"
@@ -801,7 +805,7 @@ skipped "SKIP  $SKIP_COUNT project-owned file(s)"
 # The tools Forge registers its hook $1 for that the project's matcher $2 leaves out, as the end of a sentence.
 missed_tools() {
   local tool missed="" forge_matcher
-  case "$2" in ""|"*") return 0 ;; esac
+  case "$2" in "-"|"*") return 0 ;; esac   # "-" stands for no matcher
   forge_matcher="$(jq -r --arg b "/$1" '[.hooks[]? | .[]? | select(any(.hooks[]?; .command | contains($b))) | .matcher // ""] | first // ""' "$TEMPLATE_DIR/$HOOK_SRC")"
   while IFS= read -r tool; do
     [ -n "$tool" ] || continue
@@ -811,7 +815,7 @@ missed_tools() {
 }
 # Project-local copies of Forge components (hand-ported before Forge shipped them): report only, never removed
 if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
-  jq -r '(.hooks // {}) | .[]? | .[]? | (.matcher // "") as $m | .hooks[]? | select(.command? | type == "string") | "\($m)\t\(.command | gsub("\\s+"; " "))"' \
+  jq -r '(.hooks // {}) | .[]? | .[]? | ((.matcher // "") | if . == "" then "-" else . end) as $m | .hooks[]? | select(.command? | type == "string") | "\($m)\t\(.command | gsub("\\s+"; " "))"' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null \
     | grep -v -F "${HOOK_PREFIX:-.claude/hooks/forge/}" \
     | while IFS="$(printf '\t')" read -r matcher command; do
@@ -831,8 +835,8 @@ if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
   while IFS= read -r idle_hook; do
     [ -n "$idle_hook" ] || continue
     warn "IDLE HOOK  settings.json runs this in the background after every edit, and Claude never sees its output: ${idle_hook:0:100} — if it only checks, remove that PostToolUse entry; the commands run the check themselves"
-  done < <(jq -r '(.hooks.PostToolUse // [])[]? | select((.matcher // "") | test("Edit|Write")) | .hooks[]? | select(.async == true and .asyncRewake != true)
-      | .command? // empty | select(test("\\btsc\\b|lint|\\bmypy\\b|py_compile|go vet|dart analyze|\\bmvn\\b|check"; "i")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
+  done < <(jq -r '(.hooks.PostToolUse // [])[]? | select((.matcher // "") | test("^$|^[*]$|Edit|Write")) | .hooks[]? | select(.async == true and .asyncRewake != true)
+      | .command? // empty | select(test("\\btsc\\b|lint|\\bmypy\\b|py_compile|go vet|dart analyze|\\bmvn\\b|check(?!out)"; "i")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
@@ -921,6 +925,8 @@ fi
 
 echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   [ -z "$f" ] && continue
+  # A saved baseline is only true while the file is merged each time: once it follows the template again, drop it.
+  [ "$st" = "KEEP" ] || rm -f "$TARGET_DIR/.claude/.baseline/$f" "$TARGET_DIR/.claude/.baseline/$f.unmerged"
   case "$st" in
     UNCHANGED) continue ;;
     LOCAL|UNKNOWN|KEEP)
@@ -930,21 +936,25 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
       ;;
   esac
   if [ "$st" = "KEEP" ]; then
-    edit_base="$(mktemp)"; keep_rc=2
+    edit_base="$(mktemp)"; keep_rc=2; base_known=false
     if local_edit_base "$f" "$edit_base"; then
+      base_known=true
       keep_rc=0; merge_derived "$TARGET_DIR/$f" "$edit_base" "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f" || keep_rc=$?
     fi
     mkdir -p "$TARGET_DIR/.claude/.baseline/$(dirname "$f")"
     if [ "$keep_rc" -eq 0 ]; then
       cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/.claude/.baseline/$f"
+      rm -f "$TARGET_DIR/.claude/.baseline/$f.unmerged"
       merged "Kept your edit and merged the update: $f"
     else
       # The base of this file is still the old one: save it, so the next update merges from the right text.
-      [ "$keep_rc" -ne 1 ] || cp "$edit_base" "$TARGET_DIR/.claude/.baseline/$f"
+      if [ "$base_known" = true ]; then cp "$edit_base" "$TARGET_DIR/.claude/.baseline/$f"
+      else : > "$TARGET_DIR/.claude/.baseline/$f.unmerged"; fi
       mkdir -p "$BACKUP_DIR/conflicts/$(dirname "$f")"
       [ -f "$BACKUP_DIR/conflicts/$f" ] || cp "$TARGET_DIR/$f" "$BACKUP_DIR/conflicts/$f"
       cp "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f.baseline"
-      if [ "$keep_rc" -eq 1 ]; then warn "Merge conflicts in $f — not updated (see the end of this report)"
+      if [ "$base_known" = true ] && [ "$keep_rc" -eq 2 ]; then warn "Not merged: $f — git merge-file could not run; your file is unchanged"
+      elif [ "$keep_rc" -eq 1 ]; then warn "Merge conflicts in $f — not updated (see the end of this report)"
       else warn "Not merged: $f — the template text your edit started from is not known (see the end of this report)"; fi
     fi
     rm -f "$edit_base"

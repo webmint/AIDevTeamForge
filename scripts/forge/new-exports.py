@@ -165,14 +165,11 @@ def run(base: str | None, profile_path: str) -> int:
     try:
         section = quality_profile.load(profile_path).get("newExports")
         entries = section.get("patterns") if isinstance(section, dict) else section
-        others = set(section) - {"patterns", "$comment"} if isinstance(section, dict) else set()
-        if entries in (None, [], {}) and not others:  # another key may be a misspelled `patterns`: validated below
+        misspelled = quality_profile.foreign_keys({"newExports": section})[0]
+        if entries in (None, [], {}) and not misspelled:
             print("new-exports: newExports.patterns is unset; list the new exports from the diff by hand")
             return 0
         profile = quality_profile.load_valid(profile_path, "newExports", "integrationRef", "sourceIntegrationRef")
-        if entries in (None, [], {}):
-            print("new-exports: newExports.patterns is unset; list the new exports from the diff by hand")
-            return 0
     except quality_profile.MissingProfile:
         print(f"new-exports: {quality_profile.MISSING}")
         return 0

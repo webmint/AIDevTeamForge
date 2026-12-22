@@ -378,15 +378,33 @@ rm -rf "$P13/.claude/.update-backup"; "$TG/update.sh" --force "$P13" < /dev/null
 check "the next update merges a file left in conflict from its old text: the missed change is offered again" \
   'grep -q "PROJECT TEXT" "$P13/$X13" && grep -q "TEMPLATE TEXT" "$P13"/.claude/.update-backup/*/conflicts/"$X13" && grep -q "SECOND TEMPLATE LINE" "$P13"/.claude/.update-backup/*/conflicts/"$X13"'
 check "a merged edit survives the next update" 'grep -q "^PROJECT LINE" "$P13/$F13" && grep -q "^TEMPLATE LINE" "$P13/$F13"'
+# an edit removed and added again must not be merged from the text of an old update
+top() { sed -i.bak "1s/.*/# $1/" "$TG/$F13"; rm "$TG/$F13.bak"; }
+P14="$WORK/again"; mkdir -p "$P14"; "$TG/install.sh" "$P14" >/dev/null; printf '  \n%s  \n' "$F13" > "$P14/.claude/forge-local-edits"
+printf "\nPROJECT LINE\n" >> "$P14/$F13"; top two; bump 92.0.0; "$TG/update.sh" --force "$P14" < /dev/null >/dev/null 2>&1
+cp "$TG/$F13" "$P14/$F13"; top three; bump 93.0.0; "$TG/update.sh" --force "$P14" < /dev/null >/dev/null 2>&1
+printf "\nPROJECT LINE\n" >> "$P14/$F13"; top two; bump 94.0.0; "$TG/update.sh" --force "$P14" < /dev/null >/dev/null 2>&1
+check "an edit removed and added again still gets a template line that returned" '[ "$(head -1 "$P14/$F13")" = "# two" ] && grep -q "^PROJECT LINE" "$P14/$F13"'
+# a base that is not known: the file waits, also in the update after
+rm "$P14/.claude/template-version"; rm -rf "$P14/.claude/.baseline"; top five; bump 95.0.0
+"$TG/update.sh" --force "$P14" < /dev/null > "$WORK/nobase1.txt" 2>&1; echo "TAIL" >> "$TG/$F13"; bump 96.0.0
+"$TG/update.sh" --force "$P14" < /dev/null > "$WORK/nobase2.txt" 2>&1
+check "an update missed for want of a base is not reported as merged later" \
+  'grep -q "Not merged: $F13" "$WORK/nobase1.txt" && grep -q "Not merged: $F13" "$WORK/nobase2.txt" && ! grep -q "Kept your edit" "$WORK/nobase2.txt" && grep -q "^PROJECT LINE" "$P14/$F13"'
+{ cat "$TG/$F13"; printf "\nPROJECT LINE\n"; } > "$P14/$F13"; cp "$TG/$F13" "$P14/.claude/.baseline/$F13"; top seven; bump 97.0.0
+"$TG/update.sh" --force "$P14" < /dev/null > "$WORK/nobase3.txt" 2>&1
+check "merged by hand with its baseline saved, the file follows updates again" '[ "$(head -1 "$P14/$F13")" = "# seven" ] && grep -q "^PROJECT LINE" "$P14/$F13" && [ ! -e "$P14/.claude/.baseline/$F13.unmerged" ]'
 cat > "$P13/.claude/settings.json" <<'JSON'
-{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 .claude/hooks/push-guard.py"}]}],
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "python3 .claude/hooks/conductor-start.py"}]}], "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 .claude/hooks/push-guard.py"}]}],
  "PostToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "async": true, "command": "python3 .claude/hooks/web-typecheck.py"},
-  {"type": "command", "async": true, "command": "npx prettier --write x"}]}, {"matcher": "Bash", "hooks": [{"type": "command", "async": true, "command": "log.sh"}]}]}}
+  {"type": "command", "async": true, "command": "npx prettier --write x"}]}, {"matcher": "Bash", "hooks": [{"type": "command", "async": true, "command": "log.sh"}]},
+  {"matcher": "*", "hooks": [{"type": "command", "async": true, "command": "npx tsc --noEmit"}]}, {"matcher": "Edit", "hooks": [{"type": "command", "async": true, "command": "git checkout -- build/"}]}]}}
 JSON
 "$TG/update.sh" --dry-run "$P13" > "$WORK/hints.txt" 2>&1
 check "a local copy of a Forge hook: the hint names the tools its matcher misses" 'grep "DUPLICATE" "$WORK/hints.txt" | grep -q "add to its matcher: Monitor"'
 check "a silent background check behind a script of the project is found too" \
-  '[ "$(grep -c "IDLE HOOK" "$WORK/hints.txt")" = 1 ] && grep "IDLE HOOK" "$WORK/hints.txt" | grep -q "web-typecheck.py"'
+  '[ "$(grep -c "IDLE HOOK" "$WORK/hints.txt")" = 2 ] && grep "IDLE HOOK" "$WORK/hints.txt" | grep -q "web-typecheck.py" && ! grep -q "git checkout" "$WORK/hints.txt"'
+check "a local copy of a hook without a matcher is reported" 'grep "DUPLICATE" "$WORK/hints.txt" | grep -q "conductor-start.py"'
 
 echo "== wrapper install"
 P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"
