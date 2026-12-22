@@ -46,9 +46,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 ### 1.0: Input Detection
 
-Determine whether `$ARGUMENTS` is a bug file path or a plain description.
-
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's `/frg:fix` is a bug or a change spec.
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's input is a bug (a file, a finding or a CI failure) or a change spec.
 
 **Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
 
@@ -56,11 +54,11 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 1. Read the bug file
 2. The bug description is its **Description**, with **Expected Behavior** (what correct means), **Actual Behavior** and **Evidence** when it has them; the files of its **File(s)** table are the `--file` targets (none when "(not specified)")
 3. Status `Fixed`: say so and ask whether the bug came back; go on only on yes (autonomous: change nothing, return `done`)
-4. Its **Status** becomes "In Progress" when the fix starts (3.1), not before: a fix stopped at the scope check or the diagnosis leaves it `Open`
+4. Its **Status** becomes "In Progress" in Phase 3, not before: a fix stopped at the scope check or the diagnosis leaves it `Open`
 
-**A `bugs/` path that does not exist**: stop: "Bug file not found: [path]", with the open bugs in `bugs/`.
+**A `bugs/` path that does not exist**: stop: "Bug file not found: [path]", with the open bugs in `bugs/`. (Autonomous: this stop and the next are `blocked (wrong input: <path>)`.)
 
-**A spec directory whose `spec.md` is not `**Type**: change`**: stop: "This is not a change spec. Its tasks are built with `/frg:implement`; for a bug in it, describe the bug."
+**A spec directory whose `spec.md` is missing or not `**Type**: change`**: stop: "This is not a change spec. Its tasks are built with `/frg:implement`; for a bug in it, describe the bug."
 
 **Anything else**: parse the description and the optional `--file` flag.
 
@@ -103,8 +101,6 @@ Test files the fix adds or updates (its **Test** line) do not count toward the 5
 
 ## PHASE 2: Diagnose
 
-Identify the root cause BEFORE writing any code.
-
 ### 2.1: Choose Diagnosis Strategy
 
 **If the bug is a runtime error** (console errors, crashes, white screens, API failures, rendering issues):
@@ -139,7 +135,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **File(s)**: [affected file paths with line numbers]
 **Fix approach**: [what needs to change — 1-3 sentences]
 **Copies**: [the copies of the faulty logic (4.1 rule 1's command or search) and which of them the fix changes, their files in **File(s)**, or "none"]
-**Class**: [the class; its siblings (file:line) and which of them this fix covers, their files in **File(s)**, or "no siblings"]
+**Class**: [the class; the count of its siblings, the first 10 (file:line) and which of them this fix covers, their files in **File(s)**, or "no siblings"]
 **Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason; constitution 3.4 says when a test is required]
 **Fix agent**: [selected agent name]
 **Risk**: [what could go wrong with this fix]
@@ -149,7 +145,7 @@ When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope chec
 
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, review input 2), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`; their files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 
@@ -160,7 +156,7 @@ Before writing any code, run `_implement-pipeline.md` → "Checkpoint". A bug fi
 The `## Fix` block of the WIP marker, and its first phase. After a crash the approved diagnosis exists only here, so each line holds it whole:
 ```markdown
 ## Fix
-Bug: [short description]
+Bug: [the bug description, one line]
 Bug file: [bugs/NNN-*.md | none]
 Type: bugfix
 Root cause: …
@@ -205,7 +201,7 @@ You are fixing a diagnosed bug.
 [As `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Rules
-1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed (their files are in File(s)) and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others
+1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
 [the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
 10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
@@ -274,7 +270,7 @@ Use the document-when/skip-when criteria from the tech-writer workflow. For bug 
 
 ### 7.5.2: Commit
 
-If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`). If it changed a source file (a doc comment), run the type check and lint of "Verify" (checks 2 and 3) on it first.
+If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`). If it changed a source file (a doc comment), run the type check and lint of "Verify" (checks 2 and 3) on it first; a failure goes to its self-repair loop.
 
 ## PHASE 8: Report & Clean Up
 
@@ -300,13 +296,13 @@ Skip when `SOURCE_ROOT` is `.`. Run `_source-repo.md` → "Squash" with the sour
 
 ### 8.1.5: Update Bug File (if applicable)
 
-If this fix was initiated from a bug file (detected in Phase 1.0):
+If the input was a bug file (1.0) that is not `Fixed` yet:
 1. Update the bug file's **Status** to "Fixed"
 2. Fill in the **Fixed** date with today's date (YYYY-MM-DD)
 3. Fill in the **Fix Notes** section with:
    - The root cause from Phase 2.4
    - A 1-2 sentence summary of what was changed
-   - The commit reference from Phase 8.1 (wrapper mode: the source commit of 8.1.1)
+   - The commit reference from Phase 8.1 (wrapper mode: the source commit of 8.1.1, or the source HEAD)
 4. Commit it alone, following the **Commit Convention** in CLAUDE.md: `git add <bug file> && git commit -m "docs: bug — <bug title>"` (the form of the Memory commit, `_implement-pipeline.md` → "Memory")
 
 ### 8.2: Delete WIP Marker
