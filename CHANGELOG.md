@@ -65,7 +65,7 @@ The fourth group of the agent review: `backend-engineer`, `frontend-engineer`, `
 
 ### For existing projects
 - `update.sh` merges the agents; your own edits to them are kept. No setting changes.
-- MEASURED-PLACEHOLDER
+- Not measured.
 
 ## [1.72.2] - 2026-12-22
 
