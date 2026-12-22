@@ -181,12 +181,14 @@ class EvidenceCase(EvidenceRepo):
             code = checker.main(["--profile", path, *args])
         return code, out.getvalue() + err.getvalue()
 
-    def test_an_unset_integration_ref_prints_one_line_and_passes(self):
+    def test_an_unset_integration_ref_falls_back_to_the_default_branch_or_says_it_checked_nothing(self):
         for profile in ({"integrationRef": ""}, {}):
             code, out = self.run_main(profile=profile)
-            self.assertEqual(code, 0, out)
-            self.assertEqual(out.splitlines(),
-                             ["task-evidence: integrationRef is unset in the binding and no --base given; no range to check"])
+            self.assertEqual((code, out.splitlines()), (0, ["task-evidence: ok (0 newly Complete task(s) since main)"]))
+        self.write(".claude/project-config.json", '{"DEFAULT_BRANCH": "no-such-branch"}')
+        code, out = self.run_main(profile={})
+        self.assertEqual(code, 2)
+        self.assertIn("not checked", out)
 
     def test_the_integration_ref_or_base_selects_the_range(self):
         self.write("specs/900-x/tasks/README.md", DONE_1)

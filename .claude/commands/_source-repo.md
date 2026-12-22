@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Source Repository Steps (Wrapper Mode)
 
-Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5) and by `_recovery.md` ("Rollback", "Resume"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so everything that changes in it until the squash is the run's: that is why "WIP Commit" stages everything (the exception `_autonomous-mode.md` → **Commits** names).
+Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5), by `_recovery.md` ("Rollback", "Resume") and by `/frg:conduct` ("Rebase", "Pull Request"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so everything that changes in it until the squash is the run's: that is why "WIP Commit" stages everything (the exception `_autonomous-mode.md` → **Commits** names).
 
 ## Source Root
 
@@ -50,3 +50,18 @@ Run by `/frg:fix` (a bug or a direct change, 8.1.1) and `/frg:finalize` (Phase 3
 6. On confirmation: `git -C $SOURCE_ROOT reset --soft <base> && (git -C $SOURCE_ROOT diff --cached --quiet || git -C $SOURCE_ROOT commit -m "<confirmed message>")`.
 
 No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
+
+## Rebase
+
+Run by the conductor at its rebase points, after the wrapper branch. `<ref>`: the first that resolves in the source repository: the binding's `sourceIntegrationRef`, its `integrationRef`, `origin/[DEFAULT_BRANCH]`.
+1. `git -C $SOURCE_ROOT status --porcelain` prints nothing; otherwise tell the user what is uncommitted and wait. `git -C $SOURCE_ROOT fetch <PUSH_REMOTE>`.
+2. `<ref>` has nothing the branch lacks (`git -C $SOURCE_ROOT rev-list --count HEAD..<ref>` is 0): done.
+3. The branch is on a remote (`git -C $SOURCE_ROOT branch -r --contains HEAD` prints anything) and HEAD is not an ancestor of `<ref>`: do not rebase; add an open item "the client branch is pushed and behind `<ref>`".
+4. HEAD is an ancestor of `<ref>` (nothing of this feature yet): `git -C $SOURCE_ROOT merge -q --ff-only <ref>`. Otherwise `git -C $SOURCE_ROOT rebase -q <ref>`; a conflict: `git -C $SOURCE_ROOT rebase --abort`, then a **rebase** runner whose Inputs say "source repository", with the branch and `<ref>`.
+5. Before the `plan` runner, when the binding sets `ratchets`: `python3 scripts/forge/ratchet.py rebase`, and commit a changed baseline file by path (`[WIP] Ratchet baselines: rebase`). Its `RAISED` lines came with other people's merges: hand them to the plan runner. Exit 2 because the branch already has commits: keep the baselines and go on; another reason: show it to the user.
+
+## Pull Request
+
+`MERGE_MODE` `pr` in wrapper mode. Agents never push the source repository or open a pull request from it; the push guard refuses both.
+- The wrapper repository has the remote `<PUSH_REMOTE>`: ask and open its pull request as in standalone mode. No such remote: skip that part.
+- In the same message tell the user the source repository's branch and squash commit (`git -C $SOURCE_ROOT log -1 --format='%h %s'`) to push. There is no review after the pull request: the client's code is not in it.

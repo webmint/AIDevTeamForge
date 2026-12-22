@@ -131,12 +131,16 @@ PATH_EVIDENCE_RE = re.compile(r"[^\s:]+:[1-9][0-9]*(?:[-–][1-9][0-9]*)?")
 # Departure from 2.0: the trailing `\b` is `(?!\w)`, because `\b` after `%` or `$` needs a word character next to it
 # and so never matched "99%" at the end of a sentence.
 NFR_NUMERIC_THRESHOLD_RE: "re.Pattern[str]" = re.compile(
-    r"\d+\s*(ms|s|sec|min|hr|users?|req/s|rps|qps|tps|GB|MB|KB|TB|%|\$|connections?|rows?|records?)(?!\w)",
+    r"\d+\s*(ms|s|sec|min|hr|users?|req/s|rps|qps|tps|GB|MB|KB|TB|%|\$|connections?|rows?|records?|мс|с|сек|хв|год|користувач\w*|запис\w*|рядк\w*|запит\w*)(?!\w)",
     re.IGNORECASE,
 )
 NFR_VAGUE_BLOCKLIST: frozenset = frozenset({
     "high", "low", "fast", "slow", "scalable", "good", "acceptable",
     "reasonable", "robust", "performant", "efficient", "secure", "reliable",
+    # a spec written in Ukrainian
+    "швидко", "швидкий", "швидка", "швидке", "повільно", "повільний", "масштабований", "масштабована", "прийнятний",
+    "прийнятна", "прийнятно", "розумний час", "надійно", "надійний", "надійна", "ефективно", "ефективний", "безпечно",
+    "зручно", "зручний", "висока", "високий", "низька", "низький", "якісно",
 })
 NFR_NAMED_CLASS_RE: "re.Pattern[str]" = re.compile(
     r"\b(PCI-DSS|SOC\s*2|ISO\s*\d{4,5}|GDPR|HIPAA|FedRAMP|FIPS|NIST)\b",

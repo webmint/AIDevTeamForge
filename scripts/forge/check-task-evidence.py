@@ -23,11 +23,11 @@ index untouched by the branch is read only for a task whose file changed. After 
 names a task, so the commit evidence is required only when the range has more than one non-merge commit (a pull
 request merge ref adds a merge commit on top of the squashed one); the Completion Notes check always applies.
 
-When `integrationRef` is unset and no `--base` is given there is no range to check: the script prints one line saying
-so and exits 0.
+When `integrationRef` is unset and no `--base` is given, the base is the first of `origin/<DEFAULT_BRANCH>` and
+`<DEFAULT_BRANCH>` (`.claude/project-config.json`) that resolves. When none does, nothing can be checked: exit 2.
 
 Usage: python3 scripts/forge/check-task-evidence.py [--base <ref>] [--profile <path>]
-Exit codes: 0 ok, or no base ref configured; 1 a Complete task lacks evidence (one line each); 2 the base ref or the
+Exit codes: 0 ok; 1 a Complete task lacks evidence (one line each); 2 the base ref or the
 profile is unusable.
 A missing binding file counts as every key unset: one line (`no .claude/quality-profile.json; run python3
 scripts/forge/quality_profile.py init`) and exit 0.
@@ -208,10 +208,10 @@ def main(argv: list[str]) -> int:
     try:
         profile = quality_profile.load_valid(args.profile, "integrationRef")
         repo = os.path.dirname(os.path.dirname(os.path.abspath(args.profile)))
-        base = args.base or profile.get("integrationRef")
+        base = args.base or quality_profile.default_ref(profile, repo)
         if not base:
-            print(f"{PREFIX}: integrationRef is unset in the binding and no --base given; no range to check")
-            return 0
+            raise ValueError("not checked: integrationRef is unset and the default branch does not resolve; set "
+                             "integrationRef in the quality profile or pass --base")
         if not isinstance(base, str):
             raise ValueError("integrationRef: expected a string")
         problems, examined = check(repo, base)

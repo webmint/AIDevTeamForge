@@ -439,6 +439,19 @@ class CheckPrTest(unittest.TestCase):
         self.repo.git("switch", "-q", "spec/004-d")
         self.assertEqual(self.check().returncode, 0)
 
+    def test_a_start_line_that_names_no_report_is_not_in_flight(self) -> None:
+        self.branch("spec/004-d", {"specs/004-d/spec.md": "# d\nAudit gate: started at 0/3 after x\n"})
+        self.block()
+        self.repo.git("switch", "-q", "spec/004-d")
+        self.assertEqual(self.check().returncode, 1)
+
+    def test_a_renamed_remediation_spec_stays_one(self) -> None:
+        self.repo.merge_spec("003-c", "Audit gate: remediation of audits/2026-01-10-audit.md (#7)\n")
+        before = self.repo.state()["specsSinceAudit"]
+        self.repo.git("mv", "specs/003-c", "specs/KEY-3-c")
+        self.repo.commit("chore: rename")
+        self.assertEqual(self.repo.state()["specsSinceAudit"], before)
+
     def test_remediation_spec_passes_while_blocked_by_issues(self) -> None:
         self.repo.issues([{"number": 7, "title": "theme", "labels": BLOCKING}])
         line = "Audit gate: remediation of audits/2026-01-10-audit.md (#7)\n"

@@ -5,6 +5,42 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.10] - 2026-12-23
+
+What wrapper projects need from the conductor, the scripts no review had reached, and the documentation read against the code.
+
+### Fixed
+- **The hand-back guard refused finished work.** An agent whose completion notice never came, or said "waiting on its own background work" with no word after it, stayed pending for ever: 124 of 125 pending agents in 11,088 saved transcripts. The guard now reads the agent's own transcript.
+- **Two heavy builds could run in one slot** when a stale slot was taken over. `gate.sh` also stops its command when it is stopped, limits builds outside a git repository, and refuses a gate name with a slash instead of failing silently.
+- **`/frg:finalize` skipped the evidence check without `integrationRef`.** It now falls back to the default branch, and says so when it could check nothing.
+- **`new-exports.py` hid the plainest duplicate**: a second function under a name that already exists. It is listed with the other file now. Files such as `index.svelte` in different folders are told apart.
+- **Audit register**: a renamed file keeps its finding and your decision about it, the same file under two path forms is one finding, a finding closed and seen again on one day is open, and a missing install date is said aloud.
+- **Audit gate**: a remediation spec stays one when its folder is renamed, and a hand-written start line no longer passes `check-pr`.
+- **Hubs**: a renamed hub keeps its count, a deleted one is no longer listed.
+- **Checklists**: a template item whose id the project had used for its own was lost for good. It arrives once the project gives its item another id, and the update says which.
+- The task-review guard no longer refuses a commit because the user edited a file of their own after the review, and a check that takes too long is refused with the reason instead of passing.
+- The vague-word check of `spec_lint.py` also reads Ukrainian.
+
+### Added
+- **Wrapper projects**: the conductor brings the source repository up to date before the plan and before the review, opens the pull request of the wrapper repository, and never pushes the client's: push guard rule G8 (`SOURCE_REPO_PUSH`: `allow` lifts it).
+- `ratchet.py rebase` takes the baselines again after other people's merges into the source repository, and only then.
+- Two rules for every runner: stop at a denied permission, and check a claim before it goes into a report.
+- `/frg:review` checks the project's own items of `task-review.md`, not only the per-task review.
+- `update.sh` warns when a saved baseline missed an earlier update.
+
+### Changed
+- Codebase searches and the tech-writer use the light model of the project (`MODEL_LIGHT`), not `haiku` by name.
+- The documentation is corrected against the commands and scripts. `DEVELOPMENT-STATUS.md` is a short overview, and what two pages explained at length is explained once.
+- Template version: 1.72.9 → 1.72.10
+
+### Removed
+- `QUALITY-AUDIT.md`: it described the state of March 2026.
+
+### For existing projects
+- A project with neither `integrationRef` nor a default branch that resolves: `/frg:finalize` now stops at the evidence check and names what to set. It used to skip the check.
+- `new-exports.py` lists more names than before: likely copies. That is the point of the list.
+- A finding registered in a wrapper project under both `<source root>/src/…` and `src/…` has two records; close one by hand.
+
 ## [1.72.9] - 2026-12-22
 
 The quality profile in projects that extend it, the installer and updater, and the logic of the check scripts.

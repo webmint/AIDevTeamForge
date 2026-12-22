@@ -140,6 +140,11 @@ class LintBlocking(Base):
         found = self.lint(GOOD_SPEC + "\nEncoded as UTF-8 §99 and as UTF-16 AC-77.\n")
         self.assertEqual(sorted(c for c, _n, _m in found), ["B2", "B3"])
 
+    def test_a2_reads_a_spec_in_ukrainian(self):
+        hits = spec_lint._vague_hits("\u0421\u0442\u043e\u0440\u0456\u043d\u043a\u0430 \u0432\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u0442\u044c\u0441\u044f \u0448\u0432\u0438\u0434\u043a\u043e")
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(spec_lint.NFR_NUMERIC_THRESHOLD_RE.search("\u0437\u0430 200 \u043c\u0441"))
+
     def test_b3_a_file_a_command_a_link_or_a_standard_names_the_document(self):
         for text in ("`research-report.md` §77.2", "[contracts.md](contracts.md) §77.1", "(`history.md`, §77)",
                      "`/frg:plan` §77", "RFC 7231 §77.5", "ISO 8601 §77"):

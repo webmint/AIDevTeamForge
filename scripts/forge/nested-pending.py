@@ -101,6 +101,7 @@ def _walk(hook, path: str, label: str, projects_dir: str, recursive: bool, depth
     if not any(isinstance(record, dict) and record.get("type") in ("user", "assistant") for record in records):
         raise Unresolvable(f"{path} holds no message of a transcript (empty, or a format this script does not know)")
     result = hook.scan(records)
+    result = result._replace(pending=hook.still_running(result.pending, os.path.dirname(path)))
     suffix = f" via {parent}" if parent else ""
     lines = [f"pending: {hook.describe(item)}{suffix}" for item in result.pending]
     unchecked: list[str] = []

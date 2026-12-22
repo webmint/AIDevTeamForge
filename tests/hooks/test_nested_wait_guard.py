@@ -464,6 +464,33 @@ class GuardHook(HookCase):
             result = self.run_with(records)
             self.assertEqual((result.returncode, result.stderr), (0, ""))
 
+    def nested(self, agent_id, records):
+        self.write_transcript(records, os.path.join(self.tmp, f"agent-{agent_id}.jsonl"))
+
+    def turn(self, stop="end_turn", text="done"):
+        return {"type": "assistant", "timestamp": self.r.ts(), "message": {"stop_reason": stop, "content": [{"type": "text", "text": text}]}}
+
+    def test_an_agent_whose_own_transcript_has_ended_is_finished(self):
+        launched = self.r.agent("u1", "AG1")
+        handback = [self.r.use("h1", HANDBACK, {"message": "status: done"}), self.r.result("h1")]
+        for records in ([self.turn()], handback, self.r.shell("s1", "b1") + [self.r.notify("b1"), self.turn()]):
+            self.nested("AG1", records)
+            if records[0] is not handback[0] and len(records) > 1:  # it launched work: a notification may still wake it
+                self.assertEqual(self.run_with(launched).returncode, 2, records)
+            os.utime(os.path.join(self.tmp, "agent-AG1.jsonl"), (1, 1))
+            self.assertEqual(self.run_with(launched).returncode, 0, records)
+            self.assertEqual(self.run_with(launched + [self.r.waiting("AG1")]).returncode, 0, records)
+
+    def test_an_agent_that_still_works_stays_pending(self):
+        launched = self.r.agent("u1", "AG1")
+        again = {"type": "user", "timestamp": self.r.ts(), "message": {"content": "one more thing"}}
+        for records in ([self.r.use("b1", "Bash", {"command": "ls"})], [self.turn(), again],
+                        self.r.refused_handback("h1"), self.r.shell("s1", "b1") + [self.turn()],
+                        self.r.agent("u9", "AG9") + [self.turn()]):
+            self.nested("AG1", records)
+            os.utime(os.path.join(self.tmp, "agent-AG1.jsonl"), (1, 1))
+            self.assertEqual(self.run_with(launched).returncode, 2, records)
+
     def test_early_handback_and_waiting_blocked_shapes_are_denied(self):
         # Observed shapes: a hand-back right after the launch; `status: blocked` with a vague nested line while the
         # nested agent waited on its own auto-backgrounded shell.

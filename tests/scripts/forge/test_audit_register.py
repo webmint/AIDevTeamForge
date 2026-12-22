@@ -115,6 +115,27 @@ class AgeTests(Case):
                                                      f"debt-{reg.sha('src/total.js')}.md")))
 
 
+    def test_a_renamed_file_keeps_its_record_and_its_acceptance(self):
+        rid = self.first_id(self.add([finding()]))
+        reg.set_state(self.repo, rid, "accepted", "known", "2026-12-02")
+        self.git("mv", "src/total.js", "src/sum.js")
+        self.commit("rename", "2026-12-03T10:00:00")
+        self.assertEqual(reg.cmd_check(self.repo, R2, "2026-12-20")["closed"], [])
+        self.assertEqual((self.record(rid).state, self.record(rid).file), ("accepted", "src/sum.js"))
+        again = self.add([finding(file="src/sum.js")], report=R2)
+        self.assertEqual((again["new"], again["accepted"], self.first_id(again)), (0, 1, rid))
+
+    def test_a_finding_reopened_on_the_day_it_was_closed_is_open(self):
+        rid = self.first_id(self.add([finding()]))
+        reg.set_state(self.repo, rid, "closed", "fixed", "2026-12-20")
+        self.assertEqual(self.add([finding()], report=R2)["reopened"], 1)
+        self.assertEqual(self.record(rid).state, "open")
+
+    def test_one_file_has_one_path_form_in_a_wrapper(self):
+        os.makedirs(os.path.join(self.repo, "app"))
+        self.write(".claude/project-config.json", '{"SOURCE_ROOT": "app"}')
+        self.assertEqual(reg.norm_path(self.repo, "app/src/a.js"), reg.norm_path(self.repo, "src/a.js"))
+
     def test_a_blame_setting_for_a_missing_file_does_not_make_old_code_new(self):
         settings = os.path.join(self.repo, ".git", "developer-config")
         with open(settings, "w", encoding="utf-8") as handle:

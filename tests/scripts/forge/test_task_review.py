@@ -106,6 +106,18 @@ class TaskReview(Base):
         self.write("proj/src/a.ts", "export const a = 3;\n")
         self.assertEqual(self.run_script("check")[0], 1)
 
+    def test_the_users_own_uncommitted_file_is_not_the_tasks_code(self):
+        self.write("notes.txt", "mine\n")
+        self.write("src/a.ts", "export const a = 1;\n// mine\n")
+        with open(self.wip, encoding="utf-8") as handle:
+            text = handle.read()
+        self.write(".claude/wip.md", text + "\n## Files Being Modified\n- src/a.ts\n\n## Changed Before the Run\n M src/a.ts\n?? notes.txt\n")
+        self.assertEqual(self.run_script("record", "--verdict", "APPROVE")[0], 0)
+        self.write("notes.txt", "mine, edited after the review\n")
+        self.assertEqual(self.run_script("check")[0], 0)
+        self.write("src/a.ts", "export const a = 5;\n")  # the task modifies this one, whoever edited it first
+        self.assertEqual(self.run_script("check")[0], 1)
+
     def test_record_then_check_and_a_later_edit_fails(self):
         self.write("src/a.ts", "export const a = 2;\n")
         self.assertEqual(self.run_script("check")[0], 1)

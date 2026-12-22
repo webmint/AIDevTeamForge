@@ -24,7 +24,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 3. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`.
 4. The changed files: `/frg:review` Phase 1 step 6 with those values (its `<base>`, from the binding's `integrationRef` and `DEFAULT_BRANCH`, and its exclusions; in the Source Root in wrapper mode); they include the `/frg:fix` runs after the tasks, which no task's Completion Notes list. Read all task files in `specs/<KEY|NNN>-feature/tasks/` for their Completion Notes (deviations)
    - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/frg:implement` to complete it first."
-   - **Evidence check**: when `.claude/quality-profile.json` sets `integrationRef`, run `python3 scripts/forge/check-task-evidence.py`: a Complete task without filled Completion Notes or a task commit stops finalize with the script's lines. When the binding sets `decisionRecords` (the project keeps one decision file per unit of work), also run `python3 scripts/forge/check-decision-records.py` and stop on its problems.
+   - **Evidence check**: run `python3 scripts/forge/check-task-evidence.py`: a Complete task without filled Completion Notes, a review record or a task commit stops finalize with the script's lines. Exit 2 (nothing could be checked): show its line and stop until the ref or the file it names is fixed. When the binding sets `decisionRecords` (the project keeps one decision file per unit of work), also run `python3 scripts/forge/check-decision-records.py` and stop on its problems.
    - **Change spec** (`**Type**: change`, built by `/frg:fix`): no `plan.md` and no `tasks/`: skip step 2 and step 4's task files. In Phase 1.4 its key decisions come from the spec's Decisions, "Changes" has one line for the change, there is no "Deviations from plan", and the gates read `skipped (change spec)`.
 
 **Source repo tracking** (wrapper mode only, `SOURCE_ROOT != "."`):
@@ -123,7 +123,7 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 Launch the **tech-writer** agent to generate or update feature-level documentation in `docs/`.
 
-Not installed: launch a `general-purpose` agent with the same prompt. Launch it with the Agent tool's `model: haiku`, unless the feature adds or changes an ADR, a contract document or `docs/architecture.md`; then launch it with `model: sonnet`.
+Not installed: launch a `general-purpose` agent with the same prompt. Launch either one with the Agent tool's `model` set to the light model (`MODEL_LIGHT` of `.claude/project-config.json`, missing = `haiku`), unless the feature adds or changes an ADR, a contract document or `docs/architecture.md`; then launch it with `model: sonnet`.
 
 Provide the agent with:
 1. The feature spec (what was built and why)
