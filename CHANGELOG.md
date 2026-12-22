@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Findings register** (`audits/register/`, `scripts/forge/audit-register.py`). A broad audit keeps its open Critical and High findings, one small file per finding, and the next audit starts from them instead of re-reading the last 90 days of `specs/*/review.md` (whose Criticals were fixed before verify, so the old lookup only looked for regressions, and its matching of a pattern name against a review's words could not match).
-  - The file name is a hash of the finding's file and one quoted evidence line: the same finding found by two developers is the same file and is never added twice; it gets one more `seen` line per audit.
-  - At the start of each audit the script checks every open finding mechanically (its quoted line still in the file: seen; gone: closed) and drops the ones the previous audit closed, so the folder holds only open findings; logs are trimmed to the first and the last three lines.
-  - Lines are only appended, and `audits/.gitattributes` sets git's built-in `merge=union` for the register, so several developers can push register updates without merge conflicts.
+  - The file name is a hash of the finding's file (one path form: relative, no `./`) and its longest evidence line: the same finding found by two developers is usually the same file, and a registered quote found inside new evidence matches too; a known finding gets one more `seen` line per audit, never a second file. A finding whose evidence lines are all under 20 characters (`}`, `return null;`) is too common to identify and stays in the report only.
+  - At the start of each audit the script checks every open finding mechanically (its quoted line still in the file: seen; gone: closed) and drops findings closed over 30 days ago (one found again before that is reopened); logs are trimmed to the first and the last three lines.
+  - Lines are only appended, and `audits/.gitattributes` sets git's built-in `merge=union` for the register, so appends and additions by several developers merge without conflicts in local git. A finding's state comes from the dates of its lines (`closed` wins a tie), not their order, so the merge direction does not matter. Some hosts' web merge ignores merge attributes (merge the base branch locally), and a finding deleted on one side while appended to on the other is a modify/delete conflict (`git rm` it).
   - Severity never rises with the number of sightings (the old recurring check raised it by one or two levels); the count and dates are shown in the report's Register table.
   - `close <id> --reason` closes a finding whose fix left its quoted line unchanged. A narrow audit does not touch the register.
 
@@ -25,14 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Said once: the Source Root and the `audits/` location (three statements), the facts-only prompt rule, the temp-file deletion, the two "without an issue tracker" notes. A history reference and a note about the Forge repository's own audit file removed. The `[RECURRING]` tags and the recurring bonus of the Top 10 score are gone with the old lookup.
-- `audit.md`: 49,048 → 48,026 bytes; the size test's ceiling lowered to match.
+- `audit.md`: 49,048 → 48,215 bytes; the size test's ceiling lowered to match.
 - `storage-rules.md`, `README.md` (the `audits/` line), docs: `docs/other-commands.md` (the register, the `--since-last` base, untracked files, module batching), `docs/machine-checks.md` (the new script), `docs/install-update-files.md` (the register files).
 - Template version: 1.70.17 → 1.71.0
 
 ### For existing projects
 - `update.sh` replaces `frg/audit.md` and `storage-rules.md` and adds `scripts/forge/audit-register.py`; an edited copy is backed up. No setting changes.
 - The first broad audit after the update starts the register; commit `audits/register/` and `audits/.gitattributes` with the report when you keep audits in git.
-- Not measured: the script has unit tests (including a real two-branch union merge); the command was checked by reading and an independent review.
+- Not measured: the script has unit tests (including real two-branch union merges: two appends, and the same new finding added on both sides); the command was checked by reading and an independent review.
 
 ## [1.70.17] - 2026-12-22
 

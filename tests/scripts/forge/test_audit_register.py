@@ -51,10 +51,12 @@ class RegisterCase(unittest.TestCase):
             return handle.read()
 
     def add(self, findings, report=REPORT1):
-        path = os.path.join(self.repo, "f.json")
-        with open(path, "w", encoding="utf-8") as handle:
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as handle:
             json.dump(findings, handle)
-        return reg.cmd_add(self.repo, report, reg.report_date(report, None), reg.load_findings(path))
+        try:
+            return reg.cmd_add(self.repo, report, reg.report_date(report, None), reg.load_findings(handle.name))
+        finally:
+            os.remove(handle.name)
 
     def entry(self, fid):
         return reg.Entry(os.path.join(self.repo, "audits", "register", f"{fid}.md"),
@@ -112,6 +114,21 @@ class AddTests(RegisterCase):
         self.assertEqual(result["reopened"], [fid])
         self.assertTrue(self.entry(fid).open)
 
+    def test_short_quote_is_not_registered_and_absorbs_nothing(self):
+        result = self.add([finding(evidence="}\n  return x;\n}")])
+        self.assertEqual((result["new"], result["short"]), ([], 1))
+        self.write("src/total.js", CODE + "function f() {\n  return x;\n}\n")
+        fid = self.add([finding()])["new"][0]
+        other = finding(evidence="  return items.reduce((sum, i) => sum + i.price, 0); // second rule here",
+                        title="Another finding")
+        self.assertEqual(self.add([other], report=REPORT2)["seen"], [fid])  # long quote still matches by containment
+
+    def test_path_forms_give_one_id(self):
+        a = self.add([finding(file="src/total.js")])["new"][0]
+        b = self.add([finding(file="./src/total.js")], report=REPORT2)
+        c = self.add([finding(file=os.path.join(self.repo, "src", "total.js"))], report="audits/2026-12-21-audit.md")
+        self.assertEqual((b["new"], b["seen"], c["new"], c["seen"]), ([], [a], [], [a]))
+
     def test_bad_findings_input_is_an_error(self):
         path = os.path.join(self.repo, "bad.json")
         with open(path, "w") as handle:
@@ -159,13 +176,25 @@ class CompactCloseListTests(RegisterCase):
             reg.cmd_check(self.repo, f"audits/2026-12-0{d}-audit.md", f"2026-12-0{d}")
         other = self.add([finding(file="src/total.js", evidence="export function total(items) {")])["new"][0]
         reg.cmd_close(self.repo, other, "fixed above the quoted line", "2026-12-09")
-        out = reg.cmd_compact(self.repo)
-        self.assertIn(f"removed {other} (closed)", out)
+        self.assertNotIn(f"removed {other} (closed 2026-12-09)", reg.cmd_compact(self.repo, "2026-12-20"))
+        out = reg.cmd_compact(self.repo, "2027-01-20")
+        self.assertIn(f"removed {other} (closed 2026-12-09)", out)
         events = self.entry(fid).events
         self.assertEqual(len(events), 4)
         self.assertEqual(events[0][1], "2026-12-01")
         self.assertEqual(events[-1][1], "2026-12-08")
         self.assertEqual(reg.open_rows(self.repo)[0]["first_seen"], "2026-12-01")
+
+    def test_state_follows_dates_not_line_order(self):
+        fid = self.add([finding()])["new"][0]
+        path = os.path.join(self.repo, "audits", "register", f"{fid}.md")
+        with open(path, "a") as handle:  # a merge put the later sighting before the earlier close
+            handle.write("- seen 2026-12-12 audits/2026-12-12-audit.md\n- closed 2026-12-09 audits/2026-12-09-audit.md\n")
+        self.assertTrue(self.entry(fid).open)
+        with open(path, "a") as handle:
+            handle.write("- closed 2026-12-12 manual: same day\n- seen 2026-12-12 audits/2026-12-12-audit.md\n")
+        self.assertFalse(self.entry(fid).open)  # closed wins a tie; the repeated line counts once
+        self.assertEqual(sum(1 for e in self.entry(fid).events if e[1] == "2026-12-12"), 2)
 
     def test_close_unknown_id_is_an_error(self):
         with self.assertRaises(reg.InputError):
@@ -208,7 +237,31 @@ class UnionMergeTests(RegisterCase):
         merged = self.git("merge", "-q", "dev-a", "-m", "merge")
         self.assertEqual(merged.returncode, 0, merged.stdout + merged.stderr)
         dates = [e[1] for e in self.entry(fid).events]
-        self.assertEqual(sorted(dates), ["2026-12-01", "2026-12-10", "2026-12-11"])
+        self.assertEqual(dates, ["2026-12-01", "2026-12-10", "2026-12-11"])
+
+    def test_both_developers_add_the_same_new_finding(self):
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write("audits/.gitattributes", "register/*.md merge=union\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+        self.git("checkout", "-qb", "dev-a")
+        fid = self.add([finding(title="Words of developer A")], report="audits/2026-12-10-audit.md")["new"][0]
+        self.git("add", "-A")
+        self.git("commit", "-qm", "a")
+        self.git("checkout", "-q", "main")
+        self.git("checkout", "-qb", "dev-b")
+        self.assertEqual(self.add([finding(title="Words of developer B")],
+                                  report="audits/2026-12-11-audit.md")["new"], [fid])
+        self.git("add", "-A")
+        self.git("commit", "-qm", "b")
+        merged = self.git("merge", "-q", "dev-a", "-m", "merge")
+        self.assertEqual(merged.returncode, 0, merged.stdout + merged.stderr)
+        entry = self.entry(fid)
+        self.assertTrue(entry.open)
+        self.assertEqual([e[1] for e in entry.events], ["2026-12-10", "2026-12-11"])
+        self.assertEqual(reg.open_rows(self.repo)[0]["first_seen"], "2026-12-10")
 
 
 if __name__ == "__main__":
