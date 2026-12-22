@@ -66,13 +66,19 @@ mentioning copyright, license or SPDX) is not checked. An extension the table do
 the summary line.
 The scan is lexical, not a parser, and reads each language by its own rules (`LANGS`, one table by extension: line and
 block openers, whether blocks nest, string forms and their escapes, whether `#` needs a space or the line start before
-it). Handled: '' "" `` strings with the escapes of their language (none in a SQL string, Rust and Swift raw strings
-`r#"..."#`, C# verbatim and raw strings, Dart `r'...'`, Go and JS template literals, `${ }` inside them), triple-quoted
-text blocks (Java, Kotlin, Scala, Swift, Dart, Python, TOML), Rust lifetimes (`'a`), C++ digit separators (`1'000`),
-heredocs (shell, Ruby, Perl, PHP, Terraform), YAML `|` and `>` block scalars and apostrophes in plain scalars,
-nested `/* */` comments (Rust, Kotlin, Scala, Swift, Dart), Lua `--[[ ]]`, PowerShell `<# #>`, a `/* */` comment followed
-by code on its line, and the `<style>` and `<script>` parts of Vue and Svelte. Not handled: a comment marker inside a
-regex literal, a string spanning lines other than the above; such a line can be miscounted. CSS takes `/* */` only.
+it). The `#` of a comment must follow whitespace or the line start in YAML, Dockerfile and PowerShell (PowerShell also
+`;`, `(`, `{`), and in shell whitespace or one of `; & | (`, in Perl whitespace or one of `; ( {`; elsewhere any
+character. Handled: '' "" `` strings with the escapes of their language (none in a standard SQL string, a backslash
+in a MySQL one, read so when the file shows a backtick identifier, `ENGINE=` or a `/*!NNNNN` comment; Rust and Swift
+raw strings `r#"..."#`, C# verbatim and raw strings, Dart `r'...'`, shell `$'...'`, Go and JS template literals with
+`${ }` inside them, where a quote is a string only if its closing quote is on the line), triple-quoted text blocks
+(Java, Kotlin, Scala, Swift, Dart, Python, TOML), Rust lifetimes (`'a`), C++ digit separators (`1'000`), heredocs
+(shell, Dockerfile, Ruby, Perl, PHP, Terraform; an indented terminator only after `<<-` or `<<~`; PHP code after the
+terminator), YAML `|` and `>` block scalars (tags and anchors before them too) and apostrophes in plain scalars,
+nested `/* */` comments (Rust, Kotlin, Scala, Swift, Dart), Lua `--[[ ]]`, PowerShell `<# #>`, a `/* */` comment
+followed by code on its line, and the `<style>` and `<script>` parts of Vue and Svelte. A JS template still open at the
+end of a file is read again without its `${ }`. Not handled: a comment marker inside a regex literal, an apostrophe in
+JSX text, a string spanning lines other than the above; such a line can be miscounted. CSS takes `/* */` only.
 
 Output: one line `<path>:<line>: <code> <text>` per finding, then `comment-lint: C<n> A<n> files=<n>` (plus
 `skipped=<extensions>`). Exit 1 when there is a C line, 0 otherwise, 2 on a usage or git error.
@@ -230,14 +236,15 @@ class Str(NamedTuple):
     esc: str = "\\"  # the escape character, empty when the form has none
     multi: bool = False  # the string may span lines
     dq: bool = False  # a doubled closer belongs to the string (C# verbatim)
-    ctx: str = ""  # a regex the text before the opener must end with (a YAML quote starts a value)
+    ctx: str = ""  # the name in `_CONTEXT` of the test the text before the opener must pass (a YAML quote starts a value)
     interp: bool = False  # `${ }` holds code (JS template literal)
 
 
 class Lang:
     """`lines`: (label, regex) of the line comment openers; `blocks`: (opener regex, close template); `nest`: a block
     comment holds block comments; `boundary`: a regex the character before a `#` line opener must match (none: any);
-    `heredoc`: (regex with the group `id`, the terminator line is the id alone); `scalars`: YAML `|` and `>` blocks are
+    `heredoc`: (regex with the group `id`, the terminator line is the id alone; a group `dash` that matches nothing
+    means the terminator may not be indented); `scalars`: YAML `|` and `>` blocks are
     text; `tokens`: regexes of code read whole (a C++ number with `'` separators)."""
 
     def __init__(self, lines: tuple = (), blocks: tuple = (), nest: bool = False, strings: tuple = (),
@@ -261,8 +268,10 @@ class Lang:
         self.interp = any(rule.interp for rule in strings)
         parts = ["(?P<r%d>%s)" % (k, rule[1].pattern) for k, rule in enumerate(self.rules)]
         self.master = re.compile("|".join(parts))
-        # Inside a `${ }` only braces and nested templates are read: a quote there may belong to a regex (`/"/g`)
-        inner = [parts[k] for k, rule in enumerate(self.rules) if rule[0] == "string" and rule[2].interp]
+        # Inside a `${ }` braces, nested templates and quoted strings are read (a quote only where an expression can
+        # start, with its closing quote on the line: `/"/g` is a regex)
+        inner = [parts[k] for k, rule in enumerate(self.rules)
+                 if rule[0] == "string" and (rule[2].interp or (rule[2].close and not rule[2].multi))]
         self.master_expr = re.compile("|".join(inner + [r"(?P<rb>[{}])"])) if self.interp else self.master
         starts = [rule[1].pattern for rule in self.rules if rule[0] in ("block", "line")]
         self.comment_start = re.compile("|".join(starts)) if starts else None
@@ -278,8 +287,35 @@ def _triple(quote: str) -> Str:
     return Str(quote * 3, quote * 3, "", True)
 
 
-_YAML_VALUE = r"(?:^|[:\-,\[{?])\s*$"  # a YAML quote starts a value; an apostrophe inside a plain scalar does not
-_SH_HEREDOC = (r"(?<!<)<<-?[ \t]*(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)
+def _yaml_value_start(line: str, pos: int) -> bool:
+    """A YAML quote starts a value after `:`, `-`, `,`, `[`, `{`, `?` or the line start, tags (`!!str`, `!Sub`) and
+    anchors (`&a`) in between; an apostrophe inside a plain scalar does not. Looks back over a few characters only."""
+    j = pos - 1
+    for _ in range(4):
+        while j >= 0 and line[j] in " \t":
+            j -= 1
+        if j < 0 or line[j] in ":,[{?" or (line[j] == "-" and (j == 0 or line[j - 1] in " \t")):
+            return True
+        k = j
+        while k >= 0 and line[k] not in " \t":
+            k -= 1
+        if line[k + 1:k + 2] not in ("!", "&"):
+            return False
+        j = k
+    return False
+
+
+def _expr_start(line: str, pos: int) -> bool:
+    """A string inside a JS `${ }` starts where an expression can: after `(`, `,`, `=`, `:`, `?`, an operator or `{`."""
+    j = pos - 1
+    while j >= 0 and line[j] in " \t":
+        j -= 1
+    return j < 0 or line[j] in "(,=:?[{+&|!<>;"
+
+
+_CONTEXT = {"yaml": _yaml_value_start}
+_YAML_VALUE = "yaml"
+_SH_HEREDOC = (r"(?<!<)<<(?P<dash>-?)[ \t]*(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)
 _CS_RAW = Str(r'(\$*)("{3,})', r"\2", "", True)
 _CS_VERBATIM = Str(r'(?:\$@|@\$|@)"', '"', "", True, True)
 _CPP_RAW = Str(r'(?<![\w])(?:u8|u|U|L)?R"([^()\\\s"]{0,16})\(', r')\1"', "", True)
@@ -319,7 +355,7 @@ _register("sql", Lang(lines=(("--", "--"),), blocks=_STAR,
                                   Str('"', '"', "", False, True), Str("`", "`", ""))))
 _register("lua", Lang(lines=(("--", "--"),), blocks=(("--" + _LUA_LONG, r"]\1]"),),
                       strings=(Str(_LUA_LONG, r"]\1]", "", True), _DQ, _SQ)))
-_register("sh bash zsh", Lang(lines=(("#", "#"),), strings=(Str("'", "'", ""), _DQ, Str("`", "`")),
+_register("sh bash zsh", Lang(lines=(("#", "#"),), strings=(Str(r"\$'", "'", "\\"), Str("'", "'", ""), _DQ, Str("`", "`")),
                               boundary=r"[\s;&|(]", heredoc=_SH_HEREDOC, tokens=(r"\\.",)))  # `\'` is no quote
 _register("dockerfile", Lang(lines=(("#", "#"),), strings=(Str("'", "'", ""), _DQ), boundary=r"\s",
                              heredoc=_SH_HEREDOC))
@@ -327,14 +363,19 @@ _register("yaml yml", Lang(lines=(("#", "#"),), strings=(Str("'", "'", "", False
                            boundary=r"\s", scalars=True))
 _register("toml", Lang(lines=(("#", "#"),), strings=(_triple('"'), _triple("'"), _DQ, Str("'", "'", ""))))
 _register("rb", Lang(lines=(("#", "#"),), strings=(_DQ, _SQ, Str("`", "`")),
-                     heredoc=(r"<<[~-](?P<q>[\"'`]?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)))
+                     heredoc=(r"<<(?P<dash>[~-])(?P<q>[\"'`]?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)))
 _register("pl", Lang(lines=(("#", "#"),), strings=(_DQ, _SQ), boundary=r"[\s;({]",
-                     heredoc=(r"(?<!<)<<(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)))
+                     heredoc=(r"(?<!<)<<(?P<dash>~?)(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)))
 _register("r", Lang(lines=(("#", "#"),), strings=(_DQ, _SQ)))
-_register("ps1", Lang(lines=(("#", "#"),), blocks=(("<#", "#>"),), boundary=r"\s",
+_register("ps1", Lang(lines=(("#", "#"),), blocks=(("<#", "#>"),), boundary=r"[\s;({]",
                       strings=(Str('@"', '"@', "", True), Str("@'", "'@", "", True), Str('"', '"', "`"), Str("'", "'", "", False, True))))
 _register("tf", Lang(lines=(("#", "#"),) + _SLASH[2:], blocks=_STAR, strings=(_DQ,),
-                     heredoc=(r"<<-?(?P<id>[A-Za-z_]\w*)", True)))
+                     heredoc=(r"<<(?P<dash>-?)(?P<id>[A-Za-z_]\w*)", True)))
+# MySQL and MariaDB dumps escape a quote with a backslash (`'it\\'s'`); a file is read so when it shows a backtick
+# identifier, `ENGINE=` or a `/*!NNNNN` comment
+MYSQL = Lang(lines=(("--", "--"),), blocks=_STAR, strings=(Str("'", "'", "\\", False, True), Str('"', '"', "\\", False, True),
+                                                           Str("`", "`", "")))
+MYSQL_HINT = re.compile(r"`|\bENGINE\s*=|/\*!\d{5}", re.IGNORECASE)
 PYTHON = {"py"}  # scanned by `_scan_python`: its docstrings need the logical lines
 KNOWN.update(LANGS, PYTHON, MARKUP)
 
@@ -352,9 +393,10 @@ def _close_pattern(closer: str, esc: str, dq: bool, interp: bool) -> "re.Pattern
     return re.compile("|".join(alts))
 
 
-def _find_close(line: str, i: int, closer: str, rule: Str) -> "Optional[re.Match[str]]":
-    """The match of the closer (or of a `${` in a template literal) of a string whose body starts at `i`, else None."""
-    for found in _close_pattern(closer, rule.esc, rule.dq, rule.interp).finditer(line, i):
+def _find_close(line: str, i: int, closer: str, rule: Str, flat: bool = False) -> "Optional[re.Match[str]]":
+    """The match of the closer (or of a `${` in a template literal, unless `flat`) of a string whose body starts at
+    `i`, else None."""
+    for found in _close_pattern(closer, rule.esc, rule.dq, rule.interp and not flat).finditer(line, i):
         if found.lastgroup in ("c", "i"):
             return found
     return None
@@ -372,31 +414,47 @@ def _block_end(line: str, i: int, closer: str, depth: int, nest: bool) -> Tuple[
     return -1, depth
 
 
+_HEADER_END = frozenset("|>+-0123456789")
 _NEST = re.compile(r"/\*|\*/")
-_YAML_HEADER = re.compile(r"^(?:-\s+)*(?:(?:\"[^\"]*\"|'[^']*'|[^\s#][^#]*?):\s+)?[|>][+\-0-9]*$")
+_YAML_HEADER = re.compile(r"^(?:-\s+)*(?:(?:\"[^\"]*\"|'[^']*'|[^\s#][^#]*?):\s+)?(?:[!&]\S*\s+)*[|>][+\-0-9]*$")
 
 
 def _scan_code(lines: List[str], lang: Lang, ids: _Ids, start: int = 0, stop: Optional[int] = None) -> List[Piece]:
     """Comment pieces of a language of the table: one piece per line of a block comment (one comment id), one per
-    line comment; text of a string, a heredoc or a YAML block scalar is no comment."""
+    line comment; text of a string, a heredoc or a YAML block scalar is no comment. A JS template literal still open
+    at the end means a `${ }` was misread: the region is read again with `${ }` left unread (the template runs to
+    its closing backtick), so that one misreading does not hide every comment after it."""
+    pieces, unfinished = _scan_run(lines, lang, ids, start, stop, False)
+    if unfinished:
+        pieces, _ = _scan_run(lines, lang, ids, start, stop, True)
+    return pieces
+
+
+def _scan_run(lines: List[str], lang: Lang, ids: _Ids, start: int, stop: Optional[int], flat: bool
+              ) -> Tuple[List[Piece], bool]:
     pieces: List[Piece] = []
     blk: Optional[list] = None  # [closer, depth, label, comment id] while inside a block comment
     in_str: Optional[Tuple[Str, str]] = None
     frames: List[list] = []  # [brace depth, the template to return to] of each `${ }` open inside a template literal
-    heredoc_end = -1
+    heredoc_end = -1  # the line of the last heredoc terminator
+    heredoc_col = -1  # where the code after that terminator starts (-1: the whole line is text)
+    no_terminator: Set[str] = set()  # heredoc ids with no terminator line below: not searched for again
     scalar_base: Optional[int] = None
     end = len(lines) if stop is None else stop
     for idx in range(start, end):
         line = lines[idx]
         number = idx + 1
-        if idx <= heredoc_end:
+        resume = 0
+        if idx < heredoc_end or (idx == heredoc_end and heredoc_col < 0):
             continue
+        if idx == heredoc_end:
+            resume = heredoc_col
         if scalar_base is not None:
             if not line.strip() or len(line) - len(line.lstrip()) > scalar_base:
                 continue
             scalar_base = None
-        i, n = 0, len(line)
-        code_before = False
+        i, n = resume, len(line)
+        code_before = resume > 0
         cut = n
         if blk and n == 0:
             pieces.append([number, "", True, blk[2], blk[3]])  # a blank line inside a block comment
@@ -414,14 +472,14 @@ def _scan_code(lines: List[str], lang: Lang, ids: _Ids, start: int = 0, stop: Op
                 continue
             if in_str:
                 rule, closer = in_str
-                found = _find_close(line, i, closer, rule)
+                found = _find_close(line, i, closer, rule, flat)
                 if found is None:
                     if not rule.multi:
                         in_str = None
                     i, code_before = n, True
                     break
                 i, code_before = found.end(), True
-                if found.lastgroup == "i":
+                if found.lastgroup == "i" and not flat:
                     frames.append([0, in_str])
                 in_str = None
                 continue
@@ -463,28 +521,38 @@ def _scan_code(lines: List[str], lang: Lang, ids: _Ids, start: int = 0, stop: Op
             code_before = True
             got = rx.match(line, pos)
             if kind == "string":
-                if data.ctx and not re.search(data.ctx, line[:pos]):
+                if data.ctx and not _CONTEXT[data.ctx](line, pos):
                     i = pos + 1  # an apostrophe inside a plain YAML scalar
                     continue
                 i = got.end()
+                if frames and not data.interp and data.close and not (
+                        _expr_start(line, pos) and _find_close(line, i, got.expand(data.close), data)):
+                    continue  # in a `${ }` a quote nothing closes, or after a `/`, is a regex or a stray
                 if data.close:
                     in_str = (data, got.expand(data.close))
                 continue
             i = got.end()
             if kind == "heredoc":
                 term = got.group("id")
-                done = re.compile(r"\s*" + re.escape(term) + (r"\s*$" if lang.heredoc_strict else r"\b"))
+                if term in no_terminator:
+                    continue
+                indent = r"\s*" if "dash" not in got.groupdict() or got.group("dash") else ""
+                done = re.compile(indent + re.escape(term) + (r"\s*$" if lang.heredoc_strict else r"\b"))
                 for k in range(max(idx, heredoc_end) + 1, end):
-                    if done.match(lines[k]):
+                    found_end = done.match(lines[k])
+                    if found_end:
                         heredoc_end = k
+                        heredoc_col = -1 if lang.heredoc_strict else found_end.end()
                         break
+                else:
+                    no_terminator.add(term)
         if in_str and not in_str[0].multi:
             in_str = None  # an unclosed one-line string ends with its line
-        if lang.scalars and _YAML_HEADER.match(line[:cut].strip()):
+        if lang.scalars and line[:cut].rstrip()[-1:] in _HEADER_END and _YAML_HEADER.match(line[:cut].strip()):
             body = line.lstrip()
             dashes = re.match(r"(?:-\s+)*", body).group()
             scalar_base = len(line) - len(body) + (len(dashes) if body[len(dashes):len(dashes) + 1] not in "|>" else 0)
-    return pieces
+    return pieces, bool(frames) or (in_str is not None and in_str[0].interp)
 
 
 def _scan_python(lines: List[str], ids: _Ids) -> List[Piece]:
@@ -631,7 +699,7 @@ def comment_blocks(path: str, text: str) -> Tuple[List[Block], bool]:
     ts = ext in TS_EXT
     ids = _Ids()
     if ext in LANGS:
-        pieces = _scan_code(lines, LANGS[ext], ids)
+        pieces = _scan_code(lines, MYSQL if ext == "sql" and MYSQL_HINT.search(text) else LANGS[ext], ids)
     elif ext in PYTHON:
         pieces = _scan_python(lines, ids)
     else:
