@@ -167,7 +167,7 @@ Use the feature directory of `$ARGUMENTS`, or the one 0.3 names, when there is o
 
 ### An existing spec keeps its format
 
-When the directory already has a `spec.md` (a revision, for example when `/frg:verify` or the intent check sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
+When the directory already has a `spec.md` (a revision, for example when `/frg:plan` or `/frg:breakdown` sends the user back), edit it in place, keeping its `**Format**: 2` line or its absence. With the first edit set `**Status**: Draft` and drop its `Approved by user` line: the approval was for the old text. An older spec keeps its Request section (when it has one) and its own section names and numbers; a decision goes under its Decisions section, added after Risks when missing.
 
 ### Spec Format:
 

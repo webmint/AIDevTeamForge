@@ -8,7 +8,7 @@ Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's
 
 ## Purpose
 
-A test names, in its title, the criterion it proves (the AC-titled form `frg/breakdown.md` requires) or, for a test that proves no criterion, the failure it guards against in words. A test that names neither is not written.
+A test names, in its title, the criterion it proves (`AC-3 [spec-007]: shows the total after a discount`: the id, then the spec's tag, which is `spec-` and the number or ticket key that starts the name of its `specs/` directory) or, for a test that proves no criterion, the failure it guards against in words. A test that names neither is not written.
 
 ## The real boundary
 

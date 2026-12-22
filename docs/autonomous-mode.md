@@ -6,7 +6,7 @@ This page explains how that works, what is decided without you, what still comes
 
 ## Turning it on
 
-Autonomous mode is chosen in `/frg:setup-wizard`, question 10 ("How should features be delivered?"). The answer and its follow-ups go into `.claude/project-config.json`:
+Autonomous mode is chosen in `/frg:setup-wizard`, question 9 ("How should features be delivered?"). The answer and its follow-ups go into `.claude/project-config.json`:
 
 | Key | What it means | Default when missing |
 |-----|---------------|----------------------|
@@ -23,7 +23,7 @@ Choosing Manual writes `DELIVERY_MODE: "interactive"` and leaves the other deliv
 
 Turning autonomous mode on also switches on two guard hooks that do nothing in interactive projects: the push guard and the hand-back guard (see [machine checks](machine-checks.md#push-guard-autonomous-mode)).
 
-Source: `.claude/commands/frg/setup-wizard.md` (Question 10), `.claude/commands/_autonomous-mode.md` ("When It Applies")
+Source: `.claude/commands/frg/setup-wizard.md` (Question 9), `.claude/commands/_autonomous-mode.md` ("When It Applies")
 
 ## Starting work: just name the task
 
@@ -199,7 +199,7 @@ Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions"), `.claude/com
 
 ## Parking and the roadmap
 
-A blocker confined to one feature **parks** it: the conductor adds a row to the "Parked" table of the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/frg:conduct specs/PROJ-123-…`).
+A blocker confined to one feature **parks** it: the conductor adds a row to the "Parked" table of the ledger with the reason, the phase reached, the branch (left unmerged) and the exact resume command (`/frg:conduct specs/PROJ-123-…`). A crash marker the parked feature left is set aside in the git directory, so it does not stop the next feature, and put back on resume.
 
 - **Task run** (you named a task, a ticket or a feature folder): the conductor reports and stops after a park.
 - **Roadmap run** (`/frg:conduct` with no argument and nothing current, so it took the next roadmap row): it returns to the default branch and starts the next eligible item. Specs, plans and pull requests waiting for you are parked the same way, which is why you can approve several features in one sitting.
@@ -313,7 +313,7 @@ Source: `.claude/commands/frg/conduct.md` ("Resume, Don't Restart", "Context Lim
 
 ## What each runner leaves behind
 
-Each runner writes a full report to `specs/<KEY|NNN>-…/runs/<phase>.md` (with `-task-NNN` or `-W<n>` for task and wave runners; the research runner's report is the research report itself). The report covers what was done, the gate details, the review findings and what was done with each, any self-approval notes, and which quality-profile keys the phase used. Runners stage files by explicit path, never with `git add -A` (except the source repository's commits in wrapper mode, which start from a clean repository and stage nothing while a new nested repository is there), and commit their run report before handing back, so the tree is always clean between phases. All checks (type check, lint, tests, build) run through `scripts/forge/gate.sh`, which keeps the full output in a log file instead of the runner's context.
+Each runner writes a full report to `specs/<KEY|NNN>-…/runs/<phase>.md` (with `-task-NNN` or `-W<n>` for task and wave runners, and `-<n>` for each fix; the research runner's report is the research report itself). The report covers what was done, the gate details, the review findings and what was done with each, any self-approval notes, and which quality-profile keys the phase used. Runners stage files by explicit path, never with `git add -A` (except the source repository's commits in wrapper mode, which start from a clean repository and stage nothing while a new nested repository is there), and commit their run report before handing back, so the tree is always clean between phases. All checks (type check, lint, tests, build) run through `scripts/forge/gate.sh`, which keeps the full output in a log file instead of the runner's context.
 
 Where all these files live: [install, update and files](install-update-files.md).
 

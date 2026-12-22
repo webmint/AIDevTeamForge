@@ -34,22 +34,21 @@ It shows what it found, then asks the following. Your answers mostly become valu
 | 2 | Framework and language | Confirm or correct the detected stack | `FRAMEWORK`, `LANGUAGE` in `CLAUDE.md`, agents, constitution |
 | 3 | Architecture pattern | Clean Architecture, MVC/MVVM, feature-based, flat, other | `ARCHITECTURE`, written into `CLAUDE.md` and the agents |
 | 4 | Error handling | Either/Result, typed try/catch, plain try/catch, HTTP codes, mixed | `ERROR_HANDLING`; becomes the starting point of the constitution's error-handling section |
-| 5 | Enforcement strictness | Strict (recommended), Moderate, Light | Asked, but no key or generated file records the answer |
-| 6 | Anything else | Free text: conventions, services, deployment | Used as context while generating; there is no dedicated key |
-| 7 | AI attribution in commits | **No** (default) or Yes | The commit-attribution rule in `CLAUDE.md`; on No also an `attribution` block in `settings.json` that turns off Claude Code's own trailers |
-| 8 | Agent model tiers | Think: opus; Do: sonnet; Verify: sonnet | `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY` in every agent's `model:` line. A follow-up asks for the session's context window (200k default, or 1M), which sets `FORGE_CONTEXT_WINDOW` for the context guard |
-| 9 | How acceptance criteria are verified in `/frg:verify` | Auto, Browser only, API only, Off | `AC_VERIFICATION`; whether the `ac-verifier` agent is created and whether the Chrome DevTools server is added. Follow-ups ask for the dev-server URL and the API base URL |
-| 10 | Delivery mode | **Conductor** (default) or Manual | `DELIVERY_MODE` (`autonomous` or `interactive`). Conductor asks which points stay interactive, how a finished feature reaches the default branch (pull request, the default on github.com with `gh` logged in, or local squash), whether to review each pull request after it opens, and whether there is a roadmap file |
-| 11 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/frg:review-pr`, `/frg:research` and `/frg:decompose` |
-| 12 | Other repositories | **No** (default) or Yes | `RELATED_WORKSPACES`, used by `/frg:decompose` to split work across a front end and a back end |
+| 5 | Anything else | Free text: conventions, services, deployment | Used as context while generating; there is no dedicated key |
+| 6 | AI attribution in commits | **No** (default) or Yes | The commit-attribution rule in `CLAUDE.md`; on No also an `attribution` block in `settings.json` that turns off Claude Code's own trailers |
+| 7 | Agent model tiers | Think: opus; Do: sonnet; Verify: sonnet | `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY` in every agent's `model:` line. A follow-up asks for the session's context window (200k default, or 1M), which sets `FORGE_CONTEXT_WINDOW` for the context guard |
+| 8 | How acceptance criteria are verified in `/frg:verify` | Auto, Browser only, API only, Off | `AC_VERIFICATION`; whether the `ac-verifier` agent is created and whether the Chrome DevTools server is added. Follow-ups ask for the dev-server URL and the API base URL |
+| 9 | Delivery mode | **Conductor** (default) or Manual | `DELIVERY_MODE` (`autonomous` or `interactive`). Conductor asks which points stay interactive, how a finished feature reaches the default branch (pull request, the default on github.com with `gh` logged in, or local squash), whether to review each pull request after it opens, and whether there is a roadmap file |
+| 10 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/frg:review-pr`, `/frg:research` and `/frg:decompose` |
+| 11 | Other repositories | **No** (default) or Yes | `RELATED_WORKSPACES`, used by `/frg:decompose` to split work across a front end and a back end |
 
 A few details worth knowing:
 
-- **Model tiers (question 8).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is outside the tiers: `sonnet` in its template, and the light model in `/frg:finalize` (see [agents](agents.md#model-tiers)). Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
-- **Acceptance-criteria verification (question 9).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/frg:verify` and the `ac-verifier` agent read this key; `/frg:fix` does not.
-- **Autonomous delivery (question 10, "Conductor")** is the wizard's default. You name a task in a session and it runs the whole spec cycle through `/frg:conduct`, one subagent per phase; you still approve every spec, plan and pull request. The push guard hook becomes active and allows pushes only of feature branches. "Manual" keeps every command by hand; a config without `DELIVERY_MODE` means manual. Everything specific to it is in [autonomous mode](autonomous-mode.md).
-- **Pull-request commands (question 11).** For a host other than GitHub or GitLab you type the commands yourself, with `<N>` for a PR number and `<KEY>` for an issue key; they stay literal in the config and are filled at run time. API tokens are never written to the config: they stay in environment variables. In a fork workflow the wizard offers `upstream` as the remote that holds the pull requests.
-- **Other repositories (question 12).** You name this workspace's roles and, for each other part, its role and the path to its workspace (the folder that holds its `CLAUDE.md`). A part that is not installed yet gets an empty path.
+- **Model tiers (question 7).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is outside the tiers: `sonnet` in its template, and the light model in `/frg:finalize` (see [agents](agents.md#model-tiers)). Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
+- **Acceptance-criteria verification (question 8).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/frg:verify` and the `ac-verifier` agent read this key; `/frg:fix` does not.
+- **Autonomous delivery (question 9, "Conductor")** is the wizard's default. You name a task in a session and it runs the whole spec cycle through `/frg:conduct`, one subagent per phase; you still approve every spec, plan and pull request. The push guard hook becomes active and allows pushes only of feature branches. "Manual" keeps every command by hand; a config without `DELIVERY_MODE` means manual. Everything specific to it is in [autonomous mode](autonomous-mode.md).
+- **Pull-request commands (question 10).** For a host other than GitHub or GitLab you type the commands yourself, with `<N>` for a PR number and `<KEY>` for an issue key; they stay literal in the config and are filled at run time. API tokens are never written to the config: they stay in environment variables. In a fork workflow the wizard offers `upstream` as the remote that holds the pull requests.
+- **Other repositories (question 11).** You name this workspace's roles and, for each other part, its role and the path to its workspace (the folder that holds its `CLAUDE.md`). A part that is not installed yet gets an empty path.
 
 ### 1.3 Which agents it creates
 
@@ -108,8 +107,8 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `PROJECT_NAME`, `PROJECT_TYPE`, `FRAMEWORK`, `LANGUAGE`, `BUILD_TOOL`, `ARCHITECTURE`, `ERROR_HANDLING`, `API_LAYER`, `STATE_MANAGEMENT`, `STYLING`, `MONOREPO_TOOL`, `TESTING` | The detected or chosen stack |
 | `BUILD_COMMAND`, `TYPE_CHECK_COMMAND`, `LINT_COMMAND` | Real commands; in wrapper mode prefixed with `cd <Source Root> &&` |
 | `DEV_COMMANDS`, `PROJECT_STRUCTURE`, `PROJECT_PATHS`, `AGENT_LIST` | Multi-line text blocks substituted into `CLAUDE.md` and the agents |
-| `TYPE_SAFETY_RULES` | Three to five language-specific type rules, used by `architect`, `code-reviewer`, `frontend-engineer` |
-| `COMMIT_ATTRIBUTION` | The full attribution rule text from question 7 |
+| `TYPE_SAFETY_RULES` | Three to five language-specific type rules, used by `architect`, `code-reviewer`, `frontend-engineer`, `backend-engineer`, `mobile-engineer` |
+| `COMMIT_ATTRIBUTION` | The full attribution rule text from question 6 |
 | `WRAPPER_MODE_SECTION` | The wrapper section of `CLAUDE.md`, or empty |
 
 ### Values commands and scripts read directly
@@ -151,7 +150,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/
 - **Permissions**: the usual tools are pre-allowed (edit, write, read, search, shell, agents, web), plus the Chrome DevTools and Context7 tools, so routine work does not stop for prompts.
 - **Project MCP servers enabled** (`enableAllProjectMcpServers`) and the `claude-code-setup` plugin.
 - **Forge's own hooks**, copied from `.claude/hooks/forge/settings-hooks.json`: the context guard after every tool call; before a tool runs, the push guard, the task-review guard and the hand-back guard; and at session start the conductor note (it prints something only when `DELIVERY_MODE` is `autonomous`). `update.sh` replaces exactly these entries on each update, so never put your own hooks under `.claude/hooks/forge/`. What each one checks is in [machine checks](machine-checks.md).
-- **`attribution`** (only when you answered No to question 7), so Claude Code itself adds no co-author or session lines.
+- **`attribution`** (only when you answered No to question 6), so Claude Code itself adds no co-author or session lines.
 - **`env`**, when needed. `FORGE_CONTEXT_WINDOW=1000000` for a 1M session. The context guard warns at 75 % of the window and asks for a stop at 85 %; `FORGE_CONTEXT_WARN` and `FORGE_CONTEXT_STOP` set absolute thresholds instead. `FORGE_PUSH_GUARD` and `FORGE_NESTED_WAIT_GUARD` can be forced on (`1`) or off (`0`). `FORGE_REVIEW_GUARD=0` turns the review guard off; it is on otherwise. `FORGE_CONDUCTOR=0` keeps one session from being told to follow `/frg:conduct`. All switches are listed in [machine checks](machine-checks.md#all-switches-in-one-place).
 
 Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-wizard.md` (section 3.3)
@@ -270,12 +269,12 @@ Source: `.claude/templates/memory.template.md`, `.claude/storage-rules.md` ("Mem
 | Server | Installed | Used for |
 |--------|-----------|----------|
 | **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; most agents have its tools |
-| **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 9 Auto or Browser only) | `/frg:verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
+| **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 8 Auto or Browser only) | `/frg:verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
 | **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/frg:research`, `/frg:review-pr`, `/frg:decompose` read and create issues through it when `ISSUE_TRACKER` is `jira` |
 
 The Chrome DevTools server starts through `scripts/chrome-devtools-mcp.sh`, which looks for a Chrome or Chromium debugging port (including browsers started by JetBrains IDEs and VS Code) on macOS, Linux and WSL. Set `CHROME_DEBUG_PORT` to point it at a specific port.
 
-Source: `.mcp.json`, `.claude/commands/frg/setup-wizard.md` (question 9), `scripts/chrome-devtools-mcp.sh`
+Source: `.mcp.json`, `.claude/commands/frg/setup-wizard.md` (question 8), `scripts/chrome-devtools-mcp.sh`
 
 ---
 

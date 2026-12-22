@@ -32,10 +32,11 @@ Verifies completed tasks against the original specification's acceptance criteri
 Check if `specs/[feature]/review.md` exists.
 
 - **If found**: read the review report and extract:
-  1. **Security findings**: any finding with severity Critical or High → add as a Critical issue in Phase 5's "Issues Found" section. Medium/Info findings → add as Warning/Info respectively.
-  2. **Performance findings**: include in the report's "Review Findings" section. High-impact bottlenecks that violate spec criteria → add as Warning issues.
+  The report was written before the fixes: read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history.
+  1. **Security findings**: Critical or High → a Critical issue in Phase 5's "Issues Found"; Medium → Warning, Info → Info.
+  2. **Performance findings**: in the report's "Review Findings". High → a Warning issue.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. Keep each gap's severity (Suggestion as Info; none given: Warning), after reading the test as it is now: a gap that is closed (the criterion has a test that would fail) is fixed after review.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7; written before the fixes, which come before `/frg:verify`): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
   ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
@@ -82,7 +83,8 @@ If it exists, launch the **ac-verifier** agent with:
 4. `AC_VERIFICATION_API_BASE` from `.claude/project-config.json`
 5. `AC_VERIFICATION` mode (`auto`/`browser-only`/`api-only`)
 6. The changed files (Phase 1 step 6; for code-reading fallback on items that cannot be browser/API verified)
-7. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
+7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`)
+8. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -101,7 +103,7 @@ Use the agent's structured report to populate the AC verification checklist:
 ...
 ```
 
-For MANUAL and SKIPPED items, append a note explaining why automated verification was not possible.
+For MANUAL items, append a note explaining why automated verification was not possible.
 
 ### 3.3-fallback: Code-Reading Mode
 
@@ -116,7 +118,7 @@ Generate the same checklist table (without the Category column), and record why 
 
 ### 3.4: Handle Failures
 
-A criterion that is FAIL or PARTIAL, and a failed type check, lint or build (4.2), is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`. This command fixes nothing.
+A criterion that is FAIL or PARTIAL, and a failed type check, lint, build or test (4.2), is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`. This command fixes nothing.
 
 ## PHASE 3.5: Intent Check
 
@@ -142,13 +144,14 @@ Run these on the changed files (Phase 1 step 6). Run each command check through 
 - **Type checker**: Run the Type Check Command from CLAUDE.md and report result
 - **Linter**: Run the Lint Command from CLAUDE.md and report result
 - **Build** (if Build Command is specified in CLAUDE.md): Run the build command and report result. Skip if no Build Command is configured
+- **Tests**: the full test suite, as `_multi-task-continuation.md` → "Batch Gate" step 2 finds it: fixes and a rebase came after the last wave's run
 - **Scope creep**: Compare changed files against the spec's scope boundaries — flag files outside scope. Files changed to cover a surface the user included (an Include answer in the request record, `_intent-check.md` → "The Request Record") are in scope. Behaviour that neither the spec nor an Include answer asked for, even useful, is scope creep too
 - **Leftover artifacts**: Check for debug logs, bare TODOs, commented-out code
 
 ## PHASE 5: Generate Verification Report
 
 **The verdict**:
-- **APPROVED**: every criterion PASS (MANUAL and SKIPPED rows listed for the user), no Critical issue, the type check, lint and build pass, and no included intent surface is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
+- **APPROVED**: every criterion PASS (MANUAL rows listed for the user), no Critical issue, the type check, lint, build and tests pass, and no included intent surface is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
 - **NEEDS WORK**: a Critical issue (a FAIL or PARTIAL criterion and a failed check are Critical: 3.4).
 - **REJECTED**: the spec itself is wrong (the request cannot be met as specified, or meeting it needs another design), or an included intent surface needs new behaviour or new ACs (Phase 3.5); the rework is a new feature (Phase 8).
 
@@ -165,8 +168,8 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 ### Acceptance Criteria
 [The table of 3.3 (or 3.3-fallback), with its evidence and notes; for a structural spec, one row per AC with its command result: hits or count]
 
-**Result**: [ALL PASS / X of Y PASS][; M manual, S skipped]
-**Verified by**: [the ac-verifier agent, in a browser or via the API | the ac-verifier agent; frontend criteria by code reading, Chrome MCP not available | commands (structural spec) | code reading — AC verification switched off in this project / no ac-verifier agent configured / Chrome MCP not available in browser-only mode]
+**Result**: [ALL PASS / X of Y PASS][; M manual]
+**Verified by**: [the ac-verifier agent, in a browser or via the API | the ac-verifier agent; [frontend / backend] criteria by code reading, [Chrome MCP not available / no API base set / mode] | commands (structural spec) | code reading — AC verification switched off in this project / no ac-verifier agent configured / Chrome MCP not available in browser-only mode]
 
 ### Intent Check
 [From Phase 3.5, as `_intent-check.md` → "Handling the Result" (Report) lays out: readings, the reading implemented, DIRECT surfaces with their outcome, BROADER as Info; or its skip or could-not-run line]
@@ -175,6 +178,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 - Type checker: PASS/FAIL
 - Linter: PASS/FAIL
 - Build: PASS/FAIL/SKIP [SKIP: no Build Command]
+- Tests: PASS/FAIL/SKIP [SKIP: no test runner]
 - Cross-task consistency: PASS/FAIL [details if fail]
 - No scope creep: PASS/FAIL [details if fail]
 - No leftover artifacts: PASS/FAIL [details if fail]
@@ -208,10 +212,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 [If APPROVED: ready for finalize; the Warnings left open]
 ```
 
-Commit the verification report:
-```
-git add specs/[feature]/verification.md && git diff --cached --quiet || git commit -m "[WIP] Verification report: [feature-name]"
-```
+Phase 7 commits it.
 
 ## PHASE 6: Update Spec Status
 
@@ -237,6 +238,11 @@ Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with dat
 
 Keep memory entries concise (1-2 lines each). Link to specific files if relevant.
 
+**Commit** what this run wrote so far, by path, so the squash of `/frg:finalize` takes it:
+```
+git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]/tasks/README.md] [specs/[feature]/history.md] .claude/memory/MEMORY.md && git diff --cached --quiet || git commit -m "[WIP] Verification: [feature-name]"
+```
+
 ## PHASE 8: Present Results
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
@@ -261,10 +267,6 @@ List each Critical and Warning issue from the verification report with a sequent
    → Run `/frg:fix "[description]"` to address
 2. [Warning] [file path] — [issue description]
    → Run `/frg:fix "[description]"` to address
-
-### Documentation Gaps
-3. [Warning] [file path] — [public API lacking docs]
-   → Run `/frg:refresh-docs` to address documentation gaps
 
 ### Info (no action needed)
 - [observation]
@@ -339,4 +341,4 @@ After fixes, run `/frg:verify` to confirm.
 
 ### 9.5: Task Files
 
-After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to the task file whose code it concerns, as a note under its Completion Notes; the task's `Status` stays Complete.
+After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to the task file whose code it concerns, as a note under its Completion Notes; the task's `Status` stays Complete. Commit the bug files and the notes by path (`[WIP] Verification: [feature-name] — issues`).

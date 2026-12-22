@@ -15,6 +15,7 @@ Write them to `<dir>/gates/<a>-items.md` before the reader's version. They are w
   - a Copies and Hubs row that keeps copies is a `copy` item ("Copy Items" below).
 - **Open at the gate**: an open Critical (default: fix it now), a repeated deferral, and every choice the artifact records as `recommended, not settled (autonomous)` or as the user's to make.
 - **Spec, destructive behaviour**: each behaviour the spec states that deletes, overwrites, unticks or clears what the user entered or saved, or moves money or stock, and that no user answer in `history.md` already decided. The default is the option that loses none of the user's data.
+- **Plan, stored data**: each Build Order step that deletes stored data or changes it with no way back (rows, a column, a table, files), also one the spec asks for, unless a user answer in `history.md` already names it. The context says what is lost and what backup the plan takes. The default is the option that keeps the data (leave the column unused, archive the rows).
 - **2 or 3 statements** about the behaviour, chosen where a wrong reading costs the most: a destructive behaviour, money or stock, a reversal of earlier behaviour. Each is phrased as a fact ending "…: correct?".
 
 Format, one block per item, keys in English and the text in the user's language:
@@ -59,6 +60,7 @@ Record each answer verbatim in `history.md`, in the request record's form (`_int
 ## 4. The Answers Are the Approval
 
 - **A change request** is a correction to a statement, an answer that is not the artifact's current choice, or a default that changes the design (reuse or extend a definition, one definition instead of copies). Apply each one. Then re-run the gate (none for a change spec) on the changed parts as `_independent-gate.md` → "At the HARD GATE" says, rebuild the items for the changed parts only, and ask those.
+- **A step that deletes stored data** gets `user approved: Q-N` in its Change cell; the agent that runs it deletes nothing without that note.
 - **A plan row the user answered** gets `user: <answer> (<date>)` in its Decision cell, so `--plan` no longer lists it (it honours the marker only once `history.md` holds a `/frg:plan HARD GATE` answer). Only this step writes the marker; an author or a fix never does.
 - **When every item is answered** and no change is pending, set `**Status**: Approved` and add `Approved by user (<date>): <n> answers in history.md` under the header. Never before: an artifact with an unanswered item is not approved.
 

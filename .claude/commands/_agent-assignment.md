@@ -14,9 +14,9 @@ Each command reads this table and selects the agent whose row best matches the f
 
 | Files in... | Agent |
 |-------------|-------|
-| Domain models, interfaces, contracts, architectural decisions | architect |
+| Domain models, the interfaces of repositories and use cases, contracts, architectural decisions | architect |
 | State management with orchestration logic (BLoC, Redux reducers with business rules, Pinia stores with computed logic) | architect |
-| API endpoints, controllers, middleware, services, server-side logic | backend-engineer |
+| API endpoints, controllers, middleware, services, server-side logic; implementations of use cases and repositories (in an app: the specialist of its layer) | backend-engineer |
 | UI components, styles, routes, composables, stores | frontend-engineer |
 | Mobile screens, navigation, native modules, platform-specific code, app lifecycle | mobile-engineer |
 | Both core + UI (tightly coupled change) | architect first, then frontend-engineer (`/frg:breakdown`: two tasks; `/frg:fix` runs one agent: the one whose layer holds the root cause) |

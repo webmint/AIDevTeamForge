@@ -36,7 +36,8 @@ specs/
       001-short-task-title.md      # Individual task files
       002-short-task-title.md
       003-short-task-title.md
-    reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py)
+    reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py);
+                                   # false-positives.md: comment-lint lines /frg:fix's reviewer dismissed
     review.md                      # Review findings: security, performance, tests (/frg:review)
     verification.md                # Verify report (/frg:verify)
     summary.md                     # Feature summary (/frg:finalize)
@@ -224,7 +225,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
 /frg:implement → updates the task file (status, completion notes) and its row in tasks/README.md; writes reviews/task-<NNN>.md
 /frg:review   → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)
-/frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates spec.md status to Complete; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
+/frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates and commits spec.md's status, the task index and MEMORY.md; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
 /frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
 /frg:report-bug   → creates bugs/NNN-description.md
 /frg:fix      → updates bugs/NNN-description.md status to Fixed (when given a bug file); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
@@ -266,6 +267,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 | `Q-1` | question for the user, open or answered | one sequence per feature |
 | `RISK-1` | risk | the spec's Risks table; the plan continues it when it adds one |
 | `CRIT-1`, `WARN-1`, `NOTE-1` | gate finding: critical, warning, note | in each gate file |
+| `[spec-007]`, `[spec-PROJ-123]` | spec tag in a test title, `AC-3 [spec-007]: …` | the number or ticket key that starts the feature's directory name |
 
 - **Defining a label**: a list item that opens with the bold id (`- **DEC-1** <title>: <text>`), a heading that opens with the id (`### Q-1 <question>`), or the first cell of a table row.
 - **Gate files** use the sections `## Critical`, `## Warning`, `## Note`; the one-line count a gate returns is `C<n> W<n> N<n>`. A gate file keeps the id form it was started with: an older one keeps its `C-1`, `W-1`, `S-1` ids, `## Suggestion` and `S<n>`, and the scripts accept both forms.

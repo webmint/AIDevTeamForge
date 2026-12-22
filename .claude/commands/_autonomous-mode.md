@@ -99,7 +99,7 @@ An artifact that the user never saw is approved on evidence, not on trust: the g
 - **Write refused**: when the harness refuses a runner's Write of `summary.md` (or another report), return its full content with `status: blocked (write refused: <path>)`; the conductor saves it verbatim, commits it, and resumes the runner.
 - **Open items**: a finding the unit does not fix (deferred Warning or one whose fix was reverted, recorded-only finding, follow-up) goes under `## For the register` in the run report, one line each with its severity. The conductor decides where it goes (an issue, the next spec, the user).
 
-**Run report**: `specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md` (a research runner: the research report itself). It covers what was done, the gate details, the review findings with their dispositions, the self-approval notes, and one line `binding: <keys of .claude/quality-profile.json the phase read; "(unset)" after a key that fell back> | none`.
+**Run report**: `specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>].md` (`-<n>`: a `fix`, the next free number) (a research runner: the research report itself). It covers what was done, the gate details, the review findings with their dispositions, the self-approval notes, and one line `binding: <keys of .claude/quality-profile.json the phase read; "(unset)" after a key that fell back> | none`.
 
 **Result block** — the runner's entire final message, at most 11 lines:
 ```
@@ -107,7 +107,7 @@ phase: <phase>[ task NNN | wave W<n>]
 spec: <specs/<KEY|NNN>-slug>
 status: done | blocked (<reason>) | failed
 artifacts: <paths created or changed; the last commit's short sha>
-gates: <name=exit (counts)>, …
+gates: <name=exit (counts)>, …[; quality: <the line of escapes.md, closing only>]
 decisions logged: <n> in <file> | none
 blockers: <one line each, with its STOP number, finding id, or severity and location; past the line cap, Criticals first, then "+<n> more: <report path>"> | none
 duration: <h:mm>

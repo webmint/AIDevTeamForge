@@ -18,7 +18,7 @@ Read-only: no edits, no commits, no comments on the PR; the only writes are the 
 
 ## Configuration
 
-All keys live in `.claude/project-config.json` and are set by `/frg:setup-wizard` (Question 11) or by hand. A missing key, `""` and `"N/A"` all mean the default.
+All keys live in `.claude/project-config.json` and are set by `/frg:setup-wizard` (Question 10) or by hand. A missing key, `""` and `"N/A"` all mean the default.
 
 | Key | Meaning | Default |
 |-----|---------|---------|
@@ -126,11 +126,11 @@ Launch the **performance-analyst** agent with the scale questions of `/frg:revie
 
 ## PHASE 5: Test Assessment
 
-Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). Count a Suggestion as Info. No such agent: _Skipped — no qa-engineer agent configured._
+Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). No such agent: _Skipped — no qa-engineer agent configured._
 
 ## PHASE 6: Report
 
-Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). Never lower an agent's severity or soften the verdict: if you disagree with a rating, add a note under it. Then print:
+Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). A Suggestion counts as Info. Never lower another severity or soften the verdict: if you disagree with a rating, add a note under it. Then print:
 
 ```
 PR #<N> — <title, or "title unknown"> — <issue key, "no issue", or "issue not read">

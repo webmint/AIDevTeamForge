@@ -206,7 +206,7 @@ Use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory
 
 - **If yes**: the report starts the feature's directory and spec branch.
   1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket chosen in Phase 1 step 6 (not asked again). When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 7.
-  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3, where options 1 and 2 create `spec/<directory>` now (check it out when it exists) (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
+  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, options 1 and 2 of `/frg:specify` 0.3 (the next commands work on the spec branch), which create `spec/<directory>` now (check it out when it exists) (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
   3. **Write** `specs/<directory>/research-report.md`, then commit it alone (follow the **Commit Convention** section in CLAUDE.md): `git add specs/<directory>/research-report.md && git commit -m "[WIP] Research: <directory>"`.
   4. Confirm: `Saved to specs/<directory>/research-report.md on branch <the current branch>`
 - **If no**: Do nothing. The research stays in the console only.

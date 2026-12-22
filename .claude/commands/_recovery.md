@@ -83,7 +83,7 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
 - **All other phases (3, 4, etc.):**
   - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files in `## Files Being Modified`
   - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/frg:fix` stopped in Code Review is reviewed again). For the implementing phase (`implement` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
-  - If they fail, inform the user — the code is in a broken state. Recommend option 2 (rollback and retry).
+  - If they fail, the interruption left the code half done: resume at the caller's "Verify" phase (`implement` 3.2, `fix` 5), whose self-repair loop finishes it against the task's done conditions or the diagnosis, and go on from there. Only when its 3 attempts fail recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**
 - Read the `## Rollback Point → Commit:` field from wip.md to get the checkpoint hash

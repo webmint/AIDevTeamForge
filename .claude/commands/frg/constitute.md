@@ -141,7 +141,7 @@ src/
 
 ### G-PHASE 4: Draft Constitution
 
-Write the constitution using:
+Draft the constitution (PHASE 3 says when the file is written) using:
 - User's answers from the interview
 - Framework best practices from research
 - Proposed directory structure
@@ -261,7 +261,7 @@ Check for existing code quality rules:
 
 ### E-PHASE 2: Draft Constitution
 
-Write `constitution.md` at the project root. Every rule must be backed by evidence from the codebase; every project-specific ALWAYS/NEVER/PREFER rule (4.1.1, 4.2.1, 4.3.1) gets a concrete code example from it. Tag rules with their source:
+Draft `constitution.md` for the project root (PHASE 3 says when it is written). Every rule must be backed by evidence from the codebase; every project-specific ALWAYS/NEVER/PREFER rule (4.1.1, 4.2.1, 4.3.1) gets a concrete code example from it. Tag rules with their source:
 
 - `[extracted]` — observed pattern from existing code (include file reference)
 - `[enforced]` — from ESLint/TSConfig/CI rules already in place

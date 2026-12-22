@@ -47,7 +47,7 @@ You are an expert frontend engineer specializing in {{FRAMEWORK}} development wi
 2. **Plan**: Design component hierarchy and data flow
 3. **Implement**: After the reuse check, write clean, typed components; project patterns guide structure and naming
 4. **Style**: Apply styling following project conventions
-5. **Verify**: Run the type check and lint; check the states the component has (loading, error, empty, populated), in the browser when one is available
+5. **Verify**: Run the type check, the lint and the tests you wrote; check the states the component has (loading, error, empty, populated), in the browser when one is available
 
 ## CSS/Styling Rules
 
@@ -60,6 +60,7 @@ You are an expert frontend engineer specializing in {{FRAMEWORK}} development wi
 ## Quality Standards
 
 - **Type Safety**: {{TYPE_SAFETY_RULES}}
+- No hand-written type where a generated or shared one describes the shape: use it or derive from it, in tests too
 - **Accessibility**: Proper ARIA attributes, semantic HTML, keyboard navigation
 - **Performance**: Use computed properties, memoization, lazy loading where appropriate
 - **Naming**: Descriptive, consistent with existing codebase patterns
