@@ -13,12 +13,12 @@
 
 ## Items
 
-- **BG-01** Every AC maps to at least one task whose Done when proves it; no AC, and no lettered sub-item of an AC, is missing from every task's Spec criteria. — seed
+- **BG-01** Every AC maps to at least one task whose Done when proves it; no AC is missing from every task's Spec criteria, and no lettered part of an AC from every task that names it. — seed
 - **BG-02** Every AC with observable behaviour is covered by a test whose title starts with its AC id and spec tag, in the task that changes its code; a feature with UI has an end-to-end test task (`qa-engineer`) unless the project has no end-to-end runner. — seed
 - **BG-03** Dependencies are acyclic and complete: a task depends on every task that produces what its Expects needs, and every Expects is either true in the codebase now or produced upstream. The order follows the plan's Build Order. — seed
 - **BG-04** Waves group up to 4 consecutive tasks in dependency order; a new wave starts at a dependency fan-in, after a large task, after 4 tasks or before a review checkpoint. Tasks in one wave do not edit the same file unless one depends on the other. — seed
 - **BG-05** Names, signatures, error codes and file paths in the task files match `plan.md` and `contracts.md` exactly. — seed
-- **BG-06** Agent assignment follows `.claude/commands/_agent-assignment.md` (its missing-agent rule included) and the `CLAUDE.md` table (file layer to agent); every task's agent has a file in `.claude/agents/`; each test sits in the task that changes the code it tests, the end-to-end test task excepted. — seed
+- **BG-06** Agent assignment follows `.claude/commands/_agent-assignment.md` (its missing-agent and mechanical-task rules included) and the file-layer table of `CLAUDE.md`, when it has one; every task's agent has a file in `.claude/agents/`; each test sits in the task that changes the code it tests, the end-to-end test task excepted. — seed
 - **BG-07** Every plan item (decision, file, contract) lands in a task, and nothing in the tasks lies outside the plan (the tests of a step's code, the registry rows the plan wrote and a boundary test's dev dependency excepted). — seed
 - **BG-08** When one task composes parts that other tasks build, its Done when covers the composed result with its optional inputs, not only each part alone. — seed
 - **BG-09** Every control, anchor and action that the spec's screen sections or anchor list name has an owning task, found by searching the task files for each name, not only by reading the AC table. — field

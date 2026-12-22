@@ -147,7 +147,7 @@ When `/frg:implement` launches one of them it adds its own rules on top: the tas
 
 ### architect
 
-The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and a layered rule set (dependencies point inward, the domain layer has no external dependencies, the data layer implements domain interfaces) plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and for a design question its report has an "Architecture Decision" shape (context, decision, components, dependencies, trade-offs); for an implementation task it reports as the task prompt asks.
+The designer of the core: domain models, use cases, repositories, services, API operations and the types that form domain contracts. Its template is built around SOLID and the layers your constitution sets (in a project with a domain layer: presentation and data both depend on the domain, never the reverse, and presentation does not orchestrate use cases), no abstraction without a present need, plus the project's error-handling pattern. It runs the shared reuse check and comment rule, and for a design question its report has an "Architecture Decision" shape (context, decision, components, dependencies, trade-offs); for an implementation task it reports as the task prompt asks.
 
 It has a second life as a reviewer. In `/frg:plan` it is the architect lens of the plan-gate, checking traceability from ACs to plan items, module boundaries, responsibility placement, contracts, reuse decisions, variation points and copies (the architect section of `.claude/checklists/plan-gate.md`), on the `MODEL_ARCHITECT_LENS` model. In `/frg:audit` it hunts cross-module contradictions ("two files that can't both be right") and runs the structural lens that measures duplication and single sources. It is also the fallback whenever the assignment table names an agent the project does not have.
 
@@ -155,7 +155,7 @@ Source: `.claude/templates/agents/architect.template.md`
 
 ### api-designer
 
-Designs APIs contract-first: resource naming and status codes for REST, types and input types and Relay pagination for GraphQL, versioning, a standard error shape (machine code, human message, details). Its rules: reuse existing contracts, payloads and error codes; define the schema before implementing; document every error case; never break existing consumers without versioning; validate the design with the backend-engineer before implementation. No command calls it by name; it works on tasks the assignment table gives it (API contract design, OpenAPI specs, endpoint structure).
+Designs APIs contract-first: resource naming and status codes for REST, types and input types and Relay pagination for GraphQL, versioning, a standard error shape (machine code, human message, details the client can act on, never internals). These are defaults for a new API: your existing API, the feature's `contracts.md` and the constitution win. Its rules: reuse existing contracts, payloads and error codes; define the schema before implementing; document every error case; never break existing consumers without versioning; implement an approved `contracts.md` as written, and report a change it needs. No command calls it by name; it works on tasks the assignment table gives it (API contract design, OpenAPI specs, endpoint structure).
 
 Source: `.claude/templates/agents/api-designer.template.md`
 
