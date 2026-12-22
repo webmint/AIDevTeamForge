@@ -6,12 +6,13 @@ in at most 2 lines (about 6 for a contract or invariant); no ids, `§`, history,
 dependency internals in any comment. This script checks the mechanical part; the reviewer judges the rest.
 
 Usage:
-  python3 scripts/forge/comment_lint.py [--base <rev>] [--ratio <percent>] [--profile <path>]
-  python3 scripts/forge/comment_lint.py stats [--base <rev>] [--profile <path>]
+  python3 scripts/forge/comment_lint.py [--base <rev>] [--head <rev>] [--ratio <percent>] [--profile <path>]
+  python3 scripts/forge/comment_lint.py stats [--base <rev>] [--head <rev>] [--profile <path>]
 
-The base defaults to the merge base of HEAD with `integrationRef` (`.claude/quality-profile.json`); without a profile
+The base defaults to the merge base of HEAD (or `--head`) with `integrationRef` (`.claude/quality-profile.json`); without a profile
 or an `integrationRef`, pass `--base`. The change is the working tree against the base (committed, uncommitted and
-untracked files). Git runs in the source root (`SOURCE_ROOT` in `.claude/project-config.json`, see
+untracked files); with `--head` (`/frg:review-pr`, whose working tree is not the pull request) it is `<base>..<head>`,
+files read at the head. Git runs in the source root (`SOURCE_ROOT` in `.claude/project-config.json`, see
 quality_profile.py): in a wrapper project the base is a revision of the nested source repository; paths are relative
 to the source root.
 
@@ -197,9 +198,10 @@ def _line_count(text: str) -> int:
     return 0 if not text else len(text.split("\n")) - (1 if text.endswith("\n") else 0)
 
 
-def added_line_numbers(repo: str, base: str) -> Dict[str, Set[int]]:
-    """Path -> the line numbers the working tree adds against the base; untracked files count as wholly added."""
-    diff = git(repo, "diff", "--no-color", "--unified=0", "--no-renames", "--relative", base, "--")
+def added_line_numbers(repo: str, base: str, head: Optional[str] = None) -> Dict[str, Set[int]]:
+    """Path -> the line numbers `head` (default: the working tree, untracked files wholly added) adds to the base."""
+    revs = [base, head] if head else [base]
+    diff = git(repo, "diff", "--no-color", "--unified=0", "--no-renames", "--relative", *revs, "--")
     added: Dict[str, Set[int]] = {}
     path: Optional[str] = None
     number = 0
@@ -216,6 +218,8 @@ def added_line_numbers(repo: str, base: str) -> Dict[str, Set[int]]:
         elif not in_header and raw.startswith("+") and path:
             added.setdefault(path, set()).add(number)
             number += 1
+    if head:
+        return added
     for rel in git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0"):
         if not rel:
             continue
@@ -748,8 +752,8 @@ def _project_key(workspace: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _resolve(base: Optional[str], profile_path: str) -> Tuple[str, str, str]:
-    """(source repo, base commit, workspace)."""
+def _resolve(base: Optional[str], profile_path: str, head: Optional[str] = None) -> Tuple[str, str, str]:
+    """(source repo, base commit, workspace); the default base is the merge base of `head` (or HEAD) with the ref."""
     workspace = os.path.dirname(os.path.dirname(os.path.abspath(profile_path)))
     repo = quality_profile.source_root(workspace)
     if base is None:
@@ -760,7 +764,7 @@ def _resolve(base: Optional[str], profile_path: str) -> Tuple[str, str, str]:
         ref = profile.get("integrationRef") if isinstance(profile, dict) else None
         if not isinstance(ref, str) or not ref:
             raise LintError("integrationRef is unset in the quality profile; pass --base")
-        base = git(repo, "merge-base", "HEAD", ref).strip()
+        base = git(repo, "merge-base", head or "HEAD", ref).strip()
     if not base or base.startswith("-"):
         raise LintError(f"not a revision: {base!r}")
     try:
@@ -770,10 +774,28 @@ def _resolve(base: Optional[str], profile_path: str) -> Tuple[str, str, str]:
     return repo, commit, workspace
 
 
+def _content(repo: str, path: str, head: Optional[str]) -> Optional[str]:
+    """The file's text at `head`, or in the working tree; None when it is not a readable file there."""
+    if head:
+        try:
+            return git(repo, "show", f"{head}:./{path}")
+        except LintError:
+            return None
+    full = os.path.join(repo, path)
+    if not os.path.isfile(full):
+        return None
+    try:
+        with open(full, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
 def run(argv: List[str]) -> int:
     stats_mode = bool(argv) and argv[0] == "stats"
     parser = argparse.ArgumentParser(prog="comment_lint.py", description="Check the code comments a change adds.")
     parser.add_argument("--base", help="the base revision (default: merge base of HEAD with integrationRef)")
+    parser.add_argument("--head", help="read the change as <base>..<head> instead of the working tree")
     parser.add_argument("--ratio", type=float, default=DEFAULT_RATIO, help="A2 threshold in percent (default 35)")
     parser.add_argument("--profile", default=quality_profile.DEFAULT_PROFILE)
     try:
@@ -781,8 +803,13 @@ def run(argv: List[str]) -> int:
     except SystemExit as exc:
         return 2 if exc.code else 0
     try:
-        repo, base, workspace = _resolve(args.base, args.profile)
-        added = added_line_numbers(repo, base)
+        if args.head is not None and (not args.head or args.head.startswith("-")):
+            raise LintError(f"not a revision: {args.head!r}")
+        repo, base, workspace = _resolve(args.base, args.profile, args.head)
+        head = None
+        if args.head is not None:
+            head = git(repo, "rev-parse", "--verify", args.head + "^{commit}").strip()
+        added = added_line_numbers(repo, base, head)
     except (LintError, quality_profile.ProfileError) as exc:
         print(f"comment-lint: {exc}", file=sys.stderr)
         return 2
@@ -800,13 +827,8 @@ def run(argv: List[str]) -> int:
             if ext:
                 skipped.add(ext)
             continue
-        full = os.path.join(repo, path)
-        if not os.path.isfile(full):
-            continue
-        try:
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                text = handle.read()
-        except OSError:
+        text = _content(repo, path, head)
+        if text is None:
             continue
         files += 1
         if document:

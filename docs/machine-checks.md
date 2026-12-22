@@ -31,7 +31,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `hub-files.py` | Files every feature edits get a decision | `/frg:plan`, `/frg:review`, `/frg:verify` | Undecided hub edit is a Warning |
 | `check-canonical-sources.py` | Registry rows point at real code; no bypass of a single definition | `/frg:plan`, plan-gate, approvals, task checks, `/frg:review`; lookups everywhere | Problems or matches listed |
 | `new-exports.py` | Lists new exported symbols for an independent reuse search | Task review (`/frg:implement`, `/frg:fix`), `/frg:review` | Informational (the reviewer judges) |
-| `comment_lint.py` | Comments carry no ids, dates, history or essays | Task review (`/frg:implement`, `/frg:fix`), `/frg:review`, `/frg:verify` | A `C` line is Critical |
+| `comment_lint.py` | Comments carry no ids, dates, history or essays | Task review (`/frg:implement`, `/frg:fix`), `/frg:review`, `/frg:verify`, `/frg:review-pr` (with `--head`: the PR's commit, not the working tree) | A `C` line is Critical |
 | `comment-claims.py` | Comments that a later task may have made false get re-read | `/frg:review`, `/frg:review-pr` (`/frg:verify` re-reads the findings) | Informational (a reviewer judges) |
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
