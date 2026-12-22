@@ -310,8 +310,8 @@ Replace ALL placeholders:
 - `{{LANGUAGE}}` — primary language
 - `{{BUILD_TOOL}}` — build tool
 - `{{BUILD_COMMAND}}` — actual build command. Detection: (1) `scripts.build` in package.json → `npm run build` / `yarn build` / `pnpm build` depending on lockfile, (2) `scripts["build:prod"]` → same pattern, (3) Makefile `build` target → `make build`, (4) Go project → `go build ./...`, (5) Rust project → `cargo build`, (6) None found → `N/A`. For wrapper mode, prefix with `cd SOURCE_ROOT &&`
-- `{{TEST_FRAMEWORK}}` — testing framework
-- `{{LINT_TOOL}}` — linting tool
+- `{{TYPE_CHECK_COMMAND}}` — the project's own script (`typecheck`, `type-check`), else by stack: TypeScript `npx tsc --noEmit` (Vue: `npx vue-tsc --noEmit`), Python `mypy .` when mypy is configured, Go `go vet ./...`, Rust `cargo check`; none: `N/A`. The plain command, without `| head`: a pipe hides its exit code, and `gate.sh` shortens the output. Wrapper mode: the same prefix
+- `{{LINT_COMMAND}}` — the project's lint command, in the same form
 - `{{STATE_MANAGEMENT}}` — state management solution (or "N/A")
 - `{{API_LAYER}}` — GraphQL/REST/tRPC
 - `{{ARCHITECTURE}}` — architecture pattern
@@ -425,15 +425,7 @@ For each generated agent:
 
 Read `.claude/templates/settings.template.json` and generate `.claude/settings.json`.
 
-Configure PostToolUse hooks based on detected tooling:
-- TypeScript project → `tsc --noEmit --pretty 2>&1 | head -20`
-- Python project → `python -m py_compile` or `mypy --no-error-summary`
-- Go project → `go vet ./...`
-- Rust project → `cargo check 2>&1 | head -20`
-
-Adjust the `cd` path in the hook to the actual project directory where the type checker should run. For monorepos, point to the root or the appropriate package.
-
-**Wrapper mode**: Prefix the type-check command with `cd SOURCE_ROOT &&` so the type checker runs in the correct directory. For example: `cd client-project && tsc --noEmit --pretty 2>&1 | head -20`.
+It has no per-edit check: the commands run the type check themselves after each task and fix.
 
 **Context window** (Question 8): if the answer is **1M**, add `"env": { "FORGE_CONTEXT_WINDOW": "1000000" }` to `settings.json` (merge into an existing `env` object). For 200k, add nothing.
 
@@ -443,7 +435,7 @@ Adjust the `cd` path in the hook to the actual project directory where the type 
 ```
 Empty strings and `sessionUrl: false` work on every Claude Code version that knows `attribution`; do not use the older `includeCoAuthoredBy` key (deprecated). If the answer is **Yes**, leave `attribution` unset.
 
-**Forge hooks**: Read `.claude/hooks/forge/settings-hooks.json`. For each event key under its `hooks` object (e.g. `PreToolUse`), append that event's matcher groups to the same event in the generated `settings.json` (create the event array if missing); a group already there, with the same matcher and commands, is not added again, nor is the type-check hook. Copy the groups verbatim. Their commands point into `.claude/hooks/forge/`, and `update.sh` later replaces exactly those groups on update. If the fragment's `hooks` object is empty, skip this step. Never put project hooks under `.claude/hooks/forge/`: that directory is template-owned and is overwritten on update.
+**Forge hooks**: Read `.claude/hooks/forge/settings-hooks.json`. For each event key under its `hooks` object (e.g. `PreToolUse`), append that event's matcher groups to the same event in the generated `settings.json` (create `hooks` and the event array if missing); a group already there, with the same matcher and commands, is not added again. Copy the groups verbatim. Their commands point into `.claude/hooks/forge/`, and `update.sh` later replaces exactly those groups on update. If the fragment's `hooks` object is empty, skip this step. Never put project hooks under `.claude/hooks/forge/`: that directory is template-owned and is overwritten on update.
 
 ### 3.4: Generate Memory
 
@@ -503,7 +495,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
   "LANGUAGE": "TypeScript",
   "BUILD_TOOL": "next",
   "BUILD_COMMAND": "npm run build",
-  "TYPE_CHECK_COMMAND": "tsc --noEmit --pretty 2>&1 | head -20",
+  "TYPE_CHECK_COMMAND": "npx tsc --noEmit",
   "LINT_COMMAND": "npx eslint --no-error-on-unmatched-pattern",
   "SOURCE_ROOT": ".",
   "PROJECT_MODE": "greenfield",

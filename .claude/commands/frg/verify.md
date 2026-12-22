@@ -221,7 +221,7 @@ If the verdict is APPROVED (Warnings left open do not hold the spec):
 2. Update the task index README.md with a completion summary
 
 If the verdict is NEEDS WORK or REJECTED:
-1. Keep spec status as "In Progress"
+1. Leave the spec's status as it is
 2. Suggest next steps (Phase 8); Phase 9.5 adds the issues it files no bug for to their task files
 
 ## PHASE 7: Memory Update

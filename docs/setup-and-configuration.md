@@ -149,7 +149,6 @@ Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/
 
 - **Permissions**: the usual tools are pre-allowed (edit, write, read, search, shell, agents, web), plus the Chrome DevTools and Context7 tools, so routine work does not stop for prompts.
 - **Project MCP servers enabled** (`enableAllProjectMcpServers`) and the `claude-code-setup` plugin.
-- **A type check after every edit**: a hook runs the project's type checker (for example `tsc --noEmit`, `mypy`, `go vet`, `cargo check`) after each Edit or Write, in the background. Lint deliberately does not run per edit; it runs in the verification phases.
 - **Forge's own hooks**, copied from `.claude/hooks/forge/settings-hooks.json`: the context guard after every tool call; before a tool runs, the push guard, the task-review guard and the hand-back guard; and at session start the conductor note (it prints something only when `DELIVERY_MODE` is `autonomous`). `update.sh` replaces exactly these entries on each update, so never put your own hooks under `.claude/hooks/forge/`. What each one checks is in [machine checks](machine-checks.md).
 - **`attribution`** (only when you answered No to question 7), so Claude Code itself adds no co-author or session lines.
 - **`env`**, when needed. `FORGE_CONTEXT_WINDOW=1000000` for a 1M session. The context guard warns at 75 % of the window and asks for a stop at 85 %; `FORGE_CONTEXT_WARN` and `FORGE_CONTEXT_STOP` set absolute thresholds instead. Switches such as `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` and `FORGE_REVIEW_GUARD` force a hook on (`1`) or off (`0`); they are described with the hooks.
@@ -172,15 +171,15 @@ The stub from the wizard already contains the **universal rules**, the same for 
 | Design principles (3.6) | SOLID; DRY with a fixed threshold (a business rule gets one definition at its second consumer, repeated structure is extracted at its second copy, nothing is extracted "for the future"); KISS |
 | Check before you build (3.7) | Search for an existing utility, component or type before writing a new one |
 | Always (4.1) | Read before write, handle success and failure, validate at boundaries, name things by what they are, test your assumptions |
-| Never (4.2) | No silently swallowed errors, no secrets, no TODO without context and a reference, no changes outside the task, no guessing |
+| Never (4.2) | No silently swallowed errors, no secrets, no TODO that does not say what is missing and what it waits for (and no ticket id in it), no changes outside the task except consolidating a copy it touches, no guessing |
 | Prefer (4.3) | Explicit, composition, flat, boring, existing patterns, small changes |
-| Workflow (6.1 to 6.4) | Minimal changes; check meaning and every caller before renaming; read first; read `docs/` before a task, the tech-writer updates `docs/` when a feature or a fix is finished, and doc comments only where name and types do not say enough |
+| Workflow (6.1 to 6.4) | Minimal changes, except consolidating a copy the change touches; check meaning and every caller before renaming; read first; read the docs a task names, the tech-writer updates `docs/` when a feature or a fix is finished, and doc comments only where name and types do not say enough |
 
 Everything else is **project-specific** and filled by `/frg:constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, domain entities and business rules, deprecation handling and project workflow.
 
 ### 4.2 How it works
 
-`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, and the review lists every rule added, changed and removed. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
+`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, a universal section that differs from the current template is offered in its new form, and the review lists every rule added, changed and removed. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
 
 - **Existing codebase**: it maps the architecture, reads 10 to 15 representative files to extract naming, imports, error handling, state, API and test patterns, notes domain entities and integrations, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
 - **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a major decision, a changed convention, or three months).
@@ -296,7 +295,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 |--------------------|------|
 | A model tier or one agent's model | The `model:` line of the agent in `.claude/agents/`, and the matching `MODEL_*` value in `project-config.json` so the next update keeps it |
 | Effort of an agent | Its `effort:` line |
-| Build, lint or type-check command | The field in `CLAUDE.md`, the key in `project-config.json`; the per-edit type check is in `settings.json` |
+| Build, lint or type-check command | The field in `CLAUDE.md`, the key in `project-config.json` |
 | Acceptance-criteria verification, URLs | `AC_VERIFICATION*` in `project-config.json`; add or remove the `chrome-devtools` entry in `.mcp.json` to match |
 | Interactive or autonomous delivery | `DELIVERY_MODE` and the other delivery keys in `project-config.json` |
 | Pull-request commands, tracker, related repositories | The `PR_*`, `ISSUE_*`, `JIRA_*`, `RELATED_WORKSPACES` keys |

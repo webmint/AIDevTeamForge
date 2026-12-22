@@ -10,7 +10,7 @@ You are generating the project's constitution — a persistent document that cap
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
-**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]` (one it does not show stays `[convention]`), and a rule the code contradicts is a question to the user, not a silent change. The review (PHASE 3) lists every rule added, changed and removed.
+**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]` (one it does not show stays `[convention]`), a rule the code contradicts is a question to the user, not a silent change, and so is a `[universal]` section that differs from `.claude/templates/constitution.template.md`: show the difference and ask whether to take the template's text. The review (PHASE 3) lists every rule added, changed and removed.
 
 ## MODE DETECTION
 

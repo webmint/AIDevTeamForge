@@ -13,7 +13,7 @@ Forge is a set of files copied into your project. It has five kinds of parts:
 | **Commands** | `.claude/commands/frg/*.md` | The slash commands you run (`/frg:specify`, `/frg:fix`, …). Each is a long instruction that Claude follows step by step. The files in `.claude/commands/` whose names start with `_` are shared parts that several commands read; you never run them yourself. |
 | **Agents** | `.claude/agents/*.md` | Specialised subagents (frontend engineer, code reviewer, QA, …). Commands hand work to them. `/frg:setup-wizard` creates only the agents your stack needs. |
 | **Checklists** | `.claude/checklists/*.md` | What the independent reviewers check before you approve a spec, a plan or a task list, and what the per-task review checks. Yours to edit. |
-| **Machine checks** | `.claude/hooks/forge/`, `scripts/forge/` | Code that runs on its own or is called by commands: type check after each edit, review records, push limits, spec and plan linting, quality ratchets. These do not depend on Claude remembering a rule. |
+| **Machine checks** | `.claude/hooks/forge/`, `scripts/forge/` | Code that runs on its own or is called by commands: review records, push limits, spec and plan linting, quality ratchets. These do not depend on Claude remembering a rule. |
 | **Project files** | `CLAUDE.md`, `constitution.md`, `.claude/project-config.json`, `docs/` | Your project's settings and rules, written once by the setup commands and then owned by you. |
 
 A command drives its step: it reads your project files, asks you what only you can decide, hands the work to agents, runs the machine checks, and stops at a gate where you approve.

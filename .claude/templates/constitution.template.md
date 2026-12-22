@@ -86,10 +86,10 @@ function process(input) {
 
 **SOLID:**
 - **Single Responsibility** — a class/module/function has one reason to change. If you can't describe what it does without "and," split it.
-- **Open/Closed** — extend behavior through composition or new implementations, not by modifying existing working code.
+- **Open/Closed** — where the code has an extension point, add behavior there instead of adding another branch to code that works. Extending a shared definition for a second consumer is not a breach.
 - **Liskov Substitution** — subtypes must be usable wherever their parent type is expected without breaking behavior.
 - **Interface Segregation** — don't force consumers to depend on methods they don't use. Prefer small, focused interfaces over large ones.
-- **Dependency Inversion** — depend on abstractions (interfaces, types), not concrete implementations. High-level modules should not import from low-level modules directly.
+- **Dependency Inversion** — across the layer boundaries of section 2.1, depend on abstractions (interfaces, types), not concrete implementations. Inside a layer, an interface with one implementation and no second consumer is the abstraction KISS forbids.
 
 **DRY (Don't Repeat Yourself)** — the extraction threshold (one definition for the whole project):
 - **A business rule or derived figure** (a value computed from data, a policy, a closed-set mapping) gets one definition from its **second consumer**: the second consumer moves it to the shared layer instead of copying it.
@@ -110,7 +110,7 @@ function process(input) {
 - A shared component that handles this UI pattern
 - A type or interface that models this data
 
-Search for it using Grep and Glob before creating a new one. Duplicating existing functionality is worse than not having it — it creates confusion about which version to use and doubles the maintenance burden.
+Search for it by name, signature and meaning before creating a new one. Duplicating existing functionality is worse than not having it — it creates confusion about which version to use and doubles the maintenance burden.
 
 ---
 
@@ -146,9 +146,9 @@ try { doThing(); } catch (e) {
 ```
 
 - **Never commit secrets.** No API keys, passwords, tokens, private keys, or credentials in code. Not in variables, not in comments, not in test files, not "temporarily." Use environment variables or secret management.
-- **Never leave a TODO without context.** `// TODO` alone is useless. Always include: what needs to be done, why it can't be done now, and a reference (ticket number, feature name). Example: `// TODO(FEAT-123): Add pagination after backend supports cursor-based queries`
-- **Never modify code outside your task scope.** Do not "fix" unrelated code you happen to see. Do not refactor surrounding code. Do not add type annotations to functions you didn't change. If you see a real problem, note it — don't fix it unless asked.
-- **Never guess at behavior.** If you are unsure how existing code works, read it. If you are unsure what the user wants, ask. Guessing leads to wrong implementations that waste time.
+- **Never leave a TODO without context.** `// TODO` alone is useless. Say what is missing and what it waits for, without a ticket or feature id (6.4: no ids in comments). Example: `// TODO: add pagination once the backend supports cursor-based queries`. Name the TODO in your report, where the ticket belongs.
+- **Never modify code outside your task scope.** Do not "fix" unrelated code you happen to see. Do not refactor surrounding code. Do not add type annotations to functions you didn't change. If you see a real problem, note it — don't fix it unless asked. A copy of the logic your task adds or changes is inside its scope within the limit 6.1 sets.
+- **Never guess at behavior.** If you are unsure how existing code works, read it. If you are unsure what the user wants, ask, or stop and report the question when you cannot. Guessing leads to wrong implementations that waste time.
 
 ### 4.2.1 NEVER Do [project-specific]
 _Run `/frg:constitute` to populate with project-specific anti-patterns_
@@ -160,7 +160,7 @@ _Run `/frg:constitute` to populate with project-specific anti-patterns_
 - **Flat over nested.** Flat directory structures over deeply nested ones. Flat conditionals (early returns) over nested if/else chains. Flat data over deeply nested objects when possible.
 - **Boring over clever.** Readable, obvious code over clever one-liners. The person reading your code (including future you and other AI agents) should understand it without pausing.
 - **Existing patterns over new ones.** When the codebase already has a pattern for something, use it. Do not introduce a second way to do the same thing unless the existing way is clearly broken.
-- **Small PRs over large ones.** One concern per change. If a task touches more than 5-7 files, consider whether it can be split.
+- **Small PRs over large ones.** One concern per change. A task normally touches 1–3 files; one that touches more is a sign that it can be split (a rename across many files is one change).
 
 ### 4.3.1 PREFER [project-specific]
 _Run `/frg:constitute` to populate with project-specific preferences_
@@ -176,7 +176,7 @@ _Run `/frg:constitute` to populate with business domain terms, rules, and constr
 ## 6. Workflow Rules
 
 ### 6.1 Minimal Changes [universal]
-Every code change MUST impact as little code as possible. Do not refactor, improve, or "clean up" code outside the scope of the current task. A bug fix changes the bug. A feature adds the feature. Nothing more.
+Every code change MUST impact as little code as possible. Do not refactor, improve, or "clean up" code outside the scope of the current task. A bug fix changes the bug. A feature adds the feature. Nothing more, except consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (3.6) when that stays within the task's files and their direct consumers; otherwise report the copy.
 
 ### 6.2 Semantic Understanding [universal]
 Before renaming or replacing any identifier, VERIFY:
@@ -195,7 +195,7 @@ Before writing ANY code:
 Skipping this step is the #1 cause of wrong implementations.
 
 ### 6.4 Documentation [universal]
-- **Read docs before starting**: Before any task, read relevant docs in `docs/` for context about the area you're changing
+- **Read docs before starting**: the docs your task names (its Context docs); work without a task file: the docs of the area you're changing
 - **Write docs after completing**: when a feature or a fix is finished, the tech-writer agent updates `docs/` (`/frg:finalize`, `/frg:fix`); a single task of a feature does not
 - Doc comments: 1–2 lines on an exported function, type or component, only when its name and types do not say everything (up to about 6 lines only for a contract or invariant a caller must know). In JavaScript without a compiler, `@param`/`@returns` with types stay; in TypeScript, JSDoc carries no types
 - No doc comment on private helpers, constants, fields or constructors; no ticket, spec, AC or plan ids, `§`, history, dates or branch names in any comment
