@@ -792,7 +792,8 @@ echo "$DERIVED_UPDATE" | while IFS= read -r line; do
   baseline_name="$(basename "$tgt")"
   if [ -f "$baseline_dir/$baseline_name" ] && old_text="$(git -C "$TEMPLATE_DIR" show "v$TARGET_VERSION:$(echo "$line" | cut -f1)" 2>/dev/null)"; then
     # Lines of the installed version's template that the saved baseline lacks (a line with a placeholder says nothing).
-    if grep -v '{{' <<< "$old_text" | grep '[^[:space:]]' | grep -qvxFf "$baseline_dir/$baseline_name"; then
+    missing="$(grep -v '{{' <<< "$old_text" | grep '[^[:space:]]' | grep -vxFf "$baseline_dir/$baseline_name" || true)"
+    if [ -n "$missing" ]; then
       warn "OLD BASELINE  $tgt was not merged by an earlier update (a conflict left unresolved?); changes since then come again and may conflict"
     fi
   fi
@@ -901,7 +902,7 @@ merge_derived() {
   if [ "$rc" -gt 0 ]; then
     last="$(grep -v '^[[:space:]]*$' "$dir/base" | tail -1)"
     for at in $([ -z "$last" ] || grep -nxF -- "$last" "$dir/cur" | cut -d: -f1 | sort -rn); do
-      tail -n "+$((at + 1))" "$dir/cur" | grep -q '[^[:space:]]' || continue
+      [ -n "$(tail -n "+$((at + 1))" "$dir/cur" | grep '[^[:space:]]' || true)" ] || continue
       head -n "$at" "$dir/cur" > "$dir/head" && tail -n "+$((at + 1))" "$dir/cur" > "$dir/notes" || break
       if git merge-file -q "$dir/head" "$dir/base" "$dir/new" 2>/dev/null; then
         cat "$dir/head" "$dir/notes" > "$dir/plain" || break

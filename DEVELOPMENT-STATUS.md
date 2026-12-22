@@ -120,5 +120,4 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 ## Open list
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
-- The agents' documents have no common structure yet.
 - No end-to-end run of the whole flow is recorded for each project type.

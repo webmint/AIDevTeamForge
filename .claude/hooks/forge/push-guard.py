@@ -34,7 +34,7 @@ Rules (a denial names one):
       logout|refresh|setup-git|switch`, `gh auth status --show-token`, `gh ssh-key add|delete`,
       `gh repo deploy-key add|delete`.
 - G8  wrapper projects (SOURCE_ROOT of the config is a git repository of its own): no push and no
-      `gh pr create` from inside that repository; it is the client's, and the user pushes it.
+      `gh pr create` from that repository, a linked worktree of it, or a directory that is not literal; it is the client's, and the user pushes it.
       SOURCE_REPO_PUSH "allow" in the config lifts this rule; G1-G7 stay.
 - G7  no git configuration that re-routes pushes, credentials or hooks: `git config` of alias.*,
       remote.*.push|pushurl|url|mirror, remote.pushDefault, branch.*.pushRemote|remote|merge,
@@ -522,8 +522,14 @@ def unwrap(words, st):
                     # env -S "git push ...": the string is split into a command line.
                     analyse_text(rest[1][0], st.fork(), MAX_DEPTH - 1)
                     rest = rest[2:]
+                elif rest[0][0] in ("-C", "--chdir") and len(rest) > 1:
+                    st.cwd = resolve(st.cwd, rest[1][0], rest[1][1])
+                    rest = rest[2:]
+                elif rest[0][0].startswith("--chdir="):
+                    st.cwd = resolve(st.cwd, rest[0][0][len("--chdir="):], rest[0][1])
+                    rest = rest[1:]
                 else:
-                    rest = rest[2:] if rest[0][0] in ("-u", "-C") else rest[1:]
+                    rest = rest[2:] if rest[0][0] == "-u" else rest[1:]
         elif b == "sudo":
             rest = skip_opts(rest[1:], ("-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"))
         elif b == "nice":
@@ -558,12 +564,54 @@ def check_dst(dst, cfg):
                    % (dst, ", ".join(p + "*" for p in cfg.prefixes), cfg.remote))
 
 
+def git_answer(folder, *args):
+    """What git prints for args in folder, stripped; "" when it fails."""
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
+    try:
+        p = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, timeout=5, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def common_dir(folder):
+    """The real path of the git directory all worktrees of folder's repository share, or None."""
+    found = git_answer(folder, "rev-parse", "--git-common-dir")
+    return os.path.realpath(os.path.join(folder, found)) if found else None
+
+
 def check_client(eff, st, what):
-    """G8: refuse `what` in the wrapped client repository (an unknown directory passes; G1-G7 still apply)."""
+    """G8: refuse `what` in the wrapped client repository, a linked worktree of it included. In a wrapper project a
+    directory that is not literal is refused too: it may be the client's."""
     client = st["config"].client
-    if client and eff and (os.path.realpath(eff) + os.sep).startswith(client + os.sep):
+    if not client:
+        return
+    if eff is None or st["git_dir_env"]:
+        raise Deny("G8", "%s in a directory that cannot be determined literally" % what,
+                   "Name the repository: `git -C <path> push ...`, or `cd <path> && ...`, with a literal path")
+    if (os.path.realpath(eff) + os.sep).startswith(client + os.sep) or common_dir(eff) == common_dir(client):
         raise Deny("G8", "%s from the client's repository %s" % (what, os.path.basename(client)),
                    "Agents never push the client's repository; tell the user its branch and commit")
+
+
+def check_client_pr(args, st):
+    """G8 for `gh pr create`: from inside the client's repository, or for it by name (-R, --repo)."""
+    client, repo, i = st["config"].client, None, 0
+    while client and i < len(args):
+        w = args[i][0]
+        if w in ("-R", "--repo"):
+            repo = args[i + 1][0] if i + 1 < len(args) else ""
+        elif w.startswith("--repo="):
+            repo = w[len("--repo="):]
+        i += 1
+    if repo is None:
+        check_client(st.cwd, st, "gh pr create")
+        return
+    name = "/".join(repo.removesuffix(".git").split("/")[-2:]).lower()
+    urls = re.findall(r"(?m)^\S+\s+(\S+)", git_answer(client, "remote", "-v"))
+    if any(re.split(r"[:/]", url.removesuffix(".git").lower())[-2:] == name.split("/") for url in urls):
+        raise Deny("G8", "gh pr create for the client's repository %s" % repo,
+                   "Agents never open a pull request there; tell the user its branch and commit")
 
 
 def current_branch(cwd, st):
@@ -940,9 +988,14 @@ def run_segment(seg, st, depth):
     """Apply the rules to one simple command (after analysing its nested substitutions)."""
     for inner in seg.subs:
         analyse_segs(inner, st.fork(), depth + 1)
+    outer = st.cwd
     rest, xargs = unwrap(seg.words, st)
     if not rest:
         return
+    if st.cwd != outer:  # `env -C <dir> command`: the directory is that command's only
+        inner = st.fork()
+        st.cwd = outer
+        st = inner
     cmd, lit = rest[0]
     args = rest[1:]
     if not lit:
@@ -966,7 +1019,7 @@ def run_segment(seg, st, depth):
     elif b == "gh":
         words = [w for w, _ in args if not w.startswith("-")]
         if words[:2] == ["pr", "create"]:
-            check_client(st.cwd, st, "gh pr create")
+            check_client_pr(args, st)
         do_gh(args, xargs)
     elif b in PKG_RUNNERS:
         do_pkg(args, st, depth)
@@ -1036,7 +1089,7 @@ def client_repo(env, cwd, data):
             return None
         folder = os.path.dirname(folder)
     path = os.path.realpath(os.path.join(base, root))
-    return path if os.path.exists(os.path.join(path, ".git")) else None
+    return path if path != os.path.realpath(base) and os.path.exists(os.path.join(path, ".git")) else None
 
 
 def settings(env, cwd):

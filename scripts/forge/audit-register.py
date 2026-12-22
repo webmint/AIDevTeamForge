@@ -73,6 +73,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -187,15 +188,21 @@ def install_date(repo: str) -> str:
     return utc_day(min(stamps)) if stamps else datetime.date.today().isoformat()
 
 
-def renamed_to(repo: str, path: str) -> str | None:
-    """Where the file at `path` lives now, when git recorded it as renamed (also more than once); None otherwise."""
+@functools.lru_cache(maxsize=None)
+def renames(repo: str) -> tuple[tuple[str, str], ...]:
+    """(old, new) of every rename in the source repository's newest 2,000 commits that rename, oldest first."""
     out = git_read.try_text(quality_profile.source_root(repo), "log", "-M", "--diff-filter=R", "--name-status", "--format=",
                             "--relative", "-n", "2000") or ""
-    moves = [line.split("\t") for line in reversed(out.splitlines()) if line.startswith("R")]  # oldest first
+    moves = [line.split("\t") for line in reversed(out.splitlines()) if line.startswith("R")]
+    return tuple((git_read.unquote(move[1]), git_read.unquote(move[2])) for move in moves if len(move) == 3)
+
+
+def renamed_to(repo: str, path: str) -> str | None:
+    """Where the file at `path` lives now, when git recorded it as renamed (also more than once); None otherwise."""
     current = path
-    for _score, old, new in (move for move in moves if len(move) == 3):
-        if git_read.unquote(old) == current:
-            current = git_read.unquote(new)
+    for old, new in renames(repo):
+        if old == current:
+            current = new
     return current if current != path and resolve(repo, current) else None
 
 

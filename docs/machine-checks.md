@@ -105,6 +105,7 @@ In autonomous delivery an agent pushes its own branch and opens a pull request; 
 | Repository writes via gh (G5) | `gh pr merge`, approving a pull request, non-GET `gh api` calls, creating or editing repositories, creating gists, secrets, variables, workflow runs and re-runs, label writes |
 | Credentials (G6) | Reading tokens, `gh auth login/logout/token`, SSH and deploy key changes |
 | Git configuration (G7) | Config keys that re-route pushes, credentials or hooks; `git remote add/set-url/rename` |
+| The client's repository (G8) | In a wrapper project, any push and `gh pr create` from inside the source repository. `"SOURCE_REPO_PUSH": "allow"` in `.claude/project-config.json` lifts this one rule |
 
 The hook parses the shell text properly: it follows `bash -c`, `eval`, heredocs, command substitution, `xargs`, `env`, `sudo` and similar wrappers before applying the rules. A command it cannot parse that mentions git or gh with a guarded verb is refused. Scripts and interpreters (`python -c`) are out of its reach and covered by the written rule only. A refusal names the rule and suggests what to do instead, usually "report the pull request as ready for the user to merge".
 
@@ -112,7 +113,7 @@ Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autono
 
 ### Hand-back guard (autonomous mode)
 
-The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: Claude Code stops a background shell at the hand-back, so its result would be lost.
+The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: Claude Code stops a background shell at the hand-back, so its result would be lost. An agent whose own transcript shows that it has ended counts as finished even when no notification of it arrived.
 
 The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
 
@@ -222,12 +223,13 @@ A ratchet is a problem the code base cannot fix all at once, turned into a numbe
 
 - `check` compares every count with its baseline and prints `ok`, `LOWER` or `GREW`. `/frg:review`'s structural check and `/frg:verify` run it through `gate.sh`; a `GREW` line is Critical (the spec added duplication or a suppression).
 - `update` lowers baselines (it never raises one; raising a baseline is a reviewed edit of the file). `/frg:finalize` runs `check` and then `update` for every `LOWER`, and commits the baseline file.
+- `rebase` is for wrapper projects, whose baselines live in the wrapper while other people merge into the source repository. It takes the current counts as the baselines, also higher ones, and records the source commit. It refuses when the source tree has changes or commits of its own, so a feature's growth never becomes the baseline. The conductor runs it before a plan.
 - `report` produces the measurements table of an audit, with the previous audit's numbers and the trend. `/frg:audit` uses it in its structural lens.
 - `copies` is the copy trigger: for given files, it lists every block of logic that already has two or more copies (from the clone ratchet's group listing). `/frg:plan` runs it on the files the plan touches; the plan-gate and breakdown-gate run it on blocks a decision says to repeat; implementer agents run it before copying a neighbour's pattern; `/frg:fix` runs it so a fix reaches every copy; the task review and `/frg:review` run it on the lines the change added. A listed group the plan did not decide (a shared definition, "not a copy" with a reason the code bears out, or the user's answer) is Critical.
 
 When `ratchets` is unset, which is the state after setup, every mode says so and exits 0, and the copy checks fall back to a text search. Ratchets are filled in by hand when the project adopts a clone detector.
 
-`count-tools.py` is the toolbox for writing ratchet commands: it reads a number or sums from a JSON report, counts regex matches in tracked files, and turns a jscpd report into duplicated-line counts, renamed-clone counts, similar-function pairs and copy groups. It can leave out clones that are really redefinitions of the same object, such as a database migration that replaces an earlier one.
+`count-tools.py` is the toolbox for writing ratchet commands: it reads a number or sums from a JSON report, counts regex matches in tracked and new files, and turns a jscpd report into duplicated-line counts, renamed-clone counts, similar-function pairs and copy groups. It can leave out clones that are really redefinitions of the same object, such as a database migration that replaces an earlier one.
 
 Source: `scripts/forge/ratchet.py`, `scripts/forge/count-tools.py`
 
@@ -256,7 +258,7 @@ Source: `scripts/forge/check-canonical-sources.py`
 
 ### new-exports.py
 
-Lists every exported symbol a change adds, using per-language patterns from the binding. It judges nothing. Its purpose is to make the reviewer do its own reuse search instead of trusting the implementer's notes: the task reviewer (`/frg:implement`, and `/frg:fix` for its own review) and `/frg:review` get the list and search for an existing equivalent of each new export themselves. A semantic duplicate is Critical. When the patterns are unset, the reviewer lists new exports from the diff by hand.
+Lists every exported symbol a change adds, using per-language patterns from the binding. It judges nothing. Its purpose is to make the reviewer do its own reuse search instead of trusting the implementer's notes: the task reviewer (`/frg:implement`, and `/frg:fix` for its own review) and `/frg:review` get the list and search for an existing equivalent of each new export themselves. A semantic duplicate is Critical. A name that another file already declared and still declares is listed with that file, as a likely copy; one that three or more files declare counts as a convention and is not. When the patterns are unset, the reviewer lists new exports from the diff by hand.
 
 Source: `scripts/forge/new-exports.py`
 
@@ -328,7 +330,7 @@ Source: `scripts/chrome-devtools-mcp.sh`, `.claude/commands/frg/setup-wizard.md`
 | Setting | Where | Effect |
 |---|---|---|
 | `DELIVERY_MODE` | `.claude/project-config.json` | `autonomous` turns on the push guard, the hand-back guard and the conductor start note |
-| `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`, `DEFAULT_BRANCH` | `.claude/project-config.json` | Where the push guard lets agents push |
+| `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`, `DEFAULT_BRANCH`, `SOURCE_REPO_PUSH` | `.claude/project-config.json` | Where the push guard lets agents push |
 | `SOURCE_ROOT` | `.claude/project-config.json` | Wrapper mode: where code-inspecting scripts run git |
 | `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` | Environment | `1` forces the guard on, `0` off |
 | `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard (it is on otherwise) |

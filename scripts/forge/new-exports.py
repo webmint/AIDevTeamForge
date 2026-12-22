@@ -171,6 +171,8 @@ def new_exports(repo: str, base: str, entries: list[dict], profile_path: str | N
         index = entry_of(path, entries)
         if index is not None and entries[index].get("kind") == "file":
             name, declared = stem(path), known[index].get(stem(path), set())
+            if len(declared) >= CONVENTION:
+                continue  # `page`, `route`: every directory has one
             if declared or (index, name) in seen:
                 # `index`, `page`: the directory names the export. A file whose namesake is gone was moved.
                 if path in declared or not all(still_declared(repo, other, entries[index], name) for other in declared):
