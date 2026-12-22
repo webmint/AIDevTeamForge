@@ -30,7 +30,7 @@ Use `/frg:specify` instead when:
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3); `<RERUN>` `/frg:fix`; `<RECORD>` no.
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3); `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
 
 Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
@@ -46,28 +46,25 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 ### 1.0: Input Detection
 
-Determine whether `$ARGUMENTS` is a bug file path or a plain description.
-
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's `/frg:fix` is a bug or a change spec.
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's input is a bug (a file, a finding or a CI failure) or a change spec.
 
 **Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
 1. Read the bug file
-2. Extract the **Description** section as the bug description
-3. Extract the **File(s)** table — use the first file path as the `--file` target (if specified and not "(not specified)")
-4. Extract the **Severity** for context
-5. Update the bug file's **Status** from "Open" to "In Progress"
-6. Note the bug file path for later update in Phase 8
-7. Continue with Phase 1.1 using the extracted description and file
+2. The bug description is its **Description**, with **Expected Behavior** (what correct means), **Actual Behavior** and **Evidence** when it has them; the files of its **File(s)** table are the `--file` targets (none when "(not specified)")
+3. Status `Fixed`: say so and ask whether the bug came back; go on only on yes (autonomous: change nothing, return `done`)
+4. Its **Status** becomes "In Progress" in Phase 3, not before: a fix stopped at the scope check or the diagnosis leaves it `Open`
 
-**If `$ARGUMENTS` refers to a `bugs/` path that does NOT exist**: warn "Bug file not found: [path]. Treating input as a bug description." and go on as below.
+**A `bugs/` path that does not exist**: stop: "Bug file not found: [path]", with the open bugs in `bugs/`. (Autonomous: this stop and the next are `blocked (wrong input: <path>)`.)
 
-**If `$ARGUMENTS` does NOT match a bug file path**: parse the description and the optional `--file` flag.
+**A spec directory whose `spec.md` is missing or not `**Type**: change`**: stop: "This is not a change spec. Its tasks are built with `/frg:implement`; for a bug in it, describe the bug."
+
+**Anything else**: parse the description and the optional `--file` flag.
 
 ### 1.1: Read Project Rules
 
-1. Read `constitution.md`
+1. Read `constitution.md`. If it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:fix`."
 2. Read `.claude/memory/MEMORY.md`
 3. Read `CLAUDE.md` — note the Source Root (if not `.`, this is a wrapper project)
 4. Run `_implement-pipeline.md` → "Checkpoint", its **Clean start** paragraph only, now, so a staged change or a dirty source repository stops the run before the diagnosis; Phase 3 runs it again.
@@ -76,7 +73,7 @@ Determine whether `$ARGUMENTS` is a bug file path or a plain description.
 
 Based on the bug description (and `--file` flag if provided):
 
-1. **If `--file` is provided**: Read that file as the starting point
+1. **If `--file` is provided** (or a bug file lists files): read them as the starting point
 2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
 3. Read all files that appear related (up to 10 in the first scan)
 4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user (a warning only; never block the fix): "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
@@ -104,13 +101,10 @@ Test files the fix adds or updates (its **Test** line) do not count toward the 5
 
 ## PHASE 2: Diagnose
 
-Identify the root cause BEFORE writing any code.
-
 ### 2.1: Choose Diagnosis Strategy
 
 **If the bug is a runtime error** (console errors, crashes, white screens, API failures, rendering issues):
-- Launch the **runtime-debugger** agent with the bug description
-- Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+- Launch the **runtime-debugger** agent with the bug description (not installed: trace the error yourself)
 - It takes screenshots (if a browser is available), checks console/logs, traces the error to source code and reports the root cause; it fixes nothing yet. Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
 
 **If the bug is a logic error** (wrong behavior, incorrect calculations, missing validation, data issues):
@@ -123,9 +117,9 @@ Identify the root cause BEFORE writing any code.
 - Trace each error to its source file
 - Check for recent changes that may have caused the regression (`git log --oneline -10`)
 
-### 2.2a: Class Sweep
+### 2.2: Class Sweep
 
-Name the class of the defect (the kind of mistake, not this instance) and search the scopes (`.claude/quality-profile.json` → `searchScopes`, via `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) for siblings of the same class; prefer a class-level guard (a constraint, a shared validator, a catalog test) over a call-site patch. State it in the report as `Class: <class> — siblings found n, fixed n`, plus the issue number when the unfixed siblings are filed.
+Name the class of the defect (the kind of mistake, not this instance) and search the scopes (`.claude/quality-profile.json` → `searchScopes`, via `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) for siblings of the same class; prefer a class-level guard (a constraint, a shared validator, a catalog test) over a call-site patch. The siblings go into the diagnosis's **Class** line, where the user decides which the fix covers; those it does not cover stay named in the report (offer a bug file for them, `/frg:report-bug`; autonomous: under `## For the register`).
 
 ### 2.3: Select Fix Agent
 
@@ -141,6 +135,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **File(s)**: [affected file paths with line numbers]
 **Fix approach**: [what needs to change — 1-3 sentences]
 **Copies**: [the copies of the faulty logic (4.1 rule 1's command or search) and which of them the fix changes, their files in **File(s)**, or "none"]
+**Class**: [the class; the count of its siblings, the first 10 (file:line) and which of them this fix covers, their files in **File(s)**, or "no siblings"]
 **Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason; constitution 3.4 says when a test is required]
 **Fix agent**: [selected agent name]
 **Risk**: [what could go wrong with this fix]
@@ -150,24 +145,26 @@ When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope chec
 
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, review input 2), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`; their files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 
-Before writing ANY code, verify:
-
-1. **Constitution populated**: If `constitution.md` contains `to populate_`, stop immediately and inform the user: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:fix`."
-2. **Scope constraint**: The fix must touch ONLY the diagnosis's File(s) and the files of its **Test** line. If more files need changing, re-assess scope (Phase 1.3).
-
-Then run `_implement-pipeline.md` → "Checkpoint".
+Before writing any code, run `_implement-pipeline.md` → "Checkpoint". A bug file given as input: set its **Status** to "In Progress" now.
 
 ### 3.1: WIP Marker Block
 
-The `## Fix` block of the WIP marker, and its first phase:
+The `## Fix` block of the WIP marker, and its first phase. After a crash the approved diagnosis exists only here, so each line holds it whole:
 ```markdown
 ## Fix
-Bug: [short description]
+Bug: [the bug description, one line]
+Bug file: [bugs/NNN-*.md | none]
 Type: bugfix
+Root cause: …
+Fix approach: …
+Copies: …
+Class: …
+Test: …
+Fix agent: …
 ```
 `Phase: 4 (Apply Fix)`
 
@@ -176,8 +173,6 @@ Type: bugfix
 ### 4.1: Launch Fix Agent
 
 Use the Agent tool to launch the agent selected in Phase 2.3. You are the orchestrator — delegate the fix, do not write implementation code yourself.
-
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Provide the agent with all context (it reads only `constitution.md` itself; everything else comes from this prompt):
 
@@ -206,7 +201,7 @@ You are fixing a diagnosed bug.
 [As `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Rules
-1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed (their files are in File(s)) and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others
+1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
 [the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
 10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
@@ -229,15 +224,13 @@ Run `_implement-pipeline.md` → "Verify", with these checks of its own: the roo
 
 Update `.claude/wip.md` — change Phase to `6 (Code Review)`.
 
-Run `_implement-pipeline.md` → "Code Review"; input 2 is the bug, its root cause, the approved approach and the test decision (2.4). **Change:** input 2 is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
+Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:** it is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
 
 ## PHASE 7: Test Assessment
 
 Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
 Launch the **qa-engineer** agent as an independent check of the fix's tests. It runs as a separate agent every time, never a self-review.
-
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
 
@@ -251,17 +244,9 @@ If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pip
 
 Update `.claude/wip.md` — change Phase to `7.5 (Documentation)`.
 
-### 7.5.1: Load Tech-Writer Agent
+### 7.5.1: Launch Tech-Writer
 
-Read `.claude/agents/tech-writer.md`: its **full content** opens the agent prompt (Part 1). Without the file, Part 2 alone is the prompt.
-
-### 7.5.2: Launch Tech-Writer
-
-Construct the prompt with two parts:
-
-**Part 1** (if agent file exists): The full content of `.claude/agents/tech-writer.md`.
-
-**Part 2** (always included):
+Launch the **tech-writer** agent. The full content of `.claude/agents/tech-writer.md` opens the prompt (without the file, the text below alone is the prompt):
 
 ```
 A bug fix changed these files. Evaluate whether documentation needs updating.
@@ -280,18 +265,12 @@ A bug fix changed these files. Evaluate whether documentation needs updating.
 2. If so: fix doc comments it made wrong (add none) and the docs/ file
 3. If the fix only restores previously-documented behavior or is purely internal: report "No doc update needed" with justification
 
-Use the document-when/skip-when criteria from the tech-writer workflow (Part 1). For bug fixes specifically: restoring previously-documented behavior with no API signature changes qualifies as a skip.
+Use the document-when/skip-when criteria from the tech-writer workflow. For bug fixes specifically: restoring previously-documented behavior with no API signature changes qualifies as a skip.
 ```
 
-Launch the tech-writer agent with the combined prompt.
+### 7.5.2: Commit
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
-
-### 7.5.3: Commit
-
-If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`).
-
-Report the tech-writer's decision in Phase 8.3's report as: `**Documentation**: [Updated docs/features/X.md / No doc update needed — [justification]]`.
+If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`). If it changed a source file (a doc comment), run the type check and lint of "Verify" (checks 2 and 3) on it first; a failure goes to its self-repair loop.
 
 ## PHASE 8: Report & Clean Up
 
@@ -317,13 +296,13 @@ Skip when `SOURCE_ROOT` is `.`. Run `_source-repo.md` → "Squash" with the sour
 
 ### 8.1.5: Update Bug File (if applicable)
 
-If this fix was initiated from a bug file (detected in Phase 1.0):
+If the input was a bug file (1.0) that is not `Fixed` yet:
 1. Update the bug file's **Status** to "Fixed"
 2. Fill in the **Fixed** date with today's date (YYYY-MM-DD)
 3. Fill in the **Fix Notes** section with:
    - The root cause from Phase 2.4
    - A 1-2 sentence summary of what was changed
-   - The commit reference from Phase 8.1
+   - The commit reference from Phase 8.1 (wrapper mode: the source commit of 8.1.1, or the source HEAD)
 4. Commit it alone, following the **Commit Convention** in CLAUDE.md: `git add <bug file> && git commit -m "docs: bug — <bug title>"` (the form of the Memory commit, `_implement-pipeline.md` → "Memory")
 
 ### 8.2: Delete WIP Marker
@@ -338,7 +317,7 @@ Delete `.claude/wip.md`.
 **Bug**: [user's description]
 **Root cause**: [what was wrong]
 **Fix**: [what was changed, 1-2 sentences]
-**Class**: [class — siblings found n, fixed n; issue #n for the rest, if filed]
+**Class**: [class — siblings found n, fixed n; the rest: file:line each, and their bug files when filed]
 
 [`_implement-pipeline.md` → "Report Block": Changes and Verification]
 
@@ -346,10 +325,12 @@ Delete `.claude/wip.md`.
 
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 
-**Documentation**: [Updated docs/api/X.md / No public API changes — skipped]
+**Documentation**: [updated docs/features/X.md / no doc update needed — justification]
 
 **Commit**: `fix([area]): [description]`
 ```
+
+A bug file whose **Feature** is a spec: end with `Next: /frg:verify specs/<KEY|NNN>-*`.
 
 **Change:** `**Now**`, `**After**`, `**Answers**` (or the spec path) replace Root cause, Fix and Class. The commit line is `feat(...)` (direct change) or "WIP, squashed at /frg:finalize" (change spec). A change spec's report ends with: `Next: /frg:review specs/<KEY|NNN>-*`, then `/frg:verify`, then `/frg:finalize`.
 
