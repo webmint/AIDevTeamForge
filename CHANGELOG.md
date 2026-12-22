@@ -23,8 +23,14 @@ The project templates and the storage rules, read against the commands as they a
   - It said type check, lint and build run on all changed files after each task; in a batch the build and the full test suite run at the end of each wave. The guards that really are hooks are listed.
   - Session state and crash recovery were described twice, with checkpoints "at each phase" that are not made. One description each, `/frg:fix` included.
   - `gate.sh` takes the bare command: `cd <dir> && …` becomes `-C <dir>`, and a trailing `| head` is dropped, since it hides the exit code.
+  - It reaches the main session and every subagent, so it says whom a rule is for: the session state and the rules on messages are the main session's; an agent that cannot ask the user stops and reports.
+  - The code rules are one short list that points at the constitution (22 rules became 16). SOLID, DRY and KISS, the search rule and the read rule stood in both files in different words.
+  - The reading budget sent any survey of more than 5 files to a cheaper search agent, reviewers and implementers included. It is now for finding where something is; what a command names, and every file changed or reviewed, the agent reads itself. The autonomous rules say the same.
+  - "Stop and report the question" does not stop a conductor runner at points it decides itself; result blocks and gate return lines keep their ids; the context guard and the commit forms say whom and which repository they are for.
+  - Resuming an agent cut off by an error no longer reads as if a repair or a re-review could reuse one.
   - WIP and checkpoint commit forms as the commands write them; the feature's review, verification and summary files are listed.
 - **Storage rules:** `In Progress` on a task means its batch gate failed; on a spec, a built change spec. A feature's spec stays `Approved` until `/frg:verify`, which no longer says otherwise.
+- **`/frg:finalize`** resumes a tech-writer cut off by an error before it goes on without docs. **`/frg:implement`** reports criteria in words. Gate reviewers are no longer told to read `CLAUDE.md` again: they already have it.
 - **`/frg:setup-wizard`** says how to find the type-check and lint commands and writes them without `| head`; two placeholders the template never had are gone. `update.sh` fills a missing type-check command the same way.
 
 ### Added

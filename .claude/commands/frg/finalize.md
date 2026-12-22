@@ -136,7 +136,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification and skip.
 
-If the tech-writer agent fails (error, timeout, context limit):
+If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
 ```
 ⚠️ Tech-writer failed: [error]. Feature docs may be incomplete.
 Proceeding with squash — you may need to manually write/update docs after PR creation.
