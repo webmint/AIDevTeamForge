@@ -14,6 +14,10 @@ research/
 audits/
   YYYY-MM-DD-audit.md                  # Adversarial codebase audits (/frg:audit) — periodic, dated, not auto-committed
   .gitignore                           # Auto-created on first /frg:audit run (excludes .tmp-* files)
+  .gitattributes                       # register/*.md merge=union (created with the register)
+  register/<id>.md                     # Findings register: one new-code Critical or High finding per file, an append-only
+                                       # log of sightings; kept by scripts/forge/audit-register.py, committed with the report
+  register/debt-<hash>.md              # Old-code debt of one source file (counts per audit); never blocks
 
 decompositions/
   YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed
@@ -224,7 +228,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
 /frg:report-bug   → creates bugs/NNN-description.md
 /frg:fix      → updates bugs/NNN-description.md status to Fixed (when given a bug file); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
-/frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain)
+/frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
 /frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
 /frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
 ```

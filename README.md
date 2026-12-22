@@ -98,7 +98,7 @@ You approve every spec, every plan and the pull request before it opens; then an
 specs/<KEY|NNN>-feature-name/   # everything for one feature
   research-report.md  spec.md  plan.md  tasks/  gates/  reviews/  verification.md  summary.md
 bugs/                           # bug reports
-audits/                         # /frg:audit reports
+audits/                         # /frg:audit reports and the open-findings register
 decompositions/                 # /frg:decompose ticket trees
 ```
 

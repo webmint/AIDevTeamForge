@@ -25,6 +25,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `spec_paths.py` | Gives the spec-gate reviewer the files the spec cites | Spec-gate, before the reviewer | Informational |
 | `verify_citations.py` | Every reviewer finding quotes real code | Spec-gate, after each review round | Finding goes back to the reviewer, then "unverified" |
 | `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
+| `audit-register.py` | Audit findings are kept once across audits and developers; only new code can block, old code is counted as debt | `/frg:audit` (broad mode) | Information: closed findings drop out; severity never changes |
 | `ratchet.py` | Counted problems (duplication, suppressions) never grow; copies are decided | `/frg:review`, `/frg:verify`, `/frg:finalize`, `/frg:audit`, `/frg:plan`, task review, implementers | A `GREW` line or an undecided copy is Critical |
 | `count-tools.py` | Helper counters for ratchets | Inside ratchet commands | n/a |
 | `hub-files.py` | Files every feature edits get a decision | `/frg:plan`, `/frg:review`, `/frg:verify` | Undecided hub edit is a Warning |
@@ -197,6 +198,12 @@ The audit gate stops new feature work from piling up on top of unaddressed struc
 Without an issue tracker (the command set to `""`), the cadence and triage still apply and the triage table is the record. When the tracker cannot be reached, the open-issues part is reported as unknown and does not block. `check-pr --base <ref>` is meant for CI: it fails a change that adds a spec while the gate is blocked, unless the spec carries a remediation line or started legally. No Forge command runs it; wiring it into CI is up to the project.
 
 Source: `scripts/forge/audit-gate.py`; `.claude/commands/frg/specify.md` (step 0.4), `.claude/commands/frg/audit.md`
+
+### audit-register.py
+
+Keeps `audits/register/` for `/frg:audit`. Each finding's quoted line is dated with `git blame` against the day Forge was installed: a new-code Critical or High finding gets its own file, named by a hash of its path, rule id (`rules` lists them) and quote; an old-code finding only counts toward its source file's debt record, which never blocks. `compact` drops what closed (or whose debt cleared) over 30 days ago and trims each log to its first and last three lines; `check` marks each open finding seen when its quoted line is still in the file (whitespace aside) and closed when it is gone; `add` takes the audit's findings in rank order, gives a known one another "seen" line (reopening a closed one) instead of a new file, skips a quote under 20 characters, registers at most 15 new and 60 open High findings (Critical always), and writes each read file's debt counts; `accept` and `close` record a decision by hand; `list` prints the open findings, the accepted count and the ten files with the most debt. Paths are tried in the source root first, then the workspace root. Lines are only appended and `audits/.gitattributes` sets `merge=union`, so concurrent updates merge cleanly in local git; a record's state comes from the dates of its lines (`closed` wins a tie), so the merge order does not matter. The number of sightings never changes a severity.
+
+Source: `scripts/forge/audit-register.py`, `.claude/commands/frg/audit.md` (Phase 1 step 6, 4.4)
 
 ## Code quality checks
 

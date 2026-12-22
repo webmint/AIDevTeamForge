@@ -5,6 +5,36 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.71.0] - 2026-12-22
+
+`/frg:audit` keeps a register of its open findings, and the command's review (a logic pass and a duplication pass). The command is not split: the compaction measurement of 1.66.0 showed a command body comes back whole, so its size alone is no reason.
+
+### Added
+- **Findings register** (`audits/register/`, `scripts/forge/audit-register.py`). A broad audit keeps what it finds, and the next audit, by any developer, starts from it instead of re-reading the last 90 days of `specs/*/review.md` (whose Criticals were fixed before verify, and whose matching of a pattern name against a review's words could not match). Built on common practice:
+  - **Only new code can block** ("clean as you code", as SonarQube's new-code quality gate). `git blame` dates each finding's quoted line against the day Forge was installed (the first commit of `.claude/template-version`). A theme blocks only with a Critical finding in new code, or when it grew with new-code findings (escalated); a theme whose findings are all old code is drafted as `touch-rule` (fix it when a change touches the file) and never blocks. Blame ignores whitespace changes and moved lines (`-w -M`), compares UTC days, and a shallow clone is refused unless a reference date is given. Before, every theme with a Critical blocked, so the first audit of a legacy project stopped all feature work.
+  - **Old code is debt, counted per file** (like a static analyser's baseline, e.g. PHPStan's): one record per source file with its Critical and High counts and rules as of each audit; cleared when an audit reads the file and finds none. The report shows the debt totals and the ten worst files instead of hundreds of items.
+  - **Stable identity** (like a SARIF fingerprint): every finding now carries a `Rule:` id from a fixed list (`audit-register.py rules`), and a new-code record's name is a hash of its file, rule and quoted line (one path form). A known finding gets one more `seen` line, never a second record, and the agents receive the open list (`list --open`) with "do not report these again".
+  - **Bounded**: at most 15 new and 60 open High records (Critical always); a quote under 20 characters (`}`, `return null;`) is report only. `accept <id> --reason` records a finding the team will not fix (not counted, never reopened, closed when its line goes); `close` closes one by hand.
+  - **Mechanical re-check**: at the start of each audit an open finding whose quoted line is still in its file is seen again, the others closed; closed records are dropped 30 days later (found again before that, they reopen). Severity never rises with the number of sightings (the old recurring check raised it by one or two levels).
+  - **Several developers**: lines are only appended and `audits/.gitattributes` sets git's built-in `merge=union`; a record's state comes from the dates of its lines (`closed` wins a tie), so either merge direction gives the same answer. Some hosts' web merge ignores merge attributes (merge the base branch locally), and a record deleted on one side while appended to on the other is a modify/delete conflict (`git rm` it).
+
+### Fixed
+- **`--since-last` has a base without a committed report.** The changed files were taken from the commit that added the previous report, which a report left uncommitted (the default) does not have. Then, and in wrapper mode (the report and the sources live in different repositories), the base is the last source commit on or before the report's date, on the source repository's own default branch.
+- **The default branch is read** from `.claude/project-config.json`; the integration-ref chain used it without reading it.
+- **`--uncommitted` sees new files** (untracked, under the search scopes, never `audits/`).
+- **One rule for module batching**: Phase 3.4 said module fan-out happens above 200 files; Phase 2 fans out by module at 50–200 files and samples above that.
+
+### Changed
+- Said once: the Source Root and the `audits/` location (three statements), the facts-only prompt rule, the temp-file deletion, the two "without an issue tracker" notes. A history reference, a note about the Forge repository's own audit file, the Phase 6 closing note (the report's Methodology says it) and two agent instructions the Adversarial Preamble and the Output Contract already give were removed. The `[RECURRING]` tags and the recurring bonus of the Top 10 score are gone with the old lookup; the ranking (now 4.4) runs before the register update (4.5), so the register takes findings in rank order.
+- `audit.md`: 49,048 → 48,192 bytes; the size test's ceiling lowered to match.
+- `storage-rules.md`, `README.md` (the `audits/` line), docs: `docs/other-commands.md` (the register, the `--since-last` base, untracked files, module batching), `docs/machine-checks.md` (the new script), `docs/install-update-files.md` (the register files).
+- Template version: 1.70.17 → 1.71.0
+
+### For existing projects
+- `update.sh` replaces `frg/audit.md` and `storage-rules.md` and adds `scripts/forge/audit-register.py`; an edited copy is backed up. No setting changes.
+- The first broad audit after the update starts the register; commit `audits/register/` and `audits/.gitattributes` with the report when you keep audits in git.
+- Not measured: the script has unit tests on real git repositories (line ages from back-dated commits, the limits, accepted findings, debt clearing, and two-branch union merges: two appends, and the same new finding added on both sides); the command was checked by reading and an independent review.
+
 ## [1.70.17] - 2026-12-22
 
 The documentation checked against the commands after the 1.70.x reviews. Documentation only; no command changes.
