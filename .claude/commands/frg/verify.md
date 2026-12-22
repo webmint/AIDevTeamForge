@@ -120,7 +120,7 @@ A criterion that is FAIL or PARTIAL, and a failed type check, lint or build (4.2
 
 ## PHASE 3.5: Intent Check
 
-The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK; when covering it needs more than a small fix, the verdict is REJECTED and the surface goes into the rework's request (Phase 8). A surface the user excludes is closed.
+The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK; when covering it needs new behaviour or new ACs, the verdict is REJECTED and the surface goes into the rework's request (Phase 8). A surface the user excludes is closed.
 
 ## PHASE 4: Integration Check
 
@@ -149,8 +149,8 @@ Run these on the changed files (Phase 1 step 6). Run each command check through 
 
 **The verdict**:
 - **APPROVED**: every criterion PASS (MANUAL and SKIPPED rows listed for the user), no Critical issue, the type check, lint and build pass, and no included intent surface is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
-- **NEEDS WORK**: a Critical issue, a FAIL or PARTIAL criterion, or a failed check that code can fix.
-- **REJECTED**: the spec itself is wrong (the request cannot be met as specified, or meeting it needs another design); the rework is a new feature (Phase 8).
+- **NEEDS WORK**: a Critical issue (a FAIL or PARTIAL criterion and a failed check are Critical: 3.4).
+- **REJECTED**: the spec itself is wrong (the request cannot be met as specified, or meeting it needs another design), or an included intent surface needs new behaviour or new ACs (Phase 3.5); the rework is a new feature (Phase 8).
 
 Read `.claude/commands/_writing.md` → "Reports" first, then save the report to `specs/[feature]/verification.md` (a rerun overwrites it):
 
@@ -163,9 +163,9 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 **Date**: [date/time]
 
 ### Acceptance Criteria
-[The table of 3.3 (or 3.3-fallback), with its evidence and notes]
+[The table of 3.3 (or 3.3-fallback), with its evidence and notes; for a structural spec, one row per AC with its command result: hits or count]
 
-**Result**: [ALL PASS / X of Y PASS]
+**Result**: [ALL PASS / X of Y PASS][; M manual, S skipped]
 **Verified by**: [the ac-verifier agent, in a browser or via the API | the ac-verifier agent; frontend criteria by code reading, Chrome MCP not available | commands (structural spec) | code reading — AC verification switched off in this project / no ac-verifier agent configured / Chrome MCP not available in browser-only mode]
 
 ### Intent Check
@@ -243,7 +243,7 @@ Show the user the verification report and recommend next action, in words (`CLAU
 
 - If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open, one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
-- If REJECTED: "The spec itself needs revisiting: [the fundamental problem]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:specify` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
+- If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:specify` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 
@@ -287,7 +287,7 @@ Based on the number of Critical + Warning issues, add context-aware guidance:
 **7+ issues:**
 ```
 [N] issues found. This many failures may mean the spec or the plan was wrong:
-check that before fixing them one by one (a wrong spec is REJECTED, a new feature).
+check that before fixing them one by one.
 ```
 
 ### 9.3: Offer Batch Bug Filing
@@ -339,4 +339,4 @@ After fixes, run `/frg:verify` to confirm.
 
 ### 9.5: Task Files
 
-After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to the task file whose code it concerns.
+After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to the task file whose code it concerns, as a note under its Completion Notes; the task's `Status` stays Complete.
