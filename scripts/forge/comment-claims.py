@@ -201,7 +201,7 @@ def main(argv: List[str] | None = None) -> int:
     except SystemExit as exc:
         return 2 if exc.code else 0
     try:
-        repo, base, _workspace = comment_lint._resolve(args.base, args.profile)
+        repo, base, _workspace = comment_lint._resolve(args.base, args.profile, args.head)
         if args.head:
             comment_lint.git(repo, "rev-parse", "--verify", args.head + "^{commit}")
         listed, count = claims(repo, base, args.head)

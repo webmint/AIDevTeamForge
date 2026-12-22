@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The `/frg:review-pr` review (a logic pass and a duplication pass, checked against `/frg:review` as it is after 1.70.12–1.70.16).
 
 ### Fixed
-- **The comment lint reads the pull request.** The reviewer was told to run `comment_lint.py`, which reads the working tree: it judged the comments of your local branch and missed the PR's. The script has `--head <rev>` now, as `comment-claims.py` had, and `/frg:review-pr` gives the reviewer its output for the PR's commit.
+- **The comment lint reads the pull request.** The reviewer was told to run `comment_lint.py`, which reads the working tree: it judged the comments of your local branch and missed the PR's. The script has `--head <rev>` now, as `comment-claims.py` had (both take their default base from that revision), and `/frg:review-pr` gives the reviewer its output for the PR's commit.
 - **The review works when the view command cannot run.** The review after a PR falls back to a mode that denies `gh` and relied on the git refs, but `/frg:review-pr` needed the view's head commit to accept them, so nothing was left to review. Now a view that cannot run leaves the title, author, description and issue unknown (said under "Not reviewed") and the fetched commit is reviewed; the command stops only when neither the commands nor the ref answers. A PR the host does not know still stops.
-- **The author's spec is left out.** The PR's diff carried `specs/` and the other Forge records into the review that is meant to be independent of them. They are excluded, as in `/frg:review`, and named under "Not reviewed".
+- **The author's spec is left out.** The PR's diff carried `specs/` and the other Forge records into the review that is meant to be independent of them. The `.md` files of those folders are left out and named under "Not reviewed"; other files there are reviewed, since a project without Forge may keep code in a folder of that name.
 - **A High security finding is BLOCK**, as `/frg:verify` treats it. Before, a High that was not cheap to fix could end in APPROVE WITH WARNINGS.
 - **Test findings count.** They had no severity and no line in the header, so untested criteria could end in APPROVE. Each has a severity now (an untested criterion is at least a Warning) and counts toward the verdict.
 - **A tracker that cannot be read is no traceability finding.** Only a PR that names no issue the tracker knows is.
@@ -24,7 +24,7 @@ The `/frg:review-pr` review (a logic pass and a duplication pass, checked agains
 - Template version: 1.71.0 → 1.71.1
 
 ### For existing projects
-- `update.sh` replaces `frg/review-pr.md` and `scripts/forge/comment_lint.py`; an edited copy is backed up. No setting changes.
+- `update.sh` replaces `frg/review-pr.md`, `scripts/forge/comment_lint.py` and `scripts/forge/comment-claims.py`; an edited copy is backed up. No setting changes.
 - Not measured: the ref fetch, the exclusions and `--head` were run on a small test repository; the command text was checked by reading and an independent review.
 
 ## [1.71.0] - 2026-12-22

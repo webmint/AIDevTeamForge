@@ -378,6 +378,26 @@ class ChangedLinesOnly(Case):
         code, _o, err = self.run_lint("--head", "no-such-rev")
         self.assertEqual((code, "no-such-rev" in err), (2, True))
 
+    def test_head_default_base_deleted_file_and_stats(self):
+        self.write("src/old.js", "// From AC-1.\nconst o = 1;\n")
+        self.write(".claude/quality-profile.json", json.dumps({"integrationRef": "main"}))
+        self.commit()
+        self.git("checkout", "-q", "-b", "pr")
+        os.remove(os.path.join(self.root, "src", "old.js"))
+        self.write("src/pr.js", "// From AC-4.\nconst n = 1;\n")
+        self.commit()
+        self.git("checkout", "-q", "main")
+        self.write("src/later.js", "// From AC-8.\nconst k = 1;\n")
+        self.commit()
+        profile = os.path.join(self.root, ".claude", "quality-profile.json")
+        for extra, wanted in (([], "src/pr.js:1: C1"), (["stats"], "source: added=2 ")):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cl.main(extra + ["--head", "pr", "--profile", profile])
+            self.assertIn(wanted, out.getvalue())
+            self.assertNotIn("later.js", out.getvalue())
+            self.assertNotIn("old.js", out.getvalue())
+
     def test_ratio_flag_and_threshold(self):
         self.write("src/h.js", "// a why\n" * 9 + "\n" + "const h = 1;\n" * 11)
         code, out, _e = self.run_lint("--ratio", "35")

@@ -9,7 +9,7 @@ Usage:
   python3 scripts/forge/comment_lint.py [--base <rev>] [--head <rev>] [--ratio <percent>] [--profile <path>]
   python3 scripts/forge/comment_lint.py stats [--base <rev>] [--head <rev>] [--profile <path>]
 
-The base defaults to the merge base of HEAD with `integrationRef` (`.claude/quality-profile.json`); without a profile
+The base defaults to the merge base of HEAD (or `--head`) with `integrationRef` (`.claude/quality-profile.json`); without a profile
 or an `integrationRef`, pass `--base`. The change is the working tree against the base (committed, uncommitted and
 untracked files); with `--head` (`/frg:review-pr`, whose working tree is not the pull request) it is `<base>..<head>`,
 files read at the head. Git runs in the source root (`SOURCE_ROOT` in `.claude/project-config.json`, see
@@ -752,8 +752,8 @@ def _project_key(workspace: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _resolve(base: Optional[str], profile_path: str) -> Tuple[str, str, str]:
-    """(source repo, base commit, workspace)."""
+def _resolve(base: Optional[str], profile_path: str, head: Optional[str] = None) -> Tuple[str, str, str]:
+    """(source repo, base commit, workspace); the default base is the merge base of `head` (or HEAD) with the ref."""
     workspace = os.path.dirname(os.path.dirname(os.path.abspath(profile_path)))
     repo = quality_profile.source_root(workspace)
     if base is None:
@@ -764,7 +764,7 @@ def _resolve(base: Optional[str], profile_path: str) -> Tuple[str, str, str]:
         ref = profile.get("integrationRef") if isinstance(profile, dict) else None
         if not isinstance(ref, str) or not ref:
             raise LintError("integrationRef is unset in the quality profile; pass --base")
-        base = git(repo, "merge-base", "HEAD", ref).strip()
+        base = git(repo, "merge-base", head or "HEAD", ref).strip()
     if not base or base.startswith("-"):
         raise LintError(f"not a revision: {base!r}")
     try:
@@ -803,11 +803,11 @@ def run(argv: List[str]) -> int:
     except SystemExit as exc:
         return 2 if exc.code else 0
     try:
-        repo, base, workspace = _resolve(args.base, args.profile)
+        if args.head is not None and (not args.head or args.head.startswith("-")):
+            raise LintError(f"not a revision: {args.head!r}")
+        repo, base, workspace = _resolve(args.base, args.profile, args.head)
         head = None
         if args.head is not None:
-            if not args.head or args.head.startswith("-"):
-                raise LintError(f"not a revision: {args.head!r}")
             head = git(repo, "rev-parse", "--verify", args.head + "^{commit}").strip()
         added = added_line_numbers(repo, base, head)
     except (LintError, quality_profile.ProfileError) as exc:

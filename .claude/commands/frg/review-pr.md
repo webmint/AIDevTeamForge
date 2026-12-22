@@ -46,7 +46,7 @@ Presets the wizard offers (any host works with its own commands):
 
 ## PHASE 1: Load Context
 
-**Source Root**: Read `.claude/project-config.json` for `SOURCE_ROOT`. When it is not `.` (wrapper mode), run every git, PR and issue command inside that directory and tell the agents that changed paths are relative to it.
+**Source Root**: Read `.claude/project-config.json` for `SOURCE_ROOT`. When it is not `.` (wrapper mode), run every git, PR and issue command inside that directory (the `scripts/forge` scripts run from the project root and find it themselves) and tell the agents that changed paths are relative to it.
 
 **Cleanup on every stop**: once step 5 has created refs under `refs/forge/review-pr/`, delete them (`git update-ref -d <ref>`) before any later stop, as PHASE 6 does.
 
@@ -57,12 +57,12 @@ Presets the wizard offers (any host works with its own commands):
    - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review-pr`."
 3. **Resolve the PR number** from `$ARGUMENTS`:
    - A number or a URL: use the number.
-   - An issue key: when `PR_SEARCH_COMMAND` is unset, ask for the PR number. Otherwise run it with `<KEY>` replaced by the key (never by other text of the argument). One PR: use it. Several: list them and ask which one. None: say so and stop. Never guess a number.
+   - An issue key: when `PR_SEARCH_COMMAND` is unset, ask for the PR number. Otherwise run it with `<KEY>` replaced by the key (never by other text of the argument). One PR: use it. Several: list them and ask which one. None: say so and stop. It cannot run: ask for the PR number. Never guess a number.
 4. **Load the PR**: run `PR_VIEW_COMMAND` with `<N>` replaced. Take the title, description, author, head branch, base branch, URL and head commit.
    - No author in the output (a `PR_VIEW_COMMAND` from before 1.58): the author is unknown; say so under "Not reviewed". Never infer the author from the issue's assignee, a commenter or a commit.
    - A URL argument: when the view's URL is not the argument's URL (host and path up to the number), stop: the URL belongs to another repository, and the commands review this project's repository only.
    - The host answers that there is no such PR: stop and say so.
-   - The command cannot run (denied by the session's permissions, not installed, no network): the base branch is `DEFAULT_BRANCH`, the title, description, author, URL and head commit are unknown; say so under "Not reviewed" and go on with step 5.
+   - The command cannot run (denied by the session's permissions, not installed, no network): the base branch is `DEFAULT_BRANCH`, the title, description, author, URL and head commit are unknown; say so, and that the base is assumed, under "Not reviewed" and go on with step 5.
 5. **Fetch the PR head** (when `PR_HEAD_REF` is set; `<remote>` = `PR_REMOTE`). When `PR_HEAD_REF` contains `<HEAD>`, replace it with the head branch name read from the view output (for example `headRefName` in `gh`, `source_branch` in `glab`, `source.branch.name` in the Bitbucket API). The name is text the PR author chose: use it only when it matches `^[A-Za-z0-9._/-]+$` and `git check-ref-format "refs/heads/<name>"` succeeds, and pass the refspec single-quoted. No head branch known, or a name that fails either check (for example one with `@`, `#`, `+` or non-ASCII characters): do not fetch; treat it as a failed fetch and give the reason under "Not reviewed".
    ```
    git fetch <remote> +<PR_HEAD_REF>:refs/forge/review-pr/<N> +refs/heads/<base branch>:refs/forge/review-pr/<N>-base
@@ -70,9 +70,9 @@ Presets the wizard offers (any host works with its own commands):
    ```
    - When `git rev-parse refs/forge/review-pr/<N>` is not the view's head commit (a short hash of at least 7 hex characters in the view matches as a prefix; a view without a head commit counts as a mismatch; mismatch: a push since the view, or a remote that is not the repository the PR commands read), treat it as a failed fetch. When step 4 had no view at all, review the fetched commit and say under "Not reviewed" that nothing confirms it is the PR's latest.
    - A failed fetch or an empty merge-base (shallow clone): delete the refs, continue with the diff only, and say so under "Not reviewed".
-5a. **The diff and the changed files**, without Forge's own records (`specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`: the author's spec and reports are not evidence here; name what was left out under "Not reviewed"):
-   - With the PR head: `git diff <merge-base> refs/forge/review-pr/<N> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions'` (`--name-only` for the files; per path when it is too large for one output).
-   - Without it: `PR_DIFF_COMMAND` with `<N>` replaced, skipping those folders. Too large for one output: re-run it piped through `sed -n '<a>,<b>p'` for consecutive line ranges; stop at what fits and list the remaining files under "Not reviewed". When this command cannot run either, stop: "⛔ The pull request cannot be read: neither its commands nor its git ref answered."
+5a. **The diff and the changed files**, without Forge's own records (the `.md` files under `specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`: the author's spec and reports are not evidence here; anything else in those folders is reviewed). Name each path left out under "Not reviewed". Nothing left: skip PHASES 2–5, say "no code changed", verdict `APPROVE`.
+   - With the PR head: `git diff <merge-base> refs/forge/review-pr/<N> -- . ':(exclude)specs/*.md' ':(exclude)bugs/*.md' ':(exclude)research/*.md' ':(exclude)audits/*.md' ':(exclude)decompositions/*.md'` (`--name-only` for the files; per path when it is too large for one output).
+   - Without it: `PR_DIFF_COMMAND` with `<N>` replaced, skipping those records; the changed files are the paths in it. Too large for one output: re-run it piped through `sed -n '<a>,<b>p'` for consecutive line ranges; stop at what fits and list the remaining files under "Not reviewed". When this command cannot run either, stop: "⛔ The pull request cannot be read: neither its commands nor its git ref answered."
    - **Never write the diff to a file** (`/tmp/*.diff` or similar) and read it back: a saved diff is stale the moment the PR gets a new commit, and nothing invalidates it.
 6. **Issue** (when `ISSUE_TRACKER` is not `none`):
    - Candidates, in order: the key from step 3; for `github`, the issues the view lists as closed by the PR (`closingIssuesReferences`) and `Closes|Fixes|Resolves #<n>` in the description; then every match of `ISSUE_KEY_PATTERN` in the title, the head branch name and the description. Try them in order: the first one the tracker returns is the issue. A key the tracker does not know (`SHA-256`, `UTF-8`) is skipped.
@@ -95,7 +95,7 @@ Presets the wizard offers (any host works with its own commands):
 PHASES 2–5 are independent: launch them together.
 
 **Every agent gets** (facts only, `CLAUDE.md` → "Prompts for Agents"), besides what its phase names:
-- the diff and the changed files (step 5a), and how to read them. With the PR head: a file with `git show refs/forge/review-pr/<N>:<path>`, a scoped diff with `git diff <merge-base> refs/forge/review-pr/<N> -- <paths>`. The working tree is not the PR: use it to search for existing patterns, never as the PR's version of a changed file, and run no script that reads the change from it;
+- the diff and the changed files (step 5a), and how to read them. With the PR head: a file with `git show refs/forge/review-pr/<N>:<path>`, a scoped diff with `git diff <merge-base> refs/forge/review-pr/<N> -- <paths>`. With or without the head, the working tree is not the PR: use it to search for existing patterns, never as the PR's version of a changed file, and run no script that reads the change from it;
 - the criteria list and step 6a's instruction; when an issue resolved, the PR description too, labelled as the author's claim to verify;
 - the MEMORY.md entries for its area;
 - "The author's skill level is unknown: verify every claim against the file content, not against the diff's framing. A constitution violation is Critical."
@@ -109,12 +109,12 @@ PHASES 2–5 are independent: launch them together.
 Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and include its full content as the opening section of the prompt; when it does not exist, do the pass yourself: _Covered by the main session; no code-reviewer agent configured._). Give it:
 1. `constitution.md` in full.
 2. The checklist `.claude/checklists/task-review.md`, when it exists and its `**Gate**:` line does not say `off`: report every failed item by its id.
-3. With the PR head, the output of `python3 scripts/forge/comment_lint.py --base <merge-base> --head refs/forge/review-pr/<N>` (its input for the comment rule, TR-27); without it, the reviewer reads the added comments in the diff.
+3. With the PR head, the output of `python3 scripts/forge/comment_lint.py --base <merge-base> --head refs/forge/review-pr/<N>` (a `C` line is Critical, also with the checklist off); without it, the reviewer reads the added comments in the diff.
 4. Instruction: "Run your whole checklist at maximum strictness. For architecture and patterns, search the rest of the repository (not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds; find the PR's new exports in the diff. A new way of doing something the repository already has a pattern for is at least a Warning, even when the new code works and even in a small bug fix: a minimal-change framing does not excuse leaving the codebase less consistent. A hand-written type that overlaps a generated or shared type is Critical. A fix that reads a value from another field or source names each place that writes that source and what it writes there; a fix not checked that way says 'unverified'."
 
 ## PHASE 2.5: Comment and Document Truth
 
-Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it with `git show refs/forge/review-pr/<N>:<path>`, not from the checkout." Each false sentence is a **Warning** under Constitution & Architecture.
+Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names, not the list above. Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it with `git show refs/forge/review-pr/<N>:<path>`, not from the checkout." Each false sentence is a **Warning** under Constitution & Architecture.
 
 ## PHASE 3: Security Review
 
@@ -130,11 +130,11 @@ Launch the **qa-engineer** agent with the PR's test files and the checklist `.cl
 
 ## PHASE 6: Report
 
-Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). Never lower an agent's severity or soften the verdict: if you disagree with a rating, add a note under it. A constitution violation from any agent is Critical. Then print:
+Delete the refs step 5 created (`git update-ref -d refs/forge/review-pr/<N>` and `…/<N>-base`). Never lower an agent's severity or soften the verdict: if you disagree with a rating, add a note under it. Then print:
 
 ```
-PR #<N> — <title> — <issue key, or "no issue">
-<URL, or "URL unknown"> @ <head commit, short> — by <author, or "unknown">
+PR #<N> — <title, or "title unknown"> — <issue key, "no issue", or "issue not read">
+<URL, or "URL unknown"> @ <the reviewed commit, short> — by <author, or "unknown">
 
 Code review: Critical <n> | Warning <n> | Info <n>
 Security: Critical <n> | High <n> | Medium <n> | Info <n>
@@ -166,7 +166,7 @@ Verdict: APPROVE | APPROVE WITH WARNINGS | REQUEST CHANGES | BLOCK — open ques
 The Open questions section merges the agents' lists and step 6a's open questions, one item per point; `<n>` counts its items. Open questions do not count toward the verdict. An agent finding on an open point keeps its severity; add a note under it naming the open question.
 
 - `BLOCK`: any Critical, in any section, or a High security finding (as `/frg:verify` treats it).
-- `REQUEST CHANGES`: any Warning, High or Medium finding that is cheap to fix before merge.
+- `REQUEST CHANGES`: any other Warning, High or Medium finding that is cheap to fix before merge.
 - `APPROVE WITH WARNINGS`: the remaining findings belong in follow-up issues; say why for each.
 - `APPROVE`: no findings above Info / Low.
 
