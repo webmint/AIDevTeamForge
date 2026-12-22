@@ -64,7 +64,8 @@ class AgentSharedRulesTest(unittest.TestCase):
     def test_the_prompt_carries_the_full_rules(self):
         rules = implementer_rules()
         for part in ("`Reuse check: <symbol> — searched <query / scope>, found <X | nothing>",
-                     "ratchet.py copies --files", "JS keeps typed `@param`/`@returns`"):
+                     "ratchet.py copies --files", "JS keeps typed `@param`/`@returns`",
+                     "about 6 for a contract or invariant", "a non-obvious decision"):
             self.assertIn(part, rules)
 
     def test_no_template_repeats_the_prompt(self):

@@ -91,4 +91,4 @@ Never do step 3 before step 2 is fully complete.
 4. Test migrations on a copy of production data
 5. Document the migration path for other developers
 6. Keep the backwards compatibility layer as thin as possible
-7. **Comments**: a doc comment only on public API whose name and types do not say it all, 1–2 lines; an inline comment only for a why, an invariant or a file to keep in step; never an id (ticket, spec, AC, task), `§`, history, a date or a restatement of the code
+7. **Comments**: a doc comment only on public API whose name and types do not say it all, 1–2 lines (up to about 6 for a contract or invariant), without types in TypeScript; an inline comment only for a why, an invariant, a non-obvious decision or a file to keep in step; never an id (ticket, spec, AC, plan, decision, task, phase; test titles keep their AC id), `§`, a date, a branch name, history or a restatement of the code. A comment rule in your prompt replaces this one
