@@ -5,6 +5,24 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.15] - 2026-12-22
+
+The `/frg:finalize` review (a logic pass and a duplication pass). The documentation and the summary missed the fixes made after the tasks, the push check before the squash looked the wrong way, and `/frg:fix` had the same check.
+
+### Fixed
+- **The changed files come from git.** Finalize built the list for the tech-writer and the summary from the tasks' Completion Notes, which never list the `/frg:fix` runs after `/frg:review` and `/frg:verify`. It now takes them as `/frg:review` Phase 1 step 6 does (the diff against the merge base), after reading the default branch it needs.
+- **The squash is skipped when any of its commits is on a remote.** `/frg:finalize` and `/frg:fix` listed the commits not yet on `origin/<branch>` and took "some listed" as "local only", so a branch pushed part-way was squashed and its pushed history rewritten. Both now compare `git rev-list --count <base>..HEAD` with and without `--not --remotes`, as the wrapper-mode squash already did: any remote, any branch, as last fetched.
+- **The feature comes from the spec branch.** With no argument finalize took the most recently modified Complete spec. Now: the checked-out `spec/<directory>` branch's feature, otherwise the one Complete feature without a `summary.md`; with several or none it stops and asks for one.
+
+### Changed
+- Said once: the structural follow-ups (the summary's section; the final report points to it; Phase 1.6 keeps only the baseline catch-up), the wrapper-mode note (merged into "Source Repo"), the default branch (read once in Phase 1).
+- Docs: `docs/feature-flow-build-to-finish.md` (the feature with no argument, the changed files, the push check, the structural hand-off).
+- Template version: 1.70.14 → 1.70.15
+
+### For existing projects
+- `update.sh` replaces `frg/finalize.md` and `frg/fix.md`; an edited copy is backed up. No setting changes.
+- Not measured: checked by reading and an independent review.
+
 ## [1.70.14] - 2026-12-21
 
 A duplication pass over `/frg:review` after 1.70.12. No behaviour changes.

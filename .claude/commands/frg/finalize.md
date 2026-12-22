@@ -10,7 +10,7 @@ Writes the feature summary, generates feature documentation and squashes all WIP
 ## Arguments
 - `$ARGUMENTS` — Optional path to a spec file or its feature directory in `specs/`. If empty:
   - on a branch `spec/<directory>` (`git branch --show-current`) whose directory exists in `specs/`: that directory;
-  - otherwise the one feature whose spec is `Complete` and that has no `summary.md`. With several, STOP: "Several features are ready to finalize: [directories]. Name one: `/frg:finalize specs/<directory>`." With none, STOP: "No verified feature to finalize: name it: `/frg:finalize specs/<directory>`."
+  - otherwise the one feature whose spec is `Complete` and that has no `summary.md`. With several, STOP: "Several features are ready to finalize: [directories]. Name one: `/frg:finalize specs/<directory>`." With none, STOP: "No verified feature without a summary to finalize: name it: `/frg:finalize specs/<directory>`."
 
 ## Source Repo (Wrapper Mode)
 
@@ -21,11 +21,11 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 1. Read the spec file of the feature resolved under Arguments. Its overview (for Phase 1.4 and the squash messages) is `## 1. Overview`, or `## 1. Summary` in a `**Format**: 2` spec
    - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first." Finalize does not verify the code again.
 2. Read the feature's `plan.md` (architecture context for tech-writer)
-3. The changed files: `/frg:review` Phase 1 step 6 (its `<base>` and exclusions; in the Source Root in wrapper mode); they include the `/frg:fix` runs after the tasks, which no Completion Notes list. Read all task files in `specs/<KEY|NNN>-feature/tasks/` for their Completion Notes (deviations)
+3. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`.
+4. The changed files: `/frg:review` Phase 1 step 6 with those values (its `<base>`, from the binding's `integrationRef` and `DEFAULT_BRANCH`, and its exclusions; in the Source Root in wrapper mode); they include the `/frg:fix` runs after the tasks, which no task's Completion Notes list. Read all task files in `specs/<KEY|NNN>-feature/tasks/` for their Completion Notes (deviations)
    - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/frg:implement` to complete it first."
    - **Evidence check**: when `.claude/quality-profile.json` sets `integrationRef`, run `python3 scripts/forge/check-task-evidence.py`: a Complete task without filled Completion Notes or a task commit stops finalize with the script's lines. When the binding sets `decisionRecords` (the project keeps one decision file per unit of work), also run `python3 scripts/forge/check-decision-records.py` and stop on its problems.
-   - **Change spec** (`**Type**: change`, built by `/frg:fix`): no `plan.md` and no `tasks/`: skip step 2 and step 3's task files. In Phase 1.4 its key decisions come from the spec's Decisions, "Changes" has one line for the change, there is no "Deviations from plan", and the gates read `skipped (change spec)`.
-4. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`.
+   - **Change spec** (`**Type**: change`, built by `/frg:fix`): no `plan.md` and no `tasks/`: skip step 2 and step 4's task files. In Phase 1.4 its key decisions come from the spec's Decisions, "Changes" has one line for the change, there is no "Deviations from plan", and the gates read `skipped (change spec)`.
 
 **Source repo tracking** (wrapper mode only, `SOURCE_ROOT != "."`):
 - Record the source repo's current branch: `git -C $SOURCE_ROOT branch --show-current`
@@ -41,7 +41,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 
 Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the audit gate counts finished features by it, `auditGate.mergedSpecMarker`). It runs before the squash, which needs the `[WIP]` history. An existing `summary.md` is overwritten.
 
-1. **Change data**: `git diff --stat [DEFAULT_BRANCH]...HEAD` and `git log --oneline [DEFAULT_BRANCH]...HEAD`; in wrapper mode also `git -C $SOURCE_ROOT diff --stat [source squash base]` and `git -C $SOURCE_ROOT log --oneline [source squash base]..HEAD` (skip these when Phase 1 found no source `[WIP]` commit). The changed files are Phase 1 step 3's.
+1. **Change data**: `git diff --stat [DEFAULT_BRANCH]...HEAD` and `git log --oneline [DEFAULT_BRANCH]...HEAD`; in wrapper mode also `git -C $SOURCE_ROOT diff --stat [source squash base]` and `git -C $SOURCE_ROOT log --oneline [source squash base]..HEAD` (skip these when Phase 1 found no source `[WIP]` commit). The changed files are Phase 1 step 4's.
 2. **Write** (read `.claude/commands/_writing.md` → "Reports" first) in this format, each section 1–5 lines; omit a section that would be empty:
    ```markdown
    ## Feature Summary: [<KEY|NNN> — feature name]
@@ -72,7 +72,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    [Omit the section when every check ran.]
    - [the check, in words]: [why] ("performance: covered by the code reviewer; no performance agent configured")
    ```
-   Describe behaviour and outcomes in user-facing language ("Added email validation to signup", not "Created validateEmail in utils/validation.ts"), group files by area, and state only what the spec, plan, task files and git history say. "Structural follow-ups" is one exception (its source is `review.md`, as its template line says); "Checks not run" is the other: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
+   Describe behaviour and outcomes in user-facing language ("Added email validation to signup", not "Created validateEmail in utils/validation.ts"), group files by area, and state only what the spec, plan, task files and git history say. "Structural follow-ups" is one exception (read from `review.md`); "Checks not run" is the other: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
    - `review.md`: its `_Skipped …_` and `_Covered by …_` lines, an older report's included;
    - `verification.md`: the `**Verified by**:` line when it says code reading, AC rows marked SKIPPED or MANUAL, the Warnings an APPROVED verdict left open, and the intent check's skip or could-not-run line;
    - `runs/{spec-gate,plan-gate,breakdown,review,verify}.md`, when present: each `**Gate**:` line and `## HARD GATE notes`;
@@ -128,7 +128,7 @@ Read `.claude/agents/tech-writer.md` and include its **full content** as the ope
 Provide the agent with:
 1. The feature spec (what was built and why)
 2. The feature's `plan.md` (architecture decisions and data flow)
-3. The changed files (Phase 1 step 3)
+3. The changed files (Phase 1 step 4)
 4. Existing `docs/` content (output of Glob on `docs/`)
 5. Instruction: "Write or update feature-level documentation for `docs/`. Do not add doc comments to source files (correct one only if the feature made it wrong) — focus on how the feature works as a whole, architecture decisions, and usage examples. Use the document-when/skip-when criteria from your workflow."
 
@@ -165,21 +165,17 @@ List the remaining hits in the Phase 4 summary under "Pre-scaffolding notes left
 
 Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single clean commit.
 
-1. Find the squash base (`DEFAULT_BRANCH` from Phase 1 step 4):
+1. Find the squash base (`DEFAULT_BRANCH` from Phase 1 step 3):
    - **If on a feature branch** (not on DEFAULT_BRANCH): `git merge-base HEAD [DEFAULT_BRANCH]` — this is the commit where the feature branch diverged. No commit message parsing needed.
    - **If on DEFAULT_BRANCH** (no feature branch): fall back to finding the oldest `[checkpoint]` commit via `git log --oneline --grep="\[checkpoint\]" | tail -1`, then use its parent as the squash base.
-2. Check that none of the commits to squash is on the remote:
-   ```
-   git log --oneline [squash-base]..origin/$(git branch --show-current) 2>/dev/null
-   ```
-   Empty output (or no remote branch): the commits are local only.
+2. Check that none of the commits to squash is on a remote (as `_source-repo.md` → "Squash" step 1): `git rev-list --count [squash-base]..HEAD --not --remotes` lower than `git rev-list --count [squash-base]..HEAD` means some are on a remote branch, as last fetched. Equal counts (also no remote, or no upstream): local only.
 3. If commits are local only — safe to squash:
    ```
    git reset --soft [squash-base]
    git commit -q -m "feat([feature-name]): [spec title — 1-2 sentences from spec overview]"
    ```
    Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules).
-4. If the output lists commits (already pushed) — skip squash, warn user:
+4. If some were already pushed — skip squash, warn user:
    ```
    ⚠️ WIP commits have already been pushed to remote. Squash skipped to avoid
    rewriting shared history. Consider using an interactive rebase before creating a PR.
