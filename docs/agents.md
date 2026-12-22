@@ -47,7 +47,7 @@ Some commands override an agent's model for one call:
 
 - **The plan-gate architect lens** runs on `MODEL_ARCHITECT_LENS` from `.claude/project-config.json`, whichever agent runs it. When the key is missing it uses the `MODEL_DO` value, so by default the architect lens is a Sonnet review even though the architect agent itself is Think tier. Set the key to the `MODEL_THINK` value to turn this off. The security and QA lenses keep their own models.
 - **The light model** (`MODEL_LIGHT`, missing = `haiku`) is used only by `/frg:conduct` for the wave runner, the subagent that runs `/frg:implement` for one wave and only orchestrates. The implementing agents and reviewers it launches keep their own models. A relaunch after a failed or blocked wave runs on `MODEL_DO`. See [autonomous mode](autonomous-mode.md).
-- **The tech-writer in `/frg:finalize`** runs on `haiku`, or on `sonnet` when the feature adds or changes an ADR, a contract document or `docs/architecture.md`.
+- **The tech-writer in `/frg:onboard`** runs on `MODEL_THINK` (missing = `opus`): it writes the documents once and every later command reads them. In `/frg:finalize`, `/frg:fix` and `/frg:refresh-docs` it keeps its own model, `sonnet`.
 - **Repair agents in `/frg:implement`** (the agent that fixes code-review findings) run one effort level above the agent's own (`medium` to `high` to `xhigh`, never `max`).
 
 Neither `MODEL_ARCHITECT_LENS` nor `MODEL_LIGHT` is asked by the wizard; you add them to `project-config.json` by hand if you want a non-default value.

@@ -123,7 +123,7 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 Launch the **tech-writer** agent to generate or update feature-level documentation in `docs/`.
 
-Not installed: launch a `general-purpose` agent with the same prompt. Launch it with the Agent tool's `model: haiku`, unless the feature adds or changes an ADR, a contract document or `docs/architecture.md`; then launch it with `model: sonnet`.
+Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
 
 Provide the agent with:
 1. The feature spec (what was built and why)
@@ -136,7 +136,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification and skip.
 
-If the tech-writer agent fails (error, timeout, context limit):
+If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
 ```
 ⚠️ Tech-writer failed: [error]. Feature docs may be incomplete.
 Proceeding with squash — you may need to manually write/update docs after PR creation.

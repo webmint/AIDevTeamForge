@@ -223,6 +223,13 @@ class Index(Case):
         self.assertEqual(self.run_docs("stamp", "docs/features/cart.md")[0], 1)
         self.assertEqual(self.text("docs/features/cart.md"), old)
 
+    def test_a_document_of_an_older_forge_is_told_from_a_hand_written_one(self):
+        self.write("docs/features/cart.md", "# Cart\n\n## Overview\nLines.\n\n## Key Components\n\n## Business Rules\n")
+        self.write("docs/guides/deploy.md", "# Deploy\n\n## Overview\nAsk the team first.\n\n## Contacts\n")
+        out = self.run_docs("check")[1].splitlines()
+        self.assertIn("docs/features/cart.md: free form, by an older Forge", out)
+        self.assertIn("docs/guides/deploy.md: free form", out)
+
     def test_the_projects_other_documents(self):
         self.write("docs/notes/cart.md", "# Mine\n\nWhy `totals.ts` rounds.\n")
         self.write("docs/log.md", "# Log\n")

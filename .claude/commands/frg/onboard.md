@@ -40,13 +40,13 @@ Divide them into **areas**, each a behaviour of the product or a module others u
 
 Run `python3 scripts/forge/project-docs.py index`.
 - **A document with the header**: updated in place: what the code still bears out stays, what is false is corrected, what is missing is added.
-- **A document in free form**, stubs aside: the user may have written it by hand. List all of them and ask with `AskUserQuestion`: **convert** them to the structure (Recommended: the other commands find a document by its header; every true statement is kept, and passages that are not about the code word for word), **leave the form** and update them in place, or **do not touch** them; the user may answer per document. An area whose document is not touched gets no second document: say so in the summary.
+- **A document in free form**, stubs aside. Ask with `AskUserQuestion`, one question for each of the two groups the script prints, with its documents listed: **convert** to the structure (every true statement is kept, and passages that are not about the code word for word), **leave the form** and update in place, or **do not touch**. For those `by an older Forge` convert is (Recommended): the other commands find a document by its header. For the others, written by hand, leave the form is (Recommended); the user may answer per document. An area whose document is not touched gets no second document: say so in the summary.
 
 Never replace a document; only a stub of the setup wizard is written anew. When `docs/` has uncommitted changes, ask the user to commit them first, so that every change made here can be compared and undone.
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan and the number of agents, then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt). Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan and the number of agents, then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|

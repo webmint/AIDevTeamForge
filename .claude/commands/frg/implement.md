@@ -254,7 +254,7 @@ Provide a concise summary to the user:
 - Done conditions: [all met / exceptions]
 - Contracts: Expects [X/Y] | Produces [X/Y]
 
-**Spec criteria addressed**: AC-[numbers], or none (<plan item>)
+**Spec criteria addressed**: [each in a few words, its id in brackets], or none (<plan item>)
 
 **Next task**: [NNN]-[title] (ready / blocked by [NNN])
 ```

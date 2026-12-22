@@ -119,7 +119,7 @@ Present the detected scope to the user:
 Proceed with refresh?
 ```
 
-Wait for user confirmation before proceeding. With `--convert`, list the free-form documents with what the tech-writer will do instead (every statement the code bears out moves to its section, passages that are not about the code stay word for word) and ask which to convert: only those are touched.
+Wait for user confirmation before proceeding. With `--convert`, list the free-form documents with what the tech-writer will do instead (every statement the code bears out moves to its section, passages that are not about the code stay word for word) and ask which to convert: only those are touched. Recommend it for those the script prints as `by an older Forge`, not for the others, which were written by hand.
 
 ## PHASE 3: Refresh Documentation
 

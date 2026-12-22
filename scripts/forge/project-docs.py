@@ -27,7 +27,8 @@ those that differ from the commit that last changed its `**Checked**` line.
 
 A document with none of the header fields is in free form (written by hand, or by Forge before this structure). It has no
 problems and no stamp: `index` shows its title and first line, and `--for` finds it by the file names in its text or by
-its own name (`docs/features/auth.md` covers a file in a directory `auth/`).
+its own name (`docs/features/auth.md` covers a file in a directory `auth/`). One with at least two headings of the
+formats Forge wrote before is printed as `free form, by an older Forge`; any other counts as written by hand.
 
 Paths in a document are relative to the project root. In a wrapper project (`SOURCE_ROOT` in project-config.json) a path
 relative to the source root is accepted too, and git runs in the repository the source belongs to.
@@ -65,6 +66,13 @@ _PATH_RE = re.compile(r"^(?P<path>[\w@.+()\[\]-]*(?:/[\w@.+()\[\]-]+)*/?)(?::(?P
 _EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 _SYMBOL_RE = re.compile(r"^(?:[\w$]+(?:\.|::|#))*([A-Za-z_$][\w$]*[?!]?)(?:[(<].*)?$")
 _LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+
+
+OLD_FORGE_HEADINGS = {
+    "What This Project Does", "Module Map", "Cross-Module Dependencies", "Architecture Pattern", "Layer Boundaries",
+    "Module Structure", "Key Patterns", "Key Domain Types", "Overview", "Key Components", "How It Works", "Public API",
+    "Dependencies", "Key Types", "Business Rules", "Usage", "Configuration", "Related", "Endpoints", "Types", "Notes",
+}
 
 
 class DocsError(Exception):
@@ -322,6 +330,12 @@ def summary(doc: Doc) -> str:
     return text if len(text) <= MAX_SUMMARY else text[:MAX_SUMMARY - 1] + "…"
 
 
+def form(doc: Doc) -> str:
+    """How a free-form document is printed: who most likely wrote it decides whether converting it is advised."""
+    headings = set(re.findall(r"^## (.+?)\s*$", doc.text, re.M))
+    return "free form, by an older Forge" if len(headings & OLD_FORGE_HEADINGS) >= 2 else "free form"
+
+
 def index(project: Project, wanted: List[str]) -> int:
     documents = project.documents()
     targets = {path: project.absolute(path) for path in wanted}
@@ -329,7 +343,7 @@ def index(project: Project, wanted: List[str]) -> int:
         if targets and not any(project.covers(doc, full) for full in targets.values()):
             continue
         if doc.free_form:
-            print(f"{doc.path} | {summary(doc)} | free form")
+            print(f"{doc.path} | {summary(doc)} | {form(doc)}")
             continue
         parts = [doc.path, doc.fields.get("Covers", ""), "sources: " + ", ".join(doc.sources),
                  "entry points: " + doc.fields.get("Entry points", "").replace("`", "")]
@@ -354,7 +368,7 @@ def check(project: Project, names: List[str]) -> int:
     for doc in documents:
         if doc.free_form:
             free += 1
-            print(f"{doc.path}: free form")
+            print(f"{doc.path}: {form(doc)}")
             continue
         for line in project.problems(doc):
             problems += 1
