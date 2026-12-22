@@ -233,6 +233,48 @@ check "forge and project SessionStart hooks each once after two updates" '[ "$(j
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 check "update keeps an existing research/" '[ -d "$P1/research" ]'
 
+echo "== agents: project notes after the template's last line, and a real conflict"
+P5="$WORK/agents"; mkdir -p "$P5"
+"$TPL/install.sh" "$P5" >/dev/null
+AG="$P5/.claude/agents"; mkdir -p "$AG/.baseline"
+echo '{"PROJECT_PATHS": "src/", "MODEL_DO": "sonnet", "MODEL_VERIFY": "sonnet", "DEFAULT_BRANCH": "main"}' > "$P5/.claude/project-config.json"
+fill() { sed -e 's/{{PROJECT_PATHS}}/src\//g; s/{{MODEL_DO}}/sonnet/g; s/{{MODEL_VERIFY}}/sonnet/g; s/{{DEFAULT_BRANCH}}/main/g' "$1"; }
+for a in devops-engineer migration-engineer design-auditor; do
+  fill "$TPL/.claude/templates/agents/$a.template.md" > "$AG/.baseline/$a.md"
+  awk 1 "$AG/.baseline/$a.md" > "$AG/$a.md"
+done
+printf '\n## Project notes\n\n- Deploys go through the release job.\n' >> "$AG/devops-engineer.md"
+sed -i.bak 's/^tools: .*/tools: Read, ProjectTool/' "$AG/design-auditor.md" && rm -f "$AG/design-auditor.md.bak"
+for a in devops-engineer migration-engineer; do
+  t="$TPL/.claude/templates/agents/$a.template.md"
+  awk 1 "$t" | sed '$ s/$/ CHANGED-LAST-LINE/' > "$t.new" && mv "$t.new" "$t"
+done
+sed -i.bak 's/^tools: .*/tools: Read, TemplateTool/' "$TPL/.claude/templates/agents/design-auditor.template.md" && rm -f "$TPL/.claude/templates/agents/design-auditor.template.md.bak"
+(cd "$TPL" && ./update.sh --write-checksums >/dev/null)
+"$TPL/update.sh" --force "$P5" < /dev/null > "$WORK/agents.txt" 2>&1; rc=$?
+check "agents: update exits 0" '[ $rc -eq 0 ]'
+check "agents: a changed last line arrives under project notes" 'grep -q "CHANGED-LAST-LINE" "$AG/devops-engineer.md" && [ "$(tail -1 "$AG/devops-engineer.md")" = "- Deploys go through the release job." ]'
+check "agents: a changed last line arrives without notes" 'grep -q "CHANGED-LAST-LINE" "$AG/migration-engineer.md"'
+check "agents: no conflict marker in an installed agent" '! grep -lE "^(<<<<<<<|>>>>>>>)" "$AG"/*.md | grep -q .'
+C5="$(ls -d "$P5"/.claude/.update-backup/*/conflicts 2>/dev/null | tail -1)"
+check "agents: a real conflict leaves the agent alone" 'grep -q "^tools: Read, ProjectTool" "$AG/design-auditor.md" && ! grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
+check "agents: the attempt is saved with both sides and the new baseline" 'grep -q "^<<<<<<< project" "$C5/.claude/agents/design-auditor.md" && grep -q TemplateTool "$C5/.claude/agents/design-auditor.md" && grep -q TemplateTool "$C5/.claude/agents/design-auditor.md.baseline"'
+check "agents: the report names it at the end" 'tail -12 "$WORK/agents.txt" | grep -q "agents/design-auditor.md"'
+sed -n '/^merge_derived() {/,/^}/p' "$TPL/update.sh" > "$WORK/merge.sh"
+merge_case() { printf "$1" > "$WORK/c"; printf "$2" > "$WORK/b"; printf "$3" > "$WORK/n"; rm -f "$WORK/x"; rc=0; (. "$WORK/merge.sh"; merge_derived "$WORK/c" "$WORK/b" "$WORK/n" "$WORK/x") || rc=$?; }
+merge_case 'a\nend\nnote\nend\nmore\n' 'a\nend\n' 'a\nEND\n'
+check "merge: notes that repeat the last line are kept in order" '[ $rc = 0 ] && [ "$(tr "\n" , < "$WORK/c")" = "a,END,note,end,more," ]'
+merge_case 'a\n```\nb\nc\nEDITED\n' 'a\n```\nb\nc\n```\n' 'a\n```\nB2\nc\n```\n'
+check "merge: an edited last line and a change elsewhere merge" '[ $rc = 0 ] && grep -qx EDITED "$WORK/c" && grep -qx B2 "$WORK/c"'
+merge_case 'a\nmine\n' 'a\nend\n' 'a\ntheirs\n'
+check "merge: a real conflict leaves the file and saves the attempt" '[ $rc = 1 ] && [ "$(tr "\n" , < "$WORK/c")" = "a,mine," ] && grep -q "^<<<<<<< project" "$WORK/x"'
+merge_case 'a\r\nend\r\nnote\r\n' 'a\r\nend\r\n' 'A\r\nEND\r\n'
+check "merge: Windows line ends stay" '[ $rc = 0 ] && [ "$(grep -c "$(printf "\r")" "$WORK/c")" = 3 ]'
+mkdir -p "$WORK/fakebin"; printf '#!/bin/sh\nexit 255\n' > "$WORK/fakebin/git"; chmod +x "$WORK/fakebin/git"
+OLDPATH="$PATH"; PATH="$WORK/fakebin:$PATH"; merge_case 'a\nmine\n' 'a\nend\n' 'a\ntheirs\n'; PATH="$OLDPATH"
+check "merge: a merge that cannot run is not called a conflict" '[ $rc = 2 ] && [ ! -e "$WORK/x" ] && grep -qx mine "$WORK/c"'
+check "tools/ not installed" '[ ! -d "$P5/tools" ]'
+
 echo "== attribution off in settings.json when CLAUDE.md forbids AI attribution"
 P3="$WORK/attribution"; mkdir -p "$P3"
 "$TPL/install.sh" "$P3" >/dev/null

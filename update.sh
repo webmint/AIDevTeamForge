@@ -801,6 +801,12 @@ fi
 
 echo ""
 
+if CHECKLIST_PLAN="$(python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --dry-run 2>&1)"; then
+  [ -z "$CHECKLIST_PLAN" ] || while IFS= read -r line; do merged "CHECKLIST  $line"; done <<< "$CHECKLIST_PLAN"
+else
+  warn "CHECKLISTS cannot all be updated: $(printf '%s\n' "$CHECKLIST_PLAN" | tail -1)"
+fi
+
 if [ "$DRY_RUN" = true ]; then
   info "Dry run complete — no files were modified."
   exit 0
@@ -912,6 +918,45 @@ esac
 #   preserving all project customizations (wizard-added items, manual edits)
 # - If no baseline: saves baseline for future merges, leaves current file unchanged
 # - Validates no unresolved {{PLACEHOLDER}} remain before writing
+# Merge the template's change into a project's copy. A plain three-way merge first. When it conflicts, once more with
+# the notes a project appended after the template's last line set aside and put back after it: git merge-file reports
+# a conflict when the template changes the line they follow.
+# Usage: merge_derived <current> <baseline> <new> <conflict-file>
+#   0: <current> holds the merged file.  1: a conflict; <conflict-file> holds the attempt with both sides marked.
+#   2: the merge could not run. <current> is unchanged unless the result is 0.
+merge_derived() {
+  local cur="$1" base="$2" new="$3" out="$4" dir last at f rc
+  dir="$(mktemp -d)" || return 2
+  cp "$cur" "$dir/cur" && cp "$base" "$dir/base" && cp "$new" "$dir/new" || return 2
+  # A final newline in one file and not in another is a difference in the last line: give each one.
+  for f in cur base new; do
+    [ ! -s "$dir/$f" ] || [ -z "$(tail -c 1 "$dir/$f")" ] || printf '\n' >> "$dir/$f"
+  done
+  cp "$dir/cur" "$dir/plain"
+  rc=0; git merge-file -L project -L before -L template "$dir/plain" "$dir/base" "$dir/new" 2>/dev/null || rc=$?
+  if [ "$rc" -gt 127 ]; then rm -rf "$dir"; return 2; fi
+  if [ "$rc" -gt 0 ]; then
+    last="$(grep -v '^[[:space:]]*$' "$dir/base" | tail -1)"
+    for at in $([ -z "$last" ] || grep -nxF -- "$last" "$dir/cur" | cut -d: -f1 | sort -rn); do
+      tail -n "+$((at + 1))" "$dir/cur" | grep -q '[^[:space:]]' || continue
+      head -n "$at" "$dir/cur" > "$dir/head" && tail -n "+$((at + 1))" "$dir/cur" > "$dir/notes" || break
+      if git merge-file -q "$dir/head" "$dir/base" "$dir/new" 2>/dev/null; then
+        cat "$dir/head" "$dir/notes" > "$dir/plain" || break
+        rc=0
+        break
+      fi
+    done
+  fi
+  if [ "$rc" -eq 0 ]; then
+    cat "$dir/plain" > "$cur" || rc=2
+  else
+    mkdir -p "$(dirname "$out")" && cat "$dir/plain" > "$out"
+    rc=1
+  fi
+  rm -rf "$dir"
+  return "$rc"
+}
+
 echo "$DERIVED_UPDATE" | while IFS= read -r line; do
   [ -z "$line" ] && continue
   src="$(echo "$line" | cut -f1)"
@@ -949,15 +994,20 @@ echo "$DERIVED_UPDATE" | while IFS= read -r line; do
     # Baseline exists → three-way merge
     tmp_current="$(mktemp)"
     cp "$TARGET_DIR/$tgt" "$tmp_current"
-    if git merge-file "$tmp_current" "$baseline" "$new_agent" 2>/dev/null; then
+    merge_rc=0; merge_derived "$tmp_current" "$baseline" "$new_agent" "$BACKUP_DIR/conflicts/$tgt" || merge_rc=$?
+    if [ "$merge_rc" -eq 0 ]; then
       mv "$tmp_current" "$TARGET_DIR/$tgt"
       merged "Three-way merged: $tgt"
       # Update baseline to new template version (only on successful merge)
       cp "$new_agent" "$baseline"
+    elif [ "$merge_rc" -eq 2 ]; then
+      rm -f "$tmp_current"
+      warn "Not merged: $tgt — git merge-file could not run; the file and its baseline are unchanged"
     else
       # Conflicts — keep current agent AND baseline unchanged so next update retries the merge
       rm -f "$tmp_current"
-      warn "Merge conflicts in $tgt — agent and baseline unchanged, review template changes manually"
+      cp "$new_agent" "$BACKUP_DIR/conflicts/$tgt.baseline"
+      warn "Merge conflicts in $tgt — not updated (see the end of this report)"
     fi
   else
     # No baseline → save it, leave agent unchanged
@@ -1049,6 +1099,17 @@ echo "$TEMPLATE_VERSION" > "$TARGET_VERSION_FILE"
 added "Version marker updated: $TEMPLATE_VERSION"
 
 # ── Report ─────────────────────────────────────────────────────────────────
+# ── Execute: checklists ────────────────────────────────────────────────────
+# Project-owned: only an item the project never changed follows the template (tools/merge_checklists.py).
+checklist_rc=0
+CHECKLIST_CHANGES="$(python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --backup "$BACKUP_DIR" 2>&1)" || checklist_rc=$?
+if [ "$checklist_rc" -ne 0 ]; then
+  warn "Checklists: not all were updated (their items are unchanged):"
+  printf '%s\n' "$CHECKLIST_CHANGES" | tail -6 | sed 's/^/    /'
+elif [ -n "$CHECKLIST_CHANGES" ]; then
+  while IFS= read -r line; do merged "Checklist $line"; done <<< "$CHECKLIST_CHANGES"
+fi
+
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
@@ -1056,6 +1117,17 @@ if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"
   jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
   info "Not renamed by update: checklists copied earlier (.claude/checklists/), a CLAUDE.md whose merge stopped on a conflict, and your own notes."
+fi
+
+CONFLICTS_DIR="$BACKUP_DIR/conflicts"
+if [ -d "$CONFLICTS_DIR" ]; then
+  header "Not updated: your edits and the template changed the same lines"
+  (cd "$CONFLICTS_DIR" && find . -type f ! -name '*.baseline' | sed 's#^\./#  #' | sort)
+  info "These files work as before, without this release's changes. To finish, open the project in Claude Code and say:"
+  echo "  Resolve the files in ${CONFLICTS_DIR#$TARGET_DIR/}/: in each marked place keep our text (the 'project'"
+  echo "  side) and take the template's change where they do not contradict; ask me where they do. Check that no line with"
+  echo "  <<<<<<<, ======= or >>>>>>> is left, write the result to the same path in the project, then copy <file>.baseline"
+  echo "  (the new template text) over that file's baseline in .claude/agents/.baseline/ (CLAUDE.md: .claude/.baseline/)."
 fi
 
 # Check for major version bump and suggest migration guide

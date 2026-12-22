@@ -135,7 +135,7 @@ Take the baseline again now: the user may have edited files since 1.2. Copy each
 
 ### 3.1: Single Invocation (1–20 files)
 
-Launch the **tech-writer** agent, with only facts in the prompt (`CLAUDE.md` → "Prompts for Agents"). The full content of `.claude/agents/tech-writer.md` opens it (without the file, the text below alone is the prompt; "REFRESH MODE" selects the agent's mode):
+Launch the **tech-writer** agent, with only facts in the prompt (`CLAUDE.md` → "Prompts for Agents"). Not installed: a `general-purpose` agent with the same prompt. "REFRESH MODE" selects the agent's mode:
 
 ```
 You are operating in **REFRESH MODE**. Update documentation for source files that changed since docs were last updated.

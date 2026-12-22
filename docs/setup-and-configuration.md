@@ -174,7 +174,7 @@ The stub from the wizard already contains the **universal rules**, the same for 
 | Always (4.1) | Read before write, handle success and failure, validate at boundaries, name things by what they are, test your assumptions |
 | Never (4.2) | No silently swallowed errors, no secrets, no TODO without context and a reference, no changes outside the task, no guessing |
 | Prefer (4.3) | Explicit, composition, flat, boring, existing patterns, small changes |
-| Workflow (6.1 to 6.4) | Minimal changes; check meaning and every caller before renaming; read first; read `docs/` before a task, the tech-writer updates `docs/` after it, and doc comments only where name and types do not say enough |
+| Workflow (6.1 to 6.4) | Minimal changes; check meaning and every caller before renaming; read first; read `docs/` before a task, the tech-writer updates `docs/` when a feature or a fix is finished, and doc comments only where name and types do not say enough |
 
 Everything else is **project-specific** and filled by `/frg:constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, domain entities and business rules, deprecation handling and project workflow.
 

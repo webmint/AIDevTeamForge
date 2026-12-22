@@ -246,7 +246,7 @@ Update `.claude/wip.md` — change Phase to `7.5 (Documentation)`.
 
 ### 7.5.1: Launch Tech-Writer
 
-Launch the **tech-writer** agent. The full content of `.claude/agents/tech-writer.md` opens the prompt (without the file, the text below alone is the prompt):
+Launch the **tech-writer** agent (not installed: a `general-purpose` agent) with this prompt:
 
 ```
 A bug fix changed these files. Evaluate whether documentation needs updating.
