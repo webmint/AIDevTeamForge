@@ -9,7 +9,7 @@ This page explains what each agent is for, which model it runs on, when `/frg:se
 | What | Where (in your project) |
 |------|-------------------------|
 | The agents Claude Code actually uses | `.claude/agents/<name>.md` |
-| The templates they were generated from | `.claude/templates/agents/<name>.template.md` (`/frg:setup-wizard` offers to delete this folder when it is done; the templates stay in the Forge source) |
+| The templates they were generated from | `.claude/templates/agents/<name>.template.md` (kept in the project: a re-run of `/frg:setup-wizard` reads them) |
 | Baselines for update merges | `.claude/agents/.baseline/<name>.md` |
 | The values that were filled into the templates | `.claude/project-config.json` |
 

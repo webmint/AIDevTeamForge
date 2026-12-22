@@ -5,6 +5,31 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.71.7] - 2026-12-23
+
+The review of `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` (a logic pass and a duplication pass). With it every Forge command has had both.
+
+### Fixed
+- **The wizard keeps the templates.** At its end it offered to delete `.claude/templates/` as "no longer needed", while the next step, `/frg:constitute`, reads the constitution template there.
+- **`update.sh` updates `.claude/templates/`.** The folder was missing from the files Forge owns, so a corrected constitution, settings or memory template never reached an installed project, and a deleted folder never came back. A test covers both.
+- **A grown project leaves greenfield mode.** The constitution tells you to run `/frg:constitute` again at 20 source files to get rules from real code, but the command took the mode from `project-config.json`, which still said greenfield, and interviewed you again; `/frg:onboard` refused the project for the same reason. At 20 files the command switches to the existing-codebase mode and writes it down.
+- **A second `/frg:constitute` updates.** It replaced the whole file, and wrote it before you approved, so rules you had added, rule ids and the Enforcement Map were lost. It updates the file now, after you approve the list of changes: your rules stay, a rule the code contradicts is a question, and the review lists what was added, changed and removed.
+- **A second wizard run keeps more.** It overwrote customised agents without asking. `settings.json` was all or nothing: keeping yours left out the Forge hooks, so the push and review guards did not run. It asks once about the agents you changed, merges `settings.json` without adding a hook twice, takes its defaults from the existing `project-config.json` and keeps `quality-profile.json`.
+- **You are told what to commit**, after the wizard, `/frg:constitute` and `/frg:onboard`. The audit dates old code by the commit that installed Forge, and `/frg:refresh-docs` compares against the last commit of `docs/`.
+- **The wrapper summary was wrong**: it said that code in the inner repository is committed by hand, while the commands commit there and squash at the end.
+- `/frg:audit` gave a false reason (that agents cannot start agents) for not splitting its structural lens by module; the rule stays.
+
+### Changed
+- The structure of the constitution is said once, in its template; `/frg:constitute` says what each project section holds. Also said once in the wizard: the model tiers, "never subtract from the template", the greenfield examples; a line that pointed to a constitution not written yet is gone.
+- `setup-wizard.md`: 40,605 → 40,423 bytes; `constitute.md`: 16,497 → 16,452; `audit.md`: 48,192 → 48,144.
+- Docs: `docs/setup-and-configuration.md`, `docs/install-update-files.md`, `docs/agents.md`, `docs/other-commands.md`.
+- Template version: 1.71.6 → 1.71.7
+
+### For existing projects
+- `update.sh` replaces the four command files and `.claude/templates/`, which comes back if you had deleted it; an edited copy is backed up.
+- A project set up as greenfield that has grown: run `/frg:constitute` again.
+- Not measured: the template update was tested with `update.sh` on an installed project; the rest was checked by reading and an independent review.
+
 ## [1.71.6] - 2026-12-23
 
 The review of `/frg:security`, `/frg:report-bug`, `/frg:refresh-docs` and `/frg:decompose` (a logic pass and a duplication pass).

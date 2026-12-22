@@ -2,14 +2,14 @@
 
 You are running the onboarding process for an existing codebase. This command performs a deep scan of the entire project and generates comprehensive documentation that serves as the **knowledge base for all Claude Code agents**.
 
-This is a **one-time command** run after `/frg:constitute`. It delegates ALL scanning and documentation work to the **tech-writer agent** operating in **onboarding mode**.
+Run it once, after `/frg:constitute`; later changes go through `/frg:refresh-docs`, whose `--all` comes back here. It delegates ALL scanning and documentation work to the **tech-writer agent** operating in **onboarding mode**.
 
 ## Prerequisites
 
 1. `/frg:setup-wizard` must have been run — `CLAUDE.md`, agents, settings, memory must exist
 2. `/frg:constitute` must have been run — `constitution.md` must exist and be approved
 3. `docs/` folder must exist (created by setup wizard)
-4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. If missing, verify 6+ source files exist. For greenfield projects, docs are built incrementally via `/frg:finalize`
+4. This is an **existing project** — check `.claude/project-config.json` for `"PROJECT_MODE": "existing"`. Missing: 6+ source files. `"greenfield"` with 20 or more source files: the project has grown; run `/frg:constitute` again first (it updates the mode). For greenfield projects, docs are built incrementally via `/frg:finalize`
 
 If any prerequisite is missing, inform the user and suggest running the missing command first.
 
@@ -72,7 +72,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 Build the agent prompt using this structure:
 
 ```
-You are operating in **ONBOARDING MODE**. This is NOT your normal task-documentation workflow. You are performing a one-time deep scan of an existing codebase to generate comprehensive project documentation.
+You are operating in **ONBOARDING MODE**. This is NOT your normal task-documentation workflow. You are performing a deep scan of an existing codebase to generate comprehensive project documentation.
 
 ## Project Brief
 
@@ -176,7 +176,8 @@ Present to the user:
 
 ### Next Steps:
 1. Review the generated docs and adjust if needed
-2. Start working with `/frg:specify "your first feature"`
+2. Commit `docs/`, `.claude/quality-profile.json` and `.claude/memory/MEMORY.md`: `/frg:refresh-docs` compares against that commit
+3. Start working: name your first task (Conductor mode) or run `/frg:research "your first feature"`
 
 All agents will now use these docs as their knowledge base when executing tasks.
 ```

@@ -51,7 +51,6 @@ Check if the project is new/empty. **When scanning source files, use the SOURCE_
 - Still check for `package.json`, `tsconfig.json`, and config files (these exist even in scaffolds)
 - In Step 2, ask MORE questions since there's less to auto-detect
 - In Step 3, use framework best practices for defaults instead of extracted patterns
-- When generating CLAUDE.md, use the constitution's scaffolding section for project structure
 - When generating agents, use framework-idiomatic patterns instead of project-specific ones
 
 Inform the user: "This appears to be a [new/existing] project. I'll [ask you about your intended stack / analyze your existing codebase] to set things up."
@@ -298,7 +297,7 @@ Used by `/frg:decompose`. "Does work in this workspace span other repositories (
 
 ## STEP 3: Generate Configuration Files
 
-Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, `.claude/settings.json`, `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it.
+Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, an agent in `.claude/agents/` that differs from its baseline (one question for all of them), `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it, and its baseline (3.1.1, 3.2.1). An existing `.claude/settings.json` is merged, never replaced: the user's keys stay, and what 3.3 names is added (without the Forge hooks the push and review guards do not run). An existing `.claude/project-config.json` gives the defaults of the questions (`PROJECT_MODE` comes from 0.5 again), and its other keys stay; an existing `.claude/quality-profile.json` is kept.
 
 ### 3.1: Generate CLAUDE.md
 
@@ -340,7 +339,6 @@ Replace ALL placeholders:
     `Co-Authored-By: Claude <noreply@anthropic.com>`
     ```
 
-- `{{MODEL_THINK}}`, `{{MODEL_DO}}`, `{{MODEL_VERIFY}}` — the model for each tier's agents from Question 8 (defaults: `opus`, `sonnet`, `sonnet`; the tiers' agents are in its table).
 - `{{DEFAULT_BRANCH}}` — the integration branch detected in Step 1 (see "Detecting DEFAULT_BRANCH" below). Used by: `devops-engineer`.
 - Agent `effort:` frontmatter is fixed per tier in the templates (`high` for Think-tier agents, `medium` for the others). Keep it as written; a project may edit it later.
 
@@ -368,7 +366,7 @@ After generating `CLAUDE.md`, save a baseline for three-way merge support in `up
 2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.1)
 3. Save the result to `.claude/.baseline/CLAUDE.md`
 
-Create the `.claude/.baseline/` directory if it doesn't exist. The baseline is the template with placeholders resolved but **without** any project-specific custom sections — it represents what the template alone produces.
+The baseline is the template with placeholders resolved but **without** any project-specific custom sections.
 
 ### 3.2: Generate Agents
 
@@ -413,20 +411,15 @@ For each agent:
 - Replace `{{TYPE_SAFETY_RULES}}` with language-appropriate type safety rules. Generate 3-5 bullet points covering: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and any language-specific type concerns. Base these on `{{LANGUAGE}}` — use your knowledge of the language's type system. Example for TypeScript: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." Example for Dart: "No `dynamic` without justification, proper null safety with `late`/`required`, avoid `as` casts." For unfamiliar languages, generate generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
 - Add project-specific patterns you discovered during detection (existing projects) or framework best-practice patterns (greenfield) — add these as NEW sections or append to existing sections, never replace template content
 - Replace `{{MODEL_THINK}}`, `{{MODEL_DO}}`, or `{{MODEL_VERIFY}}` with the model chosen for each tier in Question 8 (defaults: opus/sonnet/sonnet). Each template uses the placeholder for its tier.
-- **Greenfield**: Use framework-idiomatic examples in agents since there's no project code to reference yet
-
-**CRITICAL**: The generated agent file = full template content + placeholder replacements + project-specific additions. Never subtract from the template.
 
 ### 3.2.1: Save Agent Baselines
 
-After generating all agents, save a **baseline** for each — the template with placeholders substituted but **without** project-specific additions. These baselines enable `update.sh` to three-way merge on the next update (applying only template diffs while preserving project customizations).
+After generating all agents, save a **baseline** for each — the template with placeholders substituted but **without** project-specific additions.
 
 For each generated agent:
 1. Read the original template from `.claude/templates/agents/[name].template.md`
 2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.2)
 3. Save the result to `.claude/agents/.baseline/[name].md`
-
-Create the `.claude/agents/.baseline/` directory if it doesn't exist.
 
 ### 3.3: Generate settings.json
 
@@ -450,7 +443,7 @@ Adjust the `cd` path in the hook to the actual project directory where the type 
 ```
 Empty strings and `sessionUrl: false` work on every Claude Code version that knows `attribution`; do not use the older `includeCoAuthoredBy` key (deprecated). If the answer is **Yes**, leave `attribution` unset.
 
-**Forge hooks**: Read `.claude/hooks/forge/settings-hooks.json`. For each event key under its `hooks` object (e.g. `PreToolUse`), append that event's matcher groups to the same event in the generated `settings.json` (create the event array if missing). Copy the groups verbatim. Their commands point into `.claude/hooks/forge/`, and `update.sh` later replaces exactly those groups on update. If the fragment's `hooks` object is empty, skip this step. Never put project hooks under `.claude/hooks/forge/`: that directory is template-owned and is overwritten on update.
+**Forge hooks**: Read `.claude/hooks/forge/settings-hooks.json`. For each event key under its `hooks` object (e.g. `PreToolUse`), append that event's matcher groups to the same event in the generated `settings.json` (create the event array if missing); a group already there, with the same matcher and commands, is not added again, nor is the type-check hook. Copy the groups verbatim. Their commands point into `.claude/hooks/forge/`, and `update.sh` later replaces exactly those groups on update. If the fragment's `hooks` object is empty, skip this step. Never put project hooks under `.claude/hooks/forge/`: that directory is template-owned and is overwritten on update.
 
 ### 3.4: Generate Memory
 
@@ -535,7 +528,10 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
   "AC_VERIFICATION_API_BASE": "",
   "DEFAULT_BRANCH": "main",
   "TYPE_SAFETY_RULES": "- No `any` types without documented justification\n- Null/undefined properly handled (optional chaining, null checks)\n- Generic types used correctly\n- No unsafe type assertions",
-  "DELIVERY_MODE": "interactive",
+  "DELIVERY_MODE": "autonomous",
+  "DELIVERY_GATES": "",
+  "MERGE_MODE": "pr",
+  "REVIEW_PR_AFTER_OPEN": "on",
   "PR_VIEW_COMMAND": "gh pr view <N> --json number,title,body,author,headRefName,headRefOid,baseRefName,url,closingIssuesReferences",
   "PR_DIFF_COMMAND": "gh pr diff <N>",
   "PR_SEARCH_COMMAND": "gh pr list --search \"<KEY> in:title\" --state all --json number,title,url",
@@ -567,11 +563,11 @@ Create `.claude/quality-profile.json`, the per-project binding of the generic qu
 
 Read back every generated file: no `{{…}}` may remain (`<N>`, `<KEY>`, `<HEAD>` and the greenfield token are intended).
 
-## STEP 4: Cleanup & Summary
+## STEP 4: Summary
 
-1. Ask the user: "Setup is complete. Should I remove the `.claude/templates/` directory? (It's no longer needed but can be kept for re-running the wizard.)"
-2. If yes, delete `.claude/templates/`
-3. Present a summary:
+Keep `.claude/templates/`: `/frg:constitute` reads the constitution template next, and a re-run of this wizard needs the rest.
+
+1. Present a summary:
 
 ```
 ## Setup Complete
@@ -583,7 +579,6 @@ Read back every generated file: no `{{…}}` may remain (`<N>`, `<KEY>`, `<HEAD>
 - .claude/memory/MEMORY.md — Persistent memory (pre-seeded, or kept)
 - constitution.md — Constitution stub (run /frg:constitute to populate), or kept
 - .claude/quality-profile.json — Project binding, audit gate on, other keys unset (/frg:constitute and /frg:onboard fill most; ratchets by hand)
-- specs/ — Feature specifications directory
 - docs/ — Project documentation directory
 
 ### Detected Stack:
@@ -599,19 +594,19 @@ Read back every generated file: no `{{…}}` may remain (`<N>`, `<KEY>`, `<HEAD>
 - Source Root: [. / folder-name]
 [Wrapper only]:
 - Inner project added to .gitignore
-- Git auto-commits apply to wrapper repo only
-- Source code in inner repo is committed manually by the developer
+- Both repositories get commits: the workflow's in the wrapper, WIP commits in the inner one, squashed into `[TICKET-ID] - Description` at the end
+- You push both
 
 ### Next Steps:
-1. Review the generated files and adjust if needed
+1. Review the generated files, adjust if needed, and commit them with the installed .claude/ and scripts/forge/ (the audit counts code older than that commit as old)
 2. Run /frg:constitute to generate your project's constitution (the conductor will not start without it)
 3. [Existing projects only] Run /frg:onboard to generate comprehensive codebase documentation
 4. Start working: Conductor mode: name your first task or ticket in a new session; Manual mode: /frg:specify "your first feature"
 ```
 
-4. **Write setup completion marker**: After presenting the summary, write `.claude/setup-complete` with content:
+2. **Write setup completion marker**: After presenting the summary, write `.claude/setup-complete` with content:
    ```
    Setup completed: [current date and time]
-   Generated files: CLAUDE.md, .claude/settings.json, agents, memory, constitution.md stub, specs/, docs/
+   Generated files: CLAUDE.md, .claude/settings.json, agents, memory, constitution.md stub, docs/
    ```
    This marker allows other commands to detect whether setup-wizard ran to completion. If the file is missing, setup may have been interrupted mid-generation.

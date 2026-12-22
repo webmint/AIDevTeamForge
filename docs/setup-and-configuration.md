@@ -89,7 +89,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 | `.claude/quality-profile.json` | The project binding of the quality mechanisms, almost empty at this point (see [the quality profile](#6-the-quality-profile)) |
 | `.claude/setup-complete` | A marker with the date, written last, so an interrupted run can be told apart from a finished one |
 
-After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}` is left. If `CLAUDE.md`, `settings.json`, `MEMORY.md` or a filled-in `constitution.md` already exist, it warns and asks before overwriting; a no keeps the file. At the end it offers to delete `.claude/templates/`; keep it if you may want to re-run the wizard.
+After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}` is left. If `CLAUDE.md`, an agent, `MEMORY.md` or a filled-in `constitution.md` already exists, it asks before overwriting it; a no keeps the file. An existing `settings.json` is merged: your keys stay and the Forge hooks are added, because the push and review guards do not run without them. It keeps `.claude/templates/`, which `/frg:constitute` reads next. Commit the generated files: `/frg:audit` treats code older than the commit that installed Forge as old code, which never blocks.
 
 Source: `.claude/commands/frg/setup-wizard.md`
 
@@ -180,14 +180,14 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 ### 4.2 How it works
 
-`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to replace it. It reads `PROJECT_MODE` (or counts files) and runs one of two modes:
+`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, and the review lists every rule added, changed and removed. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
 
 - **Existing codebase**: it maps the architecture, reads 10 to 15 representative files to extract naming, imports, error handling, state, API and test patterns, notes domain entities and integrations, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
 - **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a major decision, a changed convention, or three months).
 
 Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 
-After approval it links the constitution from memory, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/frg:onboard` next.
+After approval it links the constitution from memory, tells you what to commit, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/frg:onboard` next.
 
 ### 4.3 How the rest of Forge uses it
 
@@ -201,7 +201,7 @@ Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.te
 
 ## 5. /frg:onboard
 
-`/frg:onboard` is a one-time command for existing projects, run after `/frg:constitute`. It turns the code into the documentation that agents read before they change anything. Greenfield projects skip it: their docs grow feature by feature through `/frg:finalize`.
+`/frg:onboard` is run once in an existing project, after `/frg:constitute`; later `/frg:refresh-docs` keeps the docs current. It turns the code into the documentation that agents read before they change anything. Greenfield projects skip it: their docs grow feature by feature through `/frg:finalize`.
 
 It works in four steps:
 
@@ -307,6 +307,6 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 
 `project-config.json` matters beyond the moment: on each update, `update.sh` fills the new templates with these values and three-way merges them with your files using the saved baselines, so your edits to agents and `CLAUDE.md` survive and template improvements still arrive. A value changed in the config therefore also reaches those files on the next update.
 
-**Re-running the wizard.** `/frg:setup-wizard` can be run again to regenerate the configuration files, as long as `.claude/templates/` still exists. It asks before overwriting an existing `CLAUDE.md`, `settings.json`, `MEMORY.md` or filled-in `constitution.md`, and never overwrites an existing `docs/` folder in an existing project. Re-run `/frg:constitute` when the architecture or conventions change; re-run `/frg:onboard` after large changes, or use `/frg:refresh-docs` for drift (see [other commands](other-commands.md)).
+**Re-running the wizard.** `/frg:setup-wizard` can be run again to regenerate the configuration files (`update.sh` restores `.claude/templates/` if you deleted it). It takes the defaults of its questions from the existing `project-config.json`, asks before overwriting `CLAUDE.md`, the agents you changed, `MEMORY.md` or a filled-in `constitution.md`, merges `settings.json`, keeps `quality-profile.json`, and never overwrites an existing `docs/` folder in an existing project.
 
 Source: `.claude/commands/frg/setup-wizard.md` (step 3, step 4), `update.sh`
