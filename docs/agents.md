@@ -217,12 +217,12 @@ Source: `.claude/templates/agents/design-auditor.template.md`
 
 ### code-reviewer
 
-The reviewer every change passes through. Its checklist: constitution first (a violation is always critical, never downgraded, and test files count as code); architecture and patterns; type safety; security basics; code quality; known pitfalls in MEMORY.md. Two things make it stricter than a generic review:
+The reviewer every change passes through. Its checklist: constitution first (a violation is always critical, never downgraded, and test files count as code; a PREFER line or a guideline is advice, and a checklist item that names a rule's severity, as the one on needless doc comments does, keeps it); architecture and patterns; type safety; security basics; code quality; known pitfalls in MEMORY.md. Two things make it stricter than a generic review:
 
 - **Duplication is critical.** A semantic duplicate of existing code (same behaviour, other name or signature) is critical. It checks each new export against the implementer's `Reuse check:` lines, searches for itself and names the search it ran. Repeating a neighbour's pattern a second time without the shared definition breaks the constitution's extraction rule.
 - **Comments are checked mechanically.** It runs `scripts/forge/comment_lint.py`; each flagged line is critical unless it reports it as a false positive with a reason. What the script cannot see (restating comments, doc comments on private code) it judges itself.
 
-Its verdict is APPROVE, WARNINGS or BLOCK, set by the findings (any Critical is BLOCK, any Warning is WARNINGS), with findings sorted into Critical, Warning, Suggestion and Info. It has no Edit tool: it reports, it does not fix.
+Its verdict is APPROVE, WARNINGS or BLOCK, set by the findings (any Critical is BLOCK, any Warning is WARNINGS), with findings sorted into Critical, Warning, Suggestion and Info. Each finding names the checklist item or rule that failed and quotes the code; the report also lists the search run for each new export and the lines it judged false positives. It has no Edit tool: it reports, it does not fix.
 
 Where it runs: in `/frg:implement` after every task, with the task-review and test-lens checklists, the list of new exports, the copy count and the comment-lint output, ending with `scripts/forge/task-review.py record`, which writes the review record the hooks check; in `/frg:review` for the adoption check (does the code go through the registered single definitions?), the comment-truth check, and the performance questions when there is no performance-analyst; in `/frg:review-pr` at maximum strictness; in `/frg:fix` on every change, with the same inputs as the task review except the record (it may never replace it with a self-review); and in `/frg:audit` as the main mislogic hunter.
 

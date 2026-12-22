@@ -43,7 +43,7 @@ The request a unit builds is checked against a documented contract: the API's do
 
 ## One per shape, not one per value
 
-A shape is a case the spec, the contract or a checklist item lists (each variant TL-07 names, each entry path TL-16 names, each case a criterion enumerates, TL-20), or a branch of the code. A listed shape gets its test, as the item already asks; a branch defines a distinct shape but does not by itself require a test. Further values of the same shape get no test. A sweep that checks every entry of a document or catalog (each route, each definition of an API description) is one shape: one test that loops over the entries, not one test case per entry. An expected value comes from the spec, the contract or the design, never from repeating the code's expression (TL-22).
+A shape is a case the spec, the contract or a checklist item lists (each failure TL-06 names, each variant TL-07 names, each entry path TL-16 names, each case a criterion enumerates, TL-20), or a branch of the code. A listed shape gets its test, as the item already asks; a branch defines a distinct shape but does not by itself require a test. Further values of the same shape get no test. A sweep that checks every entry of a document or catalog (each route, each definition of an API description) is one shape: one test that loops over the entries, not one test case per entry. An expected value comes from the spec, the contract or the design, never from repeating the code's expression (TL-22).
 
 ## Not tests
 
