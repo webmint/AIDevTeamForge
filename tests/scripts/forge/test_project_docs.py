@@ -280,7 +280,7 @@ class LayoutTests(Case):
 
     def places(self, layout):
         self.write(".claude/project-config.json", json.dumps({"DOCS_LAYOUT": layout}))
-        return project_docs.Project(self.root)
+        return pd.Project(self.root)
 
     def test_a_kind_may_live_elsewhere_and_the_others_stay(self):
         project = self.places({"features": "docs/packages/<package>/<area>.md"})
@@ -293,7 +293,7 @@ class LayoutTests(Case):
 
     def test_an_unusable_layout_is_an_error(self):
         for layout in ([], {"feature": "docs/x/<a>.md"}, {"features": "wiki/<a>.md"}, {"features": "docs/../<a>.md"}, {"features": "docs/<a>"}):
-            with self.assertRaises(project_docs.DocsError):
+            with self.assertRaises(pd.DocsError):
                 self.places(layout).places()
 
 
