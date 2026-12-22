@@ -288,9 +288,9 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 - **Structure**: every document has the same header and sections, defined in `.claude/commands/_project-docs.md` with the rules for writing one. A document without that header is in free form (written by hand or by an older Forge); it stays valid, and `/frg:refresh-docs --convert` rewrites it after asking.
 - **Finding one**: `python3 scripts/forge/project-docs.py index` prints what each document covers; with `--for <paths>`, only the documents of those files.
-- **Other places**: with `DOCS_LAYOUT` in `.claude/project-config.json`, every Forge text that names `docs/architecture.md`, `docs/overview.md` or `docs/features/`, `docs/api/`, `docs/guides/` means the place that `python3 scripts/forge/project-docs.py places` prints.
+- **Placing one**: the document of an area mirrors the place of its code; `python3 scripts/forge/project-docs.py place <source paths>` prints it. With `DOCS_LAYOUT` in `.claude/project-config.json`, every Forge text that names `docs/architecture.md`, `docs/overview.md`, `docs/api/` or `docs/guides/` means the place that `project-docs.py places` prints.
 - **When docs are updated**: at `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`. Internal refactoring, a fix that restores the described behaviour and test-only changes are skipped.
-- **Update before create**: a new file only for an area no document covers, never one per task.
+- **Update before create**: a new file only for an area no document covers, never one per task. A document is moved only when the user agreed.
 
 ## Bug Report Rules
 

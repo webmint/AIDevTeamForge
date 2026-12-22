@@ -44,7 +44,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_review-after-pr` runs the independent `review-pr` after a pull request opens.
 - `_source-repo` holds the extra steps in wrapper mode.
 - `_specify-checks` holds what every spec asks before it is saved.
-- `_project-docs` is the one structure of every document under `docs/`, and how to write in it.
+- `_project-docs` is the one structure of every document under `docs/`, where it goes, and how to write in it.
 - `_test-rules` states what a test must prove.
 - `_writing` holds the rules for documents a person can read.
 
@@ -72,7 +72,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Code quality: `ratchet.py`, `count-tools.py`, `hub-files.py`, `new-exports.py`, `check-canonical-sources.py`, `check-enforcement-map.py`, `check-decision-records.py`.
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
-- Project documents: `project-docs.py` finds the document that covers a file, and checks and stamps documents.
+- Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, and checks and stamps documents.
 - Pull requests: `pr-tree.py` checks a pull request's head out into a temporary directory for its review.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.

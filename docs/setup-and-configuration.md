@@ -81,7 +81,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 | `.claude/settings.json` | Permissions, hooks, plugins, optional `env` and `attribution` (see [settings](#3-settingsjson-and-environment-variables)) |
 | `.claude/memory/MEMORY.md` | Persistent memory, pre-filled with structure, key paths, workspace mode and patterns found (see [persistent memory](#7-persistent-memory)) |
 | `constitution.md` | A stub: header filled in, universal rules already present, project sections waiting for `/frg:constitute` |
-| `docs/overview.md`, `docs/architecture.md`, `docs/features/`, `docs/guides/`, `docs/api/` (API projects only) | Documentation stubs. If `docs/` already exists in an existing project the wizard leaves it alone |
+| `docs/overview.md`, `docs/architecture.md`, `docs/guides/`, `docs/api/` (API projects only) | Documentation stubs. The document of an area gets its place when it is written (see [below](#5-frgonboard)). If `docs/` already exists in an existing project the wizard leaves it alone |
 | `.mcp.json` | Gains the `chrome-devtools` server only when acceptance criteria are checked in the browser (Auto or Browser only) |
 | `.gitignore` | Wrapper mode: the inner source folder is ignored by the wrapper repository (`install.sh` has already added Forge's own ignore lines) |
 | `.claude/project-config.json` | Every value used during generation (see [the config keys](#2-claudeproject-configjson)) |
@@ -129,7 +129,7 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only; not in wrapper mode, where you get the source branch to push yourself) | `local` | `/frg:conduct` |
 | `REVIEW_PR_AFTER_OPEN` | `on` or `off`: an independent `/frg:review-pr` in a separate session after each PR opens | `on` | `/frg:conduct` |
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
-| `DOCS_LAYOUT` | Where the documents under `docs/` go, when not in the default folders: an object from kind (`overview`, `architecture`, `features`, `api`, `guides`) to a path with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}` | The default folders | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, `/frg:fix`, `project-docs.py` |
+| `DOCS_LAYOUT` | Where the documents under `docs/` go, when not in the default places: an object from kind (`overview`, `architecture`, `features`, `api`, `guides`) to a path with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}` | Area documents mirror the source tree; the others have [fixed places](#5-frgonboard) | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, `/frg:fix`, `project-docs.py` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
 | `PUSH_BRANCH_PREFIXES` | Branch prefixes that may be pushed: a space-separated string, or a JSON list of strings | `spec/ fix/ refactor/ chore/` (also when blank or malformed) | Push guard |
 | `SOURCE_REPO_PUSH` | Wrapper projects: `allow` lets agents push the source repository under the other push rules | `deny` when missing | Push guard |
@@ -210,6 +210,12 @@ It works in four steps:
 2. **Writing.** Under 50 source files, one `tech-writer` agent writes every document. From 50 files on, each area gets its own agent, at most eight at once, which reads the area's code and writes its documents itself; then one more agent writes `docs/architecture.md` and `docs/overview.md` from their reports and the code. An agent reads types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided. What it did not read, it names in the document. Source files are never touched.
 3. **Check.** `project-docs.py` checks the structure of every document and that the paths and symbols it names exist; a document that fails goes back to its writer once.
 4. **Memory and profile.** Coupling, risky places and departures from the constitution are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
+
+### Where a document goes
+
+The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Code laid out by technical layer has no folder per area, so an area spread over `components/`, `services/` and the like has `docs/features/<area>.md`. The plan shows every document with its place before anything is written. The overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places.
+
+Documents you already have stay where they are: an area that has one gets no second, and nothing is moved without asking you. For another arrangement set `DOCS_LAYOUT` in [the project config](#2-claudeproject-configjson).
 
 ### The structure of a document
 

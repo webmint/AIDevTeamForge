@@ -11,10 +11,12 @@ Every document under `docs/` has one structure, written for the agents that read
 
 ### Added
 - `.claude/commands/_project-docs.md`: the one structure of a project document. A header says what it covers, which sources it describes and where to start; seven sections, always the same, hold behaviour, contracts, rules, flow, how to extend, pitfalls, and what is not there.
-- `scripts/forge/project-docs.py`: `index` names the documents that cover a file, so no command searches `docs/` any more; `check` finds broken paths, names and links; `stamp` records the state of the sources a document was checked against, so a stale one is known; `places` prints where each kind goes.
-- `DOCS_LAYOUT` in `.claude/project-config.json`: a project may keep its documents in folders of its own.
+- `scripts/forge/project-docs.py`: `index` names the documents that cover a file, so no command searches `docs/` any more; `check` finds broken paths, names and links; `stamp` records the state of the sources a document was checked against, so a stale one is known; `place` prints where a new one goes.
+- The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Folders of a technical layer (`services/`, `components/`) are skipped; an area spread over them has `docs/features/<area>.md`, as before. `/frg:onboard` shows the places in its plan.
+- `DOCS_LAYOUT` in `.claude/project-config.json`: a project may keep its documents in places of its own.
 - `/frg:review-pr` reads the pull request in a temporary checkout outside the project (`scripts/forge/pr-tree.py`): agents search it and read the parts they need, where they used to load whole files with `git show`. In a standalone project it carries your local harness instead of the pull request's; in a wrapper project the source stays as the author has it. No git hook of the repository runs, and a symbolic link cannot lead out of it.
 - `PR_CHECK_COMMAND` in `.claude/project-config.json`: runs the project's tests on the pull request in that checkout. Off by default, since it executes the author's code.
+- A document anywhere under `docs/` is found when it has the header, or when its path mirrors a source directory or file.
 - `/frg:refresh-docs --convert`: brings documents in free form into the structure, after asking.
 
 ### Changed
@@ -28,6 +30,7 @@ Every document under `docs/` has one structure, written for the agents that read
 - `.claude/commands/_tech-writer-onboarding.md`.
 
 ### For existing projects
+- Documents you have stay where they are, those in `docs/features/` too: an area that has one gets no second, and nothing is moved without asking. Only a new area's document takes the new place; `DOCS_LAYOUT` with `"features": "docs/features/<area>.md"` keeps the old one for all.
 - Documents you have keep working in their own form. `/frg:onboard` asks before it converts one, and recommends it only for documents an older Forge wrote.
 - Measured on one small project, documented by both versions, with three runs of the same `/frg:research` on each: the same findings and no false claims on both sides, 12 % cheaper research, 30 % dearer writing. It shows the new form is no worse; a larger project may show more.
 

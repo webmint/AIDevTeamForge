@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """The project's documents under `docs/`: which one covers what, which are broken, which are out of date.
 
-Where a document goes is the project's choice: `DOCS_LAYOUT` in `.claude/project-config.json` maps a kind (overview,
-architecture, features, api, guides) to a path with `<names>` for the parts that vary, for example
-`{"features": "docs/packages/<package>/<area>.md"}`. A kind it does not name keeps the default place below.
+The document of an area goes where its code is in the source tree: `src/billing/` has `docs/billing.md`, and
+`packages/core/src/auth/` has `docs/packages/core/auth.md`; `place` prints it. A directory of a technical layer
+(`services/`, `components/`; `LAYERS` below) is no area: code laid out by layer has `docs/features/<area>.md`. The
+overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places. `DOCS_LAYOUT` in
+`.claude/project-config.json` replaces the place of a kind (overview, architecture, features, api, guides) by a path
+with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}`.
 
 The structure of a document (four header fields, seven sections) is defined in `.claude/commands/_project-docs.md`.
-The script looks at `docs/overview.md`, `docs/architecture.md` and the `.md` files of `docs/features/`, `docs/api/` and
-`docs/guides/`. Other `.md` files under `docs/` belong to the project: they are never checked, only `index` names them.
+The script looks at the `.md` files of `docs/features/`, `docs/api/` and `docs/guides/` and the other fixed places (or
+those of `DOCS_LAYOUT`); and, anywhere under `docs/`, at a file with at least two of the header fields, and at one whose
+path mirrors a source directory or file (`docs/packages/core/auth.md`: `packages/core/auth/`, with a `src/` at any
+position, or `auth.ts` there; names are compared in kebab-case, a file at the top of the source root does not count).
+Other `.md` files under `docs/` belong to the project: they are never checked, only `index` names them.
 
 Usage:
   python3 scripts/forge/project-docs.py index [--for <path> ...] [--root <dir>]
@@ -15,6 +21,9 @@ Usage:
       document was last checked. With `--for`: only the documents that cover one of the paths (a file or a directory),
       then one `no document: <path>` line per path that none covers. The project's other documents come last: those
       whose text names one of the paths, or without `--for` only how many there are.
+  python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
+      Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
+      for the caller to name: the paths lie in several places, or name a layer only.
   python3 scripts/forge/project-docs.py places [--root <dir>]
       Where each kind of document goes, one `<kind>: <path>` line each.
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
@@ -32,8 +41,9 @@ commit a document is written on disappears when the feature is squashed. The cha
 those that differ from the commit that last changed its `**Checked**` line.
 
 A document with none of the header fields is in free form (written by hand, or by Forge before this structure). It has no
-problems and no stamp: `index` shows its title and first line, and `--for` finds it by the file names in its text or by
-its own name (`docs/features/auth.md` covers a file in a directory `auth/`). One with at least two headings of the
+problems and no stamp: `index` shows its title and first line, and `--for` finds it by the file names in its text, by
+the source it mirrors, or in a fixed place by its own name (`docs/features/auth.md` covers a file in a directory
+`auth/`; not the overview and the architecture). One with at least two headings of the
 formats Forge wrote before is printed as `free form, by an older Forge`; any other counts as written by hand. A placeholder of `/frg:setup-wizard` is printed as `stub, not written yet`.
 
 Paths in a document are relative to the project root. In a wrapper project (`SOURCE_ROOT` in project-config.json) a path
@@ -46,13 +56,14 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import glob
+import functools
 import hashlib
+import itertools
 import json
 import os
 import re
 import sys
-from typing import Dict, List, NamedTuple, Optional, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Optional, Pattern, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import git_read  # noqa: E402
@@ -66,6 +77,22 @@ STRUCTURE = ".claude/commands/_project-docs.md"
 LAYOUT = {"overview": "docs/overview.md", "architecture": "docs/architecture.md", "features": "docs/features/<area>.md",
           "api": "docs/api/<resource>.md", "guides": "docs/guides/<topic>.md"}
 LAYOUT_KEY = "DOCS_LAYOUT"  # of .claude/project-config.json
+AREA = "<area>"
+BY_SOURCE = ("where the code is in the source tree, or docs/features/<area>.md for code laid out by layer; "
+             "`project-docs.py place <source path> ...` prints it")
+# Directories that hold one technical layer of many areas, never an area. Not here: names that are as often a product's
+# own subject (`templates`, `config`, `jobs`).
+LAYERS = frozenset(name for one in (
+    "action adapter component composable constant controller decorator directive domain dto enum guard handler helper hook "
+    "interceptor interface lib mapper middleware mixin model page presentation reducer resolver route router schema screen "
+    "selector serializer service store type typing util validator view").split() for name in (one, one + "s")) | frozenset(
+    "application common dao daos entity entities infrastructure repository repositories shared utility utilities".split())
+# A directory below one of these is a package or a module, whatever its name (`packages/utils/`).
+CONTAINERS = frozenset(("apps", "crates", "modules", "packages", "plugins", "projects", "workspaces"))
+# File names that say nothing about the area, and the last words of a file name that do not belong to it.
+ENTRY_FILES = frozenset(("app", "index", "init", "main", "mod"))
+FILE_ROLES = LAYERS | {"module", "spec", "test"}
+NOT_SOURCE = (".claude", "docs", "specs")  # at the top of the source tree
 MAX_SUMMARY = 160
 STUB_LINES = 15  # a longer document with a TODO in it is somebody's text
 
@@ -115,6 +142,34 @@ def parse(path: str, text: str) -> Doc:
     return Doc(path, text, fields, spans(fields.get("Sources", "")))
 
 
+@functools.lru_cache(maxsize=None)
+def kebab(name: str) -> str:
+    """A name of the source tree as a document's file name: `UserProfile` and `user_profile` are `user-profile`."""
+    split = re.sub(r"([a-z0-9])([A-Z])|([A-Z]{2,})([A-Z][a-z])", r"\1\3-\2\4", name)
+    return "-".join(re.findall(r"[^\W_]+", split)).lower()
+
+
+def mirror_key(parts: Iterable[str]) -> Tuple[str, ...]:
+    """A path as it is compared between `docs/` and the source tree."""
+    return tuple(filter(None, (kebab(part) for part in parts if part != "src")))
+
+
+def file_area(name: str) -> str:
+    """The area a file of a layer is named after: `auth` for `auth.service.ts`, `AuthService.java` and `useAuth.ts`;
+    empty when the name says only what kind of file it is (`index.ts`)."""
+    words = kebab(os.path.splitext(name)[0]).split("-")
+    while words and words[-1] in FILE_ROLES:
+        words.pop()
+    if len(words) > 1 and words[0] == "use":
+        words.pop(0)
+    return "" if len(words) == 1 and words[0] in ENTRY_FILES else "-".join(words)
+
+
+def overlap(full: str, sources: Iterable[str]) -> bool:
+    """Whether a path is one of the sources, inside one, or holds one."""
+    return any(full == s or full.startswith(s + os.sep) or s.startswith(full + os.sep) for s in sources)
+
+
 class Project:
     def __init__(self, root: str):
         self.root = os.path.abspath(root)
@@ -124,12 +179,102 @@ class Project:
             raise DocsError(str(exc)) from exc
         self._blobs: Dict[str, str] = {}
 
-    def documents(self) -> List[Doc]:
-        found = [p for place in self.places() for p in sorted(glob.glob(os.path.join(self.root, *place.split("/"))))]
-        return [self.read(os.path.relpath(p, self.root)) for p in found]
+    # -- where documents are
 
-    def layout(self) -> Dict[str, str]:
-        """Where each kind of document goes: the default places, with those the project's DOCS_LAYOUT names replaced."""
+    def documents(self) -> List[Doc]:
+        """The documents of the fixed places, kind by kind, then those found by their header or by the source they
+        mirror."""
+        return self._scan[0]
+
+    def others(self) -> List[Doc]:
+        """The project's own documents: every other one under `docs/`."""
+        return self._scan[1]
+
+    @functools.cached_property
+    def _scan(self) -> Tuple[List[Doc], List[Doc]]:
+        found = []
+        for folder, dirs, files in os.walk(os.path.join(self.root, "docs")):
+            dirs[:] = [d for d in dirs if d != "node_modules" and not d.startswith(".")]
+            found += [self.shown(os.path.join(folder, f)) for f in files if f.endswith(".md") and not f.startswith(".")]
+        placed = [path for kind in self.places for path in sorted(found) if self.kind(path) == kind]
+        ours, others = [self.read(path) for path in placed], []
+        for path in sorted(set(found) - set(placed)):
+            doc = self.read(path)
+            (ours if len(doc.fields) > 1 or self.mirrored(path) else others).append(doc)
+        return ours, others
+
+    @functools.cached_property
+    def places(self) -> Dict[str, Pattern[str]]:
+        """The layout as patterns of paths."""
+        return {kind: re.compile("[^/]+".join(map(re.escape, re.split(r"<[^<>/]+>", place))))
+                for kind, place in self.layout().items()}
+
+    def kind(self, path: str) -> Optional[str]:
+        """The kind of document whose place this path is."""
+        return next((kind for kind, place in self.places.items() if place.fullmatch(path)), None)
+
+    @functools.cached_property
+    def _tree(self) -> Dict[Tuple[str, ...], Set[str]]:
+        """The source directories and files (absolute) by the path of the document that mirrors them, which is without
+        `src`. Asked for only when a document outside the fixed places has no header."""
+        tree: Dict[Tuple[str, ...], Set[str]] = {}
+        folders = set()
+        for path in git_read.paths(self.source, "ls-files", "-c", "-o", "--exclude-standard"):
+            parts = path.rstrip("/").split("/")
+            if parts[0] in NOT_SOURCE or parts[0].startswith(".") or path.endswith(".md"):
+                continue
+            folders.update(tuple(parts[:n]) for n in range(1, len(parts)))
+            stem = os.path.splitext(parts[-1])[0]
+            if len(parts) > 1 and kebab(stem) not in ENTRY_FILES:  # the files at the top are mostly configuration
+                tree.setdefault(mirror_key(parts[:-1] + [stem]), set()).add(os.path.join(self.source, *parts))
+        for parts in folders:
+            tree.setdefault(mirror_key(parts), set()).add(os.path.join(self.source, *parts))
+        return tree
+
+    def mirrored(self, path: str) -> Set[str]:
+        """What a document outside the fixed places mirrors."""
+        if path in (LAYOUT["overview"], LAYOUT["architecture"]):
+            return set()
+        key = mirror_key(path[len("docs/"):-len(".md")].split("/"))
+        return self._tree.get(key, set()) if key else set()
+
+    def place(self, paths: List[str]) -> str:
+        """Where the document of the area with these sources goes."""
+        own = self.own_layout().get("features")
+        if own:
+            return own
+        places = [self._place(path) for path in paths]
+        first = min(places, key=len)
+        if any(place[:len(first)] != first for place in places):  # else one is the module, the others are inside it
+            first = os.path.commonprefix([place[:-1] for place in places]) + [AREA]
+        return f"docs/{'/'.join(first)}.md"
+
+    def _place(self, path: str) -> List[str]:
+        """The place of one source, as the names below `docs/`."""
+        full = self.absolute(path)
+        if full != self.root and not full.startswith(self.root + os.sep):
+            raise DocsError(f"not in the project: {path}")
+        base = self.repository(full)
+        parts = [] if full == base else os.path.relpath(full, base).split(os.sep)
+        planned = not os.path.exists(full) and not path.endswith("/") and _EXT_RE.search(path)
+        stem = file_area(parts.pop()) if parts and (os.path.isfile(full) or planned) else ""
+        found: List[Tuple[str, bool]] = []  # each name, and whether it is a layer
+        for i, part in enumerate(parts):
+            name = kebab(part)
+            package = (i > 0 and parts[i - 1] in CONTAINERS) or parts[i + 1:i + 2] == ["src"]
+            if name and part != "src":
+                found.append((name, name in LAYERS and not package))
+        if stem and (not found or found[-1][1]):
+            found.append((stem, False))
+        if not found:
+            return [AREA]
+        before = [name for name, _ in itertools.takewhile(lambda item: not item[1], found)]
+        place = before + [name for name, layer in found[len(before):] if not layer][:1]
+        other_kind = self.kind(f"docs/{'/'.join(place)}.md") not in (None, "features") or place[:1] in (["api"], ["guides"])
+        return place if before and not other_kind else ["features", *(place[-1:] or [AREA])]
+
+    def own_layout(self) -> Dict[str, str]:
+        """The project's DOCS_LAYOUT."""
         path = os.path.join(self.root, ".claude", "project-config.json")
         try:
             with open(path, encoding="utf-8") as handle:
@@ -140,7 +285,7 @@ class Project:
             raise DocsError(f"cannot read .claude/project-config.json: {exc}") from exc
         own = data.get(LAYOUT_KEY) if isinstance(data, dict) else None
         if own is None:
-            return dict(LAYOUT)
+            return {}
         if not isinstance(own, dict) or not own:
             raise DocsError(f"{LAYOUT_KEY} must be an object such as {{\"features\": \"{LAYOUT['features']}\"}}")
         for kind, place in own.items():
@@ -148,17 +293,13 @@ class Project:
                 raise DocsError(f"{LAYOUT_KEY}: unknown kind {kind!r} (one of {', '.join(LAYOUT)})")
             if not isinstance(place, str) or not re.fullmatch(r"docs/(?:[^/]+/)*[^/]+\.md", place) or ".." in place:
                 raise DocsError(f"{LAYOUT_KEY}.{kind}: a path under docs/ that ends in .md, with <names> for the parts that vary")
-        return {**LAYOUT, **own}
+        return own
 
-    def places(self) -> List[str]:
-        """The layout as globs, each once."""
-        return list(dict.fromkeys(re.sub(r"<[^<>/]+>", "*", place) for place in self.layout().values()))
+    def layout(self) -> Dict[str, str]:
+        """The fixed places: the default ones, with those the project's DOCS_LAYOUT names replaced."""
+        return {**LAYOUT, **self.own_layout()}
 
-    def others(self) -> List[Doc]:
-        """The project's own documents under `docs/`, outside the places above."""
-        known = {doc.path for doc in self.documents()}
-        found = sorted(glob.glob(os.path.join(self.root, "docs", "**", "*.md"), recursive=True))
-        return [self.read(p) for p in found if self.shown(p) not in known]
+    # -- files
 
     def read(self, path: str) -> Doc:
         full = path if os.path.isabs(path) else os.path.join(self.root, path)
@@ -258,9 +399,12 @@ class Project:
     def covers(self, doc: Doc, full: str) -> bool:
         if not doc.free_form:
             sources = [self.absolute(p) for p in doc.sources]
-            return any(full == s or full.startswith(s + os.sep) or s.startswith(full + os.sep) for s in sources)
+            return overlap(full, sources)
+        kind = self.kind(doc.path)
+        if self.names(doc, full) or kind is None:
+            return self.names(doc, full) or overlap(full, self.mirrored(doc.path))
         stem = os.path.splitext(os.path.basename(doc.path))[0]
-        return self.names(doc, full) or stem in self.shown(full).split("/")
+        return kind not in ("overview", "architecture") and stem in self.shown(full).split("/")
 
     @staticmethod
     def names(doc: Doc, full: str) -> bool:
@@ -443,13 +587,13 @@ def stamp(project: Project, names: List[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices=("index", "places", "check", "stamp"))
-    parser.add_argument("docs", nargs="*", help="documents (check, stamp)")
+    parser.add_argument("verb", choices=("index", "place", "places", "check", "stamp"))
+    parser.add_argument("docs", nargs="*", help="documents (check, stamp), or the sources of one area (place)")
     parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH", help="index: only what covers these")
     parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
     args = parser.parse_args(argv)
-    if args.verb == "stamp" and not args.docs:
-        parser.error("stamp needs a document")
+    if args.verb in ("stamp", "place") and not args.docs:
+        parser.error("stamp needs a document, place a source path")
     if args.verb in ("index", "places") and args.docs:
         parser.error("index takes paths with --for, places takes none")
     if args.paths and args.verb != "index":
@@ -457,7 +601,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         project = Project(args.root)
         if args.verb == "places":
-            print("\n".join(f"{kind}: {place}" for kind, place in project.layout().items()))
+            places = {**LAYOUT, "features": BY_SOURCE, **project.own_layout()}
+            print("\n".join(f"{kind}: {place}" for kind, place in places.items()))
+            return 0
+        if args.verb == "place":
+            print(project.place(args.docs))
             return 0
         if args.verb == "index":
             return index(project, args.paths)

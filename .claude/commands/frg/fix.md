@@ -320,7 +320,7 @@ Delete `.claude/wip.md`.
 
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 
-**Documentation**: [updated docs/features/X.md / no doc update needed — justification]
+**Documentation**: [updated [document] / no doc update needed — justification]
 
 **Commit**: `fix([area]): [description]`
 ```

@@ -2,7 +2,7 @@
 
 **Gate**: on — set to `off` to skip this gate (the file is project-owned; deleting it does not work, `update.sh` restores missing checklists).
 **Runs**: in `/frg:specify`, after the spec is written and before its HARD GATE · **Reviewer**: `general-purpose`; a fresh context; a different model from the author where possible.
-**Inputs**: `specs/<KEY|NNN>-*/spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md` and the `docs/features/*.md` the spec touches; the `/frg:research` report the spec cites, if any; a `**Format**: 2` spec: `specs/<KEY|NNN>-*/research-report.md` and `history.md`, if present; the source files the spec's Affected Areas name; `specs/<KEY|NNN>-*/gates/reviewer-inputs.txt` and `specs/<KEY|NNN>-*/gates/spec.citations.txt`.
+**Inputs**: `specs/<KEY|NNN>-*/spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md` and the area documents the spec touches (`project-docs.py index` lists them); the `/frg:research` report the spec cites, if any; a `**Format**: 2` spec: `specs/<KEY|NNN>-*/research-report.md` and `history.md`, if present; the source files the spec's Affected Areas name; `specs/<KEY|NNN>-*/gates/reviewer-inputs.txt` and `specs/<KEY|NNN>-*/gates/spec.citations.txt`.
 
 **How to use**:
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.

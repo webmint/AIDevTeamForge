@@ -28,7 +28,7 @@ The files the run changed: `git -C $SOURCE_ROOT diff --name-only -M $SOURCE_CHEC
 
 ## Isolation
 
-Verify the run created no Claude artifacts inside the Source Root. Among the files it added (`git -C $SOURCE_ROOT diff --name-only --no-renames --diff-filter=A $SOURCE_CHECKPOINT HEAD`), look at the root of the repository, not in its folders (`src/research/` is product code), for: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` ("WIP Commit" checks for one before it stages). Any of them is a verification failure. Exception: a `bugs/` or `research/` folder the client already had at the checkpoint (`git -C $SOURCE_ROOT cat-file -e $SOURCE_CHECKPOINT:<folder>`) is the client's, new files in it included. The client's own files are never removed.
+Verify the run created no Claude artifacts inside the Source Root. Among the files it added (`git -C $SOURCE_ROOT diff --name-only --no-renames --diff-filter=A $SOURCE_CHECKPOINT HEAD`), look at the root of the repository, not in its folders (`src/research/` is product code), for: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, any other `.md` under `docs/` with the header of `_project-docs.md` (`**Covers**:`), `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` ("WIP Commit" checks for one before it stages). Any of them is a verification failure. Exception: a `bugs/` or `research/` folder the client already had at the checkpoint (`git -C $SOURCE_ROOT cat-file -e $SOURCE_CHECKPOINT:<folder>`) is the client's, new files in it included. The client's own files are never removed.
 
 ## Rollback
 

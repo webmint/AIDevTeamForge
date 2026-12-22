@@ -10,7 +10,7 @@ The reader is an agent with a request or a task. It decides from the header whet
 
 ## The Structure
 
-`docs/overview.md`, `docs/architecture.md`, `docs/features/<area>.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` all have this header and these seven sections, in this order. A project may keep them elsewhere (`DOCS_LAYOUT` in `.claude/project-config.json`): `python3 scripts/forge/project-docs.py places` prints where each kind goes, and every command that names one of these paths means that place.
+Every document has this header and these seven sections, in this order.
 
 ```markdown
 # Sign-in
@@ -58,9 +58,18 @@ After these a document may keep sections of its own: the canonical sources regis
 **What each kind of document is for**:
 - **overview**: Behaviour is what the product does and for whom, then one line per area with a link to its document, including the small areas that have none; Contracts is the ways in (applications, jobs, commands); Flow is which area depends on which.
 - **architecture**: what holds across areas. Behaviour is the pattern and its layers; Rules is the module boundaries and dependency directions; Contracts is the shared types and the error shape; Flow is one request from end to end; Extend and reuse is the layout of a module and the shared helpers.
-- **features**: one per area of behaviour, not per class and not per task.
+- **features** (the document of an area): one per area of behaviour, not per class and not per task.
 - **api**: one per resource. An endpoint's contract is only here; the area's document links to it.
 - **guides**: a procedure people or agents repeat; Flow is its steps.
+
+## Where a Document Goes
+
+The documents of areas mirror the source tree, so whoever knows the code knows where its document is: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. A folder of a technical layer (`services/`, `components/`) is no area: an area spread over such folders at the top of the source has `docs/features/<area>.md`. Do not work the place out: `python3 scripts/forge/project-docs.py place <the area's source paths>` prints it. A part in `<>` is yours to name.
+
+- **An area that has a document keeps it**, wherever it lies: update that one (`project-docs.py index --for <paths>` names it). A document is moved only when the user agreed.
+- **One document per module or area**, not per folder: a part gets its own when a request would name it separately.
+- **Behaviour across modules** is described in the document of the module that starts it; the others link to it.
+- `docs/overview.md`, `docs/architecture.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have these places in every project, unless `DOCS_LAYOUT` in `.claude/project-config.json` says otherwise (it can fix the place of area documents too): `project-docs.py places` prints where each kind goes, and every command that names one of these paths means that place.
 
 ## Writing
 
@@ -70,7 +79,7 @@ After these a document may keep sections of its own: the canonical sources regis
 - One fact per line, a table for a set of like things. A code block holds a signature, a payload or a diagram, never a copied body.
 - A fact is in one document, the others link to it. What `CLAUDE.md` or `constitution.md` says is not repeated.
 - A document stays under about 150 lines: longer means two areas.
-- File names are lowercase kebab-case, by topic, never by date or ticket.
+- File names are lowercase kebab-case, by area or topic, never by date or ticket.
 
 ## Finishing
 

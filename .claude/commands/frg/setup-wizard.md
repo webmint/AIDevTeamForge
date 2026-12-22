@@ -453,10 +453,11 @@ Create the documentation directory structure:
 docs/
   overview.md              # Stub with project name and "TODO: populate after /frg:constitute"
   architecture.md          # Stub with "TODO: populate after /frg:constitute"
-  features/                # Empty directory (created with .gitkeep)
   api/                     # Empty directory (created with .gitkeep) — only if API project
   guides/                  # Empty directory (created with .gitkeep)
 ```
+
+The document of an area gets its place when it is written (`project-docs.py place`), so no folder is made for it.
 
 For **existing projects**: If a `docs/` directory already exists, do NOT overwrite it. Warn the user and skip this step.
 

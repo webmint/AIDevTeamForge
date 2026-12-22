@@ -84,7 +84,7 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 ### 1.3: Map to Documents
 
-`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by their top-level module directory (first directory under Source Root).
+`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by module or area; `python3 scripts/forge/project-docs.py place <its files>` prints where each one's new document would go (a part in `<>`: name it).
 
 ### 1.4: Assess Scale
 
@@ -109,7 +109,7 @@ Present the detected scope to the user:
 ### Documents:
 - docs/features/auth.md — will be updated ([count] files: auth.service.ts, auth.guard.ts, ...)
 - docs/api/users.md — will be repaired ([the problem `check` printed])
-- docs/features/billing.md — new, if the module needs one ([count] files no document covers)
+- docs/billing.md — new, if the module needs one ([count] files no document covers)
 - docs/guides/deploy.md — in free form, stays so (`--convert` rewrites such documents in the structure)
 
 ### Uncommitted (read only, never edited):
@@ -135,7 +135,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [Project name, framework, Source Root from CLAUDE.md]
 
 ## Changed Files (grouped by document)
-### [document, or "no document: <module>"]
+### [document, or "no document: <module>, new at <place>"]
 - [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is]
 - [file2]: [brief]
 
@@ -145,7 +145,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 ## Instructions
 1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
 2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
-3. For changed files no document covers: create `docs/features/<area>.md` when they hold a behaviour or an API that others use; a small helper goes to the "Extend and reuse" section of `docs/architecture.md`
+3. For changed files no document covers: create the area's document, at the place the scope gives or `project-docs.py place <files>` prints, when they hold a behaviour or an API that others use; a small helper goes to the "Extend and reuse" section of `docs/architecture.md`
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
 6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change: it is then checked against the code as it is now
@@ -194,7 +194,7 @@ Follow the **Commit Convention** section in CLAUDE.md (format and attribution ru
 - [docs/features/auth.md]: [what changed — e.g., "Added Public API section for new guard middleware"]
 
 ### Created:
-- [docs/features/new-module.md]: [why — e.g., "New module with 3 public exports"]
+- [docs/new-module.md]: [why — e.g., "New module with 3 public exports"]
 
 ### Wrong doc comments in your uncommitted files (not edited):
 - [file]: [what is wrong and the right text; omit the section when there are none]

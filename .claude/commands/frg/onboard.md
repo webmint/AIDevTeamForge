@@ -32,13 +32,14 @@ List the source files. A Source Root other than `.` in `CLAUDE.md` is where the 
 
 Divide them into **areas**, each a behaviour of the product or a module others use, and write the plan as a table: document, the directories and files it covers, its source file count.
 - An area is what a request would name (`auth`, `cart`, `orders`), also when the code is laid out by layer (`components/`, `services/`, `models/`): it then takes its files from several directories.
-- `docs/features/<area>.md` for each area; `docs/api/<resource>.md` for each group of endpoints, planned with the area that serves it.
+- One document for each area, at the place `python3 scripts/forge/project-docs.py place <the area's directories and files>` prints (run it per area; a part in `<>` is yours to name); `docs/api/<resource>.md` for each group of endpoints, planned with the area that serves it.
 - An area of one or two files without rules of its own gets a line in `docs/overview.md`; shared helpers and types belong to `docs/architecture.md`.
 - An area of more than about 100 source files is split into areas that a request would name separately.
 
 ### 1.3: Documents That Exist
 
 Run `python3 scripts/forge/project-docs.py index`.
+The document of an area stays where it is, also when `place` prints another path: the plan names its present path.
 - **A document with the header**: updated in place: what the code still bears out stays, what is false is corrected, what is missing is added.
 - **A document in free form**, stubs aside. Ask with `AskUserQuestion`, one question for each of the two groups the script prints, with its documents listed: **convert** to the structure (every true statement is kept, and passages that are not about the code word for word), **leave the form** and update in place, or **do not touch**. For those `by an older Forge` convert is (Recommended): the other commands find a document by its header. For the others, written by hand, leave the form is (Recommended); the user may answer per document. An area whose document is not touched gets no second document: say so in the summary.
 
@@ -46,7 +47,7 @@ Never replace a document; only a stub of the setup wizard is written anew. When 
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan and the number of agents, then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan, each document with its place, and the number of agents, then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|

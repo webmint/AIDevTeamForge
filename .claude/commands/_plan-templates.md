@@ -98,7 +98,7 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 | Doc File | Action | What Changes |
 |----------|--------|-------------|
-| docs/features/[name].md | Update/Create | [what needs documenting] |
+| [the area's document: `project-docs.py index --for <files>`; none: where `place <files>` puts it] | Update/Create | [what needs documenting] |
 | docs/api/[name].md | Update | [new endpoints or changed contracts] |
 | docs/architecture.md | Update | [if architecture patterns change] |
 

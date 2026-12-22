@@ -282,6 +282,109 @@ class Wrapper(Case):
         self.assertEqual(self.run_docs("check")[0], 0)
         self.assert_problem(self.text().replace("`app/src/auth/`", "`app/`"), "source is the whole source root")
 
+    def test_documents_mirror_the_source_repository(self):
+        for path in ("app/src/cart/", "src/cart/", "app/src/cart/cart.ts"):
+            self.assertEqual(self.run_docs("place", path)[1], "docs/cart.md\n")
+        self.assertEqual(self.run_docs("place", "app/")[1], "docs/<area>.md\n")
+        self.write("docs/cart.md", "# Cart\n")
+        self.assertEqual(self.run_docs("index", "--for", "app/src/cart/cart.ts")[1], "docs/cart.md | Cart | free form\n")
+
+
+class Place(Case):
+    """Where a new document goes: the source tree, mirrored under `docs/`."""
+
+    def places(self, expected):
+        for paths, place in expected.items():
+            code, out, err = self.run_docs("place", *paths.split())
+            self.assertEqual((code, out), (0, f"docs/{place}.md\n"), f"{paths}: {err}")
+
+    def test_a_tree_by_area(self):
+        self.write("src/billing/services/invoice.ts", "x\n")
+        self.places({"src/billing/": "billing", "src/billing": "billing", "src/auth/service.ts": "auth",
+                     "src/billing/services/": "billing", "src/billing/services/invoice.ts": "billing/invoice",
+                     "src/UserProfile/": "user-profile", "src/new_area/deep/": "new-area/deep"})
+
+    def test_a_tree_by_layer(self):
+        self.places({"src/components/cart/": "features/cart", "src/components/common/DatePicker/": "features/date-picker",
+                     "src/services/auth.service.ts": "features/auth", "app/Http/Controllers/OrderController.php": "app/http/order",
+                     "src/hooks/useCart.ts": "features/cart", "src/services/": "features/<area>",
+                     "src/services/index.ts": "features/<area>"})
+
+    def test_a_monorepo(self):
+        self.places({"packages/core/src/auth/": "packages/core/auth", "packages/core/": "packages/core",
+                     "apps/web/src/pages/checkout/": "apps/web/checkout",
+                     "packages/utils/src/dates.ts": "packages/utils", "common/src/money/": "common/money"})
+
+    def test_the_top_of_the_source_and_the_places_of_other_kinds(self):
+        self.places({"src/": "<area>", ".": "<area>", "src/worker.ts": "worker", "src/index.ts": "<area>",
+                     "src/overview/": "features/overview", "src/architecture/services/": "features/architecture",
+                     "src/api/orders/": "features/orders", "src/guides/editor/": "features/editor",
+                     "src/features/cart/": "features/cart"})
+
+    def test_several_sources_of_one_area(self):
+        self.places({"src/components/cart/ src/services/cart.service.ts src/stores/cartStore.ts": "features/cart",
+                     "src/auth/ src/auth/tokens/": "auth",
+                     "packages/core/src/auth/ packages/core/src/session/": "packages/core/<area>",
+                     "src/auth/ src/components/cart/": "<area>"})
+
+    def test_a_layout_of_the_project_is_printed_as_it_is(self):
+        self.write(".claude/project-config.json", json.dumps({"DOCS_LAYOUT": {"features": "docs/<app>/<area>.md"}}))
+        self.places({"src/auth/": "<app>/<area>"})
+        self.assertIn("features: docs/<app>/<area>.md\n", self.run_docs("places")[1])
+        self.write(".claude/project-config.json", json.dumps({"DOCS_LAYOUT": {"api": "docs/<app>/api.md"}}))
+        self.places({"src/auth/": "auth", "src/shop/api/": "features/api"})
+
+    def test_places_says_how_an_area_is_placed(self):
+        out = self.run_docs("places")[1]
+        self.assertIn("features: where the code is in the source tree", out)
+        self.assertIn("guides: docs/guides/<topic>.md\n", out)
+
+    def test_usage(self):
+        self.assertEqual(self.run_docs("place", "../elsewhere/")[0], 2)
+        with self.assertRaises(SystemExit):
+            self.run_docs("place")
+
+
+class Mirrored(Case):
+    """Documents outside the fixed places that are found by their header or by the source they mirror."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("packages/core/src/TokenStore/store.ts", "x\n")
+        self.write("packages/core/src/money/round.ts", "x\n")
+
+    def test_a_document_with_the_header_is_found_anywhere(self):
+        self.write("docs/shop/auth.md", self.text().replace("src/auth/", "src/cart/").replace("service.ts", "cart.ts"))
+        self.assertIn("docs/shop/auth.md | sign-in", self.run_docs("index", "--for", "src/cart/cart.ts")[1])
+        self.assertIn("2 documents", self.run_docs("check")[1])
+
+    def test_a_free_form_document_covers_the_source_it_mirrors(self):
+        self.write("docs/packages/core/token-store.md", "# Tokens\n\nHow they are kept.\n")
+        self.write("docs/packages/core/src/money/round.md", "# Rounding\n")
+        store = "docs/packages/core/token-store.md | Tokens: How they are kept. | free form\n"
+        money = "docs/packages/core/src/money/round.md | Rounding | free form\n"
+        for path, expected in (("packages/core/src/TokenStore/store.ts", store), ("packages/core/src/TokenStore", store),
+                               ("packages/core/src/money/round.ts", money), ("packages/core", money + store),
+                               ("src/token-store/a.ts", "no document: src/token-store/a.ts\n"),
+                               ("packages/core/src/money/add.ts", "no document: packages/core/src/money/add.ts\n")):
+            self.assertEqual(self.run_docs("index", "--for", path)[1], expected)
+        self.assertIn("3 documents, 0 problems, 1 stale, 2 free form", self.run_docs("check")[1])
+
+    def test_the_projects_own_documents_stay_so(self):
+        self.write("package.json", "{}\n")
+        self.write("src/index.ts", "x\n")
+        self.write("specs/001-cart/spec.md", "# Spec\n")
+        for name in ("notes/cart", "package", "index", "specs", "deploy"):
+            self.write(f"docs/{name}.md", "# Mine\n")
+        self.write("docs/deploy.md", "# Mine\n\n**Sources**: the wiki\n")  # one field is no header
+        self.assertIn("and 5 of the project's own documents", self.run_docs("index")[1])
+        self.assertIn("1 documents, 0 problems", self.run_docs("check")[1])
+
+    def test_the_overview_and_the_architecture_mirror_nothing(self):
+        self.write("src/overview/chart.ts", "x\n")
+        self.write("docs/overview.md", "# Shop\n")
+        self.assertEqual(self.run_docs("index", "--for", "src/overview/chart.ts")[1], "no document: src/overview/chart.ts\n")
+
 
 class LayoutTests(Case):
     """`DOCS_LAYOUT` puts the documents where the project wants them."""
@@ -296,13 +399,13 @@ class LayoutTests(Case):
         self.assertEqual(project.layout()["guides"], "docs/guides/<topic>.md")
         self.write("docs/packages/core/auth.md", "# Auth\n")
         self.write("docs/features/old.md", "# Old\n")
-        self.assertEqual([doc.path for doc in project.documents()], ["docs/packages/core/auth.md"])
+        self.assertEqual([doc.path for doc in project.documents()], ["docs/packages/core/auth.md", DOC])  # by its header
         self.assertIn("docs/features/old.md", [doc.path for doc in project.others()])
 
     def test_an_unusable_layout_is_an_error(self):
         for layout in ([], {"feature": "docs/x/<a>.md"}, {"features": "wiki/<a>.md"}, {"features": "docs/../<a>.md"}, {"features": "docs/<a>"}):
             with self.assertRaises(pd.DocsError):
-                self.places(layout).places()
+                self.places(layout).layout()
 
 
 if __name__ == "__main__":
