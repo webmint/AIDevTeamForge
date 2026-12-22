@@ -10,14 +10,14 @@ You are generating the project's constitution — a persistent document that cap
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
-When `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask before replacing it; a no ends the run.
+**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]`, and a rule the code contradicts is a question to the user, not a silent change. The review (PHASE 3) lists every rule added, changed and removed.
 
 ## MODE DETECTION
 
 Before starting, determine which mode to use:
 
 1. **Read `CLAUDE.md`** to check the **Source Root** field. If it is not `.`, this is a wrapper project — scan the Source Root path instead of the workspace root for all source code operations.
-2. **Check `.claude/project-config.json`** for a `PROJECT_MODE` field. If it exists and equals `"greenfield"` or `"existing"`, use that mode and skip step 3.
+2. **Check `.claude/project-config.json`** for a `PROJECT_MODE` field. `"existing"`: that mode; skip step 3. `"greenfield"`: that mode while the project is still small; with 20 or more source files (counted as in step 3) it has grown: use EXISTING CODEBASE MODE, write `"PROJECT_MODE": "existing"` and tell the user. Skip step 3.
 3. **Fallback** (no config or missing field): Count source files in the Source Root (exclude `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `.next`, `.nuxt`, `vendor`). If **0-5 source files** (or only scaffold boilerplate), use **GREENFIELD MODE**. If **6+ meaningful source files**, use **EXISTING CODEBASE MODE**.
 
 Inform the user which mode you're using:
@@ -186,7 +186,7 @@ Mark all rules that come from best practices (not extracted from code) with a `[
 
 ### G-PHASE 5: Include Scaffolding Guidance
 
-Add a special section to the greenfield constitution:
+Section 7 of the greenfield constitution:
 
 ```markdown
 ## 7. Scaffolding Guide (Greenfield)
@@ -273,127 +273,33 @@ Now proceed to **PHASE 3** (User Review) below.
 
 ## PHASE 3: User Review (both modes)
 
-Write the constitution to `constitution.md` at project root.
+Write `constitution.md` at the project root from `.claude/templates/constitution.template.md` (missing: the stub `constitution.md` holds the same text): its headings, numbers and order as they are, since the other commands cite them. Sections tagged `[universal]` are copied **verbatim**. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and set `Last updated:`.
 
-First, read `.claude/templates/constitution.template.md`. All sections tagged `[universal]` (3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 6.1, 6.2, 6.3, 6.4) must be copied **verbatim** into the generated constitution. Only populate `[project-specific]` sections from your analysis and interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets.
+Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets, tagged with its source:
 
-Use this structure:
+| Section | What it holds |
+|---------|---------------|
+| 1 | Also the domain in one line and the key technologies |
+| 2 | Title it `## 2. Architecture Rules (NON-NEGOTIABLE)`, opening: "These rules MUST be followed in every code change. Violating them requires explicit user approval." |
+| 2.1 | The layers, what belongs in each, the allowed dependency directions, what is FORBIDDEN |
+| 2.2 | Where a new file of each type goes; names of files, directories, components; the structure inside a module |
+| 2.3 | Dependencies between modules or packages; adding an external one; import order and style |
+| 3.1–3.3 | Type strictness and its rules; how errors are created, propagated and shown; every naming rule |
+| 3.4 | What must be tested, where tests live, the patterns |
+| 4.1.1, 4.2.1, 4.3.1 | The project's own ALWAYS, NEVER and PREFER rules |
+| 5 | `### 5.1 Key Entities` (and their relationships), `### 5.2 Business Rules` (logic, validation, calculations), `### 5.3 External Contracts` (APIs, third-party constraints, auth) |
+| 6.5, 6.6 | Deprecated fields, methods and APIs; the project's own workflow rules |
 
-```markdown
-# Project Constitution — [Project Name]
+A section with nothing to say reads "None found." No `to populate_` line may remain: the other commands refuse to run while one does.
 
-Generated: [date]
-Last updated: [date]
-Mode: [Greenfield / Existing Codebase]
-
-## 1. Project Identity
-
-**Name**: [project name]
-**Type**: [frontend/backend/fullstack/library]
-**Domain**: [brief domain description]
-**Stack**: [key technologies]
-
-## 2. Architecture Rules (NON-NEGOTIABLE)
-
-These rules MUST be followed in every code change. Violating these rules requires explicit user approval.
-
-### 2.1 Layer Boundaries
-[Describe the architectural layers and what belongs in each]
-[Specify allowed dependency directions]
-[List what is FORBIDDEN]
-
-### 2.2 File Organization
-[Where new files of each type should be created]
-[Naming conventions for files, directories, components]
-[File structure within components/modules]
-
-### 2.3 Dependency Rules
-[Internal dependency rules between modules/packages]
-[Rules about external dependency additions]
-[Import ordering and style]
-
-## 3. Code Quality Standards
-
-### 3.1 Type Safety
-[Strictness level and specific rules]
-
-### 3.2 Error Handling
-[Which pattern, how to create/propagate/display errors]
-
-### 3.3 Naming Conventions
-[All naming rules]
-
-### 3.4 Testing Requirements [project-specific]
-[What must be tested, where tests live, patterns]
-
-### 3.5 Universal Code Quality [universal]
-[Copied verbatim from template]
-
-### 3.6 Design Principles [universal]
-[Copied verbatim from template]
-
-### 3.7 Check Before You Build [universal]
-[Copied verbatim from template]
-
-## 4. Patterns & Anti-Patterns
-
-### 4.1 ALWAYS Do [universal]
-[Copied verbatim from template]
-
-### 4.1.1 ALWAYS Do [project-specific]
-[Project-specific patterns — each tagged with source]
-
-### 4.2 NEVER Do [universal]
-[Copied verbatim from template]
-
-### 4.2.1 NEVER Do [project-specific]
-[Project-specific anti-patterns — each tagged with source]
-
-### 4.3 PREFER [universal]
-[Copied verbatim from template]
-
-### 4.3.1 PREFER [project-specific]
-[Project-specific preferences — each tagged with source]
-
-## 5. Domain Rules
-
-### 5.1 Key Entities
-[Core domain objects and relationships]
-
-### 5.2 Business Rules
-[Critical business logic, validation, calculations]
-
-### 5.3 External Contracts
-[API contracts, third-party constraints, auth rules]
-
-## 6. Workflow Rules
-
-### 6.1 Minimal Changes [universal]
-[Copied verbatim from template]
-
-### 6.2 Semantic Understanding [universal]
-[Copied verbatim from template]
-
-### 6.3 Read-First Principle [universal]
-[Copied verbatim from template]
-
-### 6.4 Documentation [universal]
-[Copied verbatim from template]
-
-### 6.5 Deprecation Handling [project-specific]
-[How to handle deprecated fields/methods/APIs]
-
-### 6.6 Project-Specific Workflow [project-specific]
-[Any project-specific workflow rules]
-```
-
-If in greenfield mode, also include **Section 7: Scaffolding Guide** as described above.
+Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existing mode leaves the section out.
 
 **HARD GATE**: Present the draft to the user and explicitly ask for approval:
 
 "I've generated the project constitution at `constitution.md`. Please review it, especially:
 - **Section 2**: NON-NEGOTIABLE architecture rules
-- **Section 4.2**: NEVER DO list
+- **Section 4.2.1**: the project's own NEVER DO list
+- **[Re-run only]**: the rules added, changed and removed, listed below
 - **[Greenfield only] Section 7**: Scaffolding guide and directory structure
 
 These will be enforced in all future tasks. Should I make any changes?"
@@ -403,8 +309,7 @@ These will be enforced in all future tasks. Should I make any changes?"
 After approval:
 1. Update `.claude/memory/MEMORY.md` with a link to the constitution
 2. Verify that `CLAUDE.md` references the constitution
-3. Confirm that all agents can access the constitution path
-4. **Fill the project binding** `.claude/quality-profile.json` (written by `/frg:setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:
+3. **Fill the project binding** `.claude/quality-profile.json` (written by `/frg:setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:
    - `searchScopes`: the source, test, script and docs directories agents may search (each ending in `/`).
    - `generatedDirs`: optional; generated directories strictly inside a `searchScopes` entry that searches skip (each existing and ending in `/`).
    - `layers`: from "Layer Boundaries": `scope` (the module glob), each layer's `name`, `dirs` and `mayImport`, and `sharedDirs`. Only when the module-boundary lint can enforce them.
@@ -412,4 +317,4 @@ After approval:
    - `enforcementMap`: add an "Enforcement Map" appendix to the constitution, one row per rule with its tags (`lint:<rule id>`, `test:<path>`, `gate:<item>`, `ratchet:<name>` or `review-only`), and point the key at it (`doc`, `heading`, `rulePattern`, `lintConfigs`, `gateFiles`). When the map outgrows the constitution, move it to a document of its own and set `rulesDoc` to the constitution, which still declares the rule ids.
 
    Then run `python3 scripts/forge/quality_profile.py validate` (and, when `enforcementMap` is set, `python3 scripts/forge/check-enforcement-map.py`) and fix every problem they print.
-5. **For existing projects**: Inform the user that the next step is to run `/frg:onboard` to generate comprehensive codebase documentation that will serve as the knowledge base for all agents
+4. Tell the user the next steps: commit `constitution.md`, `.claude/quality-profile.json` and the memory entry; then, in an existing project, `/frg:onboard` (the documentation all agents read; on a re-run `/frg:refresh-docs`), in a greenfield one the first `/frg:research` or `/frg:specify`
