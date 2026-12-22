@@ -34,13 +34,11 @@ Proceeding with review of current state.
 
 **Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
-Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents"). A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
+Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent is launched by its type and each prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and the line "Report only: change no file." A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
 
 ## PHASE 2: Security Review
 
 If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent on the changed files (PHASE 1 step 6).
-
-Read `.claude/agents/security-reviewer.md` and include its **full content** as the opening section of the agent prompt.
 
 Provide the agent with:
 1. The list of all changed files (PHASE 1 step 6)
@@ -82,7 +80,7 @@ Provide the agent with:
 4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
 
 
-The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). It does NOT write tests — report only.
+The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). Instruct it: "Rate each gap and weak test Critical, Warning, Suggestion or Info, on this scale: a test that cannot fail for a plausible break is a Warning, and Critical when it is a criterion's only proof; a criterion that no test proves is Critical too, unless the plan verifies it another way (a command, a manual check): then Info."
 
 If the agent doesn't exist, skip this phase and note in the report: _Skipped — no qa-engineer agent configured._
 
@@ -118,7 +116,7 @@ When a key is unset, run the step by hand (the clone detector on the changed fil
 
 A comment that names other code (its readers, callers, targets, the rule it follows) is true when its task writes it and goes false when a later task changes that code; the per-task review saw only its own task. Run `python3 scripts/forge/comment-claims.py --base <base>` (the `<base>` of PHASE 1 step 6). It lists, in the files the spec changed, each comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the spec created or changed in another file. When it lists none, record 0 and skip the launch.
 
-Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._), with only the list and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
+Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._), with only the list, "Report only: change no file." and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
 
 
 Each false sentence is a **Warning**, fixed before `/frg:verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
@@ -153,11 +151,10 @@ Read `.claude/commands/_writing.md` → "Reports", then save the structured revi
 ## Test Assessment
 
 - AC items with test coverage: [N] of [M]
-- Coverage gaps: [list uncovered areas]
 - Verdict: ADEQUATE / GAPS FOUND
 
-[For each gap:]
-- [AC-N]: [description of missing coverage]
+[For each gap or weak test:]
+- **[Severity]** — [AC-N or file:line]: [what is missing or what the test would not notice]
 
 ## Adoption Check
 
@@ -202,12 +199,12 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 **Security**: [N] Critical, [N] High, [N] Medium, [N] Info
 **Performance**: [summary, "covered by the code reviewer", or "skipped"]
-**Test Coverage**: [verdict or "skipped"]
+**Test Coverage**: [verdict, with its Critical and Warning counts, or "skipped"]
 **Adoption**: [bypasses in this spec / in older code, or "skipped (no registry)"]
 **Structure**: [ratchets grown / copies added / hub edits undecided]
 **Comments and documents**: [false sentences] of [blocks listed]
 
 Full report: specs/[feature]/review.md
 
-Next: [when there are Criticals or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix` (High security findings too), then"] run `/frg:verify` to validate acceptance criteria and render verdict.
+Next: [when there are Criticals (test gaps included) or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix` (High security findings too), then"] run `/frg:verify` to validate acceptance criteria and render verdict.
 ```

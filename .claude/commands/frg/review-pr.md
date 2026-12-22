@@ -98,7 +98,7 @@ PHASES 2–5 are independent: launch them together.
 - the diff and the changed files (step 5a), and how to read them. With the PR head: a file with `git show refs/forge/review-pr/<N>:<path>`, a scoped diff with `git diff <merge-base> refs/forge/review-pr/<N> -- <paths>`. With or without the head, the working tree is not the PR: use it to search for existing patterns, never as the PR's version of a changed file, and run no script that reads the change from it;
 - the criteria list and step 6a's instruction; when an issue resolved, the PR description too, labelled as the author's claim to verify;
 - the MEMORY.md entries for its area;
-- "The author's skill level is unknown: verify every claim against the file content, not against the diff's framing. A constitution violation is Critical; a PREFER line, a `[recommended]` rule or a stated guideline is advice, not a violation."
+- "The author's skill level is unknown: verify every claim against the file content, not against the diff's framing. A constitution violation is Critical; a PREFER line, a `[recommended]` rule or a stated guideline is advice, not a violation. Report only: change no file."
 
 **A check that did not run** (`_Skipped …_`: an agent that is not installed, a checklist that is off or missing, a script without its input) is one line under "Not reviewed". A check that another agent covered (`_Covered by …_`) is the first line of its section.
 
@@ -106,7 +106,7 @@ PHASES 2–5 are independent: launch them together.
 
 `/frg:review` does not run this pass: there `/frg:implement` already enforced the constitution per task.
 
-Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and include its full content as the opening section of the prompt; when it does not exist, do the pass yourself: _Covered by the main session; no code-reviewer agent configured._). Give it:
+Launch the **code-reviewer** agent (when it does not exist, do the pass yourself: _Covered by the main session; no code-reviewer agent configured._). Give it:
 1. `constitution.md` in full.
 2. The checklist `.claude/checklists/task-review.md`, when it exists and its `**Gate**:` line does not say `off`: report every failed item by its id.
 3. With the PR head, the output of `python3 scripts/forge/comment_lint.py --base <merge-base> --head refs/forge/review-pr/<N>` (a `C` line is Critical, also with the checklist off); without it, the reviewer reads the added comments in the diff.
@@ -114,11 +114,11 @@ Launch the **code-reviewer** agent (read `.claude/agents/code-reviewer.md` and i
 
 ## PHASE 2.5: Comment and Document Truth
 
-Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names, not the list above. Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it with `git show refs/forge/review-pr/<N>:<path>`, not from the checkout." Each false sentence is a **Warning** under Constitution & Architecture.
+Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names (its "Report only" line included), not the list above. Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it with `git show refs/forge/review-pr/<N>:<path>`, not from the checkout." Each false sentence is a **Warning** under Constitution & Architecture.
 
 ## PHASE 3: Security Review
 
-Launch the **security-reviewer** agent (the full content of `.claude/agents/security-reviewer.md` opens the prompt) with the constitution's security rules. No such agent: _Skipped — no security-reviewer agent configured._
+Launch the **security-reviewer** agent with the constitution's security rules. No such agent: _Skipped — no security-reviewer agent configured._
 
 ## PHASE 4: Performance Review
 
@@ -126,7 +126,7 @@ Launch the **performance-analyst** agent with the scale questions of `/frg:revie
 
 ## PHASE 5: Test Assessment
 
-Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). It does not write tests. No such agent: _Skipped — no qa-engineer agent configured._
+Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). Count a Suggestion as Info. No such agent: _Skipped — no qa-engineer agent configured._
 
 ## PHASE 6: Report
 
