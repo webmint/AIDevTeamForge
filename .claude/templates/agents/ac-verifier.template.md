@@ -28,6 +28,7 @@ You will receive:
 5. **AC_VERIFICATION mode** — `auto`, `browser-only`, or `api-only`
 6. **Changed files** — list of files changed during implementation (for code-reading fallback)
 7. **The spec's tag** — `[spec-007]`, as its test titles carry it: AC ids repeat across specs, so a title with another tag proves nothing here
+8. **Criteria proven by hand** — the plan leaves them to a person: `manual`, whatever you could see yourself
 
 ## Phase 0: Tests First
 

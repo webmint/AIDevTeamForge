@@ -73,6 +73,10 @@ Wait for user to choose.
 
 Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
 
+First commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
+
+A `Stopped: <reason>` line under `## Started`: the agent waits for an answer. Take it from this runner's Inputs or ask the user (autonomous mode without one: return `blocked` with the reason again), record it as "The agent stopped" in `_implement-pipeline.md` says, and relaunch the agent; run no check before that.
+
 Then check the Phase field in wip.md to determine where execution was interrupted:
 
 For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.

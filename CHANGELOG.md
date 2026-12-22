@@ -19,8 +19,13 @@ The commands and the agents read against each other as one system. Each had been
 - **A criterion behind a login** passed `/frg:verify` unchecked when no test account was known. It is checked in the code now.
 - **A roadmap run stopped at the first parked feature**: its crash marker blocked every later one.
 - A batch that stopped on a failed task ran its build and tests over that task's unfinished code and reopened the good ones.
-- Resuming after a crash advised a rollback when the checks failed, though the next step is there to repair them.
-- Spec, plan and task files written by hand-run commands were left out of the feature's commits.
+- **Resuming after a crash**: what the dead session left uncommitted was reviewed by nobody; an agent that was waiting for an answer got a repair agent; and failed checks led to the advice to roll back, though the next step is there to repair them.
+- Spec, plan and task files written by hand-run commands were left out of the feature's commits. They are committed before the first task, below its rollback point.
+- **A criterion you check by hand** was a done condition no session could meet, or passed on a screenshot. It is listed for you at `/frg:verify`.
+- `/frg:finalize` stops when files of yours are staged; they went into the feature's commit.
+- A copy you decided to keep failed the ratchet for ever. `/frg:finalize` raises that baseline and names your answer.
+- A parked feature is resumed on its own branch, where the questions to ask are.
+- `/frg:research` recorded the newest commit of the default branch, not the one it had read, so a stale report looked fresh after a re-run.
 - Gate reports: findings are numbered in all three gates, so a re-check knows which one it checks. Lens reviewers read the severity scale of their checklist.
 - The intent check no longer reads your plan answers as part of the request.
 - A revised spec is a draft again until you approve it.

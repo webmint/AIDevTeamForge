@@ -14,7 +14,7 @@ Verifies completed tasks against the original specification's acceptance criteri
 
 ## PHASE 1: Load Context
 
-**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, run the type check, lint and build commands inside that directory.
+**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, run the type check, lint, build and test commands inside that directory.
 
 1. Read the spec file of the feature resolved under Arguments
 2. Read the feature's `plan.md`
@@ -36,7 +36,7 @@ Check if `specs/[feature]/review.md` exists.
   1. **Security findings**: Critical or High → a Critical issue in Phase 5's "Issues Found"; Medium → Warning, Info → Info.
   2. **Performance findings**: in the report's "Review Findings". High → a Warning issue.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. Keep each gap's severity (Suggestion as Info; none given: Warning), after reading the test as it is now: a gap that is closed (the criterion has a test that would fail) is fixed after review.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found; gone: fixed after review. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found (none for what the report lists as accepted or kept by the user's answer); gone: fixed after review. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
   ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
@@ -50,7 +50,7 @@ Check if `specs/[feature]/review.md` exists.
 A structural spec has no new behaviour, so its ACs are invariants proven by commands, not by the running app:
 - **One definition**: run the search the AC names over the search scopes (`python3 scripts/forge/quality_profile.py scopes`: `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json`; the source directories when unset) and record the hits; any derivation outside the single definition fails the AC.
 - **Ratchet**: run `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check` (or the AC's counting command when `ratchets` is unset) and record each count against the AC's bound; a count that dropped is lowered in the baseline by the spec's last task (the plan's Migration order); `/frg:finalize` Phase 1.6 lowers any it missed, never left for later.
-- **Regression**: the full test suites pass unchanged; a test changed by the spec is reviewed for weakened assertions.
+- **Regression**: the full test suites pass unchanged (4.2's run); a test changed by the spec is reviewed for weakened assertions.
 - Browser or API verification of ACs (3.0–3.3) is skipped unless an AC names a runtime check; record the skip in the report.
 
 ### 3.0: Determine Verification Mode
@@ -83,7 +83,7 @@ If it exists, launch the **ac-verifier** agent with:
 4. `AC_VERIFICATION_API_BASE` from `.claude/project-config.json`
 5. `AC_VERIFICATION` mode (`auto`/`browser-only`/`api-only`)
 6. The changed files (Phase 1 step 6; for code-reading fallback on items that cannot be browser/API verified)
-7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`)
+7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`), and the criteria the plan's Serves (a change spec: its test decision) proves by hand: they are MANUAL, whatever a screenshot shows
 8. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
@@ -169,7 +169,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 [The table of 3.3 (or 3.3-fallback), with its evidence and notes; for a structural spec, one row per AC with its command result: hits or count]
 
 **Result**: [ALL PASS / X of Y PASS][; M manual]
-**Verified by**: [the ac-verifier agent, in a browser or via the API | the ac-verifier agent; [frontend / backend] criteria by code reading, [Chrome MCP not available / no API base set / mode] | commands (structural spec) | code reading — AC verification switched off in this project / no ac-verifier agent configured / Chrome MCP not available in browser-only mode]
+**Verified by**: [the ac-verifier agent, in a browser or via the API | the ac-verifier agent; [frontend / backend] criteria by code reading, [Chrome MCP not available / no API base set / no test account / mode] | commands (structural spec) | code reading — AC verification switched off in this project / no ac-verifier agent configured / Chrome MCP not available in browser-only mode]
 
 ### Intent Check
 [From Phase 3.5, as `_intent-check.md` → "Handling the Result" (Report) lays out: readings, the reading implemented, DIRECT surfaces with their outcome, BROADER as Info; or its skip or could-not-run line]
@@ -247,7 +247,7 @@ git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
 
-- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open, one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
+- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
 - If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:specify` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 

@@ -36,7 +36,6 @@ This session runs only the loop:
 - It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner returned because its write was refused (committed on the spec branch, before the closing), the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages its own commits by explicit path.
 - Its messages to the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
 - It does only conducting: side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
-- Target: at most ~40k tokens of its own context per spec.
 
 ## Task and Roadmap Runs
 
@@ -47,11 +46,11 @@ This session runs only the loop:
 **Asking in a task run**: a user gate (`specify`, `plan`, `pr`), verify's `intent` questions and the review-after-PR question are asked at once:
 1. Before asking, write **Current**: `specs/<dir> — awaiting user at <point>[ (closing <sha>) | (report <path>)] — run: task — next: /frg:conduct specs/<dir>`.
 2. Ask: the items as `_approval.md` → "Conductor Mode" says; the intent questions from `runs/verify.md`; the pull request as "Merge" says.
-3. Launch the next runner with the answers, as on a resume, and set **Current** to the next phase. At `pr` after a park, `git switch <branch>` first (the tree must be clean), then the pre-wave check with the closing sha.
+3. Launch the next runner with the answers, as on a resume, and set **Current** to the next phase. At `pr` after a park: the pre-wave check with the closing sha first.
 4. "Later" from the user: add the spec to "Parked" with the reason, "Phase reached" `awaiting user at <point>` (at `pr`, also the closing sha) and the resume command; set **Current** to `none`; stop. A session that ends while asking leaves **Current** as the resume source.
 5. The run's end (`local`: the closing done; `pr`: the PR open and, when that review runs, its findings question answered): set **Current** to `none`. In `pr` mode it still watches the checks ("Merge") while the session lasts.
 
-A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" **Current** line, or a "Parked" row) removes the spec's "Parked" row and asks the open question again from the files the runner left (`plan re-run`: Runner Outcomes).
+A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" **Current** line, or a "Parked" row) first switches to its branch (`git switch`, on a clean tree), then removes the spec's "Parked" row and asks the open question again from the files the runner left (`plan re-run`: Runner Outcomes).
 
 ## Phases
 
@@ -90,6 +89,7 @@ Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>
 ```
 
 - **Branch**: the spec branch the runner works on; for `research` the default branch: it creates the feature directory and the spec branch (point `research-save`), which later runners get as `Feature:` and `Branch:`.
+- **research**: drop the `Write the full report` sentence: its report is `research-report.md`.
 - **spec-gate**, **plan-gate**: the `Invoke Skill` sentence reads "Read .claude/commands/_independent-gate.md, run the <gate> on <the spec or the plan>, then follow .claude/commands/frg/<specify|plan>.md from its gate step to its end."
 - **closing** adds to its prompt, when `MERGE_MODE` is `pr`: "Stop after /frg:finalize: return `blocked (user gate pr)` with the `## Pull request` section `_autonomous-mode.md` → "Pull Requests" names."
 - **pr-open**: the `Invoke Skill` sentence reads "Push the spec branch and open the pull request as .claude/commands/_autonomous-mode.md → "Pull Requests" says[, title: <the user's title>]." The `Write the full report` sentence is dropped: it writes no run report and commits nothing.
@@ -98,7 +98,7 @@ Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>
 
 ## Pre-Wave Check
 
-Before any runner starts in a tree that a previous runner used, with no exception for a runner that looked finished:
+Before any runner starts in a tree that a previous runner used:
 1. The previous runner returned its result block with `nested: all completed (<n>)` or `none` (a STOP's `nested: pending <ids>` parks the spec instead), and no agent of it is still running (the harness's agent list, `ListAgents` where the tool exists; a pending completion notification counts as running). `--runner <agent-id>` in step 2 checks it mechanically, nested work included.
 2. `python3 scripts/forge/wave-preflight.py . <expected> --runner <agent-id>` prints `ok`: the tree is clean, there is no `.claude/wip.md`, no git operation is in progress, and HEAD is `<expected>`: the last commit the previous runner reported (after a held PR: the closing sha in the "Parked" row), or the conductor's own last commit when it committed since (a saved refused write, a rebase). No previous runner in this session (a resume, another spec): omit `<expected>` and `--runner`; the other checks run. A `warning: stale wait` line is a leftover `sleep` or `until` loop: stop it once no runner owns it. `unchecked`: check that agent by hand.
 3. When it fails: wait for the straggler's notification, or resume the previous runner with `SendMessage` ("finish your nested agents, then commit or report"), or stop the straggler explicitly. Never start a second writer in the tree. A pending item the conductor knows is gone (a shell killed outside the runner, the shells of a stopped agent; confirmed with `ps` or the task's output file) does not block: first run `python3 scripts/forge/nested-pending.py <runner>` and confirm the waived ids are its only `pending:` lines, then rerun step 2 without that `--runner`, and record the ids and the evidence in the ledger. A `.claude/wip.md` left by a runner that cannot be resumed is handled by the fresh runner of the same phase (point `recovery` of `_autonomous-mode.md`); launch it and skip only the marker line of this check. A rebase that a dead **rebase** runner left in progress is continued by its fresh runner, skipping only that line.
@@ -140,7 +140,7 @@ When two specs in flight (parallel sessions, git worktrees) overlap in files, se
 
 A blocker confined to one spec (STOP 1, 3, 4 or 6, a user gate in a roadmap run, or a question the user put off) parks it:
 - Add it to "Parked" in the ledger with the reason, the phase reached (at `pr`, also the closing sha), the unmerged branch and the exact resume command (`/frg:conduct specs/<KEY|NNN>-*`; no directory yet: `/frg:conduct "<the request as given>"`).
-- A `.claude/wip.md` the runner left would stop every later spec: move it to `$(git rev-parse --git-path forge)/wip-<dir>.md`. The resume moves it back and skips the marker line of the pre-wave check.
+- A `.claude/wip.md` the runner left would stop every later spec: move it to `$(git rev-parse --git-path forge)/wip-<dir>.md` (`mkdir -p` first). The resume moves it back and skips the marker line of the pre-wave check.
 - A task run reports and stops here. A roadmap run returns to `DEFAULT_BRANCH` and continues with the next eligible item: the next `ROADMAP_FILE` item, in order, whose dependencies are all merged into `DEFAULT_BRANCH`. Without a roadmap there is nothing to continue with: report and stop.
 
 STOP the run only when no eligible item remains, or for a STOP that is not confined to one spec (2, 5, 7, 8). The STOP report (`_autonomous-mode.md` → "STOP Conditions") also lists every parked spec.
