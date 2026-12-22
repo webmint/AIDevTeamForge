@@ -121,7 +121,7 @@ Every agent prompt of this command (the structural lens's too) carries only fact
 ### 3.1 — Agent-specific focus blocks
 
 **code-reviewer** (primary mislogic hunter):
-> Your primary mission in ADVERSARIAL MODE: find naming-vs-behavior mismatches, lying comments, dead branches, off-by-one errors, inverted conditions, copy-paste bugs, and scope-creep residue. Constitution violations remain Critical and are never downgraded.
+> Your primary mission in ADVERSARIAL MODE: find naming-vs-behavior mismatches, lying comments, dead branches, off-by-one errors, inverted conditions, copy-paste bugs, and scope-creep residue. A constitution violation stays Critical (advice is not one).
 
 **architect** (cross-module contradictions):
 > Your primary mission in ADVERSARIAL MODE: find cross-module contradictions, layering drift, contradictory domain rules in different files, and dependency direction violations. You are looking for the "two files that can't both be right" situations. Duplication, single sources, variation points and responsibility placement are measured by the structural lens (Phase 3.5); report them here only when you meet them inside your module, with the Lens field set to `structural`.

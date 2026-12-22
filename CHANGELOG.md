@@ -5,6 +5,34 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.0] - 2026-12-22
+
+The first release of the review of the agent templates and the checklists, one group at a time: `code-reviewer`, with the two checklists it works from, `task-review` and `test-lens`.
+
+### Fixed
+- **A checklist item that could never be checked is gone.** TR-25 asked the per-task reviewer for the task's status, notes and commit, which are written after that review; the command told the reviewer to ignore it. `check-task-evidence.py` checks the notes, the review record and the commit at `/frg:finalize` (when `integrationRef` is set, as the setup wizard sets it); the Done When conditions stay with `/frg:implement`'s own verification, and no second agent reads them.
+- **Copied test setups follow the constitution.** TL-24 still made a copied setup, fake or fixture Critical at the third copy, and only in projects with ratchets; the extraction rule has said the second copy since 1.53.0.
+- **An unmeasured size no longer disappears.** TR-07 made it a Warning that named a later check. In autonomous mode every Warning goes to a repair agent, which had nothing to repair, and the Warning counted as repaired. Its fix is now a test that measures the size; when a later task measures it, it is an Info that names the task.
+- **"A constitution violation is always critical" has its limits written down.** It contradicted the checklist, which makes a needless doc comment (a constitution rule) a Suggestion, and it covered PREFER lines, `[recommended]` rules and guidelines, which are advice (a Suggestion). `/frg:review-pr` and `/frg:audit` say the same.
+- **The reviewer is not asked to change code.** TL-01 offered a run against a mutated line to a reviewer that may edit nothing; it checks by reading.
+- **A test that passes the review can be found by `/frg:verify`.** TL-05 asked for the criterion id in the title; the verifier searches for the id and the spec tag.
+- **The review report has a place for what the checklists ask**: the failed item or rule, the quoted evidence, the search run for each new export, and the lines judged false positives.
+- The checklists' headers name every command that uses them, and no longer promise a different model from the author's: nothing in the code review sets one.
+
+### Changed
+- **Which failure paths need a test.** TL-06 asked for a test of every one, while `_test-rules.md` says a branch does not by itself require a test. A test is required for every failure the caller can see (an error code, a message, an exit status, a rejected input) and every fail-closed branch; another failure branch needs none of its own.
+- TR-27 and TR-28 no longer repeat the constitution's doc-comment rule and the script's list; they keep the script, the severities and the inline-comment rules. The full rule stays in the constitution and the agent templates.
+- Tests: every checklist id cited in the commands, agent templates, scripts and docs exists in a checklist, and no id is used twice.
+- Docs: `docs/agents.md`, `docs/feature-flow-build-to-finish.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.71.8 → 1.72.0
+
+### For existing projects
+- The `code-reviewer` agent takes the change through the usual merge on update. The checklists are yours, and `update.sh` never overwrites them. Copy by hand into `.claude/checklists/`:
+  - `task-review.md`: the `**Runs**` and `**Inputs**` lines, TR-07, TR-27, TR-28; delete TR-25;
+  - `test-lens.md`: the `**Runs**` line, TL-01, TL-05, TL-06, TL-24.
+- Until you do, nothing breaks: the commands still tell the reviewer to leave TR-25's points alone, and the old TL-06 only asks for more tests.
+- Not measured: checked by reading and an independent review.
+
 ## [1.71.8] - 2026-12-23
 
 The review of the shared command parts (`.claude/commands/_*.md`, a logic pass and a duplication pass). All 19 are in use and every reference to a section of theirs resolves; `_independent-gate.md` had its review in 1.71.4.
