@@ -1,23 +1,57 @@
 #!/usr/bin/env python3
 """Bring a project's gate checklists up to the template without touching what the project wrote.
 
-    merge_checklists.py <template dir> <project dir> [--dry-run]
+    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>]
 
 Checklists are project-owned: `/frg:finalize` and `/frg:audit` add items to them and people edit them. So only an item
 (or a header line) whose text is still one that the template itself once shipped is brought to the template's current
-text, or removed when the template removed it. An item the project changed stays, and is named when the template
-changed it too. A new template item is added unless the project already uses its id. Origins the project appended to
-an item (`; escape ...`) are kept. "Shipped once" is read from the template repository's git history; without that
-history (a downloaded archive) nothing is changed. Runs from `update.sh`; not installed into projects.
+text, or removed when the template removed it. An item the project changed, or added an origin to, is never removed or
+reworded; it is named when the template changed it too. Every other byte of the file stays, line endings included.
+
+A template item the project does not have is added, unless its id is taken. `.delivered` beside the checklists records
+the ids already delivered, so an item the project deletes later does not come back; on the first run, without that
+record, a deleted item cannot be told from one never delivered, and it is added and named.
+
+"Shipped once" is read from the template repository's git history; without it (an archive, a shallow clone) nothing is
+changed. Runs from `update.sh`; not installed into projects. Exit 1 when a file could not be handled; the others are.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ITEM = re.compile(r"^- \*\*((?:SG|PG-[ASQ]|BG|TR|TL)-?\d+)\*\* (.*)$")
 ORIGIN = re.compile(r"^(.*?)(?: — ((?:seed|field|escape|audit)\b[^—]*))?$")
 FOLDER = ".claude/checklists"
+DELIVERED = ".delivered"
+
+
+def lines_of(text):
+    """The lines without their ends; only a newline ends a line."""
+    return [line[:-1] if line.endswith("\r") else line for line in text.split("\n")]
+
+
+def read(path):
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="") as handle:
+        return handle.read()
+
+
+def write(path, text):
+    """Replace the file in one step, so that a crash leaves the old one."""
+    handle, temp = tempfile.mkstemp(dir=os.path.dirname(path))
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", errors="surrogateescape", newline="") as out:
+            out.write(text)
+        if os.path.exists(path):
+            if not os.access(path, os.W_OK):
+                raise PermissionError(f"{path} is read-only")
+            shutil.copymode(path, temp)
+        os.replace(temp, path)
+    except BaseException:
+        os.unlink(temp)
+        raise
 
 
 def split(text):
@@ -27,7 +61,7 @@ def split(text):
 
 
 def items(text):
-    return {m.group(1): split(m.group(2)) for m in map(ITEM.match, text.splitlines()) if m}
+    return {m.group(1): split(m.group(2)) for m in map(ITEM.match, lines_of(text)) if m}
 
 
 def header_key(line):
@@ -37,95 +71,126 @@ def header_key(line):
 
 
 def headers(text):
-    return {header_key(l): l for l in text.splitlines() if l.strip() and not ITEM.match(l) and not l.startswith("**Gate**")}
+    return {header_key(l): l for l in lines_of(text) if l.strip() and not ITEM.match(l) and not l.startswith("**Gate**")}
+
+
+def git(template, *args):
+    done = subprocess.run(["git", "-C", template, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return done.returncode, done.stdout.decode("utf-8", "replace")
 
 
 def history(template, name):
-    """Every text this checklist had in the template: ({id: bodies}, header lines); None without git history."""
+    """Every text this checklist had in the template: ({id: bodies}, {id: origins}, header lines); None when unknown."""
     path = f"{FOLDER}/{name}"
-    log = subprocess.run(["git", "-C", template, "log", "--format=%H", "--", path], capture_output=True, text=True)
-    if log.returncode or not log.stdout.strip():
+    status, shallow = git(template, "rev-parse", "--is-shallow-repository")
+    status_log, log = git(template, "log", "--format=%H", "--", path)
+    if status or shallow.strip() != "false" or status_log or not log.strip():
         return None
-    bodies, lines = {}, set()
-    for commit in log.stdout.split():
-        show = subprocess.run(["git", "-C", template, "show", f"{commit}:{path}"], capture_output=True, text=True)
-        if show.returncode:
+    bodies, origins, header_lines = {}, {}, set()
+    for commit in log.split():
+        status, text = git(template, "show", f"{commit}:{path}")
+        if status:
             continue
-        for key, (body, _) in items(show.stdout).items():
+        for key, (body, origin) in items(text).items():
             bodies.setdefault(key, set()).add(body)
-        lines.update(headers(show.stdout).values())
-    return bodies, lines
+            origins.setdefault(key, set()).add(origin)
+        header_lines.update(headers(text).values())
+    return bodies, origins, header_lines
 
 
-def merge(current, new, shipped):
+def merge(current, new, shipped, delivered):
     """(merged text, updated ids, added ids, removed ids, kept ids whose template text differs)."""
-    bodies, lines = shipped
+    bodies, origins, header_lines = shipped
     wanted, wanted_headers = items(new), headers(new)
+    end = "\r" if current.count("\r\n") * 2 > current.count("\n") else ""
     updated, added, removed, kept, out, seen = [], [], [], [], [], set()
-    for line in current.splitlines():
+    for raw in current.split("\n"):
+        line = raw[:-1] if raw.endswith("\r") else raw
         match = ITEM.match(line)
         if not match:
             successor = wanted_headers.get(header_key(line))
-            out.append(successor if successor and line in lines else line)
+            out.append(successor + end if successor and successor != line and line in header_lines else raw)
             continue
         key, (body, origin) = match.group(1), split(match.group(2))
         seen.add(key)
         if key not in bodies:
-            out.append(line)
-        elif body not in bodies[key]:
-            out.append(line)
+            out.append(raw)
+        elif body not in bodies[key] or (key not in wanted and origin not in origins[key]):
+            out.append(raw)
             if key not in wanted or wanted[key][0] != body:
                 kept.append(key)
         elif key not in wanted:
             removed.append(key)
+        elif wanted[key][0] == body:
+            out.append(raw)
         else:
-            if wanted[key][0] != body:
-                updated.append(key)
-            out.append(f"- **{key}** {wanted[key][0]}" + (f" — {origin or wanted[key][1]}" if origin or wanted[key][1] else ""))
+            updated.append(key)
+            origin = origin if origin not in origins[key] else wanted[key][1]
+            out.append(f"- **{key}** {wanted[key][0]}" + (f" — {origin}" if origin else "") + end)
     previous = None
-    for line in new.splitlines():
+    for line in lines_of(new):
         match = ITEM.match(line)
         if not match:
             continue
         key = match.group(1)
-        if key not in seen:
+        if key not in seen and key not in delivered:
             at = next((i for i, l in enumerate(out) if previous and l.startswith(f"- **{previous}** ")), None)
             if at is None:
-                at = max((i for i, l in enumerate(out) if ITEM.match(l)), default=len(out) - 1)
-            out.insert(at + 1, line)
+                at = max((i for i, l in enumerate(out) if ITEM.match(l.rstrip("\r"))), default=len(out) - 1)
+            if at == len(out) - 1 and at >= 0 and end and not out[at].endswith("\r"):
+                out[at] += end
+            out.insert(at + 1, line + end)
             added.append(key)
         previous = key
-    return "\n".join(out) + "\n", updated, added, removed, kept
+    text = "\n".join(out)
+    return text if text.endswith("\n") or not current.endswith("\n") else text + "\n", updated, added, removed, kept
 
 
 def main(argv):
     dry = "--dry-run" in argv
-    template, project = [a for a in argv if not a.startswith("--")][:2]
-    folder = os.path.join(project, FOLDER)
+    backup = argv[argv.index("--backup") + 1] if "--backup" in argv else None
+    template, project = [a for a in argv if not a.startswith("--") and a != backup][:2]
+    folder, failed = os.path.join(project, FOLDER), False
     if not os.path.isdir(folder):
         return 0
+    record = os.path.join(folder, DELIVERED)
+    delivered = set(read(record).split()) if os.path.exists(record) else set()
+    now = set(delivered)
     for name in sorted(os.listdir(os.path.join(template, FOLDER))):
         path = os.path.join(folder, name)
         if not name.endswith(".md") or not os.path.exists(path):
             continue
         shipped = history(template, name)
         if shipped is None:
-            print("checklists: not compared (the template has no git history here); see CHANGELOG.md for items to copy")
+            print("not compared: this copy of Forge has no full git history; see CHANGELOG.md for items to copy")
             return 0
-        with open(path, encoding="utf-8") as handle:
-            current = handle.read()
-        with open(os.path.join(template, FOLDER, name), encoding="utf-8") as handle:
-            text, updated, added, removed, kept = merge(current, handle.read(), shipped)
-        if text != current and not dry:
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(text)
+        try:
+            current, new = read(path), read(os.path.join(template, FOLDER, name))
+            text, updated, added, removed, kept = merge(current, new, shipped, delivered)
+            if text != current and not dry:
+                if backup:
+                    os.makedirs(os.path.join(backup, FOLDER), exist_ok=True)
+                    shutil.copy2(path, os.path.join(backup, FOLDER, name))
+                write(path, text)
+        except (OSError, UnicodeError) as error:
+            print(f"{name}: not updated ({error})")
+            failed = True
+            continue
+        now |= set(items(new))
         facts = [f"{label} {', '.join(ids)}" for label, ids in
                  (("updated", updated), ("added", added), ("removed", removed),
                   ("yours kept, the template's text differs:", kept)) if ids]
         if facts or text != current:
             print(f"{name}: {'; '.join(facts) or 'header lines updated'}")
-    return 0
+    if now != delivered and not dry:
+        try:
+            write(record, "\n".join(sorted(now)) + "\n")
+        except OSError as error:
+            print(f"{DELIVERED}: not written ({error})")
+            failed = True
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")
     sys.exit(main(sys.argv[1:]))
