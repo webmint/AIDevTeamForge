@@ -128,13 +128,14 @@ def main(argv: list[str]) -> int:
                                        for p in quality_profile.source_paths(entry, workspace)],
                        ignore=[quality_profile.source_path(p, workspace) for p in section.get("ignore", [])])
         ref = args.ref or quality_profile.source_ref(profile, workspace) or "HEAD"
+        git_read.commit(repo, ref)
         counts, read = edit_counts(repo, section, ref)
         window, threshold = section["window"], section["threshold"]
         scope = f"{read} feature commit(s) on {ref}, threshold {threshold}"
         if args.command == "list":
             hubs = sorted(((c, p) for p, c in counts.items() if c >= threshold), key=lambda x: (-x[0], x[1]))
             for count, path in hubs:
-                print(f"hub {count}/{read} {path}")
+                print(f"hub {count}/{window} {path}")
             print(f"hub-files: {len(hubs)} hub(s) ({scope})")
             return 0
         if bool(args.files) == bool(args.base):

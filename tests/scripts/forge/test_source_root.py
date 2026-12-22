@@ -130,6 +130,24 @@ class SourceRootTests(WrapperCase):
         with open(self.profile_path, encoding="utf-8") as handle:
             data = json.load(handle)
         self.assertEqual((data["integrationRef"], data["sourceIntegrationRef"]), ("origin/main", "origin/develop"))
+        self.assertNotIn("sourceIntegrationRef", done.stdout)
+
+    def test_init_says_when_the_source_repository_names_no_default_branch(self) -> None:
+        done = self.run_script("quality_profile.py", "init", "--profile", self.profile_path, "--integration-ref", "origin/main")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("sourceIntegrationRef is unset", done.stdout)
+
+    def test_a_ref_the_source_repository_lacks_is_an_error_that_names_the_key(self) -> None:
+        self.set_profile({"integrationRef": "origin/main", "newExports": {"patterns": [PATTERN]}, "baselineFile": ".claude/b.json",
+                          "ratchets": [{"name": "x", "countCommand": "echo 1"}],
+                          "hubFiles": {"commitPattern": "^base", "window": 1, "threshold": 1, "paths": ["src/"]}})
+        for args in (["comment_lint.py"], ["comment-claims.py"], ["new-exports.py"], ["ratchet.py", "rebase"]):
+            done = self.run_script(*args, "--profile", self.profile_path)
+            self.assertEqual(done.returncode, 2, args)
+            self.assertIn("origin/main does not resolve in", done.stderr, args)
+            self.assertIn("sourceIntegrationRef", done.stderr, args)
+        done = self.run_script("hub-files.py", "--profile", self.profile_path, "list")
+        self.assertEqual((done.returncode, "sourceIntegrationRef" in done.stderr), (2, True), done.stderr)
 
 
 class WrapperScriptTests(WrapperCase):
@@ -178,7 +196,7 @@ class WrapperScriptTests(WrapperCase):
             self.assertEqual((done.returncode, done.stdout), (0, "2\n"), done.stderr)
         done = self.run_script("count-tools.py", "matches", "^def ", "nowhere/")
         self.assertEqual(done.returncode, 2)
-        self.assertIn("not under the source root", done.stderr)
+        self.assertTrue(done.stderr.startswith("count-tools: no such path under the source root"), done.stderr)
 
     def test_ratchet_rebase_takes_the_integration_state_and_only_that(self) -> None:
         baseline = os.path.join(self.wrapper, ".claude", "b.json")
@@ -229,7 +247,7 @@ class WrapperScriptTests(WrapperCase):
                           "hubFiles": {"commitPattern": "^feat", "window": 2, "threshold": 1, "paths": ["src/"]}})
         done = self.run_script("hub-files.py", "--profile", self.profile_path, "list")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("hub 1/1 src/old.py", done.stdout)
+        self.assertIn("hub 1/2 src/old.py", done.stdout)
         done = self.run_script("hub-files.py", "--profile", self.profile_path, "check", "--files", "app/src/old.py")
         self.assertIn("hub 1/2 src/old.py", done.stdout)
 

@@ -78,6 +78,26 @@ def try_text(repo: str, *args: str) -> Optional[str]:
         return None
 
 
+def commit(repo: str, ref: str) -> str:
+    """The commit a ref of the quality profile names; one that names none is an error that says what to do."""
+    found = try_text(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if found is None:
+        raise GitError(f"{ref} does not resolve in {repo}: fetch it, or correct the ref (the default comes from the quality "
+                       "profile: integrationRef, for the source repository of a wrapper project sourceIntegrationRef)")
+    return found.strip()
+
+
+def merge_base(repo: str, ref: str, head: str = "HEAD") -> str:
+    """The commit where `head` left `ref`; no shared history is an error that says what to do."""
+    commit(repo, ref)
+    commit(repo, head)
+    found = try_text(repo, "merge-base", ref, head)
+    if found is None:
+        raise GitError(f"{head} and {ref} share no history in {repo}: compare with the branch this one started from, or, in a "
+                       "shallow clone, fetch the full history")
+    return found.strip()
+
+
 def blame(repo: str, *args: str) -> Optional[str]:
     """`git blame`, None when it fails. A failure is retried without the developer's global settings:
     `blame.ignoreRevsFile` often names a file this project does not have, and no option makes git drop it

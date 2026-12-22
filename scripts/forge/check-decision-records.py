@@ -7,7 +7,7 @@ parallel branches never append to the same lines of one shared log. The binding 
   log           the frozen history log: a markdown table (`| Date | ... |`) that no branch appends to any more
   frozenOn      the freeze date (YYYY-MM-DD): rows dated on or before it may still land in the log (branches opened
                 before the freeze); a row dated later, or without a date, fails the check
-  fragments     the directory of fragment files, one per unit of work
+  fragments     the directory of fragment files, one per unit of work; it must exist (a README.md keeps an empty one)
   fragmentName  a regular expression every fragment's base name (without `.md`) must match
 The integration ref is the binding's `integrationRef` (or `--base`).
 
@@ -122,7 +122,7 @@ def added_rows(repo: str, base: str, log: str) -> list[str]:
 
     Raises GitError when the base ref or the merge base cannot be resolved.
     """
-    merge_base = git_read.text(repo, "merge-base", base, "HEAD").strip()
+    merge_base = git_read.merge_base(repo, base)
     return [line.text.strip() for line in git_read.diff(repo, merge_base, pathspecs=[log])
             if line.kind == "+" and line.text.strip().startswith("|")]
 
@@ -142,12 +142,9 @@ def check_log_rows(rows: list[str], header: list[str], frozen_on: str) -> list[s
 
 
 def fragment_files(repo: str, directory: str) -> list[str]:
-    """Return the fragment file names in the fragments directory, sorted (none when the directory does not exist):
-    the `*.md` files, without dotfiles (`.DS_Store`, `.gitkeep`) and without a `README.md` that explains the
+    """Return the fragment file names in the fragments directory, sorted: the `*.md` files, without dotfiles (`.DS_Store`, `.gitkeep`) and without a `README.md` that explains the
     directory."""
     path = os.path.join(repo, directory)
-    if not os.path.isdir(path):
-        return []
     return sorted(name for name in os.listdir(path)
                   if name.endswith(".md") and not name.startswith(".") and name.lower() != "readme.md"
                   and os.path.isfile(os.path.join(path, name)))
