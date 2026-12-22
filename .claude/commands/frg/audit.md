@@ -1,6 +1,6 @@
 # /frg:audit — Adversarial Codebase Audit
 
-Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report, its temp files and `audits/.gitignore` under `audits/`, and the learning step's checklist items (Phase 5). Writes a dated report to `audits/YYYY-MM-DD-audit.md` (with its Structure section, the theme status against the previous audit and a drafted theme triage) and prints inline. **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
+Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report, its temp files, `audits/.gitignore` and the findings register (`audits/register/`, with its `audits/.gitattributes`) under `audits/`, and the learning step's checklist items (Phase 5). Writes a dated report to `audits/YYYY-MM-DD-audit.md` (with its Structure section, the theme status against the previous audit and a drafted theme triage) and prints inline. **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
 
 ## Usage
 ```
@@ -58,12 +58,7 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
    - `layers`: the declared layer directions; the structural lens checks imports against them (S5). Unset: S5 uses the layering the constitution states.
    - `auditGate` and `integrationRef`: where audit reports live (`auditGate.auditReports`) and the branch whose history dates the previous audit (the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`). Unset: the previous audit is the newest `audits/*-audit.md` by name, dated from the working tree.
 
-6. **Recurring-issues lookup (broad mode only)**:
-   - Glob `specs/*/review.md` and date each by its last commit (`git log -1 --format=%cs -- <file>`; an uncommitted file is dated today): a file's modification time is its checkout time, not its age. Keep the files from the **last 90 days**. If none qualify, skip this step with a note for the report: "No recent reviews to cross-reference."
-   - From the qualifying files, take up to the **5 most recent**.
-   - Extract **Critical findings only** (skip High/Medium/Info to keep the list bounded).
-   - Cap the total at **25 entries** — if more, take the most recent.
-   - This becomes the "Recurring Issues to Verify" list. This is the audit's differentiator over `/frg:review`: it can see drift across features.
+6. **Findings register (broad mode only)**: the open Critical and High findings of earlier audits, by any developer, one file each in `audits/register/` (`scripts/forge/audit-register.py`, its docstring has the format). Run `python3 scripts/forge/audit-register.py compact` (drops the findings closed by the previous audit), then `python3 scripts/forge/audit-register.py check --report <the report path of Phase 5 step 1>`: each open finding whose quoted line is still in its file is marked seen again, the others closed. Mechanical, so every developer gets the same answer. No register yet: skip; this audit starts it (4.4).
 
 7. **Previous audit (broad mode only)**: the newest audit report other than the one this run writes (on the integration ref when `auditGate` is set; the commit that added it dates it). From it take:
    - its `## Structure` measurements table (the ratchet counts the trend in S1 compares with); a report without one means "first measurement";
@@ -103,7 +98,7 @@ Count and fan out this set as in broad mode. The structural lens (Phase 3.5) sti
 - **Directory path**: glob source files in the directory, exclude tests/config/assets. If more than 20, prioritize by criticality heuristic (auth, API, data access).
 
 **Pipeline simplifications for narrow mode**:
-- **Skip the recurring-issues lookup** (Phase 1 step 6). The narrow target may not be in any spec, and cross-feature drift isn't the question being asked.
+- **The register is not touched** (Phase 1 step 6, 4.4): a narrow target sees only part of the code.
 - **No module fan-out**. Run all available agents on the same input set, single-batch.
 - **Cross-agent consensus still applies** (rare on a narrow input).
 - **Force-rank still runs** but produces a Top 5 (not Top 10).
@@ -117,7 +112,7 @@ First `mkdir -p audits` (Phase 1 step 4); when `audits/.gitignore` does not exis
 2. Append the **Adversarial Preamble** (verbatim, see below).
 3. Append the **Mislogic Hunt Checklist** (verbatim, see below).
 4. Append the agent-specific focus block (see 3.1).
-5. Append the target files, constitution rules, MEMORY.md excerpts, the "Recurring Issues to Verify" list (Phase 1 step 6), and the Source Root (Phase 1 step 4).
+5. Append the target files, constitution rules, MEMORY.md excerpts and the Source Root (Phase 1 step 4).
 6. Append the **Output Contract** (see 3.2 — every agent must follow it identically so the parent can parse it).
 7. **Append the closing mode reminder as the very last instruction** (see 3.3) — the most-recent instruction wins over the agent's baked-in polite tone.
 8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` instead of returning them inline. The parent will stream-consolidate from these temp files in Phase 4.
@@ -370,29 +365,21 @@ After every agent's output is streamed in:
 
 **No semantic matching.** "Similar findings" do NOT merge. The parent command does not get to decide that two differently-worded findings are "really the same" — that path leads to confabulated consensus.
 
-### 4.4 — Recurring-issues mapping
+### 4.4 — Register update (broad mode only)
 
-For each entry in the Phase 1 step 6 "Recurring Issues to Verify" list:
-
-1. Extract the past finding's file path and one distinctive identifier or quoted phrase from it (the fingerprint).
-2. A working-list finding matches when the fingerprint occurs verbatim (case-insensitive) in its Evidence, Pattern or "Why it's wrong". **No fuzzy matching**: the parent never judges that two findings are "really" the same.
-3. Apply mapping:
-   - **No match**: in the report's Recurring Issues table, "RESOLVED" when this audit read the file, "NOT RE-CHECKED" when the file was outside its file set (sampled out; unchanged under `--since-last`). Not added to the working list.
-   - **Match at the same file**: tag the working-list finding `[RECURRING]` and bump severity one level.
-   - **Matches at other files too**: tag `[RECURRING-SPREAD]` and bump severity by two levels (capped at Critical).
+Write the validated Critical and High findings as a JSON array (`severity`, `file`, `evidence`, `title`, `pattern` of each) to `audits/.tmp-findings.md`, run `python3 scripts/forge/audit-register.py add --report <report path> --findings audits/.tmp-findings.md`, then delete the temp file. A finding already registered gets one more sighting, never a new file, and never a higher severity: the count of sightings is information only. Then `python3 scripts/forge/audit-register.py list` prints the report's Register table.
 
 ### 4.5 — Force-rank the Top 10
 
 Score each finding:
 
 ```
-score = severity_weight × confidence_weight × cross_agent_bonus × recurring_bonus
+score = severity_weight × confidence_weight × cross_agent_bonus
 
 where:
   severity_weight   = {Critical: 8, High: 4, Medium: 2, Info: 1}
   confidence_weight = {Certain: 3, Likely: 2, Speculative: 1}
   cross_agent_bonus = 1.5 if [CROSS-AGENT] else 1.0
-  recurring_bonus   = 2.0 if [RECURRING-SPREAD], 1.5 if [RECURRING], 1.0 otherwise
 ```
 
 Sort descending. Take the top 10 (or top 5 in narrow mode).
@@ -434,7 +421,6 @@ A triage view over the validated findings; it never merges findings or changes t
 **Scope**: [full / uncommitted / path]
 **Files audited**: [count]
 **Agents invoked**: [list, with "skipped (not installed)" for missing]
-**Recurring-issue reviews consulted**: [list of specs/*/review.md, or "none"]
 **Source Root**: [from CLAUDE.md]
 **Framework / Language**: [from CLAUDE.md]
 
@@ -454,7 +440,7 @@ Force-ranked across all buckets. Fix these first.
   Why it's wrong: [the contradiction]
   Remediation: [specific fix]
   Confidence: Certain | Likely | Speculative
-  Tags: [CROSS-AGENT] [RECURRING] [CONSTITUTION-VIOLATION]
+  Tags: [CROSS-AGENT] [CONSTITUTION-VIOLATION]
 
 ### Cross-Module Contradictions
 [same finding format]
@@ -478,11 +464,9 @@ Force-ranked across all buckets. Fix these first.
 ## Logic Blind Spots (Untested Branches)
 [from qa-engineer]
 
-## Recurring Issues Status
-| Past Review | Finding | Status |
-|---|---|---|
-| specs/003-foo/review.md | Null check bypass in X | STILL PRESENT, SPREAD TO 4 FILES |
-| specs/005-bar/review.md | Race condition in Y | RESOLVED / NOT RE-CHECKED |
+## Register
+(Broad mode, 4.4.) New N, seen again N, closed N ([ids]), reopened N. The `list` table:
+| Id | Severity | File | Finding | First seen | Last seen | Times seen |
 
 ## Structure
 (Broad mode; from the structural lens, Phase 3.5. Omitted in narrow mode.)
@@ -530,7 +514,7 @@ Layer-direction, cohesion, coupling, information-expert and indirection findings
 ## Summary
 - Critical: N | High: N | Medium: N | Info: N
 - Cross-agent consensus findings: N
-- Recurring (unresolved): N
+- Register: open N (new N), closed N
 - Agents skipped (not installed): [list]
 - Agents failed (ran but errored): [list with reasons]
 - Enforcement map problems (narrow mode or lens skipped): [list, none, or not set]
@@ -562,7 +546,7 @@ Print to console:
 **Scope**: [scope]
 **Findings**: N Critical, N High, N Medium, N Info
 **Cross-agent consensus**: N
-**Recurring (unresolved)**: N
+**Register**: open N (new N), closed N
 **Agents skipped**: [list or "none"]
 **Findings discarded by validation**: N (verbatim-quote failures: N)
 **Structure**: <ratchet>=<n> (<trend>), …; concepts N (registered N, with copies N); variation points without a seam N
@@ -591,7 +575,7 @@ A broad-mode audit ends with a drafted `## Theme triage` table; the user triages
 - Confirm or change each row's disposition, `Blocks` and machine check.
 - When the project uses an issue tracker, file one issue per blocking theme with the labels the binding's `auditGate.blockingIssues` command filters on, and replace the row's `(to file)` with its number (`#n`). The fixing change closes the issue.
 - Without an issue tracker, set `auditGate.blockingIssues.command` to `""`: the cadence and the triage check still run, and the triage table itself is the record: write `-` in the Issue column. A remediation spec names the themes instead of issues (`audit-gate.py start-line --remediation T1,T3`), and plans and tasks refer to a theme by its triage id (`fixes T1`).
-- **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage (and the learning step's checklist items) and merge it there. Until then, `/frg:specify` keeps reporting the audit as due.
+- **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage, `audits/register/` and `audits/.gitattributes` (and the learning step's checklist items) and merge it there. Until then, `/frg:specify` keeps reporting the audit as due.
 - Validate with `python3 scripts/forge/audit-gate.py triage-check --report audits/YYYY-MM-DD-audit.md` (exit 1 names each problem; with `auditGate` unset it prints one line and exits 0). `python3 scripts/forge/audit-gate.py status` shows whether the gate is open.
 
 ## The Adversarial Preamble (verbatim, injected per agent invocation)

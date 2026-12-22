@@ -5,27 +5,34 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.70.18] - 2026-12-22
+## [1.71.0] - 2026-12-22
 
-The `/frg:audit` review (a logic pass and a duplication pass). The command is not split: the compaction measurement of 1.66.0 showed a command body comes back whole, so its size alone is no reason.
+`/frg:audit` keeps a register of its open findings, and the command's review (a logic pass and a duplication pass). The command is not split: the compaction measurement of 1.66.0 showed a command body comes back whole, so its size alone is no reason.
+
+### Added
+- **Findings register** (`audits/register/`, `scripts/forge/audit-register.py`). A broad audit keeps its open Critical and High findings, one small file per finding, and the next audit starts from them instead of re-reading the last 90 days of `specs/*/review.md` (whose Criticals were fixed before verify, so the old lookup only looked for regressions, and its matching of a pattern name against a review's words could not match).
+  - The file name is a hash of the finding's file and one quoted evidence line: the same finding found by two developers is the same file and is never added twice; it gets one more `seen` line per audit.
+  - At the start of each audit the script checks every open finding mechanically (its quoted line still in the file: seen; gone: closed) and drops the ones the previous audit closed, so the folder holds only open findings; logs are trimmed to the first and the last three lines.
+  - Lines are only appended, and `audits/.gitattributes` sets git's built-in `merge=union` for the register, so several developers can push register updates without merge conflicts.
+  - Severity never rises with the number of sightings (the old recurring check raised it by one or two levels); the count and dates are shown in the report's Register table.
+  - `close <id> --reason` closes a finding whose fix left its quoted line unchanged. A narrow audit does not touch the register.
 
 ### Fixed
-- **Recurring issues can match.** The check compared a finding's one-line pattern name with 5–10 words of a past review finding, so nothing ever matched and every past Critical was reported resolved. Now a past finding's distinctive identifier or quoted phrase is searched in each finding's evidence, pattern and explanation. A past finding in a file this audit did not read (sampled out, or unchanged under `--since-last`) is reported as not re-checked, never as resolved.
 - **`--since-last` has a base without a committed report.** The changed files were taken from the commit that added the previous report, which a report left uncommitted (the default) does not have. Then, and in wrapper mode (the report and the sources live in different repositories), the base is the last source commit on or before the report's date, on the source repository's own default branch.
 - **The default branch is read** from `.claude/project-config.json`; the integration-ref chain used it without reading it.
 - **`--uncommitted` sees new files** (untracked, under the search scopes, never `audits/`).
-- **Recent reviews are dated by their last commit**, not the file's modification time, which is the checkout time after a clone.
 - **One rule for module batching**: Phase 3.4 said module fan-out happens above 200 files; Phase 2 fans out by module at 50–200 files and samples above that.
 
 ### Changed
-- Said once: the Source Root and the `audits/` location (three statements), the facts-only prompt rule, the temp-file deletion, the exact-match rule of the recurring check, the two "without an issue tracker" notes. A history reference and a note about the Forge repository's own audit file removed.
-- `audit.md`: 49,048 → 48,749 bytes; the size test's ceiling lowered to match.
-- Docs: `docs/other-commands.md` (the `--since-last` base, untracked files, module batching, not re-checked recurring issues).
-- Template version: 1.70.17 → 1.70.18
+- Said once: the Source Root and the `audits/` location (three statements), the facts-only prompt rule, the temp-file deletion, the two "without an issue tracker" notes. A history reference and a note about the Forge repository's own audit file removed. The `[RECURRING]` tags and the recurring bonus of the Top 10 score are gone with the old lookup.
+- `audit.md`: 49,048 → 48,026 bytes; the size test's ceiling lowered to match.
+- `storage-rules.md`, `README.md` (the `audits/` line), docs: `docs/other-commands.md` (the register, the `--since-last` base, untracked files, module batching), `docs/machine-checks.md` (the new script), `docs/install-update-files.md` (the register files).
+- Template version: 1.70.17 → 1.71.0
 
 ### For existing projects
-- `update.sh` replaces `frg/audit.md`; an edited copy is backed up. No setting changes.
-- Not measured: checked by reading and an independent review.
+- `update.sh` replaces `frg/audit.md` and `storage-rules.md` and adds `scripts/forge/audit-register.py`; an edited copy is backed up. No setting changes.
+- The first broad audit after the update starts the register; commit `audits/register/` and `audits/.gitattributes` with the report when you keep audits in git.
+- Not measured: the script has unit tests (including a real two-branch union merge); the command was checked by reading and an independent review.
 
 ## [1.70.17] - 2026-12-22
 
