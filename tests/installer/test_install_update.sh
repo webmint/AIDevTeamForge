@@ -304,9 +304,51 @@ P4="$WORK/gi"; mkdir -p "$P4"
 printf 'node_modules/\nlocal.tmp' > "$P4/.gitignore"
 "$TPL/install.sh" "$P4" >/dev/null
 check "a project .gitignore without a final newline keeps its last line whole" 'grep -qx "local.tmp" "$P4/.gitignore" && grep -qx ".claude/wip.md" "$P4/.gitignore"'
-gi4="$(wc -l < "$P4/.gitignore")"
-"$TPL/install.sh" "$P4" >/dev/null
-check "a second install adds no duplicate" '[ "$(wc -l < "$P4/.gitignore")" = "$gi4" ]'
+echo "project note" > "$P4/.claude/memory/note.md"; before4="$(tree_sum "$P4")"
+"$TPL/install.sh" "$P4" > "$WORK/again.txt" 2>&1; rc=$?
+check "a second install refuses, names update.sh and changes nothing" \
+  '[ $rc -eq 1 ] && grep -q "update.sh $P4" "$WORK/again.txt" && [ "$(tree_sum "$P4")" = "$before4" ]'
+
+echo "== install into a project that already has a .claude folder"
+P10="$WORK/own"; mkdir -p "$P10/.claude/memory" "$P10/.claude/commands" "$P10/.claude/hooks" "$P10/scripts"
+echo '{"permissions":{"allow":["Bash(npm:*)"]}}' > "$P10/.claude/settings.local.json"
+echo '{"hooks":{}}' > "$P10/.claude/settings.json"
+echo "mine" | tee "$P10/.claude/memory/note.md" "$P10/.claude/commands/release.md" "$P10/.claude/hooks/own.py" "$P10/scripts/own.sh" >/dev/null
+echo '{"mcpServers":{"tracker":{"command":"x"},"context7":{"command":"pinned"}},"other":1}' > "$P10/.mcp.json"
+own_sum() { (cd "$P10" && cat .claude/settings.local.json .claude/settings.json .claude/memory/note.md .claude/commands/release.md .claude/hooks/own.py scripts/own.sh) | sha /dev/stdin; }
+own10="$(own_sum)"
+mkdir -p "$TPL/.claude/worktrees/x" "$TPL/.claude/.gate-logs"
+echo "developer" | tee "$TPL/.claude/worktrees/x/f" "$TPL/.claude/.gate-logs/f" "$TPL/.claude/settings.local.json" "$TPL/.claude/wip.md" >/dev/null
+"$TPL/install.sh" "$P10" >/dev/null
+check "the project's settings, memory, commands, hooks and scripts stay" '[ "$(own_sum)" = "$own10" ]'
+check "the project's MCP servers stay and Forge's are added" \
+  '[ "$(jq -c "[.mcpServers.tracker.command, .mcpServers.context7.command, .other]" "$P10/.mcp.json")" = "[\"x\",\"pinned\",1]" ]'
+P11="$WORK/clean"; mkdir -p "$P11"; "$TPL/install.sh" "$P11" >/dev/null
+check "the developer's own files of the Forge checkout are not installed" \
+  '[ ! -e "$P11/.claude/worktrees" ] && [ ! -e "$P11/.claude/.gate-logs" ] && [ ! -e "$P11/.claude/settings.local.json" ] && [ ! -e "$P11/.claude/wip.md" ] && [ ! -e "$P11/.claude/commands/release.md" ]'
+rm -rf "$TPL/.claude/worktrees" "$TPL/.claude/.gate-logs" "$TPL/.claude/settings.local.json" "$TPL/.claude/wip.md"
+"$TPL/update.sh" --dry-run "$P11" > "$WORK/complete.txt" 2>&1
+check "a fresh install lacks nothing the updater would add or replace" '! grep -qE "ADD |OVERWRITE" "$WORK/complete.txt"'
+echo 'not json' > "$P11/.mcp.json"; P12="$WORK/badmcp"; mkdir -p "$P12"; cp "$P11/.mcp.json" "$P12/"
+"$TPL/install.sh" "$P12" > "$WORK/badmcp.txt" 2>&1; rc=$?
+check "an unreadable .mcp.json is left and named by install" '[ $rc -eq 0 ] && [ "$(cat "$P12/.mcp.json")" = "not json" ] && grep -q "by hand" "$WORK/badmcp.txt"'
+
+echo "== update survives an odd .mcp.json and does not go back silently"
+for body in '{}' '{"mcpServers":null}' 'not json'; do
+  echo "$body" > "$P11/.mcp.json"; echo "1.72.0" > "$P11/.claude/template-version"
+  "$TPL/update.sh" --force "$P11" < /dev/null > "$WORK/mcp.txt" 2>&1; rc=$?
+  check "update finishes with .mcp.json = $body" '[ $rc -eq 0 ] && [ "$(cat "$P11/.claude/template-version")" = "$(cat "$TPL/.claude/template-version")" ]'
+done
+check "an unreadable .mcp.json is left and named by update" '[ "$(cat "$P11/.mcp.json")" = "not json" ] && grep -q "Could not merge .mcp.json" "$WORK/mcp.txt"'
+echo "99.0.0" > "$P11/.claude/template-version"; before11="$(tree_sum "$P11")"
+"$TPL/update.sh" "$P11" < /dev/null > "$WORK/back.txt" 2>&1; rc=$?
+check "an older checkout does not take a newer project back" '[ $rc -eq 1 ] && [ "$(tree_sum "$P11")" = "$before11" ] && grep -q "git pull" "$WORK/back.txt"'
+echo "1.72.0" > "$P11/.claude/template-version"; rm -rf "$P11/.claude/templates"; echo "a file in the way" > "$P11/.claude/templates"
+"$TPL/update.sh" --force "$P11" < /dev/null > "$WORK/stopped.txt" 2>&1; rc=$?
+check "an update that stops midway says so and keeps the old version marker" \
+  '[ $rc -ne 0 ] && grep -q "stopped before it finished" "$WORK/stopped.txt" && [ "$(cat "$P11/.claude/template-version")" = "1.72.0" ]'
+
+echo "== wrapper install"
 P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"
 "$TPL/install.sh" --wrapper "$P5" inner >/dev/null
 check "wrapper install adds Forge lines and the inner folder" 'grep -qx "inner/" "$P5/.gitignore" && grep -qx ".claude/wip.md" "$P5/.gitignore"'

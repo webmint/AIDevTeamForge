@@ -28,6 +28,14 @@ warn()    { printf "${YELLOW}⚠${NC}  %b\n" "$*"; }
 err()     { printf "${RED}✖${NC}  %b\n" "$*" >&2; }
 header()  { printf "\n${BOLD}%b${NC}\n" "$*"; }
 
+# True when version $1 is older than $2; an unknown version counts as older.
+version_lt() {
+  [ "$1" = "(unknown)" ] && return 0
+  awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
+    for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 }
+    exit 1 }'
+}
+
 # ── Parse arguments ─────────────────────────────────────────────────────────
 DRY_RUN=false
 FORCE=false
@@ -73,7 +81,7 @@ expand_patterns() {
         fi
         ;;
     esac
-  done | sort -u
+  done | LC_ALL=C sort -u
 }
 
 # sha256 of a file (macOS shasum or GNU sha256sum)
@@ -172,6 +180,14 @@ if [ "$TEMPLATE_VERSION" = "$TARGET_VERSION" ]; then
     printf "Continue anyway? [y/N] "
     read -r confirm
     case "$confirm" in [Yy]*) ;; *) info "Aborted."; exit 0 ;; esac
+  fi
+fi
+
+if [ "$TARGET_VERSION" != "(unknown)" ] && version_lt "$TEMPLATE_VERSION" "$TARGET_VERSION"; then
+  warn "The project is on a newer version than this checkout: updating would take it back to $TEMPLATE_VERSION."
+  warn "Get the latest Forge first (git pull)."
+  if [ "$DRY_RUN" != true ]; then
+    [ "$FORCE" = true ] || { info "Aborted. Use --force to go back anyway."; exit 1; }
   fi
 fi
 
@@ -472,12 +488,6 @@ TEMPLATE_OWNED_FILES="$(echo "$TEMPLATE_OWNED_PATTERNS" | expand_patterns "$TEMP
 # Each entry ("path|removedBy|movedTo") applies only when the project's version is older than removedBy (an unknown
 # version counts as older), so a file of that name the project adds later is never removed. Only listed paths are
 # ever removed; a file is never removed because the template lacks it.
-version_lt() {
-  [ "$1" = "(unknown)" ] && return 0
-  awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, ".")
-    for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 }
-    exit 1 }'
-}
 pattern_hit() {   # $1 a path, $2 newline-separated manifest patterns (`**` and `*` match across `/`)
   local pat
   while IFS= read -r pat; do
@@ -534,7 +544,12 @@ fi
 # path get its new path, on a working copy applied only after the user confirms. No other value is touched.
 QUALITY_PROFILE="$TARGET_DIR/.claude/quality-profile.json"
 WORK_QP="$(mktemp)"
-trap 'rm -f "$WORK_CONFIG" "$WORK_QP"' EXIT
+APPLYING=false
+finish() {
+  rm -f "$WORK_CONFIG" "$WORK_QP"
+  [ "$APPLYING" = false ] || err "The update stopped before it finished, and the project's version marker still says $TARGET_VERSION. Fix the error above and run the same command again: it is safe to repeat."
+}
+trap finish EXIT
 QP_CHANGED=false
 if [ -f "$QUALITY_PROFILE" ] && [ "$MOVES_JSON" != "{}" ]; then
   if jq --argjson m "$MOVES_JSON" '
@@ -623,8 +638,7 @@ COPY_IF_MISSING_FILES="$(echo "$COPY_IF_MISSING_PATTERNS" | expand_patterns "$TE
 
 # Build templateDerived file list: source → target pairs (tab-separated)
 # Only includes files where the target already exists in the project.
-DERIVED_UPDATE=""
-i=0
+DERIVED_UPDATE="$(i=0
 while [ "$i" -lt "$DERIVED_COUNT" ]; do
   src_path="$(jq -r ".templateDerived.mappings[$i].source" "$MANIFEST")"
   tgt_path="$(jq -r ".templateDerived.mappings[$i].target" "$MANIFEST")"
@@ -651,14 +665,9 @@ while [ "$i" -lt "$DERIVED_COUNT" ]; do
     done
   fi
   i=$((i + 1))
-done > /tmp/update_derived_$$
-
-DERIVED_UPDATE="$(cat /tmp/update_derived_$$ 2>/dev/null || true)"
-rm -f /tmp/update_derived_$$
+done)"
 
 # Filter copyIfMissing to only files that are actually missing in target
-COPY_IF_MISSING_ACTUAL=""
-echo "$COPY_IF_MISSING_FILES" | while IFS= read -r f; do true; done  # no-op to check
 COPY_IF_MISSING_ACTUAL="$(echo "$COPY_IF_MISSING_FILES" | while IFS= read -r f; do
   [ -z "$f" ] && continue
   if [ ! -e "$TARGET_DIR/$f" ]; then
@@ -667,9 +676,6 @@ COPY_IF_MISSING_ACTUAL="$(echo "$COPY_IF_MISSING_FILES" | while IFS= read -r f; 
 done)"
 
 # Filter merge files to only those that exist in both template and target
-MERGE_ACTUAL=""
-MERGE_ADD=""
-echo "$MERGE_FILES" | while IFS= read -r f; do true; done  # no-op to check
 MERGE_ACTUAL="$(echo "$MERGE_FILES" | while IFS= read -r f; do
   [ -z "$f" ] && continue
   if [ -f "$TEMPLATE_DIR/$f" ] && [ -f "$TARGET_DIR/$f" ]; then
@@ -830,6 +836,7 @@ fi
 
 # ── Execute: templateOwned (overwrite) ─────────────────────────────────────
 header "Applying updates..."
+APPLYING=true
 
 if [ "$CONFIG_CHANGED" = true ]; then
   cp "$WORK_CONFIG" "$PROJECT_CONFIG"
@@ -1043,10 +1050,10 @@ merge_json_union_keys() {
   local result
   result="$(jq -s --arg key "$merge_key" '
     .[0] as $template | .[1] as $project |
-    $project | .[$key] = ($template[$key] * $project[$key])
-  ' "$template_file" "$target_file")"
+    $project | .[$key] = ($template[$key] * ($project[$key] // {}))
+  ' "$template_file" "$target_file" 2>/dev/null)" || return 1
 
-  echo "$result" | jq '.' > "$target_file"
+  printf '%s\n' "$result" > "$target_file"
 }
 
 # Merge files using union_lines strategy:
@@ -1074,8 +1081,11 @@ echo "$MERGE_ACTUAL" | while IFS= read -r f; do
   case "$strategy" in
     union_keys)
       merge_key="$(jq -r --arg f "$f" '.mergeFiles.files[$f].mergeKey' "$MANIFEST")"
-      merge_json_union_keys "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f" "$merge_key"
-      merged "Merged (union_keys on $merge_key): $f"
+      if merge_json_union_keys "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f" "$merge_key"; then
+        merged "Merged (union_keys on $merge_key): $f"
+      else
+        warn "Could not merge $f (invalid JSON?) — file unchanged; add the template's $merge_key by hand"
+      fi
       ;;
     union_lines)
       merge_union_lines "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
@@ -1119,6 +1129,7 @@ elif [ -n "$CHECKLIST_CHANGES" ]; then
   while IFS= read -r line; do merged "Checklist $line"; done <<< "$CHECKLIST_CHANGES"
 fi
 
+APPLYING=false
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
