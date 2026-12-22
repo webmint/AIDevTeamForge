@@ -139,8 +139,8 @@ Source: `.claude/commands/frg/security.md`
 | Argument | Mode |
 |---|---|
 | (empty) or `--full` | Broad: the whole codebase |
-| `--since-last` | Broad, but only over the files changed since the previous audit report was committed, plus the files that the previous audit's open themes cite (so a theme is re-measured even where nothing changed). Falls back to `--full` when there is no previous audit |
-| A file, a directory, or `--uncommitted` | Narrow: a deep dive on one target |
+| `--since-last` | Broad, but only over the files changed since the previous audit (the commit that added its report; without one, or in wrapper mode, the report's date), plus the files that the previous audit's open themes cite (so a theme is re-measured even where nothing changed). Falls back to `--full` when there is no previous audit |
+| A file, a directory, or `--uncommitted` (new untracked files included) | Narrow: a deep dive on one target |
 
 Narrow mode is simpler: no look at past reviews, no splitting by module, a Top 5 instead of a Top 10, and no structural lens, themes or triage (a single target cannot show cross-module structure).
 
@@ -153,7 +153,7 @@ Up to four agents run, whichever are installed: code-reviewer, architect, qa-eng
 - **qa-engineer**: untested public functions in business-logic modules, reported as logic blind spots. It writes no tests.
 - **security-reviewer**: security drift in old code that recent features did not touch.
 
-The prompt ends with a reminder that adversarial mode is in force, so the latest instruction wins over the agents' usual polite tone. The agents run in batches (code-reviewer and architect, then qa-engineer and security-reviewer, then, in broad mode, the structural lens), and on a large codebase one module at a time, to avoid filling the context.
+The prompt ends with a reminder that adversarial mode is in force, so the latest instruction wins over the agents' usual polite tone. The agents run in batches (code-reviewer and architect, then qa-engineer and security-reviewer, then, in broad mode, the structural lens), and, when the scan is split by module (50–200 source files; above that it samples the riskiest files), one module at a time, to avoid filling the context.
 
 ### The grounding rule
 
