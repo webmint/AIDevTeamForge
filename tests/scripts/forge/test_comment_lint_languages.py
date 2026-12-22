@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime
 import importlib.util
 import os
+import time
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -34,6 +35,13 @@ CASES = {
         "const f = `usage: ${Object.entries(F)",
         "  .map(([s, g]) => `${s} ${g.join(' ')}`)",
         "  .join('; ')}`; // AC-1",
+        "const h = `${JSON.stringify(\"{\")}`; // AC-1",
+        "const k = `${a ? '{' : '}'} // AC-9`; // AC-1",
+    ]),
+    "js: a misread `${ }` does not hide the comments after it": ("js", [
+        "const a = `${ s.replace(/{/g, '') } // AC-9`; // AC-1",
+        "// AC-1",
+        "const b = 1; // AC-1",
     ]),
     "rust: raw strings, characters, lifetimes and nested comments": ("rs", [
         "let a = r#\"{\"note\": \"// AC-9 in json\"}\"#; // AC-1",
@@ -98,7 +106,7 @@ CASES = {
         "$h = <<<EOT",
         "# AC-9",
         "// AC-9",
-        "EOT;",
+        "EOT; // AC-1",
         "$s = 'a # AC-9';",
     ]),
     "css: block comments only": ("css", [
@@ -166,6 +174,17 @@ CASES = {
         "END",
         "echo $((1 << n)) # AC-1",
         "echo it\\'s # AC-1",
+        "echo $'a\\'b # AC-9' # AC-1",
+        "cat <<EOF",
+        "# AC-9",
+        "  EOF",
+        "# AC-9 still text",
+        "EOF",
+        "echo x # AC-1",
+        "cat <<-EOF",
+        "# AC-9",
+        "\tEOF",
+        "echo y # AC-1",
     ]),
     "yaml: plain scalars, quoted scalars, block scalars": ("yml", [
         "desc: it's fine # AC-1",
@@ -181,6 +200,13 @@ CASES = {
         "- >-",
         "  # AC-9",
         "- h # AC-1",
+        "i: !!str 'x # AC-9' # AC-1",
+        "j: &x \"y # AC-9\" # AC-1",
+        "k: &a |",
+        "  # AC-9",
+        "l: !Sub |",
+        "  # AC-9",
+        "m: 1 # AC-1",
     ]),
     "toml: multi-line strings": ("toml", [
         "a = \"x # AC-9\" # AC-1",
@@ -215,6 +241,9 @@ CASES = {
         "\"@",
         "$c = 'it''s' # AC-1",
         "Write-Host a#AC-9",
+        "$d = 1;# AC-1",
+        "if (# AC-1",
+        "& {# AC-1",
     ]),
     "dockerfile: hash comments": ("dockerfile", [
         "# AC-1",
@@ -259,6 +288,28 @@ class Languages(unittest.TestCase):
 
     def test_html_and_xml_comments(self):
         self.assertEqual(hits("html", ["<!-- AC-1 -->", "<p>AC-9</p>"]), {1})
+
+
+class Scale(unittest.TestCase):
+    def timed(self, ext, text, limit=5.0):
+        started = time.perf_counter()
+        cl.comment_blocks("f." + ext, text)
+        self.assertLess(time.perf_counter() - started, limit)
+
+    def test_yaml_line_with_many_quotes(self):
+        self.timed("yml", "a: " + "it's 'x' " * 100000 + "# AC-1\n")
+
+    def test_shell_heredoc_openers_without_a_terminator(self):
+        text = "".join(f"x=$((1<<N)) # AC-1 {k}\n" for k in range(20000))
+        self.timed("sh", text)
+        blocks, _ts = cl.comment_blocks("f.sh", text)
+        self.assertEqual(len(blocks), 20000)
+
+    def test_mysql_dump_escapes_with_a_backslash_other_sql_does_not(self):
+        mysql = ["CREATE TABLE `t` (a int) ENGINE=InnoDB;", "SELECT 'it\\'s -- AC-9'; -- AC-1"]
+        standard = ["SELECT 'C:\\'; -- AC-1", "SELECT 'it' -- AC-1"]
+        self.assertEqual(hits("sql", mysql), {2})
+        self.assertEqual(hits("sql", standard), {1, 2})
 
 
 class Sentences(unittest.TestCase):
