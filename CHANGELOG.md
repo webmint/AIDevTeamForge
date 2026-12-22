@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.72.5] - 2026-12-22
 
 ### Added
-- **`/frg:plan` knows what its gate asks.** Seven plan-gate items asked for content the author was never told to write: write paths per role, bounds of numeric inputs, the write boundary of a file command, shared caps, reversible hashes, registration points, closed sets. The gate found them one by one and the plan was repaired. `_plan-checks.md` names them, each written only when the plan has the thing.
+- **`/frg:plan` knows what its gate asks.** Seven plan-gate items asked for content the author was never told to write: write paths per role, bounds of numeric inputs, the write boundary of a file command, shared caps, reversible hashes, registration points, closed sets. The gate found them one by one and the plan was repaired. `_plan-checks.md` names them, with the section each goes to, written only when the plan has the thing.
 
 ### Changed
 - Docs: `docs/feature-flow-spec-to-tasks.md`.
