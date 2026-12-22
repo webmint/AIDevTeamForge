@@ -140,6 +140,12 @@ class LintBlocking(Base):
         found = self.lint(GOOD_SPEC + "\nEncoded as UTF-8 §99 and as UTF-16 AC-77.\n")
         self.assertEqual(sorted(c for c, _n, _m in found), ["B2", "B3"])
 
+    def test_b3_a_file_a_command_a_link_or_a_standard_names_the_document(self):
+        for text in ("`research-report.md` §77.2", "[contracts.md](contracts.md) §77.1", "(`history.md`, §77)",
+                     "`/frg:plan` §77", "RFC 7231 §77.5", "ISO 8601 §77"):
+            self.assertEqual(self.lint(GOOD_SPEC + "\nSee " + text + ".\n"), [], text)
+        self.assertEqual([c for c, _n, _m in self.lint(GOOD_SPEC + "\nCall `run()` §77.\n")], ["B3"])
+
     def test_b2_an_ac_id_before_another_is_not_a_qualifier(self):
         found = self.lint(GOOD_SPEC + "\nBoth AC-1 AC-77 apply.\n")
         self.assertEqual([c for c, _n, _m in found], ["B2"])

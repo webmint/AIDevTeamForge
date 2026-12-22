@@ -206,7 +206,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--base", help="the ref to diff against (default: the profile's integrationRef)")
     args = parser.parse_args(argv)
     try:
-        profile = quality_profile.load_valid(args.profile)
+        profile = quality_profile.load_valid(args.profile, "integrationRef")
         repo = os.path.dirname(os.path.dirname(os.path.abspath(args.profile)))
         base = args.base or profile.get("integrationRef")
         if not base:

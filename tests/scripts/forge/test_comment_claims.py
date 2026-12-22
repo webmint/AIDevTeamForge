@@ -131,6 +131,11 @@ class Units(unittest.TestCase):
         self.assertEqual(cc.definition_names("export const orderRows = [];"), {"orderRows"})
         self.assertEqual(cc.definition_names("def load_rows(x):"), {"load_rows"})
         self.assertEqual(cc.definition_names("const rows = 1;"), set())  # not identifier-like
+        for line in ("func parseThing(a int) error {", "func (s *Store) parseThing(a int) {", "pub fn parseThing(x: i32) {",
+                     "public static Map<String, Integer> parseThing(int a) {", "private suspend fun parseThing(a: Int) {",
+                     "var parseThing = 1", "struct parseThing {"):
+            self.assertEqual(cc.definition_names(line), {"parseThing"}, line)
+        self.assertEqual(cc.definition_names("return parseThing(a, b);"), set())
         self.assertEqual(cc.definition_names("-- CREATE VIEW old_view AS"), set())
         self.assertEqual(cc.definition_names("COMMENT ON VIEW v IS 'the type order_rows'"), set())
 

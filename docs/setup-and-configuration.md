@@ -231,8 +231,9 @@ Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_tech-writer-onboar
 | Key | What it binds | Filled by |
 |-----|---------------|-----------|
 | `integrationRef` | The branch changes are compared against (`origin/<default branch>`). When it does not resolve, the commands fall back to `origin/<default branch>`, then to the local default branch; the scripts that read it (the task-evidence check in `/frg:finalize`, the hub check, the audit gate) still need it to resolve: without a remote, set it to your local default branch | `/frg:setup-wizard` |
-| `auditGate` | When an audit is due: by default after every 3 merged feature specs, plus open critical audit issues that block (a `gh` command; set it to `""` without GitHub) | `/frg:setup-wizard`, on by default |
-| `searchScopes`, `generatedDirs` | Folders agents may search, and generated folders inside them to skip | `/frg:constitute`, `/frg:onboard` |
+| `sourceIntegrationRef` | Wrapper projects only: the same for the source repository, when its branch differs (`origin/develop`). Unset: `integrationRef` is used there too | `/frg:setup-wizard`, when the source repository names its default branch |
+| `auditGate` | When an audit is due: by default after every 3 merged feature specs, plus open critical audit issues that block (a `gh` command; set it to `""` without GitHub). `"mode": "advisory"` prints the reasons and never refuses a spec | `/frg:setup-wizard`, on by default |
+| `searchScopes`, `generatedDirs` | Folders agents may search, and generated folders inside them to skip. Written from the project root; in a wrapper project also from the source root; wildcards such as `packages/*/src/` work | `/frg:constitute`, `/frg:onboard` |
 | `layers` | Layers, their folders and what each may import | `/frg:constitute` |
 | `planningSources` | Documents that declare future variations (roadmap, brief) | `/frg:constitute` |
 | `enforcementMap` | Where the rule-to-enforcement table lives | `/frg:constitute` |
@@ -242,6 +243,8 @@ Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_tech-writer-onboar
 | `ratchets`, `baselineFile`, `semanticClones` | Counted rules that may not grow, and a clone detector | By hand, when the project adopts them |
 | `decisionRecords` | A frozen decision log plus one fragment file per unit of work | By hand |
 | `catalogTests` | Reserved; nothing reads it yet | none |
+
+A key Forge does not know is yours: `validate` names it and nothing else happens, unless it looks like a misspelled Forge key. Each script checks only the keys it reads, so a mistake in one section does not stop the others.
 
 Check it at any time with `python3 scripts/forge/quality_profile.py validate`; `init` writes a fresh skeleton. The binding feeds `/frg:review`'s structural check, the plan checks and `/frg:audit`; those are described in [machine checks](machine-checks.md).
 

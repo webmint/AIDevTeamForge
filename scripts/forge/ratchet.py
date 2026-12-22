@@ -74,11 +74,8 @@ UNSET = "ratchet: ratchets is unset in the quality profile; no ratchet runs (the
 
 def configured_ratchets(profile_path: str) -> tuple[list[dict], str] | None:
     """Load and validate the binding; return the ratchets and the baseline file, or None when `ratchets` is unset.
-    Raise RatchetError when the binding is invalid."""
-    profile = quality_profile.load(profile_path)
-    problems = quality_profile.validate(profile, repo=repo_of(profile_path))
-    if problems:
-        raise RatchetError("quality profile: " + "; ".join(problems))
+    Raise ProfileError when the binding is invalid."""
+    profile = quality_profile.load_valid(profile_path, "ratchets", "baselineFile")
     if quality_profile.is_unset("ratchets", profile.get("ratchets", [])):
         return None
     return load_ratchets(profile)
@@ -100,10 +97,14 @@ def read_baselines(path: str) -> dict[str, int]:
 
 
 def write_baselines(path: str, baselines: dict[str, int]) -> None:
-    """Write the baselines sorted by name so a diff shows only real changes."""
+    """Write the baselines sorted by name so a diff shows only real changes; what else the file holds stays."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    data: dict = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump({"baselines": dict(sorted(baselines.items()))}, handle, indent=2)
+        json.dump({**data, "baselines": dict(sorted(baselines.items()))}, handle, indent=2)
         handle.write("\n")
 
 

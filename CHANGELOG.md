@@ -5,6 +5,45 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.9] - 2026-12-22
+
+The quality profile in projects that extend it, the installer and updater, and the logic of the check scripts.
+
+### Fixed
+- **A profile with keys of the project's own was refused**, and a mistake in any section stopped every check that reads the profile, so `/frg:finalize` ended on exit 2 for a key it does not use. A key Forge does not know is now the project's own: `validate` names it and passes. One that looks like a misspelled Forge key is still a problem. Each script validates only the keys it reads.
+- **Wrapper projects**: search scopes, generated folders, hub paths and registry paths may be written from the source root as well as from the project root, and wildcards (`packages/*/src/`) work. A generated folder that is not built yet is no longer an error.
+- **The installer destroyed project files.** Installing into a project that already had a `.claude/` deleted its `settings.local.json`, its `memory/` and its own `release.md` command, replaced its `.mcp.json`, and copied the Forge checkout's worktrees and logs. It now copies only what Forge ships, merges `.mcp.json`, and refuses a project that already has Forge (use `update.sh`).
+- **`update.sh` stopped halfway** when `.mcp.json` was not valid JSON or had no `mcpServers`. It now finishes and names the file. An update that does stop says so and that it is safe to repeat. A checkout older than the project no longer takes it back without `--force`.
+- **Citations with an en dash or a list** (`file.ts:3–9`, `file.ts:3, 9`) were never checked, and nobody was told. They are now.
+- `verify_citations.py` refused a report whose empty section said "None found." or "No critical findings.", and lost the findings under `## Note (2)`.
+- `spec_lint.py` blocked `` `contracts.md` §2 ``, a linked document and `RFC 7231 §6` as references to an unknown section. A missing reader's version or items file is now work to do (exit 1), not an unreadable file (exit 2).
+- `comment-claims.py` found no definitions in Go, Rust, Kotlin, Swift, Java or C# and reported zero, so the review skipped the check. It now reads them.
+- `comment_lint.py` blocked the acceptance-criterion title that a Python test carries in its docstring. It and `comment-claims.py` now also say "not checked" on stdout when they cannot run.
+- `check-enforcement-map.py` counted a rule as enforced when its lint rule was `off` or its checklist was switched off, and passed when `rulePattern` matched nothing.
+- `nested-pending.py` and `wave-preflight.py` called an empty or unknown transcript finished. The pre-wave check now also names nested agents whose transcript it could not find.
+- `spec-cost.py` printed `$0.00` for a window without a single call; it now says so and exits 2. `/frg:conduct` writes the start time in the form the script reads.
+
+- **A stale research report looked fresh in a wrapper project**: its commit and its paths were read in the wrapper repository, which does not hold the code. Both now belong to the source repository, and an error of that diff means stale.
+- `count-tools.py matches` did not count new files that are not committed yet, so a ratchet passed on them.
+- `ratchet.py update` dropped every other key of the baseline file.
+- `update.sh` left an old command file behind when an earlier update was made by hand. It now removes it when it is exactly a file Forge once shipped; anything else under that name stays.
+
+### Added
+- **Recorded local edits.** A project lists the Forge-owned files it edits on purpose in `.claude/forge-local-edits`, one path per line. `update.sh` then merges each update into them instead of overwriting them; a conflict keeps the project's file and saves the attempt.
+- `.claude/model-prices.json`, optional: the project's own prices for `spec-cost.py`. Forge ships none for models called through Amazon Bedrock or another provider, because they depend on the region and the contract; such calls are shown in tokens.
+- `sourceIntegrationRef` in the quality profile: the branch the product code is compared against in a wrapper project, when it differs from the wrapper's own `integrationRef`. New installs fill it from the source repository's default branch.
+- `auditGate.mode`: `advisory` prints why an audit is due and never refuses a spec. The default stays `blocking`.
+
+### Changed
+- `/frg:conduct` runs the pre-wave check directly; `gate.sh` hid its `ok` line and part of its problems.
+- `update.sh` names the tools that a project's own copy of a Forge hook does not cover, and finds a silent background check that hides behind a project script.
+- All tests also pass on Linux with Python 3.9.
+- Docs: `docs/setup-and-configuration.md`, `docs/machine-checks.md`, `docs/install-update-files.md`.
+- Template version: 1.72.8 → 1.72.9
+
+### For existing projects
+- A wrapper project whose source repository works on another branch than the wrapper: add `"sourceIntegrationRef": "origin/<that branch>"` to `.claude/quality-profile.json`. Without it the review, hub and comment checks compare with `integrationRef`.
+
 ## [1.72.8] - 2026-12-22
 
 The check scripts, read for repeated code. Thirteen of them each called git in their own way, and the copies missed different things.

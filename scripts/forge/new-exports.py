@@ -163,21 +163,18 @@ def run(base: str | None, profile_path: str) -> int:
     """Print the new exports; return the exit code."""
     workspace = os.path.dirname(os.path.dirname(os.path.abspath(profile_path)))
     try:
-        profile = quality_profile.load(profile_path)
-        section = profile.get("newExports")
+        section = quality_profile.load(profile_path).get("newExports")
         entries = section.get("patterns") if isinstance(section, dict) else section
-        if entries in (None, [], {}):
+        misspelled = quality_profile.foreign_keys({"newExports": section})[0]
+        if entries in (None, [], {}) and not misspelled:
             print("new-exports: newExports.patterns is unset; list the new exports from the diff by hand")
             return 0
-        problems = quality_profile.validate(profile, repo=workspace)
+        profile = quality_profile.load_valid(profile_path, "newExports", "integrationRef", "sourceIntegrationRef")
     except quality_profile.MissingProfile:
         print(f"new-exports: {quality_profile.MISSING}")
         return 0
     except quality_profile.ProfileError as exc:
         print(f"new-exports: {exc}", file=sys.stderr)
-        return 2
-    if problems:
-        print("new-exports: quality profile: " + "; ".join(problems), file=sys.stderr)
         return 2
     try:
         # Product code lives in the source root (wrapper mode: a nested repository); the globs are relative to it.
@@ -187,7 +184,7 @@ def run(base: str | None, profile_path: str) -> int:
         # The base profile is read from the base revision, which is a revision of the repository holding the profile.
         base_profile = profile_path if repo == workspace else None
         if base is None:
-            ref = profile.get("integrationRef") or "HEAD"
+            ref = quality_profile.source_ref(profile, workspace) or "HEAD"
             base = git_read.text(repo, "merge-base", "HEAD", ref).strip()
         found = new_exports(repo, base, entries, base_profile)
     except (git_read.GitError, quality_profile.ProfileError, ValueError, IndexError) as exc:

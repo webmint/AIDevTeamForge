@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SCRIPT = os.path.join(REPO, "scripts", "forge", "spec-cost.py")
@@ -272,6 +273,30 @@ class TotalsTests(SpecCostCase):
         self.assertIn("total $6.00  api calls 2  transcript files 1", out)
         self.assertIn("SUMMARY wall=9:00 cost=$6.00", out)
         self.assertIn("verified UNVERIFIED", out)
+
+    def test_the_projects_own_prices_are_laid_over_the_shipped_ones(self) -> None:
+        own = os.path.join(self.root, "own-prices.json")
+        entry = {"input": 9.0, "output": 1.0, "cache_write_5m": 1.0, "cache_write_1h": 1.0, "cache_read": 1.0}
+        with open(own, "w", encoding="utf-8") as handle:
+            json.dump({"verified": "2026-01-02", "source": "contract", "models": {"us.anthropic.alpha": entry}}, handle)
+        shipped = sc.load_prices(sc.DEFAULT_PRICES)
+        self.assertIsNone(sc.model_rates("us.anthropic.claude-opus-5-5", shipped))  # a provider's id has no list price
+        call = {"timestamp": "2026-01-01T10:00:00.000Z", "type": "assistant", "message": {"id": "m1", "model": "us.anthropic.alpha",
+                "usage": {"input_tokens": 1_000_000, "output_tokens": 0}}}
+        os.makedirs(self.fx.dir, exist_ok=True)
+        with open(os.path.join(self.fx.dir, "s.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(call) + "\n")
+        argv = ["--since", SINCE, "--until", UNTIL, "--project-dir", self.fx.dir, "--integration-branch", "trunk"]
+        for path, cost in ((own, "total $9.00"), (own + ".missing", "total $0.00")):
+            with mock.patch.object(sc, "PROJECT_PRICES", path), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(sc.main(argv), 0)
+            self.assertIn(cost, out.getvalue())
+
+    def test_a_window_without_a_call_is_an_error_not_a_price(self) -> None:
+        code, out, err = self.run_cli("--since", "2020-01-01T00:00:00Z", "--until", "2020-01-02T00:00:00Z", window=False)
+        self.assertEqual(code, 2)
+        self.assertIn("no API call between 2020-01-01 00:00 and 2020-01-02 00:00 UTC", err)
+        self.assertNotIn("$0.00", out)
 
     def test_window_bounds_and_subagents_count(self) -> None:
         self.fx.session("s1", [self.fx.assistant(ts(0, hour=8)), self.fx.assistant(ts(1)),

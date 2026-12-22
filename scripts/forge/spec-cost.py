@@ -19,7 +19,8 @@ Usage:
       --by-phase                   add a per-phase breakdown of the subagent runs and one TIMING line per spec branch
       --integration-branch <name>  the branch that carries the conductor's own calls (default: `DEFAULT_BRANCH` of
                                    `.claude/project-config.json`, else `main`)
-      --prices <file>              prices file (default: `model-prices.json` next to this script)
+      --prices <file>              prices file, used alone (default: `model-prices.json` next to this script, and over
+                                   it the project's own `.claude/model-prices.json` when that exists)
   After a spec merges: `--by-phase --all-trees --branch <spec branch> --since <start> --until <merge>`.
 
 Output: a `window` line (start, end, wall time, the dirs read), one line per model (calls, input, cache write, cache
@@ -30,6 +31,10 @@ figure, and each row that left calls out says `unpriced <n>`, the total line lis
 `unpriced=yes`. No unpriced call is counted as $0.
 Exit codes: 0 the report was printed; 2 bad arguments (a bad timestamp, an empty window, a missing transcript dir or
 session) or an unreadable prices file or project config.
+
+The project's own prices: what a call costs through a cloud provider (Amazon Bedrock, Vertex AI) depends on the region
+and the contract, so Forge ships no rate for such ids (`us.anthropic.claude-…`) and shows their calls in tokens. A
+project that wants dollars writes them in `.claude/model-prices.json`, in the same format, under the exact id.
 
 Prices (`model-prices.json`): USD per million tokens under `models`, keyed by exact model id (a newer id that only
 shares a prefix with a listed one is unpriced, never priced at an older model's rates). Each entry has `input`,
@@ -118,6 +123,8 @@ import git_read  # noqa: E402  (sibling module; path set above)
 # This file sits in <project>/scripts/forge/, so the project root is three levels up.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_PRICES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model-prices.json")
+# The project's own rates (a cloud provider's model ids, a negotiated price); Forge never writes this file.
+PROJECT_PRICES = os.path.join(REPO, ".claude", "model-prices.json")
 DEFAULT_INTEGRATION_BRANCH = "main"
 
 # Prices-file rate names -> internal token fields.
@@ -738,7 +745,11 @@ def print_by_phase(calls: dict, branches: list[str], integration: str, prices: d
 
 
 def report(args: argparse.Namespace) -> int:
-    prices = load_prices(args.prices)
+    prices = load_prices(args.prices or DEFAULT_PRICES)
+    own = None if args.prices or not os.path.isfile(PROJECT_PRICES) else load_prices(PROJECT_PRICES)
+    if own:
+        prices["models"].update(own["models"])
+        prices["fast_multiplier"] = own["fast_multiplier"] or prices["fast_multiplier"]
     if args.all_trees:
         main_tree, roots = tree_roots()
         dirs = tree_project_dirs(os.path.dirname(args.project_dir.rstrip(os.sep)), roots, main_tree)
@@ -770,6 +781,9 @@ def report(args: argparse.Namespace) -> int:
     args.branch = [norm_branch(b) for b in args.branch]
     if args.branch:
         calls = {k: v for k, v in calls.items() if v["branch"] in args.branch}
+    if not calls:  # $0.00 would read as a price
+        raise UsageError(f"no API call between {since:%Y-%m-%d %H:%M} and {until:%Y-%m-%d %H:%M} UTC"
+                         + (f" on {', '.join(args.branch)}" if args.branch else "") + f" in {', '.join(dirs)}")
 
     per_model: dict = {}
     unknown: set = set()
@@ -803,9 +817,10 @@ def report(args: argparse.Namespace) -> int:
     print(f"total ${total:.2f}  api calls {len(calls)}  transcript files {files}"
           + (f"  unpriced models: {', '.join(sorted(unknown))}" if unknown else ""))
     print("note: lower bound (assistant responses only)")
-    shown = os.path.abspath(args.prices)
+    shown = os.path.abspath(args.prices or DEFAULT_PRICES)
     shown = os.path.relpath(shown, REPO) if shown.startswith(REPO + os.sep) else args.prices
-    print(f"prices {shown} verified {prices['verified']}")
+    print(f"prices {shown} verified {prices['verified']}"
+          + (f"; the project's {os.path.relpath(PROJECT_PRICES, REPO)} verified {own['verified']}" if own else ""))
     if args.branch and calls:
         span = fmt_wall((max(c["last"] for c in calls.values())
                          - min(c["first"] for c in calls.values())).total_seconds())
@@ -851,7 +866,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--integration-branch", metavar="NAME",
                         help="the conductor's branch (default: DEFAULT_BRANCH of .claude/project-config.json, "
                              "else main)")
-    parser.add_argument("--prices", default=DEFAULT_PRICES, metavar="FILE", help="prices file (default: %(default)s)")
+    parser.add_argument("--prices", metavar="FILE",
+                        help="prices file (default: model-prices.json next to this script plus the project's .claude/model-prices.json)")
     args = parser.parse_args(argv)
     try:
         return report(args)

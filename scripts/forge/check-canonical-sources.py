@@ -18,7 +18,7 @@ Optional columns the check reads when present:
                            form is also allowed; empty when the concept has no literal shape. The check compiles
                            every pattern
 Every backticked token that looks like a repository path (contains `/`; a trailing `:<line>[-<line>]` or `#<anchor>` is
-ignored) must exist, anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
+ignored) must exist (from the project root or, in a wrapper project, the source root), anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
 backticked token in the Single definition cell is a symbol and must occur in at least one of the paths of that cell,
 so a rename or a moved definition fails the check. Each row must cite at least one existing path.
 
@@ -127,6 +127,12 @@ def path_of(token: str) -> str | None:
     return candidate if PATH.match(candidate) else None
 
 
+def located(repo: str, path: str) -> str | None:
+    """The full path of a registry path, written from the workspace or, in a wrapper project, from the source root."""
+    found = quality_profile.workspace_paths(path, repo)
+    return os.path.join(repo, found[0]) if found else None
+
+
 def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
     """Return one message per problem in the registry."""
     columns = {name.lower(): index for index, name in enumerate(header)}
@@ -155,10 +161,11 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
             path = path_of(token)
             if path is None:
                 continue
-            if os.path.exists(os.path.join(repo, path)):
+            full = located(repo, path)
+            if full:
                 existing.append(path)
                 anchor = token.strip().partition("#")[2]
-                if anchor and path.endswith(".md") and anchor not in anchors(os.path.join(repo, path)):
+                if anchor and path.endswith(".md") and anchor not in anchors(full):
                     problems.append(f"{concept}: anchor `#{anchor}` not found in {path}")
             else:
                 problems.append(f"{concept}: path `{path}` does not exist")
@@ -177,13 +184,13 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
                 problems.append(f"{concept}: no single definition and no status naming where it will come from")
             continue
         tokens = TOKEN.findall(definition)
-        paths = [p for p in (path_of(t) for t in tokens) if p and os.path.isfile(os.path.join(repo, p))]
+        paths = [p for p in (path_of(t) for t in tokens) if p and os.path.isfile(located(repo, p) or "")]
         if not paths:
             problems.append(f"{concept}: the single definition cites no existing file")
             continue
         texts = []
         for path in paths:
-            with open(os.path.join(repo, path), encoding="utf-8") as handle:
+            with open(located(repo, path), encoding="utf-8") as handle:
                 texts.append(handle.read())
         for token in tokens:
             if path_of(token) is not None:
@@ -266,10 +273,10 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
         allowed = [p.rstrip("/") for p in (path_of(t) for t in TOKEN.findall(definition + " " + cell)) if p]
         globs = forbidden_patterns(cell, "in:")
         for rel in sorted(set(files)):
-            if any(rel == a or rel.startswith(a + "/") for a in allowed):
+            names = (rel, rel.removeprefix(source))  # a path or glob may leave out the wrapper prefix
+            if any(n == a or n.startswith(a + "/") for a in allowed for n in names):
                 continue
             keep = [g for g in globs if not g.startswith("!")]
-            names = (rel, rel.removeprefix(source))  # a glob may leave out the wrapper prefix
             if keep and not any(fnmatch.fnmatch(n, g) for g in keep for n in names):
                 continue
             if any(fnmatch.fnmatch(n, g[1:]) for g in globs if g.startswith("!") for n in names):
@@ -461,7 +468,7 @@ def run_plan(profile_path: str, plan: str) -> int:
     rows: list[list[str]] = []
     note = ""
     try:
-        profile = quality_profile.load_valid(profile_path)
+        profile = quality_profile.load_valid(profile_path, "canonicalSources", "searchScopes", "generatedDirs")
         section = profile.get("canonicalSources")
         if section is None or quality_profile.is_unset("canonicalSources", section):
             note = "; no registry (canonicalSources is unset)"
@@ -491,7 +498,7 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
     if plan is not None:
         return run_plan(profile_path, plan)
     try:
-        profile = quality_profile.load_valid(profile_path)
+        profile = quality_profile.load_valid(profile_path, "canonicalSources", "searchScopes", "generatedDirs")
         section = profile.get("canonicalSources")
         if section is None or quality_profile.is_unset("canonicalSources", section):
             print("canonical-sources: canonicalSources is unset in the binding; no registry to check or look up")
@@ -507,7 +514,7 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
         return 2
     if forbid:
         try:
-            lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile), base)
+            lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile, repo), base)
         except re.error as exc:
             print(f"canonical-sources: invalid forbidden form: {exc}", file=sys.stderr)
             return 2

@@ -141,7 +141,7 @@ class NestedPendingCli(unittest.TestCase):
         self.assertEqual(self.np.resolve_target("RUN1", self.projects), (path, "RUN1"))
         lines, launched, unchecked = self.np.inspect("RUN1", self.projects, recursive=False)
         self.assertEqual((len(lines), launched, unchecked), (1, 1, []))
-        self.assertEqual(len(self.np.pending_for(path, self.projects)), 1)
+        self.assertEqual(len(self.np.inspect(path, self.projects)[0]), 1)
         with self.assertRaises(self.np.Unresolvable):
             self.np.resolve_target("NOPE", self.projects)
 
@@ -227,7 +227,17 @@ class RunnerFlag(unittest.TestCase):
     def test_no_runner_flag_changes_nothing(self):
         sys.path.insert(0, SCRIPTS)
         module = load_by_path("wave_preflight", PREFLIGHT)
-        self.assertEqual(module.runner_problems([]), [])
+        self.assertEqual(module.runner_problems([]), ([], []))
+
+    def test_an_empty_or_unknown_transcript_is_unverified_not_ok(self):
+        module = load_by_path("nested_pending_module", os.path.join(SCRIPTS, "nested-pending.py"))
+        with tempfile.TemporaryDirectory() as folder:
+            for text in ("", '{"kind": "message"}\n'):
+                path = os.path.join(folder, "agent-x.jsonl")
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                with self.assertRaises(module.Unresolvable):
+                    module.inspect(path, folder)
 
 
 if __name__ == "__main__":

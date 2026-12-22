@@ -59,7 +59,8 @@ def run(repo: str, *args: str, data: Optional[bytes] = None, env: Optional[Dict[
     except (OSError, ValueError) as exc:
         raise GitError(f"git {args[0]}: {exc}") from exc
     if done.returncode != 0:
-        reason = done.stderr.decode("utf-8", "replace").strip() or f"exit {done.returncode}"
+        said = done.stderr.decode("utf-8", "replace").strip().splitlines()
+        reason = next((line for line in said if line.startswith(("fatal:", "error:"))), said[0] if said else f"exit {done.returncode}")
         raise GitError(f"git {' '.join(args)} failed in {repo}: {reason}")
     return done.stdout
 

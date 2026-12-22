@@ -89,6 +89,10 @@ class ParseTests(unittest.TestCase):
     def test_unclosed_run_is_literal(self):
         self.assertEqual(self.cites("`a.py:3` — ``oops`"), [spec_refs.Citation(1, "a.py", 3, None, None, True)])
 
+    def test_an_en_dash_and_a_list_are_checked_part_by_part(self):
+        found = [(c.start, c.end, c.quote) for c in self.cites("`a/b.py:1\u20135` and `a/b.py:7, 9-12` — `return x`")]
+        self.assertEqual(found, [(1, 5, None), (7, None, "return x"), (9, 12, None)])
+
     def test_unquoted_and_non_citations(self):
         c = self.cites("`a.py:3` and `localhost:3000` and `:12` and `plain`")
         self.assertEqual([x.path for x in c], ["a.py"])
@@ -309,6 +313,12 @@ class ReportTests(Base):
     def run_report(self, body):
         code, out, _err = self.run_main("report", self.report(body))
         return code, self.lines(out)
+
+    def test_every_usual_way_to_write_an_empty_section(self):
+        for text in ("None", "None found.", "_None._", "No critical findings.", "No findings", "N/A", "\u2014", "(none)"):
+            self.assertTrue(vc._NONE_LINE.fullmatch(text.strip("_*()")), text)
+        for text in ("None of the callers check the result: crash", "The spec names no file", "No"):
+            self.assertFalse(vc._NONE_LINE.fullmatch(text), text)
 
     def test_clean_report(self):
         code, out = self.run_report(

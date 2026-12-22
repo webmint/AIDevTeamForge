@@ -171,9 +171,20 @@ class EnforcementMapTests(MapCase):
         self.write("constitution.md", "# Constitution\n\n**R-1.** one\n")
         self.assertEqual(self.run_check()[0], 0, self.run_check()[1])
         self.write("constitution.md", "# Constitution\n")
-        self.assertEqual(self.run_check()[0], 0)
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("matches no line of constitution.md", out)
         os.remove(os.path.join(self.repo, "constitution.md"))
         self.assertEqual(self.run_check()[0], 2)
+
+    def test_a_rule_that_is_switched_off_is_not_configured(self) -> None:
+        for text, off in (('"no-x": "off"', True), ("no-x: 0,", True), ('"no-x": ["off", {}]', True),
+                          ('"no-x": "error"', False), ('"no-x": "off"\n"no-x": "error"', False), ("extends: no-x", False)):
+            self.assertEqual(checker.switched_off("no-x", text), off, text)
+        self.write("gates/a.md", "**Gate**: off — set to `off` to skip\n\nSG-1\n")
+        self.write("gates/b.md", "**Gate**: on — set to `off` to skip\n\nSG-2\n")
+        text = checker.read_all(self.repo, ["gates/a.md", "gates/b.md"])
+        self.assertEqual(("SG-1" in text, "SG-2" in text), (False, True))
 
     def test_an_unset_key_prints_one_line_and_passes(self) -> None:
         for profile in ({"enforcementMap": {}, "ratchets": []}, {}):

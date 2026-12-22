@@ -248,20 +248,23 @@ def load_nested_pending():
     return module
 
 
-def runner_problems(runners: list) -> list:
-    """One `runner <id>: nested work still pending: <item>` line per unfinished launch of each runner; raises
-    RuntimeError when a runner's transcript cannot be resolved or read."""
+def runner_problems(runners: list) -> tuple:
+    """(problems, warnings): one `runner <id>: nested work still pending: <item>` problem per unfinished launch of each
+    runner, and one warning per nested agent whose transcript was not found, so its own launches are not checked.
+    Raises RuntimeError when a runner's transcript cannot be resolved or read."""
     if not runners:
-        return []
+        return [], []
     nested = load_nested_pending()
     problems: list = []
+    warnings: list = []
     for runner in runners:
         try:
-            lines = nested.pending_for(runner)
+            lines, _launched, unchecked = nested.inspect(runner)
         except nested.Unresolvable as error:
             raise RuntimeError(f"runner {runner}: {error}") from error
         problems.extend(f"runner {runner}: nested work still pending: {line.removeprefix('pending: ')}" for line in lines)
-    return problems
+        warnings.extend(f"warning: runner {runner}: {line}" for line in unchecked)
+    return problems, warnings
 
 
 def main(argv: list) -> int:
@@ -284,7 +287,8 @@ def main(argv: list) -> int:
         return 2
     try:
         problems = check(args.worktree, args.expected_head, args.allow_untracked)
-        problems.extend(runner_problems(args.runner))
+        unfinished, unchecked = runner_problems(args.runner)
+        problems.extend(unfinished)
     except RuntimeError as error:
         print(f"wave-preflight: {error}", file=sys.stderr)
         return 2
@@ -295,6 +299,7 @@ def main(argv: list) -> int:
         warnings = ["warning: lsof is unavailable; the stale wait check was skipped"]
     else:
         warnings = [f"warning: {line}" for line in stale_waits(args.worktree, args.stale_minutes)]
+    warnings += unchecked
     if warnings:
         print("\n".join(warnings))
     if problems:

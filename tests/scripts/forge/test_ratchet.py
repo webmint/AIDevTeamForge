@@ -263,7 +263,6 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("semanticClones.paths: no/such/dir does not exist", found)
         self.assertIn("semanticClones.scope: must be one of all, same, cross", found)
         self.assertIn("semanticClones.threshold: must be in (0, 1]", found)
-        self.assertIn("semanticClones: unknown key: extra", found)
         self.assertEqual(len(quality_profile._validate_semantic_clones({"semanticClones": {}}, repo)), 4)
 
     def test_the_redefinitions_entry_is_validated(self) -> None:
@@ -276,7 +275,6 @@ class ProfileTests(unittest.TestCase):
         found = quality_profile._validate_ratchets(bad)
         self.assertIn("ratchets[0].redefinitions.files: expected non-empty list", found)
         self.assertIn("ratchets[0].redefinitions.definition: needs exactly one capture group (the object name)", found)
-        self.assertIn("ratchets[0].redefinitions: unknown key: extra", found)
 
 
 class CopyGroupTests(unittest.TestCase):
@@ -353,6 +351,17 @@ class CopyGroupTests(unittest.TestCase):
         entry = {"name": "dup", "countCommand": "echo 1", "groupsCommand": ""}
         found = quality_profile.validate({"baselineFile": "b.json", "ratchets": [entry]})
         self.assertIn("ratchets[0].groupsCommand: expected non-empty str", found)
+
+
+class BaselineFileTests(unittest.TestCase):
+    def test_what_else_the_baseline_file_holds_stays(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "baseline.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"sourceSha": "abc", "baselines": {"b": 2}}, handle)
+            ratchet.write_baselines(path, {"b": 1, "a": 3})
+            with open(path, encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle), {"sourceSha": "abc", "baselines": {"a": 3, "b": 1}})
 
 
 if __name__ == "__main__":

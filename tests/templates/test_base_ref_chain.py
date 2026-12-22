@@ -14,7 +14,11 @@ COMMANDS = os.path.join(REPO, ".claude", "commands")
 
 CHAIN = ("the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, "
          "`origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`")
-COPIES = ["frg/review.md", "_intent-check.md", "_plan-checks.md", "frg/research.md", "frg/specify.md", "frg/audit.md"]
+# Product code has a repository, and so a ref, of its own in a wrapper project; audits live beside `.claude/`.
+SOURCE_CHAIN = CHAIN.replace("`integrationRef`,", "`integrationRef` (wrapper mode, in the Source Root: its "
+                             "`sourceIntegrationRef` first),")
+COPIES = {"frg/review.md": SOURCE_CHAIN, "_intent-check.md": SOURCE_CHAIN, "_plan-checks.md": SOURCE_CHAIN,
+          "frg/research.md": SOURCE_CHAIN, "frg/specify.md": SOURCE_CHAIN, "frg/audit.md": CHAIN}
 OLD_FORM = "else `origin/[DEFAULT_BRANCH]`"
 
 
@@ -25,9 +29,9 @@ def read(path):
 
 class BaseRefChain(unittest.TestCase):
     def test_every_copy_has_the_chain(self):
-        for name in COPIES:
+        for name, chain in COPIES.items():
             with self.subTest(command=name):
-                self.assertIn(CHAIN, read(os.path.join(COMMANDS, name)))
+                self.assertIn(chain, read(os.path.join(COMMANDS, name)))
 
     def test_no_command_keeps_the_old_form(self):
         for root, _, files in os.walk(COMMANDS):

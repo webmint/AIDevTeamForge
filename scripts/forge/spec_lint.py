@@ -127,7 +127,7 @@ import spec_refs  # noqa: E402
 # ---------------------------------------------------------------------------
 
 # src/devforge/lib/_specify/_schema.py. The line part of PATH_EVIDENCE_RE is widened to accept `N-M` ranges here.
-PATH_EVIDENCE_RE = re.compile(r"[^\s:]+:[1-9][0-9]*(?:-[1-9][0-9]*)?")
+PATH_EVIDENCE_RE = re.compile(r"[^\s:]+:[1-9][0-9]*(?:[-–][1-9][0-9]*)?")
 # Departure from 2.0: the trailing `\b` is `(?!\w)`, because `\b` after `%` or `$` needs a word character next to it
 # and so never matched "99%" at the end of a sentence.
 NFR_NUMERIC_THRESHOLD_RE: "re.Pattern[str]" = re.compile(
@@ -374,8 +374,16 @@ def _ticket_before(text: str) -> bool:
     return bool(m) and m.group(1) not in _STANDARD_PREFIXES
 
 
-def _qualifier(text: str, pos: int) -> bool:
-    """True when the word before `pos`, separated from it by whitespace alone, names another document (B3)."""
+# A document named in a code span (`contracts.md`, `/frg:plan`) or a link, or a numbered standard (RFC 7231).
+_NAMED_DOCUMENT_RE = re.compile(r"(?:`[^`]*\.\w+`|`/[\w:.-]+`|\]\([^()]*\)|\b(?:%s) \d{3,}(?:[:-]\d+)*)[*_]*,?\s+[*_]*$"
+                                % "|".join(sorted(_STANDARD_PREFIXES)))
+
+
+def _qualifier(text: str, pos: int, raw: str) -> bool:
+    """True when what stands before `pos` names another document (B3): a word separated from it by whitespace alone,
+    or, in `raw` (the same line before code spans were masked), a file, a command, a link or a numbered standard."""
+    if _NAMED_DOCUMENT_RE.search(raw[:pos]):
+        return True
     m = _QUALIFIER_RE.search(text[:pos])
     if not m:
         return False
@@ -416,7 +424,7 @@ def _check_section_refs(lines: List[Line], numbers: set) -> List[Finding]:
             if joined and qualified_until == last_end_prev:
                 qualified_until = m.end()
                 continue
-            if _qualifier(text, m.start()):
+            if _qualifier(text, m.start(), line.text):
                 qualified_until = m.end()
                 continue
             if m.group(1) in numbers:
@@ -1080,9 +1088,11 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
     source = os.path.join(feature, "{}.md".format(artifact))
     reader_path = os.path.join(feature, "gates", "{}-reader.md".format(artifact))
     items_path = os.path.join(feature, "gates", "{}-items.md".format(artifact))
-    for path in (source, reader_path, items_path):
-        if not os.path.isfile(path):
-            raise SpecError("no file at {}".format(path))
+    if not os.path.isfile(source):
+        raise SpecError("no file at {}".format(source))
+    missing = [path for path in (reader_path, items_path) if not os.path.isfile(path)]
+    if missing:  # not written yet: work left to do, unlike a file that cannot be read
+        return ["R0 {}: not written".format(os.path.relpath(path, feature)) for path in missing]
     problems: List[str] = []
     key = comment_lint.project_key(root)
     own = re.match(r"[A-Z]+-\d+", os.path.basename(os.path.normpath(feature)))  # the feature's own ticket key

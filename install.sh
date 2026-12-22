@@ -5,6 +5,8 @@
 #   install.sh <target-directory>
 #   install.sh --wrapper <target-directory> <inner-project-folder>
 
+set -euo pipefail
+
 TEMPLATE_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Parse arguments
@@ -42,6 +44,7 @@ if [ ! -d "$TARGET_DIR" ]; then
 fi
 
 # Wrapper mode validation
+INNER_FOLDER="${INNER_FOLDER%/}"
 if [ "$WRAPPER_MODE" = true ]; then
   if [ -z "$INNER_FOLDER" ]; then
     echo "Wrapper mode requires an inner project folder name."
@@ -52,25 +55,47 @@ if [ "$WRAPPER_MODE" = true ]; then
     echo "Inner project folder '$TARGET_DIR/$INNER_FOLDER' does not exist."
     exit 1
   fi
-  if [ ! -d "$TARGET_DIR/$INNER_FOLDER/.git" ]; then
+  if [ ! -e "$TARGET_DIR/$INNER_FOLDER/.git" ]; then
     echo "Warning: '$INNER_FOLDER' does not appear to be a git repository (no .git/ found)."
     echo "Continuing anyway..."
   fi
 fi
 
+if [ -f "$TARGET_DIR/.claude/template-version" ]; then
+  echo "'$TARGET_DIR' already has AIDevTeamForge $(cat "$TARGET_DIR/.claude/template-version")."
+  printf 'Update it instead:  %q %q\n' "$TEMPLATE_DIR/update.sh" "$TARGET_DIR"
+  exit 1
+fi
+
 echo "Installing AIDevTeamForge into: $TARGET_DIR"
 
-cp -r "$TEMPLATE_DIR/.claude" "$TARGET_DIR/"
-rm -f "$TARGET_DIR/.claude/settings.local.json"   # project-owned; not part of template install
-rm -f "$TARGET_DIR/.claude/commands/release.md"    # template-repo-only command; not for target projects
-rm -rf "$TARGET_DIR/.claude/memory/"               # template repo's own memory; setup-wizard recreates from template
-find "$TARGET_DIR/.claude" -depth \( -name __pycache__ -o -name .pytest_cache \) -type d -exec rm -rf {} + 2>/dev/null   # interpreter caches are not template files
-mkdir -p "$TARGET_DIR/.claude/memory/"
-cp -r "$TEMPLATE_DIR/specs" "$TARGET_DIR/"
-cp -r "$TEMPLATE_DIR/bugs" "$TARGET_DIR/"
-cp -r "$TEMPLATE_DIR/scripts" "$TARGET_DIR/"
-find "$TARGET_DIR/scripts/forge" -depth \( -name __pycache__ -o -name .pytest_cache \) -type d -exec rm -rf {} + 2>/dev/null
-cp "$TEMPLATE_DIR/.mcp.json" "$TARGET_DIR/"
+# Only what Forge ships, by name: this checkout's .claude/ also holds the developer's own files, and the project may
+# already have a .claude/ with its settings, memory, commands and hooks.
+SRC="$TEMPLATE_DIR/.claude"
+DST="$TARGET_DIR/.claude"
+mkdir -p "$DST/commands" "$DST/hooks" "$DST/memory" "$TARGET_DIR/scripts" "$TARGET_DIR/specs" "$TARGET_DIR/bugs"
+cp "$SRC"/commands/_*.md "$DST/commands/"
+cp -R "$SRC/commands/frg" "$DST/commands/"
+cp -R "$SRC/hooks/forge" "$DST/hooks/"
+cp -R "$SRC/templates" "$SRC/checklists" "$DST/"
+cp "$SRC/storage-rules.md" "$SRC/template-manifest.json" "$SRC/template-checksums" "$DST/"
+cp -R "$TEMPLATE_DIR/scripts/forge" "$TARGET_DIR/scripts/"
+cp "$TEMPLATE_DIR/scripts/chrome-devtools-mcp.sh" "$TARGET_DIR/scripts/"
+cp "$TEMPLATE_DIR/specs/.gitkeep" "$TARGET_DIR/specs/"
+cp "$TEMPLATE_DIR/bugs/.gitkeep" "$TARGET_DIR/bugs/"
+find "$DST/hooks/forge" "$DST/templates" "$TARGET_DIR/scripts/forge" -depth \( -name __pycache__ -o -name .pytest_cache \) \
+  -type d -exec rm -rf {} +   # interpreter caches are not template files
+
+# A project's own MCP servers stay; Forge's are added beside them.
+if [ ! -f "$TARGET_DIR/.mcp.json" ]; then
+  cp "$TEMPLATE_DIR/.mcp.json" "$TARGET_DIR/"
+elif MCP="$(jq -s '.[0] as $t | .[1] | .mcpServers = ($t.mcpServers + (.mcpServers // {}))' \
+    "$TEMPLATE_DIR/.mcp.json" "$TARGET_DIR/.mcp.json" 2>/dev/null)"; then
+  printf '%s\n' "$MCP" > "$TARGET_DIR/.mcp.json"
+else
+  echo "Your .mcp.json was left as it is (jq is missing or the file is not valid JSON)."
+  echo "Add the servers of $TEMPLATE_DIR/.mcp.json to it by hand."
+fi
 
 # Forge's ignore lines (wip.md, session-state.md, gate logs): add each one the project's .gitignore lacks.
 # Same rule as merge_union_lines in update.sh: skip empty lines, newline first when the file lacks a final one.

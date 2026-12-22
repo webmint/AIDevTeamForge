@@ -120,8 +120,8 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 # Research: [Topic Name]
 
 **Date**: [YYYY-MM-DD]
-**Investigated at**: [`git rev-parse <ref>` at investigation time, `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
-**Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them]
+**Investigated at**: [`git rev-parse <ref>` at investigation time, `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
+**Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
 **This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]
 **Request (verbatim)**:

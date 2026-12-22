@@ -21,12 +21,12 @@ The target folder must already exist. In wrapper mode the inner folder must exis
 | `scripts/` | Forge's check scripts under `scripts/forge/`, plus `scripts/chrome-devtools-mcp.sh` |
 | `specs/`, `bugs/` | Empty folders (each holds only a `.gitkeep`) |
 | `.gitignore` | Forge's ignore lines (`wip.md`, `session-state.md`, update backups, gate logs, Python caches) are added to the project's `.gitignore`, created if missing; lines already there are not repeated |
-| `.mcp.json` | The MCP server list |
+| `.mcp.json` | The MCP server list, or its servers added to the project's own list |
 | `.claude/template-version` | The installed Forge version, written for later updates |
 
-**What it removes or leaves out:** the Forge repository's own `.claude/settings.local.json`, the maintainer-only `/release` command, the Forge repository's own memory folder (an empty `.claude/memory/` is created instead), and Python cache folders. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
+**What it leaves alone:** it copies only the files Forge ships. A project's own `.claude/settings.json`, `settings.local.json`, `memory/`, commands, hooks and scripts stay as they are, and Forge's MCP servers are added to an existing `.mcp.json` (without `jq`, or when the file is not valid JSON, it is left and named). The maintainer-only `/release` command, the Forge checkout's own memory, worktrees and logs, and Python caches are not copied; an empty `.claude/memory/` is created. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
 
-`install.sh` copies over whatever is there, so it is meant for a project without Forge. To move an installed project to a newer version, use `update.sh`.
+`install.sh` refuses a project that already has Forge. To move an installed project to a newer version, use `update.sh`.
 
 In wrapper mode the script also adds the inner folder to the wrapper's `.gitignore` (if it is not listed yet).
 
@@ -140,7 +140,9 @@ For each Forge-owned file, `update.sh` decides:
 
 The plan lists how many files will be backed up. Your edits to Forge-owned files do not survive an update; the backup is there so you can re-apply them.
 
-**Files Forge removed.** The manifest's `removed` list names each file an earlier version installed that Forge no longer ships, the release that removed it, and where it moved, if it did. `update.sh` removes only those files, never one just because the new version lacks it, so your own commands in `.claude/commands/` stay. It removes a listed file only when the project's version is older than that release (or unknown), so the list never takes a file you add later under the same name. An unedited file is removed; an edited one, or one with no recorded checksum, is backed up first, and the output says where the command now lives so you can carry the edit over. The new files are copied before the old ones are removed. `install.sh` removes nothing; run `update.sh` on an existing project.
+**Local edits you want to keep.** Forge overwrites its own files on every update and backs up a file you edited. When an edit is deliberate, list the file in `.claude/forge-local-edits` (one path from the project root per line, `#` starts a comment). The dry run then shows `KEEP`, and the update merges Forge's changes into your file. When both changed the same lines, your file stays as it is, the attempt with both sides marked goes to the backup folder, and the next update offers the missed change again. The text your edit started from is read from the Forge repository's release tags the first time and saved under `.claude/.baseline/` afterwards.
+
+**Files Forge removed.** The manifest's `removed` list names each file an earlier version installed that Forge no longer ships, the release that removed it, and where it moved, if it did. `update.sh` removes only those files, never one just because the new version lacks it, so your own commands in `.claude/commands/` stay. After that release it removes a listed file only when it is exactly one Forge once shipped (a leftover of an update made by hand). Before it, it removes a listed file only when the project's version is older than that release (or unknown), so the list never takes a file you add later under the same name. An unedited file is removed; an edited one, or one with no recorded checksum, is backed up first, and the output says where the command now lives so you can carry the edit over. The new files are copied before the old ones are removed. `install.sh` removes nothing; run `update.sh` on an existing project.
 
 ### Three-way merge for agents and `CLAUDE.md`
 

@@ -144,7 +144,7 @@ The code-quality scripts below are generic. Everything project-specific they nee
 - A key whose value is empty (`[]`, `{}` or `""`) is **unset**. The script prints one line saying so and exits 0, and the command does that step by hand (the "manual form").
 - A missing binding file counts as every key unset. Each script prints `no .claude/quality-profile.json; run python3 scripts/forge/quality_profile.py init` and exits 0. Only an existing but invalid file is an error.
 
-`quality_profile.py` itself has four verbs. `init` writes a skeleton with every key empty; `/frg:setup-wizard` runs it with `--integration-ref origin/<default branch>`, which also sets the integration ref and turns the audit gate on (an audit after every 3 merged feature specs). `validate` checks types and paths and rejects unknown keys, so a typo cannot silently switch a mechanism off; `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` run it after filling keys. `scopes` prints the search scopes (`searchScopes` minus `generatedDirs`), which `/frg:specify`, `/frg:plan`, `/frg:research`, `/frg:implement`, `/frg:fix`, `/frg:review`, `/frg:verify`, `/frg:audit` and `/frg:decompose` use to bound their searches. `consumers` checks that every key is actually read by some Forge file (a maintenance check).
+`quality_profile.py` itself has four verbs. `init` writes a skeleton with every key empty; `/frg:setup-wizard` runs it with `--integration-ref origin/<default branch>`, which also sets the integration ref and turns the audit gate on (an audit after every 3 merged feature specs). `validate` checks types and paths, and reports a misspelled Forge key, so a typo cannot silently switch a mechanism off; any other key it does not know is the project's own and is only named; `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` run it after filling keys. `scopes` prints the search scopes (`searchScopes` minus `generatedDirs`), which `/frg:specify`, `/frg:plan`, `/frg:research`, `/frg:implement`, `/frg:fix`, `/frg:review`, `/frg:verify`, `/frg:audit` and `/frg:decompose` use to bound their searches. `consumers` checks that every key is actually read by some Forge file (a maintenance check).
 
 In wrapper mode, scripts that inspect product code run git in the source repository (`SOURCE_ROOT`), and the paths in the binding are relative to it; scripts about specs, audits and tasks stay in the wrapper. Which key does what, and who fills it, is covered in [setup and configuration](setup-and-configuration.md).
 
@@ -266,7 +266,7 @@ Source: `scripts/forge/comment-claims.py`
 
 ### check-enforcement-map.py
 
-The enforcement map is a table that, for every rule of the constitution, names what enforces it: a lint rule, a test file, a checklist item or harness rule, a ratchet, or `review-only`. The script confirms every rule has a row and that every named mechanism exists (the lint rule id is in the lint configuration, the test file exists, and so on). `/frg:constitute` runs it after filling the binding; `/frg:audit` runs it and treats each problem as a structural finding, and proposes a machine check for a `review-only` rule that was violated in two audits in a row.
+The enforcement map is a table that, for every rule of the constitution, names what enforces it: a lint rule, a test file, a checklist item or harness rule, a ratchet, or `review-only`. The script confirms every rule has a row and that every named mechanism exists (the lint rule id is in the lint configuration and not switched off, the test file exists, the checklist is on, and so on). `/frg:constitute` runs it after filling the binding; `/frg:audit` runs it and treats each problem as a structural finding, and proposes a machine check for a `review-only` rule that was violated in two audits in a row.
 
 Source: `scripts/forge/check-enforcement-map.py`
 
@@ -300,6 +300,8 @@ Source: `scripts/forge/nested-pending.py`, `scripts/forge/wave-preflight.py`; de
 ## Cost and telemetry
 
 **`spec-cost.py`** reads the Claude Code transcripts of the project (main sessions and every subagent) for a time window and reports tokens, dollar cost and wall time per model. It can split the figures by branch (subagent calls are attributed through the `Branch:` field of the conductor's runner prompt) and by phase. `/frg:conduct` runs it after each spec merges (`--by-phase --all-trees --branch <spec branch> --since <start> --until <end>`) and copies its timing line and total cost into its log; you can run it by hand for any window. The figure is a lower bound: Claude Code's own background calls are not in the transcripts.
+
+**`.claude/model-prices.json`**, optional and yours, adds or overrides prices in the same format. Use it for models called through Amazon Bedrock or another provider: their price depends on your region and contract, so Forge ships none and shows those calls in tokens only.
 
 **`model-prices.json`** is its price list: dollars per million tokens for each exact model id, including cache write and read rates, a long-context tier where one exists, and a multiplier for fast mode. It records the date the prices were last checked and the source page. A model not in the file is counted in tokens but reported as "cost unknown", never as $0. Update the file when prices change.
 
