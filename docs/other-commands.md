@@ -105,12 +105,6 @@ Source: `.claude/commands/frg/report-bug.md`, `.claude/storage-rules.md` (Bug Re
 
 ---
 
-## /refactor: removed
-
-`/refactor` was removed in 1.62.0. Restructuring goes through `/frg:research` or `/frg:specify`; `/frg:specify` decides the spec type: structural when the change extracts a single source for a concept, adds a seam or adds a machine check, otherwise a feature spec. `update.sh` removes the old `refactor.md` from a project that still has it.
-
----
-
 ## /frg:security: a read-only security review
 
 `/frg:security` runs the security-reviewer agent on a target and prints a report. It never edits, fixes or commits anything.
@@ -194,9 +188,10 @@ When the project's quality profile sets `auditGate` (the setup wizard turns it o
 - An audit is **due after every 3 merged feature specs** (the threshold is `auditGate.every`, 3 by default). A feature counts once `/frg:finalize` has written its `summary.md` and it has landed on the integration branch. Remediation specs that fix audit themes do not count.
 - An audit counts only when a commit on the integration branch adds its report, so after `/frg:audit` you **triage** the table (confirm or change dispositions, blocking flags and machine checks), file one issue per blocking theme and put its number in the row, then commit and merge the report. Without an issue tracker, the triage table itself is the record and blocking rows carry `-`.
 - While an audit is due, untriaged, or a blocking issue is still open, `/frg:specify` stops before a new feature spec, shows the reason and asks: run `/frg:audit` first, or start anyway (the spec header then records your reason). Autonomous mode always stops. A remediation spec that names the blocking issues (or theme ids) it fixes may start while the gate is closed, but never while the last audit is untriaged.
+- With `auditGate.mode` set to `advisory`, the gate never refuses a feature spec: the reasons are printed and the spec starts. The default is `blocking`. In autonomous mode an advisory gate never causes STOP 8.
 - `python3 scripts/forge/audit-gate.py status` shows whether the gate is open; `triage-check --report audits/<file>` validates your triage before you commit.
 
-`/frg:audit --since-last` is the audit for this cadence; a full audit runs whenever you ask for one. See [machine checks](machine-checks.md) for the gate script itself.
+`/frg:audit --since-last` is the audit for this cadence; a full audit runs whenever you ask for one. The script's verbs and exit codes are in [machine checks](machine-checks.md#audit-gatepy).
 
 Source: `.claude/commands/frg/audit.md`, `scripts/forge/audit-gate.py`
 
@@ -204,7 +199,7 @@ Source: `.claude/commands/frg/audit.md`, `scripts/forge/audit-gate.py`
 
 ## /frg:review-pr: a strict review of a pull request without a spec
 
-`/frg:review-pr` reviews a pull request from the outside, without a spec: mostly one that never went through Forge, with no per-task reviews and no constitution checks along the way. It runs the same agents as `/frg:review` plus a constitution and architecture pass, and it is stricter, because the author's skill level is unknown and nothing gets the benefit of the doubt. To review a feature against its spec, use `/frg:review` instead. When the conductor opens a pull request (`REVIEW_PR_AFTER_OPEN`, on by default), it also starts this review itself, in a separate headless session on the default branch, so the reviewer sees neither your spec nor your plan (not in wrapper mode); its report is kept under the git directory, never committed (see [autonomous mode](autonomous-mode.md)).
+`/frg:review-pr` reviews a pull request from the outside, without a spec: mostly one that never went through Forge, with no per-task reviews and no constitution checks along the way. It runs the same agents as `/frg:review` plus a constitution and architecture pass, and it is stricter, because the author's skill level is unknown and nothing gets the benefit of the doubt. To review a feature against its spec, use `/frg:review` instead. When the conductor opens a pull request it also starts this review itself, as a separate session; see [the review after the pull request](autonomous-mode.md#the-review-after-the-pull-request).
 
 You pass a PR number, a PR URL of this repository, or an issue key (which is resolved to a PR by search; with several matches you pick one, with none it stops, it never guesses).
 

@@ -17,7 +17,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `task-review-guard.py` | A task is reviewed before its "complete" commit | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
-| `nested-wait-guard.py` | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
+| `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
@@ -54,7 +54,7 @@ Source: `.claude/hooks/forge/settings-hooks.json`, `.claude/commands/frg/setup-w
 
 ### No check after a single edit
 
-Forge runs no type check per edit. `/frg:implement` and `/frg:fix` run the type check, the lint and the affected tests through `gate.sh` once the agent has finished, and that result decides whether the change passes. Wizards before 1.72.6 also wrote a background hook that ran the type checker after every Edit or Write. Claude Code does not show such a hook's plain output to Claude and puts no time limit on it, so it only used the processor. `update.sh` reports it as `IDLE HOOK`; remove that `PostToolUse` entry from `.claude/settings.json`.
+Forge runs no type check per edit. `/frg:implement` and `/frg:fix` run the type check, the lint and the affected tests through `gate.sh` once the agent has finished, and that result decides whether the change passes. If `update.sh` reports an `IDLE HOOK`, it found a background `PostToolUse` hook that runs a check after every edit; Claude Code shows its plain output to nobody and puts no time limit on it, so it only uses the processor. Remove that entry from `.claude/settings.json`.
 
 Source: `.claude/templates/settings.template.json`, `update.sh`
 
@@ -82,7 +82,7 @@ Source: `.claude/hooks/forge/context-guard.py`, `.claude/commands/_multi-task-co
 
 `/frg:implement` commits each finished task as `[WIP] Task <N>: <title> — complete`. Before any Bash command that looks like that commit, this hook runs `task-review.py check` (see "Review records and evidence" below). If the code reviewer's last record does not cover the code being committed, because there is no review, the last verdict was BLOCK, or the code changed after the review, the commit is refused with one line explaining why.
 
-It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It does nothing when the review script is missing or when `task-review.py` itself reports bad input. `FORGE_REVIEW_GUARD=0` in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike.
+It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It refuses the commit when the review cannot be checked (an unreadable `wip.md` or project config) and says why. It allows the commit only when `scripts/forge/task-review.py` is missing or `git` cannot run. `FORGE_REVIEW_GUARD=0` (the only value it reads; it is on otherwise) in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike.
 
 Source: `.claude/hooks/forge/task-review-guard.py`
 
@@ -98,7 +98,7 @@ In autonomous delivery an agent pushes its own branch and opens a pull request; 
 
 | Rule | Refused |
 |---|---|
-| Push destination (G1) | A push to any remote other than `PUSH_REMOTE`, without an explicit branch, to the default branch, or to a branch whose name does not start with one of `PUSH_BRANCH_PREFIXES` (default `spec/ fix/ refactor/ chore/`) |
+| Push destination (G1) | A push to any remote other than `PUSH_REMOTE`, without an explicit branch, to the default branch, or to a branch whose name does not start with one of `PUSH_BRANCH_PREFIXES` (a space-separated string, or a JSON list of strings; a blank or malformed value means the default `spec/ fix/ refactor/ chore/`) |
 | Force push (G2) | `--force`, `--force-with-lease`, `+branch` and similar |
 | Tags and bulk pushes (G3) | `--tags`, `--all`, `--mirror`, tag destinations, `gh release` writes |
 | Branch deletion (G4) | Deleting or pruning remote branches, `gh pr close --delete-branch`, `gh repo sync` |
@@ -110,11 +110,11 @@ The hook parses the shell text properly: it follows `bash -c`, `eval`, heredocs,
 
 Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autonomous-mode.md)
 
-### Nested-wait guard (autonomous mode)
+### Hand-back guard (autonomous mode)
 
-A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: Claude Code stops a background shell at the hand-back, so its result would be lost.
+The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: Claude Code stops a background shell at the hand-back, so its result would be lost.
 
-The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`.
+The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
 
 Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode](autonomous-mode.md)
 
@@ -144,9 +144,9 @@ The code-quality scripts below are generic. Everything project-specific they nee
 - A key whose value is empty (`[]`, `{}` or `""`) is **unset**. The script prints one line saying so and exits 0, and the command does that step by hand (the "manual form").
 - A missing binding file counts as every key unset. Each script prints `no .claude/quality-profile.json; run python3 scripts/forge/quality_profile.py init` and exits 0. Only an existing but invalid file is an error.
 
-`quality_profile.py` itself has four verbs. `init` writes a skeleton with every key empty; `/frg:setup-wizard` runs it with `--integration-ref origin/<default branch>`, which also sets the integration ref and turns the audit gate on (an audit after every 3 merged feature specs). `validate` checks types and paths, and reports a misspelled Forge key, so a typo cannot silently switch a mechanism off; any other key it does not know is the project's own and is only named; `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` run it after filling keys. `scopes` prints the search scopes (`searchScopes` minus `generatedDirs`), which `/frg:specify`, `/frg:plan`, `/frg:research`, `/frg:implement`, `/frg:fix`, `/frg:review`, `/frg:verify`, `/frg:audit` and `/frg:decompose` use to bound their searches. `consumers` checks that every key is actually read by some Forge file (a maintenance check).
+`quality_profile.py` itself has four verbs. `init` writes a skeleton with every key empty; `/frg:setup-wizard` runs it with `--integration-ref origin/<default branch>`, which also sets the integration ref (and `sourceIntegrationRef` in a wrapper project) and turns the audit gate on (an audit after every 3 merged feature specs). `validate` checks types and paths, and reports a misspelled Forge key, so a typo cannot silently switch a mechanism off; any other key it does not know is the project's own and is only named; `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` run it after filling keys. `scopes` prints the search scopes (`searchScopes` minus `generatedDirs`), which `/frg:specify`, `/frg:plan`, `/frg:research`, `/frg:implement`, `/frg:fix`, `/frg:review`, `/frg:verify`, `/frg:audit` and `/frg:decompose` use to bound their searches. `consumers` checks that every key is actually read by some Forge file (a maintenance check).
 
-In wrapper mode, scripts that inspect product code run git in the source repository (`SOURCE_ROOT`), and the paths in the binding are relative to it; scripts about specs, audits and tasks stay in the wrapper. Which key does what, and who fills it, is covered in [setup and configuration](setup-and-configuration.md).
+In wrapper mode, scripts that inspect product code run git in the source repository (`SOURCE_ROOT`), and product paths read by those scripts (`newExports.patterns`, `hubFiles.paths`, ratchet redefinitions) are relative to the source root. `searchScopes` and `generatedDirs` are workspace-relative, though source-root forms and `*` wildcards are accepted. Revisions default to `sourceIntegrationRef`, else `integrationRef`. Scripts about specs, audits and tasks stay in the wrapper. Which key does what, and who fills it, is covered in [setup and configuration](setup-and-configuration.md).
 
 Source: `scripts/forge/quality_profile.py`
 
@@ -186,21 +186,31 @@ Source: `scripts/forge/spec_paths.py`, `scripts/forge/verify_citations.py`, `scr
 
 ### audit-gate.py
 
-The audit gate stops new feature work from piling up on top of unaddressed structural problems. Its state is computed from git history each time, never stored. It is blocked when any of these holds:
+The audit gate stops new feature work from piling up on top of unaddressed structural problems. Its state is computed from git history each time, never stored. When it blocks, why, and what the user may do are in [other commands](other-commands.md#the-audit-gate); the keys are in [setup and configuration](setup-and-configuration.md#6-the-quality-profile).
 
-1. The configured number of specs (default 3) has merged since the last audit (an audit is due). A merged spec is a `summary.md` written by `/frg:finalize`; remediation specs do not count.
-2. The last audit report is not triaged: its theme triage table is missing, or a blocking theme still says `(to file)` instead of naming its issue.
-3. A blocking issue is still open (by default, `gh issue list` with the labels `source:audit` and `severity:critical`).
+| Verb | What it does | Exit |
+|------|--------------|------|
+| `status` | Prints the state. | 0 whatever it is |
+| `start-line` | Run by `/frg:specify` before a new spec. Prints the header line the spec records. `--remediation` names the blocking issues (or themes) a remediation spec fixes. | 0 when open or advisory; 1 with the reasons when blocked |
+| `check-pr --base <ref>` | For CI: fails a change that adds a spec while the gate is blocked, unless the spec carries a remediation line or started legally. No Forge command runs it; wiring it into CI is up to the project. | 0 or 1 |
+| `triage-check` | Validates the triage table of an audit report after the issues are filed. | 0 or 1 with one line per problem |
 
-`/frg:specify` runs `start-line` at its start. When the gate is open it prints a line like `Audit gate: started at 1/3 after <report>`, which goes into the spec header. When blocked, the user chooses: run `/frg:audit` first, or start anyway with a recorded reason (the PR then fails `check-pr` until the gate opens); in autonomous mode the runner stops. A remediation spec that fixes the blocking issues names them with `--remediation` and may start while the gate is blocked, but never while the last audit is untriaged. `/frg:audit` runs `triage-check` on its report after the user has filed the issues: every theme names its machine check, and every blocking theme names an open blocking issue. `status` shows the state.
-
-Without an issue tracker (the command set to `""`), the cadence and triage still apply and the triage table is the record. When the tracker cannot be reached, the open-issues part is reported as unknown and does not block. `check-pr --base <ref>` is meant for CI: it fails a change that adds a spec while the gate is blocked, unless the spec carries a remediation line or started legally. No Forge command runs it; wiring it into CI is up to the project.
+With `auditGate.mode` set to `advisory`, `start-line` prints the header line and exits 0 with the reasons on stderr, and `check-pr` passes and names them. The default is `blocking`. An unset `auditGate` prints one line saying so and exits 0; a binding without the key is an error (exit 2). When the issue tracker cannot be reached, the open-issues part is reported as unknown and does not block.
 
 Source: `scripts/forge/audit-gate.py`; `.claude/commands/frg/specify.md` (step 0.4), `.claude/commands/frg/audit.md`
 
 ### audit-register.py
 
-Keeps `audits/register/` for `/frg:audit`. Each finding's quoted line is dated with `git blame` against the day Forge was installed: a new-code Critical or High finding gets its own file, named by a hash of its path, rule id (`rules` lists them) and quote; an old-code finding only counts toward its source file's debt record, which never blocks. `compact` drops what closed (or whose debt cleared) over 30 days ago and trims each log to its first and last three lines; `check` marks each open finding seen when its quoted line is still in the file (whitespace aside) and closed when it is gone; `add` takes the audit's findings in rank order, gives a known one another "seen" line (reopening a closed one) instead of a new file, skips a quote under 20 characters, registers at most 15 new and 60 open High findings (Critical always), and writes each read file's debt counts; `accept` and `close` record a decision by hand; `list` prints the open findings, the accepted count and the ten files with the most debt. Paths are tried in the source root first, then the workspace root. Lines are only appended and `audits/.gitattributes` sets `merge=union`, so concurrent updates merge cleanly in local git; a record's state comes from the dates of its lines (`closed` wins a tie), so the merge order does not matter. The number of sightings never changes a severity.
+Keeps `audits/register/` for `/frg:audit`: what the audit found, kept across audits and developers. The rules (new code against old-code debt, the limits, the 30-day retention, the union merge) are in [other commands](other-commands.md#report-themes-and-learning).
+
+| Verb | What it does |
+|------|--------------|
+| `rules` | Lists the rule ids a finding may carry. |
+| `add` | Registers the audit's findings in rank order; a known one gets another "seen" line. |
+| `check` | Marks each open finding seen or closed by whether its quoted line is still in the file. |
+| `accept`, `close` | Record a decision by hand. |
+| `compact` | Drops what closed or cleared more than 30 days ago. |
+| `list` | Prints the open findings, the accepted count and the ten files with the most debt. |
 
 Source: `scripts/forge/audit-register.py`, `.claude/commands/frg/audit.md` (Phase 1 step 6, 4.4)
 
@@ -260,7 +270,7 @@ Source: `scripts/forge/comment_lint.py`, `.claude/checklists/task-review.md`
 
 ### comment-claims.py
 
-A comment that names other code ("called by X", "mirrors the rule in Y") is true when written and becomes false when a later task of the same spec changes X or Y; the per-task reviewer only saw its own task. This script lists, in the files the change touched, every comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the change created or altered in another file. `/frg:review` gives the list to an agent that reads each block against the final code; `/frg:review-pr` does the same against the pull request head, and a false sentence there is a Warning. It always exits 0.
+A comment that names other code ("called by X", "mirrors the rule in Y") is true when written and becomes false when a later task of the same spec changes X or Y; the per-task reviewer only saw its own task. This script lists, in the files the change touched, every comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the change created or altered in another file. `/frg:review` gives the list to an agent that reads each block against the final code; `/frg:review-pr` does the same against the pull request head, and a false sentence there is a Warning. It exits 0 whatever it lists, and 2 on a usage or git error.
 
 Source: `scripts/forge/comment-claims.py`
 
@@ -288,9 +298,9 @@ Source: `scripts/forge/task-review.py`, `scripts/forge/check-task-evidence.py`, 
 
 ## Autonomous-mode helpers
 
-Besides the push and nested-wait guards, `/frg:conduct` uses two scripts between phases, before it starts a new writing runner in a worktree:
+Besides the push guard and the hand-back guard, `/frg:conduct` uses two scripts between phases, before it starts a new writing runner in a worktree:
 
-- **`nested-pending.py <agent-id>`** replays a returned runner's transcript (with the same parser as the nested-wait guard) and lists any agent or background shell it launched that has no final completion notification, looking into nested agents up to three levels deep. It prints only ids, kinds and timestamps, never commands or text.
+- **`nested-pending.py <agent-id>`** replays a returned runner's transcript (with the same parser as the hand-back guard) and lists any agent or background shell it launched that has no final completion notification, looking into nested agents up to three levels deep. It prints only ids, kinds and timestamps, never commands or text.
 - **`wave-preflight.py <worktree> <expected-head> --runner <id>`** checks that the tree is clean: no uncommitted or untracked changes, no `.claude/wip.md` crash marker, no merge or rebase in progress, no stale index lock, and HEAD at the commit the previous runner reported. With `--runner` it includes the nested-pending check. In wrapper mode it checks the source repository too. It also warns, without failing, about old `sleep` loops in the worktree.
 
 If either finds a problem, the conductor waits for the straggler, resumes the previous runner, or stops it; it never starts a second writer in the same tree.
@@ -301,9 +311,7 @@ Source: `scripts/forge/nested-pending.py`, `scripts/forge/wave-preflight.py`; de
 
 **`spec-cost.py`** reads the Claude Code transcripts of the project (main sessions and every subagent) for a time window and reports tokens, dollar cost and wall time per model. It can split the figures by branch (subagent calls are attributed through the `Branch:` field of the conductor's runner prompt) and by phase. `/frg:conduct` runs it after each spec merges (`--by-phase --all-trees --branch <spec branch> --since <start> --until <end>`) and copies its timing line and total cost into its log; you can run it by hand for any window. The figure is a lower bound: Claude Code's own background calls are not in the transcripts.
 
-**`.claude/model-prices.json`**, optional and yours, adds or overrides prices in the same format. Use it for models called through Amazon Bedrock or another provider: their price depends on your region and contract, so Forge ships none and shows those calls in tokens only.
-
-**`model-prices.json`** is its price list: dollars per million tokens for each exact model id, including cache write and read rates, a long-context tier where one exists, and a multiplier for fast mode. It records the date the prices were last checked and the source page. A model not in the file is counted in tokens but reported as "cost unknown", never as $0. Update the file when prices change.
+**Prices.** Forge ships a price list, `scripts/forge/model-prices.json`: dollars per million tokens for each exact model id, including cache write and read rates, a long-context tier where one exists, and a multiplier for fast mode. It records the date the prices were last checked and the source page. A project's optional `.claude/model-prices.json` adds or overrides prices in the same format. Use it for models called through Amazon Bedrock or another provider: their price depends on your region and contract, so Forge ships none and shows those calls in tokens only. A model without a price is counted in tokens but reported as "cost unknown", never as $0. Update the shipped file when prices change.
 
 Two smaller sources of numbers: `gate.sh` appends one timing line per check to `gate-timing.tsv`, and `context-guard.py --report` prints the current session's context size.
 
@@ -319,11 +327,12 @@ Source: `scripts/chrome-devtools-mcp.sh`, `.claude/commands/frg/setup-wizard.md`
 
 | Setting | Where | Effect |
 |---|---|---|
-| `DELIVERY_MODE` | `.claude/project-config.json` | `autonomous` turns on the push and nested-wait guards |
+| `DELIVERY_MODE` | `.claude/project-config.json` | `autonomous` turns on the push guard, the hand-back guard and the conductor start note |
 | `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`, `DEFAULT_BRANCH` | `.claude/project-config.json` | Where the push guard lets agents push |
 | `SOURCE_ROOT` | `.claude/project-config.json` | Wrapper mode: where code-inspecting scripts run git |
 | `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` | Environment | `1` forces the guard on, `0` off |
-| `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard |
+| `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard (it is on otherwise) |
+| `FORGE_CONDUCTOR` | Environment | `0` turns off the conductor start note for one session; the only switch for it |
 | `FORGE_CONTEXT_WINDOW`, `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Environment (`env` in `settings.json`) | Context guard thresholds |
 | `FORGE_LOG_DIR`, `FORGE_HEAVY_SLOTS`, `FORGE_GATE_*` | Environment | `gate.sh` logs, slots and priority |
 | `CHROME_DEBUG_PORT` | Environment | Chrome port for the browser MCP server |

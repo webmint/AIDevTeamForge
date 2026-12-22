@@ -11,7 +11,7 @@ Forge is installed from a clone of the Forge repository into an existing project
 ./install.sh --wrapper ~/Projects/my-workspace client-app   # wrapper workspace around client-app/
 ```
 
-The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
+`install.sh` refuses a project that already has Forge and prints the `update.sh` command to use instead. The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
 
 **What it copies into the target:**
 
@@ -26,11 +26,11 @@ The target folder must already exist. In wrapper mode the inner folder must exis
 
 **What it leaves alone:** it copies only the files Forge ships. A project's own `.claude/settings.json`, `settings.local.json`, `memory/`, commands, hooks and scripts stay as they are, and Forge's MCP servers are added to an existing `.mcp.json` (without `jq`, or when the file is not valid JSON, it is left and named). The maintainer-only `/release` command, the Forge checkout's own memory, worktrees and logs, and Python caches are not copied; an empty `.claude/memory/` is created. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
 
-`install.sh` refuses a project that already has Forge. To move an installed project to a newer version, use `update.sh`.
+To move an installed project to a newer version, use `update.sh`.
 
 In wrapper mode the script also adds the inner folder to the wrapper's `.gitignore` (if it is not listed yet).
 
-**Next step:** open the project in Claude Code and run `/frg:setup-wizard`. The wizard generates `CLAUDE.md`, the agents your stack needs, `.claude/settings.json` (including the Forge hooks), `.claude/memory/MEMORY.md`, a `constitution.md` stub, a `docs/` skeleton, `.claude/project-config.json` and `.claude/quality-profile.json`. It also saves the baselines that `update.sh` later needs for merging. At the end it offers to delete `.claude/templates/`, which is only needed for re-running the wizard. See [setup and configuration](setup-and-configuration.md).
+**Next step:** open the project in Claude Code and run `/frg:setup-wizard`. The wizard generates `CLAUDE.md`, the agents your stack needs, `.claude/settings.json` (including the Forge hooks), `.claude/memory/MEMORY.md`, a `constitution.md` stub, a `docs/` skeleton, `.claude/project-config.json` and `.claude/quality-profile.json`. It also saves the baselines that `update.sh` later needs for merging. The wizard keeps `.claude/templates/`: `/frg:constitute` reads the constitution template next, and a re-run of the wizard needs the rest. See [setup and configuration](setup-and-configuration.md).
 
 Source: `install.sh`, `.claude/commands/frg/setup-wizard.md` (Step 3)
 
@@ -46,7 +46,7 @@ my-workspace/            ← the wrapper: your repository, holds all Forge files
     src/ …
 ```
 
-**Setting it up.** Install with `--wrapper`, or let `/frg:setup-wizard` detect it: at its first step it looks for nested git repositories and asks whether this is a wrapper workspace and which folder holds the source. The answer becomes `SOURCE_ROOT` (`.` for a standalone project, the folder name for a wrapper). All scanning by `/frg:constitute`, `/frg:onboard` and the agents targets the source root, and paths in specs and tasks are written relative to the workspace, for example `client-app/src/components/Button.tsx`. The type-check hook is prefixed with `cd client-app &&`. If the inner project already has its own `.claude/`, the wizard warns that the wrapper's one takes precedence.
+**Setting it up.** Install with `--wrapper`, or let `/frg:setup-wizard` detect it: at its first step it looks for nested git repositories and asks whether this is a wrapper workspace and which folder holds the source. The answer becomes `SOURCE_ROOT` (`.` for a standalone project, the folder name for a wrapper). All scanning by `/frg:constitute`, `/frg:onboard` and the agents targets the source root, and paths in specs and tasks are written relative to the workspace, for example `client-app/src/components/Button.tsx`. If the inner project already has its own `.claude/`, the wizard warns that the wrapper's one takes precedence.
 
 **The rules** (written into the generated `CLAUDE.md`): never create Forge files inside the source root; scan the source root for code; commit to both repositories as described below; use workspace-relative paths.
 
@@ -84,7 +84,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (Step 0, "Wrapper Mode", 3.7), `.
 ./update.sh --force /path/to/project      # apply without asking
 ```
 
-Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder.
+Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat.
 
 ### What it shows before changing anything
 
@@ -99,11 +99,11 @@ With `--dry-run` it stops here and changes nothing. Otherwise it asks "Apply the
 
 `update.sh` keeps older `project-config.json` files working. Migrations are prepared on a working copy and written only after you confirm, never on a dry run.
 
-- **No `project-config.json` at all** (very old installs): it extracts the values from `CLAUDE.md` (name, type, framework, commands, structure, agent list, the commit attribution section), the model tiers from the existing agents' frontmatter, and guesses greenfield or existing from the number of source files. Review the values afterwards. Without a `CLAUDE.md` it cannot do this and tells you to re-run `/frg:setup-wizard`; agents and `CLAUDE.md` are then not updated.
+- **No `project-config.json` at all** (very old installs): it extracts the values from `CLAUDE.md` and the existing agents. Review them afterwards. Without a `CLAUDE.md` it cannot do this and tells you to re-run `/frg:setup-wizard`.
 - **The old single `AGENT_MODEL` key** becomes the three tier keys `MODEL_THINK` (the old value), `MODEL_DO` and `MODEL_VERIFY` (both `sonnet`).
 - **A missing `DEFAULT_BRANCH`** is detected from the remote's default branch, else from local `main`, `master` or `develop`, else set to `main`.
 - **Values that still contain `{{PLACEHOLDER}}` text** are reported, because they would not substitute correctly.
-- **Moved commands** (an update from before 1.64.0, when the commands moved to `.claude/commands/frg/` and `/execute-task` became `/frg:implement`): a wrapper install's `WRAPPER_MODE_SECTION` gets the new slash names, and in `.claude/quality-profile.json` every `enforcementMap.gateFiles` or `lintConfigs` entry that is exactly an old command path gets its new path. The original `quality-profile.json` goes to the backup folder; no other value in it changes.
+- **Moved commands** (an update from before the commands moved to `.claude/commands/frg/`): a wrapper install's `WRAPPER_MODE_SECTION` gets the new slash names, and in `.claude/quality-profile.json` every `enforcementMap.gateFiles` or `lintConfigs` entry that is exactly an old command path gets its new path. The original goes to the backup folder; no other value in it changes.
 
 Keys added in later versions that have a default (the delivery keys, the pull request keys) need no migration: a missing key means its default.
 
@@ -119,7 +119,7 @@ The manifest `.claude/template-manifest.json` sorts every file into a category:
 | **Merged files** | `.mcp.json`, `.gitignore` | `.mcp.json`: new MCP servers are added, your existing ones win on any conflict. `.gitignore`: lines missing from yours are appended. If the file does not exist, it is copied |
 | **Copied if missing** | `.claude/checklists/*`, `specs/.gitkeep`, `bugs/.gitkeep` | Copied only when absent; a deleted checklist is restored. Checklists are yours after install: an item or header line whose text is still one the template shipped is updated (or removed when the template removed it), new template items are added, and an item you wrote, changed or added an origin to stays, named in the report when the template changed it too. The old file is backed up. `.claude/checklists/.delivered` records the items delivered, so one you delete later does not come back; commit it. On the first update with this version there is no record yet: an item you had deleted comes back once, and the report names it. This reads the Forge repository's git history, so run `update.sh` from a clone, not from a downloaded archive |
 | **Project-owned** | `constitution.md`, `project-config.json`, `settings.json`, memory, `specs/`, `bugs/`, `docs/`, baselines, backups, `session-state.md`, `wip.md`, `quality-profile.json`, `delivery-status.md`, `setup-complete`, gate logs, `audits/`, `decompositions/` | Never touched (except the targeted settings and config changes above). The plan only reports how many it skipped |
-| **Removed by Forge** | The commands' old paths (`.claude/commands/plan.md`, …, `execute-task.md`) and the old `/summarize`, `/refactor` and `/clarify` files | Removed once, when the project's version is older than the release that removed them (see below); a file of that name you add later is never removed |
+| **Removed by Forge** | Files an earlier version installed that Forge no longer ships (the manifest's `removed` list) | Removed once, when the project's version is older than the release that removed them (see below); a file of that name you add later is never removed |
 | **Forge repository only** | `install.sh`, `update.sh`, `/release`, `tests/`, internal audit notes | Never copied to projects |
 
 Because Forge ships its own scripts and hooks only under `scripts/forge/` and `.claude/hooks/forge/`, anything else under `scripts/` and `.claude/hooks/` belongs to your project. Never put your own hooks into `.claude/hooks/forge/`: that folder is replaced on update.
@@ -156,7 +156,7 @@ For each derived file:
 
 ### Attribution setting
 
-If your `CLAUDE.md` says commits must carry no AI attribution, `settings.json` also needs Claude Code's own `attribution` key switched off, or Claude Code keeps adding its trailers. The wizard writes this key on a "No" answer; older installs lack it. `update.sh` adds `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` when the `CLAUDE.md` attribution section forbids attribution and `settings.json` has no `attribution` key. An existing key is never changed.
+If your `CLAUDE.md` says commits must carry no AI attribution, `settings.json` also needs Claude Code's own `attribution` key switched off, or Claude Code keeps adding its trailers. The wizard writes this key on a "No" answer. `update.sh` adds `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` when the `CLAUDE.md` attribution section forbids attribution and `settings.json` has no `attribution` key. An existing key is never changed.
 
 ### Finishing
 
@@ -205,7 +205,6 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `audits/YYYY-MM-DD-audit.md` | `/frg:audit` | Dated, never overwritten, not committed automatically. `/frg:audit` creates `audits/.gitignore` on its first run |
 | `audits/register/<id>.md`, `audits/register/debt-<hash>.md`, `audits/.gitattributes` | `/frg:audit` (broad mode, through `audit-register.py`) | One file per new-code finding, one debt file per source file with old-code findings; append-only logs and union merge, so several developers can push them. Committed with the report |
 | `decompositions/YYYY-MM-DD-<slug>.md` | `/frg:decompose` | A large request as a tree of tickets; not committed automatically |
-| `research/YYYY-MM-DD-<topic>.md` | Nothing any more | Research reports saved before Forge 1.39.0; `/frg:specify` still accepts them. New research goes into the feature folder |
 
 ### Inside `.claude/`
 
@@ -214,8 +213,12 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `project-config.json` | All setup answers and settings | Yes |
 | `quality-profile.json` | The project's settings for the quality mechanisms (audit gate, ratchets, decision records, …) | Yes |
 | `settings.json` | Claude Code settings, including the Forge hooks | Yes |
+| `forge-local-edits` | Optional. The Forge-owned files you edit on purpose, one path per line; `update.sh` merges them instead of overwriting | Yes |
+| `model-prices.json` | Optional. Your own model prices for `spec-cost.py` (see [machine checks](machine-checks.md#cost-and-telemetry)) | Yes |
+| `setup-complete` | Written when `/frg:setup-wizard` finishes; its absence means the wizard was interrupted | Yes |
 | `agents/`, `agents/.baseline/`, `.baseline/CLAUDE.md` | Generated agents and the merge baselines | Yes |
 | `checklists/` | The gate and review checklists; `/frg:finalize` and `/frg:audit` add learned items | Yes |
+| `checklists/.delivered` | Which template items were delivered, so an item you deleted does not come back | Yes |
 | `memory/MEMORY.md` | Lessons and pitfalls appended by commands (budget 25 KB) | Yes |
 | `template-version`, `template-checksums`, `template-manifest.json` | Update bookkeeping | Yes |
 | `session-state.md` | A small, always-overwritten snapshot of the current feature and task, used to resume after a break or compaction; reset by `/frg:finalize` | No (ignored) |
