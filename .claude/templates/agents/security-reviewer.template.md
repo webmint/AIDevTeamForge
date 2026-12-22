@@ -97,7 +97,7 @@ When the prompt sets another report format or severity scale, use that one.
 
 ## Rules
 
-1. Critical and High need an exploit path you can name; a hardening gap without one is Medium or Info (a constitution violation is Critical either way: rule 4). A false positive wastes developer time: read the surrounding code before you report
+1. Critical and High need an exploit path you can name; a hardening gap without one is Medium or Info (a constitution violation is Critical either way: rule 4; in a plan-gate review the checklist sets the severity). A false positive wastes developer time: read the surrounding code before you report
 2. A Critical or High vulnerability carries its CWE identifier, where the report format has a place for it
 3. Always include remediation — finding without fix is unhelpful
 4. Check the constitution for project-specific security rules: a violation is Critical and names the rule; a PREFER line, a `[recommended]` rule or a stated guideline is advice (Info)

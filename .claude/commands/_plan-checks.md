@@ -98,6 +98,7 @@ One row per entry point the feature adds or changes, reads included:
 The plan gate looks for these; write each only when the plan has the thing, in one line, in the section named (a plan without `contracts.md`: in "Risk Assessment"). Write nothing for the others, no "n/a".
 - **Who can write each store** ("Runtime", one line per store under the Write paths table; that table is about retries, this is about access): every way a role can write it (an operation, a direct write, a job, an operator), and where the plan's rules hold on each, or how it is closed.
 - **Numeric inputs** (`contracts.md`): the bounds of each, and the named error for a value outside them or not finite.
+- **An id the client supplies** (`contracts.md`): whose records it may name, checked before the record is read, changed or revealed.
 - **A command that writes or deletes files** (`contracts.md`): the allowed root, the protected paths, what a root argument or another letter case does, the dry-run default.
 - **A per-request cap on something shared** (connections, locks, memory; "Risk Assessment"): the cap times the callers, against the system's limit, with the deployment setting that holds it.
 - **A committed artifact made from sensitive data** (a hash, a mask; "Risk Assessment"): whether it can be reversed.

@@ -5,6 +5,32 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.1] - UNRELEASED
+
+Review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security` and the checklists.
+
+### Fixed
+- **`/frg:security` with a line range** reviewed the whole file. The lines reach the agent now, and only findings in them are reported.
+- `/frg:security` tells its agents to change no file, leaves Forge's own files out when it has no argument, takes 20 files at most there, and names a module whose agent gave no report instead of showing it as clean. The report ends with where a finding goes next.
+- **`ratchet.py copies` with a mistyped path** answered "0 groups". It is an error now (exit 2).
+- `ratchet.py` took a negative number as a count and would have made it the baseline.
+- Scripts that compare with the integration ref say what to do when the ref does not exist or shares no history, where they printed git's own error.
+- `quality_profile.py init` says so when it cannot tell the default branch of a wrapper's source repository.
+- `check-canonical-sources.py` took a path with a space or brackets for a symbol, and `[id]` in a path for a wildcard.
+- `audit-gate.py`: `check-pr` prints why it blocks; `--remediation T1` in a project with an issue tracker was read as issue 1; an advisory gate no longer prints `BLOCKED`.
+- `check-task-evidence.py` reads task files that are not added yet.
+- A `decisionRecords.fragments` directory that does not exist is an error; a mistyped one switched the check off.
+- **`/frg:decompose`**: a leaf without a ticket carried the key of an existing issue into `/frg:research`, which took it as the feature's ticket. A restructuring intent, and a tree with nothing new in it, have an answer now.
+- **Gate reviewers** were not given `CLAUDE.md` or the quality profile, though their checklists ask about both. Warning and Note are told apart in the reviewer's prompt.
+- Checklist items that no reviewer could decide are narrowed: evidence of a test run nobody records, anchors a spec does not name, a source cited in a test comment, which the comment check forbids.
+
+### Added
+- Checklist items PG-A17 (the Migration section of a structural plan), PG-A18 and BG-14 (a step or task that deletes stored data).
+- A spec whose request names a design names its source and version; a plan says whose records an id from the client may name.
+
+### For existing projects
+- A project with `decisionRecords` whose fragments directory does not exist yet: create it with a `README.md`.
+
 ## [1.73.0] - UNRELEASED
 
 Every document under `docs/` has one structure, written for the agents that read it, and a script that finds, checks and dates it.
