@@ -10,12 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The review of `/frg:security`, `/frg:report-bug`, `/frg:refresh-docs` and `/frg:decompose` (a logic pass and a duplication pass).
 
 ### Fixed
-- **`/frg:refresh-docs` could delete unfinished work.** It takes files with uncommitted changes into its scope, lets the tech-writer correct doc comments in them, and when the type check failed it ran `git checkout -- <file>`, which also dropped your own uncommitted changes (reproduced on a test repository). A file with uncommitted changes is only read now: never edited, never reverted; a wrong doc comment in it is reported to you.
-- **`/frg:refresh-docs` commits only its own changes.** It ran `git add docs/` and committed whatever was staged. It stops at the start when something is staged or `docs/` has uncommitted changes, and stages by path.
+- **`/frg:refresh-docs` could delete unfinished work.** It takes files with uncommitted changes into its scope, lets the tech-writer correct doc comments in them, and when the type check failed it ran `git checkout -- <file>`, which also dropped your own uncommitted changes (reproduced on a test repository). The command records these files at the start, with `--module` and `--since` too; they are only read: never edited, staged or reverted, and a wrong doc comment in them is reported to you. A re-run after a failed check happens once.
+- **`/frg:refresh-docs` commits only its own changes.** It ran `git add docs/` and committed whatever was staged. It stops at the start when something is staged or `docs/` has uncommitted changes, and stages by path only what the tech-writer changed, a new doc included (one that only created files was not committed at all). A memory entry is committed alone.
 - **New files are seen.** `/frg:refresh-docs` and `/frg:security` with no argument listed changes with `git diff`, which leaves out files not yet added to git, so a security review of your uncommitted work skipped the new code.
 - **`/frg:security` says what it did not read.** Above 20 files in a directory, or 200 in the codebase, it reads a selection; the report now counts the rest under "Not Checked". A full scan stays inside the project's search scopes, gets the memory entries as the other modes do, and runs at most 4 agents at once.
-- **`/frg:report-bug`** shows an open bug that already describes the same defect before filing a second one, and its `/frg:specify` line points to the bug file instead of a bare title.
-- **`/frg:decompose`** asks which Jira site to use when there are several, also when reading the parent ticket (it stopped there and asked later).
+- **`/frg:report-bug`** shows an open bug that already describes the same defect before filing a second one (other worktrees and the same message included), and its `/frg:specify` line points to the bug file instead of a bare title.
+- **`/frg:decompose`** asks which Jira site to use when there are several, also when reading the parent ticket (it stopped there).
 
 ### Changed
 - Said once: the facts-only prompt rule (four copies), the tech-writer's two-part prompt, the empty-argument question.
@@ -23,7 +23,7 @@ The review of `/frg:security`, `/frg:report-bug`, `/frg:refresh-docs` and `/frg:
 - Template version: 1.71.5 → 1.71.6
 
 ### For existing projects
-- `update.sh` replaces the four command files; an edited copy is backed up. No setting changes.
+- `update.sh` replaces the four command files and merges one line into the tech-writer agent; an edited copy is backed up. No setting changes.
 - Not measured: the lost work and the missed new files were reproduced on a test repository; the rest was checked by reading and an independent review.
 
 ## [1.71.5] - 2026-12-22

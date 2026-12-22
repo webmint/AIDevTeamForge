@@ -23,7 +23,7 @@ Several bugs in one message: one file each; Phases 2–4 run per bug.
 
 If `--file` is provided, verify the file exists. If it doesn't, warn the user but continue (the bug report is still useful without a valid file path).
 
-An open bug in `bugs/` that already describes the same defect: show it and ask whether to add this report to its Evidence instead of filing a second one.
+**Already reported?** Compare each bug with the `Open` ones in `bugs/`, in this tree and every other worktree (PHASE 2 step 1), and with the others of this message. Ask about all matches at once: add the report to that bug's Evidence, or file it anyway. An added one skips Phases 2–4; PHASE 4 names the file it went to.
 
 ## PHASE 2: Determine Next Bug Number
 

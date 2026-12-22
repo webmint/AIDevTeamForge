@@ -32,7 +32,7 @@ Detects source files that changed since documentation was last updated and invok
 1. `docs/` folder must exist (created by `/frg:setup-wizard` or `/frg:onboard`)
 2. Project must be a git repository
 3. `CLAUDE.md` must exist (for Source Root and project context)
-4. Nothing staged and nothing uncommitted under `docs/` (`git diff --cached --quiet`, `git status --porcelain -- docs/`; wrapper mode: nothing staged in the source repository either). Otherwise stop: "Commit or unstage these first: [files]": Phase 4 commits `docs/` and could take your edits along
+4. Except with `--all`: nothing staged and nothing uncommitted under `docs/` (`git diff --cached --quiet`, `git status --porcelain -- docs/`; wrapper mode: nothing staged in the source repository either). Otherwise stop: "Commit, unstage or move these first: [files]": Phase 4 commits `docs/` and could take your edits along
 
 If `docs/` does not exist, inform the user: "No docs/ folder found. Run `/frg:onboard` first to generate initial documentation, then use `/frg:refresh-docs` for incremental updates."
 
@@ -51,6 +51,8 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **If `--all` flag**: Skip delta detection. Delegate to `/frg:onboard` — it already handles full rescans and preserves existing docs. Stop execution of `/frg:refresh-docs` after delegating.
 
+**The baseline** (every form below): the source files with uncommitted changes, new ones included, each with its hash: `git diff HEAD --name-only` and `git ls-files --others --exclude-standard`, then `git hash-object <path>` for each (wrapper mode: all with `git -C [SOURCE_ROOT]`). Every file of the scope that is in the baseline is marked "uncommitted, do not edit" (3.1): the user's unfinished work is read, never edited, staged or reverted. Note these files in the Phase 2 scope review.
+
 **If `--module <name>` flag**: Skip delta detection. Set the changed files list to all source files in the specified module directory.
 
 **If `--since <commit>` flag**: Use the provided commit as the base.
@@ -63,19 +65,14 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
    ```
    If no commit found (docs/ has never been committed), use the initial commit: `git rev-list --max-parents=0 HEAD`
 
-   **Wrapper mode** (Source Root not `.`): the source is its own repository, which the workspace repository ignores, so steps 2 and 3 run there. Its base is the last source commit before the step 1 commit: `git -C [SOURCE_ROOT] rev-list -1 --before=<date> HEAD`, `<date>` from `git log -1 --format=%cI -- docs/` (no docs commit, or no earlier source commit: the source's first commit). Run `git -C [SOURCE_ROOT] diff <base>..HEAD --name-only` `git -C [SOURCE_ROOT] diff HEAD --name-only` and `git -C [SOURCE_ROOT] ls-files --others --exclude-standard`, and prefix each path with `[SOURCE_ROOT]/`. A `--since` commit is a source-repository commit.
+   **Wrapper mode** (Source Root not `.`): the source is its own repository, which the workspace repository ignores, so steps 2 and 3 run there. Its base is the last source commit before the step 1 commit: `git -C [SOURCE_ROOT] rev-list -1 --before=<date> HEAD`, `<date>` from `git log -1 --format=%cI -- docs/` (no docs commit, or no earlier source commit: the source's first commit). Run `git -C [SOURCE_ROOT] diff <base>..HEAD --name-only`, add the baseline, and prefix each path with `[SOURCE_ROOT]/`. A `--since` commit is a source-repository commit.
 
 2. Get source files changed since that commit (committed changes):
    ```
    git diff [base-commit]..HEAD --name-only -- [SOURCE_ROOT]
    ```
 
-3. Also list the uncommitted changes, new files included:
-   ```
-   git diff HEAD --name-only -- [SOURCE_ROOT]
-   git ls-files --others --exclude-standard -- [SOURCE_ROOT]
-   ```
-   Merge the lists (deduplicate). Note the uncommitted files in the Phase 2 scope review: they are read, never edited (3.1), so the user's unfinished work is never touched or reverted.
+3. Add the baseline's files to the list (deduplicate).
 
 4. Filter out non-source files from the combined list: remove `node_modules/`, `dist/`, `build/`, `.git/`, lock files, binary files, `.claude/`, `specs/`, `docs/`.
 
@@ -179,9 +176,9 @@ Run up to 3 tech-writer agents in parallel if modules are independent.
 
 After the tech-writer completes:
 
-1. **Check for updated files**: Run `git diff --name-only` (wrapper mode: also `git -C [SOURCE_ROOT] diff --name-only`, each path prefixed with `[SOURCE_ROOT]/`) to see what the tech-writer changed. If no files were changed, the tech-writer determined no updates were needed — report this to the user and skip to Phase 5.
+1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash changed was edited against the rule: show the user the difference and let them decide; never stage or revert it. Nothing changed: no updates were needed; report this and skip to Phase 5.
 
-2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a file that had uncommitted changes before the run: when the tech-writer edited one, show the user that edit and let them decide.
+2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a baseline file.
 
 3. **Verify doc comment corrections**: For each source file that was changed by the tech-writer, verify that:
    - Every corrected doc comment matches the actual signature, and none was added
@@ -193,9 +190,9 @@ After the tech-writer completes:
 
 ### 4.2: Commit
 
-If changes were made, stage by path the `docs/` files and the source files whose doc comments the tech-writer corrected (wrapper mode, for the source files: `git -C [SOURCE_ROOT] add`, each path without its `[SOURCE_ROOT]/` prefix, and a commit there, its message formed as `_source-repo.md` → "Squash" steps 3–5 say):
+If changes were made, stage by path the files of 4.1 step 1, never a baseline file (wrapper mode, for the source files: `git -C [SOURCE_ROOT] add`, each path without its `[SOURCE_ROOT]/` prefix, and a commit there, its message formed as `_source-repo.md` → "Squash" steps 3–5 say):
 ```
-git add [each docs/ file and each source file the tech-writer created or modified]
+git add [each file of 4.1 step 1]
 git commit -m "docs: refresh documentation for [list affected modules]"
 ```
 Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules). Never `git add -A`.
@@ -235,4 +232,4 @@ If anything noteworthy was discovered during the refresh, update `.claude/memory
 - **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — no `/frg:finalize` docs step ran for it")
 - **New patterns**: If the tech-writer introduced documentation for a pattern not previously documented
 
-Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`.
+Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md`.

@@ -32,11 +32,11 @@ Keep the intent word for word (or the user's reply when you asked) for the file.
 
 1. Read `.claude/project-config.json` for the keys above and `CLAUDE.md` for the Source Root and the project structure.
 2. Resolve the argument (Arguments).
-3. **An existing parent** (`jira`, the argument is a key). Read it with the tool of the `mcp__<JIRA_MCP_SERVER>__` server that reads one issue by key (on the Atlassian server: `getJiraIssue`); when that tool needs a cloudId, take it from `JIRA_SITE`, else from the server's list of accessible sites (one site: use it).
+3. **An existing parent** (`jira`, the argument is a key). Read it with the tool of the `mcp__<JIRA_MCP_SERVER>__` server that reads one issue by key (on the Atlassian server: `getJiraIssue`); when that tool needs a cloudId, take it from `JIRA_SITE`, else from the server's list of accessible sites (one site: use it; several: ask which, before the read).
    - Take its summary, description and issue type; its summary and description are the intent.
    - Its level comes from its issue type's hierarchy level, never from the type's name: `hierarchyLevel` 1 is an epic, 0 a ticket, -1 (or `subtask: true`) a subtask. The parent is a subtask: stop; the tracker cannot nest below a subtask. Any other level: stop and say that this command builds only under an epic or a ticket.
    - Its existing children (key, summary, type): an epic's children with the tool that searches issues (on the Atlassian server: `searchJiraIssuesUsingJql`, JQL `parent = <KEY>`); a ticket's subtasks from the single-issue read.
-   - Several Jira sites and no `JIRA_SITE`: ask which. The parent cannot be read (tools not available, no access): stop and say why; a key alone leaves no intent to fall back on.
+   - The parent cannot be read (tools not available, no access): stop and say why; a key alone leaves no intent to fall back on.
    - An epic and no search tool: stop before slicing and name the missing tool; the check against duplicates depends on the children.
 4. **Several repositories**: when `RELATED_WORKSPACES` in `.claude/project-config.json` lists two or more parts (entries separated by `;`, empty ones ignored; no key, `""` and `"N/A"` list none), read `.claude/commands/_decompose-parts.md` and follow it from here on; where they differ, the partial wins. Otherwise nothing below changes. Not on a resume (Arguments, item 2): there only the file's `**Parts**` header decides.
 5. **A vague intent**: when no outcome a user could observe can be named from the intent ("the client wants something for reports"), ask once, with one `AskUserQuestion` call of at most 4 questions, and slice from the answer. No scoping interview: the review (PHASE 5) catches a wrong reading.
