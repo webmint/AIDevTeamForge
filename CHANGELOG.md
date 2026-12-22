@@ -5,6 +5,24 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.71.4] - 2026-12-22
+
+The review of the independent gate (`_independent-gate.md`, shared by `/frg:specify`, `/frg:plan` and `/frg:breakdown`). Contradictions and duplicates only: what the reviewers check, and how, is unchanged.
+
+### Fixed
+- **You see what was deferred or rejected.** The gate promised that a finding the author rejects is visible to you and that nothing is dropped silently, but its summary gave only the counts, the fixed ones and the open Criticals. It names each deferred and rejected finding with its reason now.
+- **A gate run after your answers keeps the first report.** When your answers changed a spec or a plan, the gate ran again on the changed parts with the instruction to write "the full report" to the same file, so the first round's findings and dispositions, which `/frg:finalize` counts, could be overwritten. The reviewer has a "changed parts only" mode now that adds to the report.
+- **A breakdown Warning that only a plan change fixes is a plan gap.** The gate says a task that contradicts a criterion's wording is always fixed, never deferred, while the breakdown may not edit the plan, and its plan-gap stop named Criticals only.
+
+### Changed
+- Said once: which reviewer runs on which model, what a gate runner commits and returns (`_approval.md`), that the reviewer edits only its report.
+- Docs: `docs/feature-flow-spec-to-tasks.md`.
+- Template version: 1.71.3 → 1.71.4
+
+### For existing projects
+- `update.sh` replaces `_independent-gate.md` and `frg/breakdown.md`; an edited copy is backed up. No setting or checklist changes.
+- Not measured: the reviewers' checks are untouched; the new text was checked by reading and an independent review.
+
 ## [1.71.3] - 2026-12-22
 
 The `/frg:conduct` review (a logic pass and a duplication pass).
