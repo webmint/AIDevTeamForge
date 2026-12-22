@@ -97,7 +97,7 @@ Validate every task number in the queue before proceeding:
 
 1. For each task number in the queue, check that a matching task file exists in `specs/<KEY|NNN>-feature/tasks/` (glob `NNN-*.md`, NNN being the task number, zero-padded).
 2. If any task number has no matching file, STOP with: "Task [N] does not exist in `specs/[feature]/tasks/`. Available tasks: [list available task numbers and titles]."
-3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it under "Tasks skipped/blocked" in the Multi-Task Final Report (a range, a wave and `all` skip it already).
+3. A task already Complete: a single task stops with "Task [N] is already Complete."; a list drops it and names it under "Tasks skipped/blocked" in the Multi-Task Final Report (a range, a wave and `all` skip it already). "Pending" means not Complete. A task `In Progress` with `Batch gate failed` in its Completion Notes is built: do not execute it again; run the "Batch Gate" of `.claude/commands/_multi-task-continuation.md` over all such tasks first (wrapper mode: after `_source-repo.md` → "Clean Start"). It passes: set them `Complete`, take the line out of their notes, commit ("WIP Commit", `batch gate passed`), drop them from the queue and go on. It fails: stop as its step 4 says and run no other task.
 4. Every task in a queued task's "Depends on" is Complete or comes earlier in the queue; otherwise STOP with: "Task [N] is blocked by Task [M], which is not Complete and not earlier in the queue. Run it first or add it to the queue." Autonomous mode: return `blocked` with `blockers: STOP 6 (Task [N] blocked by Task [M])`.
 5. Every queued task's "Agent" has a file in `.claude/agents/`; otherwise STOP with: "Task [N] names agent `[name]`, which is not in `.claude/agents/`. Correct the task's Agent field, then run `/frg:implement` with the same arguments again." Autonomous mode: return `blocked` with `blockers: STOP 4 (agent [name] missing)`.
 6. If the task queue is empty after filtering (e.g., all tasks in a range are already Complete), inform the user: "No pending tasks match the requested range/selection."
@@ -111,10 +111,9 @@ In a batch the current task is always the first item; after it completes (Phase 
 2. Read `.claude/session-state.md` if it exists.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
-     - **Feature matches** → use the session state as-is (context load count carries over).
-     - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale.
-   - If context load is "heavy", recommend /compact to the user before proceeding.
-   - **Autonomous mode**: a runner skips the reset and the /compact recommendation (`_autonomous-mode.md` → "Session state"); reading the file stays.
+     - **Feature matches** → use the session state as-is.
+     - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale (a `Batch gate pending:` line: tell the user first which tasks were never built and tested together).
+   - **Autonomous mode**: a runner skips the reset (`_autonomous-mode.md` → "Session state"); reading the file stays.
 3. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
 4. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
 5. Read the feature's `spec.md` and `plan.md`

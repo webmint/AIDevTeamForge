@@ -201,7 +201,6 @@ None active. Last finalized: [<KEY|NNN>-feature-name]
 
 ## Session Stats
 Tasks completed this session: 0
-Estimated context load: light (<3 tasks) | moderate (3-5) | heavy (6+)
 
 ## Progress
 - Finalized: `[short hash]` [commit message] (wrapper mode: wrapper `[short hash]` [message]; source `[short hash]` [message], or "no source changes")

@@ -26,7 +26,7 @@ Each caller gives these once, in its "Shared Steps" section:
 
 1. **Always delegate**: you orchestrate; agents write the product code (the implementer, a repair agent). About to edit a source file yourself instead of delegating? Stop: that is a rule violation.
 2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) runs as a separate agent every time, never replaced by a self-review, even when the change looks trivial. The report states each verdict.
-3. **Self-repair before escalation**: a failed check gets up to 3 repair attempts ("Verify"); review findings follow "Code Review": the user chooses in interactive mode, autonomous mode repairs them.
+3. **Self-repair before escalation**: a failed check gets up to 3 repair attempts ("Verify"); review findings follow "Code Review".
 4. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
 5. **Fresh agents**: every repair and every re-review is a new agent launched with the Agent tool (review repairs at the effort "Repair effort" sets), never a message (SendMessage) to an implementer or reviewer launched earlier.
 
@@ -79,7 +79,7 @@ Then:
 
 Commit after each step that can change files, with the caller's `<step>` (`fix applied`, `agent execution complete`, `repair attempt [M]/3`, `review repair`, `scope revert`, `tests`, `doc update`, `complete`, `memory`):
 ```
-git add -- <the files the step changed, by path> && (git diff --cached --quiet || git commit -m "[WIP] <LABEL> — <step>")
+git add -- <the files the step changed, by path; none of `## Changed Before the Run`> && (git diff --cached --quiet || git commit -m "[WIP] <LABEL> — <step>")
 ```
 Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`, `docs/`; a source path there fails, since the workspace ignores the source repository); then run `_source-repo.md` → "WIP Commit" as written, with the same message.
 
@@ -108,7 +108,7 @@ After the caller lists its own checks, run these. Run each command check (type c
 1. **Files changed match the scope**: the files the run changed, against `<SCOPE>`. Standalone: `git diff --name-only <checkpoint>` and the untracked files (`git status --porcelain --untracked-files=all`), minus every path in `## Changed Before the Run` and the run's own records (the bug file being fixed; this task's task file and `tasks/README.md`; `specs/<feature>/reviews/` and `runs/`; `.claude/wip.md`, `.claude/session-state.md`, `.claude/memory/MEMORY.md`): a file changed or untracked before the run is never judged and never reverted; everything else under `specs/` and `.claude/` is judged. Wrapper mode: the list comes from `_source-repo.md` → "Scope". A rename counts as one file, its new path. A file outside the scope: `/frg:implement` investigates why and says it in the report; `/frg:fix` reverts a file the run changed that is not needed for compilation (`git checkout <checkpoint> -- <path>`, or delete it when the run created it), runs "WIP Commit" (`scope revert`) and says so in the report; a file kept for compilation is accepted.
 2. **Type checker passes**: run the Type Check Command from CLAUDE.md, even when the PostToolUse hook ran it.
 3. **Linter passes**: run the Lint Command from CLAUDE.md on all changed files; a change to the registry document (`canonicalSources` → `doc`) also runs `python3 scripts/forge/check-canonical-sources.py`.
-4. **Project builds** (if Build Command is specified in CLAUDE.md): run the build command; wrapper mode: inside the Source Root. `/frg:implement` only: **Batch mode** (1.1: any form but a single task): skip the build here; it runs in the batch gate at the end of each wave (`_multi-task-continuation.md` → "Batch Gate"). **Single-task mode**: if `.claude/session-state.md` has a `Batch gate pending:` line, this build and the full test suite cover those tasks too; remove the line when both pass.
+4. **Project builds** (if Build Command is specified in CLAUDE.md): run the build command; wrapper mode: inside the Source Root. `/frg:implement` only: **Batch mode** (1.1: any form but a single task): skip the build here; it runs in the batch gate at the end of each wave (`_multi-task-continuation.md` → "Batch Gate"). **Single-task mode**: with a `Batch gate pending:` line in `.claude/session-state.md`, also run the full test suite here; remove the line when both pass.
 5. **Affected tests pass** (also in batch mode; the full suite runs in the batch gate): run the tests of the changed files, found by the repository's test-file conventions (constitution 3.4 and the existing tests: beside the code or in a `tests/` tree; `*.test.*`, `*.spec.*`, `test_*.py`, `*_test.go` and the like), with the Test Command from CLAUDE.md (or one detected from package.json scripts or the build file); with no such files or no runner, skip this check. A test failure is a verification failure like the others.
 6. Wrapper mode: `_source-repo.md` → "Isolation".
 
@@ -156,7 +156,7 @@ Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the
 
 Wait for the user's response:
 - **Address now**: launch a repair agent to fix the review issues, with "Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
-  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
+  - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).

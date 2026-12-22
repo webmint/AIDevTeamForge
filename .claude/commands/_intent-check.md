@@ -37,7 +37,7 @@ Rules:
 2. **Answers first**: answers to earlier intent questions that have not been recorded yet (given in this session, or carried in the runner's Inputs on an autonomous resume) are appended to the request record, verbatim and dated, before the auditor runs, so it sees them.
 3. **Diff**: the feature's code changes from `<base>`, the same base `/frg:review` uses: `git merge-base HEAD <ref>`, with `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`). In wrapper mode, run it in the Source Root repository. The diff is written inside the git directory, never committed:
    ```bash
-   X=(':(exclude)specs' ':(exclude).claude' ':(exclude)docs' ':(exclude)research' ':(exclude)bugs' ':(exclude)CLAUDE.md' ':(exclude)constitution.md')
+   X=(':(exclude)specs' ':(exclude).claude' ':(exclude)docs' ':(exclude)research' ':(exclude)bugs' ':(exclude)audits' ':(exclude)decompositions' ':(exclude)CLAUDE.md' ':(exclude)constitution.md')   # wrapper mode: X=(':(exclude)docs')
    D="$(git rev-parse --git-path forge)"; mkdir -p "$D"; D="$(cd "$D" && pwd)"
    git status --porcelain --untracked-files=all -- . "${X[@]}" | grep '^??'
    git diff <base> -- . "${X[@]}" > "$D/intent-check.diff"
