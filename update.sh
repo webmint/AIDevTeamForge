@@ -787,9 +787,9 @@ fi
 if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
   while IFS= read -r idle_hook; do
     [ -n "$idle_hook" ] || continue
-    warn "IDLE HOOK  settings.json runs a check in the background after every edit, and its output reaches nobody: ${idle_hook:0:100} — remove that PostToolUse entry; the commands run the check themselves"
+    warn "IDLE HOOK  settings.json runs a check in the background after every edit, and Claude never sees its output: ${idle_hook:0:100} — if it only checks, remove that PostToolUse entry; the commands run the check themselves"
   done < <(jq -r '(.hooks.PostToolUse // [])[]? | .hooks[]? | select(.async == true and .asyncRewake != true) | .command? // empty
-      | select(test("\\btsc\\b|eslint|\\bmypy\\b|py_compile|go vet|cargo check|dart analyze|\\bmvn\\b")) | gsub("\\s+"; " ")' \
+      | select(test("\\btsc\\b|eslint|\\bmypy\\b|py_compile|go vet|cargo check|dart analyze|\\bmvn\\b")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then

@@ -135,6 +135,7 @@ cat > "$P1/.claude/settings.json" <<'JSON'
     "PostToolUse": [
       { "matcher": "*", "hooks": [ { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-guard.py\" || true" } ] },
       { "matcher": "Edit|Write", "hooks": [ { "type": "command", "async": true, "command": "npx tsc --noEmit --pretty 2>&1 | head -20" },
+                                            { "type": "command", "async": true, "command": "npx eslint --fix src" },
                                             { "type": "command", "async": true, "command": "python3 .claude/hooks/project-note.py" } ] }
     ],
     "SessionStart": [

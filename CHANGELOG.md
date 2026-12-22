@@ -15,7 +15,7 @@ The project templates and the storage rules, read against the commands as they a
 ### Fixed
 - **Constitution template:**
   - The scope rules (4.2, 6.1) forbade what `CLAUDE.md` and the implementer's prompt ask for: consolidating a copy the change touches. They now name that exception.
-  - The TODO example carried a ticket id, which the comment lint reports as Critical. A TODO says what is missing and what it waits for; the ticket belongs in the report.
+  - The TODO example carried a ticket id, which the comment lint blocks as Critical when the project sets its key pattern. A TODO says what is missing and what it waits for; the ticket belongs in the report.
   - A task is 1–3 files, as in `/frg:plan` and `/frg:breakdown` (was 5–7).
   - Dependency inversion applies across layer boundaries; it no longer asks for an interface KISS forbids. Extending a shared definition is not a breach of open/closed.
   - An agent reads the docs its task names, not every relevant doc.
@@ -32,12 +32,12 @@ The project templates and the storage rules, read against the commands as they a
 - `update.sh` reports the old per-edit check as `IDLE HOOK`; it changes nothing in `settings.json`.
 
 ### Changed
-- Docs: `docs/machine-checks.md`, `docs/setup-and-configuration.md`, `DEVELOPMENT-STATUS.md`.
+- Docs: `README.md`, `docs/README.md`, `docs/machine-checks.md`, `docs/setup-and-configuration.md`, `docs/feature-flow-build-to-finish.md`, `DEVELOPMENT-STATUS.md`.
 - Template version: 1.72.5 → 1.72.6
 
 ### For existing projects
 - `constitution.md` belongs to the project and `update.sh` never changes it. To take the corrected universal rules, run `/frg:constitute` again, or copy sections 3.6, 3.7, 4.2, 4.3, 6.1 and 6.4 from `.claude/templates/constitution.template.md`.
-- When `update.sh` prints `IDLE HOOK`, remove that `PostToolUse` entry from `.claude/settings.json`.
+- When `update.sh` prints `IDLE HOOK`, remove that `PostToolUse` entry from `.claude/settings.json` if it only checks.
 - Not measured.
 
 ## [1.72.5] - 2026-12-22

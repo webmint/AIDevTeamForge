@@ -147,7 +147,7 @@ try { doThing(); } catch (e) {
 
 - **Never commit secrets.** No API keys, passwords, tokens, private keys, or credentials in code. Not in variables, not in comments, not in test files, not "temporarily." Use environment variables or secret management.
 - **Never leave a TODO without context.** `// TODO` alone is useless. Say what is missing and what it waits for, without a ticket or feature id (6.4: no ids in comments). Example: `// TODO: add pagination once the backend supports cursor-based queries`. Name the TODO in your report, where the ticket belongs.
-- **Never modify code outside your task scope.** Do not "fix" unrelated code you happen to see. Do not refactor surrounding code. Do not add type annotations to functions you didn't change. If you see a real problem, note it — don't fix it unless asked. A copy of the logic your task adds or changes is inside its scope (6.1).
+- **Never modify code outside your task scope.** Do not "fix" unrelated code you happen to see. Do not refactor surrounding code. Do not add type annotations to functions you didn't change. If you see a real problem, note it — don't fix it unless asked. A copy of the logic your task adds or changes is inside its scope within the limit 6.1 sets.
 - **Never guess at behavior.** If you are unsure how existing code works, read it. If you are unsure what the user wants, ask. Guessing leads to wrong implementations that waste time.
 
 ### 4.2.1 NEVER Do [project-specific]
