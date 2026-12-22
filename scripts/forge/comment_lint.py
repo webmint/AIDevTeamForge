@@ -22,23 +22,26 @@ an edited old doc comment over the limit is A6.
 
 Blocking (a TR-27 Critical, unless the reviewer marks the line `false positive: <reason>`):
   C1  an id in a comment: a label of `.claude/storage-rules.md` "Labels" (`AC-<n>`, `DEC-<n>`, `Q-<n>`, `RISK-<n>`,
-      `CRIT-<n>`, `WARN-<n>`, `NOTE-<n>`); after `spec`/`task`: a number of 1-3 digits; a spec tag (`spec-007`,
+      `CRIT-<n>`, `WARN-<n>`, `NOTE-<n>`); after `spec`/`task`: a zero-padded number or one of 1-3 digits that no digit, `.digit` or lower-case word follows
+      (not `spec 3.1`, `task 3 times`); a spec tag (`spec-007`,
       `[spec-007]`, `spec-PROJ-1305`); after `plan`, `decision`, `finding` or `escape`: an upper-case id like `K14`,
-      `Q11`, `D1-D5` (the cue word in any case, the id upper-case); the project's `ISSUE_KEY_PATTERN`
+      `Q11`, `D1-D5` (the cue word in any case, the id upper-case, not a technology such as `S3` or `EC2`); the project's `ISSUE_KEY_PATTERN`
       (`project-config.json`) when it starts with a literal prefix (`PROJ-[0-9]+`; a generic Jira or `#<n>` pattern is
       not used); in wrapper mode only, unlike the other checks, a `specs/` feature folder path
       (`specs/014-data-explorer/review.md`, `specs/PROJ-1305-x`), which does not resolve in the source repository
-  C2  `§` in a comment; a Forge document name followed by a section, anchor or line number (`spec.md 3.2`,
+  C2  `§` in a comment, except next to the name of a standard (`RFC 7231 §6.5`, `§ 203 StGB`); a Forge document name followed by a section, anchor or line number (`spec.md 3.2`,
       `plan.md#4`, `contracts.md section 2`, `tasks/003-x.md:12`) or by `§` and any heading (`review.md § Test
       Assessment`, also bare `constitution §2.1`): the files of `.claude/storage-rules.md` "Directory Structure",
       `review.md`, `summary.md` and `constitution.md`, in lower case; a name or path inside a URL is not judged
-  C3  a date next to a provenance word (verified, as of, since, checked, updated, on, until) within 3 words, or a
+  C3  a date next to a provenance word (verified, as of, since, checked, updated, on, until) within 3 words (not
+      `@since`; a date after only `on` or `until` counts when it is neither in the future nor before 2023), or a
       branch name (`feature/`, `bugfix/`, `hotfix/` or `release/` with a ticket-like or numbered name, `spec/NNN-`,
       `spec/<KEY>-`)
   C4  a new doc comment of more than 6 description lines (tag lines such as `@param` and the lines after the first
       tag, and docstring sections such as `Args:`, do not count); in a TypeScript file, `@param {...}` with a type
   C5  process text about work still to come: `later`, `follow-up` or `subsequent` before `task`, `spec`, `PR` or
-      `ticket`; `later`, `follow-up` or `future` before `work`; `in a later task|spec|PR|change|release` (TR-05)
+      `ticket`; `later`, `follow-up` or `future` before `work`; `in a later task|spec|PR|change|release` (TR-05); not on a line that speaks of jobs or queues, or of a
+      feature removed, deprecated, supported or shipped in a later release
 Advisory (the reviewer judges):
   A1  a doc comment of 3-6 description lines: it must state a contract or invariant
   A2  a file whose added lines (at least 20 non-blank) are more than --ratio percent comment lines (default 35,
@@ -61,10 +64,15 @@ Doc comments: `/** */` (JS, TS, Java, Kotlin, PHP, Scala, Dart, Swift, and the `
 multi-line signatures included). A licence header (the first block of a file, starting in its first 3 lines and
 mentioning copyright, license or SPDX) is not checked. An extension the table does not know is skipped and named on
 the summary line.
-The scan is lexical, not a parser. Handled: '' "" `` strings with backslash escapes, triple-quoted text blocks (Java,
-Kotlin, Scala, Swift, Dart, Python), Rust lifetimes (`'a`), a `/* */` comment followed by code on its line. Not
-handled: a comment marker inside a regex literal, a heredoc, or a string spanning lines other than the above; such a
-line can be miscounted. CSS takes `/* */` only.
+The scan is lexical, not a parser, and reads each language by its own rules (`LANGS`, one table by extension: line and
+block openers, whether blocks nest, string forms and their escapes, whether `#` needs a space or the line start before
+it). Handled: '' "" `` strings with the escapes of their language (none in a SQL string, Rust and Swift raw strings
+`r#"..."#`, C# verbatim and raw strings, Dart `r'...'`, Go and JS template literals, `${ }` inside them), triple-quoted
+text blocks (Java, Kotlin, Scala, Swift, Dart, Python, TOML), Rust lifetimes (`'a`), C++ digit separators (`1'000`),
+heredocs (shell, Ruby, Perl, PHP, Terraform), YAML `|` and `>` block scalars and apostrophes in plain scalars,
+nested `/* */` comments (Rust, Kotlin, Scala, Swift, Dart), Lua `--[[ ]]`, PowerShell `<# #>`, a `/* */` comment followed
+by code on its line, and the `<style>` and `<script>` parts of Vue and Svelte. Not handled: a comment marker inside a
+regex literal, a string spanning lines other than the above; such a line can be miscounted. CSS takes `/* */` only.
 
 Output: one line `<path>:<line>: <code> <text>` per finding, then `comment-lint: C<n> A<n> files=<n>` (plus
 `skipped=<extensions>`). Exit 1 when there is a C line, 0 otherwise, 2 on a usage or git error.
@@ -75,6 +83,8 @@ git error.
 from __future__ import annotations
 
 import argparse
+import datetime
+import functools
 import json
 import os
 import re
@@ -90,24 +100,22 @@ DOC_SHORT = 2
 DEFAULT_RATIO = 35.0
 RATIO_MIN_LINES = 20  # A2 needs this many added non-blank lines in the file: a small file is trivially comment-heavy
 
-C_LIKE = {"js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "java", "kt", "kts", "scala", "swift", "go", "rs",
-          "cs", "php", "dart", "c", "h", "cc", "cpp", "hpp", "m", "css", "scss", "less"}
-HASH = {"py", "rb", "sh", "bash", "zsh", "yaml", "yml", "toml", "r", "pl", "ps1", "tf", "dockerfile"}
-DASH = {"sql", "lua"}
 MARKUP = {"html", "htm", "xml", "svg", "vue", "svelte"}
-KNOWN = C_LIKE | HASH | DASH | MARKUP
+KNOWN: Set[str] = set()  # filled once `LANGS` is built, below
 DOCUMENT = {"md"}  # judged as a whole, in wrapper mode only
 TS_EXT = {"ts", "tsx", "mts", "cts"}
 SLASH_DOC = {"cs", "rs", "swift", "dart"}
 STAR_DOC = {"js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts", "java", "kt", "kts", "scala", "swift", "php", "dart",
             "vue", "svelte"}
-TRIPLE_QUOTE = {"java", "kt", "kts", "scala", "swift", "dart"}
-NO_LINE_COMMENT = {"css"}
 LINE_OPENERS = ("//", "///", "//!", "#", "--")
 
 # The labels of `.claude/storage-rules.md` "Labels"
-ID_ALWAYS = re.compile(r"\b(?:AC|DEC|Q|RISK|CRIT|WARN|NOTE)-\d+[a-z]?\b")
-ID_NUMBERED = re.compile(r"\b(?:spec|task)s?\s+#?\d{1,3}\b", re.IGNORECASE)
+# `31-DEC-2999` (an Oracle or SQL date) is no label:
+ID_ALWAYS = re.compile(r"(?<!\d-)\b(?:AC|DEC|Q|RISK|CRIT|WARN|NOTE)-\d+[a-z]?\b")
+# A zero-padded number (`task 001`) or 1-3 digits that no digit, `.digit` (`spec 3.1`) or lower-case word (`task 3 times`,
+# `spec 10 workers`) follows; `and`, `or` and `to` may follow:
+ID_NUMBERED = re.compile(r"\b(?:spec|task)s?\s+#?(?:0\d\d\b|\d{1,3}(?!\d|\.\d|\s+(?!and\b|or\b|to\b)[a-z]))",
+                         re.IGNORECASE)
 # The spec tag of a test title (`[spec-007]`, `spec-PROJ-1305`); not `ecma-spec-262` or `[spec-lint]`:
 SPEC_TAG = re.compile(r"(?<![\w-])spec-(?:\d{1,3}|[A-Z][A-Z0-9]+-\d+)\b")
 # A Forge document of `.claude/storage-rules.md` "Directory Structure" (and `/frg:review`, `/frg:finalize`, the constitution)
@@ -126,15 +134,28 @@ ID_CUED = re.compile(r"\b(?:plan|decision|finding|escape)s?\s+([A-Za-z]{1,2}-?\d
 # The cue word may be in any case, but the id after it must be upper-case ("plan K14", not "plan b2"):
 CUED_ID = re.compile(r"^[A-Z]{1,2}-?\d+$")
 GENERIC_KEY = re.compile(r"\b([A-Z][A-Z0-9]{1,9})-\d{1,6}\b")
+# Names of standards and technologies: not a ticket key (A7), not an id after `plan` or `finding` (`finding S3 objects`),
+# and a `§` next to one of the longer names cites that standard (`RFC 7231 §6.5`, `§ 203 StGB`):
 STANDARD_NAMES = frozenset("SHA UTF ISO RFC CVE ECMA ES TLS SSL HTTP IEEE ASCII UTC GMT IPV X CWE OWASP PEP JSR "
-                           "BCP AES RSA MD H W3C WCAG ANSI POSIX JIS GB EN DIN IEC".split())
+                           "BCP AES RSA MD H W3C WCAG ANSI POSIX JIS GB EN DIN IEC NIST GDPR WHATWG HIPAA StGB BGB HGB "
+                           "S3 EC2 MD5 D3 H3 V8 A4 SQS SNS X11 V4 V6 MP3 MP4 H264 H265 RS256 HS256 ES256 ES5 ES6".split())
+_LONG_NAMES = r"(?:" + "|".join(sorted((n for n in STANDARD_NAMES if re.fullmatch(r"[A-Za-z]{3,}", n)),
+                                       key=len, reverse=True)) + r")\b"
+SECTION_AFTER_STANDARD = re.compile(r"\b" + _LONG_NAMES + r"[\w./\- ]{0,24}$")  # `RFC 7231 §`, `POSIX.1 §`, `NIST SP 800-63 §`
+SECTION_BEFORE_STANDARD = re.compile(r"^\s*\d+[\w.]*(?:\s+(?:Abs\.|Nr\.|Satz|S\.|\d+[\w.]*)){0,4}\s+" + _LONG_NAMES)  # `§ 203 StGB`
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 PROVENANCE_WORDS = frozenset(("verified", "since", "checked", "updated", "on", "until"))
 BRANCH = re.compile(r"\b(?:feature|bugfix|hotfix|release)/[A-Za-z]*-?\d+|\bspec/(?:\d{3}|[A-Z][A-Z0-9]+-\d+)-")
+SCHEDULER = re.compile(r"\b(?:queues?|enqueue[ds]?|enqueuing|schedul\w*|celery|dag|pipelines?|workers?|jobs?|retry|retries|"
+                       r"cron|webhooks?)\b", re.IGNORECASE)
+RELEASE_VERB = re.compile(r"\b(?:removed|deprecated|dropped|supported|supports|available|shipped|ships)\b", re.IGNORECASE)
+LATER_RELEASE = re.compile(r"\bin\s+a\s+later\s+(?:release|change)s?\b", re.IGNORECASE)
+SINCE_TAG = re.compile(r"@since\b")
+DATE_FLOOR = datetime.date(2023, 1, 1)  # an earlier date after `on` or `until` is a fixture or a domain date
 FORWARD = re.compile(r"\b(?:later|follow-up|subsequent)\s+(?:tasks?|specs?|PRs?|tickets?)\b|"
                      r"\b(?:later|follow-up|future)\s+work\b|\bin\s+a\s+later\s+(?:task|spec|PR|change|release)s?\b",
                      re.IGNORECASE)
-SQL_COMMENT_ON = re.compile(r"\bCOMMENT\s+ON\b[^;']*?\bIS\s+'", re.IGNORECASE)
+SQL_COMMENT_ON = re.compile(r"\bCOMMENT\s+ON\b[^;']*?\bIS\s+(?:E?'|\$\w*\$)", re.IGNORECASE)
 HISTORY = re.compile(r"\b(?:previously|was changed|review round|no longer|refactored)\b", re.IGNORECASE)
 DEPENDENCY = re.compile(r"(?:node_modules|site-packages|vendor)/")
 LICENCE = re.compile(r"copyright|licen[cs]e|spdx", re.IGNORECASE)
@@ -189,7 +210,8 @@ class _Ids:
 
 
 def _skip_quoted(line: str, i: int, quote: str) -> int:
-    """Index after a one-line string that opens at `i` (backslash escapes honoured); the line's end when unclosed."""
+    """Index after a one-line string that opens at `i` (backslash escapes honoured); the line's end when unclosed.
+    Used by the Python scanner; the other languages read their strings by the table `LANGS`."""
     j = i + 1
     n = len(line)
     while j < n and line[j] != quote:
@@ -197,87 +219,275 @@ def _skip_quoted(line: str, i: int, quote: str) -> int:
     return min(j + 1, n)
 
 
-def _scan_c_like(lines: List[str], ext: str, ids: _Ids, start: int = 0, stop: Optional[int] = None) -> List[Piece]:
-    """Comment pieces of C-like code; openers '/**', '/*', '///', '//!', '//'. One /* */ comment yields one piece per
-    line, all with the same comment id."""
+# ---------------------------------------------------------------------------------------------------------------------
+# The comment and string rules of each language, in one place (`LANGS`, by extension)
+
+class Str(NamedTuple):
+    """A string form: `opener` is a regex; `close` is the closing text as a `re.expand` template over the opener
+    match (empty: the opener match is the whole literal, as a Rust character)."""
+    opener: str
+    close: str = ""
+    esc: str = "\\"  # the escape character, empty when the form has none
+    multi: bool = False  # the string may span lines
+    dq: bool = False  # a doubled closer belongs to the string (C# verbatim)
+    ctx: str = ""  # a regex the text before the opener must end with (a YAML quote starts a value)
+    interp: bool = False  # `${ }` holds code (JS template literal)
+
+
+class Lang:
+    """`lines`: (label, regex) of the line comment openers; `blocks`: (opener regex, close template); `nest`: a block
+    comment holds block comments; `boundary`: a regex the character before a `#` line opener must match (none: any);
+    `heredoc`: (regex with the group `id`, the terminator line is the id alone); `scalars`: YAML `|` and `>` blocks are
+    text; `tokens`: regexes of code read whole (a C++ number with `'` separators)."""
+
+    def __init__(self, lines: tuple = (), blocks: tuple = (), nest: bool = False, strings: tuple = (),
+                 boundary: str = "", heredoc: Optional[tuple] = None, scalars: bool = False,
+                 tokens: tuple = ()) -> None:
+        self.nest = nest
+        self.boundary = re.compile(boundary) if boundary else None
+        self.scalars = scalars
+        self.heredoc_strict = bool(heredoc and heredoc[1])
+        self.rules: List[tuple] = []  # (kind, compiled opener, rule data)
+        for opener, close in blocks:
+            self.rules.append(("block", re.compile(opener), close))
+        for label, opener in lines:
+            self.rules.append(("line", re.compile(opener), label))
+        for rule in strings:
+            self.rules.append(("string", re.compile(rule.opener), rule))
+        if heredoc:
+            self.rules.append(("heredoc", re.compile(heredoc[0]), None))
+        for token in tokens:
+            self.rules.append(("token", re.compile(token), None))
+        self.interp = any(rule.interp for rule in strings)
+        parts = ["(?P<r%d>%s)" % (k, rule[1].pattern) for k, rule in enumerate(self.rules)]
+        self.master = re.compile("|".join(parts))
+        # Inside a `${ }` only braces and nested templates are read: a quote there may belong to a regex (`/"/g`)
+        inner = [parts[k] for k, rule in enumerate(self.rules) if rule[0] == "string" and rule[2].interp]
+        self.master_expr = re.compile("|".join(inner + [r"(?P<rb>[{}])"])) if self.interp else self.master
+        starts = [rule[1].pattern for rule in self.rules if rule[0] in ("block", "line")]
+        self.comment_start = re.compile("|".join(starts)) if starts else None
+
+
+_SLASH = (("//!", "//!"), ("///", "///(?!/)"), ("//", "//"))
+_STAR = (("/\\*", "*/"),)
+_DQ = Str('"', '"')
+_SQ = Str("'", "'")
+
+
+def _triple(quote: str) -> Str:
+    return Str(quote * 3, quote * 3, "", True)
+
+
+_YAML_VALUE = r"(?:^|[:\-,\[{?])\s*$"  # a YAML quote starts a value; an apostrophe inside a plain scalar does not
+_SH_HEREDOC = (r"(?<!<)<<-?[ \t]*(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)
+_CS_RAW = Str(r'(\$*)("{3,})', r"\2", "", True)
+_CS_VERBATIM = Str(r'(?:\$@|@\$|@)"', '"', "", True, True)
+_CPP_RAW = Str(r'(?<![\w])(?:u8|u|U|L)?R"([^()\\\s"]{0,16})\(', r')\1"', "", True)
+_CPP_NUMBER = r"(?<![\w.])\d[\w.']*"  # `1'000`: the `'` is a digit separator
+_LUA_LONG = r"\[(=*)\["
+
+LANGS: Dict[str, Lang] = {}
+
+
+def _register(extensions: str, lang: Lang) -> None:
+    for ext in extensions.split():
+        LANGS[ext] = lang
+
+
+def _c_like(strings: tuple, nest: bool = False, **more) -> Lang:
+    return Lang(lines=_SLASH, blocks=_STAR, nest=nest, strings=strings, **more)
+
+
+_register("js jsx mjs cjs ts tsx mts cts", _c_like((Str("`", "`", "\\", True, False, "", True), _DQ, _SQ)))
+_register("java", _c_like((_triple('"'), _DQ, _SQ)))
+_register("kt kts scala", _c_like((_triple('"'), _DQ, _SQ), True))
+_register("swift", _c_like((Str(r'(#+)"""', r'"""\1', "", True), Str(r'(#+)"', r'"\1', ""), _triple('"'), _DQ), True))
+_register("dart", _c_like((Str(r"(?<![\w$])r'''", "'''", "", True), Str(r'(?<![\w$])r"""', '"""', "", True),
+                          Str(r"(?<![\w$])r'", "'", ""), Str(r'(?<![\w$])r"', '"', ""),
+                          _triple("'"), _triple('"'), _DQ, _SQ), True))
+_register("go", _c_like((Str("`", "`", "", True), _DQ, _SQ)))
+_register("rs", _c_like((Str(r'(?<![\w])b?r(#*)"', r'"\1', "", True), Str(r"'(?:\\[^']*|[^'\\])'"), _DQ), True))
+_register("cs", _c_like((_CS_RAW, _CS_VERBATIM, _DQ, _SQ)))
+_register("c h cc cpp hpp m", _c_like((_CPP_RAW, _DQ, _SQ), tokens=(_CPP_NUMBER,)))
+_register("php", Lang(lines=_SLASH + (("#", r"#(?!\[)"),), blocks=_STAR,
+                      strings=(_DQ, _SQ, Str("`", "`")),
+                      heredoc=(r"<<<[ \t]*(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", False)))
+_register("css", Lang(blocks=_STAR, strings=(_DQ, _SQ)))
+_register("scss less", Lang(lines=_SLASH, blocks=_STAR, strings=(_DQ, _SQ)))
+_register("sql", Lang(lines=(("--", "--"),), blocks=_STAR,
+                      strings=(Str(r"(?<![\w$])[eE]'", "'", "\\", False, True), Str("'", "'", "", False, True),
+                                  Str('"', '"', "", False, True), Str("`", "`", ""))))
+_register("lua", Lang(lines=(("--", "--"),), blocks=(("--" + _LUA_LONG, r"]\1]"),),
+                      strings=(Str(_LUA_LONG, r"]\1]", "", True), _DQ, _SQ)))
+_register("sh bash zsh", Lang(lines=(("#", "#"),), strings=(Str("'", "'", ""), _DQ, Str("`", "`")),
+                              boundary=r"[\s;&|(]", heredoc=_SH_HEREDOC, tokens=(r"\\.",)))  # `\'` is no quote
+_register("dockerfile", Lang(lines=(("#", "#"),), strings=(Str("'", "'", ""), _DQ), boundary=r"\s",
+                             heredoc=_SH_HEREDOC))
+_register("yaml yml", Lang(lines=(("#", "#"),), strings=(Str("'", "'", "", False, True, _YAML_VALUE), Str('"', '"', "\\", False, False, _YAML_VALUE)),
+                           boundary=r"\s", scalars=True))
+_register("toml", Lang(lines=(("#", "#"),), strings=(_triple('"'), _triple("'"), _DQ, Str("'", "'", ""))))
+_register("rb", Lang(lines=(("#", "#"),), strings=(_DQ, _SQ, Str("`", "`")),
+                     heredoc=(r"<<[~-](?P<q>[\"'`]?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)))
+_register("pl", Lang(lines=(("#", "#"),), strings=(_DQ, _SQ), boundary=r"[\s;({]",
+                     heredoc=(r"(?<!<)<<(?P<q>[\"']?)(?P<id>[A-Za-z_]\w*)(?P=q)", True)))
+_register("r", Lang(lines=(("#", "#"),), strings=(_DQ, _SQ)))
+_register("ps1", Lang(lines=(("#", "#"),), blocks=(("<#", "#>"),), boundary=r"\s",
+                      strings=(Str('@"', '"@', "", True), Str("@'", "'@", "", True), Str('"', '"', "`"), Str("'", "'", "", False, True))))
+_register("tf", Lang(lines=(("#", "#"),) + _SLASH[2:], blocks=_STAR, strings=(_DQ,),
+                     heredoc=(r"<<-?(?P<id>[A-Za-z_]\w*)", True)))
+PYTHON = {"py"}  # scanned by `_scan_python`: its docstrings need the logical lines
+KNOWN.update(LANGS, PYTHON, MARKUP)
+
+
+@functools.lru_cache(maxsize=None)
+def _close_pattern(closer: str, esc: str, dq: bool, interp: bool) -> "re.Pattern[str]":
+    alts = []
+    if esc:
+        alts.append("(?P<e>" + re.escape(esc) + ".)")
+    if dq:
+        alts.append("(?P<d>" + re.escape(closer * 2) + ")")
+    alts.append("(?P<c>" + re.escape(closer) + ")")
+    if interp:
+        alts.append(r"(?P<i>\$\{)")
+    return re.compile("|".join(alts))
+
+
+def _find_close(line: str, i: int, closer: str, rule: Str) -> "Optional[re.Match[str]]":
+    """The match of the closer (or of a `${` in a template literal) of a string whose body starts at `i`, else None."""
+    for found in _close_pattern(closer, rule.esc, rule.dq, rule.interp).finditer(line, i):
+        if found.lastgroup in ("c", "i"):
+            return found
+    return None
+
+
+def _block_end(line: str, i: int, closer: str, depth: int, nest: bool) -> Tuple[int, int]:
+    """(index after the comment's close, or -1; the nesting depth reached) for a block comment read from `i`."""
+    if not nest:
+        close = line.find(closer, i)
+        return (close + len(closer) if close >= 0 else -1), depth
+    for m in _NEST.finditer(line, i):
+        depth += 1 if m.group() == "/*" else -1
+        if depth == 0:
+            return m.end(), 0
+    return -1, depth
+
+
+_NEST = re.compile(r"/\*|\*/")
+_YAML_HEADER = re.compile(r"^(?:-\s+)*(?:(?:\"[^\"]*\"|'[^']*'|[^\s#][^#]*?):\s+)?[|>][+\-0-9]*$")
+
+
+def _scan_code(lines: List[str], lang: Lang, ids: _Ids, start: int = 0, stop: Optional[int] = None) -> List[Piece]:
+    """Comment pieces of a language of the table: one piece per line of a block comment (one comment id), one per
+    line comment; text of a string, a heredoc or a YAML block scalar is no comment."""
     pieces: List[Piece] = []
-    in_block: Optional[str] = None
-    in_template = False
-    in_text_block: Optional[str] = None
-    cid = 0
-    line_comments = ext not in NO_LINE_COMMENT
-    triple = ext in TRIPLE_QUOTE
+    blk: Optional[list] = None  # [closer, depth, label, comment id] while inside a block comment
+    in_str: Optional[Tuple[Str, str]] = None
+    frames: List[list] = []  # [brace depth, the template to return to] of each `${ }` open inside a template literal
+    heredoc_end = -1
+    scalar_base: Optional[int] = None
     end = len(lines) if stop is None else stop
     for idx in range(start, end):
         line = lines[idx]
         number = idx + 1
+        if idx <= heredoc_end:
+            continue
+        if scalar_base is not None:
+            if not line.strip() or len(line) - len(line.lstrip()) > scalar_base:
+                continue
+            scalar_base = None
         i, n = 0, len(line)
         code_before = False
-        if in_block and n == 0:
-            pieces.append([number, "", True, in_block, cid])  # a blank line inside a /* */ comment
+        cut = n
+        if blk and n == 0:
+            pieces.append([number, "", True, blk[2], blk[3]])  # a blank line inside a block comment
         while i < n:
-            if in_block:
-                close = line.find("*/", i)
-                pieces.append([number, line[i:close if close >= 0 else n], not code_before, in_block, cid])
-                if close < 0:
+            if blk:
+                after, blk[1] = _block_end(line, i, blk[0], blk[1], lang.nest)
+                pieces.append([number, line[i:after - len(blk[0]) if after >= 0 else n], not code_before, blk[2], blk[3]])
+                if after < 0:
                     i = n
                     break
-                in_block, i = None, close + 2
-                if line[i:].strip() and not line[i:].lstrip().startswith(("//", "/*")):
+                blk, i = None, after
+                rest = line[i:].strip()
+                if rest and not (lang.comment_start and lang.comment_start.match(rest)):
                     pieces[-1][2] = False  # code follows the comment on its line
                 continue
-            if in_template:
-                j = i
-                while j < n and line[j] != "`":
-                    j += 2 if line[j] == "\\" else 1
-                if j >= n:
-                    i = n
+            if in_str:
+                rule, closer = in_str
+                found = _find_close(line, i, closer, rule)
+                if found is None:
+                    if not rule.multi:
+                        in_str = None
+                    i, code_before = n, True
                     break
-                in_template, i, code_before = False, j + 1, True
+                i, code_before = found.end(), True
+                if found.lastgroup == "i":
+                    frames.append([0, in_str])
+                in_str = None
                 continue
-            if in_text_block:
-                close = line.find(in_text_block, i)
-                if close < 0:
-                    i = n
-                    break
-                in_text_block, i, code_before = None, close + 3, True
-                continue
-            ch = line[i]
-            if triple and (line.startswith('"""', i) or (ext == "dart" and line.startswith("'''", i))):
-                in_text_block, i, code_before = line[i:i + 3], i + 3, True
-                continue
-            if ch == "'" and ext == "rs" and not re.match(r"'(?:\\.[^']*|[^'\\])'", line[i:]):
-                i += 1  # a Rust lifetime (`'a`), not a character literal
-                code_before = True
-                continue
-            if ch in "'\"":
-                i, code_before = _skip_quoted(line, i, ch), True
-                continue
-            if ch == "`":
-                in_template, i, code_before = True, i + 1, True
-                continue
-            if line_comments and line.startswith("//", i):
-                if line.startswith("///", i) and not line.startswith("////", i):
-                    opener = "///"
-                elif line.startswith("//!", i):
-                    opener = "//!"
-                else:
-                    opener = "//"
-                pieces.append([number, line[i + len(opener):], not code_before, opener, ids.next()])
+            m = (lang.master_expr if frames else lang.master).search(line, i)
+            if m is None:
+                if line[i:].strip():
+                    code_before = True
                 break
-            if line.startswith("/*", i):
-                opener = "/**" if line.startswith("/**", i) and not line.startswith("/**/", i) else "/*"
-                in_block, i, cid = opener, i + len(opener), ids.next()
-                if i >= n:
-                    pieces.append([number, "", not code_before, in_block, cid])
-                continue
-            if not ch.isspace():
+            if line[i:m.start()].strip():
                 code_before = True
-            i += 1
+            pos = m.start()
+            if m.lastgroup == "rb":
+                code_before = True
+                if line[pos] == "{":
+                    frames[-1][0] += 1
+                elif frames[-1][0] == 0:
+                    in_str = frames.pop()[1]
+                else:
+                    frames[-1][0] -= 1
+                i = pos + 1
+                continue
+            kind, rx, data = lang.rules[int(m.lastgroup[1:])]
+            if kind == "block":
+                got = rx.match(line, pos)
+                label, i = "/*", got.end()
+                if got.group() == "/*" and line.startswith("/**", pos) and not line.startswith("/**/", pos):
+                    label, i = "/**", pos + 3
+                blk = [got.expand(data), 1, label, ids.next()]
+                if i >= n:
+                    pieces.append([number, "", not code_before, label, blk[3]])
+                continue
+            if kind == "line":
+                if data == "#" and lang.boundary and pos and not lang.boundary.match(line[pos - 1]):
+                    i, code_before = pos + 1, True  # a `#` inside a word is no comment
+                    continue
+                pieces.append([number, line[m.end():], not code_before, data, ids.next()])
+                cut = pos
+                break
+            code_before = True
+            got = rx.match(line, pos)
+            if kind == "string":
+                if data.ctx and not re.search(data.ctx, line[:pos]):
+                    i = pos + 1  # an apostrophe inside a plain YAML scalar
+                    continue
+                i = got.end()
+                if data.close:
+                    in_str = (data, got.expand(data.close))
+                continue
+            i = got.end()
+            if kind == "heredoc":
+                term = got.group("id")
+                done = re.compile(r"\s*" + re.escape(term) + (r"\s*$" if lang.heredoc_strict else r"\b"))
+                for k in range(max(idx, heredoc_end) + 1, end):
+                    if done.match(lines[k]):
+                        heredoc_end = k
+                        break
+        if in_str and not in_str[0].multi:
+            in_str = None  # an unclosed one-line string ends with its line
+        if lang.scalars and _YAML_HEADER.match(line[:cut].strip()):
+            body = line.lstrip()
+            dashes = re.match(r"(?:-\s+)*", body).group()
+            scalar_base = len(line) - len(body) + (len(dashes) if body[len(dashes):len(dashes) + 1] not in "|>" else 0)
     return pieces
 
 
-def _scan_hash(lines: List[str], python: bool, ids: _Ids) -> List[Piece]:
+def _scan_python(lines: List[str], ids: _Ids) -> List[Piece]:
     """`#` comments outside strings; a Python docstring is a piece with the triple-quote opener. Python logical lines
     (bracket depth, decorators, multi-line signatures) decide whether a triple-quoted string is a docstring."""
     pieces: List[Piece] = []
@@ -302,7 +512,7 @@ def _scan_hash(lines: List[str], python: bool, ids: _Ids) -> List[Piece]:
             stripped = line.strip()
             if not stripped:
                 continue
-        if python and depth == 0:
+        if depth == 0:
             m = re.match(r"^[rRuUbBfF]{0,2}(\"\"\"|''')", stripped)
             if m:
                 quote = m.group(1)
@@ -323,7 +533,7 @@ def _scan_hash(lines: List[str], python: bool, ids: _Ids) -> List[Piece]:
         while i < n:
             ch = line[i]
             if ch in "'\"":
-                if python and line.startswith(ch * 3, i):
+                if line.startswith(ch * 3, i):
                     close = line.find(ch * 3, i + 3)
                     if close < 0:
                         in_triple, triple_doc = ch * 3, False
@@ -357,47 +567,9 @@ def _scan_hash(lines: List[str], python: bool, ids: _Ids) -> List[Piece]:
     return pieces
 
 
-def _scan_dash(lines: List[str], ids: _Ids) -> List[Piece]:
-    pieces: List[Piece] = []
-    in_block = False
-    cid = 0
-    for idx, line in enumerate(lines):
-        number = idx + 1
-        i, n = 0, len(line)
-        code_before = False
-        if in_block and n == 0:
-            pieces.append([number, "", True, "/*", cid])
-        while i < n:
-            if in_block:
-                close = line.find("*/", i)
-                pieces.append([number, line[i:close if close >= 0 else n], not code_before, "/*", cid])
-                if close < 0:
-                    i = n
-                    break
-                in_block, i = False, close + 2
-                if line[i:].strip() and not line[i:].lstrip().startswith("--"):
-                    pieces[-1][2] = False
-                continue
-            ch = line[i]
-            if ch == "'":
-                i, code_before = _skip_quoted(line, i, "'"), True
-                continue
-            if line.startswith("--", i):
-                pieces.append([number, line[i + 2:], not code_before, "--", ids.next()])
-                break
-            if line.startswith("/*", i):
-                in_block, i, cid = True, i + 2, ids.next()
-                if i >= n:
-                    pieces.append([number, "", not code_before, "/*", cid])
-                continue
-            if not ch.isspace():
-                code_before = True
-            i += 1
-    return pieces
-
-
 def _scan_markup(lines: List[str], ext: str, ids: _Ids) -> Tuple[List[Piece], bool]:
-    """`<!-- -->` comments; in a Vue or Svelte file a `<script>` part is scanned as JS or TS. Returns the pieces and
+    """`<!-- -->` comments; in a Vue or Svelte file a `<script>` part is scanned as JS or TS and a `<style>` part as CSS
+    (SCSS or Less with a `lang`). Returns the pieces and
     whether a `<script lang="ts">` part was seen."""
     pieces: List[Piece] = []
     in_comment = False
@@ -412,7 +584,16 @@ def _scan_markup(lines: List[str], ext: str, ids: _Ids) -> Tuple[List[Piece], bo
                 idx += 1
                 continue
             stop = next((j for j in range(idx + 1, len(lines)) if re.match(r"^\s*</script>", lines[j])), len(lines))
-            pieces.extend(_scan_c_like(lines, "ts" if ts else "js", ids, idx + 1, stop))
+            pieces.extend(_scan_code(lines, LANGS["ts" if ts else "js"], ids, idx + 1, stop))
+            idx = stop + 1
+            continue
+        if not in_comment and ext in ("vue", "svelte") and re.match(r"^\s*<style\b", line):
+            if "</style>" in line:
+                idx += 1
+                continue
+            stop = next((j for j in range(idx + 1, len(lines)) if re.match(r"^\s*</style>", lines[j])), len(lines))
+            sheet = "scss" if re.search(r"lang=[\"'](?:scss|sass|less|stylus)[\"']", line) else "css"
+            pieces.extend(_scan_code(lines, LANGS[sheet], ids, idx + 1, stop))
             idx = stop + 1
             continue
         i, n = 0, len(line)
@@ -449,12 +630,10 @@ def comment_blocks(path: str, text: str) -> Tuple[List[Block], bool]:
     lines = text.split("\n")
     ts = ext in TS_EXT
     ids = _Ids()
-    if ext in C_LIKE:
-        pieces = _scan_c_like(lines, ext, ids)
-    elif ext in HASH:
-        pieces = _scan_hash(lines, ext == "py", ids)
-    elif ext in DASH:
-        pieces = _scan_dash(lines, ids)
+    if ext in LANGS:
+        pieces = _scan_code(lines, LANGS[ext], ids)
+    elif ext in PYTHON:
+        pieces = _scan_python(lines, ids)
     else:
         pieces, ts_script = _scan_markup(lines, ext, ids)
         ts = ts or ts_script
@@ -490,19 +669,31 @@ def comment_blocks(path: str, text: str) -> Tuple[List[Block], bool]:
 
 
 def sql_comment_strings(path: str, text: str) -> List[Block]:
-    """The `COMMENT ON ... IS '...'` strings of a SQL file, one block each (not doc, not whole: no length checks)."""
+    """The `COMMENT ON ... IS '...'` strings of a SQL file (`E'...'` and `$tag$...$tag$` too), one block each (not doc,
+    not whole: no length checks)."""
     out: List[Block] = []
     for found in SQL_COMMENT_ON.finditer(text):
         i = j = found.end()
-        while j < len(text):
-            if text[j] == "'":
-                if text.startswith("''", j):
+        opener = found.group()
+        if opener.endswith("$"):
+            tag = opener[opener.rindex("$", 0, -1):]  # `$$` or `$tag$`
+            j = text.find(tag, i)
+            j = len(text) if j < 0 else j
+        else:
+            backslash = opener[-2] in "eE"
+            while j < len(text):
+                if backslash and text[j] == "\\":
                     j += 2
                     continue
-                break
-            j += 1
+                if text[j] == "'":
+                    if text.startswith("''", j):
+                        j += 2
+                        continue
+                    break
+                j += 1
         start = text.count("\n", 0, i) + 1
-        lines = [(start + k, segment.replace("''", "'")) for k, segment in enumerate(text[i:j].split("\n"))]
+        body = text[i:j] if opener.endswith("$") else text[i:j].replace("''", "'")
+        lines = [(start + k, segment) for k, segment in enumerate(body.split("\n"))]
         out.append(Block(path, start, lines, False, False))
     return out
 
@@ -533,18 +724,27 @@ def issue_key_regex(pattern: str) -> Optional[re.Pattern]:
         return None
 
 
-def _provenance_date(text: str) -> Optional[str]:
-    """The first date with a provenance word among the 3 words before it, else None."""
+def _provenance_date(text: str, today: Optional[datetime.date] = None) -> Optional[str]:
+    """The first date with a provenance word among the 3 words before it, else None. `@since` is no provenance; a
+    date after only `on` or `until` is one only when it is neither in the future (`today`, by default the day of the
+    run) nor before 2023: those are expiry and fixture dates."""
     for m in DATE.finditer(text):
-        before = re.findall(r"[A-Za-z]+", text[:m.start()].lower())[-3:]
-        if PROVENANCE_WORDS.intersection(before) or "as of" in " ".join(before):
+        before = re.findall(r"[A-Za-z]+", SINCE_TAG.sub(" ", text[:m.start()]).lower())[-3:]
+        if "as of" in " ".join(before) or PROVENANCE_WORDS.difference(("on", "until")).intersection(before):
             return m.group(0)
+        if PROVENANCE_WORDS.intersection(before):
+            try:
+                when = datetime.date(int(m.group(0)[:4]), int(m.group(0)[5:7]), int(m.group(0)[8:]))
+            except ValueError:
+                return m.group(0)
+            if DATE_FLOOR <= when <= (today or datetime.date.today()):
+                return m.group(0)
     return None
 
 
 def _cued_id(text: str) -> Optional[str]:
     for m in ID_CUED.finditer(text):
-        if CUED_ID.match(m.group(1)):
+        if CUED_ID.match(m.group(1)) and m.group(1) not in STANDARD_NAMES:
             return m.group(0)
     return None
 
@@ -567,10 +767,32 @@ def forge_doc_citation(text: str) -> Optional[str]:
     return found.group(0) if found else None
 
 
-def line_findings(text: str, key: Optional[re.Pattern], wrapper: bool = False
+def _bare_section(text: str) -> bool:
+    """Whether a `§` of the text cites no standard: no longer name of STANDARD_NAMES right before it (`RFC 7231 §`) or
+    after its number (`§ 203 StGB`)."""
+    for found in re.finditer("§", text):
+        before = text[max(0, found.start() - 45):found.start()].rsplit("§", 1)[-1].rstrip()
+        if not (SECTION_AFTER_STANDARD.search(before) or SECTION_BEFORE_STANDARD.match(text[found.end():found.end() + 40])):
+            return True
+    return False
+
+
+def _forward(text: str) -> Optional[str]:
+    """The first C5 phrase of the line, unless the line speaks of jobs or queues, or of a feature removed, deprecated,
+    supported or shipped in a later release."""
+    if SCHEDULER.search(text):
+        return None
+    for found in FORWARD.finditer(text):
+        if not (LATER_RELEASE.fullmatch(found.group(0)) and RELEASE_VERB.search(text)):
+            return found.group(0)
+    return None
+
+
+def line_findings(text: str, key: Optional[re.Pattern], wrapper: bool = False, today: Optional[datetime.date] = None
                   ) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
     """(blocking, advisory) findings of one added comment line: (code, matched text). `wrapper`: the specs live
-    outside the source repository, so a `specs/` path does not resolve."""
+    outside the source repository, so a `specs/` path does not resolve. `today`: the day C3 compares dates with
+    (default: the day of the run)."""
     blocking: List[Tuple[str, str]] = []
     advisory: List[Tuple[str, str]] = []
     match = forge_id(text) or (spec_path(text) if wrapper else None)
@@ -580,18 +802,18 @@ def line_findings(text: str, key: Optional[re.Pattern], wrapper: bool = False
     if match is not None:
         blocking.append(("C1", match))
     cited = forge_doc_citation(text)
-    if cited or "§" in text:
+    if cited or ("§" in text and _bare_section(text)):
         blocking.append(("C2", cited or "§"))
-    dated = _provenance_date(text)
+    dated = _provenance_date(text, today)
     if dated:
         blocking.append(("C3", dated))
     else:
         branch = BRANCH.search(text)
         if branch:
             blocking.append(("C3", branch.group(0)))
-    forward = FORWARD.search(text)
+    forward = _forward(text)
     if forward:
-        blocking.append(("C5", forward.group(0)))
+        blocking.append(("C5", forward))
     history = HISTORY.search(text)
     if history:
         advisory.append(("A3", history.group(0)))
