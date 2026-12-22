@@ -14,7 +14,7 @@ Context from the caller: the current feature directory, the task number and titl
 
 FULLY OVERWRITE `.claude/session-state.md` with the following template. This is a fixed-size sliding window — never append, always overwrite completely; only a `Batch gate pending:` line is carried over, under "Progress", until a gate has passed. The file must not exceed ~40 lines / ~800 tokens.
 
-When writing session-state.md, the "Tasks completed this session" counter counts the tasks this conversation completed for the current feature since it began or was last compacted. It starts at 1 when this conversation has not written the file since then, or the feature has changed: a count left by an earlier session says nothing about this one's context.
+When writing session-state.md, the "Tasks completed this session" counter counts the tasks this conversation completed for the current feature since it began or, after a compaction, since then. It starts at 1 for the first task of a conversation, the first after a compaction, and a changed feature: a count left by an earlier session says nothing about this one's context.
 
 ```
 <!-- This file is a fixed-size sliding window. Always fully overwritten, never appended. Max ~40 lines. -->
@@ -56,7 +56,7 @@ After writing session-state.md, verify its line count. If over 40 lines, trim ol
 If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWRITE the file:
 
 1. Read the current session-state.md
-2. Increment "Tasks completed this session" by 1 (when Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is)
+2. "Tasks completed this session": count the fix as a task, as above (when Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is)
 3. Update "Last completed" to reference this bug fix (use the commit message as the title)
 4. Update "Files Modified Recently" with the files changed in this fix
 
@@ -64,7 +64,7 @@ Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Fi
 
 ## Context Health Check
 
-A batch with tasks left in its queue skips this section: `/frg:implement` 5.3 pauses by itself when the context is nearly full. Otherwise recommend a compaction, and leave the choice to the user, when a `CONTEXT GUARD` message appeared since this task started; without the guard (`.claude/hooks/forge/context-guard.py` is not installed), when the "Tasks completed this session" count is 6 or more:
+A batch with another task after this one skips this section: `/frg:implement` 5.3 pauses by itself when the context is nearly full. Otherwise recommend a compaction, and leave the choice to the user, when a `CONTEXT GUARD` message appeared since this task started; without the guard (`.claude/hooks/forge/context-guard.py` is not installed), when the "Tasks completed this session" count is 6 or more:
 
 ```
 🔴 Context maintenance: [the guard's message in a few words, or: N tasks completed this session]. Recommended before continuing:
