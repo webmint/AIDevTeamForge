@@ -91,21 +91,21 @@ Count source files under the search scopes (Phase 1 step 5a; the Source Root whe
 ### Cadence set (`--since-last`)
 
 The file set is the union of:
-- the files under the search scopes changed since the previous audit (`git diff --name-only <base>..<integration ref> -- <search scopes>`). `<base>` is the commit that added the previous report; when that report was never committed, or in wrapper mode (the report and the sources are in different repositories), the last commit of the sources on or before the report's date (`git rev-list -1 --before=<date> <integration ref>`);
+- the files under the search scopes changed since the previous audit (`git diff --name-only <base>..<integration ref> -- <search scopes>`). `<base>` is the commit that added the previous report; when that report was never committed, or in wrapper mode (the report and the sources are in different repositories), the last commit of the sources on or before the date in its file name (`git rev-list -1 --before="<date> 23:59:59" <ref>`). In wrapper mode `<ref>`, here and in the diff, is the first of `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` that resolves in the source repository;
 - the files cited by the open themes (Phase 1 step 7), so a theme is re-measured even where nothing changed.
 
 Count and fan out this set as in broad mode. The structural lens (Phase 3.5) still runs over the whole search scope: duplication and single sources are cross-module questions, and a copy added to a changed file matters only next to the unchanged original.
 
 ### Narrow mode (`--uncommitted` / file / directory) — simplified pipeline
 
-- **`--uncommitted`**: collect the changed files with `git diff --name-only`, `git diff --cached --name-only` and the new ones with `git ls-files --others --exclude-standard`. If no uncommitted changes, stop with: `No uncommitted changes. Use --full or specify a path.`
+- **`--uncommitted`**: collect the changed files with `git diff --name-only`, `git diff --cached --name-only` and the new ones with `git ls-files --others --exclude-standard`, under the search scopes, never `audits/`. If no uncommitted changes, stop with: `No uncommitted changes. Use --full or specify a path.`
 - **File path**: read the file (full content even if `:start-end` line range given). If line range specified, mark it as the focus area but include the full file for context. Read up to 3 import-related files for cross-file logic flow.
 - **Directory path**: glob source files in the directory, exclude tests/config/assets. If more than 20, prioritize by criticality heuristic (auth, API, data access).
 
 **Pipeline simplifications for narrow mode**:
 - **Skip the recurring-issues lookup** (Phase 1 step 6). The narrow target may not be in any spec, and cross-feature drift isn't the question being asked.
 - **No module fan-out**. Run all available agents on the same input set, single-batch.
-- **Cross-agent consensus still applies** but on narrower input it will be rare — that's fine.
+- **Cross-agent consensus still applies** (rare on a narrow input).
 - **Force-rank still runs** but produces a Top 5 (not Top 10).
 - **No structural lens** (Phase 3.5), no theme status and no triage draft: a narrow target cannot show cross-module structure.
 
@@ -117,7 +117,7 @@ First `mkdir -p audits` (Phase 1 step 4); when `audits/.gitignore` does not exis
 2. Append the **Adversarial Preamble** (verbatim, see below).
 3. Append the **Mislogic Hunt Checklist** (verbatim, see below).
 4. Append the agent-specific focus block (see 3.1).
-5. Append the target files, constitution rules, MEMORY.md excerpts, the "Recurring Issues to Verify" list from Phase 1 step 6 (broad mode), and the Source Root (Phase 1 step 4).
+5. Append the target files, constitution rules, MEMORY.md excerpts, the "Recurring Issues to Verify" list (Phase 1 step 6), and the Source Root (Phase 1 step 4).
 6. Append the **Output Contract** (see 3.2 — every agent must follow it identically so the parent can parse it).
 7. **Append the closing mode reminder as the very last instruction** (see 3.3) — the most-recent instruction wins over the agent's baked-in polite tone.
 8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` instead of returning them inline. The parent will stream-consolidate from these temp files in Phase 4.
@@ -329,7 +329,7 @@ or layering rule) is Critical and tagged [CONSTITUTION-VIOLATION]. Never report 
 
 ## PHASE 4 — Stream-Consolidate, Verify, & Rank
 
-**Critical**: do NOT load all findings from all agents into context at once. The parent command must stream them. Also: **verify every finding before accepting it** — adversarial mode invites hallucination, and grounding checks are the antidote.
+**Critical**: do NOT load all findings from all agents into context at once. The parent command must stream them, and validates every finding before accepting it (4.2).
 
 ### 4.1 — Stream agent outputs
 
@@ -370,17 +370,16 @@ After every agent's output is streamed in:
 
 **No semantic matching.** "Similar findings" do NOT merge. The parent command does not get to decide that two differently-worded findings are "really the same" — that path leads to confabulated consensus.
 
-### 4.4 — Recurring-issues mapping (broad mode only)
+### 4.4 — Recurring-issues mapping
 
 For each entry in the Phase 1 step 6 "Recurring Issues to Verify" list:
 
-1. Extract the past finding's file path and a 5–10 word "fingerprint" of its description (the most distinctive nouns/verbs).
-2. Check the working list for findings whose `(file_path, pattern)` matches the past finding's `(file_path, fingerprint)` exactly. **No fuzzy matching** — exact substring on both fields.
+1. Extract the past finding's file path and one distinctive identifier or quoted phrase from it (the fingerprint).
+2. A working-list finding matches when the fingerprint occurs verbatim (case-insensitive) in its Evidence, Pattern or "Why it's wrong". **No fuzzy matching**: the parent never judges that two findings are "really" the same.
 3. Apply mapping:
-   - **No match in working list**: tag the past entry "RESOLVED" in the report's Recurring Issues table. Do not add to working list.
-   - **Match in working list at same file**: tag the working-list finding `[RECURRING]` and bump severity one level.
-   - **Match in working list at additional files** (same fingerprint, different file paths): tag `[RECURRING-SPREAD]` and bump severity by two levels (capped at Critical).
-4. **Algorithmic only.** The parent does not LLM-judge whether two findings are "really" the same recurring issue. Exact match or no match.
+   - **No match**: in the report's Recurring Issues table, "RESOLVED" when this audit read the file, "NOT RE-CHECKED" when the file was outside its file set (sampled out; unchanged under `--since-last`). Not added to the working list.
+   - **Match at the same file**: tag the working-list finding `[RECURRING]` and bump severity one level.
+   - **Matches at other files too**: tag `[RECURRING-SPREAD]` and bump severity by two levels (capped at Critical).
 
 ### 4.5 — Force-rank the Top 10
 
@@ -483,7 +482,7 @@ Force-ranked across all buckets. Fix these first.
 | Past Review | Finding | Status |
 |---|---|---|
 | specs/003-foo/review.md | Null check bypass in X | STILL PRESENT, SPREAD TO 4 FILES |
-| specs/005-bar/review.md | Race condition in Y | RESOLVED |
+| specs/005-bar/review.md | Race condition in Y | RESOLVED / NOT RE-CHECKED |
 
 ## Structure
 (Broad mode; from the structural lens, Phase 3.5. Omitted in narrow mode.)

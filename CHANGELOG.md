@@ -5,6 +5,28 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.70.18] - 2026-12-22
+
+The `/frg:audit` review (a logic pass and a duplication pass). The command is not split: the compaction measurement of 1.66.0 showed a command body comes back whole, so its size alone is no reason.
+
+### Fixed
+- **Recurring issues can match.** The check compared a finding's one-line pattern name with 5–10 words of a past review finding, so nothing ever matched and every past Critical was reported resolved. Now a past finding's distinctive identifier or quoted phrase is searched in each finding's evidence, pattern and explanation. A past finding in a file this audit did not read (sampled out, or unchanged under `--since-last`) is reported as not re-checked, never as resolved.
+- **`--since-last` has a base without a committed report.** The changed files were taken from the commit that added the previous report, which a report left uncommitted (the default) does not have. Then, and in wrapper mode (the report and the sources live in different repositories), the base is the last source commit on or before the report's date, on the source repository's own default branch.
+- **The default branch is read** from `.claude/project-config.json`; the integration-ref chain used it without reading it.
+- **`--uncommitted` sees new files** (untracked, under the search scopes, never `audits/`).
+- **Recent reviews are dated by their last commit**, not the file's modification time, which is the checkout time after a clone.
+- **One rule for module batching**: Phase 3.4 said module fan-out happens above 200 files; Phase 2 fans out by module at 50–200 files and samples above that.
+
+### Changed
+- Said once: the Source Root and the `audits/` location (three statements), the facts-only prompt rule, the temp-file deletion, the exact-match rule of the recurring check, the two "without an issue tracker" notes. A history reference and a note about the Forge repository's own audit file removed.
+- `audit.md`: 49,048 → 48,749 bytes; the size test's ceiling lowered to match.
+- Docs: `docs/other-commands.md` (the `--since-last` base, untracked files, module batching, not re-checked recurring issues).
+- Template version: 1.70.17 → 1.70.18
+
+### For existing projects
+- `update.sh` replaces `frg/audit.md`; an edited copy is backed up. No setting changes.
+- Not measured: checked by reading and an independent review.
+
 ## [1.70.17] - 2026-12-22
 
 The documentation checked against the commands after the 1.70.x reviews. Documentation only; no command changes.
