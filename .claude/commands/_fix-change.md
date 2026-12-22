@@ -30,6 +30,8 @@ Read by `/frg:fix` when its input is a change (`frg/fix.md` 1.0), and by `_recov
 **Answers**: [each reading with the user's answer, or "the spec"]
 ```
 
+When **File(s)** (tests aside) lists more than 5 files, run `fix.md` 1.3's scope check first.
+
 - **Direct change**: HARD GATE: the user's confirmation is the approval.
 - **Change spec**: the spec is approved; the gate confirms File(s), Approach, Agent and Risk. Autonomous point `fix`: self-confirm and record it in the report.
 
@@ -38,10 +40,14 @@ Read by `/frg:fix` when its input is a change (`frg/fix.md` 1.0), and by `_recov
 ```markdown
 ## Fix
 Change: [After, one line]
+Bug file: [bugs/NNN-*.md | none]
 Type: change
 Spec: [specs/<KEY|NNN>-* | none]
 Now: [one line]
 Answers: [each reading and answer, or "the spec"]
+Approach: …
+Test: …
+Agent: …
 ```
 
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")

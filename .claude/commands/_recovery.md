@@ -75,7 +75,7 @@ Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
 
 Then check the Phase field in wip.md to determine where execution was interrupted:
 
-For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
+For `fix`, the `## Fix` block is the approved diagnosis (a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
 - **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix`: `git log --oneline <Rollback Point commit>..HEAD` still lists `[WIP]` commits → run 8.1 from the start; it lists none and `git diff --cached --quiet` fails → the reset ran: run the commit only; otherwise the squash is done: continue at 8.1.1.
@@ -99,7 +99,7 @@ For `fix`, when wip.md's `Type` is `change`, read `.claude/commands/_fix-change.
 **If Rollback and skip/abandon:**
 - Same git reset as above — read checkpoint hash from wip.md, validate, then reset (including source repo rollback if applicable)
 - **implement only**: Update the task file — set status back to `Pending`. Inform user the task is pending.
-- **fix**: Inform user the state is cleared and they can handle it manually.
+- **fix**: set the `Bug file:` of wip.md back to `Open` when there is one. Inform user the state is cleared and they can handle it manually.
 - Delete `.claude/wip.md`
 
 **If Keep changes, mark manual / clear marker:**

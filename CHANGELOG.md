@@ -5,6 +5,30 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.71.2] - 2026-12-22
+
+The `/frg:fix` review (a logic pass and a duplication pass).
+
+### Fixed
+- **A resumed fix knows what was approved.** The crash marker held only a one-line description, so a new session that chose "Resume" had no root cause, approach, copies decision or test decision for the repair agent, the code review and the report, and never learned which bug file to close. The `## Fix` block of `wip.md` holds the whole approved diagnosis and the bug file now (a change: its approach, test, agent and bug file too), and recovery reads it.
+- **You decide about the siblings.** The class sweep finds other places with the same kind of mistake, but the diagnosis you approve did not show them; you read of them in the final report. They are a line of the diagnosis now, with the ones the fix covers, and the rest get an offer of a bug file.
+- **A bug goes In Progress when the fix starts.** The status changed on reading the file, so a fix stopped at the scope check or the diagnosis left the bug In Progress with nobody on it. A rollback sets it back to Open.
+- **Wrong input stops.** A bug path that does not exist was treated as a bug's description, and a feature spec's directory as a bug in words. A bug that is already Fixed asks whether it came back.
+- **The whole bug file is used**: expected and actual behaviour, evidence and every listed file (before: the description, the severity and the first file).
+- **The constitution guard runs first**, not after the diagnosis.
+- **A doc comment the tech-writer corrects is checked**: it changed source files after the last type check and lint.
+- **The 5-file check covers a change too** at its gate, as the documentation said.
+- In wrapper mode the bug file's fix notes name the source commit. A bug of a feature ends with the next step, `/frg:verify`.
+
+### Changed
+- Said once: the facts-only prompt rule (four copies), the reviewer's second input, the scope constraint, the documentation line of the report, the tech-writer's two-part prompt.
+- Docs: `docs/other-commands.md`.
+- Template version: 1.71.1 → 1.71.2
+
+### For existing projects
+- `update.sh` replaces `frg/fix.md`, `_fix-change.md` and `_recovery.md`; an edited copy is backed up. No setting changes. A `wip.md` from an older version still resumes; in a new session you are asked for the root cause and the bug file.
+- Not measured: checked by reading and an independent review.
+
 ## [1.71.1] - 2026-12-22
 
 The `/frg:review-pr` review (a logic pass and a duplication pass, checked against `/frg:review` as it is after 1.70.12–1.70.16).
