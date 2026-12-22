@@ -314,6 +314,8 @@ def rebase(profile_path: str) -> int:
             raise RatchetError(f"rebase: {source} has uncommitted changes")
         if git_read.text(source, "rev-list", "--count", f"{ref}..HEAD").strip() != "0":
             raise RatchetError(f"rebase: {source} has commits that are not on {ref}; their growth must not become the baseline")
+        if head != tip:
+            raise RatchetError(f"rebase: {source} is behind {ref}; bring it up to date first")
         counts = {entry["name"]: measure(entry["countCommand"], repo) for entry in ratchets}
     except quality_profile.MissingProfile:
         print(f"ratchet: {quality_profile.MISSING}")

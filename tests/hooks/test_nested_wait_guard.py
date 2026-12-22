@@ -475,6 +475,9 @@ class GuardHook(HookCase):
         handback = [self.r.use("h1", HANDBACK, {"message": "status: done"}), self.r.result("h1")]
         for records in ([self.turn()], handback, self.r.shell("s1", "b1") + [self.r.notify("b1"), self.turn()]):
             self.nested("AG1", records)
+            if records[0] is not handback[0] and len(records) > 1:  # it launched work: a notification may still wake it
+                self.assertEqual(self.run_with(launched).returncode, 2, records)
+            os.utime(os.path.join(self.tmp, "agent-AG1.jsonl"), (1, 1))
             self.assertEqual(self.run_with(launched).returncode, 0, records)
             self.assertEqual(self.run_with(launched + [self.r.waiting("AG1")]).returncode, 0, records)
 
@@ -485,6 +488,7 @@ class GuardHook(HookCase):
                         self.r.refused_handback("h1"), self.r.shell("s1", "b1") + [self.turn()],
                         self.r.agent("u9", "AG9") + [self.turn()]):
             self.nested("AG1", records)
+            os.utime(os.path.join(self.tmp, "agent-AG1.jsonl"), (1, 1))
             self.assertEqual(self.run_with(launched).returncode, 2, records)
 
     def test_early_handback_and_waiting_blocked_shapes_are_denied(self):

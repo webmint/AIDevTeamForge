@@ -57,8 +57,8 @@ Run by the conductor at its rebase points, after the wrapper branch. `<ref>`: th
 1. `git -C $SOURCE_ROOT status --porcelain` prints nothing; otherwise tell the user what is uncommitted and wait. `git -C $SOURCE_ROOT fetch <PUSH_REMOTE>`.
 2. `<ref>` has nothing the branch lacks (`git -C $SOURCE_ROOT rev-list --count HEAD..<ref>` is 0): done.
 3. The branch is on a remote (`git -C $SOURCE_ROOT branch -r --contains HEAD` prints anything) and HEAD is not an ancestor of `<ref>`: do not rebase; add an open item "the client branch is pushed and behind `<ref>`".
-4. HEAD is an ancestor of `<ref>` (nothing of this feature yet): `git -C $SOURCE_ROOT merge -q --ff-only <ref>`. Otherwise `git -C $SOURCE_ROOT rebase -q <ref>`; a conflict: `git -C $SOURCE_ROOT rebase --abort`, then a **rebase** runner whose Branch and ref are the source repository's.
-5. Before the `plan` runner, when the binding sets `ratchets`: `python3 scripts/forge/ratchet.py rebase`, and commit a changed baseline file by path (`[WIP] Ratchet baselines: rebase`). Its `RAISED` lines came with other people's merges: hand them to the plan runner.
+4. HEAD is an ancestor of `<ref>` (nothing of this feature yet): `git -C $SOURCE_ROOT merge -q --ff-only <ref>`. Otherwise `git -C $SOURCE_ROOT rebase -q <ref>`; a conflict: `git -C $SOURCE_ROOT rebase --abort`, then a **rebase** runner whose Inputs say "source repository", with the branch and `<ref>`.
+5. Before the `plan` runner, when the binding sets `ratchets`: `python3 scripts/forge/ratchet.py rebase`, and commit a changed baseline file by path (`[WIP] Ratchet baselines: rebase`). Its `RAISED` lines came with other people's merges: hand them to the plan runner. Exit 2 because the branch already has commits: keep the baselines and go on; another reason: show it to the user.
 
 ## Pull Request
 

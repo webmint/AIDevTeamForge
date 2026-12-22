@@ -33,8 +33,9 @@ name are recognised.
 
 A notification can also never come, or say "waiting on its own background work" with no word after it, although the
 agent has long finished (124 of 125 pending agents in 11,088 saved transcripts). So before an agent counts as pending,
-its own transcript (`agent-<id>.jsonl` beside the caller's) is read: an agent that ended its turn or handed back, was
-not written to since, and has no unfinished work of its own, is finished (`finished_by_itself`).
+its own transcript (`agent-<id>.jsonl` beside the caller's) is read: an agent that ended its turn or handed back, got
+no message since, and has no unfinished work of its own, is finished (`finished_by_itself`). One that ended a turn after
+launching work of its own may still be woken by that work's notification, so it must have been quiet for a minute.
 
 Allowed anyway:
   - a real STOP: the message has a `status: blocked` field, a `blockers:` field with a STOP number, and a `nested:`
@@ -66,6 +67,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from typing import Any, NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -79,6 +81,7 @@ LOG_NAME = os.path.join("forge", "nested-wait-guard.log")
 LOOP_LIMIT = 2
 # Newest subagent transcripts searched for this call's tool_use_id when no direct path is known.
 SEARCH_CAP = 32
+QUIET_SECONDS = 60
 SEARCH_CHUNK = 1 << 20
 # The tool that launches an agent: the current name and the legacy one.
 AGENT_TOOLS = frozenset({"Agent", "Task"})
@@ -325,7 +328,7 @@ def finished_by_itself(folder: str, agent_id: str, depth: int = 0) -> bool:
         return False
     last: dict[str, Any] = {}
     handed_back: set[str] = set()
-    ended = False
+    ended = returned = False
     try:
         with open(path, "rb") as handle:
             for line in handle:
@@ -345,11 +348,14 @@ def finished_by_itself(folder: str, agent_id: str, depth: int = 0) -> bool:
                     ended = message.get("stop_reason") in ("end_turn", "stop_sequence") and not any(
                         b.get("type") == "tool_use" for b in blocks)
                 else:  # a user record after the end is a new message to the agent, except the result of its hand-back
-                    ended = any(b.get("type") == "tool_result" and b.get("is_error") is not True
-                                and str(b.get("tool_use_id")) in handed_back for b in blocks)
+                    ended = returned = any(b.get("type") == "tool_result" and b.get("is_error") is not True
+                                           and str(b.get("tool_use_id")) in handed_back for b in blocks)
         if not last or not ended:
             return False
-        own = scan(load_records(path)).pending
+        replay = scan(load_records(path))
+        if replay.launched and not returned and time.time() - os.path.getmtime(path) < QUIET_SECONDS:
+            return False
+        own = replay.pending
     except OSError:
         return False
     return all(item.kind == "agent" and finished_by_itself(folder, item.id, depth + 1) for item in own)
