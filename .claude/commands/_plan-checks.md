@@ -93,6 +93,17 @@ One row per entry point the feature adds or changes, reads included:
 - A row whose scale is an estimate is a Warning until a figure exists. It is never a stop.
 - A missing table, row or column for a path this section covers is a Warning. The reviewer repeats the "Runs it twice" search; a layer the plan missed is a Warning.
 
+## What the Gate Also Asks
+
+The plan gate looks for these; write each only when the plan has the thing, in one line, in the section named (a plan without `contracts.md`: in "Risk Assessment"). Write nothing for the others, no "n/a".
+- **Who can write each store** ("Runtime", one line per store under the Write paths table; that table is about retries, this is about access): every way a role can write it (an operation, a direct write, a job, an operator), and where the plan's rules hold on each, or how it is closed.
+- **Numeric inputs** (`contracts.md`): the bounds of each, and the named error for a value outside them or not finite.
+- **A command that writes or deletes files** (`contracts.md`): the allowed root, the protected paths, what a root argument or another letter case does, the dry-run default.
+- **A per-request cap on something shared** (connections, locks, memory; "Risk Assessment"): the cap times the callers, against the system's limit, with the deployment setting that holds it.
+- **A committed artifact made from sensitive data** (a hash, a mask; "Risk Assessment"): whether it can be reversed.
+- **Registration** ("Copies and Hubs", a line under the table): every shared place the feature must be added to (a route list, a composition root, a message catalog, a per-kind map), and the check that fails when the entry is missing.
+- **A closed set two or more modules use** (Reuse Map): its one typed registry, with the exhaustiveness check.
+
 ## CI-unrun tests
 
 The QA lens checks the test the plan names as each criterion's proof against the project's CI configuration: the workflow, pipeline and job files of the repository the tests live in (under the Source Root in wrapper mode), followed through the commands they call to the test runner's include and exclude patterns.
