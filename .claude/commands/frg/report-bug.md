@@ -19,9 +19,11 @@ Extract from `$ARGUMENTS`:
 2. **File** (optional): Value after `--file` flag
 3. **Severity** (optional): Value after `--severity` flag — must be one of: Critical, Warning, Info. Defaults to Warning; Critical only when the user says so or the bug clearly prevents core functionality
 
-If `$ARGUMENTS` is empty, ask the user to describe the bug before proceeding. Several bugs in one message: one file each; Phases 2–4 run per bug.
+Several bugs in one message: one file each; Phases 2–4 run per bug.
 
 If `--file` is provided, verify the file exists. If it doesn't, warn the user but continue (the bug report is still useful without a valid file path).
+
+An open bug in `bugs/` that already describes the same defect: show it and ask whether to add this report to its Evidence instead of filing a second one.
 
 ## PHASE 2: Determine Next Bug Number
 
@@ -83,6 +85,6 @@ Bug reported: bugs/NNN-short-description.md
   Severity: [severity]
   File(s): [file path or "not specified"]
 
-To fix this bug, run: /frg:fix bugs/NNN-short-description.md
-To escalate to a full spec: /frg:specify "Bug NNN: [title]"
+Not committed. To fix this bug, run: /frg:fix bugs/NNN-short-description.md
+To escalate to a full spec: /frg:specify "[title], as described in bugs/NNN-short-description.md"
 ```

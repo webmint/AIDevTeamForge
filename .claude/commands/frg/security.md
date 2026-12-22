@@ -15,7 +15,7 @@ On-demand security review of specific files, directories, or the entire codebase
 - `$ARGUMENTS` — File path (with optional `:start-end` line range), directory path, `--full`, or empty.
   - **File path**: Review that specific file. If line range provided, focus on that section but read the full file for context.
   - **Directory**: Review all source files in that directory (exclude `node_modules`, `dist`, `build`, `__pycache__`, etc.).
-  - **Empty**: Review all uncommitted changes (`git diff` + `git diff --cached`).
+  - **Empty**: Review all uncommitted changes, new files included.
   - **`--full`**: Full codebase security scan. Uses module-based subagent strategy for large codebases.
 
 ## PHASE 1: Load Context
@@ -24,6 +24,7 @@ On-demand security review of specific files, directories, or the entire codebase
    - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:security`."
 2. Read `.claude/memory/MEMORY.md` — check for known security pitfalls
 3. Read `CLAUDE.md` — note Source Root (for wrapper mode), project type, framework
+4. `.claude/agents/security-reviewer.md` must exist; otherwise stop: "No security-reviewer agent installed: run `/frg:setup-wizard`."
 
 ## PHASE 2: Determine Scope
 
@@ -35,16 +36,16 @@ On-demand security review of specific files, directories, or the entire codebase
 ### If directory provided:
 1. Glob all source files in the directory (exclude test files, config files, assets)
 2. If more than 20 files, prioritize: files handling user input, auth, API calls, data storage, file operations
-3. Read prioritized files (up to 20)
+3. Read prioritized files (up to 20); the rest go under "Not Checked"
 
 ### If empty (uncommitted changes):
-1. Run `git diff` and `git diff --cached` (wrapper mode: `git -C <Source Root>`) to identify changed files
+1. Run `git diff HEAD --name-only` and `git ls-files --others --exclude-standard` (wrapper mode: `git -C <Source Root>`) to identify changed and new files
 2. Read the changed files completely
 3. If no uncommitted changes, inform user: "No uncommitted changes found. Specify a file, directory, or use `--full` for full codebase scan."
 
 ### If `--full`:
 
-**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, scan that path.
+**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, scan that path. When `.claude/quality-profile.json` sets `searchScopes`, scan only inside them, minus `generatedDirs` (`python3 scripts/forge/quality_profile.py scopes`).
 
 Count source files (exclude `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `vendor`, test files):
 
@@ -64,6 +65,8 @@ Launch one security-reviewer subagent per module on priority files only.
 
 ## PHASE 3: Launch Security Review
 
+Every agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and, in every mode, the line "A constitution violation is Critical." Up to 4 agents run at once.
+
 ### Targeted mode (file, directory, uncommitted)
 
 Launch the **security-reviewer** agent with:
@@ -73,19 +76,15 @@ Launch the **security-reviewer** agent with:
 4. Related files for data flow context (if file mode)
 5. Instruction: "Review the provided code for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read up to 3 related files it passes through (file mode: the related files given)."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
-
 ### Full codebase mode
 
 For each module/batch, launch a security-reviewer subagent with:
 1. The module's source files
 2. Constitution security rules
-3. Instruction: "Scan for security vulnerabilities. Focus on: hardcoded secrets, injection vectors, auth gaps, unsafe code patterns, data exposure, input validation gaps. Return structured findings: file:line, severity and a specific remediation for each. Trace user input from its entry point to storage and output within your module."
-
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+3. MEMORY.md security-related entries
+4. Instruction: "Scan for security vulnerabilities. Focus on: hardcoded secrets, injection vectors, auth gaps, unsafe code patterns, data exposure, input validation gaps. Return structured findings: file:line, severity and a specific remediation for each. Trace user input from its entry point to storage and output within your module."
 
 After all subagents complete, consolidate:
-- Merge all findings
 - Deduplicate overlapping issues (same pattern in multiple files → one finding with multiple locations)
 - Sort by severity (Critical → High → Medium → Info)
 
@@ -114,6 +113,7 @@ After all subagents complete, consolidate:
 - [observation]
 
 ### Not Checked
+- Files in scope that were not read: [count and their directories; omit when all were read]
 - Dependency vulnerabilities (run `npm audit` / `pip audit` / `cargo audit` separately)
 - Runtime behavior (requires dynamic testing)
 - Infrastructure configuration (outside code scope)

@@ -117,12 +117,12 @@ Source: `.claude/commands/frg/report-bug.md`, `.claude/storage-rules.md` (Bug Re
 
 | Argument | What is reviewed |
 |---|---|
-| (empty) | Your uncommitted changes (in wrapper mode, those of the source repository). If there are none, it says so and asks for a target |
+| (empty) | Your uncommitted changes, new files included (in wrapper mode, those of the source repository). If there are none, it says so and asks for a target |
 | A file, optionally with a line range | That file, plus up to 3 files it imports or that import it, so data flow can be traced |
 | A directory | Its source files; above 20, the ones handling user input, auth, API calls, storage and files come first |
 | `--full` | The whole codebase: one agent under 50 files, one agent per top-level module for 50 to 200, and above 200 a sample of the riskiest files (entry points, auth, API handlers, data access, configuration, input handling, file operations) per module |
 
-The agent gets the constitution's security-related rules (project rules override generic advice) and the security pitfalls from memory. The report groups findings as Critical (exploit risk), High, Medium and Info, each with file and line, a CWE id for Critical and High, and a concrete fix. It always ends with a **Not Checked** section (dependency vulnerabilities, runtime behaviour, infrastructure, cryptography correctness), because this is code review and not a penetration test.
+The agent gets the constitution's security-related rules (project rules override generic advice) and the security pitfalls from memory. The report groups findings as Critical (exploit risk), High, Medium and Info, each with file and line, a CWE id for Critical and High, and a concrete fix. It always ends with a **Not Checked** section (dependency vulnerabilities, runtime behaviour, infrastructure, cryptography correctness), which also counts the files in scope that were not read, because this is code review and not a penetration test.
 
 Note the default: empty means uncommitted changes here, while for `/frg:audit` empty means the whole codebase.
 
@@ -279,17 +279,17 @@ Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.
 
 ## /frg:refresh-docs: bring docs/ back in line with the code
 
-`/frg:refresh-docs` updates only the documentation affected by code that changed since `docs/` was last committed. It is the light alternative to re-running `/frg:onboard`, and it needs an existing `docs/` folder (otherwise it tells you to run `/frg:onboard` first).
+`/frg:refresh-docs` updates only the documentation affected by code that changed since `docs/` was last committed. It is the light alternative to re-running `/frg:onboard`, and it needs an existing `docs/` folder (otherwise it tells you to run `/frg:onboard` first). It stops when something is staged or `docs/` has uncommitted changes, so your edits never end up in its commit.
 
 | Argument | Scope |
 |---|---|
-| (empty) | Source files changed since the last commit that touched `docs/`, plus uncommitted changes. In wrapper mode the source repository is compared from its last commit before that docs commit |
+| (empty) | Source files changed since the last commit that touched `docs/`, plus uncommitted changes and new files. In wrapper mode the source repository is compared from its last commit before that docs commit |
 | `--since <commit>` | Source files changed since that commit |
 | `--module <name>` | Every source file in that module, regardless of history |
 | `--all` | Hands over to `/frg:onboard`, which rescans everything and keeps existing docs |
 
-It groups the changed files by module and shows you the scope (base commit, files per module, which docs will be updated or checked), then **waits for your confirmation**. Up to 20 files go to one tech-writer run; 21 to 50 get one run per module (up to 3 in parallel); above 50 it recommends `--all`. The tech-writer, in refresh mode, documents new public APIs, updates changed ones, removes deleted ones, may correct a doc comment only where the change made it wrong (it adds none), and updates `docs/architecture.md` if cross-module patterns moved.
+It groups the changed files by module and shows you the scope (base commit, files per module, which docs will be updated or checked), then **waits for your confirmation**. Up to 20 files go to one tech-writer run; 21 to 50 get one run per module (up to 3 in parallel); above 50 it recommends `--all` and you decide. The tech-writer, in refresh mode, documents new public APIs, updates changed ones, removes deleted ones, may correct a doc comment only where the change made it wrong (it adds none), and updates `docs/architecture.md` if cross-module patterns moved.
 
-Afterwards the type check and lint are re-run on any touched source file to prove no logic changed (a failure reverts those files), and the docs are checked for references to real functions and working cross-links. It then commits only the documentation files and the corrected source files as `docs: refresh documentation for <modules>` (in wrapper mode the corrected source files are committed in the source repository, with its own message form), and reports what was updated, created and skipped, with reasons.
+Afterwards the type check and lint are re-run on any touched source file to prove no logic changed (a failure reverts the file it is in). A source file that already had uncommitted changes is only read: it is never edited or reverted, and a wrong doc comment in it is reported to you. The docs are checked for references to real functions and working cross-links. It then commits only the documentation files and the corrected source files as `docs: refresh documentation for <modules>` (in wrapper mode the corrected source files are committed in the source repository, with its own message form), and reports what was updated, created and skipped, with reasons.
 
 Source: `.claude/commands/frg/refresh-docs.md`
