@@ -1,8 +1,8 @@
-# /frg:onboard — Deep Codebase Onboarding & Documentation Generation
+# /frg:onboard — Document an Existing Codebase
 
-You are running the onboarding process for an existing codebase. This command performs a deep scan of the entire project and generates comprehensive documentation that serves as the **knowledge base for all Claude Code agents**.
+Reads the whole project once and writes its documents under `docs/`, which the later commands and their agents read to find what exists before they specify, plan or change anything.
 
-Run it once, after `/frg:constitute`; later changes go through `/frg:refresh-docs`, whose `--all` comes back here. It delegates ALL scanning and documentation work to the **tech-writer agent** operating in **onboarding mode**.
+Run it once, after `/frg:constitute`; later changes go through `/frg:refresh-docs`, whose `--all` comes back here. **Tech-writer** agents read the code and write; this session plans the documents, launches the agents and checks the result.
 
 ## Prerequisites
 
@@ -13,137 +13,85 @@ Run it once, after `/frg:constitute`; later changes go through `/frg:refresh-doc
 
 If any prerequisite is missing, inform the user and suggest running the missing command first.
 
-## PHASE 1: Prepare Onboarding Context
+## PHASE 1: Plan the Documents
 
-### 1.1: Gather Project Knowledge
+Read `.claude/commands/_project-docs.md` first: the structure and the kinds of documents.
 
-Read the following files and extract the key information the tech-writer will need:
+### 1.1: Project Brief
 
-1. **`CLAUDE.md`** — project name, type, framework, language, project structure, dev commands
-2. **`constitution.md`** — architecture rules, layer boundaries, naming conventions, domain entities, key patterns
-3. **`.claude/memory/MEMORY.md`** — any pre-seeded knowledge from setup wizard
-
-Compile a **project brief** — a concise summary (~50 lines max) containing:
+From `CLAUDE.md`, `constitution.md` and `.claude/memory/MEMORY.md`, compile a brief of at most 50 lines for the agents:
 - Project name, type, stack
 - Architecture pattern and layer boundaries
-- Key domain entities and relationships (from constitution)
-- Naming conventions
-- Error handling pattern
+- Key domain entities and relationships
+- Naming conventions and error handling pattern
 - Module/directory organization
 
-### 1.2: Map Project Structure
+### 1.2: Document Plan
 
-**Source Root awareness**: If `CLAUDE.md` specifies a Source Root other than `.`, use that path as the starting point for the source tree scan. All module paths will be relative to the workspace root (e.g., `SOURCE_ROOT/src/auth/`, not `src/auth/`). Claude artifacts (`specs/`, `docs/`) remain at the workspace root.
+List the source files. A Source Root other than `.` in `CLAUDE.md` is where the scan starts; paths stay relative to the workspace root (`SOURCE_ROOT/src/auth/`, not `src/auth/`). **Exclude**: `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `.next`, `.nuxt`, `vendor`, `coverage`, `.claude`, `specs`, `docs`, generated and lock files, binary and asset files.
 
-Get the full directory tree of source files. **Exclude**: `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `.next`, `.nuxt`, `vendor`, `coverage`, `.claude`, `specs`, `docs`, lock files, binary/asset files.
+Divide them into **areas**, each a behaviour of the product or a module others use, and write the plan as a table: document, the directories and files it covers, its source file count.
+- An area is what a request would name (`auth`, `cart`, `orders`), also when the code is laid out by layer (`components/`, `services/`, `models/`): it then takes its files from several directories.
+- `docs/features/<area>.md` for each area; `docs/api/<resource>.md` for each group of endpoints, planned with the area that serves it.
+- An area of one or two files without rules of its own gets a line in `docs/overview.md`; shared helpers and types belong to `docs/architecture.md`.
+- An area of more than about 100 source files is split into areas that a request would name separately.
 
-From the tree, identify **module boundaries** — top-level source directories or feature directories that represent distinct areas of the codebase. Examples:
-- `src/auth/`, `src/cart/`, `src/orders/` → 3 modules
-- `src/components/`, `src/hooks/`, `src/services/`, `src/utils/` → 4 modules
-- `packages/api/`, `packages/web/`, `packages/shared/` → 3 modules (monorepo)
-- `app/models/`, `app/views/`, `app/controllers/` → 3 modules (MVC)
+### 1.3: Documents That Exist
 
-### 1.3: Determine Scan Strategy
+Run `python3 scripts/forge/project-docs.py index`.
+- **A document with the header**: updated in place: what the code still bears out stays, what is false is corrected, what is missing is added.
+- **A document in free form**, stubs aside: the user may have written it by hand. List all of them and ask with `AskUserQuestion`: **convert** them to the structure (Recommended: the other commands find a document by its header; every true statement is kept, and passages that are not about the code word for word), **leave the form** and update them in place, or **do not touch** them; the user may answer per document. An area whose document is not touched gets no second document: say so in the summary.
 
-Based on total source file count:
+Never replace a document; only a stub of the setup wizard is written anew. When `docs/` has uncommitted changes, ask the user to commit them first, so that every change made here can be compared and undone.
 
-| Source Files | Strategy | Subagents |
-|---|---|---|
-| **< 50** | Single tech-writer scans everything directly | 0 (direct scan) |
-| **50–200** | Split by top-level source dirs, one subagent per module | 1 per module |
-| **200–1000** | As 50–200: one subagent per module, each reading by Smart Extraction | 1 per module |
-| **1000+** | Sample-based: entry points + type files + 2-3 representative files per module | 1 per module |
+## PHASE 2: Write the Documents
 
-## PHASE 2: Execute Onboarding Scan
+Show the user the document plan and the number of agents, then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt). Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
-Launch the tech-writer agent using the Agent tool with the prompt built below. The tech-writer does ALL the heavy lifting.
-
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
-
-**CRITICAL**: The tech-writer agent prompt must include:
-1. The project brief from Phase 1.1
-2. The module map from Phase 1.2
-3. The scan strategy from Phase 1.3
-4. The complete onboarding instructions (Section A below)
-5. The list of existing non-stub files in `docs/`
-
-### Prompt Template for Tech-Writer Agent
-
-Build the agent prompt using this structure:
+| Source files | Agents |
+|---|---|
+| **Under 50** | One agent writes every document of the plan |
+| **50 and more** | One agent per area with its documents, at most 8 at the same time; small areas may share one, up to about 100 source files. When all have returned, one more writes `docs/architecture.md`, then `docs/overview.md` |
 
 ```
-You are operating in **ONBOARDING MODE**. This is NOT your normal task-documentation workflow. You are performing a deep scan of an existing codebase to generate comprehensive project documentation.
+You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.md` whole first: it defines the structure of every document you write.
 
 ## Project Brief
+[Phase 1.1]
 
-[Insert project brief from Phase 1.1]
+## Your Documents
+[The rows of the document plan for this agent: document, the files and directories it covers. Per document: new / update in place / convert to the structure, the user agreed / keep its free form]
 
-## Module Map
+## All Documents of the Plan
+[Every document and what it covers, so you link to a neighbour instead of describing it]
 
-[Insert module list from Phase 1.2]
+## Reports of the Area Agents
+[Only for the architecture and overview agent: the reports, whole. Omit otherwise]
 
-## Scan Strategy
-
-[Insert strategy from Phase 1.3: direct / subagent-per-module / sample-based]
-
-## Your Mission
-
-Generate complete project documentation in `docs/` that will serve as the **knowledge base for all Claude Code agents**. Every agent reads from `docs/` before making changes. The quality of your documentation directly determines how well agents understand and work with this codebase. The readers are Claude Code agents, not humans: be explicit, structured and precise, never vague. When the signatures and types do not show what a module does, say so in the docs instead of guessing.
-
-## Existing Docs
-
-[Insert the files under `docs/` with real content (not stubs), or "none"]. Update each in place: keep every statement the code still bears out, correct what is false, add what is missing; never rewrite one whole. List each one you changed in your result.
-
-## Documentation Requirements
-
-The docs you write must answer these questions for any agent picking up a task:
-1. What does this project do? (overview)
-2. How is the code organized and why? (architecture)
-3. What are the key modules and how do they relate? (architecture)
-4. What does each feature/module do and how does it work? (features/*)
-5. What API endpoints exist and what are their contracts? (api/* — if applicable)
-6. What patterns must be followed when making changes? (architecture)
-7. Where are the boundaries between modules? (architecture)
-8. What are the key types/entities and their relationships? (architecture or features)
-
-[Insert full Section A instructions below]
+## Instructions
+1. Read the area's types, public entries (index files, routes, commands, events), schemas and configuration whole, never `.env`; then the bodies of the functions where a rule, a limit, an error or a side effect is decided: a signature does not show them. Test names state intended behaviour. Skip generated code, styles and assets.
+2. Search the source for the callers of the area's entry points: they show who depends on it and which call to point to.
+3. Write each document. The architecture and overview agent starts from the reports and the area documents, and opens the code to confirm what holds across areas.
+4. Name under "Not here" the files of the area you did not read.
+5. Stamp your documents (`_project-docs.md` → "Finishing").
+6. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
 ```
-
----
-
-## SECTION A: Tech-Writer Onboarding Instructions
-
-Read `.claude/commands/_tech-writer-onboarding.md` and include its full content after the frontmatter block in the tech-writer agent prompt where `[Insert full Section A instructions below]` appears. This file contains the complete onboarding workflow: scanning rules, smart extraction tables, subagent templates, doc generation templates (overview, architecture, features, API), quality checks, and memory enrichment.
-
----
 
 ## PHASE 3: Process Results
 
-### 3.1: Verify Documentation Created
+### 3.1: Check the Documents
 
-After the tech-writer agent completes, verify that the following files exist:
-- `docs/overview.md` — must have real content (not a stub)
-- `docs/architecture.md` — must have real content (not a stub)
-- At least one file in `docs/features/` (unless the project has only 1-2 modules)
-- Files in `docs/api/` if the project has API endpoints
-
-If any expected file is missing, inform the user.
+Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines; what remains is named in the summary.
 
 ### 3.2: Update Memory
 
-If the tech-writer returned `MEMORY_ADDITIONS`, append them to `.claude/memory/MEMORY.md` under appropriate sections:
-- Module boundaries → under "Project Structure" or a new "Module Map" section
-- Dependency warnings → under "Known Pitfalls"
-- Areas of complexity → under "Known Pitfalls"
-- Inconsistencies → under "Known Pitfalls"
-
-Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget).
+Add the memory findings of the reports to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). What a document already says is not repeated there.
 
 ### 3.3: Fill the Project Binding
 
 Update `.claude/quality-profile.json` (written by `/frg:setup-wizard`, extended by `/frg:constitute`; create it with `python3 scripts/forge/quality_profile.py init` when missing):
-- `canonicalSources`: add a "Canonical sources" section to `docs/architecture.md` with an empty registry table (columns: concept, kind, owner, single definition, how to consume, actor / axis of change, contract, consumers and copies, status, introduced by, forbidden form: what a bypass looks like as `re:` patterns, read by `check-canonical-sources.py --forbidden`) and point the key at it (`doc`, `heading`). Rows are added later on evidence only: a plan that introduces a shared source, a second implementation, a ratchet or audit hit.
-- `searchScopes`: when unset, fill it from the module map (the directories agents may search, each ending in `/`).
+- `canonicalSources`: add a "Canonical sources" section at the end of `docs/architecture.md`, unless it has one, with an empty registry table (columns: concept, kind, owner, single definition, how to consume, actor / axis of change, contract, consumers and copies, status, introduced by, forbidden form: what a bypass looks like as `re:` patterns, read by `check-canonical-sources.py --forbidden`) and point the key at it (`doc`, `heading`). Rows are added later on evidence only: a plan that introduces a shared source, a second implementation, a ratchet or audit hit.
+- `searchScopes`: when unset, fill it from the document plan (the source directories agents may search, each ending in `/`).
 - `generatedDirs`: optional; list generated directories inside a search scope (such as generated copies of source) that searches should skip.
 - `newExports`: one `patterns` entry per language of the codebase: `files` and `exclude` globs plus a `regex` whose one capture group is the exported name (or `"kind": "file"` where every added file is one export, e.g. component files). Examples are in the docstring of `scripts/forge/new-exports.py`. In wrapper mode the globs are relative to the Source Root (`src/**/*.ts`, not `<SOURCE_ROOT>/src/**/*.ts`).
 - `hubFiles`: `commitPattern` = a regex matching the subjects of the squashed feature commits (`/frg:finalize` writes `feat(<feature>): …`, so `^feat(\(|:)`), `window` = how many of the newest such commits to read (e.g. 20), `threshold` = how many of them must edit a file for it to be a hub (e.g. 5). In wrapper mode `paths` are relative to the Source Root and the history read is the source repository's, whose squashed commits use the ticket format (`^\[(#|[A-Z][A-Z0-9]+-)[0-9]+\] - `).
@@ -158,26 +106,17 @@ Present to the user:
 ```
 ## Onboarding Complete
 
-### Documentation Generated:
-- `docs/overview.md` — Project overview, structure, and module map
-- `docs/architecture.md` — Architecture patterns, layers, data flow, key types
-- `docs/features/[list].md` — Feature documentation per module
-- `docs/api/[list].md` — API endpoint documentation (if applicable)
+### Documents:
+- [document]: [what it covers] ([new / updated / converted / left in free form / not touched])
 
-### Scan Summary:
-- Source files scanned: [count]
-- Modules identified: [count]
-- Strategy used: [direct / subagent-per-module / sample-based]
+### Not covered:
+- [area or files no document covers, files an agent did not read, documents that failed the check, or "none"]
 
-### Memory Updated:
-- [count] module boundaries documented
-- [count] dependency warnings added
-- [count] areas of complexity flagged
+### Memory:
+- [count] pitfalls added
 
 ### Next Steps:
-1. Review the generated docs and adjust if needed
+1. Review the documents: "Not known" lines under "Not here" are questions the code does not answer
 2. Commit `docs/`, `.claude/quality-profile.json` and `.claude/memory/MEMORY.md`: `/frg:refresh-docs` compares against that commit
 3. Start working: name your first task (Conductor mode) or run `/frg:research "your first feature"`
-
-All agents will now use these docs as their knowledge base when executing tasks.
 ```

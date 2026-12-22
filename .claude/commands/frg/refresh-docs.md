@@ -1,27 +1,30 @@
 # /frg:refresh-docs — Refresh Stale Documentation
 
-Detects source files that changed since documentation was last updated and invokes the tech-writer to update only the affected docs. Lightweight alternative to `/frg:onboard` — targets the delta, not the full codebase.
+Finds the documents whose source files changed after they were last checked, and new code no document covers, and has the tech-writer bring only those in line. Lightweight alternative to `/frg:onboard` — targets the delta, not the full codebase. The structure of a document is defined in `.claude/commands/_project-docs.md`.
 
 ## Usage
 ```
 /frg:refresh-docs                  # auto-detect changes since last docs update
 /frg:refresh-docs --since abc1234  # diff from a specific commit
 /frg:refresh-docs --module auth    # refresh docs for a specific module only
+/frg:refresh-docs --convert        # rewrite free-form docs in the document structure
 /frg:refresh-docs --all            # full rescan (equivalent to re-running /frg:onboard)
 ```
 
 ## Arguments
 - `$ARGUMENTS` — Controls scope of the refresh:
-  - **Empty**: Auto-detect. Finds the last commit that touched `docs/` and diffs source files from there to HEAD.
+  - **Empty**: Auto-detect. The stale documents, plus the source files changed since the last commit that touched `docs/`.
   - **`--since <commit>`**: Manual override. Diff source files from the given commit to HEAD.
   - **`--module <name>`**: Refresh docs for a specific module/directory only. Scans all source files in that module regardless of git history.
-  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (its prompt's "Existing Docs": update in place, never rewrite one whole). Use when docs are severely out of date.
+  - **`--convert`**: Convert documents in free form (written by hand or by an older Forge) to the document structure, after asking which.
+  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (which updates existing documents in place). Use when docs are severely out of date.
 
 ## When to Use
 
 | Situation | Command |
 |-----------|---------|
 | First time documenting a codebase | `/frg:onboard` |
+| Docs from before the document structure | `/frg:refresh-docs --convert` |
 | Docs are slightly stale (a few tasks ran without doc updates) | **`/frg:refresh-docs`** |
 | Docs are severely out of date (many features behind) | `/frg:refresh-docs --all` |
 | Just completed a single task | Nothing: `/frg:finalize` documents the feature |
@@ -55,6 +58,8 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **If `--module <name>` flag**: Skip delta detection. Set the changed files list to all source files in the specified module directory.
 
+**If `--convert` flag**: Skip delta detection. The scope is the documents `python3 scripts/forge/project-docs.py check` prints as `free form`; none: say so and stop. The source files are those each one describes.
+
 **If `--since <commit>` flag**: Use the provided commit as the base; steps 2–5 below apply.
 
 **If no arguments** (auto-detect):
@@ -72,24 +77,15 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
    git diff [base-commit]..HEAD --name-only -- [SOURCE_ROOT]
    ```
 
-3. Add the baseline's files to the list (deduplicate).
+3. Add the baseline's files to the list (deduplicate). With no arguments, also the files on the `stale:` lines of `python3 scripts/forge/project-docs.py check`: a commit that touched `docs/` for another area hides them from step 1. A line that says the changed files are unknown: every source of that document.
 
 4. Filter out non-source files from the combined list: remove `node_modules/`, `dist/`, `build/`, `.git/`, lock files, binary files, `.claude/`, `specs/`, `docs/`.
 
-5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop.
+5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop. A problem `check` printed (a path or symbol that is gone, a missing section) is a change to make too: its document joins the scope.
 
-### 1.3: Map to Modules
+### 1.3: Map to Documents
 
-Group the changed files by their top-level module directory (first directory under Source Root):
-
-```
-src/auth/auth.service.ts    → auth
-src/auth/auth.guard.ts      → auth
-src/cart/cart.service.ts     → cart
-src/shared/utils.ts          → shared
-```
-
-Read the existing `docs/` folder structure (run Glob on `docs/`) to understand what documentation already exists.
+`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by their top-level module directory (first directory under Source Root).
 
 ### 1.4: Assess Scale
 
@@ -98,7 +94,7 @@ Count the changed files and affected modules:
 | Changed Files | Strategy |
 |---|---|
 | **1–20** | Single tech-writer invocation with all files |
-| **21–50** | Batch by module — one tech-writer invocation per affected module |
+| **21–50** | Batched — one tech-writer invocation per affected document or uncovered module |
 | **51+** | Recommend `/frg:refresh-docs --all` instead (too many changes for a delta); the user decides; going on anyway: as 21–50 |
 
 ## PHASE 2: Scope Review
@@ -110,24 +106,20 @@ Present the detected scope to the user:
 
 **Base**: [commit hash] ([date] — last commit that touched docs/)
 **Changed source files**: [count]
-**Affected modules**: [list]
 
-### Files by Module:
-- **auth** ([count] files): auth.service.ts, auth.guard.ts, ...
-- **cart** ([count] files): cart.service.ts, ...
+### Documents:
+- docs/features/auth.md — will be updated ([count] files: auth.service.ts, auth.guard.ts, ...)
+- docs/api/users.md — will be repaired ([the problem `check` printed])
+- docs/features/billing.md — new, if the module needs one ([count] files no document covers)
+- docs/guides/deploy.md — in free form, stays so (`--convert` rewrites such documents in the structure)
 
 ### Uncommitted (read only, never edited):
 - [files of the scope in the baseline, or "none"]
 
-### Existing Docs:
-- docs/features/auth.md — will be updated
-- docs/features/cart.md — will be updated
-- docs/api/users.md — will be checked
-
 Proceed with refresh?
 ```
 
-Wait for user confirmation before proceeding.
+Wait for user confirmation before proceeding. With `--convert`, list the free-form documents with what the tech-writer will do instead (every statement the code bears out moves to its section, passages that are not about the code stay word for word) and ask which to convert: only those are touched.
 
 ## PHASE 3: Refresh Documentation
 
@@ -143,37 +135,27 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 ## Project Context
 [Project name, framework, Source Root from CLAUDE.md]
 
-## Changed Files (grouped by module)
-### [module-name]
-- [file1]: [brief — new/modified since last docs update; "uncommitted, do not edit" when it is]
+## Changed Files (grouped by document)
+### [document, or "no document: <module>"]
+- [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is]
 - [file2]: [brief]
 
-### [module-name]
-- [file3]: [brief]
-
-## Existing Documentation
-[Glob output of docs/ — so you know what already exists]
+## Documents
+[The `index --for` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
 
 ## Instructions
-1. Read each changed file listed above
-2. For each file, identify:
-   - New public APIs (exported functions, classes, types) that `docs/` should cover
-   - Changed public APIs whose existing doc comments the change made wrong
-   - Removed public APIs whose docs should be cleaned up
-3. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
-4. For each affected module, check if a corresponding doc exists in `docs/features/` or `docs/api/`:
-   - If it exists → update it with the new/changed APIs; a doc that already covers its topic accurately stays as it is
-   - If it doesn't exist but the module now has significant public APIs → create `docs/features/[module-name].md`
-5. If architecture or cross-module patterns changed, update `docs/architecture.md`
-6. If a public API was removed, remove it from the `docs/` files
+1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
+2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
+3. For changed files no document covers: create `docs/features/<area>.md` when they hold a behaviour or an API that others use; a small helper goes to the "Extend and reuse" section of `docs/architecture.md`
+4. If architecture or cross-module patterns changed, update `docs/architecture.md`
+5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
+6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change: it is then checked against the code as it is now
 7. Report what you updated, what you created, and what you skipped (with reasons)
 ```
 
 ### 3.2: Batched Invocation (21–50 files)
 
-For each affected module, launch a separate tech-writer agent with only that module's files. Use the prompt of 3.1, scoped to one module.
-
-Run up to 3 tech-writer agents in parallel if modules are independent.
+For each affected document or uncovered module, launch a separate tech-writer agent with only its files and the prompt of 3.1. Run up to 3 in parallel; `docs/architecture.md` and `docs/overview.md` get one agent together, after the others.
 
 ## PHASE 4: Verify & Commit
 
@@ -189,9 +171,7 @@ After the tech-writer completes:
    - Every corrected doc comment matches the actual signature, and none was added
    - Only doc comments were changed (no logic modifications)
 
-4. **Verify `docs/` updates**: For each modified doc file, verify:
-   - Code examples reference real functions/files
-   - No broken cross-references
+4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope>`. Printed problems go back to the tech-writer once; what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
 
 ### 4.2: Commit
 
@@ -223,8 +203,8 @@ Follow the **Commit Convention** section in CLAUDE.md (format and attribution ru
 ### Skipped:
 - [module]: [reason — e.g., "Internal refactoring only, no public API changes"]
 
-### No Update Needed:
-- [module]: [reason — e.g., "Existing docs already accurate"]
+### Still stale, broken or in free form:
+- [document]: [the `check` line; omit the section when there are none]
 
 **Commit**: `docs: refresh documentation for [modules]`
 ```

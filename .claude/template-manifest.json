@@ -27,7 +27,7 @@
       ".claude/commands/_context-maintenance.md",
       ".claude/commands/_multi-task-continuation.md",
       ".claude/commands/_review-after-pr.md",
-      ".claude/commands/_tech-writer-onboarding.md",
+      ".claude/commands/_project-docs.md",
       ".claude/commands/_independent-gate.md",
       ".claude/commands/_autonomous-mode.md",
       ".claude/commands/_intent-check.md",
@@ -242,6 +242,11 @@
       {
         "path": ".claude/commands/clarify.md",
         "removedBy": "1.64.0"
+      },
+      {
+        "path": ".claude/commands/_tech-writer-onboarding.md",
+        "removedBy": "1.73.0",
+        "movedTo": ".claude/commands/_project-docs.md"
       }
     ]
   }

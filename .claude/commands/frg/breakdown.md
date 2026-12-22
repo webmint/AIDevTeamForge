@@ -128,8 +128,8 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 
 ### Doc Reference Rules
 
-For each task, determine if the agent needs documentation context beyond what's in the task description. Context docs come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from a listing of `docs/` (file names only); a self-contained task (new types, isolated logic) needs none.
-- **Maximum 2 doc references per task** — if more context is needed, name its section (path and heading) in the task description
+For each task, determine if the agent needs documentation context beyond what's in the task description. Context docs come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>`; a self-contained task (new types, isolated logic) needs none.
+- **Maximum 2 doc references per task**, each with the sections the task needs (`docs/features/auth.md` (Contracts, Rules)) unless it needs the whole document — if more context is needed, name its section (path and heading) in the task description
 
 ### Review Checkpoint Placement
 

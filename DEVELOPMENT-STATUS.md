@@ -21,7 +21,7 @@ A reusable spec-driven development template for Claude Code. Combines a structur
 - `fix.md` — Lightweight bug-fix workflow, and since 1.57.0 the build step of a small change (`_fix-change.md`: a change spec from `/frg:specify`, or a change asked directly): diagnose → delegate to agent → verify → code review → test → doc update, with runtime-debugger, code-reviewer, qa-engineer, and tech-writer agents; accepts enriched bug file paths from `bugs/`; agent selection via shared `_agent-assignment.md`; since 1.67.0 the steps it shares with `/frg:implement` (checkpoint, verify with the affected tests, the full code review, repair agents) come from `_implement-pipeline.md` 1.71.2: the approved diagnosis and the bug file live in `wip.md` (a resumed session has them); defect siblings are decided at the diagnosis gate; a bug goes In Progress only when the fix starts.
 - `report-bug.md` — Creates structured bug report files in `bugs/` for later fixing via `/frg:fix` or `/frg:specify`
 - `/summarize` (merged into `/frg:finalize` Phase 1.4 in 1.38.0) and `/refactor` (removed in 1.62.0): their stubs were deleted in 1.64.0, and `update.sh` removes them from projects
-- `refresh-docs.md` — Lightweight documentation refresh using git delta; invokes tech-writer in Refresh Mode on changed files only
+- `refresh-docs.md` — Lightweight documentation refresh: stale documents (`project-docs.py check`) and the git delta; invokes tech-writer in Refresh Mode on changed files only; `--convert` rewrites free-form documents in the structure after asking
 - `security.md` — On-demand security review: targeted (file, directory, uncommitted changes) or full codebase (`--full`). Launches security-reviewer agent with constitution context. Module-based subagents for large codebases. Read-only
 - `audit.md` — Standalone adversarial whole-codebase audit for periodic "second opinion" reviews. Launches code-reviewer + architect + qa-engineer + security-reviewer in adversarial mode with a structured Mislogic Hunt Checklist; reads recent `specs/*/review.md` for recurring-issue tracking. Anti-hallucination grounding via verbatim Evidence requirement + Phase 4 validation that re-reads cited files and discards ungrounded findings. Algorithmic-only cross-agent and recurring merging (no LLM similarity judgment). Writes dated reports to `audits/YYYY-MM-DD-audit.md`. Read-only, not auto-committed, NOT part of any workflow chain — invoke manually 1.71.0: findings register (`audits/register/`, `audit-register.py`): only new code blocks (`git blame` against the Forge install), old code is per-file debt, stable `Rule:` ids, limits and accepted findings, union merge for several developers; replaces the review.md recurring lookup; `--since-last` base without a committed report or in wrapper mode; untracked files in `--uncommitted`.
 - `review-pr.md` (1.32.0) — strict review of a pull request without a spec: code-reviewer constitution/architecture pass plus the `/frg:review` agents, a numbered criteria list from the linked issue's description and its reporter's comments (1.58.0: other comments are context, another developer's implementation comment is never a requirement, the PR description is the author's claim, the PR's author comes from the code host; open points go under "Open questions", outside the verdict); code host commands and issue tracker set by the developer in `project-config.json` (Question 11); PR head read from fetched refs, never the working tree (1.71.1: the comment lint too, `--head`); works from the refs when the view command cannot run; Forge records in the PR left out; read-only, report in chat
@@ -33,7 +33,7 @@ Shared partials (`_`-prefixed, loaded on-demand by parent commands; hidden from 
 - `_recovery.md` — Phase 0 crash recovery with deterministic hash-based rollback, shared by implement and fix
 - `_context-maintenance.md` — Phase 5.2 session state and context health (implement)
 - `_multi-task-continuation.md` — Phase 5.3 batch queue management (implement multi-task mode)
-- `_tech-writer-onboarding.md` — Full onboarding scan instructions Section A (onboard)
+- `_project-docs.md` — The one structure of every document under `docs/` and how to write in it (onboard, refresh-docs, finalize, fix, tech-writer); checked by `scripts/forge/project-docs.py`
 - `_agent-assignment.md` — Shared file-layer→agent mapping table, referenced by breakdown and fix
 - `_autonomous-mode.md` (1.31.0) — rules for conductor runners: the index of interactive points (since 1.68.0 each point's autonomous behaviour is the **Autonomous mode** line at its step), the breakdown's self-approval after a clean gate (the user approves specs and plans, 1.53.0), STOP conditions, runner rules, result block, pull requests
 - `_intent-check.md` (1.36.0) — the Request record rules (where the request is kept: `research-report.md` and `history.md` for a Format 2 spec, the spec's Request section for an older one) and `/frg:verify`'s intent check: auditor prompt, DIRECT/BROADER handling, autonomous STOP 1 and resume with the user's answers
@@ -90,6 +90,7 @@ Setup wizard decides which agents to generate based on detected stack and user p
 - Nested-wait guard (1.33.0): `.claude/hooks/forge/nested-wait-guard.py` (PreToolUse `SubagentHandback`, autonomous mode only) refuses a runner's hand-back while its launched work is pending; `scripts/forge/nested-pending.py` and `wave-preflight.py --runner` give the conductor the same check
 - Task review guard (1.54.0): `scripts/forge/task-review.py` (record, repair, check, hash; a review record per task with the tree hash of the reviewed code) and `.claude/hooks/forge/task-review-guard.py` (PreToolUse Bash, both modes) refuse `/frg:implement`'s complete commit without a review of the final code; `check-task-evidence.py` requires the record
 - Comment and document truth (1.55.0): `scripts/forge/comment-claims.py` (lists the comments, SQL `COMMENT ON` texts and Markdown paragraphs of the changed files that name a definition changed in another file; `--head` for a pull request) feeds `/frg:review` PHASE 4.7 and `/frg:review-pr` PHASE 2.5; `comment_lint.py` judges `COMMENT ON` text (C1-C3, C5) and adds C5 (process text about later tasks)
+- Project docs: `scripts/forge/project-docs.py` (`index`, `check`, `stamp`): which document covers a file, broken and stale documents; a stamp is a content hash of the sources, since a commit id does not survive the squash
 - `.claude/checklists/` (1.30.0, copy-if-missing, project-owned) — spec-gate, plan-gate, breakdown-gate, task-review, test-lens; `**Gate**: on | off`; grown by `/frg:finalize` and `/frg:audit` learning steps; field items added in 1.35.0 reach existing installs only by hand
 
 ### Other
@@ -142,16 +143,13 @@ Setup wizard decides which agents to generate based on detected stack and user p
 
 ### Onboarding System (`/frg:onboard`)
 - Runs after `/frg:constitute` for existing projects — uses constitution + CLAUDE.md + memory as input
-- Delegates ALL scanning and documentation to the tech-writer agent in onboarding mode
-- Context-safe scanning via size-based strategies:
-  - < 50 files: single agent, direct scan
-  - 50-200 files: one subagent per module, parallel
-  - 200-1000 files: one subagent per module, as 50-200
-  - 1000+ files: sample-based (entry points + types + 2-3 representative files per module)
-- Smart extraction: types read fully, implementation files read signatures only, tests read names only
-- Fixed-size output contract: each subagent returns max 50 lines per module
+- The main session plans the documents (one per area a request would name), tech-writer agents read the code and write them
+  - < 50 source files: one agent writes everything
+  - 50+: one agent per area writes that area's documents from the code (at most 8 at once), then one writes architecture and overview from their reports
+- Every document has the same header and seven sections (`_project-docs.md`); `project-docs.py stamp` checks it and records a hash of its sources
+- Existing documents: updated in place; free-form ones converted only after asking
 - Generates: `docs/overview.md`, `docs/architecture.md`, `docs/features/*.md`, `docs/api/*.md`
-- Enriches memory with module boundaries, dependency warnings, and complexity areas
+- Adds coupling, risky places and departures from the constitution to memory
 - Docs serve as the primary knowledge base, consumed by `/frg:specify` and flowed to agents through the spec → breakdown → task reference chain
 
 ### Context Maintenance (Phase 5.2)

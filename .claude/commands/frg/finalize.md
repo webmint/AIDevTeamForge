@@ -129,8 +129,8 @@ Provide the agent with:
 1. The feature spec (what was built and why)
 2. The feature's `plan.md` (architecture decisions and data flow)
 3. The changed files (Phase 1 step 4)
-4. Existing `docs/` content (output of Glob on `docs/`)
-5. Instruction: "Write or update feature-level documentation for `docs/`. Do not add doc comments to source files (correct one only if the feature made it wrong) — focus on how the feature works as a whole, architecture decisions, and usage examples. Use the document-when/skip-when criteria from your workflow."
+4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>`
+5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none. Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
@@ -142,7 +142,7 @@ If the tech-writer agent fails (error, timeout, context limit):
 Proceeding with squash — you may need to manually write/update docs after PR creation.
 ```
 
-If documentation was created or updated, commit:
+If documentation was created or updated, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit:
 ```
 git add docs/ && git commit -m "[WIP] Feature docs: [feature-name]"
 ```

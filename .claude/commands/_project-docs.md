@@ -1,0 +1,81 @@
+---
+disable-model-invocation: true
+user-invocable: false
+---
+# Project Docs: One Structure for Every Document
+
+How a document under `docs/` is written, whoever writes it (`/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, `/frg:fix`). `scripts/forge/project-docs.py` checks it.
+
+The reader is an agent with a request or a task. It decides from the header whether the document is about its work, opens the one section that answers its question, and goes to the code from there. So a document holds facts and where they are in the code: no introduction, tutorial, history or praise.
+
+## The Structure
+
+`docs/overview.md`, `docs/architecture.md`, `docs/features/<area>.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` all have this header and these seven sections, in this order:
+
+```markdown
+# Sign-in
+
+**Covers**: sign-in, sign-out, session refresh and lockout after failed attempts, for staff and customers
+**Sources**: `src/auth/`, `src/shared/token.ts`
+**Entry points**: `login` (`src/auth/service.ts`), `requireRole` (`src/auth/guard.ts`), `POST /sessions` (`src/auth/routes.ts`)
+**Checked**: 2026-01-31, sources 3f9a1c2b7d10
+
+## Behaviour
+
+## Contracts
+
+## Rules
+
+## Flow
+
+## Extend and reuse
+
+## Pitfalls
+
+## Not here
+```
+
+**The header** answers a search, one line per field:
+- **Covers**: one sentence in the words a request would use: the domain concepts, their other names in the project, the screens and roles.
+- **Sources**: the files and directories (ending in `/`) whose change can make the document wrong, as few and as narrow as that allows; never the whole source root.
+- **Entry points**: the up to eight symbols, routes or commands other code or people start from, or `none`.
+- **Checked**: written only by the script (below).
+
+**The sections**:
+
+| Section | Holds |
+|---|---|
+| Behaviour | what it does as seen from outside: per action or state the result, the defaults, the failure cases, who may do it |
+| Contracts | what others may call, send or store: exported signatures, endpoints (method, path, access, request, response, errors), events, entities and their fields, configuration keys with defaults |
+| Rules | what must stay true: invariants, business rules, limits, allowed dependency directions |
+| Flow | the main path from entry to result, one step per line with its symbol, and where an error goes |
+| Extend and reuse | where a new variant goes (the files, the registration), which helpers and types already exist for it, and a real caller to copy a call from |
+| Pitfalls | what a change here breaks unexpectedly: hidden coupling, order dependence, copies that must stay equal, code that departs from `constitution.md` |
+| Not here | what a reader would look for and not find: behaviour the code does not have, `Not known: <what could not be established>`, files not read, and the document that has it when another one does |
+
+After these a document may keep sections of its own: the canonical sources registry of `docs/architecture.md`, or a passage of a converted document that fits none of the seven. Add no others.
+
+**What each kind of document is for**:
+- **overview**: Behaviour is what the product does and for whom, then one line per area with a link to its document, including the small areas that have none; Contracts is the ways in (applications, jobs, commands); Flow is which area depends on which.
+- **architecture**: what holds across areas. Behaviour is the pattern and its layers; Rules is the module boundaries and dependency directions; Contracts is the shared types and the error shape; Flow is one request from end to end; Extend and reuse is the layout of a module and the shared helpers.
+- **features**: one per area of behaviour, not per class and not per task.
+- **api**: one per resource. An endpoint's contract is only here; the area's document links to it.
+- **guides**: a procedure people or agents repeat; Flow is its steps.
+
+## Writing
+
+- A claim about code says where to check it: `` `symbol` (`path/to/file`) ``, or `` `path/to/file:12` `` when nothing there has a name; within a section the path is written once per symbol. Paths are relative to the project root (wrapper mode: they start with the Source Root).
+- Write what the code does, read in the code. What you could not establish goes to Not here, never a guess; an abbreviation is spelled out only when the project spells it out.
+- A section with nothing to say holds exactly `None found.`
+- One fact per line, a table for a set of like things. A code block holds a signature, a payload or a diagram, never a copied body.
+- A fact is in one document, the others link to it. What `CLAUDE.md` or `constitution.md` says is not repeated.
+- A document stays under about 150 lines: longer means two areas.
+- File names are lowercase kebab-case, by topic, never by date or ticket.
+
+## Finishing
+
+`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths and the symbols, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
+
+## A Document in Free Form
+
+A stub from the setup wizard (a title and `TODO: populate …`) is not a document: write it anew in the structure. Any other document without the header was written by hand or by an older Forge. Update it in place, in its own form, and do not stamp it. Convert it to the structure only when your prompt says the user agreed: every statement the code bears out moves to its section, a false one is corrected, and a passage that is not about the code (a decision, a procedure, a contact) is kept word for word, in the section it fits or after Not here.

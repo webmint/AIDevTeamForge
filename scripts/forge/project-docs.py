@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+"""The project's documents under `docs/`: which one covers what, which are broken, which are out of date.
+
+The structure of a document (four header fields, seven sections) is defined in `.claude/commands/_project-docs.md`.
+The script looks at `docs/overview.md`, `docs/architecture.md` and the `.md` files of `docs/features/`, `docs/api/` and
+`docs/guides/`. Other `.md` files under `docs/` belong to the project: they are never checked, only `index` names them.
+
+Usage:
+  python3 scripts/forge/project-docs.py index [--for <path> ...] [--root <dir>]
+      One line per document: path, what it covers, sources, entry points, and `stale` when a source changed after the
+      document was last checked. With `--for`: only the documents that cover one of the paths (a file or a directory),
+      then one `no document: <path>` line per path that none covers. The project's other documents come last: those
+      whose text names one of the paths, or without `--for` only how many there are.
+  python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
+      The problems of every document (or of those named), then the stale ones with the source files that changed.
+  python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
+      Checks each document and writes its `**Checked**` line; a document with a problem is not written.
+
+Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
+does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
+ignores is build output and passes), a line past the end of its file, a symbol written as `` `symbol` (`path`) `` that
+the file does not contain, and a relative link to a missing file.
+
+`**Checked**: <date>, sources <stamp>`: the stamp is a hash of the content of the source files, not a commit: the
+commit a document is written on disappears when the feature is squashed. The changed files of a stale document are
+those that differ from the commit that last changed its `**Checked**` line.
+
+A document with none of the header fields is in free form (written by hand, or by Forge before this structure). It has no
+problems and no stamp: `index` shows its title and first line, and `--for` finds it by the file names in its text or by
+its own name (`docs/features/auth.md` covers a file in a directory `auth/`).
+
+Paths in a document are relative to the project root. In a wrapper project (`SOURCE_ROOT` in project-config.json) a path
+relative to the source root is accepted too, and git runs in the repository the source belongs to.
+
+Exit codes: 0 no problems (stale and free form are information), 1 problems, 2 a usage or git error.
+Python 3.9+, standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import glob
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from typing import Dict, List, NamedTuple, Optional, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import quality_profile  # noqa: E402  (sibling module; path set above)
+import spec_refs  # noqa: E402
+
+FIELDS = ("Covers", "Sources", "Entry points", "Checked")
+SECTIONS = ("Behaviour", "Contracts", "Rules", "Flow", "Extend and reuse", "Pitfalls", "Not here")
+EMPTY_SECTION = "None found."
+STRUCTURE = ".claude/commands/_project-docs.md"
+PLACES = ("docs/overview.md", "docs/architecture.md", "docs/features/*.md", "docs/api/*.md", "docs/guides/*.md")
+GIT_TIMEOUT = 120
+MAX_SUMMARY = 160
+
+_FIELD_RE = re.compile(r"^\*\*(%s)\*\*:[ \t]*(.*?)[ \t]*$" % "|".join(FIELDS))
+_CHECKED_RE = re.compile(r"^\d{4}-\d{2}-\d{2}, sources ([0-9a-f]{12})$")
+_PATH_RE = re.compile(r"^(?P<path>[\w@.+()\[\]-]*(?:/[\w@.+()\[\]-]+)*/?)(?::(?P<start>\d+)(?:-(?P<end>\d+))?)?$")
+_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
+_SYMBOL_RE = re.compile(r"^(?:[\w$]+(?:\.|::|#))*([A-Za-z_$][\w$]*[?!]?)(?:[(<].*)?$")
+_LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+
+
+class DocsError(Exception):
+    """Git or the project config cannot answer."""
+
+
+class Doc(NamedTuple):
+    path: str                # relative to the project root
+    text: str
+    fields: Dict[str, str]
+    sources: List[str]
+
+    @property
+    def free_form(self) -> bool:
+        return not self.fields
+
+
+def git(repo: str, *args: str, data: Optional[str] = None) -> str:
+    try:
+        done = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], input=data, capture_output=True,
+                              text=True, encoding="utf-8", errors="surrogateescape", timeout=GIT_TIMEOUT, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise DocsError(f"git {args[0]} failed: {type(exc).__name__}") from exc
+    if done.returncode != 0:
+        reason = done.stderr.strip().splitlines()
+        raise DocsError(f"git {args[0]} exited {done.returncode} in {repo}" + (f": {reason[0]}" if reason else ""))
+    return done.stdout
+
+
+def spans(text: str) -> List[str]:
+    """The contents of the code spans of one line."""
+    return [content.strip() for _, _, content in spec_refs.code_spans(text)]
+
+
+def parse(path: str, text: str) -> Doc:
+    """The header fields stand between the title and the first section."""
+    head = next((s for s in spec_refs.split_sections(text) if not s.title), None)
+    fields: Dict[str, str] = {}
+    for line in head.body if head else []:
+        found = _FIELD_RE.match(line.rstrip("\r"))
+        if found:
+            fields.setdefault(found.group(1), found.group(2))
+    return Doc(path, text, fields, spans(fields.get("Sources", "")))
+
+
+class Project:
+    def __init__(self, root: str):
+        self.root = os.path.abspath(root)
+        try:
+            self.source = quality_profile.source_root(self.root)
+        except quality_profile.ProfileError as exc:
+            raise DocsError(str(exc)) from exc
+        self._blobs: Dict[str, str] = {}
+
+    def documents(self) -> List[Doc]:
+        found = [p for place in PLACES for p in sorted(glob.glob(os.path.join(self.root, *place.split("/"))))]
+        return [self.read(os.path.relpath(p, self.root)) for p in found]
+
+    def others(self) -> List[Doc]:
+        """The project's own documents under `docs/`, outside the places above."""
+        known = {doc.path for doc in self.documents()}
+        found = sorted(glob.glob(os.path.join(self.root, "docs", "**", "*.md"), recursive=True))
+        return [self.read(p) for p in found if self.shown(p) not in known]
+
+    def read(self, path: str) -> Doc:
+        full = path if os.path.isabs(path) else os.path.join(self.root, path)
+        try:
+            with open(full, encoding="utf-8", errors="surrogateescape", newline="") as handle:
+                text = handle.read()
+        except OSError as exc:
+            raise DocsError(f"cannot read {path}: {exc.strerror}") from exc
+        return parse(os.path.relpath(full, self.root).replace(os.sep, "/"), text)
+
+    def locate(self, path: str) -> Optional[str]:
+        """The absolute path of a cited file or directory inside the project, or None."""
+        for base in (self.root, self.source):
+            full = os.path.normpath(os.path.join(base, path))
+            if (full == self.root or full.startswith(self.root + os.sep)) and os.path.exists(full):
+                return full
+        return None
+
+    def absolute(self, path: str) -> str:
+        """As `locate`; a path that does not exist (a deleted file) is taken from the project root."""
+        return self.locate(path) or os.path.normpath(os.path.join(self.root, path))
+
+    def shown(self, full: str) -> str:
+        return os.path.relpath(full, self.root).replace(os.sep, "/")
+
+    def repository(self, full: str) -> str:
+        inside = full == self.source or full.startswith(self.source + os.sep)
+        return self.source if inside else self.root
+
+    def ignored(self, path: str) -> bool:
+        full = self.absolute(path)
+        repo = self.repository(full)
+        try:
+            git(repo, "check-ignore", "-q", os.path.relpath(full, repo) + ("/" if path.endswith("/") else ""))
+        except DocsError:
+            return False
+        return True
+
+    # -- source files and their stamp
+
+    def source_files(self, doc: Doc) -> List[str]:
+        """The files of the document's sources that git tracks or would track, absolute, sorted."""
+        files = set()
+        for path in doc.sources:
+            full = self.locate(path)
+            if full:
+                repo = self.repository(full)
+                listed = git(repo, "ls-files", "-z", "-c", "-o", "--exclude-standard", "--", os.path.relpath(full, repo))
+                files.update(f for f in (os.path.join(repo, rel) for rel in listed.split("\0") if rel)
+                             if os.path.isfile(f))
+        return sorted(files)
+
+    def stamp(self, doc: Doc) -> str:
+        files = self.source_files(doc)
+        for repo in {self.repository(f) for f in files}:
+            wanted = [f for f in files if self.repository(f) == repo and f not in self._blobs]
+            if wanted:
+                names = "".join(os.path.relpath(f, repo) + "\n" for f in wanted)
+                self._blobs.update(zip(wanted, git(repo, "hash-object", "--stdin-paths", data=names).split()))
+        digest = hashlib.sha256()
+        for f in files:
+            digest.update(f"{self.shown(f)}\0{self._blobs[f]}\n".encode("utf-8", "surrogateescape"))
+        return digest.hexdigest()[:12]
+
+    def stale(self, doc: Doc) -> bool:
+        found = _CHECKED_RE.match(doc.fields.get("Checked", ""))
+        return found is None or found.group(1) != self.stamp(doc)
+
+    def changed_files(self, doc: Doc) -> Optional[List[str]]:
+        """The source files that differ from the commit that last changed the `**Checked**` line; None when there is
+        no such commit. A wrapper's source repository is compared from its last commit before that one."""
+        last = git(self.root, "log", "-1", "--format=%H %cI", r"-G^\*\*Checked\*\*", "--", doc.path).split()
+        if not last:
+            return None
+        changed = set()
+        for path in doc.sources:
+            full = self.absolute(path)
+            repo = self.repository(full)
+            base = last[0] if repo == self.root else git(repo, "rev-list", "-1", f"--before={last[1]}", "HEAD").strip()
+            if not base:
+                return None
+            rel = os.path.relpath(full, repo)
+            listed = (git(repo, "diff", "-z", "--name-only", "--no-renames", base, "--", rel)
+                      + git(repo, "ls-files", "-z", "-o", "--exclude-standard", "--", rel))
+            changed.update(self.shown(os.path.join(repo, name)) for name in listed.split("\0") if name)
+        return sorted(changed)
+
+    # -- what a document covers
+
+    def covers(self, doc: Doc, full: str) -> bool:
+        if not doc.free_form:
+            sources = [self.absolute(p) for p in doc.sources]
+            return any(full == s or full.startswith(s + os.sep) or s.startswith(full + os.sep) for s in sources)
+        stem = os.path.splitext(os.path.basename(doc.path))[0]
+        return self.names(doc, full) or stem in self.shown(full).split("/")
+
+    @staticmethod
+    def names(doc: Doc, full: str) -> bool:
+        name = os.path.basename(full)
+        return "." in name and re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(name), doc.text) is not None
+
+    # -- problems
+
+    def problems(self, doc: Doc) -> List[str]:
+        if doc.free_form:
+            return []
+        found: List[Tuple[int, str]] = []
+        for field in FIELDS[:3]:
+            value = doc.fields.get(field, "")
+            if not value or value.startswith("["):
+                found.append((0, f"header field **{field}** is missing or not filled in"))
+        if doc.fields.get("Sources") and not doc.sources:
+            found.append((0, "**Sources** names no path in backticks"))
+        for path in doc.sources:
+            full = self.locate(path)
+            if not full:
+                found.append((0, f"source not found: {path}"))
+            elif full in (self.root, self.source):
+                found.append((0, f"source is the whole source root: {path}; name the files that can make this wrong"))
+        found += self._section_problems(doc)
+        found += self._claim_problems(doc)
+        return [f"{doc.path}{':%d' % line if line else ''}: {text}" for line, text in found]
+
+    def _section_problems(self, doc: Doc) -> List[Tuple[int, str]]:
+        sections = [s for s in spec_refs.split_sections(doc.text) if s.title]
+        titles = [s.title for s in sections]
+        found = [(0, f"section missing: {title}") for title in SECTIONS if title not in titles]
+        if not found and titles[:len(SECTIONS)] != list(SECTIONS):
+            found.append((0, "sections repeated or out of order; the order is: " + ", ".join(SECTIONS)))
+        for section in sections:
+            if section.title in SECTIONS and not any(line.strip() for line in section.body):
+                found.append((section.line, f"section {section.title} is empty; write `{EMPTY_SECTION}`"))
+        return found
+
+    def _claim_problems(self, doc: Doc) -> List[Tuple[int, str]]:
+        found: List[Tuple[int, str]] = []
+        fence = None
+        for number, line in enumerate(doc.text.split("\n"), 1):
+            line = line.rstrip("\r")
+            before, fence = fence, spec_refs.fence_update(fence, line)
+            field = _FIELD_RE.match(line)
+            if before is not None or fence is not None or (field and field.group(1) in ("Sources", "Checked")):
+                continue
+            code = spec_refs.code_spans(line)
+            for i, (_, end, content) in enumerate(code):
+                follows = code[i + 1] if i + 1 < len(code) else None
+                if follows and line[end:follows[0]] == " (" and line[follows[1]:follows[1] + 1] == ")":
+                    found += [(number, p) for p in self._symbol(content.strip(), follows[2].strip())]
+                found += [(number, p) for p in self._path(content.strip())]
+            for target in _LINK_RE.findall(line):
+                full = os.path.join(self.root, os.path.dirname(doc.path), target)
+                if not re.match(r"[a-z][a-z0-9+.-]*:|/", target) and not os.path.exists(full):
+                    found.append((number, f"link to a missing file: {target}"))
+        return found
+
+    def _path(self, text: str) -> List[str]:
+        cited = _PATH_RE.match(text)
+        path = cited.group("path") if cited else ""
+        if "/" not in path or path.startswith(("/", "@")) or not (path.endswith("/") or _EXT_RE.search(path)):
+            return []
+        full = self.locate(path)
+        if not full:
+            return [] if self.ignored(path) else [f"path not found: {path}"]
+        if cited and cited.group("start") and os.path.isfile(full):
+            lines = spec_refs.read_lines(full) or []
+            end = cited.group("end")
+            if spec_refs.check_lines(len(lines), int(cited.group("start")), int(end) if end else None):
+                return [f"no such line: {text} ({len(lines)} lines)"]
+        return []
+
+    def _symbol(self, symbol: str, place: str) -> List[str]:
+        name, cited = _SYMBOL_RE.match(symbol), _PATH_RE.match(place)
+        full = self.locate(cited.group("path")) if name and cited and cited.group("path") else None
+        if not full or not os.path.isfile(full):
+            return []
+        text = "\n".join(spec_refs.read_lines(full) or [])
+        if re.search(r"(?<![\w$])%s(?![\w$])" % re.escape(name.group(1)), text):
+            return []
+        return [f"symbol {name.group(1)} is not in {cited.group('path')}"]
+
+
+# ---------------------------------------------------------------------------
+# Verbs
+# ---------------------------------------------------------------------------
+
+def summary(doc: Doc) -> str:
+    """The title and the first line of prose of a free-form document."""
+    lines = [line.strip() for line in doc.text.splitlines()]
+    title = next((line.lstrip("# ") for line in lines if line.startswith("# ")), "(no title)")
+    prose = next((line for line in lines if re.match(r"[A-Za-z*_`]", line)), "")
+    text = f"{title}: {prose}" if prose else title
+    return text if len(text) <= MAX_SUMMARY else text[:MAX_SUMMARY - 1] + "…"
+
+
+def index(project: Project, wanted: List[str]) -> int:
+    documents = project.documents()
+    targets = {path: project.absolute(path) for path in wanted}
+    for doc in documents:
+        if targets and not any(project.covers(doc, full) for full in targets.values()):
+            continue
+        if doc.free_form:
+            print(f"{doc.path} | {summary(doc)} | free form")
+            continue
+        parts = [doc.path, doc.fields.get("Covers", ""), "sources: " + ", ".join(doc.sources),
+                 "entry points: " + doc.fields.get("Entry points", "").replace("`", "")]
+        print(" | ".join(parts + (["stale"] if project.stale(doc) else [])))
+    for path, full in targets.items():
+        if not any(project.covers(doc, full) for doc in documents):
+            print(f"no document: {path}")
+    others = project.others()
+    for doc in others if targets else []:
+        if any(project.names(doc, full) for full in targets.values()):
+            print(f"{doc.path} | {summary(doc)} | the project's own")
+    if others and not targets:
+        print(f"and {len(others)} of the project's own documents elsewhere under docs/, not listed: search their text")
+    if not documents and not others:
+        print("project-docs: no documents under docs/")
+    return 0
+
+
+def check(project: Project, names: List[str]) -> int:
+    documents = [project.read(name) for name in names] if names else project.documents()
+    problems = stale = free = 0
+    for doc in documents:
+        if doc.free_form:
+            free += 1
+            print(f"{doc.path}: free form")
+            continue
+        for line in project.problems(doc):
+            problems += 1
+            print(line)
+        if project.stale(doc):
+            stale += 1
+            changed = project.changed_files(doc)
+            print(f"{doc.path}: stale: " + (", ".join(changed) if changed else "changed files unknown, check it whole"))
+    print(f"project-docs: {len(documents)} documents, {problems} problems, {stale} stale, {free} free form")
+    if problems:
+        print(f"The structure is defined in {STRUCTURE}")
+    return 1 if problems else 0
+
+
+def stamp(project: Project, names: List[str]) -> int:
+    code = 0
+    for name in names:
+        doc = project.read(name)
+        problems = [f"{doc.path}: free form, not stamped"] if doc.free_form else project.problems(doc)
+        if problems:
+            code = 1
+            print("\n".join(problems))
+            continue
+        if not project.stale(doc):
+            print(f"{doc.path}: unchanged")
+            continue
+        line = f"**Checked**: {datetime.date.today().isoformat()}, sources {project.stamp(doc)}"
+        if "Checked" in doc.fields:
+            text = re.sub(r"(?m)^\*\*Checked\*\*:[^\r\n]*", line, doc.text, count=1)
+        else:
+            text = re.sub(r"(?m)^(\*\*Entry points\*\*:[^\r\n]*)(\r?\n)", rf"\g<1>\g<2>{line}\g<2>", doc.text, count=1)
+        with open(os.path.join(project.root, doc.path), "w", encoding="utf-8", errors="surrogateescape",
+                  newline="") as handle:
+            handle.write(text)
+        print(f"{doc.path}: checked")
+    if code:
+        print(f"The structure is defined in {STRUCTURE}")
+    return code
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("verb", choices=("index", "check", "stamp"))
+    parser.add_argument("docs", nargs="*", help="documents (check, stamp)")
+    parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH", help="index: only what covers these")
+    parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
+    args = parser.parse_args(argv)
+    if args.verb == "stamp" and not args.docs:
+        parser.error("stamp needs a document")
+    if args.verb == "index" and args.docs:
+        parser.error("index takes paths with --for")
+    if args.paths and args.verb != "index":
+        parser.error("--for goes with index")
+    try:
+        project = Project(args.root)
+        if args.verb == "index":
+            return index(project, args.paths)
+        return check(project, args.docs) if args.verb == "check" else stamp(project, args.docs)
+    except DocsError as exc:
+        print(f"project-docs: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -77,7 +77,7 @@ Based on the bug description (and `--file` flag if provided):
 2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
 3. Read all files that appear related (up to 10 in the first scan)
 4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user (a warning only; never block the fix): "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
-5. **Read related documentation**: Grep `docs/` for the affected files' names or their module's directory name and read up to 2 matching doc files: they describe the intended behavior, what "correct" means for the fix agent. No match or no `docs/`: skip.
+5. **Read related documentation**: up to 2 documents that `python3 scripts/forge/project-docs.py index --for <affected files>` prints: they describe the intended behavior, what "correct" means for the fix agent. None: skip.
 
 ### 1.3: Scope Check
 
@@ -258,11 +258,11 @@ A bug fix changed these files. Evaluate whether documentation needs updating.
 [List of changed files]
 
 ## Existing Docs
-[Output of Glob on docs/ — so you know what already exists]
+[Output of `project-docs.py index --for <changed files>`]
 
 ## Instructions
 1. Read each changed file and determine if any public API signatures, documented behavior, or user-facing output changed
-2. If so: fix doc comments it made wrong (add none) and the docs/ file
+2. If so: fix doc comments it made wrong (add none) and the document, as `.claude/commands/_project-docs.md` says (read it first; stamp the document last)
 3. If the fix only restores previously-documented behavior or is purely internal: report "No doc update needed" with justification
 
 Use the document-when/skip-when criteria from the tech-writer workflow. For bug fixes specifically: restoring previously-documented behavior with no API signature changes qualifies as a skip.

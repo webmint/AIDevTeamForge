@@ -46,13 +46,13 @@ specs/
     runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n>].md
 
 docs/
-  overview.md                      # Project overview and getting started
-  architecture.md                  # Architecture patterns, layers, data flow
-  features/                        # Feature-specific docs (one file per feature area)
+  overview.md                      # What the product does and its areas
+  architecture.md                  # What holds across areas: layers, boundaries, shared types
+  features/                        # One file per area of behaviour
     [feature-name].md
   api/                             # API docs (one file per resource/domain)
     [resource-name].md
-  guides/                          # How-to guides
+  guides/                          # Repeated procedures
     [topic].md
 ```
 
@@ -284,42 +284,10 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ## Documentation Rules
 
-### File Naming
-- Lowercase kebab-case: `cart-management.md`, `order-api.md`
-- Group by topic, not by date or ticket number
-- One file per logical feature area — don't create a new file per task
-
-### When Docs Are Updated
-- At `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`
-- Existing docs are updated; a new file goes in the matching subfolder
-- Not every change needs docs: internal refactoring, a fix that restores the described behaviour and test-only changes are skipped
-
-### Doc File Structure
-```markdown
-# [Topic Name]
-
-## Overview
-[1-2 sentences: what this is and why it exists]
-
-## How It Works
-[Explanation with code examples from actual implementation]
-
-## Usage
-[How to use it — code examples]
-
-## Configuration
-[If applicable]
-
-## Related
-- [Links to related docs]
-```
-
-### Rules
-- Every code example must come from the actual implementation — no pseudocode
-- Update existing docs instead of creating new files when possible
-- `docs/architecture.md` is updated when architectural patterns change
-- `docs/features/` files are updated when feature behavior changes
-- `docs/api/` files are updated when API contracts change
+- **Structure**: every document has the same header and sections, defined in `.claude/commands/_project-docs.md` with the rules for writing one. A document without that header is in free form (written by hand or by an older Forge); it stays valid, and `/frg:refresh-docs --convert` rewrites it after asking.
+- **Finding one**: `python3 scripts/forge/project-docs.py index` prints what each document covers; with `--for <paths>`, only the documents of those files.
+- **When docs are updated**: at `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`. Internal refactoring, a fix that restores the described behaviour and test-only changes are skipped.
+- **Update before create**: a new file only for an area no document covers, never one per task.
 
 ## Bug Report Rules
 

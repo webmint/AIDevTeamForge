@@ -204,23 +204,21 @@ Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.te
 
 It works in four steps:
 
-1. **Brief.** It condenses `CLAUDE.md`, the constitution and memory into a project brief of about 50 lines, and lists the module boundaries from the source tree.
-2. **Strategy by size.** It picks how to scan without overflowing the context:
+1. **Plan.** It condenses `CLAUDE.md`, the constitution and memory into a project brief of about 50 lines, divides the source into areas that a request would name (at most about 100 files each), and plans one document per area, one per API resource, plus the overview and the architecture. Documents that exist are updated in place. For documents in free form (written by hand, or by an older Forge) it asks you: convert them to the structure, keep their form, or leave them alone.
+2. **Writing.** Under 50 source files, one `tech-writer` agent writes every document. From 50 files on, each area gets its own agent, at most eight at once, which reads the area's code and writes its documents itself; then one more agent writes `docs/architecture.md` and `docs/overview.md` from their reports and the code. An agent reads types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided. What it did not read, it names in the document. Source files are never touched.
+3. **Check.** `project-docs.py` checks the structure of every document and that the paths and symbols it names exist; a document that fails goes back to its writer once.
+4. **Memory and profile.** Coupling, risky places and departures from the constitution are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
 
-   | Source files | Strategy |
-   |--------------|----------|
-   | under 50 | One tech-writer reads everything |
-   | 50 to 200 | One subagent per module |
-   | 200 to 1000 | One subagent per module, as for 50 to 200 |
-   | over 1000 | Samples: all type, entry-point and route files plus two or three representative files per module; `docs/overview.md` then says the scan was sample-based |
+### The structure of a document
 
-   Subagents read type, index and route files in full, but only signatures of implementation files and only the names of tests. At most eight run at once, and each returns at most 50 lines.
-3. **Writing.** The `tech-writer` agent, in onboarding mode, writes `docs/overview.md` (purpose, stack, annotated structure, entry points, commands, module map, cross-module dependencies), `docs/architecture.md` (pattern, layers, module structure, error handling, state, API, data flow, key types, boundaries), one `docs/features/<module>.md` per real feature area, and `docs/api/<resource>.md` when there are endpoints. Every code example must be copied from the real code; every path is checked; source files are never touched. The prompt lists the existing non-stub docs; the tech-writer updates them in place and never rewrites one whole.
-4. **Memory and profile.** Findings come back as module boundaries, dependency warnings, complex areas and inconsistencies, and are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
+Every document Forge writes under `docs/` (overview, architecture, features, API, guides) has the same shape, so that an agent finds the right one and the right section without reading the rest:
 
-The docs it writes are aimed at agents, not humans: explicit, structured and precise.
+- **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
+- **Seven sections, always in this order**: Behaviour, Contracts, Rules, Flow, Extend and reuse, Pitfalls, Not here. An empty one says `None found.` "Not here" lists what the code does not do and what the writer could not establish, so look there for questions to answer yourself.
 
-Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_tech-writer-onboarding.md`
+A document without the header is in free form and stays valid: every command still finds and reads it, by its name, title and the file names in it. `/frg:refresh-docs --convert` rewrites such documents in the structure after asking you which.
+
+Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`
 
 ---
 
