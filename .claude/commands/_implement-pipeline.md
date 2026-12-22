@@ -42,7 +42,7 @@ If any check fails, stop and tell the user the specifics.
 **Clean start**: nothing staged in the workspace (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
-0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. They lie below the rollback point, so a rollback keeps them.
+0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
 1. **Snapshot** (standalone mode only): keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
 2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`. Wrapper mode: then `_source-repo.md` → "Checkpoint".
 3. Write `.claude/wip.md`:
@@ -103,7 +103,7 @@ How you write the prompt's `## Reuse` section (after the task's `Reuse` field, f
 
 ## Verify
 
-**The agent stopped.** Read the report of the implementing or repairing agent first. When it says that it stopped, left a step out or needs an answer (a copy it may not make, a type decided otherwise, stored data it may not delete, a contract it would have to change), run no check and no repair: a fresh agent would be pushed past that reason. Write `Stopped: <reason>` under the marker's `## Started`. Show the reason, ask how to go on, add the answer verbatim to `<ASKED>` and `<OPEN>` (for stored data as `user approved: <answer>`), take the line out and relaunch the agent. Autonomous mode: keep the marker and return `blocked` with `blockers: STOP 1 (<what needs the user's approval>)`, or `STOP 6 (<agent> stopped: <reason>)` for a gap in the plan or the task.
+**The agent stopped.** Read the report of the implementing or repairing agent first. When it says that it stopped, left a step out or needs an answer (a copy it may not make, a type decided otherwise, stored data it may not delete, a contract it would have to change), run no check and no repair: a fresh agent would be pushed past that reason. Write `Stopped: <reason>` under the marker's `## Started`. Show the reason, ask how to go on, add the answer verbatim to `<ASKED>` and `<OPEN>` (for stored data as `user approved: Q-N — <the answer>`, recorded in `history.md`), take the line out and relaunch the agent. Autonomous mode: keep the marker and return `blocked` with `blockers: STOP 1 (<what needs the user's approval>)`, or `STOP 6 (<agent> stopped: <reason>)` for a gap in the plan or the task.
 
 After the caller lists its own checks, run these. Run each command check through `scripts/forge/gate.sh <GATE>-<check> -- <command>`:
 
