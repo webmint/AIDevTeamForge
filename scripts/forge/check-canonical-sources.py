@@ -232,7 +232,7 @@ def searched(repo: str, pathspecs: list[str], base: str | None) -> tuple[list[st
                                                     "--", *specs)]
         if base is None:
             return files, None
-        return files, {prefix + p: set(lines) for p, lines in git_read.added(root, base).lines.items()}
+        return files, {prefix + p: set(lines) for p, lines in git_read.added(root, base, pathspecs=specs).lines.items()}
 
     source = quality_profile.source_root(repo)
     tops = [git_read.text(where, "rev-parse", "--show-toplevel").strip() for where in (repo, source)]

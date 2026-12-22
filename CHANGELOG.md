@@ -15,7 +15,9 @@ The check scripts, read for repeated code. Thirteen of them each called git in t
 - **A changed file that is not UTF-8** crashed `check-canonical-sources.py --forbidden --base` and `ratchet.py copies --added-since`.
 - **File names with non-ASCII letters or quotes**: `task-review.py` hashed such a file as deleted, so a change to it after the review went unnoticed; `check-canonical-sources.py --forbidden` skipped it.
 - **A removed SQL or Lua comment line** (`-- …`) was read as a file header by `comment-claims.py`, which then lost the file's later removed lines.
-- **`audit-register.py` recorded old code as new** when the developer's `blame.ignoreRevsFile` names a file the project does not have.
+- **`audit-register.py` recorded old code as new** when the developer's `blame.ignoreRevsFile` names a file the project does not have (git 2.32 or later).
+- **The task-review guard let a commit through when the review could not be checked** (an unreadable project config or `wip.md`, a checkpoint git does not know). It now refuses and prints the reason. A change of more than about 800 files also passed unchecked, because hashing it took longer than the hook waits; the hash now takes one git call.
+- **A project that is a folder of a larger repository**: `task-review.py` wrote the review record to the repository's top folder, and `/frg:finalize` then stopped on a finished task.
 - `gate.sh` reads the age of a build slot on Linux with the right `stat` form.
 - `spec-cost.py` treats an empty `CLAUDE_CONFIG_DIR` as unset, as the other scripts do.
 
@@ -25,6 +27,9 @@ The check scripts, read for repeated code. Thirteen of them each called git in t
 - Other repeated code merged: the ticket-key reader, two regular expressions, the runner of ratchet commands.
 - Docs: `docs/machine-checks.md`, `DEVELOPMENT-STATUS.md`.
 - Template version: 1.72.7 → 1.72.8
+
+### For existing projects
+- A task that is between its review and its commit while you update may be refused once with "the code changed after its last review", when it renames files or has non-ASCII file names: the record's hash is computed differently for those. Have it reviewed again.
 
 ## [1.72.7] - 2026-12-22
 

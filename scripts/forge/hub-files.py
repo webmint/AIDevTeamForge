@@ -80,7 +80,7 @@ def _pairs(out: str):
         if line.startswith("@"):
             sha = line[1:]
         elif line.strip():
-            yield sha, line.strip()
+            yield sha, git_read.unquote(line)
 
 
 def classify(paths: list[str], counts: dict[str, int], threshold: int) -> list[tuple[str, int, str]]:

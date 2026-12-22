@@ -292,9 +292,9 @@ def added_lines(source: str, rev: str, path: str) -> set[int]:
     neither in the source repository nor in its working tree, GitError when the diff fails."""
     if git_read.try_text(source, "ls-files", "--error-unmatch", "--", path) is not None:
         return set(git_read.added(source, rev, pathspecs=[path]).lines.get(os.path.normpath(path), {}))
-    lines = git_read.file_lines(os.path.join(source, path))
-    if lines is not None:
-        return set(range(1, len(lines) + 1))
+    full = os.path.join(source, path)
+    if os.path.isfile(full):
+        return set(range(1, len(git_read.file_lines(full) or []) + 1))
     if git_read.try_text(source, "cat-file", "-e", f"{rev}:./{path}") is not None:
         return set()
     raise RatchetError(f"{path}: not in the source repository {source} at {rev} nor in its working tree")

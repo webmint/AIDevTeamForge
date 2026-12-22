@@ -7,7 +7,7 @@ A script that calls git itself has to repeat every rule below, and a missed one 
     all overridden.
   - Output is decoded as UTF-8 with undecodable bytes replaced, whatever the locale: a changed file in another encoding
     is read, not a crash.
-  - Paths come from `-z` listings, so a space, a quote or a non-ASCII letter in a name reads as itself.
+  - Paths come from `-z` listings or go through `unquote`, so a space, a quote or a non-ASCII letter in a name reads as itself.
   - Paths are relative to the directory given as `repo`, also when it is a subdirectory of the repository, so
     `os.path.join(repo, path)` is the file and `<rev>:./<path>` its older content.
   - A git call that fails raises GitError with git's reason; nothing counts as empty because git failed. `try_text` is
@@ -79,7 +79,8 @@ def try_text(repo: str, *args: str) -> Optional[str]:
 
 def blame(repo: str, *args: str) -> Optional[str]:
     """`git blame`, None when it fails. A failure is retried without the developer's global settings:
-    `blame.ignoreRevsFile` often names a file this project does not have, and no option makes git drop it."""
+    `blame.ignoreRevsFile` often names a file this project does not have, and no option makes git drop it
+    (needs git 2.32; an older one ignores these two variables)."""
     first = try_text(repo, "blame", *args)
     if first is not None:
         return first

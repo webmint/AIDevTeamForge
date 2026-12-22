@@ -73,18 +73,31 @@ def read_wip(path: str) -> dict[str, str]:
 def tree_hash(repo: str, base: str) -> str:
     """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ left out."""
     changed = {*git_read.changed_paths(repo, base), *git_read.untracked(repo)}
-    lines = []
-    for path in sorted(p for p in changed if p and not p.startswith(EXCLUDED)):
+    paths = sorted(p for p in changed if not p.startswith(EXCLUDED))
+    files = [p for p in paths if os.path.isfile(os.path.join(repo, p))]
+    # One git process for all of them: one per file takes longer than the commit guard waits on a large change.
+    listed = [p for p in files if "\n" not in p and not p.startswith('"')]
+    prefix = git_read.text(repo, "rev-parse", "--show-prefix").strip()  # --stdin-paths reads them from the top folder
+    out = git_read.run(repo, "hash-object", "--stdin-paths", data=os.fsencode("".join(f"{prefix}{p}\n" for p in listed)))
+    blobs = dict(zip(listed, out.decode().split()))
+    for path in set(files) - set(listed):
+        blobs[path] = git_read.text(repo, "hash-object", "--", path).strip()
+    for path in set(paths) - set(files):  # a submodule is a directory: its commit stands for it
         full = os.path.join(repo, path)
-        blob = git_read.text(repo, "hash-object", "--", path).strip() if os.path.isfile(full) else "deleted"
-        lines.append(f"{path}\t{blob}")
-    return "sha256:" + hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+        head = git_read.try_text(full, "rev-parse", "HEAD") if os.path.isdir(full) else None
+        blobs[path] = (head or "deleted").strip()
+    lines = "\n".join(f"{path}\t{blobs[path]}" for path in paths)
+    return "sha256:" + hashlib.sha256(lines.encode("utf-8", "surrogateescape")).hexdigest()
 
 
 def context(args: argparse.Namespace) -> tuple[dict[str, str], str, str, str]:
     """(wip fields, the record path, the repository to hash, its base commit)."""
     wip = read_wip(args.wip)
-    top = git_read.text(os.path.dirname(os.path.abspath(args.wip)) or ".", "rev-parse", "--show-toplevel").strip()
+    folder = os.path.dirname(os.path.abspath(args.wip))
+    if os.path.basename(folder) == ".claude":  # the project, also when it is a folder of a larger repository
+        top = os.path.dirname(folder)
+    else:
+        top = git_read.text(folder, "rev-parse", "--show-toplevel").strip()
     source = os.path.join(top, args.source_root) if args.source_root is not None else quality_profile.source_root(top)
     if os.path.normpath(source) != os.path.normpath(top):
         repo, base = source, wip["source_base"]

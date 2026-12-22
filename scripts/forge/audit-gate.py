@@ -125,8 +125,8 @@ def added_files(repo: str, rev_range: str, pattern: str) -> list[tuple[str, str,
     for line in out.splitlines():
         if line.startswith("@"):
             commit, date = line[1:].split(" ", 1)
-        elif line.strip() and matches(line.strip(), pattern):
-            rows.append((commit, date, line.strip()))
+        elif line.strip() and matches(git_read.unquote(line), pattern):
+            rows.append((commit, date, git_read.unquote(line)))
     return rows
 
 
