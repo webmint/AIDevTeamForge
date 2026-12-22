@@ -111,12 +111,12 @@ Source: `.claude/commands/frg/report-bug.md`, `.claude/storage-rules.md` (Bug Re
 
 | Argument | What is reviewed |
 |---|---|
-| (empty) | Your uncommitted changes, new files included (in wrapper mode, those of the source repository). If there are none, it says so and asks for a target |
-| A file, optionally with a line range | That file, plus up to 3 files it imports or that import it, so data flow can be traced |
+| (empty) | Your uncommitted changes, new files included, without Forge's own files (in wrapper mode, those of the source repository); above 20 files, chosen as for a directory. If there are none, it says so and stops |
+| A file, optionally with a line range | That file, or the findings in those lines, plus up to 3 files it imports or that import it, so data flow can be traced |
 | A directory | Its source files; above 20, the ones handling user input, auth, API calls, storage and files come first |
 | `--full` | The whole codebase: one agent under 50 files, one agent per top-level module for 50 to 200, and above 200 a sample of the riskiest files (entry points, auth, API handlers, data access, configuration, input handling, file operations) per module |
 
-A full scan stays inside the project's search scopes and runs up to four agents at once. The agent gets the constitution's security-related rules (project rules override generic advice) and the security pitfalls from memory. The report groups findings as Critical (exploit risk), High, Medium and Info, each with file and line, a CWE id for Critical and High, and a concrete fix. It always ends with a **Not Checked** section (dependency vulnerabilities, runtime behaviour, infrastructure, cryptography correctness), which also counts the files in scope that were not read, because this is code review and not a penetration test.
+A full scan stays inside the project's search scopes and runs up to four agents at once. The agent gets the constitution's security-related rules (project rules override generic advice) and the security pitfalls from memory. The report groups findings as Critical (exploit risk), High, Medium and Info, each with file and line, a CWE id for Critical and High, and a concrete fix. It always ends with a **Not Checked** section (dependency vulnerabilities, runtime behaviour, infrastructure, cryptography correctness), because this is code review and not a penetration test; it also counts the files in scope that were not read and names each module whose agent gave no report. Nothing is saved: take a finding to `/frg:fix`, or keep it with `/frg:report-bug`.
 
 Note the default: empty means uncommitted changes here, while for `/frg:audit` empty means the whole codebase.
 
