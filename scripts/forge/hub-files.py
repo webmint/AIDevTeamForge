@@ -35,23 +35,11 @@ import argparse
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
-
-
-class HubError(Exception):
-    """A git call failed or the binding is unusable."""
-
-
-def git(repo: str, *args: str) -> str:
-    """Stdout of one git command in the repository; a failure raises HubError."""
-    result = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise HubError(f"git {args[0]}: {result.stderr.strip()}")
-    return result.stdout
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 
 def in_scope(path: str, section: dict) -> bool:
@@ -64,7 +52,7 @@ def edit_counts(repo: str, section: dict, ref: str) -> tuple[dict[str, int], int
     """Per file in scope, how many of the newest `window` feature commits on `ref` edited it; and the commits read."""
     pattern = re.compile(section["commitPattern"])
     commits = []
-    for line in git(repo, "log", "--first-parent", "--format=%H%x09%s", ref).splitlines():
+    for line in git_read.text(repo, "log", "--first-parent", "--format=%H%x09%s", ref).splitlines():
         sha, _, subject = line.partition("\t")
         if pattern.search(subject):
             commits.append(sha)
@@ -73,21 +61,32 @@ def edit_counts(repo: str, section: dict, ref: str) -> tuple[dict[str, int], int
     counts: dict[str, int] = {}
     if commits:
         # A merge commit (a merge-commit workflow) lists its change against the first parent, as a squash would.
-        out = git(repo, "show", "--no-renames", "--name-only", "-m", "--first-parent", "--format=@%H", *commits)
-        for name in {(sha, path) for sha, path in _pairs(out)}:
-            if in_scope(name[1], section):
-                counts[name[1]] = counts.get(name[1], 0) + 1
+        out = git_read.text(repo, "show", "-M", "--name-status", "--relative", "-m", "--first-parent",
+                            "--format=@%H", *commits)
+        for _sha, path in set(_edits(out)):
+            if in_scope(path, section):
+                counts[path] = counts.get(path, 0) + 1
+        there = set(git_read.paths(repo, "ls-tree", "-r", "--name-only", ref))
+        counts = {path: count for path, count in counts.items() if path in there}  # a deleted file is no hub
     return counts, len(commits)
 
 
-def _pairs(out: str):
-    """(commit, path) pairs of a `git show --name-only --format=@%H` listing."""
-    sha = ""
+def _edits(out: str):
+    """(commit, path) pairs of a `git show --name-status --format=@%H` listing, newest commit first; the edits a file
+    got under an earlier name count for the name it has now."""
+    sha, now = "", {}
     for line in out.splitlines():
         if line.startswith("@"):
             sha = line[1:]
-        elif line.strip():
-            yield sha, line.strip()
+            continue
+        status, *names = line.split("\t")
+        names = [git_read.unquote(name) for name in names]
+        if not names:
+            continue
+        path = now.get(names[-1], names[-1])
+        if status.startswith("R") and len(names) == 2:
+            now[names[0]] = path
+        yield sha, path
 
 
 def classify(paths: list[str], counts: dict[str, int], threshold: int) -> list[tuple[str, int, str]]:
@@ -117,20 +116,18 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     repo = os.path.dirname(os.path.dirname(os.path.abspath(args.profile)))
     try:
-        profile = quality_profile.load(args.profile)
-        problems = quality_profile.validate(profile, repo=repo)
+        profile = quality_profile.load_valid(args.profile, "hubFiles", "integrationRef", "sourceIntegrationRef")
         section = quality_profile.configured(profile).get("hubFiles")
-        if problems:
-            raise HubError("quality profile: " + "; ".join(problems))
         if not section:
             print("hub-files: hubFiles is unset in the quality profile; list the hubs by hand")
             return 0
         # Product code lives in the source root (wrapper mode: a nested repository); `paths`, `ignore` and the given
         # files are relative to it, and the ref is resolved there.
         workspace, repo = repo, quality_profile.source_root(repo)
-        section = dict(section, **{k: [quality_profile.source_path(p, workspace) for p in section[k]]
-                                   for k in ("paths", "ignore") if k in section})
-        ref = args.ref or profile.get("integrationRef") or "HEAD"
+        section = dict(section, paths=[p for entry in section["paths"]
+                                       for p in quality_profile.source_paths(entry, workspace)],
+                       ignore=[quality_profile.source_path(p, workspace) for p in section.get("ignore", [])])
+        ref = args.ref or quality_profile.source_ref(profile, workspace) or "HEAD"
         counts, read = edit_counts(repo, section, ref)
         window, threshold = section["window"], section["threshold"]
         scope = f"{read} feature commit(s) on {ref}, threshold {threshold}"
@@ -145,9 +142,7 @@ def main(argv: list[str]) -> int:
         if args.files:
             paths = [quality_profile.source_path(os.path.normpath(f), workspace) for f in args.files]
         else:
-            changed = git(repo, "diff", "--name-only", "--no-renames", f"{args.base}...{args.head}", "--",
-                          *section["paths"])
-            paths = [p for p in changed.splitlines() if p.strip()]
+            paths = git_read.changed_paths(repo, f"{args.base}...{args.head}", "--", *section["paths"])
         rows = classify([p for p in paths if in_scope(p, section)], counts, threshold)
         for kind, count, path in rows:
             print(f"{kind} {count}/{window} {path}")
@@ -157,7 +152,7 @@ def main(argv: list[str]) -> int:
     except quality_profile.MissingProfile:
         print(f"hub-files: {quality_profile.MISSING}")
         return 0
-    except (HubError, quality_profile.ProfileError) as exc:
+    except (git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"hub-files: error: {exc}", file=sys.stderr)
         return 2
 

@@ -86,6 +86,38 @@ class TaskReview(Base):
         self.write("src/a.ts", "export const a = 3;\n")
         self.assertNotEqual(self.run_script("hash")[1].strip(), second)
 
+    def test_hash_follows_names_that_git_would_quote(self):
+        for name in ("src/\u043a\u0456\u0442.ts", 'src/a"q".ts', '"q.ts'):
+            self.write(name, "one\n")
+            first = self.run_script("hash")[1].strip()
+            self.write(name, "two\n")
+            self.assertNotEqual(self.run_script("hash")[1].strip(), first, name)
+
+    def test_a_project_that_is_a_folder_of_a_larger_repository(self):
+        project = os.path.join(self.repo, "proj")
+        self.write("proj/src/a.ts", "export const a = 2;\n")
+        os.makedirs(os.path.join(project, ".claude"))
+        shutil.copy(self.wip, os.path.join(project, ".claude", "wip.md"))
+        self.wip = os.path.join(project, ".claude", "wip.md")
+        self.assertEqual(self.run_script("record", "--verdict", "APPROVE")[0], 0)
+        self.assertTrue(os.path.isfile(os.path.join(project, "specs", "GH-7-widget", "reviews", "task-003.md")))
+        self.write("proj/specs/GH-7-widget/tasks/003-spin.md", "**Status**: Complete\n")
+        self.assertEqual(self.run_script("check")[0], 0)
+        self.write("proj/src/a.ts", "export const a = 3;\n")
+        self.assertEqual(self.run_script("check")[0], 1)
+
+    def test_the_users_own_uncommitted_file_is_not_the_tasks_code(self):
+        self.write("notes.txt", "mine\n")
+        self.write("src/a.ts", "export const a = 1;\n// mine\n")
+        with open(self.wip, encoding="utf-8") as handle:
+            text = handle.read()
+        self.write(".claude/wip.md", text + "\n## Files Being Modified\n- src/a.ts\n\n## Changed Before the Run\n M src/a.ts\n?? notes.txt\n")
+        self.assertEqual(self.run_script("record", "--verdict", "APPROVE")[0], 0)
+        self.write("notes.txt", "mine, edited after the review\n")
+        self.assertEqual(self.run_script("check")[0], 0)
+        self.write("src/a.ts", "export const a = 5;\n")  # the task modifies this one, whoever edited it first
+        self.assertEqual(self.run_script("check")[0], 1)
+
     def test_record_then_check_and_a_later_edit_fails(self):
         self.write("src/a.ts", "export const a = 2;\n")
         self.assertEqual(self.run_script("check")[0], 1)
@@ -122,7 +154,8 @@ class Guard(Base):
     def setUp(self):
         super().setUp()
         os.makedirs(os.path.join(self.repo, "scripts", "forge"))
-        shutil.copy(SCRIPT, os.path.join(self.repo, "scripts", "forge", "task-review.py"))
+        for name in ("task-review.py", "git_read.py", "quality_profile.py"):
+            shutil.copy(os.path.join(os.path.dirname(SCRIPT), name), os.path.join(self.repo, "scripts", "forge", name))
         self.env = {"CLAUDE_PROJECT_DIR": self.repo}
 
     def decide(self, command, cwd=None, **env):
@@ -142,11 +175,29 @@ class Guard(Base):
         self.run_script("record", "--verdict", "APPROVE")
         self.assertEqual(self.decide(COMPLETE), (0, ""))
 
+    def test_a_check_that_cannot_run_is_refused_with_its_reason(self):
+        self.write("src/a.ts", "export const a = 2;\n")
+        self.run_script("record", "--verdict", "APPROVE")
+        self.write(".claude/project-config.json", "{bad json")
+        code, line = self.decide(COMPLETE)
+        self.assertEqual(code, 2)
+        self.assertIn("project config is not valid JSON", line)
+
+    def test_an_en_dash_is_a_dash(self):
+        self.write("src/a.ts", "export const a = 2;\n")
+        self.assertEqual(self.decide('git commit -m "[WIP] Task 3: Spin \u2013 complete"')[0], 2)
+
     def test_other_commands_and_the_switch_pass(self):
         self.assertEqual(self.decide('git commit -m "[checkpoint] Pre-task 3: Spin"'), (0, ""))
         self.assertEqual(self.decide("echo Task 3: complete"), (0, ""))
         self.assertEqual(self.decide('git commit -m "[WIP] Task 3: Spin — agent execution complete"'), (0, ""))
         self.assertEqual(self.decide(COMPLETE, FORGE_REVIEW_GUARD="0"), (0, ""))
+
+    def test_an_ordinary_commit_is_not_the_final_one(self):
+        for command in ('git commit -m "Task 3: add auto-complete field"',
+                        'git commit -m "[WIP] Task 3: add auto-complete — tests"',
+                        'git commit -m "feat: x" && echo "Task 3: done — complete"'):
+            self.assertEqual(self.decide(command), (0, ""), command)
 
     def test_complete_commit_without_wip_is_refused_unless_switched_off(self):
         os.remove(self.wip)

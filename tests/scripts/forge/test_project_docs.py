@@ -275,5 +275,27 @@ class Wrapper(Case):
         self.assert_problem(self.text().replace("`app/src/auth/`", "`app/`"), "source is the whole source root")
 
 
+class LayoutTests(Case):
+    """`DOCS_LAYOUT` puts the documents where the project wants them."""
+
+    def places(self, layout):
+        self.write(".claude/project-config.json", json.dumps({"DOCS_LAYOUT": layout}))
+        return project_docs.Project(self.root)
+
+    def test_a_kind_may_live_elsewhere_and_the_others_stay(self):
+        project = self.places({"features": "docs/packages/<package>/<area>.md"})
+        self.assertEqual(project.layout()["features"], "docs/packages/<package>/<area>.md")
+        self.assertEqual(project.layout()["guides"], "docs/guides/<topic>.md")
+        self.write("docs/packages/core/auth.md", "# Auth\n")
+        self.write("docs/features/old.md", "# Old\n")
+        self.assertEqual([doc.path for doc in project.documents()], ["docs/packages/core/auth.md"])
+        self.assertIn("docs/features/old.md", [doc.path for doc in project.others()])
+
+    def test_an_unusable_layout_is_an_error(self):
+        for layout in ([], {"feature": "docs/x/<a>.md"}, {"features": "wiki/<a>.md"}, {"features": "docs/../<a>.md"}, {"features": "docs/<a>"}):
+            with self.assertRaises(project_docs.DocsError):
+                self.places(layout).places()
+
+
 if __name__ == "__main__":
     unittest.main()

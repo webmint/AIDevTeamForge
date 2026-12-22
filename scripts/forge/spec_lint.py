@@ -111,7 +111,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import re
 import sys
@@ -128,16 +127,20 @@ import spec_refs  # noqa: E402
 # ---------------------------------------------------------------------------
 
 # src/devforge/lib/_specify/_schema.py. The line part of PATH_EVIDENCE_RE is widened to accept `N-M` ranges here.
-PATH_EVIDENCE_RE = re.compile(r"[^\s:]+:[1-9][0-9]*(?:-[1-9][0-9]*)?")
+PATH_EVIDENCE_RE = re.compile(r"[^\s:]+:[1-9][0-9]*(?:[-–][1-9][0-9]*)?")
 # Departure from 2.0: the trailing `\b` is `(?!\w)`, because `\b` after `%` or `$` needs a word character next to it
 # and so never matched "99%" at the end of a sentence.
 NFR_NUMERIC_THRESHOLD_RE: "re.Pattern[str]" = re.compile(
-    r"\d+\s*(ms|s|sec|min|hr|users?|req/s|rps|qps|tps|GB|MB|KB|TB|%|\$|connections?|rows?|records?)(?!\w)",
+    r"\d+\s*(ms|s|sec|min|hr|users?|req/s|rps|qps|tps|GB|MB|KB|TB|%|\$|connections?|rows?|records?|мс|с|сек|хв|год|користувач\w*|запис\w*|рядк\w*|запит\w*)(?!\w)",
     re.IGNORECASE,
 )
 NFR_VAGUE_BLOCKLIST: frozenset = frozenset({
     "high", "low", "fast", "slow", "scalable", "good", "acceptable",
     "reasonable", "robust", "performant", "efficient", "secure", "reliable",
+    # a spec written in Ukrainian
+    "швидко", "швидкий", "швидка", "швидке", "повільно", "повільний", "масштабований", "масштабована", "прийнятний",
+    "прийнятна", "прийнятно", "розумний час", "надійно", "надійний", "надійна", "ефективно", "ефективний", "безпечно",
+    "зручно", "зручний", "висока", "високий", "низька", "низький", "якісно",
 })
 NFR_NAMED_CLASS_RE: "re.Pattern[str]" = re.compile(
     r"\b(PCI-DSS|SOC\s*2|ISO\s*\d{4,5}|GDPR|HIPAA|FedRAMP|FIPS|NIST)\b",
@@ -179,7 +182,6 @@ _TICKET_BEFORE_RE = re.compile(r"(?<![A-Za-z0-9-])(?!AC-)([A-Z][A-Z0-9]+)-\d+(?:
 # Standard names with a number (`UTF-8`, `SHA-256`, `ISO-8601`) are not tickets.
 _STANDARD_PREFIXES = frozenset("UTF SHA ISO RFC CVE CWE ECMA ES TLS SSL HTTP IEEE PEP JSR AES RSA MD W3C WCAG IEC".split())
 _SECTION_REF_RE = re.compile(r"§(\d+[a-z]?(?:\.\d+)*)(?![A-Za-z0-9])")
-_H2_RE = re.compile(r"^ {0,3}##[ \t]+(.*)$")
 _HEADING_LINE_RE = re.compile(r"^ {0,3}#{1,6}[ \t]")
 _QUALIFIER_RE = re.compile(r"([A-Za-z0-9'’]+)[*_]*\s+[*_]*$")
 _MASK = "\x01"  # placeholder for a code span or quote when looking for a qualifier (not a space, not a word char)
@@ -283,7 +285,7 @@ def _scan(text: str) -> Tuple[List[Line], Optional[Tuple[int, bool]]]:
     fence: Optional[str] = None
     opened = 0
     for number, raw in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
-        if fence is not None and in_request and _H2_RE.match(raw):
+        if fence is not None and in_request and spec_refs.H2_RE.match(raw):
             fence = None  # a fence left open in the Request ends at the next `## ` heading
         new = spec_refs.fence_update(fence, raw)
         fenced = fence is not None or new is not None
@@ -292,7 +294,7 @@ def _scan(text: str) -> Tuple[List[Line], Optional[Tuple[int, bool]]]:
         fence = new
         if fenced:
             continue
-        m = _H2_RE.match(raw)
+        m = spec_refs.H2_RE.match(raw)
         if m:
             section = m.group(1).strip()
             in_request = section.lower().startswith("request")
@@ -376,8 +378,16 @@ def _ticket_before(text: str) -> bool:
     return bool(m) and m.group(1) not in _STANDARD_PREFIXES
 
 
-def _qualifier(text: str, pos: int) -> bool:
-    """True when the word before `pos`, separated from it by whitespace alone, names another document (B3)."""
+# A document named in a code span (`contracts.md`, `/frg:plan`) or a link, or a numbered standard (RFC 7231).
+_NAMED_DOCUMENT_RE = re.compile(r"(?:`[^`]*\.\w+`|`/[\w:.-]+`|\]\([^()]*\)|\b(?:%s) \d{3,}(?:[:-]\d+)*)[*_]*,?\s+[*_]*$"
+                                % "|".join(sorted(_STANDARD_PREFIXES)))
+
+
+def _qualifier(text: str, pos: int, raw: str) -> bool:
+    """True when what stands before `pos` names another document (B3): a word separated from it by whitespace alone,
+    or, in `raw` (the same line before code spans were masked), a file, a command, a link or a numbered standard."""
+    if _NAMED_DOCUMENT_RE.search(raw[:pos]):
+        return True
     m = _QUALIFIER_RE.search(text[:pos])
     if not m:
         return False
@@ -418,7 +428,7 @@ def _check_section_refs(lines: List[Line], numbers: set) -> List[Finding]:
             if joined and qualified_until == last_end_prev:
                 qualified_until = m.end()
                 continue
-            if _qualifier(text, m.start()):
+            if _qualifier(text, m.start(), line.text):
                 qualified_until = m.end()
                 continue
             if m.group(1) in numbers:
@@ -535,7 +545,7 @@ def _check_evidence(lines: List[Line]) -> List[Finding]:
 def is_format2(text: str) -> bool:
     """True when a header line (before the first `## ` heading) is `**Format**: 2`."""
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if _H2_RE.match(raw):
+        if spec_refs.H2_RE.match(raw):
             return False
         if _FORMAT2_RE.match(raw):
             return True
@@ -559,7 +569,7 @@ def _header(text: str) -> List[str]:
     """The lines before the first `## ` heading."""
     out: List[str] = []
     for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if _H2_RE.match(raw):
+        if spec_refs.H2_RE.match(raw):
             break
         out.append(raw)
     return out
@@ -676,17 +686,6 @@ def render_scope(result: Scope) -> str:
     return "\n".join(out) + "\n"
 
 
-def project_key(root: str) -> Optional["re.Pattern[str]"]:
-    """`ISSUE_KEY_PATTERN` of `<root>/.claude/project-config.json` when it starts with a literal prefix, else None."""
-    try:
-        with open(os.path.join(root, ".claude", "project-config.json"), encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return None
-    value = data.get("ISSUE_KEY_PATTERN", "") if isinstance(data, dict) else ""
-    return comment_lint.issue_key_regex(value) if isinstance(value, str) else None
-
-
 def _known_label(token: str, prefix: str, key: Optional["re.Pattern[str]"], definition: bool) -> bool:
     """A label, a ticket key or a standard name; outside a definition also a Forge machine id."""
     return (prefix in _LABEL_PREFIXES or prefix in _LABEL_STANDARD_PREFIXES or token in _LABEL_STANDARD_TOKENS
@@ -765,7 +764,7 @@ def _unclosed_finding(unclosed: Tuple[int, bool]) -> Finding:
 
 
 def lint(text: str, key: Optional["re.Pattern[str]"] = None) -> Tuple[List[Finding], List[Finding]]:
-    """All checks; B5 and A4 only in a Format 2 spec. `key` is the project's ticket-key pattern (`project_key`)."""
+    """All checks; B5 and A4 only in a Format 2 spec. `key` is the project's ticket-key pattern (`comment_lint.project_key`)."""
     lines, unclosed = _scan(text)
     blocking, defined = _check_ac_ids(lines)
     blocking += _check_ac_refs(lines, defined)
@@ -1093,11 +1092,13 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
     source = os.path.join(feature, "{}.md".format(artifact))
     reader_path = os.path.join(feature, "gates", "{}-reader.md".format(artifact))
     items_path = os.path.join(feature, "gates", "{}-items.md".format(artifact))
-    for path in (source, reader_path, items_path):
-        if not os.path.isfile(path):
-            raise SpecError("no file at {}".format(path))
+    if not os.path.isfile(source):
+        raise SpecError("no file at {}".format(source))
+    missing = [path for path in (reader_path, items_path) if not os.path.isfile(path)]
+    if missing:  # not written yet: work left to do, unlike a file that cannot be read
+        return ["R0 {}: not written".format(os.path.relpath(path, feature)) for path in missing]
     problems: List[str] = []
-    key = project_key(root)
+    key = comment_lint.project_key(root)
     own = re.match(r"[A-Z]+-\d+", os.path.basename(os.path.normpath(feature)))  # the feature's own ticket key
     reader = _read_text(reader_path)
     plain = _outside_code(reader)
@@ -1191,7 +1192,7 @@ def _run_labels(root: str, name: str) -> int:
     if not is_format2(text):
         print("labels: not checked ({} has no `**Format**: 2` header line)".format(name))
         return 0
-    blocking, advisory = labels(text, project_key(root))
+    blocking, advisory = labels(text, comment_lint.project_key(root))
     sys.stdout.write(render_lint(blocking, advisory, "labels"))
     return 1 if blocking else 0
 
@@ -1238,7 +1239,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 sys.stdout.write(render_scope(result))
             return 0
         if args.verb == "lint":
-            blocking, advisory = lint(_read_text(spec_path), project_key(root))
+            blocking, advisory = lint(_read_text(spec_path), comment_lint.project_key(root))
             report = render_lint(blocking, advisory)
             _atomic_write(os.path.join(feature, "gates", "spec-lint.txt"), report)
             sys.stdout.write(report)

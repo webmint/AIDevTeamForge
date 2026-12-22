@@ -5,6 +5,10 @@ The structural-quality mechanisms of the harness are generic: role files, checkl
 Every project-specific value they need (search scopes, glob patterns, thresholds, the integration ref) lives in this
 one file, so the same mechanisms run unchanged on any project and any stack.
 
+A key this module does not know is the project's own: `validate` names it and Forge ignores it. One that looks like a
+misspelled Forge key is a problem. A script validates only the keys it reads, so a mistake in one section does not
+stop the others.
+
 A key whose value is empty (`[]`, `{}` or `""`) is unset: its mechanism runs in its manual form, and the run report
 says so. `/frg:setup-wizard` writes every key empty (`init`); `/frg:constitute` and `/frg:onboard` fill them.
 
@@ -16,20 +20,24 @@ that holds the product code; `.` (the default, also when the file or the key is 
 wrapper mode it is a git repository of its own, nested in the wrapper repository that holds `.claude/`, specs, docs
 and audits. `source_root()` resolves it, and every script follows one contract:
   - Scripts that inspect product code run their git commands in the source root: `new-exports.py`, `ratchet.py copies`
-    (the added lines), `count-tools.py matches`, `hub-files.py`. `integrationRef` and any `--base`/`--ref` revision are
-    resolved there, so in wrapper mode the ref must exist in the source repository.
+    (the added lines), `count-tools.py matches`, `hub-files.py`, `comment_lint.py`. Any `--base`/`--ref` revision is
+    resolved there. The default is `sourceIntegrationRef`, and `integrationRef` when that is unset (`source_ref()`):
+    the two repositories have branches of their own, for example `origin/main` and `origin/develop`.
   - Product paths those scripts read from the binding are relative to the source root: `newExports.patterns` globs,
     `hubFiles.paths` and `ignore`, `ratchets[].redefinitions.files`, and the paths given to `count-tools.py matches`.
     Paths given on a command line (`--files`) are relative to the source root too.
     A path that starts with `<SOURCE_ROOT>/` (the workspace-relative form specs and tasks use) is accepted and
     read without that prefix (`source_path()`).
+  - Every script calls git through `git_read.py`, which no setting of the developer's git changes.
   - Scripts about wrapper artifacts stay in the wrapper root: `audit-gate.py` (specs, audits),
     `check-task-evidence.py`, `check-decision-records.py`, `check-canonical-sources.py`, `check-enforcement-map.py`.
     Ratchet commands (`countCommand`, `locationsCommand`, `groupsCommand`) run in the wrapper root, so
     `scripts/forge/...` resolves; a command that runs a product tool changes into the source root itself
     (`cd <SOURCE_ROOT> && ...`).
   - `searchScopes` and `generatedDirs` are paths that agents search from the workspace root, and they may name
-    wrapper directories such as `docs/`. They stay workspace-relative (`app/src/`), and no script hands them to git.
+    wrapper directories such as `docs/`. They are workspace-relative (`app/src/`); an entry
+    that exists only under the source root (`src/`) is read there, and wildcards are expanded (`packages/*/src/`); `check-canonical-sources.py
+    --forbidden` is the one script that hands them to git, and it translates them for the source repository.
 A git call that fails, for example because a revision or a path is in neither repository, exits 2 with git's reason;
 the script never prints a count of 0 in that case.
 
@@ -55,11 +63,15 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import glob
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402  (sibling module; path set above)
 
 # This file sits in <project>/scripts/forge/, so the project root is three levels up.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -70,13 +82,14 @@ PROJECT_CONFIG_NAME = "project-config.json"
 # The harness scripts directory (relative to the repository root): scripts there load the binding through this module.
 HARNESS_SCRIPTS = os.path.relpath(os.path.dirname(os.path.abspath(__file__)), REPO).replace(os.sep, "/")
 
-# Top-level keys and their JSON types. A key this list does not name is reported, so a typo cannot silently disable
-# a mechanism. Keys are added here when their mechanism lands.
+# Top-level keys and their JSON types. A key this list does not name is the project's own and Forge ignores it, unless
+# it looks like a misspelled key of ours: that is a problem, so a typo cannot silently disable a mechanism.
 TOP_LEVEL = {
     "$comment": str,
     "searchScopes": list,
     "generatedDirs": list,
     "integrationRef": str,
+    "sourceIntegrationRef": str,
     "auditGate": dict,
     "baselineFile": str,
     "ratchets": list,
@@ -212,9 +225,12 @@ AUDIT_GATE = {
     "mergedSpecMarker": str,
     "specFile": str,
 }
+# `mode` is "blocking" (the default) or "advisory": the gate then prints its reasons and never refuses.
 AUDIT_GATE_OPTIONAL = {
     "blockingIssues": dict,
+    "mode": str,
 }
+AUDIT_GATE_MODES = ("blocking", "advisory")
 
 # auditGate.blockingIssues: a command printing a JSON array of issues ({number, title, labels}) and the labels an open
 # issue must all carry to block. The section absent, or its command empty (`""`), means the project has no issue
@@ -222,6 +238,25 @@ AUDIT_GATE_OPTIONAL = {
 BLOCKING_ISSUES = {
     "command": str,
     "labels": list,
+}
+
+
+# The keys Forge reads in each object of the binding ("" is the top level; `[]` is every entry of a list).
+KNOWN_KEYS = {
+    "": TOP_LEVEL,
+    "auditGate": {**AUDIT_GATE, **AUDIT_GATE_OPTIONAL},
+    "auditGate.blockingIssues": BLOCKING_ISSUES,
+    "enforcementMap": {**ENFORCEMENT_MAP, **ENFORCEMENT_MAP_OPTIONAL},
+    "layers": {**LAYERS, "scope": object},
+    "layers.layers[]": LAYER,
+    "canonicalSources": CANONICAL_SOURCES,
+    "decisionRecords": DECISION_RECORDS,
+    "semanticClones": {**SEMANTIC_CLONES, **SEMANTIC_CLONES_OPTIONAL},
+    "hubFiles": {**HUB_FILES, **HUB_FILES_OPTIONAL},
+    "newExports": {"patterns": list},
+    "newExports.patterns[]": {**NEW_EXPORT_PATTERN, **NEW_EXPORT_OPTIONAL},
+    "ratchets[]": {**RATCHET, **RATCHET_OPTIONAL},
+    "ratchets[].redefinitions": REDEFINITIONS,
 }
 
 
@@ -271,6 +306,14 @@ CONSUMERS: dict[str, list[str]] = {
         "scripts/forge/new-exports.py",
         ".claude/commands/_decompose-parts.md",
         ".claude/commands/frg/audit.md",
+        ".claude/commands/frg/research.md",
+        ".claude/commands/frg/review.md",
+        ".claude/commands/frg/specify.md",
+    ],
+    "sourceIntegrationRef": [
+        "scripts/forge/quality_profile.py",
+        ".claude/commands/_decompose-parts.md",
+        ".claude/commands/_plan-checks.md",
         ".claude/commands/frg/research.md",
         ".claude/commands/frg/review.md",
         ".claude/commands/frg/specify.md",
@@ -369,12 +412,14 @@ def load(path: str = DEFAULT_PROFILE) -> dict:
     return data
 
 
-def load_valid(path: str = DEFAULT_PROFILE) -> dict:
-    """Read and validate the profile of the project that holds it (`<project>/.claude/`); raise ProfileError when it
-    is missing, not JSON, or invalid (the problems joined on one line). Every script loads the binding this way, so
-    an invalid binding exits 2 with the reason instead of a traceback."""
+def load_valid(path: str, *keys: str) -> dict:
+    """Read the profile of the project that holds it (`<project>/.claude/`) and validate the `keys` the script reads;
+    raise ProfileError when it is missing, not JSON, or invalid there (the problems joined on one line). Every script
+    loads the binding this way: an invalid binding exits 2 with the reason instead of a traceback, and a mistake in
+    one mechanism's section does not stop the check of another."""
     profile = load(path)
-    problems = validate(profile, repo=os.path.dirname(os.path.dirname(os.path.abspath(path))))
+    problems = [p for p in validate(profile, repo=os.path.dirname(os.path.dirname(os.path.abspath(path))))
+                if re.split(r"[^\w$]", p, maxsplit=1)[0] in keys]
     if problems:
         raise ProfileError("quality profile: " + "; ".join(problems))
     return profile
@@ -424,6 +469,109 @@ def source_path(path: str, repo: str | None = None) -> str:
     return text
 
 
+def source_ref(profile: dict, repo: str) -> str | None:
+    """The ref the product code is compared against: `integrationRef`, or in a wrapper project, whose source repository
+    has branches of its own, `sourceIntegrationRef` when it is set."""
+    own = profile.get("sourceIntegrationRef") if source_root(repo) != os.path.abspath(repo) else None
+    return own or profile.get("integrationRef") or None
+
+
+def default_ref(profile: dict, repo: str) -> str | None:
+    """The ref wrapper artifacts (specs, records) are compared against: `integrationRef`; when it is unset, the first of
+    `origin/<DEFAULT_BRANCH>` and `<DEFAULT_BRANCH>` (project-config.json, else `main`) that resolves, as the commands do."""
+    if profile.get("integrationRef"):
+        return profile["integrationRef"]
+    branch = "main"
+    try:
+        with open(os.path.join(repo, ".claude", PROJECT_CONFIG_NAME), encoding="utf-8") as handle:
+            data = json.load(handle)
+        branch = (isinstance(data, dict) and data.get("DEFAULT_BRANCH")) or "main"
+    except (OSError, ValueError):
+        pass
+    return next((ref for ref in (f"origin/{branch}", branch)
+                 if git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is not None), None)
+
+
+def _expand(entry: str, base: str) -> list[str]:
+    """The existing directories or files under `base` that `entry` names, relative to it; wildcards are expanded."""
+    if not re.search(r"[*?\[]", entry):
+        return [entry] if os.path.exists(os.path.join(base, entry)) else []
+    found = sorted(glob.glob(os.path.join(glob.escape(base), entry)))
+    return [os.path.relpath(p, base).replace(os.sep, "/") + ("/" if entry.endswith("/") else "") for p in found]
+
+
+def workspace_paths(entry: str, repo: str) -> list[str]:
+    """The workspace-relative form of a `searchScopes` or `generatedDirs` entry. An entry is written from the
+    workspace root; in a wrapper project one that does not exist there is read from the source root. Empty when it
+    exists in neither."""
+    source = source_root(repo)
+    found = _expand(entry, repo)
+    if not found and source != os.path.abspath(repo):
+        prefix = os.path.relpath(source, os.path.abspath(repo)).replace(os.sep, "/")
+        found = [f"{prefix}/{path}" for path in _expand(entry, source)]
+    return found
+
+
+def source_paths(entry: str, repo: str) -> list[str]:
+    """The source-root-relative form of a `hubFiles.paths` entry, wildcards expanded; empty when it does not exist."""
+    return _expand(source_path(entry, repo), source_root(repo))
+
+
+def search_dirs(profile: dict, repo: str) -> tuple[list[str], list[str], list[str]]:
+    """(search scopes, generated directories, generated entries inside no scope), workspace-relative. A generated
+    directory need not exist: a fresh checkout has not built it yet."""
+    scopes = [path for entry in profile.get("searchScopes") or [] if isinstance(entry, str)
+              for path in workspace_paths(entry, repo) or [entry]]
+    prefix = os.path.relpath(source_root(repo), os.path.abspath(repo)).replace(os.sep, "/")
+    generated, outside = [], []
+    for entry in profile.get("generatedDirs") or []:
+        if not isinstance(entry, str):
+            continue
+        def inside_a_scope(form: str) -> bool:
+            return any(form != scope and form.startswith(scope) for scope in scopes)
+        found = workspace_paths(entry, repo)
+        inside = [form for form in found or (entry, f"{prefix}/{entry}") if inside_a_scope(form)]
+        if not found and not inside and re.search(r"[*?\[]", entry) and any(isinstance(scope, str) and entry != scope and entry.startswith(scope)
+                                            for scope in profile.get("searchScopes") or []):
+            continue  # a wildcard inside a wildcard scope, with nothing built yet: nothing to leave out
+        generated += inside if found else inside[:1]
+        if not inside:
+            outside.append(entry)
+    return scopes, generated, outside
+
+
+def _objects(value: object, path: str, pattern: str) -> list[tuple[str, dict]]:
+    """(label, object) for each object of the binding that a KNOWN_KEYS pattern names."""
+    if not pattern:
+        return [(path, value)] if isinstance(value, dict) else []
+    head, _, rest = pattern.partition(".")
+    name = head.removesuffix("[]")
+    inner = value.get(name) if isinstance(value, dict) else None
+    label = f"{path}.{name}" if path else name
+    if not head.endswith("[]"):
+        return _objects(inner, label, rest)
+    return [found for i, item in enumerate(inner if isinstance(inner, list) else [])
+            for found in _objects(item, f"{label}[{i}]", rest)]
+
+
+def foreign_keys(profile: dict) -> tuple[list[str], list[str]]:
+    """(problems, the project's own keys): a key Forge does not read is a problem only when it looks like a misspelled
+    one that is missing or still empty in the same object."""
+    problems, own = [], []
+    for pattern, known in KNOWN_KEYS.items():
+        for label, section in _objects(profile, "", pattern):
+            at = f"{label}." if label else ""
+            for key in section:
+                if key in known or key == "$comment":
+                    continue
+                near = difflib.get_close_matches(key, [k for k in known if section.get(k) in (None, "", [], {})], n=1, cutoff=0.8)
+                if near:
+                    problems.append(f"{at}{near[0]}: misspelled as `{key}`")
+                else:
+                    own.append(f"{at}{key}")
+    return problems, own
+
+
 def is_unset(key: str, value: object) -> bool:
     """Whether a top-level value is empty of its own type (`[]`, `{}`, `""`): the key is not configured yet."""
     expected = TOP_LEVEL.get(key)
@@ -436,27 +584,25 @@ def configured(profile: dict) -> dict:
 
 
 def validate(profile: dict, repo: str = REPO) -> list[str]:
-    """Return one message per problem; an empty list means the profile is valid. Unset keys are not checked."""
-    problems: list[str] = []
+    """Return one message per problem, each starting with its top-level key; an empty list means the profile is valid.
+    Unset keys are not checked."""
+    problems = foreign_keys(profile)[0]
     for key, value in profile.items():
         expected = TOP_LEVEL.get(key)
-        if expected is None:
-            problems.append(f"unknown key: {key}")
-        elif not isinstance(value, expected):
+        if expected is not None and not isinstance(value, expected):
             problems.append(f"{key}: expected {expected.__name__}")
     profile = {k: v for k, v in profile.items() if not is_unset(k, v)}
     try:
-        source = source_root(repo)
+        source_root(repo)
     except ProfileError as exc:
-        problems.append(str(exc))
-        source = repo
+        return problems + [str(exc)]
 
     scopes = profile.get("searchScopes")
     if isinstance(scopes, list):
         for scope in scopes:
             if not isinstance(scope, str) or not scope.endswith("/"):
                 problems.append(f"searchScopes: {scope!r} must be a directory path ending in '/'")
-            elif not os.path.isdir(os.path.join(repo, scope)):
+            elif not workspace_paths(scope, repo):
                 problems.append(f"searchScopes: {scope} does not exist")
 
     problems.extend(_validate_generated_dirs(profile, repo))
@@ -472,9 +618,8 @@ def validate(profile: dict, repo: str = REPO) -> list[str]:
         for key, expected in AUDIT_GATE_OPTIONAL.items():
             if key in gate and not isinstance(gate[key], expected):
                 problems.append(f"auditGate.{key}: expected {expected.__name__}")
-        for key in gate:
-            if key not in AUDIT_GATE and key not in AUDIT_GATE_OPTIONAL and key != "$comment":
-                problems.append(f"auditGate: unknown key: {key}")
+        if isinstance(gate.get("mode"), str) and gate["mode"] not in AUDIT_GATE_MODES:
+            problems.append(f"auditGate.mode: must be one of {', '.join(AUDIT_GATE_MODES)}")
         issues = gate.get("blockingIssues")
         if isinstance(issues, dict):
             command = issues.get("command")
@@ -503,32 +648,29 @@ def validate(profile: dict, repo: str = REPO) -> list[str]:
     problems.extend(_validate_new_exports(profile))
     problems.extend(_validate_decision_records(profile, repo))
     problems.extend(_validate_semantic_clones(profile, repo))
-    problems.extend(_validate_hub_files(profile, repo, source))
+    problems.extend(_validate_hub_files(profile, repo))
     return problems
 
 
 def _validate_generated_dirs(profile: dict, repo: str) -> list[str]:
-    """`generatedDirs`: existing directories ending in '/', each strictly inside one of the `searchScopes`."""
+    """`generatedDirs`: directories ending in '/', each strictly inside one of the `searchScopes`."""
     dirs = profile.get("generatedDirs")
     if not isinstance(dirs, list):
         return []
-    scopes = [s for s in profile.get("searchScopes") or [] if isinstance(s, str)]
+    outside = search_dirs(profile, repo)[2]
     problems: list[str] = []
     for entry in dirs:
         if not isinstance(entry, str) or not entry.endswith("/"):
             problems.append(f"generatedDirs: {entry!r} must be a directory path ending in '/'")
-        elif not os.path.isdir(os.path.join(repo, entry)):
-            problems.append(f"generatedDirs: {entry} does not exist")
-        elif not any(entry != scope and entry.startswith(scope) for scope in scopes):
+        elif entry in outside:
             problems.append(f"generatedDirs: {entry} must lie strictly inside one of searchScopes")
     return problems
 
 
-def search_pathspecs(profile: dict) -> list[str]:
-    """Where agents search: each `searchScopes` entry plus one `:(exclude)<dir>` per `generatedDirs` entry."""
-    scopes = [s for s in profile.get("searchScopes") or [] if isinstance(s, str)]
-    excludes = [f":(exclude){d}" for d in profile.get("generatedDirs") or [] if isinstance(d, str)]
-    return scopes + excludes if scopes else []
+def search_pathspecs(profile: dict, repo: str = REPO) -> list[str]:
+    """Where agents search, from the workspace root: each search scope plus one `:(exclude)<dir>` per generated one."""
+    scopes, generated, _outside = search_dirs(profile, repo)
+    return scopes + [f":(exclude){d}" for d in generated] if scopes else []
 
 
 def _is_str_list(value: object) -> bool:
@@ -553,9 +695,6 @@ def _validate_ratchets(profile: dict) -> list[str]:
         for key, expected in RATCHET_OPTIONAL.items():
             if key in entry and (not isinstance(entry[key], expected) or not entry[key]):
                 problems.append(f"ratchets[{index}].{key}: expected non-empty {expected.__name__}")
-        for key in entry:
-            if key not in RATCHET and key not in RATCHET_OPTIONAL and key != "$comment":
-                problems.append(f"ratchets[{index}]: unknown key: {key}")
         if isinstance(entry.get("redefinitions"), dict):
             problems.extend(_validate_redefinitions(entry["redefinitions"], f"ratchets[{index}].redefinitions"))
         name = entry.get("name")
@@ -571,9 +710,6 @@ def _validate_redefinitions(section: dict, where: str) -> list[str]:
     for key, expected in REDEFINITIONS.items():
         if not isinstance(section.get(key), expected) or not section.get(key):
             problems.append(f"{where}.{key}: expected non-empty {expected.__name__}")
-    for key in section:
-        if key not in REDEFINITIONS and key != "$comment":
-            problems.append(f"{where}: unknown key: {key}")
     files = section.get("files")
     if isinstance(files, list) and files and not _is_str_list(files):
         problems.append(f"{where}.files: must be a list of strings")
@@ -600,9 +736,6 @@ def _validate_enforcement_map(profile: dict, repo: str) -> list[str]:
     for key, expected in ENFORCEMENT_MAP_OPTIONAL.items():
         if key in section and not isinstance(section[key], expected):
             problems.append(f"enforcementMap.{key}: expected {expected.__name__}")
-    for key in section:
-        if key not in ENFORCEMENT_MAP and key not in ENFORCEMENT_MAP_OPTIONAL and key != "$comment":
-            problems.append(f"enforcementMap: unknown key: {key}")
     for key in ("doc", "rulesDoc"):
         doc = section.get(key)
         if isinstance(doc, str) and not os.path.isfile(os.path.join(repo, doc)):
@@ -629,9 +762,6 @@ def _validate_new_exports(profile: dict) -> list[str]:
     section = profile.get("newExports")
     if not isinstance(section, dict):
         return problems
-    for key in section:
-        if key not in ("patterns", "$comment"):
-            problems.append(f"newExports: unknown key: {key}")
     patterns = section.get("patterns")
     if not isinstance(patterns, list) or not patterns:
         return problems + ["newExports.patterns: must be a non-empty list"]
@@ -640,9 +770,6 @@ def _validate_new_exports(profile: dict) -> list[str]:
         if not isinstance(entry, dict):
             problems.append(f"{where}: expected dict")
             continue
-        for key in entry:
-            if key not in NEW_EXPORT_PATTERN and key not in NEW_EXPORT_OPTIONAL:
-                problems.append(f"{where}: unknown key: {key}")
         for key in ("files", "exclude"):
             if key in entry and (not _is_str_list(entry[key]) or (key == "files" and not entry[key])):
                 problems.append(f"{where}.{key}: must be a non-empty list of strings" if key == "files"
@@ -706,9 +833,6 @@ def _validate_layers(profile: dict, repo: str) -> list[str]:
             problems.append(f"layers.{key}: missing")
         elif not isinstance(section[key], expected):
             problems.append(f"layers.{key}: expected {expected.__name__}")
-    for key in section:
-        if key not in LAYERS and key not in ("$comment", "scope"):
-            problems.append(f"layers: unknown key: {key}")
     problems.extend(_validate_layers_scope(section.get("scope"), repo))
     shared = section.get("sharedDirs")
     if isinstance(shared, list) and not all(isinstance(x, str) for x in shared):
@@ -725,9 +849,6 @@ def _validate_layers(profile: dict, repo: str) -> list[str]:
         for key, expected in LAYER.items():
             if not isinstance(layer.get(key), expected):
                 problems.append(f"layers.layers[{index}].{key}: expected {expected.__name__}")
-        for key in layer:
-            if key not in LAYER and key != "$comment":
-                problems.append(f"layers.layers[{index}]: unknown key: {key}")
         if isinstance(layer.get("name"), str):
             names.append(layer["name"])
         layer_dirs = layer.get("dirs")
@@ -775,9 +896,6 @@ def _validate_canonical_sources(profile: dict, repo: str) -> list[str]:
     for key, expected in CANONICAL_SOURCES.items():
         if not isinstance(section.get(key), expected) or not section.get(key):
             problems.append(f"canonicalSources.{key}: expected a non-empty {expected.__name__}")
-    for key in section:
-        if key not in CANONICAL_SOURCES and key != "$comment":
-            problems.append(f"canonicalSources: unknown key: {key}")
     doc = section.get("doc")
     if isinstance(doc, str) and doc and not os.path.isfile(os.path.join(repo, doc)):
         problems.append(f"canonicalSources.doc: {doc} does not exist")
@@ -793,9 +911,6 @@ def _validate_decision_records(profile: dict, repo: str) -> list[str]:
     for key, expected in DECISION_RECORDS.items():
         if not isinstance(section.get(key), expected) or not section.get(key):
             problems.append(f"decisionRecords.{key}: expected a non-empty {expected.__name__}")
-    for key in section:
-        if key not in DECISION_RECORDS and key != "$comment":
-            problems.append(f"decisionRecords: unknown key: {key}")
     log = section.get("log")
     if isinstance(log, str) and log and not os.path.isfile(os.path.join(repo, log)):
         problems.append(f"decisionRecords.log: {log} does not exist")
@@ -811,9 +926,9 @@ def _validate_decision_records(profile: dict, repo: str) -> list[str]:
     return problems
 
 
-def _validate_hub_files(profile: dict, repo: str, source: str) -> list[str]:
+def _validate_hub_files(profile: dict, repo: str) -> list[str]:
     """hubFiles: the required keys have their types, `commitPattern` compiles, `1 <= threshold <= window`, `paths`
-    exist under the source root `source`, `ignore` is a list of strings."""
+    exist under the source root, `ignore` is a list of strings."""
     problems: list[str] = []
     section = profile.get("hubFiles")
     if not isinstance(section, dict):
@@ -822,9 +937,6 @@ def _validate_hub_files(profile: dict, repo: str, source: str) -> list[str]:
         value = section.get(key)
         if not isinstance(value, expected) or isinstance(value, bool):
             problems.append(f"hubFiles.{key}: expected {expected.__name__}")
-    for key in section:
-        if key not in HUB_FILES and key not in HUB_FILES_OPTIONAL:
-            problems.append(f"hubFiles: unknown key: {key}")
     pattern = section.get("commitPattern")
     if isinstance(pattern, str):
         try:
@@ -842,8 +954,7 @@ def _validate_hub_files(profile: dict, repo: str, source: str) -> list[str]:
     paths = section.get("paths")
     if isinstance(paths, list):
         for path in paths:
-            if isinstance(path, str) and path and not os.path.exists(
-                    os.path.join(source, source_path(path, repo) if source != os.path.abspath(repo) else path)):
+            if isinstance(path, str) and path and not source_paths(path, repo):
                 problems.append(f"hubFiles.paths: {path} does not exist under the source root")
     return problems
 
@@ -862,9 +973,6 @@ def _validate_semantic_clones(profile: dict, repo: str) -> list[str]:
         value = section.get(key)
         if key in section and (not isinstance(value, expected) or isinstance(value, bool)):
             problems.append(f"semanticClones.{key}: expected {'number' if key == 'threshold' else expected.__name__}")
-    for key in section:
-        if key not in SEMANTIC_CLONES and key not in SEMANTIC_CLONES_OPTIONAL:
-            problems.append(f"semanticClones: unknown key: {key}")
     for key in ("paths", "ignore"):
         value = section.get(key)
         if isinstance(value, list) and (not all(isinstance(x, str) and x for x in value) or (key == "paths" and not value)):
@@ -901,7 +1009,7 @@ DEFAULT_AUDIT_GATE = {
 }
 
 
-def skeleton(integration_ref: str = "") -> dict:
+def skeleton(integration_ref: str = "", source_integration_ref: str = "") -> dict:
     """The binding of a new project: every key present and unset, for `/frg:constitute` and `/frg:onboard` to fill. With an
     integration ref, `integrationRef` and the default `auditGate` are set, so the audit gate runs from the first spec."""
     data: dict = {
@@ -915,6 +1023,7 @@ def skeleton(integration_ref: str = "") -> dict:
     if integration_ref:
         data["integrationRef"] = integration_ref
         data["auditGate"] = json.loads(json.dumps(DEFAULT_AUDIT_GATE))
+        data["sourceIntegrationRef"] = source_integration_ref
     return data
 
 
@@ -1025,9 +1134,17 @@ def main(argv: list[str]) -> int:
         if os.path.exists(args.profile):
             print(f"quality-profile: {args.profile} exists; init writes only a new binding")
             return 1
+        try:
+            source = source_root(repo)
+        except ProfileError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        # A wrapper's source repository has a default branch of its own.
+        source_default = (git_read.try_text(source, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or ""
+                       ).strip() if source != repo else ""
         os.makedirs(os.path.dirname(os.path.abspath(args.profile)), exist_ok=True)
         with open(args.profile, "w", encoding="utf-8") as handle:
-            json.dump(skeleton(args.integration_ref), handle, indent=2)
+            json.dump(skeleton(args.integration_ref, source_default), handle, indent=2)
             handle.write("\n")
         state = "integrationRef and auditGate set, other keys unset" if args.integration_ref else "all keys unset"
         print(f"quality-profile: wrote {args.profile} ({state})")
@@ -1047,7 +1164,11 @@ def main(argv: list[str]) -> int:
         print(exc, file=sys.stderr)
         return 2
     if args.command == "scopes":
-        scopes = search_pathspecs(profile)
+        try:
+            scopes = search_pathspecs(profile, repo)
+        except ProfileError as exc:
+            print(exc, file=sys.stderr)
+            return 2
         if scopes:
             print("\n".join(scopes))
         return 0
@@ -1059,9 +1180,11 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"quality-profile: consumers ok ({len(CONSUMERS)} keys)")
         return 0
-    problems = validate(profile, repo=repo)
+    problems, own = validate(profile, repo=repo), foreign_keys(profile)[1]
     for problem in problems:
         print(f"quality-profile: {problem}")
+    if own:
+        print(f"quality-profile: the project's own keys, not read by Forge: {', '.join(own)}")
     if problems:
         return 1
     unset = sorted(k for k, v in profile.items() if is_unset(k, v))

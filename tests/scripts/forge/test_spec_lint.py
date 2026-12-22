@@ -140,6 +140,17 @@ class LintBlocking(Base):
         found = self.lint(GOOD_SPEC + "\nEncoded as UTF-8 §99 and as UTF-16 AC-77.\n")
         self.assertEqual(sorted(c for c, _n, _m in found), ["B2", "B3"])
 
+    def test_a2_reads_a_spec_in_ukrainian(self):
+        hits = spec_lint._vague_hits("\u0421\u0442\u043e\u0440\u0456\u043d\u043a\u0430 \u0432\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u0442\u044c\u0441\u044f \u0448\u0432\u0438\u0434\u043a\u043e")
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(spec_lint.NFR_NUMERIC_THRESHOLD_RE.search("\u0437\u0430 200 \u043c\u0441"))
+
+    def test_b3_a_file_a_command_a_link_or_a_standard_names_the_document(self):
+        for text in ("`research-report.md` §77.2", "[contracts.md](contracts.md) §77.1", "(`history.md`, §77)",
+                     "`/frg:plan` §77", "RFC 7231 §77.5", "ISO 8601 §77"):
+            self.assertEqual(self.lint(GOOD_SPEC + "\nSee " + text + ".\n"), [], text)
+        self.assertEqual([c for c, _n, _m in self.lint(GOOD_SPEC + "\nCall `run()` §77.\n")], ["B3"])
+
     def test_b2_an_ac_id_before_another_is_not_a_qualifier(self):
         found = self.lint(GOOD_SPEC + "\nBoth AC-1 AC-77 apply.\n")
         self.assertEqual([c for c, _n, _m in found], ["B2"])
@@ -410,7 +421,7 @@ class Labels(Base):
 
     def test_literal_ticket_key_passes(self):
         self.config("PROJ-[0-9]+")
-        key = spec_lint.project_key(self.root)
+        key = spec_lint.comment_lint.project_key(self.root)
         text = FORMAT2_SPEC + "\n- **PROJ-1301** the parent ticket\n\nSee PROJ-1302.\n"
         self.assertEqual(self.lint(text, key), [])
         self.assertEqual([c for c, _n, _m in self.lint(text)], ["B5", "A4"])  # without the project's pattern
@@ -423,7 +434,7 @@ class Labels(Base):
 
     def test_default_jira_pattern_is_ignored(self):
         self.config("[A-Z][A-Z0-9]+-[0-9]+")
-        self.assertIsNone(spec_lint.project_key(self.root))
+        self.assertIsNone(spec_lint.comment_lint.project_key(self.root))
         self.write("spec.md", FORMAT2_SPEC + "\n- **KD-2** Use the cache.\n")
         code, out, _err = self.run_cli("lint", FEATURE)
         self.assertEqual(code, 1)
@@ -432,7 +443,7 @@ class Labels(Base):
     def test_qualified_old_label_passes(self):
         self.config("PROJ-[0-9]+")
         text = FORMAT2_SPEC + "\nAs spec 001 D-3, 001's KD-2, ticket OQ-1 and PROJ-1301 D-4 said.\n"
-        self.assertEqual(self.lint(text, spec_lint.project_key(self.root)), [])
+        self.assertEqual(self.lint(text, spec_lint.comment_lint.project_key(self.root)), [])
 
     def test_quotes_code_spans_and_fences_are_skipped(self):
         text = FORMAT2_SPEC + '\nThe user said "keep KD-2" and “drop D1”; see `KD-3`.\n\n```\n- **KD-4** x\n```\n'

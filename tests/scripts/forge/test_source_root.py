@@ -103,7 +103,44 @@ class SourceRootTests(WrapperCase):
         self.assertTrue(quality_profile.validate({"hubFiles": hubs}, repo=self.wrapper))
 
 
+    def test_search_paths_may_be_written_from_the_source_root(self) -> None:
+        self.write("app/packages/a/src/x.py", "a = 1\n")
+        self.write("app/packages/b/src/x.py", "a = 1\n")
+        self.write("docs/a.md", "a\n")
+        hubs = {"commitPattern": "^feat", "window": 2, "threshold": 1, "paths": ["packages/*/src/"]}
+        profile = {"searchScopes": ["packages/*/src/", "app/src/", "docs/"], "hubFiles": hubs,
+                   "generatedDirs": ["packages/a/src/generated/", "app/src/target/"]}
+        self.assertEqual(quality_profile.validate(profile, repo=self.wrapper), [])
+        self.assertEqual(quality_profile.search_pathspecs(profile, self.wrapper),
+                         ["app/packages/a/src/", "app/packages/b/src/", "app/src/", "docs/",
+                          ":(exclude)app/packages/a/src/generated/", ":(exclude)app/src/target/"])
+        self.assertEqual(quality_profile.source_paths("packages/*/src/", self.wrapper), ["packages/a/src/", "packages/b/src/"])
+
+    def test_the_source_repository_has_a_ref_of_its_own(self) -> None:
+        profile = {"integrationRef": "origin/main", "sourceIntegrationRef": "origin/develop"}
+        self.assertEqual(quality_profile.source_ref(profile, self.wrapper), "origin/develop")
+        self.assertEqual(quality_profile.source_ref({"integrationRef": "origin/main"}, self.wrapper), "origin/main")
+        self.assertEqual(quality_profile.source_ref(profile, self.app), "origin/main")  # not a wrapper
+
+    def test_init_reads_the_default_branch_of_the_source_repository(self) -> None:
+        git(self.app, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        git(self.app, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop")
+        done = self.run_script("quality_profile.py", "init", "--profile", self.profile_path, "--integration-ref", "origin/main")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        with open(self.profile_path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual((data["integrationRef"], data["sourceIntegrationRef"]), ("origin/main", "origin/develop"))
+
+
 class WrapperScriptTests(WrapperCase):
+    def test_the_default_base_is_the_ref_of_the_source_repository(self) -> None:
+        self.set_profile({"integrationRef": "no-such-ref", "sourceIntegrationRef": "main", "newExports": {"patterns": [PATTERN]},
+                          "hubFiles": {"commitPattern": "^base", "window": 1, "threshold": 1, "paths": ["src/"]}})
+        self.write("app/src/old.py", "# From AC-4.\ndef old_name():\n    pass\n\ndef new_name():\n    pass\n")
+        self.assertIn("new-exports=1", self.run_script("new-exports.py", "--profile", self.profile_path).stdout)
+        self.assertIn("on main", self.run_script("hub-files.py", "--profile", self.profile_path, "list").stdout)
+        self.assertIn("C1", self.run_script("comment_lint.py", "--profile", self.profile_path).stdout)
+
     def test_new_exports_diffs_the_source_repository(self) -> None:
         for files in (["src/**/*.py"], ["app/src/**/*.py"]):
             self.set_profile({"integrationRef": "main", "newExports": {"patterns": [dict(PATTERN, files=files)]}})
@@ -142,6 +179,50 @@ class WrapperScriptTests(WrapperCase):
         done = self.run_script("count-tools.py", "matches", "^def ", "nowhere/")
         self.assertEqual(done.returncode, 2)
         self.assertIn("not under the source root", done.stderr)
+
+    def test_ratchet_rebase_takes_the_integration_state_and_only_that(self) -> None:
+        baseline = os.path.join(self.wrapper, ".claude", "b.json")
+        self.write(".claude/b.json", json.dumps({"note": "kept", "baselines": {"lines": 1}}))
+        self.set_profile({"integrationRef": "origin/x", "sourceIntegrationRef": "main", "baselineFile": ".claude/b.json",
+                          "ratchets": [{"name": "lines", "countCommand": "cat app/src/*.py | wc -l"}]})
+        args = ("ratchet.py", "rebase", "--profile", self.profile_path)
+        refused = self.run_script(*args)  # `feature` holds a commit of its own
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("commits that are not on main", refused.stderr)
+        git(self.app, "checkout", "-q", "main")
+        self.write("app/src/loose.py", "x = 1\n")
+        self.assertIn("uncommitted", self.run_script(*args).stderr)
+        os.remove(os.path.join(self.app, "src", "loose.py"))
+        done = self.run_script(*args)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "lines=4 (baseline 1) RAISED"), done.stderr)
+        with open(baseline, encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual((data["note"], data["baselines"], data["sourceSha"], data["sourceIntegrationRef"]),
+                         ("kept", {"lines": 4}, self.base, "main"))
+
+    def test_forbidden_forms_are_searched_in_both_repositories(self) -> None:
+        self.write("app/src/money.py", "def round_money():\n    pass\n")
+        self.write("app/dist/out.py", "to_fixed(2)\n")
+        self.write("docs/note.py", "to_fixed(2)\n")
+        commit(self.app, "money")
+        self.write("app/src/old.py", "to_fixed(2)\nx = to_fixed(2)\n")
+        self.write("docs/architecture.md", "## Registry\n\n| Concept | Kind | Single definition | Status | Forbidden form |\n"
+                   "|---|---|---|---|---|\n| Money | shared helper | `app/src/money.py` `round_money` | single | "
+                   "`re:to_fixed` `in:src/*.py` `in:docs/*.py` |\n")
+        binding = {"canonicalSources": {"doc": "docs/architecture.md", "heading": "## Registry"}}
+        in_app, in_docs = "app/src/old.py:2 Money", "docs/note.py:1 Money"
+        for scopes, expected in ((["app/src/", "docs/"], (True, True)), (["app/"], (True, False)),
+                                 (["docs/"], (False, True)), ([], (True, True))):
+            with self.subTest(scopes=scopes):
+                generated = ["app/dist/"] if scopes == ["app/"] else []
+                self.set_profile(dict(binding, searchScopes=scopes, generatedDirs=generated))
+                out = self.run_script("check-canonical-sources.py", "--profile", self.profile_path, "--forbidden").stdout
+                self.assertEqual((in_app in out, in_docs in out), expected, out)
+                self.assertNotIn("app/dist", out)  # `in:` leaves it out, or `generatedDirs` does
+        self.set_profile(dict(binding, searchScopes=["app/src/"]))
+        done = self.run_script("check-canonical-sources.py", "--profile", self.profile_path, "--forbidden", "--base", "HEAD")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("app/src/old.py:2 added Money", done.stdout)
 
     def test_hub_files_reads_the_source_history(self) -> None:
         self.set_profile({"integrationRef": "feature",

@@ -389,7 +389,6 @@ class ProfileKeyTests(unittest.TestCase):
         found = self.problems({"planningSources": ["gone.md"], "canonicalSources": {"doc": "gone.md", "extra": 1}})
         self.assertIn("planningSources: gone.md does not exist", found)
         self.assertIn("canonicalSources.doc: gone.md does not exist", found)
-        self.assertIn("canonicalSources: unknown key: extra", found)
         self.assertIn("canonicalSources.heading: expected a non-empty str", found)
 
 

@@ -16,7 +16,8 @@ The record is `specs/<feature>/reviews/task-<NNN>.md`, one block per review or r
 The feature, the task number and the base come from `.claude/wip.md` (`Feature:`, `Task:`, `## Rollback Point` →
 `Commit:`, `## Source Repo Checkpoint` → `Commit:`). The tree hash is SHA-256 over the sorted lines
 `<path>\\t<blob hash or deleted>` of every path that differs from the base, tracked or untracked (`git diff
---name-only <base>` and `git ls-files --others --exclude-standard`), leaving out `specs/` and `.claude/wip.md`. With
+--name-only <base>` and `git ls-files --others --exclude-standard`), leaving out `specs/`, `.claude/wip.md` and the files the user had changed before the run (`## Changed Before the Run`,
+unless the task modifies them). With
 a source root other than `.` (`--source-root`, default `SOURCE_ROOT` of `.claude/project-config.json`), the hash is
 computed in that repository against the source checkpoint.
 
@@ -34,11 +35,13 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
-import json
 import os
 import re
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 VERDICTS = ("APPROVE", "WARNINGS", "BLOCK")
 EXCLUDED = ("specs/", ".claude/wip.md")
@@ -48,16 +51,7 @@ class ReviewError(Exception):
     """Bad input: the exit code is 2."""
 
 
-def git(repo: str, *args: str) -> str:
-    try:
-        done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
-        detail = getattr(exc, "stderr", "") or str(exc)
-        raise ReviewError(f"git {' '.join(args)} failed: {detail.strip()}") from exc
-    return done.stdout
-
-
-def read_wip(path: str) -> dict[str, str]:
+def read_wip(path: str) -> dict:
     """Feature, task number and the two checkpoint commits from `.claude/wip.md`."""
     try:
         with open(path, encoding="utf-8") as handle:
@@ -73,39 +67,43 @@ def read_wip(path: str) -> dict[str, str]:
         found = re.search(r"(?ms)^## " + section + r"\s*$.*?^Commit:\s*\[?([0-9a-fA-F]{7,40})", text)
         return found.group(1) if found else ""
 
-    return {"feature": feature.group(1).strip().removeprefix("specs/").strip("/"), "task": task.group(1),
+    def section(name: str) -> str:
+        found = re.search(r"(?ms)^## " + name + r"\s*$(.*?)(?=^## |\Z)", text)
+        return found.group(1) if found else ""
+
+    scope = section("Files Being Modified")
+    before = [git_read.unquote(line[3:].split(" -> ")[-1]) for line in section("Changed Before the Run").splitlines()
+              if re.match(r"^[ MADRCU?!]{2} \S", line)]
+    return {"users": [path for path in before if path not in scope], "feature": feature.group(1).strip().removeprefix("specs/").strip("/"), "task": task.group(1),
             "base": commit("Rollback Point"), "source_base": commit("Source Repo Checkpoint")}
 
 
-def tree_hash(repo: str, base: str) -> str:
-    """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ left out."""
-    changed = set(git(repo, "diff", "--name-only", base).splitlines())
-    changed |= set(git(repo, "ls-files", "--others", "--exclude-standard").splitlines())
-    lines = []
-    for path in sorted(p for p in changed if p and not p.startswith(EXCLUDED)):
+def tree_hash(repo: str, base: str, users: list[str] = ()) -> str:
+    """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ and `users`, the
+    files the user had changed before the run, left out."""
+    changed = {*git_read.changed_paths(repo, base), *git_read.untracked(repo)}
+    paths = sorted(p for p in changed if not p.startswith(EXCLUDED) and p not in users)
+    files = [p for p in paths if os.path.isfile(os.path.join(repo, p))]
+    blobs = git_read.blobs(repo, files)  # in one process: one per file takes longer than the commit guard waits
+    for path in set(paths) - set(files):  # a submodule is a directory: its commit stands for it
         full = os.path.join(repo, path)
-        blob = git(repo, "hash-object", "--", path).strip() if os.path.isfile(full) else "deleted"
-        lines.append(f"{path}\t{blob}")
-    return "sha256:" + hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+        head = git_read.try_text(full, "rev-parse", "HEAD") if os.path.isdir(full) else None
+        blobs[path] = (head or "deleted").strip()
+    lines = "\n".join(f"{path}\t{blobs[path]}" for path in paths)
+    return "sha256:" + hashlib.sha256(lines.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def configured_source_root(top: str) -> str:
-    """`SOURCE_ROOT` of `.claude/project-config.json` (`.` when it is missing or unreadable)."""
-    try:
-        with open(os.path.join(top, ".claude", "project-config.json"), encoding="utf-8") as handle:
-            value = json.load(handle).get("SOURCE_ROOT", ".")
-    except (OSError, ValueError, AttributeError):
-        return "."
-    return value if isinstance(value, str) and value.strip() else "."
-
-
-def context(args: argparse.Namespace) -> tuple[dict[str, str], str, str, str]:
+def context(args: argparse.Namespace) -> tuple[dict, str, str, str]:
     """(wip fields, the record path, the repository to hash, its base commit)."""
     wip = read_wip(args.wip)
-    top = git(os.path.dirname(os.path.abspath(args.wip)) or ".", "rev-parse", "--show-toplevel").strip()
-    source_root = args.source_root if args.source_root is not None else configured_source_root(top)
-    if source_root and source_root != ".":
-        repo, base = os.path.join(top, source_root), wip["source_base"]
+    folder = os.path.dirname(os.path.abspath(args.wip))
+    if os.path.basename(folder) == ".claude":  # the project, also when it is a folder of a larger repository
+        top = os.path.dirname(folder)
+    else:
+        top = git_read.text(folder, "rev-parse", "--show-toplevel").strip()
+    source = os.path.join(top, args.source_root) if args.source_root is not None else quality_profile.source_root(top)
+    if os.path.normpath(source) != os.path.normpath(top):
+        repo, base = source, wip["source_base"]
     else:
         repo, base = top, wip["base"]
     if not base:
@@ -162,8 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.verb == "record" and not args.verdict:
             raise ReviewError("record needs --verdict")
-        _wip, record, repo, base = context(args)
-        current = tree_hash(repo, base)
+        wip, record, repo, base = context(args)
+        current = tree_hash(repo, base, wip["users"])
         if args.verb == "hash":
             print(current)
         elif args.verb == "record":
@@ -180,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"task-review: {reason or 'the last review covers the current code'}")
             return 1 if reason else 0
         return 0
-    except ReviewError as exc:
+    except (ReviewError, git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"task-review: {exc}", file=sys.stderr)
         return 2
 

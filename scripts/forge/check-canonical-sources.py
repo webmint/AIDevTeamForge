@@ -18,7 +18,7 @@ Optional columns the check reads when present:
                            form is also allowed; empty when the concept has no literal shape. The check compiles
                            every pattern
 Every backticked token that looks like a repository path (contains `/`; a trailing `:<line>[-<line>]` or `#<anchor>` is
-ignored) must exist, anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
+ignored) must exist (from the project root or, in a wrapper project, the source root), anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
 backticked token in the Single definition cell is a symbol and must occur in at least one of the paths of that cell,
 so a rename or a moved definition fails the check. Each row must cite at least one existing path.
 
@@ -34,8 +34,9 @@ when unset; tracked and untracked, not ignored) for each row's `re:` patterns, o
 definition cell and the paths of its Forbidden form cell, and prints `<path>:<line> <concept> | <line text>` per match,
 then a count line. `--base <rev>` limits it to the files the working tree changes against that revision (a review or
 a CI run of one change), every line of them, and tags each match `added` (a line the change adds) or `kept` (an older
-line of a changed file, which the change may have wrapped or generalized). Exit 1 when anything matches; 0 when
-nothing does or the registry has no Forbidden form column.
+line of a changed file, which the change may have wrapped or generalized). In a wrapper project the nested source
+repository is searched too, and `<rev>` is a revision of it, so `--base` compares its files only. Exit 1 when
+anything matches; 0 when nothing does or the registry has no Forbidden form column.
 
 When `canonicalSources` is unset (absent or `{}`) there is no registry: the check and both lookups print one line
 saying so and exit 0.
@@ -70,11 +71,11 @@ import argparse
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 # The kinds of concept the registry holds. Generic vocabulary, the same on every project.
 KINDS = ("derived figure", "business rule", "shared helper", "closed set", "cross-cutting seam", "variation point")
@@ -126,6 +127,12 @@ def path_of(token: str) -> str | None:
     return candidate if PATH.match(candidate) else None
 
 
+def located(repo: str, path: str) -> str | None:
+    """The full path of a registry path, written from the workspace or, in a wrapper project, from the source root."""
+    found = quality_profile.workspace_paths(path, repo)
+    return os.path.join(repo, found[0]) if found else None
+
+
 def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
     """Return one message per problem in the registry."""
     columns = {name.lower(): index for index, name in enumerate(header)}
@@ -154,10 +161,11 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
             path = path_of(token)
             if path is None:
                 continue
-            if os.path.exists(os.path.join(repo, path)):
+            full = located(repo, path)
+            if full:
                 existing.append(path)
                 anchor = token.strip().partition("#")[2]
-                if anchor and path.endswith(".md") and anchor not in anchors(os.path.join(repo, path)):
+                if anchor and path.endswith(".md") and anchor not in anchors(full):
                     problems.append(f"{concept}: anchor `#{anchor}` not found in {path}")
             else:
                 problems.append(f"{concept}: path `{path}` does not exist")
@@ -176,13 +184,13 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
                 problems.append(f"{concept}: no single definition and no status naming where it will come from")
             continue
         tokens = TOKEN.findall(definition)
-        paths = [p for p in (path_of(t) for t in tokens) if p and os.path.isfile(os.path.join(repo, p))]
+        paths = [p for p in (path_of(t) for t in tokens) if p and os.path.isfile(located(repo, p) or "")]
         if not paths:
             problems.append(f"{concept}: the single definition cites no existing file")
             continue
         texts = []
         for path in paths:
-            with open(os.path.join(repo, path), encoding="utf-8") as handle:
+            with open(located(repo, path), encoding="utf-8") as handle:
                 texts.append(handle.read())
         for token in tokens:
             if path_of(token) is not None:
@@ -202,31 +210,47 @@ def forbidden_patterns(cell: str, prefix: str = "re:") -> list[str]:
     return [t.strip()[len(prefix):] for t in TOKEN.findall(cell) if t.strip().startswith(prefix)]
 
 
-def _git(repo: str, *args: str) -> str:
-    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
-    if done.returncode != 0:
-        raise OSError(f"git {' '.join(args[:2])} failed: {done.stderr.strip()}")
-    return done.stdout
+def under_source(pathspecs: list[str], prefix: str) -> list[str] | None:
+    """The workspace pathspecs as pathspecs of the source repository at `prefix`; None when they leave it out."""
+    scopes, excludes = [], []
+    for spec in pathspecs:
+        exclude = spec.startswith(":(exclude)")
+        path = os.path.normpath(spec.removeprefix(":(exclude)")).replace(os.sep, "/")
+        if path == "." or (prefix + "/").startswith(path + "/"):
+            inner = "."
+        elif path.startswith(prefix + "/"):
+            inner = path[len(prefix) + 1:]
+        else:
+            continue
+        if exclude and inner == ".":
+            return None
+        (excludes if exclude else scopes).append((":(exclude)" if exclude else "") + inner)
+    if pathspecs and not scopes:
+        return None
+    return scopes + excludes
 
 
-def added_lines(repo: str, base: str) -> dict[str, set[int] | None]:
-    """The changed files against `base` with the line numbers the working tree adds (a file with only deletions maps to
-    an empty set); None for an untracked file (every line is added)."""
-    added: dict[str, set[int] | None] = {}
-    path = None
-    for line in _git(repo, "diff", "--no-color", "--unified=0", "--no-renames", base, "--").splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-            if path:
-                added.setdefault(path, set())
-        elif line.startswith("@@") and path:
-            m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
-            if m and int(m.group(2) or "1") > 0:
-                start, count = int(m.group(1)), int(m.group(2) or "1")
-                added.setdefault(path, set()).update(range(start, start + count))
-    for path in _git(repo, "ls-files", "--others", "--exclude-standard").splitlines():
-        added[path] = None
-    return added
+def searched(repo: str, pathspecs: list[str], base: str | None) -> tuple[list[str], dict[str, set[int]] | None]:
+    """The files of the search scopes, workspace-relative, and with `base` the added line numbers of each file changed
+    since it. In a wrapper project the product code is in a repository of its own: it is searched too, and `base` is a
+    revision of that repository, so then only its files are compared."""
+    def one(root: str, specs: list[str], prefix: str) -> tuple[list[str], dict[str, set[int]] | None]:
+        files = [prefix + p for p in git_read.paths(root, "ls-files", "--cached", "--others", "--exclude-standard",
+                                                    "--", *specs)]
+        if base is None:
+            return files, None
+        return files, {prefix + p: set(lines) for p, lines in git_read.added(root, base, pathspecs=specs).lines.items()}
+
+    source = quality_profile.source_root(repo)
+    tops = [git_read.text(where, "rev-parse", "--show-toplevel").strip() for where in (repo, source)]
+    if tops[0] == tops[1]:
+        return one(repo, pathspecs, "")
+    prefix = os.path.relpath(source, repo).replace(os.sep, "/")
+    inner = under_source(pathspecs, prefix)
+    files, scope = one(source, inner, prefix + "/") if inner is not None else ([], {} if base else None)
+    if base is None:
+        files += one(repo, pathspecs, "")[0]
+    return files, scope
 
 
 def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: list[str],
@@ -236,8 +260,8 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
     column = forbidden_column(columns)
     if column is None:
         return []
-    files = _git(repo, "ls-files", "--cached", "--others", "--exclude-standard", "--", *pathspecs).splitlines()
-    scope = added_lines(repo, base) if base else None
+    files, scope = searched(repo, pathspecs, base)
+    source = os.path.relpath(quality_profile.source_root(repo), repo).replace(os.sep, "/") + "/"
     out: list[str] = []
     for row in rows:
         cell = row[column] if column < len(row) else ""
@@ -249,25 +273,21 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
         allowed = [p.rstrip("/") for p in (path_of(t) for t in TOKEN.findall(definition + " " + cell)) if p]
         globs = forbidden_patterns(cell, "in:")
         for rel in sorted(set(files)):
-            if any(rel == a or rel.startswith(a + "/") for a in allowed):
+            names = (rel, rel.removeprefix(source))  # a path or glob may leave out the wrapper prefix
+            if any(n == a or n.startswith(a + "/") for a in allowed for n in names):
                 continue
             keep = [g for g in globs if not g.startswith("!")]
-            if keep and not any(fnmatch.fnmatch(rel, g) for g in keep):
+            if keep and not any(fnmatch.fnmatch(n, g) for g in keep for n in names):
                 continue
-            if any(fnmatch.fnmatch(rel, g[1:]) for g in globs if g.startswith("!")):
+            if any(fnmatch.fnmatch(n, g[1:]) for g in globs if g.startswith("!") for n in names):
                 continue
             if scope is not None and rel not in scope:
                 continue
-            try:
-                with open(os.path.join(repo, rel), encoding="utf-8") as handle:
-                    text = handle.read().splitlines()
-            except (OSError, UnicodeDecodeError):
-                continue
-            for number, line in enumerate(text, 1):
+            for number, line in enumerate(git_read.file_lines(os.path.join(repo, rel)) or [], 1):
                 if any(p.search(line) for p in patterns):
                     tag = ""
                     if scope is not None:
-                        tag = "added " if scope[rel] is None or number in scope[rel] else "kept "
+                        tag = "added " if number in scope[rel] else "kept "
                     out.append(f"{rel}:{number} {tag}{concept} | {line.strip()[:160]}")
     return out
 
@@ -448,7 +468,7 @@ def run_plan(profile_path: str, plan: str) -> int:
     rows: list[list[str]] = []
     note = ""
     try:
-        profile = quality_profile.load_valid(profile_path)
+        profile = quality_profile.load_valid(profile_path, "canonicalSources", "searchScopes", "generatedDirs")
         section = profile.get("canonicalSources")
         if section is None or quality_profile.is_unset("canonicalSources", section):
             note = "; no registry (canonicalSources is unset)"
@@ -478,7 +498,7 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
     if plan is not None:
         return run_plan(profile_path, plan)
     try:
-        profile = quality_profile.load_valid(profile_path)
+        profile = quality_profile.load_valid(profile_path, "canonicalSources", "searchScopes", "generatedDirs")
         section = profile.get("canonicalSources")
         if section is None or quality_profile.is_unset("canonicalSources", section):
             print("canonical-sources: canonicalSources is unset in the binding; no registry to check or look up")
@@ -494,11 +514,11 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
         return 2
     if forbid:
         try:
-            lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile), base)
+            lines = forbidden(header, rows, repo, quality_profile.search_pathspecs(profile, repo), base)
         except re.error as exc:
             print(f"canonical-sources: invalid forbidden form: {exc}", file=sys.stderr)
             return 2
-        except OSError as exc:
+        except (git_read.GitError, quality_profile.ProfileError, OSError) as exc:
             print(f"canonical-sources: {exc}", file=sys.stderr)
             return 2
         for line in lines:

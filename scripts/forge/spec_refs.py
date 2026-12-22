@@ -2,7 +2,8 @@
 
 Not a CLI. Stdlib only; Python 3.9+.
 
-Citation syntax (one definition): a code span holding `path:N` or `path:N-M`, followed on the same line by an optional
+Citation syntax (one definition): a code span holding `path:N` or `path:N-M` (an en dash is
+a hyphen; `path:N, M-K` is one citation per part, and a quote belongs to the first), followed on the same line by an optional
 separator (`—`, `–`, `-`, `:`) and the verbatim quote as a code span (any backtick run, CommonMark matching) or in
 double quotes ("..." or “...”). A span followed by a quote is a citation whatever the path shape; an unquoted one
 needs a `/` or a file extension of letters in the path (so `localhost:3000` and `10.0.0.1:80` are not citations).
@@ -47,7 +48,7 @@ REASON_QUOTE_EMPTY = "quote_empty"
 REASON_QUOTE_TOO_SHORT = "quote_too_short"
 REASON_RANGE_TOO_WIDE = "range_too_wide"
 
-_CITE_RE = re.compile(r"^([^\s:`]+):(\d+)(?:-(\d+))?$")
+_CITE_RE = re.compile(r"^([^\s:`]+):(\d+(?:[-–]\d+)?(?:,\s*\d+(?:[-–]\d+)?)*)$")
 _SEP_RE = re.compile(r"\s*[—–:\-]?\s*")
 _DQUOTE_RE = re.compile(r'"([^"]*)"|“([^”]*)”')
 _FRAGMENT_SPLIT_RE = re.compile(r" (?:…|\.\.\.) ")
@@ -230,7 +231,7 @@ def _unescape(quote: str, line: str) -> str:
     return quote.replace("\\|", "|") if line.lstrip().startswith("|") else quote
 
 
-_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
+EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 
 
 def iter_citations(text: str) -> Iterator[Citation]:
@@ -246,14 +247,16 @@ def iter_citations(text: str) -> Iterator[Citation]:
             path = m.group(1)
             quote, unclosed = _quote_after(line, e, spans)
             if quote is None and not unclosed:
-                if "/" not in path and not _EXT_RE.search(path):
+                if "/" not in path and not EXT_RE.search(path):
                     continue
-            end = int(m.group(3)) if m.group(3) else None
-            yield Citation(lineno, path, int(m.group(2)), end, quote, unclosed)
+            for part in m.group(2).split(","):
+                first, _, last = part.strip().replace("–", "-").partition("-")
+                yield Citation(lineno, path, int(first), int(last) if last else None, quote, unclosed)
+                quote, unclosed = None, False
 
 
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-_H2_RE = re.compile(r"^ {0,3}##[ \t]+(.*)$")
+H2_RE = re.compile(r"^ {0,3}##[ \t]+(.*)$")
 
 
 def fence_update(fence: Optional[str], line: str) -> Optional[str]:
@@ -281,7 +284,7 @@ def split_sections(markdown: str) -> List[Section]:
         fenced = fence is not None or new is not None
         fence = new
         if not fenced:
-            m = _H2_RE.match(line)
+            m = H2_RE.match(line)
             if m:
                 if heading or any(b.strip() for b in body):
                     sections.append(Section(title, heading, first, body))

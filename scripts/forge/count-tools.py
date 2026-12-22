@@ -8,7 +8,7 @@ Usage:
                                                                           # (default: whole file)
   python3 scripts/forge/count-tools.py json-sum-under <file> <key>          # sum of integer leaves under every key
                                                                           # named <key>, at any depth
-  python3 scripts/forge/count-tools.py matches <regex> <dir-or-file>...     # lines matching the regex in tracked files
+  python3 scripts/forge/count-tools.py matches <regex> <dir-or-file>...     # lines matching the regex in tracked and new files
                                                                           # under the paths
   python3 scripts/forge/count-tools.py json-rows <file> <dotted.path> <field>...   # one line per element of the array
                                                                           # at the path: its fields (dotted, relative)
@@ -75,8 +75,8 @@ directory). `<kinds>` (comma-separated: exact, renamed, similar) and `<formats>`
 are skipped as in `clone-lines`. A ratchet's `groupsCommand` prints these lines, and `ratchet.py copies` filters them
 to the files a plan or a diff touches.
 
-`matches` reads only git-tracked files (`git ls-files`) under the paths it is given, so it never reaches directories the
-caller did not name. Product code is read in the source root (`SOURCE_ROOT` of `.claude/project-config.json`, see
+`matches` reads the git-tracked files and the new ones that .gitignore does not cover, under the paths it is given: a
+suppression in a file not committed yet counts, a build directory does not. Product code is read in the source root (`SOURCE_ROOT` of `.claude/project-config.json`, see
 quality_profile.py): `matches` runs git there and its paths, like the `redefinitions` globs, are relative to it (a
 `<SOURCE_ROOT>/` prefix is accepted); a path that does not exist there exits 2. Counters exit 0 with one integer on stdout, listers exit 0 with one line per location; both exit 2
 with a message on stderr when the input is unusable (a clone command also when the binding is missing or does not name
@@ -95,7 +95,8 @@ import sys
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 
 def walk(data: Any, path: str) -> Any:
@@ -172,7 +173,7 @@ def json_leaves(data: Any, prefix: tuple[str, ...] = ()) -> list[tuple[int, str]
 
 
 def count_matches(pattern: str, paths: list[str], repo: str | None = None) -> int:
-    """Count lines matching `pattern` in the git-tracked files under `paths`, read with git in the source root of the
+    """Count lines matching `pattern` in the tracked and new files (not the ignored ones) under `paths`, read with git in the source root of the
     project at `repo` (default: the working directory, where `ratchet.py` runs its commands). The paths are relative
     to the source root (a `<SOURCE_ROOT>/` prefix is accepted); a literal path that does not exist there raises ValueError,
     so a misplaced path never counts as 0 (a glob pathspec is passed to git as it is)."""
@@ -185,13 +186,13 @@ def count_matches(pattern: str, paths: list[str], repo: str | None = None) -> in
                if not re.search(r"[*?\[]", spec) and not os.path.exists(os.path.join(source, spec))]
     if missing:
         raise ValueError(f"not under the source root {source}: {', '.join(missing)}")
-    listing = subprocess.run(["git", "-C", source, "ls-files", "-z", "--", *specs], capture_output=True)
-    if listing.returncode != 0:
-        reason = listing.stderr.decode("utf-8", "replace").strip()
-        raise ValueError(f"git ls-files failed in {source}: {reason}")
+    try:
+        listing = git_read.paths(source, "ls-files", "--cached", "--others", "--exclude-standard", "--", *specs)
+    except git_read.GitError as exc:
+        raise ValueError(str(exc)) from exc
     total = 0
-    for raw in filter(None, listing.stdout.split(b"\0")):
-        path = os.path.join(source, os.fsdecode(raw))
+    for name in listing:
+        path = os.path.join(source, name)
         # Only regular files carry lines: a tracked symlink (to a directory, or a second name of a counted file), a
         # submodule and a file deleted from the working tree are skipped.
         try:
@@ -211,7 +212,7 @@ def count_matches(pattern: str, paths: list[str], repo: str | None = None) -> in
 
 def redefinition_config(ratchet: str, profile_path: str = quality_profile.DEFAULT_PROFILE) -> dict | None:
     """Return the `redefinitions` entry of the named ratchet (binding key `ratchets`), or None when it has none."""
-    profile = quality_profile.load_valid(profile_path)
+    profile = quality_profile.load_valid(profile_path, "ratchets")
     for entry in profile.get("ratchets") or []:
         if isinstance(entry, dict) and entry.get("name") == ratchet:
             section = entry.get("redefinitions")

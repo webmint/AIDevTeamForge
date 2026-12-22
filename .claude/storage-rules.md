@@ -117,7 +117,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Spec criteria**: AC-[numbers], or none (<the plan item it serves>)
 **Decisions**: DEC-[numbers] or None
 **Review checkpoint**: Yes/No
-**Context docs**: [doc file paths] or None
+**Context docs**: [doc file paths, each with the sections the task needs: `docs/features/auth.md` (Contracts, Rules)] or None
 **Reuse**: [plan Reuse Map rows: `reuse <X> at <path>` / `extend <X> at <path>` / `new <X> (registry row: <concept>)`; `fixes #n in <paths>` (no issue tracker: `fixes T1 in <paths>`)] or none (no new symbol)
 
 ## Files

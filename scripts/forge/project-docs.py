@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """The project's documents under `docs/`: which one covers what, which are broken, which are out of date.
 
+Where a document goes is the project's choice: `DOCS_LAYOUT` in `.claude/project-config.json` maps a kind (overview,
+architecture, features, api, guides) to a path with `<names>` for the parts that vary, for example
+`{"features": "docs/packages/<package>/<area>.md"}`. A kind it does not name keeps the default place below.
+
 The structure of a document (four header fields, seven sections) is defined in `.claude/commands/_project-docs.md`.
 The script looks at `docs/overview.md`, `docs/architecture.md` and the `.md` files of `docs/features/`, `docs/api/` and
 `docs/guides/`. Other `.md` files under `docs/` belong to the project: they are never checked, only `index` names them.
@@ -11,6 +15,8 @@ Usage:
       document was last checked. With `--for`: only the documents that cover one of the paths (a file or a directory),
       then one `no document: <path>` line per path that none covers. The project's other documents come last: those
       whose text names one of the paths, or without `--for` only how many there are.
+  python3 scripts/forge/project-docs.py places [--root <dir>]
+      Where each kind of document goes, one `<kind>: <path>` line each.
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
       The problems of every document (or of those named), then the stale ones with the source files that changed.
   python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
@@ -42,13 +48,14 @@ import argparse
 import datetime
 import glob
 import hashlib
+import json
 import os
 import re
-import subprocess
 import sys
 from typing import Dict, List, NamedTuple, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402
 import quality_profile  # noqa: E402  (sibling module; path set above)
 import spec_refs  # noqa: E402
 
@@ -56,8 +63,9 @@ FIELDS = ("Covers", "Sources", "Entry points", "Checked")
 SECTIONS = ("Behaviour", "Contracts", "Rules", "Flow", "Extend and reuse", "Pitfalls", "Not here")
 EMPTY_SECTION = "None found."
 STRUCTURE = ".claude/commands/_project-docs.md"
-PLACES = ("docs/overview.md", "docs/architecture.md", "docs/features/*.md", "docs/api/*.md", "docs/guides/*.md")
-GIT_TIMEOUT = 120
+LAYOUT = {"overview": "docs/overview.md", "architecture": "docs/architecture.md", "features": "docs/features/<area>.md",
+          "api": "docs/api/<resource>.md", "guides": "docs/guides/<topic>.md"}
+LAYOUT_KEY = "DOCS_LAYOUT"  # of .claude/project-config.json
 MAX_SUMMARY = 160
 
 _FIELD_RE = re.compile(r"^\*\*(%s)\*\*:[ \t]*(.*?)[ \t]*$" % "|".join(FIELDS))
@@ -90,18 +98,6 @@ class Doc(NamedTuple):
         return not self.fields
 
 
-def git(repo: str, *args: str, data: Optional[str] = None) -> str:
-    try:
-        done = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], input=data, capture_output=True,
-                              text=True, encoding="utf-8", errors="surrogateescape", timeout=GIT_TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise DocsError(f"git {args[0]} failed: {type(exc).__name__}") from exc
-    if done.returncode != 0:
-        reason = done.stderr.strip().splitlines()
-        raise DocsError(f"git {args[0]} exited {done.returncode} in {repo}" + (f": {reason[0]}" if reason else ""))
-    return done.stdout
-
-
 def spans(text: str) -> List[str]:
     """The contents of the code spans of one line."""
     return [content.strip() for _, _, content in spec_refs.code_spans(text)]
@@ -128,8 +124,34 @@ class Project:
         self._blobs: Dict[str, str] = {}
 
     def documents(self) -> List[Doc]:
-        found = [p for place in PLACES for p in sorted(glob.glob(os.path.join(self.root, *place.split("/"))))]
+        found = [p for place in self.places() for p in sorted(glob.glob(os.path.join(self.root, *place.split("/"))))]
         return [self.read(os.path.relpath(p, self.root)) for p in found]
+
+    def layout(self) -> Dict[str, str]:
+        """Where each kind of document goes: the default places, with those the project's DOCS_LAYOUT names replaced."""
+        path = os.path.join(self.root, ".claude", "project-config.json")
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except FileNotFoundError:
+            data = {}
+        except (OSError, ValueError) as exc:
+            raise DocsError(f"cannot read .claude/project-config.json: {exc}") from exc
+        own = data.get(LAYOUT_KEY) if isinstance(data, dict) else None
+        if own is None:
+            return dict(LAYOUT)
+        if not isinstance(own, dict) or not own:
+            raise DocsError(f"{LAYOUT_KEY} must be an object such as {{\"features\": \"{LAYOUT['features']}\"}}")
+        for kind, place in own.items():
+            if kind not in LAYOUT:
+                raise DocsError(f"{LAYOUT_KEY}: unknown kind {kind!r} (one of {', '.join(LAYOUT)})")
+            if not isinstance(place, str) or not re.fullmatch(r"docs/(?:[^/]+/)*[^/]+\.md", place) or ".." in place:
+                raise DocsError(f"{LAYOUT_KEY}.{kind}: a path under docs/ that ends in .md, with <names> for the parts that vary")
+        return {**LAYOUT, **own}
+
+    def places(self) -> List[str]:
+        """The layout as globs, each once."""
+        return list(dict.fromkeys(re.sub(r"<[^<>/]+>", "*", place) for place in self.layout().values()))
 
     def others(self) -> List[Doc]:
         """The project's own documents under `docs/`, outside the places above."""
@@ -169,8 +191,8 @@ class Project:
         full = self.absolute(path)
         repo = self.repository(full)
         try:
-            git(repo, "check-ignore", "-q", os.path.relpath(full, repo) + ("/" if path.endswith("/") else ""))
-        except DocsError:
+            git_read.run(repo, "check-ignore", "-q", os.path.relpath(full, repo) + ("/" if path.endswith("/") else ""))
+        except git_read.GitError:
             return False
         return True
 
@@ -183,8 +205,8 @@ class Project:
             full = self.locate(path)
             if full:
                 repo = self.repository(full)
-                listed = git(repo, "ls-files", "-z", "-c", "-o", "--exclude-standard", "--", os.path.relpath(full, repo))
-                files.update(f for f in (os.path.join(repo, rel) for rel in listed.split("\0") if rel)
+                listed = git_read.paths(repo, "ls-files", "-c", "-o", "--exclude-standard", "--", os.path.relpath(full, repo))
+                files.update(f for f in (os.path.join(repo, rel) for rel in listed)
                              if os.path.isfile(f))
         return sorted(files)
 
@@ -193,8 +215,8 @@ class Project:
         for repo in {self.repository(f) for f in files}:
             wanted = [f for f in files if self.repository(f) == repo and f not in self._blobs]
             if wanted:
-                names = "".join(os.path.relpath(f, repo) + "\n" for f in wanted)
-                self._blobs.update(zip(wanted, git(repo, "hash-object", "--stdin-paths", data=names).split()))
+                blobs = git_read.blobs(repo, [os.path.relpath(f, repo) for f in wanted])
+                self._blobs.update({f: blobs[os.path.relpath(f, repo)] for f in wanted})
         digest = hashlib.sha256()
         for f in files:
             digest.update(f"{self.shown(f)}\0{self._blobs[f]}\n".encode("utf-8", "surrogateescape"))
@@ -207,20 +229,19 @@ class Project:
     def changed_files(self, doc: Doc) -> Optional[List[str]]:
         """The source files that differ from the commit that last changed the `**Checked**` line; None when there is
         no such commit. A wrapper's source repository is compared from its last commit before that one."""
-        last = git(self.root, "log", "-1", "--format=%H %cI", r"-G^\*\*Checked\*\*", "--", doc.path).split()
+        last = git_read.text(self.root, "log", "-1", "--format=%H %cI", r"-G^\*\*Checked\*\*", "--", doc.path).split()
         if not last:
             return None
         changed = set()
         for path in doc.sources:
             full = self.absolute(path)
             repo = self.repository(full)
-            base = last[0] if repo == self.root else git(repo, "rev-list", "-1", f"--before={last[1]}", "HEAD").strip()
+            base = last[0] if repo == self.root else git_read.text(repo, "rev-list", "-1", f"--before={last[1]}", "HEAD").strip()
             if not base:
                 return None
             rel = os.path.relpath(full, repo)
-            listed = (git(repo, "diff", "-z", "--name-only", "--no-renames", base, "--", rel)
-                      + git(repo, "ls-files", "-z", "-o", "--exclude-standard", "--", rel))
-            changed.update(self.shown(os.path.join(repo, name)) for name in listed.split("\0") if name)
+            changed.update(self.shown(os.path.join(repo, name))
+                           for name in git_read.changed_paths(repo, base, "--", rel) + git_read.untracked(repo, rel))
         return sorted(changed)
 
     # -- what a document covers
@@ -411,23 +432,26 @@ def stamp(project: Project, names: List[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices=("index", "check", "stamp"))
+    parser.add_argument("verb", choices=("index", "places", "check", "stamp"))
     parser.add_argument("docs", nargs="*", help="documents (check, stamp)")
     parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH", help="index: only what covers these")
     parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
     args = parser.parse_args(argv)
     if args.verb == "stamp" and not args.docs:
         parser.error("stamp needs a document")
-    if args.verb == "index" and args.docs:
-        parser.error("index takes paths with --for")
+    if args.verb in ("index", "places") and args.docs:
+        parser.error("index takes paths with --for, places takes none")
     if args.paths and args.verb != "index":
         parser.error("--for goes with index")
     try:
         project = Project(args.root)
+        if args.verb == "places":
+            print("\n".join(f"{kind}: {place}" for kind, place in project.layout().items()))
+            return 0
         if args.verb == "index":
             return index(project, args.paths)
         return check(project, args.docs) if args.verb == "check" else stamp(project, args.docs)
-    except DocsError as exc:
+    except (DocsError, git_read.GitError) as exc:
         print(f"project-docs: {exc}", file=sys.stderr)
         return 2
 

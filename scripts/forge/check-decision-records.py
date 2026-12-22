@@ -13,7 +13,7 @@ The integration ref is the binding's `integrationRef` (or `--base`).
 
 Example binding (the values are the project's own; units here are `specs/<KEY|NNN>-name/` directories and fixes):
   "decisionRecords": {"log": "docs/decision-log.md", "frozenOn": "2026-01-31", "fragments": "docs/decisions",
-                      "fragmentName": "^(\\d{3}-[a-z0-9-]+|[A-Z][A-Z0-9]+-\\d+-[a-z0-9-]+|fix-[a-z0-9-]+)$"}
+                      "fragmentName": "^(\\d{3}-[a-z0-9-]+|[A-Z][A-Z0-9]+-\\d+-[a-z0-9-]+|(?:fix|chore)-[a-z0-9-]+)$"}
 
 The check fails when
   - the working tree adds a table row to the log, relative to the merge base of HEAD with the integration ref, and
@@ -42,11 +42,11 @@ import argparse
 import datetime
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 PREFIX = "decision-records"
 
@@ -120,18 +120,11 @@ def check_fragment(name: str, text: str, header: list[str], pattern: re.Pattern[
 def added_rows(repo: str, base: str, log: str) -> list[str]:
     """Return the table rows the working tree adds to the log since the merge base of HEAD with `base`.
 
-    Raises ValueError when the base ref or the merge base cannot be resolved.
+    Raises GitError when the base ref or the merge base cannot be resolved.
     """
-    def git(*args: str) -> str:
-        result = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
-        if result.returncode != 0:
-            raise ValueError(f"git {' '.join(args)}: {result.stderr.strip() or result.returncode}")
-        return result.stdout
-
-    merge_base = git("merge-base", base, "HEAD").strip()
-    diff = git("diff", "--no-renames", "--unified=0", merge_base, "--", log)
-    return [line[1:].strip() for line in diff.splitlines()
-            if line.startswith("+") and not line.startswith("+++") and line[1:].strip().startswith("|")]
+    merge_base = git_read.text(repo, "merge-base", base, "HEAD").strip()
+    return [line.text.strip() for line in git_read.diff(repo, merge_base, pathspecs=[log])
+            if line.kind == "+" and line.text.strip().startswith("|")]
 
 
 def check_log_rows(rows: list[str], header: list[str], frozen_on: str) -> list[str]:
@@ -190,7 +183,7 @@ def lookup(repo: str, section: dict, header: list[str], log_text: str, grep: str
 def run(profile_path: str, base: str | None, list_rows: bool, grep: str | None) -> int:
     """Check the decision records named by the profile, or print them; return the process exit code."""
     try:
-        profile = quality_profile.load_valid(profile_path)
+        profile = quality_profile.load_valid(profile_path, "decisionRecords", "integrationRef")
         section = profile.get("decisionRecords")
         if section is None or quality_profile.is_unset("decisionRecords", section):
             print(f"{PREFIX}: decisionRecords is unset in the binding; no decision records to check or list")
@@ -221,7 +214,7 @@ def run(profile_path: str, base: str | None, list_rows: bool, grep: str | None) 
             if not isinstance(ref, str):
                 raise ValueError("integrationRef: expected a string")
             rows = added_rows(repo, ref, section["log"])
-        except ValueError as exc:
+        except (git_read.GitError, ValueError) as exc:
             print(f"{PREFIX}: base unusable: {exc}", file=sys.stderr)
             return 2
     problems = check_log_rows(rows, header, frozen_on)

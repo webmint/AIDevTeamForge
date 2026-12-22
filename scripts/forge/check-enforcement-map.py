@@ -75,8 +75,19 @@ def read_all(repo: str, patterns: list[str]) -> str:
         for path in sorted(glob.glob(os.path.join(repo, pattern), recursive=True)):
             if os.path.isfile(path):
                 with open(path, encoding="utf-8") as handle:
-                    chunks.append(handle.read())
+                    text = handle.read()
+                if not GATE_OFF.search(text):  # a checklist that is switched off checks nothing
+                    chunks.append(text)
     return "\n".join(chunks)
+
+
+GATE_OFF = re.compile(r"(?mi)^\*\*Gate\*\*:\s*off\b")
+
+
+def switched_off(rule: str, text: str) -> bool:
+    """Every setting of the lint rule in the configs is off (`"rule": "off"`, `rule: 0`, `["off", ...]`)."""
+    settings = re.findall(rf"(?<![\w/-]){re.escape(rule)}['\"]?\s*:\s*\[?\s*['\"]?(\w+)", text)
+    return bool(settings) and all(value in ("off", "0") for value in settings)
 
 
 def check(rows: list[tuple[str, list[str]]], declared: set[str], repo: str, lint_text: str, gate_text: str,
@@ -102,6 +113,8 @@ def check(rows: list[tuple[str, list[str]]], declared: set[str], repo: str, lint
             elif kind == "lint":
                 if not re.search(rf"(?<![\w/-]){re.escape(value)}(?![\w/-])", lint_text):
                     problems.append(f"{rule}: lint rule `{value}` is not configured in any lint config")
+                elif switched_off(value, lint_text):
+                    problems.append(f"{rule}: lint rule `{value}` is switched off in the lint config")
             elif kind == "test":
                 if not glob.glob(os.path.join(repo, value), recursive=True):
                     problems.append(f"{rule}: test file `{value}` does not exist")
@@ -109,7 +122,7 @@ def check(rows: list[tuple[str, list[str]]], declared: set[str], repo: str, lint
                 if value not in ratchets:
                     problems.append(f"{rule}: ratchet `{value}` is not defined in the profile")
             elif value not in gate_text:
-                problems.append(f"{rule}: gate text `{value}` is not in any gate file")
+                problems.append(f"{rule}: gate text `{value}` is not in any gate file that is on")
     for rule in sorted(declared - seen):
         problems.append(f"{rule}: declared in the rules document but missing from the enforcement map")
     return problems
@@ -118,11 +131,8 @@ def check(rows: list[tuple[str, list[str]]], declared: set[str], repo: str, lint
 def run(profile_path: str) -> int:
     """Check the map named by the profile; return the process exit code."""
     try:
-        profile = quality_profile.load(profile_path)
+        profile = quality_profile.load_valid(profile_path, "enforcementMap")
         repo = os.path.dirname(os.path.dirname(os.path.abspath(profile_path)))
-        problems = quality_profile.validate(profile, repo=repo)
-        if problems:
-            raise quality_profile.ProfileError("quality profile: " + "; ".join(problems))
         section = profile.get("enforcementMap")
         if section is None or quality_profile.is_unset("enforcementMap", section):
             print("enforcement-map: enforcementMap is unset in the binding; no map to check")
@@ -142,6 +152,10 @@ def run(profile_path: str) -> int:
         return 2
 
     declared = {m.group(1) for line in lines for m in [pattern.search(line)] if m}
+    if not declared:
+        print(f"enforcement-map: rulePattern {section['rulePattern']!r} matches no line of "
+              f"{section.get('rulesDoc') or section['doc']}, so no missing rule can be found")
+        return 1
     problems = check(
         rows, declared, repo, read_all(repo, section["lintConfigs"]), read_all(repo, section["gateFiles"]),
         {r.get("name") for r in profile.get("ratchets") or [] if isinstance(r, dict)},

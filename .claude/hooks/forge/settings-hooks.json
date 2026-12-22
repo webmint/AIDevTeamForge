@@ -14,7 +14,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Monitor",
         "hooks": [
           {
             "type": "command",
@@ -29,12 +29,12 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/task-review-guard.py\"",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       },
       {
-        "matcher": "SubagentHandback",
+        "matcher": "Agent|SubagentHandback",
         "hooks": [
           {
             "type": "command",

@@ -10,7 +10,7 @@ The reader is an agent with a request or a task. It decides from the header whet
 
 ## The Structure
 
-`docs/overview.md`, `docs/architecture.md`, `docs/features/<area>.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` all have this header and these seven sections, in this order:
+`docs/overview.md`, `docs/architecture.md`, `docs/features/<area>.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` all have this header and these seven sections, in this order. A project may keep them elsewhere (`DOCS_LAYOUT` in `.claude/project-config.json`): `python3 scripts/forge/project-docs.py places` prints where each kind goes, and every command that names one of these paths means that place.
 
 ```markdown
 # Sign-in

@@ -404,6 +404,25 @@ class CheckPrTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("specs/004-d/spec.md: new development is blocked", result.stdout)
 
+    def test_an_advisory_gate_names_the_reasons_and_refuses_nothing(self) -> None:
+        self.branch("spec/004-d", {"specs/004-d/spec.md": "# d\n"})
+        self.block()
+        self.repo.git("switch", "-q", "spec/004-d")
+        path = os.path.join(self.repo.path, ".claude", "quality-profile.json")
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        data["auditGate"]["mode"] = "advisory"
+        self.repo.write(".claude/quality-profile.json", json.dumps(data))
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("advisory, not blocking: 3 specs merged", result.stdout)
+        start = self.repo.run("start-line", "--ref", "main")
+        self.assertEqual((start.returncode, start.stdout.startswith("Audit gate: started at 3/3")), (0, True), start.stdout)
+        self.assertIn("an audit is advised: 3 specs merged", start.stderr)
+        data["auditGate"]["mode"] = "soft"
+        self.repo.write(".claude/quality-profile.json", json.dumps(data))
+        self.assertIn("auditGate.mode: must be one of blocking, advisory", self.check().stderr)
+
     def test_in_flight_spec_started_legally_passes(self) -> None:
         line = "- Audit gate: started at 2/3 after audits/2026-01-10-audit.md\n"
         self.branch("spec/004-d", {"specs/004-d/spec.md": "# d\n" + line})
@@ -419,6 +438,19 @@ class CheckPrTest(unittest.TestCase):
         self.block()
         self.repo.git("switch", "-q", "spec/004-d")
         self.assertEqual(self.check().returncode, 0)
+
+    def test_a_start_line_that_names_no_report_is_not_in_flight(self) -> None:
+        self.branch("spec/004-d", {"specs/004-d/spec.md": "# d\nAudit gate: started at 0/3 after x\n"})
+        self.block()
+        self.repo.git("switch", "-q", "spec/004-d")
+        self.assertEqual(self.check().returncode, 1)
+
+    def test_a_renamed_remediation_spec_stays_one(self) -> None:
+        self.repo.merge_spec("003-c", "Audit gate: remediation of audits/2026-01-10-audit.md (#7)\n")
+        before = self.repo.state()["specsSinceAudit"]
+        self.repo.git("mv", "specs/003-c", "specs/KEY-3-c")
+        self.repo.commit("chore: rename")
+        self.assertEqual(self.repo.state()["specsSinceAudit"], before)
 
     def test_remediation_spec_passes_while_blocked_by_issues(self) -> None:
         self.repo.issues([{"number": 7, "title": "theme", "labels": BLOCKING}])
@@ -713,7 +745,6 @@ class ProfileTest(unittest.TestCase):
             sorted(quality_profile.validate(bad, repo=self.dir)),
             sorted([
                 "auditGate.specFile: missing",
-                "auditGate: unknown key: extra",
                 "auditGate.every: must be at least 1",
                 "auditGate.blockingIssues.labels: must be a non-empty list of strings",
             ]),

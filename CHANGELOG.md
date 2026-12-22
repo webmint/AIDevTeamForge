@@ -5,6 +5,151 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.0] - UNRELEASED
+
+Every document under `docs/` has one structure, written for the agents that read it, and a script that finds, checks and dates it.
+
+### Added
+- `.claude/commands/_project-docs.md`: the one structure of a project document. A header says what it covers, which sources it describes and where to start; seven sections, always the same, hold behaviour, contracts, rules, flow, how to extend, pitfalls, and what is not there.
+- `scripts/forge/project-docs.py`: `index` names the documents that cover a file, so no command searches `docs/` any more; `check` finds broken paths, names and links; `stamp` records the state of the sources a document was checked against, so a stale one is known; `places` prints where each kind goes.
+- `DOCS_LAYOUT` in `.claude/project-config.json`: a project may keep its documents in folders of its own.
+- `/frg:refresh-docs --convert`: brings documents in free form into the structure, after asking.
+
+### Changed
+- `/frg:onboard`: one agent per area reads the code and writes that area's documents, on the Think model; architecture and overview come last, from their reports. Before, one agent wrote everything from summaries of signatures, and the rules inside function bodies were lost.
+- `/frg:finalize`, `/frg:fix` and `/frg:refresh-docs` update the document that covers the changed files. The tech-writer runs on `sonnet` there.
+- `/frg:research`, `/frg:specify`, `/frg:plan` and `/frg:breakdown` take their documents from `project-docs.py index`; a task names the sections it needs.
+- Template version: 1.72.10 → 1.73.0
+
+### Removed
+- `.claude/commands/_tech-writer-onboarding.md`.
+
+### For existing projects
+- Documents you have keep working in their own form. `/frg:onboard` asks before it converts one, and recommends it only for documents an older Forge wrote.
+- MEASURED
+
+## [1.72.10] - 2026-12-22
+
+What wrapper projects need from the conductor, the scripts no review had reached, and the documentation read against the code.
+
+### Fixed
+- **The hand-back guard refused finished work.** An agent whose completion notice never came, or said "waiting on its own background work" with no word after it, stayed pending for ever: 124 of 125 pending agents in 11,088 saved transcripts. The guard now reads the agent's own transcript.
+- **Two heavy builds could run in one slot** when a stale slot was taken over. `gate.sh` also stops its command when it is stopped, limits builds outside a git repository, and refuses a gate name with a slash instead of failing silently.
+- **`/frg:finalize` skipped the evidence check without `integrationRef`.** It now falls back to the default branch, and says so when it could check nothing.
+- **`new-exports.py` hid the plainest duplicate**: a second function under a name that already exists. It is listed with the other file now. Files such as `index.svelte` in different folders are told apart.
+- **Audit register**: a renamed file keeps its finding and your decision about it, the same file under two path forms is one finding, a finding closed and seen again on one day is open, and a missing install date is said aloud.
+- **Audit gate**: a remediation spec stays one when its folder is renamed, and a hand-written start line no longer passes `check-pr`.
+- **Hubs**: a renamed hub keeps its count, a deleted one is no longer listed.
+- **Checklists**: a template item whose id the project had used for its own was lost for good. It arrives once the project gives its item another id, and the update says which.
+- The task-review guard no longer refuses a commit because the user edited a file of their own after the review, and a check that takes too long is refused with the reason instead of passing.
+- The vague-word check of `spec_lint.py` also reads Ukrainian.
+COMMENT_LINT
+### Added
+- **Wrapper projects**: the conductor brings the source repository up to date before the plan and before the review, opens the pull request of the wrapper repository, and never pushes the client's: push guard rule G8 (`SOURCE_REPO_PUSH`: `allow` lifts it).
+- `ratchet.py rebase` takes the baselines again after other people's merges into the source repository, and only then.
+- Two rules for every runner: stop at a denied permission, and check a claim before it goes into a report.
+- `/frg:review` checks the project's own items of `task-review.md`, not only the per-task review.
+- `update.sh` warns when a saved baseline missed an earlier update.
+
+### Changed
+- Codebase searches and the tech-writer use the light model of the project (`MODEL_LIGHT`), not `haiku` by name.
+- The documentation is corrected against the commands and scripts. `DEVELOPMENT-STATUS.md` is a short overview, and what two pages explained at length is explained once.
+- Template version: 1.72.9 → 1.72.10
+
+### Removed
+- `QUALITY-AUDIT.md`: it described the state of March 2026.
+
+### For existing projects
+- `new-exports.py` lists more names than before: likely copies. That is the point of the list.
+- A finding registered in a wrapper project under both `<source root>/src/…` and `src/…` has two records; close one by hand.
+
+## [1.72.9] - 2026-12-22
+
+The quality profile in projects that extend it, the installer and updater, and the logic of the check scripts.
+
+### Fixed
+- **A profile with keys of the project's own was refused**, and a mistake in any section stopped every check that reads the profile, so `/frg:finalize` ended on exit 2 for a key it does not use. A key Forge does not know is now the project's own: `validate` names it and passes. One that looks like a misspelled Forge key is still a problem. Each script validates only the keys it reads.
+- **Wrapper projects**: search scopes, generated folders, hub paths and registry paths may be written from the source root as well as from the project root, and wildcards (`packages/*/src/`) work. A generated folder that is not built yet is no longer an error.
+- **The installer destroyed project files.** Installing into a project that already had a `.claude/` deleted its `settings.local.json`, its `memory/` and its own `release.md` command, replaced its `.mcp.json`, and copied the Forge checkout's worktrees and logs. It now copies only what Forge ships, merges `.mcp.json`, and refuses a project that already has Forge (use `update.sh`).
+- **`update.sh` stopped halfway** when `.mcp.json` was not valid JSON or had no `mcpServers`. It now finishes and names the file. An update that does stop says so and that it is safe to repeat. A checkout older than the project no longer takes it back without `--force`.
+- **Citations with an en dash or a list** (`file.ts:3–9`, `file.ts:3, 9`) were never checked, and nobody was told. They are now.
+- `verify_citations.py` refused a report whose empty section said "None found." or "No critical findings.", and lost the findings under `## Note (2)`.
+- `spec_lint.py` blocked `` `contracts.md` §2 ``, a linked document and `RFC 7231 §6` as references to an unknown section. A missing reader's version or items file is now work to do (exit 1), not an unreadable file (exit 2).
+- `comment-claims.py` found no definitions in Go, Rust, Kotlin, Swift, Java or C# and reported zero, so the review skipped the check. It now reads them.
+- `comment_lint.py` blocked the acceptance-criterion title that a Python test carries in its docstring. It and `comment-claims.py` now also say "not checked" on stdout when they cannot run.
+- `check-enforcement-map.py` counted a rule as enforced when its lint rule was `off` or its checklist was switched off, and passed when `rulePattern` matched nothing.
+- `nested-pending.py` and `wave-preflight.py` called an empty or unknown transcript finished. The pre-wave check now also names nested agents whose transcript it could not find.
+- `spec-cost.py` printed `$0.00` for a window without a single call; it now says so and exits 2. `/frg:conduct` writes the start time in the form the script reads.
+
+- **A stale research report looked fresh in a wrapper project**: its commit and its paths were read in the wrapper repository, which does not hold the code. Both now belong to the source repository, and an error of that diff means stale.
+- `count-tools.py matches` did not count new files that are not committed yet, so a ratchet passed on them.
+- `ratchet.py update` dropped every other key of the baseline file.
+- `update.sh` left an old command file behind when an earlier update was made by hand. It now removes it when it is exactly a file Forge once shipped; anything else under that name stays.
+
+### Added
+- **Recorded local edits.** A project lists the Forge-owned files it edits on purpose in `.claude/forge-local-edits`, one path per line. `update.sh` then merges each update into them instead of overwriting them; a conflict keeps the project's file and saves the attempt.
+- `.claude/model-prices.json`, optional: the project's own prices for `spec-cost.py`. Forge ships none for models called through Amazon Bedrock or another provider, because they depend on the region and the contract; such calls are shown in tokens.
+- `sourceIntegrationRef` in the quality profile: the branch the product code is compared against in a wrapper project, when it differs from the wrapper's own `integrationRef`. New installs fill it from the source repository's default branch.
+- `auditGate.mode`: `advisory` prints why an audit is due and never refuses a spec. The default stays `blocking`.
+
+### Changed
+- `/frg:conduct` runs the pre-wave check directly; `gate.sh` hid its `ok` line and part of its problems.
+- `update.sh` names the tools that a project's own copy of a Forge hook does not cover, and finds a silent background check that hides behind a project script.
+- All tests also pass on Linux with Python 3.9.
+- Docs: `docs/setup-and-configuration.md`, `docs/machine-checks.md`, `docs/install-update-files.md`.
+- Template version: 1.72.8 → 1.72.9
+
+### For existing projects
+- A wrapper project whose source repository works on another branch than the wrapper: add `"sourceIntegrationRef": "origin/<that branch>"` to `.claude/quality-profile.json`. Without it the review, hub and comment checks compare with `integrationRef`.
+
+## [1.72.8] - 2026-12-22
+
+The check scripts, read for repeated code. Thirteen of them each called git in their own way, and the copies missed different things.
+
+### Fixed
+- **A check could pass because it read nothing.** With `diff.noprefix`, `diff.mnemonicPrefix` or an external diff tool in the developer's git settings, `comment_lint.py`, `new-exports.py` and `check-canonical-sources.py --forbidden --base` saw no changed file and reported a clean result.
+- **`check-canonical-sources.py --forbidden` searched only the wrapper repository** in a wrapper project, so it always answered 0 matches for the product code. It now searches the nested source repository too, and `--base` takes a revision of it, which is what `/frg:review` passes.
+- **A changed file that is not UTF-8** crashed `check-canonical-sources.py --forbidden --base` and `ratchet.py copies --added-since`.
+- **File names with non-ASCII letters or quotes**: `task-review.py` hashed such a file as deleted, so a change to it after the review went unnoticed; `check-canonical-sources.py --forbidden` skipped it.
+- **A removed SQL or Lua comment line** (`-- …`) was read as a file header by `comment-claims.py`, which then lost the file's later removed lines.
+- **`audit-register.py` recorded old code as new** when the developer's `blame.ignoreRevsFile` names a file the project does not have (git 2.32 or later).
+- **The task-review guard let a commit through when the review could not be checked** (an unreadable project config or `wip.md`, a checkpoint git does not know). It now refuses and prints the reason. A change of more than about 800 files also passed unchecked, because hashing it took longer than the hook waits; the hash now takes one git call.
+- **A project that is a folder of a larger repository**: `task-review.py` wrote the review record to the repository's top folder, and `/frg:finalize` then stopped on a finished task.
+- `gate.sh` reads the age of a build slot on Linux with the right `stat` form.
+- `spec-cost.py` treats an empty `CLAUDE_CONFIG_DIR` as unset, as the other scripts do.
+
+### Changed
+- New `scripts/forge/git_read.py`: the one place the scripts call git and read a diff. A test keeps it the only one.
+- `audit-register.py` and `task-review.py` read `SOURCE_ROOT` through `quality_profile.py`; an unusable value is an error (exit 2) instead of a silent fallback to the workspace.
+- Other repeated code merged: the ticket-key reader, two regular expressions, the runner of ratchet commands.
+- Docs: `docs/machine-checks.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.72.7 → 1.72.8
+
+### For existing projects
+- A task that is between its review and its commit while you update may be refused once with "the code changed after its last review", when it renames files or has non-ASCII file names: the record's hash is computed differently for those. Have it reviewed again.
+
+## [1.72.7] - 2026-12-22
+
+The five hooks, read against the current Claude Code and against saved sessions.
+
+### Fixed
+- **The hand-back guard was blind.** Since about Claude Code 2.1.337 a subagent's transcript mostly lacks the field the guard read launches from, so it allowed every hand-back without a word; `nested-pending.py` and the pre-wave check use the same parser. It now also reads the launch sentence of the tool's result. In 634 saved runs of these versions 3 had handed back early, each with a background command still running.
+- **A refused hand-back could lose the report.** The guard told the runner to end its turn and wait. Claude Code then asks for the report again a few times and ends the runner without one. The refusal now says to wait with one foreground command, and the guard gives way after two refusals (was five). Tried live: the runner waited and its report arrived.
+- **The context guard no longer speaks in subagents.** It measured the main session, while the commands told a runner to pause on its message. In 1,669 saved runs no runner had ever received one. A runner now never pauses for context (Claude Code compacts a subagent by itself); the `paused` status is gone.
+- **`FORGE_CONTEXT_STOP` below the default warning** (150k of a 200k window) did nothing until the warning was reached.
+- `context-guard.py --report` measures the current session, not whichever session of the project was written to last.
+- **The task-review guard** refused ordinary commits whose text held "Task 3:" and a word such as "auto-complete". It now looks only at the final `[WIP] Task N: … — complete` commit.
+- **The push guard** also reads commands run through the `Monitor` tool, and refuses `git subtree push`, `gh pr review --approve`, `gh repo create` and `gh gist create`.
+
+### Changed
+- **Runners launch their agents in the foreground**, several in one message when they can run in parallel: the report comes back as the tool result and there is nothing to wait for. The hand-back guard refuses a background launch inside a subagent (autonomous mode).
+- The project config is read in one place, `.claude/hooks/forge/forge_config.py`; three hooks had their own copy.
+- Docs: `docs/machine-checks.md`, `docs/autonomous-mode.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.72.6 → 1.72.7
+
+### For existing projects
+- `update.sh` replaces the hooks and their entries in `.claude/settings.json`. A running session picks them up by itself.
+
 ## [1.72.6] - 2026-12-22
 
 The project templates and the storage rules, read against the commands as they are now.
@@ -106,7 +251,7 @@ The fourth group of the agent review: `backend-engineer`, `frontend-engineer`, `
 
 ### For existing projects
 - `update.sh` merges the agents; your own edits to them are kept. No setting changes.
-- MEASURED-PLACEHOLDER
+- Not measured.
 
 ## [1.72.2] - 2026-12-22
 

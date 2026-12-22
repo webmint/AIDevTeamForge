@@ -43,7 +43,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 WIP_MARKER = os.path.join(".claude", "wip.md")
 # `git rev-parse --git-path <name>` resolves each one for a linked worktree too.
@@ -53,12 +54,12 @@ IN_PROGRESS = (("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("R
 SHOWN = 8
 STALE_MINUTES = 15
 # A wait: the `sleep` program itself, a shell command line that runs `sleep <n>`, or an `until`/`while` loop around one.
-WAIT_PATTERN = re.compile(r"(^|[\s;&|(/])sleep\s+[0-9]|\b(until|while)\b.*\bsleep\b")
-WAIT_PATTERN = re.compile(WAIT_PATTERN.pattern.replace("sleep\\s+[0-9]", "sleep\\s+([0-9]|infinity)"))
+WAIT_PATTERN = re.compile(r"(^|[\s;&|(/])sleep\s+([0-9]|infinity)|\b(until|while)\b.*\bsleep\b")
 
 
-def git(tree: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", tree, *args], capture_output=True, text=True, check=False)
+def answer(tree: str, *args: str) -> str:
+    """What git prints, without its line end; empty when git fails."""
+    return (git_read.try_text(tree, *args) or "").strip()
 
 
 def is_allowed(path: str, allowed: list) -> bool:
@@ -77,11 +78,11 @@ def normalize_allowed(allowed: list, top: str) -> list:
 
 def dirty_paths(tree: str, allowed: list) -> list:
     """Status lines for tracked changes and non-ignored untracked files; untracked paths in ``allowed`` (relative to
-    the repository root) are skipped. Paths are root-relative and unquoted (`-z`, `core.quotePath=false`)."""
-    result = git(tree, "-c", "core.quotePath=false", "status", "--porcelain=v1", "-z", "--untracked-files=all")
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or "git status failed")
-    fields = result.stdout.split("\0")
+    the repository root) are skipped. Paths are root-relative and unquoted (`-z`)."""
+    try:
+        fields = git_read.text(tree, "status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0")
+    except git_read.GitError as error:
+        raise RuntimeError(str(error))
     lines = []
     index = 0
     while index < len(fields):
@@ -103,11 +104,11 @@ def dirty_paths(tree: str, allowed: list) -> list:
 def operations_in_progress(tree: str) -> list:
     found: list = []
     for name, label in IN_PROGRESS:
-        path = git(tree, "rev-parse", "--git-path", name).stdout.strip()
+        path = answer(tree, "rev-parse", "--git-path", name)
         if path and os.path.exists(path if os.path.isabs(path) else os.path.join(tree, path)):
             if label not in found:
                 found.append(label)
-    lock = git(tree, "rev-parse", "--git-path", "index.lock").stdout.strip()
+    lock = answer(tree, "rev-parse", "--git-path", "index.lock")
     if lock and os.path.exists(lock if os.path.isabs(lock) else os.path.join(tree, lock)):
         found.append("index.lock (a git command is running or died)")
     return found
@@ -209,14 +210,14 @@ def check_tree(tree: str, label: str, allowed: list) -> list:
 
 
 def toplevel(tree: str) -> str:
-    return os.path.realpath(git(tree, "rev-parse", "--show-toplevel").stdout.strip() or tree)
+    return os.path.realpath(answer(tree, "rev-parse", "--show-toplevel") or tree)
 
 
 def check(tree: str, expected_head: "str | None", allowed: "list | None" = None) -> list:
     """The problems of ``tree`` (and of a separate source repository), one line each; raises RuntimeError when the tree
     or the revision is unusable."""
     allowed = list(allowed or [])
-    if git(tree, "rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
+    if answer(tree, "rev-parse", "--is-inside-work-tree") != "true":
         raise RuntimeError(f"{tree} is not a git worktree")
     problems = check_tree(tree, "", allowed)
     try:
@@ -224,15 +225,15 @@ def check(tree: str, expected_head: "str | None", allowed: "list | None" = None)
     except quality_profile.ProfileError as error:
         raise RuntimeError(str(error))
     if os.path.realpath(source) != toplevel(tree) and toplevel(source) != toplevel(tree):
-        if git(source, "rev-parse", "--is-inside-work-tree").stdout.strip() == "true":
+        if answer(source, "rev-parse", "--is-inside-work-tree") == "true":
             problems += check_tree(source, "source repo: ", allowed)
     if expected_head:
-        want = git(tree, "rev-parse", "--verify", "--quiet", f"{expected_head}^{{commit}}")
-        if want.returncode != 0:
+        want = answer(tree, "rev-parse", "--verify", "--quiet", f"{expected_head}^{{commit}}")
+        if not want:
             raise RuntimeError(f"expected head {expected_head} does not resolve to a commit in {tree}")
-        head = git(tree, "rev-parse", "HEAD").stdout.strip()
-        if want.stdout.strip() != head:
-            problems.append(f"HEAD is {head[:12]}, the previous runner reported {want.stdout.strip()[:12]}")
+        head = answer(tree, "rev-parse", "HEAD")
+        if want != head:
+            problems.append(f"HEAD is {head[:12]}, the previous runner reported {want[:12]}")
     return problems
 
 
@@ -247,20 +248,23 @@ def load_nested_pending():
     return module
 
 
-def runner_problems(runners: list) -> list:
-    """One `runner <id>: nested work still pending: <item>` line per unfinished launch of each runner; raises
-    RuntimeError when a runner's transcript cannot be resolved or read."""
+def runner_problems(runners: list) -> tuple:
+    """(problems, warnings): one `runner <id>: nested work still pending: <item>` problem per unfinished launch of each
+    runner, and one warning per nested agent whose transcript was not found, so its own launches are not checked.
+    Raises RuntimeError when a runner's transcript cannot be resolved or read."""
     if not runners:
-        return []
+        return [], []
     nested = load_nested_pending()
     problems: list = []
+    warnings: list = []
     for runner in runners:
         try:
-            lines = nested.pending_for(runner)
+            lines, _launched, unchecked = nested.inspect(runner)
         except nested.Unresolvable as error:
             raise RuntimeError(f"runner {runner}: {error}") from error
         problems.extend(f"runner {runner}: nested work still pending: {line.removeprefix('pending: ')}" for line in lines)
-    return problems
+        warnings.extend(f"warning: runner {runner}: {line}" for line in unchecked)
+    return problems, warnings
 
 
 def main(argv: list) -> int:
@@ -283,7 +287,8 @@ def main(argv: list) -> int:
         return 2
     try:
         problems = check(args.worktree, args.expected_head, args.allow_untracked)
-        problems.extend(runner_problems(args.runner))
+        unfinished, unchecked = runner_problems(args.runner)
+        problems.extend(unfinished)
     except RuntimeError as error:
         print(f"wave-preflight: {error}", file=sys.stderr)
         return 2
@@ -294,6 +299,7 @@ def main(argv: list) -> int:
         warnings = ["warning: lsof is unavailable; the stale wait check was skipped"]
     else:
         warnings = [f"warning: {line}" for line in stale_waits(args.worktree, args.stale_minutes)]
+    warnings += unchecked
     if warnings:
         print("\n".join(warnings))
     if problems:

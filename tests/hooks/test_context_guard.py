@@ -102,6 +102,27 @@ class ContextGuardTest(unittest.TestCase):
         self.assertIn("STOP at the nearest safe point", data["hookSpecificOutput"]["additionalContext"])
         self.assertIn("systemMessage", data)
 
+    def test_a_stop_below_the_default_warning_still_stops(self):
+        out = self.run_hook(self.transcript([assistant(120_000)]), FORGE_CONTEXT_STOP=100_000)[1]
+        self.assertIn("STOP at the nearest safe point", json.loads(out)["hookSpecificOutput"]["additionalContext"])
+
+    def test_silent_inside_a_subagent(self):
+        payload = json.dumps({"transcript_path": self.transcript([assistant(180_000)]), "agent_id": "A1"})
+        proc = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True)
+        self.assertEqual((proc.returncode, proc.stdout), (0, ""))
+
+    def test_report_prefers_the_current_session(self):
+        with tempfile.TemporaryDirectory() as config:
+            folder = os.path.join(config, "projects", "-p")
+            os.makedirs(folder)
+            for name, tokens in (("mine", 1000), ("other", 2000)):
+                with open(os.path.join(folder, name + ".jsonl"), "w") as f:
+                    f.write(json.dumps(assistant(tokens)) + "\n")
+            os.utime(os.path.join(folder, "mine.jsonl"), (1, 1))
+            for session, wanted in (("mine", "mine"), ("gone", "other"), (None, "other")):
+                with Env(CLAUDE_CONFIG_DIR=config, CLAUDE_PROJECT_DIR="/p", CLAUDE_CODE_SESSION_ID=session):
+                    self.assertEqual(os.path.basename(guard.newest_transcript()), wanted + ".jsonl")
+
     def test_window_env(self):
         code, out = self.run_hook(self.transcript([assistant(160_000)]), FORGE_CONTEXT_WINDOW=1_000_000)
         self.assertEqual(out, "")
