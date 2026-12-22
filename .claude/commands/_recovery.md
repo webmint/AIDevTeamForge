@@ -73,7 +73,7 @@ Wait for user to choose.
 
 Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
 
-First commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
+At a phase from the implementing one to the review, first commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`; no such section (wrapper mode, an older marker): only those under `## Files Being Modified` and the task's or bug's own records. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
 
 A `Stopped: <reason>` line under `## Started`: the agent waits for an answer. Take it from this runner's Inputs or ask the user (autonomous mode without one: return `blocked` with the reason again), record it as "The agent stopped" in `_implement-pipeline.md` says, and relaunch the agent; run no check before that.
 
