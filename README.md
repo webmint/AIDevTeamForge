@@ -63,7 +63,7 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 | `/frg:fix "bug or small change"` | A small bug or change (1–5 files). Also `/frg:fix bugs/003-name.md` from the bug list. |
 | `/frg:review-pr 42` | Strict review of a pull request that had no spec. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |
-| `/frg:audit` | Adversarial review of the whole codebase. Due after every 3 finished features. |
+| `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. |
 | `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
 | `/frg:report-bug "description"` | Saves a bug to `bugs/` for later. |
 | `/frg:refresh-docs` | Updates docs that went stale. |

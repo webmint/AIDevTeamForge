@@ -146,7 +146,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 
 When research finds that an existing spec already covers the topic, the runner returns that spec and the conductor resumes it instead of starting a duplicate.
 
-**Not part of autonomous mode at all.** A command that no conductor runner runs, or that you run by hand, stays interactive ("When It Applies"). `/frg:review` has no interactive point; its runner lists every Critical finding, and every false sentence in comments and docs, as a blocker.
+**Not part of autonomous mode at all.** A command that no conductor runner runs, or that you run by hand, stays interactive ("When It Applies"). `/frg:review` has no interactive point; its runner fixes nothing and lists every Critical finding, every High security finding and every false sentence in comments and docs as a blocker.
 
 ### Keeping points interactive
 
@@ -217,7 +217,7 @@ Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes
 
 The conductor reads only the result block. It opens a runner's full report only when the status is not "done" or a blocker is listed, and then only the part that names the blocker. Common outcomes:
 
-- **Review findings.** One `/frg:fix` runner per Critical finding and per false comment or doc sentence, one after another, then `/frg:review` again. False sentences get that one round: any false sentence a later review lists, new or not, goes to the open items and does not hold the feature (a runner that finds a sentence true changes nothing). Still Critical after three rounds is STOP 6.
+- **Review findings.** One `/frg:fix` runner per finding the review lists as fixed before verify (a Critical, a High security finding, or a Warning such as a false comment or doc sentence), one after another, then `/frg:review` again. Warnings get that one round: any Warning a later review lists, new or not, goes to the open items and does not hold the feature (a runner that finds a sentence true changes nothing). Still Critical after three rounds is STOP 6.
 - **Bugs from `/frg:verify`.** One `/frg:fix` runner per bug, then `/frg:verify` again. Still failing after three verify cycles is STOP 6.
 - **A crash marker of another command** in the tree: STOP 6 for that feature.
 - **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
@@ -271,7 +271,7 @@ Once the pull request is open, the conductor starts an independent `/frg:review-
 
 Then you see the findings by severity and choose: fix all, fix the ones you name, or leave it. Fixes go through `/frg:fix` runners and one PR update. The review runs once per feature, and costs extra on every pull request. (A roadmap run parks at the pull request question, so this always happens in a run you resumed or started yourself.)
 
-Not run in wrapper mode: a worktree of the wrapper repo holds no source code. There, run `/frg:review-pr <N>` by hand.
+Not run in wrapper mode, where a worktree of the wrapper repo holds no source code, or when the default branch has no Forge files. In wrapper mode, run `/frg:review-pr <N>` by hand. Where auto mode is not available, the review falls back to a mode that denies `gh`, so it reads the pull request through git only, and the conductor reports that as a gap.
 
 Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.md`
 

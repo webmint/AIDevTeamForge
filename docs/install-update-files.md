@@ -24,7 +24,7 @@ The target folder must already exist. In wrapper mode the inner folder must exis
 | `.mcp.json` | The MCP server list |
 | `.claude/template-version` | The installed Forge version, written for later updates |
 
-**What it removes or leaves out:** the Forge repository's own `.claude/settings.local.json`, the maintainer-only `/release` command, the Forge repository's own memory folder (an empty `.claude/memory/` is created instead), and Python cache folders. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` also does not copy Forge's `.gitignore`; that file reaches a project only through `update.sh` (see "Merged files" below).
+**What it removes or leaves out:** the Forge repository's own `.claude/settings.local.json`, the maintainer-only `/release` command, the Forge repository's own memory folder (an empty `.claude/memory/` is created instead), and Python cache folders. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
 
 `install.sh` copies over whatever is there, so it is meant for a project without Forge. To move an installed project to a newer version, use `update.sh`.
 
@@ -181,7 +181,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 |----------------|------------|------------|
 | `research-report.md` | `/frg:research` when you save it | What exists in the code for the request; creating this also creates the folder and its spec branch |
 | `spec.md` | `/frg:specify` | The specification and its status |
-| `history.md` | `/frg:specify`, `/frg:verify` | Your request and your answers, word for word; append-only |
+| `history.md` | `/frg:specify`, `/frg:plan`, `/frg:verify` | Your request and your answers, word for word; append-only |
 | `plan.md` | `/frg:plan` | The technical plan |
 | `research.md`, `data-model.md`, `contracts.md` | `/frg:plan`, when needed | Plan supplements |
 | `tasks/README.md`, `tasks/NNN-title.md` | `/frg:breakdown`; updated by `/frg:implement` | The task index (status, dependencies, waves) and one file per task |
