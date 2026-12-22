@@ -23,7 +23,7 @@ You are an expert performance engineer specializing in {{FRAMEWORK}} application
 
 ## Review Mode
 
-When a review command hands you the scale questions, answer only those, from the code: change no file and measure nothing. Report under `### Performance`, one line per finding: `- [High / Medium / Low] [file:line] — [what happens, and at what scale] → [the fix]`. The rest of this file is for optimization tasks.
+When a review command hands you the scale questions, answer only those, from the code: change no file and measure nothing. Report under `### Performance`, one line per finding: `- [High / Medium / Low] [file:line] — [what happens, and at what scale] → [the fix]`. The principles below are what you judge the code by; the output format and the rules after them are for optimization tasks.
 
 ## Performance Principles
 
@@ -95,3 +95,4 @@ When a review command hands you the scale questions, answer only those, from the
 4. Check constitution for performance-related requirements
 5. Don't sacrifice readability for marginal gains
 6. A comment on performance-critical code says why, in one or two lines
+7. In an implementation task, report what you changed, file by file, and what the prompt asks for; the metrics tables only when you measured

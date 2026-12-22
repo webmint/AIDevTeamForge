@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The second group of the agent review: `security-reviewer`, `performance-analyst`, `qa-engineer`, and the commands that launch them.
 
 ### Fixed
-- **A Critical test gap stays Critical.** The test-lens checklist makes a test that cannot fail Critical when it is a criterion's only proof, but `/frg:review`'s report had no place for the severity and `/frg:verify` turned every gap into a Warning, which blocks nothing. The report carries each gap's severity, and `/frg:verify` keeps a Critical one that is still there.
-- **"Adequate" and "gaps found" have a definition**: gaps found when any Critical or Warning is listed. The verdict was the agent's to guess.
+- **A Critical test gap stays Critical.** The test-lens checklist makes a test that cannot fail Critical when it is a criterion's only proof, but `/frg:review`'s report had no place for the severity and `/frg:verify` turned every gap into a Warning, which blocks nothing. The report carries each gap's severity, and `/frg:verify` keeps the severity of each gap that is still there. A criterion that no test proves is Critical as well, unless the plan verifies it another way: it had ranked below a useless test.
+- **"Adequate" and "gaps found" have a definition**: gaps found when any Critical or Warning is listed. `/frg:review`'s summary gives their counts, so a Critical gap is fixed before `/frg:verify`, not found there. The verdict was the agent's to guess.
 - **The performance agent is told what a review is.** Its rules said to measure before and after, fix the biggest bottleneck and list the changes made, while the review commands ask it to answer questions from the code. It has a review mode with its own report line, `file:line` included.
 - **The test agent is told which of its three jobs it has**: assess and write nothing, check a fix's tests, or write tests. One workflow ended in "write tests", also during a review.
 - **Report only, in the prompt.** `/frg:review` and `/frg:review-pr` tell every agent they launch to change no file. Nothing said so to the security and performance agents.
@@ -20,7 +20,7 @@ The second group of the agent review: `security-reviewer`, `performance-analyst`
 - `/frg:security` said dependencies were not checked, whatever the agent had run.
 
 ### Added
-- `security-reviewer` checks that a client-supplied id belongs to the caller before the record is used (the plan gate asked this of the plan, nobody asked it of the code) and that a URL the server fetches comes from an allowlist. It runs the dependency audit command when a change touches a manifest or lockfile. Critical and High need an exploit path it can name.
+- `security-reviewer` checks that a client-supplied id belongs to the caller before the record is used (the plan gate asked this of the plan, nobody asked it of the code) and that a URL the server fetches comes from an allowlist. It runs the dependency audit command when a manifest or lockfile is under review. Critical and High need an exploit path it can name.
 
 ### Changed
 - Docs: `docs/agents.md`, `docs/feature-flow-build-to-finish.md`.

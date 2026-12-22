@@ -114,7 +114,7 @@ Launch the **code-reviewer** agent (when it does not exist, do the pass yourself
 
 ## PHASE 2.5: Comment and Document Truth
 
-Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names, not the list above. Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it with `git show refs/forge/review-pr/<N>:<path>`, not from the checkout." Each false sentence is a **Warning** under Constitution & Architecture.
+Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names (its "Report only" line included), not the list above. Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head refs/forge/review-pr/<N>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it with `git show refs/forge/review-pr/<N>:<path>`, not from the checkout." Each false sentence is a **Warning** under Constitution & Architecture.
 
 ## PHASE 3: Security Review
 
@@ -126,7 +126,7 @@ Launch the **performance-analyst** agent with the scale questions of `/frg:revie
 
 ## PHASE 5: Test Assessment
 
-Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). No such agent: _Skipped — no qa-engineer agent configured._
+Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). Count a Suggestion as Info. No such agent: _Skipped — no qa-engineer agent configured._
 
 ## PHASE 6: Report
 
