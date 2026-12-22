@@ -38,7 +38,7 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48144 ;; setup-wizard.md) echo 40513 ;;
+    audit.md) echo 48144 ;; setup-wizard.md) echo 40423 ;;
     conduct.md) echo 24202 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
@@ -281,6 +281,15 @@ check "project-owned SKIP counts quality-profile.json and audits/" '[ "$(skip_n 
 "$TPL/update.sh" --force "$P7" < /dev/null > "$WORK/py-up.txt" 2>&1
 check "Python fallback type check is N/A" '[ "$(jq -r .TYPE_CHECK_COMMAND "$P7/.claude/project-config.json")" = "N/A" ]'
 check "default attribution is the wizard text" 'jq -r .COMMIT_ATTRIBUTION "$P7/.claude/project-config.json" | grep -q "Claude-Session"'
+
+echo "== update restores and refreshes .claude/templates"
+P9="$WORK/templates"; mkdir -p "$P9"
+"$TPL/install.sh" "$P9" >/dev/null
+rm -rf "$P9/.claude/templates/agents"; echo "old text" > "$P9/.claude/templates/constitution.template.md"
+echo "1.0.0" > "$P9/.claude/template-version"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/templates-up.txt" 2>&1
+check "deleted agent templates come back" '[ -f "$P9/.claude/templates/agents/architect.template.md" ]'
+check "an old constitution template is refreshed" 'cmp -s "$TPL/.claude/templates/constitution.template.md" "$P9/.claude/templates/constitution.template.md"'
 
 echo "== update removes the files the manifest lists as removed, once"
 P8="$WORK/removed"; mkdir -p "$P8"

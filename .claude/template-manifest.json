@@ -46,6 +46,7 @@
       ".claude/storage-rules.md",
       ".claude/template-checksums",
       ".claude/hooks/forge/**",
+      ".claude/templates/**",
       "scripts/chrome-devtools-mcp.sh",
       "scripts/forge/**"
     ]

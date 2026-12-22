@@ -10,7 +10,7 @@ You are generating the project's constitution — a persistent document that cap
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
-**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]`, and a rule the code contradicts is a question to the user, not a silent change. The review (PHASE 3) lists every rule added, changed and removed.
+**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]` (one it does not show stays `[convention]`), and a rule the code contradicts is a question to the user, not a silent change. The review (PHASE 3) lists every rule added, changed and removed.
 
 ## MODE DETECTION
 
@@ -189,7 +189,7 @@ Mark all rules that come from best practices (not extracted from code) with a `[
 Section 7 of the greenfield constitution:
 
 ```markdown
-## 7. Scaffolding Guide (Greenfield)
+## 7. Scaffolding Guide [greenfield-only]
 
 This section applies while the project is being built. Once the codebase matures (20+ source files), run `/frg:constitute` again to replace convention-based rules with evidence-based rules extracted from actual code.
 
@@ -273,13 +273,15 @@ Now proceed to **PHASE 3** (User Review) below.
 
 ## PHASE 3: User Review (both modes)
 
-Write `constitution.md` at the project root from `.claude/templates/constitution.template.md` (missing: the stub `constitution.md` holds the same text): its headings, numbers and order as they are, since the other commands cite them. Sections tagged `[universal]` are copied **verbatim**. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and set `Last updated:`.
+The draft starts from the current `constitution.md` (the stub `/frg:setup-wizard` wrote, or on a re-run the filled file). Only when it is missing: from `.claude/templates/constitution.template.md`, with each `{{…}}` filled from `.claude/project-config.json` (`{{DATE}}`: today). Headings, numbers and order stay as they are, since the other commands cite them, and so does every `[universal]` section, **verbatim**. The section's rules replace each `_…populate…_` line and `<!-- -->` comment; the **Pattern** and **Framework** lines of 3.2 and 3.4 stay. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and set `Last updated:`.
+
+First run: write the file, then ask for approval. Re-run: show the added, changed and removed rules first, and write the file only after approval.
 
 Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets, tagged with its source:
 
 | Section | What it holds |
 |---------|---------------|
-| 1 | Also the domain in one line and the key technologies |
+| 1 | Add `**Domain**:` (one line) and `**Stack**:` (the key technologies besides framework and language) |
 | 2 | Title it `## 2. Architecture Rules (NON-NEGOTIABLE)`, opening: "These rules MUST be followed in every code change. Violating them requires explicit user approval." |
 | 2.1 | The layers, what belongs in each, the allowed dependency directions, what is FORBIDDEN |
 | 2.2 | Where a new file of each type goes; names of files, directories, components; the structure inside a module |
@@ -292,11 +294,11 @@ Fill the `[project-specific]` sections from your analysis and the interview answ
 
 A section with nothing to say reads "None found." No `to populate_` line may remain: the other commands refuse to run while one does.
 
-Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existing mode leaves the section out.
+Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existing mode leaves the section out on a first run and keeps it as it is on a re-run.
 
 **HARD GATE**: Present the draft to the user and explicitly ask for approval:
 
-"I've generated the project constitution at `constitution.md`. Please review it, especially:
+"I've drafted the project constitution (`constitution.md`; on a re-run: the changes to it, below). Please review it, especially:
 - **Section 2**: NON-NEGOTIABLE architecture rules
 - **Section 4.2.1**: the project's own NEVER DO list
 - **[Re-run only]**: the rules added, changed and removed, listed below

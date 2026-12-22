@@ -297,7 +297,7 @@ Used by `/frg:decompose`. "Does work in this workspace span other repositories (
 
 ## STEP 3: Generate Configuration Files
 
-Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, an agent in `.claude/agents/`, `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it. An existing `.claude/settings.json` is merged, never replaced: the user's keys stay, and what 3.3 names is added (without the Forge hooks the push and review guards do not run). An existing `.claude/project-config.json` gives the defaults of the questions, and its other keys stay; an existing `.claude/quality-profile.json` is kept.
+Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, an agent in `.claude/agents/` that differs from its baseline (one question for all of them), `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it, and its baseline (3.1.1, 3.2.1). An existing `.claude/settings.json` is merged, never replaced: the user's keys stay, and what 3.3 names is added (without the Forge hooks the push and review guards do not run). An existing `.claude/project-config.json` gives the defaults of the questions (`PROJECT_MODE` comes from 0.5 again), and its other keys stay; an existing `.claude/quality-profile.json` is kept.
 
 ### 3.1: Generate CLAUDE.md
 
@@ -366,7 +366,7 @@ After generating `CLAUDE.md`, save a baseline for three-way merge support in `up
 2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.1)
 3. Save the result to `.claude/.baseline/CLAUDE.md`
 
-Create the `.claude/.baseline/` directory if it doesn't exist. The baseline is the template with placeholders resolved but **without** any project-specific custom sections — it represents what the template alone produces.
+The baseline is the template with placeholders resolved but **without** any project-specific custom sections.
 
 ### 3.2: Generate Agents
 
@@ -414,14 +414,12 @@ For each agent:
 
 ### 3.2.1: Save Agent Baselines
 
-After generating all agents, save a **baseline** for each — the template with placeholders substituted but **without** project-specific additions. These baselines enable `update.sh` to three-way merge on the next update (applying only template diffs while preserving project customizations).
+After generating all agents, save a **baseline** for each — the template with placeholders substituted but **without** project-specific additions.
 
 For each generated agent:
 1. Read the original template from `.claude/templates/agents/[name].template.md`
 2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.2)
 3. Save the result to `.claude/agents/.baseline/[name].md`
-
-Create the `.claude/agents/.baseline/` directory if it doesn't exist.
 
 ### 3.3: Generate settings.json
 
@@ -445,7 +443,7 @@ Adjust the `cd` path in the hook to the actual project directory where the type 
 ```
 Empty strings and `sessionUrl: false` work on every Claude Code version that knows `attribution`; do not use the older `includeCoAuthoredBy` key (deprecated). If the answer is **Yes**, leave `attribution` unset.
 
-**Forge hooks**: Read `.claude/hooks/forge/settings-hooks.json`. For each event key under its `hooks` object (e.g. `PreToolUse`), append that event's matcher groups to the same event in the generated `settings.json` (create the event array if missing). Copy the groups verbatim. Their commands point into `.claude/hooks/forge/`, and `update.sh` later replaces exactly those groups on update. If the fragment's `hooks` object is empty, skip this step. Never put project hooks under `.claude/hooks/forge/`: that directory is template-owned and is overwritten on update.
+**Forge hooks**: Read `.claude/hooks/forge/settings-hooks.json`. For each event key under its `hooks` object (e.g. `PreToolUse`), append that event's matcher groups to the same event in the generated `settings.json` (create the event array if missing); a group already there, with the same matcher and commands, is not added again, nor is the type-check hook. Copy the groups verbatim. Their commands point into `.claude/hooks/forge/`, and `update.sh` later replaces exactly those groups on update. If the fragment's `hooks` object is empty, skip this step. Never put project hooks under `.claude/hooks/forge/`: that directory is template-owned and is overwritten on update.
 
 ### 3.4: Generate Memory
 
