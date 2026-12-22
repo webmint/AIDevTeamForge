@@ -39,7 +39,7 @@ On-demand security review of specific files, directories, or the entire codebase
 3. Read prioritized files (up to 20); the rest go under "Not Checked"
 
 ### If empty (uncommitted changes):
-1. Run `git diff HEAD --name-only` and `git ls-files --others --exclude-standard` (wrapper mode: `git -C <Source Root>`) to identify changed and new files
+1. Run `git status --porcelain -uall` (wrapper mode: `git -C <Source Root>`): every changed or new file that is not deleted; a rename counts as its new path
 2. Read the changed files completely
 3. If no uncommitted changes, inform user: "No uncommitted changes found. Specify a file, directory, or use `--full` for full codebase scan."
 
@@ -65,7 +65,7 @@ Launch one security-reviewer subagent per module on priority files only.
 
 ## PHASE 3: Launch Security Review
 
-Every agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and, in every mode, the line "A constitution violation is Critical." Up to 4 agents run at once.
+Every agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and, in every mode, the line "A violation of a constitution security rule is Critical; cite the rule." Up to 4 agents run at once.
 
 ### Targeted mode (file, directory, uncommitted)
 
