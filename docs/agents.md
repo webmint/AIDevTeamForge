@@ -21,10 +21,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (3.2, 3.2.1), `update.sh`
 
 ## How a command launches an agent
 
-There are two ways, and the difference matters for tools.
-
-- **By type.** The command launches the agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. This is how `/frg:implement` launches the implementing agent and the per-task code reviewer, how `/frg:plan`'s plan-gate launches its three lenses, how `/frg:review`, `/frg:review-pr`, `/frg:security` and `/frg:audit` launch their reviewers, and how `/frg:verify` launches the ac-verifier.
-- **By pasting the file.** The command reads `.claude/agents/<name>.md` and puts its full content at the top of a prompt. `/frg:fix`, `/frg:refresh-docs` and `/frg:finalize` do this for the tech-writer. The agent's instructions apply, but its `tools:` list does not restrict anything.
+Every command launches an agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. The agent's file is its system prompt and is never pasted into the prompt. The one exception to the model is named under "Model tiers" below.
 
 **What goes into the prompt.** The command that launches an agent writes the agent's prompt, and the session running the command fills it in. The rule for that is written once, in `CLAUDE.md` → "Prompts for Agents", and each agent launch in the commands points to it with one line. The fixed text of the prompt, every `Instruction: "…"` line and every section the command says to paste go in unchanged and whole, never replaced by a path. The parts the command asks the session to fill (a bracketed part, a listed input, a brief or a note it names) get exactly that. Beyond that, the session adds only facts, each with its source: file lists, script outputs, decisions quoted from the spec, the diagnosis or `history.md`, your words quoted, and on a re-review the earlier findings. It may add a line on how to work that the command's own steps need (do not commit, because the command commits; the report format the next step reads), but no other instruction and no judgement of its own, such as "note it as Info" or "do not flag missing tests". If it disagrees with a finding, it says so after the agent reports. Release 1.67.0 measured why this is needed: without the rule, the session running the command softened the reviewer's prompt.
 
@@ -187,21 +184,21 @@ Source: `.claude/templates/agents/db-engineer.template.md`
 
 ### devops-engineer
 
-Dockerfiles (multi-stage, pinned base images, non-root, health checks), CI pipelines on every PR and push to your default branch (cheapest checks first, cached dependencies), environment and secret handling, build speed, and mobile CI (Fastlane, signing, store uploads). Never commits real secrets, pins versions, tests CI changes on a branch first, and documents manual deployment steps. It reuses existing scripts and jobs but has no formal reuse-check line.
+Dockerfiles (multi-stage, pinned base images, non-root, health checks), CI pipelines on every PR and push to your default branch (cheapest checks first, cached dependencies), environment and secret handling, build speed, and mobile CI (Fastlane, signing, store uploads). These are defaults: the project's own pipelines win. It never commits or prints secrets, pins versions (by commit SHA beside a secret), never deploys or changes cloud, repository or CI settings, and lists in its report what only the first pipeline run can confirm. It reuses existing scripts and jobs but has no formal reuse-check line.
 
 Source: `.claude/templates/agents/devops-engineer.template.md`
 
 ### migration-engineer
 
-For breaking changes and data migrations done safely. Everything follows expand-contract: add the new path alongside the old, move consumers over, and only then remove the old. Each step must be independently reversible, data migrations get a backup, a dry-run mode and batching, and deprecations get a timeline and usage logging. Its report is a migration plan with risk and rollback per step.
+For breaking changes and data migrations done safely. Everything follows expand-contract: add the new path alongside the old, move consumers over, and only then remove the old. A change whose consumers all sit in the repository and move in the same task is made directly. Each step is reversible or waits for your recorded approval, data migrations get a named backup, a dry-run mode and batching, run only on a local or test database, and deprecations get usage logging and a timeline that you or the plan set. Its report is a migration plan with risk and rollback per step.
 
 Source: `.claude/templates/agents/migration-engineer.template.md`
 
 ### runtime-debugger
 
-On its own, this agent runs a fixed loop: observe (screenshot, browser console, server logs), then for each error trace the stack to file and line, find the root cause, apply the smallest fix, wait for hot reload and check again. A fix that does not remove the error is reverted before the next attempt, with at most three attempts per error before it asks you. It finishes with a lint pass and a debugging report, and writes what it learned to `.claude/memory/MEMORY.md` following the memory rules in `.claude/storage-rules.md`.
+On its own, this agent runs a fixed loop: observe (screenshot, browser console, server logs), then for each error trace the stack to file and line, find the root cause, apply the smallest fix, wait until the change is live and check again. It works on the errors you asked about and reports others. A fix that does not remove the error is undone (its own edit only) before the next attempt, with at most three attempts per error before it stops and reports. It finishes with a type check, a lint pass and a debugging report; launched directly, it notes a recurring pattern in `.claude/memory/MEMORY.md`.
 
-In `/frg:fix` it is used more narrowly: when the bug is a runtime error, `/frg:fix` launches it to *diagnose only* (exact error, root-cause file and line, why it happens, suggested minimal fix). The fix itself is made later by the agent the assignment table picks, after you approve the diagnosis.
+In `/frg:fix` it is used more narrowly: when the bug is a runtime error, `/frg:fix` launches it to *diagnose only* (exact error, root-cause file and line, why it happens, suggested minimal fix) and to change no file, memory included. The fix itself is made later by the agent the assignment table picks, after you approve the diagnosis.
 
 Source: `.claude/templates/agents/runtime-debugger.template.md`, `.claude/commands/frg/fix.md` (2.1)
 
@@ -235,7 +232,7 @@ Source: `.claude/templates/agents/code-reviewer.template.md`, `.claude/commands/
 Proves the spec's acceptance criteria by observing the running application rather than by reading code. It works in phases:
 
 1. **Tests first.** It looks for tests whose title starts with the AC id and the spec tag (for example `AC-3 [spec-007]:`) and runs them by name. Passing tests make the AC `PASS (tests)`; browser and API checks are only for what tests do not cover, since they cost far more.
-2. **Classify** each remaining AC as frontend (browser), backend (API call) or manual (needs credentials, a device, a screen reader). If the browser tools or the API base URL are unavailable, those items become code-reading checks.
+2. **Classify** each remaining AC as frontend (browser), backend (API call) or manual (needs an account nobody gave it, a device, a screen reader, or a write in a production or shared environment). If the browser tools or the API base URL are unavailable, or the mode rules them out, those items become code-reading checks.
 3. **Verify** one AC at a time: navigate, set up preconditions through the app itself, act, wait, snapshot, check the console and network; or call the endpoint and confirm side effects with a follow-up read.
 4. **Report** a table with a status and concrete evidence for every AC. Code-reading results are marked `(code)` so you can tell them apart.
 
@@ -267,7 +264,7 @@ It has three modes, chosen by its prompt:
 
 | Mode | Called by | What it does |
 |------|-----------|--------------|
-| Normal | `/frg:finalize`, `/frg:fix` | Documents one completed feature or change from its task, spec and changed files |
+| Normal | `/frg:finalize`, `/frg:fix` | Documents one finished feature from its spec, plan and changed files, or one fix from its cause and changed files |
 | Onboarding | `/frg:onboard` | Scans the whole codebase once and writes the initial `docs/` (it never touches source files in this mode) |
 | Refresh | `/frg:refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs |
 

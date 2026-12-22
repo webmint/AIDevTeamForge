@@ -59,9 +59,8 @@ For each AC item, classify it into one of these categories:
 **Availability-based reclassification:**
 - If `CHROME_MCP_AVAILABLE` is `false` and mode is `auto`: reclassify `frontend` items to `code-fallback`
 - If `AC_VERIFICATION_API_BASE` is empty and mode is `auto`: reclassify `backend` items to `code-fallback`
-- `code-fallback` items are verified by reading the changed files list instead of interacting with the app
-
-Create a task for each AC item and present the classification table before proceeding.
+- In mode `browser-only`, `backend` items become `code-fallback`; in `api-only`, `frontend` items do
+- `code-fallback` items are verified by reading the changed files instead of interacting with the app
 
 ## Phase 2: Frontend Verification Loop
 
@@ -71,7 +70,7 @@ For each `frontend` AC item:
 - Use `navigate_page` to reach the relevant page/route
 - Base URL: use `AC_VERIFICATION_URL`
 - Use `wait_for` with expected text or element to confirm page loaded
-- If page requires authentication, handle login first (fill credentials, submit form)
+- If the page requires authentication, sign in with the test account the prompt, the seed data or the docs name; with none, the item is `manual`. Never read credentials from `.env` files
 
 ### Step 2: Set Up Preconditions
 - If the AC requires specific state (logged in, items in cart, data present):
@@ -100,8 +99,6 @@ For each `frontend` AC item:
 - **PASS**: AC is satisfied. Include screenshot/snapshot as evidence.
 - **FAIL**: AC is not satisfied. Include what was expected vs. what was observed.
 - **PARTIAL**: Some aspects pass, others don't. Detail what passes and what fails.
-
-Mark the AC task as completed and move to the next item.
 
 ## Phase 3: Backend Verification Loop
 
@@ -178,7 +175,6 @@ Generate this structured report:
 - Failed: F
 - Partial: T
 - Manual (cannot automate): M
-- Skipped: S
 ```
 
 ## Critical Rules
@@ -188,7 +184,7 @@ Generate this structured report:
 3. **Wait after every interaction** — use `wait_for` with expected text/element after navigation, clicks, and form submissions. SPAs render asynchronously.
 4. **Check console after each AC** — new errors during verification are relevant even if the AC itself passes.
 5. **One AC at a time** — verify completely before moving to the next.
-6. **No assumptions about test data** — verify what exists or create minimal test data via the app's own UI/API.
-7. **Respect mode setting** — if mode is `browser-only`, do not attempt API calls. If `api-only`, do not attempt Chrome MCP.
+6. **No assumptions about test data** — verify what exists or create minimal test data via the app's own UI/API, and only in a local or test environment. When the base URL is production or a shared environment, only read; an AC that needs a write there is `manual`.
+7. **Respect mode setting** — `browser-only`: no API calls of your own; `api-only`: no Chrome MCP.
 8. **Graceful degradation** — if a tool call fails mid-verification, reclassify the remaining items of that type to `code-fallback` and continue. Never abort the entire verification.
 9. **Evidence is mandatory** — every PASS/FAIL must include concrete evidence (snapshot content, response body, file:line reference).

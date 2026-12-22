@@ -166,7 +166,7 @@ src/
 [Include a simple ASCII diagram if helpful]
 
 ```
-Presentation → Domain → Data
+Presentation → Domain ← Data
      ↓            ↓        ↓
   Components   UseCases  Repositories
   Views        Entities  API Clients
