@@ -27,6 +27,7 @@
       ".claude/commands/_context-maintenance.md",
       ".claude/commands/_multi-task-continuation.md",
       ".claude/commands/_review-after-pr.md",
+      ".claude/commands/_review-pr-config.md",
       ".claude/commands/_project-docs.md",
       ".claude/commands/_independent-gate.md",
       ".claude/commands/_autonomous-mode.md",

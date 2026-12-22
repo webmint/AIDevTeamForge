@@ -203,8 +203,6 @@ You are fixing a diagnosed bug.
 10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
 ## Do NOT
-- Refactor surrounding code
-- Add features not related to the bug
 - Change files not listed above, except a shared definition rule 1 extracts (within the 5-file limit) or a file compilation needs
 - Commit (the command commits)
 ```
@@ -227,7 +225,7 @@ Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:*
 
 Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
-Launch the **qa-engineer** agent as an independent check of the fix's tests. It runs as a separate agent every time, never a self-review.
+Launch the **qa-engineer** agent as an independent check of the fix's tests, every time: never a self-review.
 
 Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
 

@@ -33,6 +33,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `comment_lint.py` | Comments carry no ids, dates, history or essays | Task review (`/frg:implement`, `/frg:fix`), `/frg:review`, `/frg:verify`, `/frg:review-pr` (with `--head`: the PR's commit, not the working tree) | A `C` line is Critical |
 | `comment-claims.py` | Comments that a later task may have made false get re-read | `/frg:review`, `/frg:review-pr` (`/frg:verify` re-reads the findings) | Informational (a reviewer judges) |
 | `project-docs.py` | Documents under `docs/` share one structure and name real files and symbols; finds the document that covers a file, and stale ones | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, the tech-writer; lookups in `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:fix` | Goes back to the tech-writer once, then reported |
+| `pr-tree.py` | A pull request is read in a temporary checkout that carries the local harness | `/frg:review-pr` | On an error the review reads files with `git show` and says so |
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
 | `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
@@ -288,6 +289,18 @@ Works on `docs/overview.md`, `docs/architecture.md` and the files of `docs/featu
 It checks that a named thing exists, not that the sentence about it is true.
 
 Source: `scripts/forge/project-docs.py`, `.claude/commands/_project-docs.md`
+
+### pr-tree.py
+
+`add <N>` checks the fetched head of a pull request out into the system's temporary directory and prints where; `remove <dir>` takes it away with its git metadata. It is a detached worktree, so your own working tree, index and branches are not touched.
+
+- **Outside the project, always.** Claude Code follows every `CLAUDE.md` it finds on the way to a file below its own directory. Inside the project, a pull request's `CLAUDE.md` would instruct its own reviewers.
+- **The local harness wins** in a standalone project: `CLAUDE.md`, `constitution.md`, `.mcp.json`, `scripts/forge/` and the working parts of `.claude/` are yours, and the pull request's versions are removed from the checkout. In a wrapper project the source stays as the author has it, with your harness beside it.
+- **An unknown author's files do nothing**: no git hook runs, no LFS file is downloaded, and a symbolic link becomes a plain file.
+
+A checkout that a stopped review left behind is removed by the next one after a day.
+
+Source: `scripts/forge/pr-tree.py`
 
 ### check-enforcement-map.py
 

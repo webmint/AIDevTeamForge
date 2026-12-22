@@ -268,7 +268,7 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 (Default to "Conductor" if the user skips. Manual writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out.)
 
 ### Question 10: Pull Requests and Issue Tracker
-Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads an issue the topic names) and `/frg:decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/frg/review-pr.md` → "Configuration":
+Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads an issue the topic names) and `/frg:decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/_review-pr-config.md`:
 - `github.com` in the URL → the GitHub (`gh`) preset; `gitlab` in the URL → the GitLab (`glab`) preset.
 - Any other host, or no remote → ask for the commands (`<N>` = PR number, `<KEY>` = issue key), or skip them (`/frg:review-pr` then stops with the keys to set). A host without PR refs uses `refs/heads/<HEAD>` as `PR_HEAD_REF` (`<HEAD>`: the head branch in the view output). Credentials (an API token) stay in the environment, referenced as `$VAR`, never in `project-config.json`.
 
@@ -536,7 +536,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
 
 **Optional delivery keys** (Question 9; a missing key means its default, so older configs need no migration): `DELIVERY_MODE` (`interactive` | `autonomous`; missing = `interactive`), and in autonomous mode `DELIVERY_GATES`, `MERGE_MODE`, `REVIEW_PR_AFTER_OPEN`, `ROADMAP_FILE`, `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`. Every value is a JSON string, as for the other keys.
 
-**Optional review keys** (Question 10; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 10 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
+**Optional review keys** (Question 10; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `PR_CHECK_COMMAND` (never proposed: it runs the PR author's code; `_review-pr-config.md`), `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 10 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
 
 **Optional parts key** (Question 11): `RELATED_WORKSPACES`, written as one string on **Yes** and as `""` on **No**, like the skipped Question 10 keys. `""` and `"N/A"` mean off.
 

@@ -40,6 +40,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_multi-task-continuation` runs the next task of a wave.
 - `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
+- `_review-pr-config` holds the pull request and issue tracker keys and presets.
 - `_review-after-pr` runs the independent `review-pr` after a pull request opens.
 - `_source-repo` holds the extra steps in wrapper mode.
 - `_specify-checks` holds what every spec asks before it is saved.
@@ -72,6 +73,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
 - Project documents: `project-docs.py` finds the document that covers a file, and checks and stamps documents.
+- Pull requests: `pr-tree.py` checks a pull request's head out into a temporary directory for its review.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
