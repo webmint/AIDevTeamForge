@@ -17,7 +17,7 @@ b455ab8ad94bb92b38fbeef4769a8cab9a8df891fac156ed682b6bfadd596e88  .claude/comman
 b590f2ee6e349a88090a6acaa4bcdc3dafc9b77b591465c34f6dd6f19eae3722  .claude/commands/_tech-writer-onboarding.md
 78a91c4bb5341c1b42b829e2a7c092aab9289ca870e476e894e2275bc74d5bd3  .claude/commands/_test-rules.md
 6240b2416d962f90908564f9a838edf69b42e171a6f8d23af5693231828cb210  .claude/commands/_writing.md
-8d10468008a11b939e447d75d839c1f9d514af924a9d5e189ea9a31ca446f5ac  .claude/commands/frg/audit.md
+5e5d28f92b12686774cabe1280febd4a5818bf23b43fdff8265408fcca083463  .claude/commands/frg/audit.md
 770d40970567ff3c511d99b1168d372656629bef58efc28bc3baee2f194e3350  .claude/commands/frg/breakdown.md
 14aabbfb3e28d8691e4f13eae7ba0d1a733cd856a19a3e0cf64cc957aeac91f1  .claude/commands/frg/conduct.md
 5d125d4e3302796978c1c61e05bc2afe207223f7735c087168446f58d5e32125  .claude/commands/frg/constitute.md
@@ -30,7 +30,7 @@ e2a1576b86aa0bda653f3a715be94376ad26f09200506af13b576b90fe5a422d  .claude/comman
 80c83e0c916035d45af090b49b5bb5f47b82cb201b4e4c543c00550514164709  .claude/commands/frg/refresh-docs.md
 2dbe2b64cd19429444f08635b72717ae8c63e976ea48a877bd2b7e5fd5399e76  .claude/commands/frg/report-bug.md
 8c6d1b5f89c6adeaf7bae3253987771f25ec034e536fd7f413742108c5e304b5  .claude/commands/frg/research.md
-9cec7e4d9a8504ea6f59491679b28941e20728b0e89196939c3507bd6fa6469b  .claude/commands/frg/review-pr.md
+d72446b97c665fe19e156f98c578b6153af86b745b8331c5bf389ff7dd40c220  .claude/commands/frg/review-pr.md
 f5a6ecbfd11ed53a419bf41bcfadd2832d90bbd3eb0b2ecda6211fa9044965e1  .claude/commands/frg/review.md
 50c2a19f29bb90f1e4f762f710aaeeeeafb06c55e88a33f31f80e61f15bb1d25  .claude/commands/frg/security.md
 2cd3fa5c64fe343166efce8cb2266bc5c9a4d8b46c71ca874fb0965b4f0ded6c  .claude/commands/frg/setup-wizard.md
@@ -48,7 +48,7 @@ fd192014727e80d1e37561c6ad0fa49912395bc6907b406bc6747fcdec1326f0  .claude/templa
 8ddac33c1900087ade22772d9a00dafbab9bcb437ef1192c1512e77a1babf9c9  .claude/templates/agents/api-designer.template.md
 b68a526c2bde7014e4e8e28f60423a1c634489c9d2a70e8744368644ec44ef28  .claude/templates/agents/architect.template.md
 091c32b2db444bfffdeee8c895b9ef6856f306c09f3c88e96e1076eda84a6d77  .claude/templates/agents/backend-engineer.template.md
-8c20c7796f16d0545602dd00aa3c5cbc6c66fa5824147a5a94ebbbacdcae938a  .claude/templates/agents/code-reviewer.template.md
+fefcc11e3a52342cbc76e0f28438db53027c05cec46de37d074155e3357b4981  .claude/templates/agents/code-reviewer.template.md
 2e95639803c921c76781a12db72d82ffdb5b546a5ec444af3232fe8f49a0ab22  .claude/templates/agents/db-engineer.template.md
 15d07d62a32ca5008e500146856b90c636ce6fbd70e4d0dc933fc717e547136f  .claude/templates/agents/design-auditor.template.md
 376822cb5a544a2549d1003cf771a6fdb690af53c449aeba1a41a85da383d90b  .claude/templates/agents/devops-engineer.template.md

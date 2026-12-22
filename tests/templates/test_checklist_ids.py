@@ -17,7 +17,7 @@ CITING = (".claude/commands/**/*.md", ".claude/templates/**/*.md", ".claude/chec
           ".claude/storage-rules.md", "scripts/forge/*.py", "docs/*.md", "DEVELOPMENT-STATUS.md")
 
 DEFINED = re.compile(r"^- \*\*((?:SG|PG-[ASQ]|BG|TR|TL)-?\d{2})\*\*", re.M)
-CITED = re.compile(r"(?<![\w-])((?:SG|BG|TR|TL)-\d{2}|PG-[ASQ]\d{2})(?![\w-])")
+CITED = re.compile(r"(?<![\w-])((?:SG|BG|TR|TL)-\d+|PG-[ASQ]-?\d+)(?![\w-])", re.I)
 
 
 def read(path):
@@ -36,7 +36,7 @@ class ChecklistIdsTest(unittest.TestCase):
 
     def test_no_id_is_used_twice(self):
         ids = defined_ids()
-        self.assertEqual(sorted(ids), sorted(set(ids)))
+        self.assertEqual(sorted({i for i in ids if ids.count(i) > 1}), [])
 
     def test_every_cited_id_exists(self):
         ids, missing = set(defined_ids()), []
