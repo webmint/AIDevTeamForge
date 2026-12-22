@@ -41,8 +41,13 @@ NEW = """# Checklist: task-review
 def write(root, text):
     path = os.path.join(root, NAME)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    with open(path, "wb") as handle:
+        handle.write(text if isinstance(text, bytes) else text.encode("utf-8"))
+
+
+def read_bytes(root):
+    with open(os.path.join(root, NAME), "rb") as handle:
+        return handle.read()
 
 
 class MergeChecklistsTest(unittest.TestCase):
@@ -96,6 +101,49 @@ class MergeChecklistsTest(unittest.TestCase):
         self.assertEqual(self.run_tool(OLD, "--dry-run")[0], OLD)
         text, report = self.run_tool(NEW)
         self.assertEqual((text, report), (NEW, ""))
+
+    def test_line_ends_and_odd_bytes_of_the_project_stay(self):
+        mine = OLD.replace("\n", "\r\n").encode("utf-8") + b"note one\x0ctwo \xe9 \xe2\x80\xa8 three\r\n"
+        write(self.project, mine)
+        done = subprocess.run([sys.executable, TOOL, self.template, self.project], capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        after = read_bytes(self.project)
+        self.assertIn(b"note one\x0ctwo \xe9 \xe2\x80\xa8 three\r\n", after)
+        self.assertIn(b"- **TR-01** First rule, reworded. \xe2\x80\x94 seed\r\n", after)
+        self.assertEqual(after.count(b"\n"), after.count(b"\r\n"))
+
+    def test_a_removed_item_with_a_project_origin_stays(self):
+        text, report = self.run_tool(OLD.replace("Third rule. — field", "Third rule. — field; escape PROJ-9/E4"))
+        self.assertIn("- **TR-03** Third rule. — field; escape PROJ-9/E4", text)
+        self.assertIn("differs: TR-03", report)
+
+    def test_an_item_the_project_deleted_does_not_come_back(self):
+        text, _ = self.run_tool(OLD)
+        kept = "\n".join(l for l in text.split("\n") if "TR-05" not in l)
+        self.assertEqual(self.run_tool(kept), (kept, ""))
+
+    def test_the_old_file_is_backed_up(self):
+        backup = os.path.join(os.path.dirname(self.project), "backup")
+        self.run_tool(OLD, "--backup", backup)
+        self.assertEqual(read_bytes(backup), OLD.encode("utf-8"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes read-only files")
+    def test_a_file_that_cannot_be_written_is_reported_and_unchanged(self):
+        write(self.project, OLD)
+        os.chmod(os.path.join(self.project, NAME), 0o444)
+        done = subprocess.run([sys.executable, TOOL, self.template, self.project], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("task-review.md: not updated", done.stdout)
+        self.assertEqual(read_bytes(self.project), OLD.encode("utf-8"))
+        self.assertEqual([n for n in os.listdir(os.path.dirname(os.path.join(self.project, NAME))) if n.startswith("tmp")], [])
+
+    def test_a_shallow_clone_changes_nothing(self):
+        shallow = os.path.join(os.path.dirname(self.project), "shallow")
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "file://" + self.template, shallow], check=True)
+        self.template = shallow
+        text, report = self.run_tool(OLD)
+        self.assertEqual(text, OLD)
+        self.assertIn("not compared", report)
 
     def test_without_history_nothing_changes(self):
         archive = tempfile.TemporaryDirectory()

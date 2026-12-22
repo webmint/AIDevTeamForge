@@ -36,7 +36,7 @@ The last two groups of the agent review: `devops-engineer`, `migration-engineer`
 - The onboarding docs template drew the domain layer depending on data, like the architect's before 1.72.2.
 
 ### Added
-- **Checklists follow the template where the project left them alone.** `update.sh` never updated them, so each release listed items to copy by hand, and projects kept old text. An item or header line whose text is still one the template shipped is updated or removed, new items are added, and an item the project wrote or changed is never touched; it is named when the template changed it too. This needs the Forge repository's git history (a clone, not an archive).
+- **Checklists follow the template where the project left them alone.** `update.sh` never updated them, so each release listed items to copy by hand, and projects kept old text. An item or header line whose text is still one the template shipped is updated or removed, new items are added, and an item the project wrote, changed or added an origin to is never touched; it is named when the template changed it too. The old file is backed up, and `.claude/checklists/.delivered` (commit it) keeps an item you delete from coming back; on this first run, without that record, a deleted item comes back once and is named. This needs the Forge repository's git history (a clone, not an archive).
 
 ### Changed
 - `devops-engineer`'s practices are defaults that the project's own pipelines and constitution override; CodePush, which was retired, is gone.

@@ -260,6 +260,19 @@ C5="$(ls -d "$P5"/.claude/.update-backup/*/conflicts 2>/dev/null | tail -1)"
 check "agents: a real conflict leaves the agent alone" 'grep -q "^tools: Read, ProjectTool" "$AG/design-auditor.md" && ! grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
 check "agents: the attempt is saved with both sides and the new baseline" 'grep -q "^<<<<<<< project" "$C5/.claude/agents/design-auditor.md" && grep -q TemplateTool "$C5/.claude/agents/design-auditor.md" && grep -q TemplateTool "$C5/.claude/agents/design-auditor.md.baseline"'
 check "agents: the report names it at the end" 'tail -12 "$WORK/agents.txt" | grep -q "agents/design-auditor.md"'
+sed -n '/^merge_derived() {/,/^}/p' "$TPL/update.sh" > "$WORK/merge.sh"
+merge_case() { printf "$1" > "$WORK/c"; printf "$2" > "$WORK/b"; printf "$3" > "$WORK/n"; rm -f "$WORK/x"; rc=0; (. "$WORK/merge.sh"; merge_derived "$WORK/c" "$WORK/b" "$WORK/n" "$WORK/x") || rc=$?; }
+merge_case 'a\nend\nnote\nend\nmore\n' 'a\nend\n' 'a\nEND\n'
+check "merge: notes that repeat the last line are kept in order" '[ $rc = 0 ] && [ "$(tr "\n" , < "$WORK/c")" = "a,END,note,end,more," ]'
+merge_case 'a\n```\nb\nc\nEDITED\n' 'a\n```\nb\nc\n```\n' 'a\n```\nB2\nc\n```\n'
+check "merge: an edited last line and a change elsewhere merge" '[ $rc = 0 ] && grep -qx EDITED "$WORK/c" && grep -qx B2 "$WORK/c"'
+merge_case 'a\nmine\n' 'a\nend\n' 'a\ntheirs\n'
+check "merge: a real conflict leaves the file and saves the attempt" '[ $rc = 1 ] && [ "$(tr "\n" , < "$WORK/c")" = "a,mine," ] && grep -q "^<<<<<<< project" "$WORK/x"'
+merge_case 'a\r\nend\r\nnote\r\n' 'a\r\nend\r\n' 'A\r\nEND\r\n'
+check "merge: Windows line ends stay" '[ $rc = 0 ] && [ "$(grep -c "$(printf "\r")" "$WORK/c")" = 3 ]'
+mkdir -p "$WORK/fakebin"; printf '#!/bin/sh\nexit 255\n' > "$WORK/fakebin/git"; chmod +x "$WORK/fakebin/git"
+OLDPATH="$PATH"; PATH="$WORK/fakebin:$PATH"; merge_case 'a\nmine\n' 'a\nend\n' 'a\ntheirs\n'; PATH="$OLDPATH"
+check "merge: a merge that cannot run is not called a conflict" '[ $rc = 2 ] && [ ! -e "$WORK/x" ] && grep -qx mine "$WORK/c"'
 check "tools/ not installed" '[ ! -d "$P5/tools" ]'
 
 echo "== attribution off in settings.json when CLAUDE.md forbids AI attribution"
