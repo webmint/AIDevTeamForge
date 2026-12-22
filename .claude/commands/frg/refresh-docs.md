@@ -51,11 +51,11 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **If `--all` flag**: Skip delta detection. Delegate to `/frg:onboard` — it already handles full rescans and preserves existing docs. Stop execution of `/frg:refresh-docs` after delegating.
 
-**The baseline** (every form below): the source files with uncommitted changes, new ones included, each with its hash: `git diff HEAD --name-only` and `git ls-files --others --exclude-standard`, then `git hash-object <path>` for each (wrapper mode: all with `git -C [SOURCE_ROOT]`). Every file of the scope that is in the baseline is marked "uncommitted, do not edit" (3.1): the user's unfinished work is read, never edited, staged or reverted. Note these files in the Phase 2 scope review.
+**The baseline** (every form below): the source files with uncommitted changes, new ones included, each with its hash: `git diff HEAD --name-only` and `git ls-files --others --exclude-standard`, then `git hash-object <path>` for each (wrapper mode: all with `git -C [SOURCE_ROOT]`). Every file of the scope that is in the baseline is marked "uncommitted, do not edit" (3.1): the user's unfinished work is read, never edited, staged or reverted. A deleted file has no hash and is not recreated.
 
 **If `--module <name>` flag**: Skip delta detection. Set the changed files list to all source files in the specified module directory.
 
-**If `--since <commit>` flag**: Use the provided commit as the base.
+**If `--since <commit>` flag**: Use the provided commit as the base; steps 2–5 below apply.
 
 **If no arguments** (auto-detect):
 
@@ -116,6 +116,9 @@ Present the detected scope to the user:
 - **auth** ([count] files): auth.service.ts, auth.guard.ts, ...
 - **cart** ([count] files): cart.service.ts, ...
 
+### Uncommitted (read only, never edited):
+- [files of the scope in the baseline, or "none"]
+
 ### Existing Docs:
 - docs/features/auth.md — will be updated
 - docs/features/cart.md — will be updated
@@ -127,6 +130,8 @@ Proceed with refresh?
 Wait for user confirmation before proceeding.
 
 ## PHASE 3: Refresh Documentation
+
+Take the baseline again now: the user may have edited files since 1.2. Copy each of its files to a new temporary directory outside the repository (`mktemp -d`), deleted at the end of Phase 4.
 
 ### 3.1: Single Invocation (1–20 files)
 
@@ -176,7 +181,7 @@ Run up to 3 tech-writer agents in parallel if modules are independent.
 
 After the tech-writer completes:
 
-1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash changed was edited against the rule: show the user the difference and let them decide; never stage or revert it. Nothing changed: no updates were needed; report this and skip to Phase 5.
+1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash changed was edited against the rule: show the user the difference to the copy and restore the copy only when they say so; never stage or revert it. Nothing changed: no updates were needed; report this and skip to Phase 5.
 
 2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a baseline file.
 
@@ -193,7 +198,7 @@ After the tech-writer completes:
 If changes were made, stage by path the files of 4.1 step 1, never a baseline file (wrapper mode, for the source files: `git -C [SOURCE_ROOT] add`, each path without its `[SOURCE_ROOT]/` prefix, and a commit there, its message formed as `_source-repo.md` → "Squash" steps 3–5 say):
 ```
 git add [each file of 4.1 step 1]
-git commit -m "docs: refresh documentation for [list affected modules]"
+git commit -m "docs: refresh documentation for [list affected modules]" -- [the same files]
 ```
 Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules). Never `git add -A`.
 
@@ -232,4 +237,4 @@ If anything noteworthy was discovered during the refresh, update `.claude/memory
 - **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — no `/frg:finalize` docs step ran for it")
 - **New patterns**: If the tech-writer introduced documentation for a pattern not previously documented
 
-Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md`.
+Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md` (when the file had uncommitted changes before the entry: leave it uncommitted and say so).
