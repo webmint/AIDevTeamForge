@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 A duplication pass over `/frg:research`, `/frg:specify` and `/frg:plan`, which had only a logic review in 1.70.1–1.70.5. Little was left to remove; reading them side by side with the later commands showed two gaps.
 
 ### Fixed
-- **A new feature gets its own branch.** `/frg:specify "<a new feature>"` run on the branch of an earlier feature stayed on that branch, so the new spec was written there, while the later commands take the feature from the branch name and would have picked the earlier one. When the branch's folder already has a spec, the command asks whether you are revising it or starting a new feature; a new feature is treated as on any other branch.
+- **A new feature gets its own branch.** `/frg:specify "<a new feature>"` run on the branch of an earlier feature stayed on that branch, so the new spec was written there, while the later commands take the feature from the branch name and would have picked the earlier one. When the branch's folder already has a spec, the command asks whether you are revising it or starting a new feature; a new feature starts from the default branch or branches off the current one, and cannot stay on the earlier feature's branch.
 - **`/frg:plan` with no argument** took the most recently modified feature. It takes the feature of the checked-out `spec/<directory>` branch, otherwise the one approved spec without a plan; with several or none it stops and asks for one. It was the last command of the cycle with the old rule.
 
 ### Changed

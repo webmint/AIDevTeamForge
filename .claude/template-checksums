@@ -26,7 +26,7 @@ a5f6d9769065ea5012a309c7cc8dcb4bb3634b819d07e5144a7f1ff6cc899989  .claude/comman
 6b2f27a012130069d0169ced8b55ef99e30e875477340698d8012261b5af3ad8  .claude/commands/frg/fix.md
 45ca26465ce23056d451a713e767819e4e09c400ed44a3192bd8fcf00ee4dc69  .claude/commands/frg/implement.md
 32cde6b0eed8f71aeb3524709bd03ab7d863c10e0c7752084bce593c1d0a8198  .claude/commands/frg/onboard.md
-192c9f47e727f8dd1f5e16a8f3a03227f7b6e7269e87c19458100d059ca19cde  .claude/commands/frg/plan.md
+763b83d283fecbe8f67c8d56ab9bd74d62f19120eac007d3d6fdfd6a5a88e45f  .claude/commands/frg/plan.md
 a2c08d024b9866c75ec3f6d1ec8443868b91375f3257a539e6ee1617698ba3b3  .claude/commands/frg/refresh-docs.md
 3b243a7731f898fc3270a1001a5108929b873b8bfcfbdbc7ca6c2fa8f63f80ea  .claude/commands/frg/report-bug.md
 8c6d1b5f89c6adeaf7bae3253987771f25ec034e536fd7f413742108c5e304b5  .claude/commands/frg/research.md
@@ -34,7 +34,7 @@ a2c08d024b9866c75ec3f6d1ec8443868b91375f3257a539e6ee1617698ba3b3  .claude/comman
 5f0e34b337aa57b9f89f75f1c54c63ac7698678f6e40c6ea5412cebf404b98b4  .claude/commands/frg/review.md
 03fea45f296eca831898626ab19a909ff67614ce22fc210edb783aa62e729703  .claude/commands/frg/security.md
 e30fe18e804fcd1713a007266f8fcd97edbdb85ebd903af9545c2cd626bb309a  .claude/commands/frg/setup-wizard.md
-8b681fcfd9f513229bd8b33f5b664545cedfe67cd7d99705f2a140a9a829b341  .claude/commands/frg/specify.md
+72596b1ffda81d9a3b52dd6f400eed3db5c2968d275560fb9aaa1ed38f6b59ee  .claude/commands/frg/specify.md
 a5f6951be15338c9633c49058c3ebd9a96ddbb903ef52bf3b0c0ef1b2972f9fd  .claude/commands/frg/verify.md
 b862890b1e5de2f9b458957c8c1d1b2576779c53a89fd09ad148054726ec7efd  .claude/hooks/forge/conductor-start.py
 505b35a643c07cb47a8b7e07cffed0c259411cff77158720ebc6b9429a6c6363  .claude/hooks/forge/context-guard.py

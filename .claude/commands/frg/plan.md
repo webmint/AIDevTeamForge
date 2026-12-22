@@ -10,7 +10,7 @@ Turns an approved spec into a technical plan, between `/frg:specify` and `/frg:b
 ## Arguments
 - `$ARGUMENTS` — Path to a spec file or feature directory in `specs/`. If empty:
   - on a branch `spec/<directory>` (`git branch --show-current`) whose directory exists in `specs/`: that directory;
-  - otherwise the one directory whose `spec.md` is Approved, is not a change spec, and that has no `plan.md`. With several, STOP: "Several specs are ready for a plan: [directories]. Name one: `/frg:plan specs/<directory>`." With none, STOP: "No approved spec without a plan: run `/frg:specify` first, or name the feature: `/frg:plan specs/<directory>`."
+  - otherwise the one directory whose `spec.md` is Approved, is not a change spec, and that has no `plan.md`. With several, STOP: "Several specs are ready for a plan: [directories]. Name one: `/frg:plan specs/<directory>`." With none, STOP: "No approved spec without a plan: run `/frg:specify` first, or name the feature (also to plan one again): `/frg:plan specs/<directory>`."
 
 ## Prerequisites
 
