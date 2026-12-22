@@ -5,7 +5,7 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.72.10] - 2026-12-22
+## [1.72.10] - 2026-12-23
 
 What wrapper projects need from the conductor, the scripts no review had reached, and the documentation read against the code.
 
@@ -20,7 +20,7 @@ What wrapper projects need from the conductor, the scripts no review had reached
 - **Checklists**: a template item whose id the project had used for its own was lost for good. It arrives once the project gives its item another id, and the update says which.
 - The task-review guard no longer refuses a commit because the user edited a file of their own after the review, and a check that takes too long is refused with the reason instead of passing.
 - The vague-word check of `spec_lint.py` also reads Ukrainian.
-COMMENT_LINT
+
 ### Added
 - **Wrapper projects**: the conductor brings the source repository up to date before the plan and before the review, opens the pull request of the wrapper repository, and never pushes the client's: push guard rule G8 (`SOURCE_REPO_PUSH`: `allow` lifts it).
 - `ratchet.py rebase` takes the baselines again after other people's merges into the source repository, and only then.
