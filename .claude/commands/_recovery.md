@@ -86,10 +86,11 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
   - If they fail, inform the user — the code is in a broken state. Recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**
-- `git stash` any uncommitted changes (save them just in case)
 - Read the `## Rollback Point → Commit:` field from wip.md to get the checkpoint hash
 - Validate the hash: `git cat-file -t [hash]`. If valid, proceed. If invalid or missing, STOP and inform the user: "Rollback point hash in wip.md is missing or invalid. Use `git log --oneline` to find the checkpoint commit manually, then run `git reset --hard [hash]`."
+- Save what is uncommitted, by path: `git stash push --include-untracked -m "forge rollback <date>" -- <paths>`, `<paths>` being every path of `git status --porcelain --untracked-files=all` except the untracked ones in `## Changed Before the Run` (the user's; a reset leaves them alone). An untracked file the run created would otherwise survive the reset and count as the user's in the next run. No such section (an older marker, wrapper mode): only the tracked paths and the untracked files under `## Files Being Modified`; name the other untracked files to the user. Nothing to save: no stash
 - `git reset --hard <base>`, the checkpoint's base (`.claude/commands/_implement-pipeline.md` → "Checkpoint"; read the part first)
+- Give the user their own edits back: each tracked path of `## Changed Before the Run` that is not under `## Files Being Modified`: `git restore --source='stash@{0}' --worktree -- <path>`. One that is under it holds both the user's edits and the run's: leave it in the stash. Name the stash and those files to the user
 - **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then run `.claude/commands/_source-repo.md` → "Rollback" with the source base
 - **fix**: set wip.md's `Bug file:` back to `Open` when there is one
 - Delete `.claude/wip.md`
@@ -98,7 +99,7 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
   - `fix`: re-run `/frg:fix [same arguments]`
 
 **If Rollback and skip/abandon:**
-- Same git reset as above — read checkpoint hash from wip.md, validate, then reset (including source repo rollback if applicable)
+- The same rollback as above: the hash validated, the stash, the reset, the user's edits back, the source repo rollback if applicable
 - **implement only**: Update the task file — set status back to `Pending`. Inform user the task is pending.
 - **fix**: set the `Bug file:` of wip.md back to `Open` when there is one. Inform user the state is cleared and they can handle it manually.
 - Delete `.claude/wip.md`
@@ -106,5 +107,5 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
 **If Keep changes, mark manual / clear marker:**
 - Delete `.claude/wip.md` only
 - Do nothing else
-- **implement**: Inform user: "WIP marker cleared. Git state untouched. Task file still shows in_progress — update it manually when done."
+- **implement**: Inform user: "WIP marker cleared. Git state untouched. The task is not marked Complete: update its file and `tasks/README.md` when you are done."
 - **fix**: Inform user: "WIP marker cleared. Git state untouched." With a `Bug file:`, add that the bug still says In Progress.

@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Source Repository Steps (Wrapper Mode)
 
-Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash") and by `_recovery.md` ("Rollback", "Resume"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so everything that changes in it until the squash is the run's: that is why "WIP Commit" stages everything (the exception `_autonomous-mode.md` → **Commits** names).
+Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5) and by `_recovery.md` ("Rollback", "Resume"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so everything that changes in it until the squash is the run's: that is why "WIP Commit" stages everything (the exception `_autonomous-mode.md` → **Commits** names).
 
 ## Source Root
 
@@ -28,7 +28,7 @@ The files the run changed: `git -C $SOURCE_ROOT diff --name-only -M $SOURCE_CHEC
 
 ## Isolation
 
-Verify no Claude artifacts were created inside the Source Root. Scan `SOURCE_ROOT/` for files matching: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` ("WIP Commit" checks for one before it stages). If any are found, flag as a verification failure.
+Verify the run created no Claude artifacts inside the Source Root. Among the files it added (`git -C $SOURCE_ROOT diff --name-only --diff-filter=A $SOURCE_CHECKPOINT HEAD`), look for: `.claude/`, `specs/`, `docs/overview.md`, `docs/architecture.md`, `constitution.md`, `CLAUDE.md`, `bugs/`, `research/`, `.mcp.json`, and any new nested `.git/` ("WIP Commit" checks for one before it stages). Any of them is a verification failure. The client's own files with these names, there before the run, are not judged and never removed.
 
 ## Rollback
 
@@ -43,7 +43,7 @@ A marker with `Clean start: yes`: skip this check when its phase is 8 (the squas
 Run by `/frg:fix` (a bug or a direct change, 8.1.1) and `/frg:finalize` (Phase 3). `/frg:implement` and a change spec leave the source `[WIP]` commits for `/frg:finalize`. The caller gives the base (`/frg:fix`: the source base, "Checkpoint"; `/frg:finalize`: the source squash base of its Phase 1) and where the description comes from.
 1. Pushed already: `git -C $SOURCE_ROOT rev-list --count <base>..HEAD --not --remotes` is lower than `git -C $SOURCE_ROOT rev-list --count <base>..HEAD` (some of the commits are on a remote branch, as last fetched): skip the squash and warn the user. No remote, or a branch with no upstream: the counts are equal, nothing was pushed.
 2. No source change since the base (`git -C $SOURCE_ROOT diff --quiet <base>`: the working tree and index against the base, so a squash interrupted between its `reset --soft` and its commit still finds the change and commits it on resume): run only `git -C $SOURCE_ROOT reset --soft <base>` (it drops empty commits; with none after the base it changes nothing) and stop here.
-3. Ticket ID: the first match of `[A-Z]{2,}-[0-9]+` in the source branch name.
+3. Ticket ID: the first `[A-Z][A-Z0-9]+-[0-9]+` in the source branch name, else in the name of the feature's `specs/` directory (`/frg:fix`: of the bug's **Feature**, when it has one). A `GH-<n>` is written `#<n>`. None: ask for it; autonomous mode, or the user has none: the message is the description alone, without brackets.
 4. The description, without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them.
 5. Present: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
    **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.

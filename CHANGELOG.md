@@ -5,6 +5,31 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.71.8] - 2026-12-23
+
+The review of the shared command parts (`.claude/commands/_*.md`, a logic pass and a duplication pass). All 19 are in use and every reference to a section of theirs resolves; `_independent-gate.md` had its review in 1.71.4.
+
+### Fixed
+- **A rollback after a crash leaves nothing behind and hides nothing.** Recovery ran a plain `git stash` and a reset. Files the broken run had created stayed in the tree, and the next run took them for yours and never judged them; your own edits from before the run went into the stash without a word. The run's files go into a named stash now, your edits come back, and a file that holds both is named to you.
+- **Wrapper mode no longer blames the client's files.** The isolation check scanned the source repository for `CLAUDE.md`, `.claude/`, `bugs/` and the like, so a client repository that has its own failed every task's checks and sent a repair agent after them. It looks only at files the run added.
+- **A Critical review fix is checked.** After a repair of a Critical finding only the reviewer ran again; the type check, lint and tests did not, though they do after a Warning's repair.
+- **Batch gate.** Repairs made at the gate came after the tasks' reviews and were seen by no reviewer; they get one. A failed gate left its status changes uncommitted, and running the tasks again would have built them a second time: the changes are committed, and a new run goes to the gate. A `Batch gate pending:` line survives the next task; `session-state.md` is rewritten after each one and dropped it.
+- **The context advice follows the real context.** The task count in `session-state.md` was carried into new sessions and past a compaction, so a fresh session was told its context was heavy, and without the guard a batch paused after every task. The guard's message decides; the count, used only without the guard, is of this conversation.
+- **The source commit's ticket** falls back to the feature's folder, then to a question; before, a branch without a key left the format with nothing to put in it. Keys with digits (`P2P-12`) are recognised.
+- **`/frg:verify`'s intent check** left `audits/` and `decompositions/` in the diff it calls code. In wrapper mode it and `/frg:review` no longer skip client folders named `bugs/` or `research/`.
+- In `/frg:fix` a missing test at an external boundary is a Warning (nobody enforced the rule there), and a change across two layers names which one agent makes it.
+- The context guard's message pointed to the wrong step.
+
+### Changed
+- Said once: the compaction command (three copies), the review rule in the pipeline's opening rules.
+- Docs: `docs/feature-flow-build-to-finish.md`, `docs/install-update-files.md`.
+- Template version: 1.71.7 → 1.71.8
+
+### For existing projects
+- `update.sh` replaces the changed files; an edited copy is backed up. No setting changes. In wrapper mode, `hubFiles.commitPattern` in `quality-profile.json` may still hold the older `^\[[A-Z]{2,}-[0-9]+\] - `; widen it when your keys hold digits.
+- Not changed: `_plan-checks.md`, `_specify-checks.md`, `_approval.md`, `_writing.md`, `_plan-templates.md`, `_decompose-parts.md`, `_review-after-pr.md`, `_fix-change.md` and `_autonomous-mode.md` were read and hold no contradiction worth a change; the first two are measured texts.
+- Not measured: the two rollback faults and the isolation fault were reproduced on a test repository; the new rollback steps were not run, only read and reviewed.
+
 ## [1.71.7] - 2026-12-23
 
 The review of `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` (a logic pass and a duplication pass). With it every Forge command has had both.

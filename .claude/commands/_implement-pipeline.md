@@ -26,7 +26,7 @@ Each caller gives these once, in its "Shared Steps" section:
 
 1. **Always delegate**: you orchestrate; agents write the product code (the implementer, a repair agent). About to edit a source file yourself instead of delegating? Stop: that is a rule violation.
 2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) runs as a separate agent every time, never replaced by a self-review, even when the change looks trivial. The report states each verdict.
-3. **Self-repair before escalation**: a failed check gets up to 3 repair attempts ("Verify"); review findings follow "Code Review": the user chooses in interactive mode, autonomous mode repairs them.
+3. **Self-repair before escalation**: a failed check gets up to 3 repair attempts ("Verify"); review findings follow "Code Review".
 4. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
 5. **Fresh agents**: every repair and every re-review is a new agent launched with the Agent tool (review repairs at the effort "Repair effort" sets), never a message (SendMessage) to an implementer or reviewer launched earlier.
 
@@ -156,7 +156,7 @@ Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the
 
 Wait for the user's response:
 - **Address now**: launch a repair agent to fix the review issues, with "Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
-  - **Critical**: after the fix, re-run the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
+  - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).

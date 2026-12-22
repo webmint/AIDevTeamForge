@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Agent Assignment: File-Layer Mapping
 
-This file is the single source of truth for assigning agents based on the files being changed. Referenced by `/frg:breakdown` and `/frg:fix`.
+This file is the single source of truth for assigning agents based on the files being changed. Referenced by `/frg:breakdown`, `/frg:fix` and the breakdown-gate.
 
 Each command reads this table and selects the agent whose row best matches the files involved. If the specific agent doesn't exist in `.claude/agents/` (not all projects generate all agents), use the Do-tier specialist of the layer the files sit in (`backend-engineer`, `frontend-engineer`, `mobile-engineer`), else `architect`; when none of them exists, launch `general-purpose` with the selected row's role, and its prompt says so.
 
@@ -17,7 +17,7 @@ Each command reads this table and selects the agent whose row best matches the f
 | API endpoints, controllers, middleware, services, server-side logic | backend-engineer |
 | UI components, styles, routes, composables, stores | frontend-engineer |
 | Mobile screens, navigation, native modules, platform-specific code, app lifecycle | mobile-engineer |
-| Both core + UI (tightly coupled change) | architect first, then frontend-engineer |
+| Both core + UI (tightly coupled change) | architect first, then frontend-engineer (`/frg:breakdown`: two tasks; `/frg:fix` runs one agent: the one whose layer holds the root cause) |
 | Bug investigation with runtime symptoms | runtime-debugger |
 | Performance-critical path or optimization task (a change primarily about performance; other changes go by their layer) | performance-analyst |
 | Auth, secrets, input validation, security hardening (a change primarily about security; other changes go by their layer) | security-reviewer |
