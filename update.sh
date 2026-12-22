@@ -269,9 +269,9 @@ migrate_project_config() {
   # Fallback for type check/lint commands based on language if not found in CLAUDE.md
   if [ -z "$type_check_cmd" ] || [ "$type_check_cmd" = "N/A" ]; then
     case "$(echo "$language" | tr '[:upper:]' '[:lower:]')" in
-      *typescript*) type_check_cmd="tsc --noEmit --pretty 2>&1 | head -20" ;;
+      *typescript*) type_check_cmd="npx tsc --noEmit" ;;
       *go*)         type_check_cmd="go vet ./..." ;;
-      *rust*)       type_check_cmd="cargo check 2>&1 | head -20" ;;
+      *rust*)       type_check_cmd="cargo check" ;;
       *)            type_check_cmd="N/A" ;;
     esac
   fi
@@ -782,6 +782,15 @@ if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
           warn "DUPLICATE  settings.json runs $hook_path; Forge ships .claude/hooks/forge/$base and registers it too — remove the local hook entry (move its settings into env) unless it does something else"
         fi
       done || true  # no local hook paths: grep finds nothing, which must not end the update (set -e, pipefail)
+fi
+# The per-edit type check older wizards wrote (until 1.72.6): an async hook's plain output is never shown to Claude
+if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
+  while IFS= read -r idle_hook; do
+    [ -n "$idle_hook" ] || continue
+    warn "IDLE HOOK  settings.json runs a check in the background after every edit, and its output reaches nobody: ${idle_hook:0:100} — remove that PostToolUse entry; the commands run the check themselves"
+  done < <(jq -r '(.hooks.PostToolUse // [])[]? | .hooks[]? | select(.async == true and .asyncRewake != true) | .command? // empty
+      | select(test("\\btsc\\b|eslint|\\bmypy\\b|py_compile|go vet|cargo check|dart analyze|\\bmvn\\b")) | gsub("\\s+"; " ")' \
+      "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
   for local_script in "$TARGET_DIR"/scripts/*; do

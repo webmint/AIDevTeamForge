@@ -38,7 +38,7 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48115 ;; setup-wizard.md) echo 40423 ;;
+    audit.md) echo 48115 ;; setup-wizard.md) echo 40218 ;;
     conduct.md) echo 24202 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
@@ -133,7 +133,9 @@ cat > "$P1/.claude/settings.json" <<'JSON'
                                       { "type": "prompt", "prompt": "project prompt hook" } ] }
     ],
     "PostToolUse": [
-      { "matcher": "*", "hooks": [ { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-guard.py\" || true" } ] }
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-guard.py\" || true" } ] },
+      { "matcher": "Edit|Write", "hooks": [ { "type": "command", "async": true, "command": "npx tsc --noEmit --pretty 2>&1 | head -20" },
+                                            { "type": "command", "async": true, "command": "python3 .claude/hooks/project-note.py" } ] }
     ],
     "SessionStart": [
       { "hooks": [ { "type": "command", "command": "python3 .claude/hooks/project-start.py" } ] }
@@ -182,6 +184,7 @@ check "dry run flags the edited old command for backup before removal" 'grep -qF
 "$TPL/update.sh" --force "$P1" < /dev/null > "$WORK/up1.txt" 2>&1; rc=$?
 check "update 1 exits 0" '[ $rc -eq 0 ]'
 check "local hook duplicating a Forge hook is reported" 'grep -q "DUPLICATE  settings.json runs .*\.claude/hooks/context-guard.py" "$WORK/up1.txt"'
+check "a background per-edit type check is reported, once and only it" '[ "$(grep -c "IDLE HOOK  settings.json" "$WORK/up1.txt")" = 1 ] && grep -q "IDLE HOOK.*npx tsc --noEmit" "$WORK/up1.txt" && jq -e "[.hooks.PostToolUse[].hooks[].command] | any(contains(\"tsc --noEmit\"))" "$P1/.claude/settings.json" >/dev/null'
 check "local script duplicating a Forge script is reported" 'grep -q "DUPLICATE  scripts/gate.sh" "$WORK/up1.txt"'
 check "duplicates are only reported, never removed" '[ -f "$P1/scripts/gate.sh" ] && jq -e "[.hooks.PostToolUse[].hooks[].command] | any(contains(\"hooks/context-guard.py\"))" "$P1/.claude/settings.json" >/dev/null'
 check "a project hook without a Forge counterpart is not reported" '! grep -q "DUPLICATE.*project-guard" "$WORK/up1.txt" && ! grep -q "DUPLICATE  scripts/my-tool.sh" "$WORK/up1.txt"'

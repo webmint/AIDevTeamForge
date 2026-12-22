@@ -53,11 +53,11 @@ Every Forge hook is written to fail open: if the hook itself crashes, or cannot 
 
 Source: `.claude/hooks/forge/settings-hooks.json`, `.claude/commands/frg/setup-wizard.md` (step 3.3), `update.sh`
 
-### Type check after every edit
+### No check after a single edit
 
-The settings template has one project hook: after every Edit or Write, run the project's type-check command. `/frg:setup-wizard` fills the command in from the detected stack (for example `tsc --noEmit --pretty 2>&1 | head -20` for TypeScript, `cargo check` for Rust, `go vet ./...` for Go). In wrapper mode it is prefixed with `cd <source root> &&`. The hook runs asynchronously with a 30-second timeout and the status line "Type-checking...", so it does not hold up the edit. It reports errors early; it does not undo or refuse anything. The real type check that decides whether a task passes is the one `/frg:implement` runs through `gate.sh`.
+Forge runs no type check per edit. `/frg:implement` and `/frg:fix` run the type check, the lint and the affected tests through `gate.sh` once the agent has finished, and that result decides whether the change passes. Wizards before 1.72.6 also wrote a background hook that ran the type checker after every Edit or Write. Claude Code does not show such a hook's plain output to Claude and puts no time limit on it, so it only used the processor. `update.sh` reports it as `IDLE HOOK`; remove that `PostToolUse` entry from `.claude/settings.json`.
 
-Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-wizard.md` (step 3.3)
+Source: `.claude/templates/settings.template.json`, `update.sh`
 
 ### Context guard
 

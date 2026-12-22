@@ -5,6 +5,41 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.6] - 2026-12-22
+
+The project templates and the storage rules, read against the commands as they are now.
+
+### Removed
+- **The type check after every edit.** The wizard wrote a background hook that ran the whole type checker after each Edit or Write. Claude Code does not show the plain output of a background hook to Claude and puts no time limit on it, so no result ever arrived. The commands run the type check themselves after each task and fix.
+
+### Fixed
+- **Constitution template:**
+  - The scope rules (4.2, 6.1) forbade what `CLAUDE.md` and the implementer's prompt ask for: consolidating a copy the change touches. They now name that exception.
+  - The TODO example carried a ticket id, which the comment lint reports as Critical. A TODO says what is missing and what it waits for; the ticket belongs in the report.
+  - A task is 1–3 files, as in `/frg:plan` and `/frg:breakdown` (was 5–7).
+  - Dependency inversion applies across layer boundaries; it no longer asks for an interface KISS forbids. Extending a shared definition is not a breach of open/closed.
+  - An agent reads the docs its task names, not every relevant doc.
+- **`CLAUDE.md` template:**
+  - It said type check, lint and build run on all changed files after each task; in a batch the build and the full test suite run at the end of each wave. The guards that really are hooks are listed.
+  - Session state and crash recovery were described twice, with checkpoints "at each phase" that are not made. One description each, `/frg:fix` included.
+  - `gate.sh` takes the bare command: `cd <dir> && …` becomes `-C <dir>`, and a trailing `| head` is dropped, since it hides the exit code.
+  - WIP and checkpoint commit forms as the commands write them; the feature's review, verification and summary files are listed.
+- **Storage rules:** `In Progress` on a task means its batch gate failed; on a spec, a built change spec. A feature's spec stays `Approved` until `/frg:verify`, which no longer says otherwise.
+- **`/frg:setup-wizard`** says how to find the type-check and lint commands and writes them without `| head`; two placeholders the template never had are gone. `update.sh` fills a missing type-check command the same way.
+
+### Added
+- `/frg:constitute` on a re-run offers the template's current text for a universal section that differs.
+- `update.sh` reports the old per-edit check as `IDLE HOOK`; it changes nothing in `settings.json`.
+
+### Changed
+- Docs: `docs/machine-checks.md`, `docs/setup-and-configuration.md`, `DEVELOPMENT-STATUS.md`.
+- Template version: 1.72.5 → 1.72.6
+
+### For existing projects
+- `constitution.md` belongs to the project and `update.sh` never changes it. To take the corrected universal rules, run `/frg:constitute` again, or copy sections 3.6, 3.7, 4.2, 4.3, 6.1 and 6.4 from `.claude/templates/constitution.template.md`.
+- When `update.sh` prints `IDLE HOOK`, remove that `PostToolUse` entry from `.claude/settings.json`.
+- Not measured.
+
 ## [1.72.5] - 2026-12-22
 
 ### Added

@@ -63,7 +63,7 @@ Setup wizard decides which agents to generate based on detected stack and user p
 ### Supporting Templates (in `.claude/templates/`)
 - `CLAUDE.template.md` — Main project config (including Type Check Command and Lint Command fields), workflow commands, key rules (Always/Never lists), commit convention (format + attribution)
 - `constitution.template.md` — Pre-populated universal rules + project-specific placeholders; `/frg:constitute` copies `[universal]` sections verbatim
-- `settings.template.json` — PostToolUse type-checking hook + default permissions (Edit, Write, Bash, Agent, read tools, task tools, MCP tools)
+- `settings.template.json` — default permissions (Edit, Write, Bash, Agent, read tools, task tools, MCP tools)
 - `spec.template.md` — Feature spec template with 10 sections
 - `memory.template.md` — Persistent memory with universal categories
 - `.claude/storage-rules.md` (moved out of `templates/` in 1.29.0; template-owned) — Full storage conventions for specs, tasks (with contracts and review checkpoint fields), bugs, docs, and the Memory Entry Rules

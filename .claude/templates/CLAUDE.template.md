@@ -61,10 +61,9 @@ Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (
 - **Manual** (`DELIVERY_MODE: interactive`, or the key missing): every command stops at its gates and questions.
 - **Conductor** (`DELIVERY_MODE: autonomous`, the setup wizard's default): a request for work in the main session runs `/frg:conduct` (a start hook, `.claude/hooks/forge/conductor-start.py`, says so); it runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` and each step's **Autonomous mode** line (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`, and each pull request before it opens; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
 
-### Automated Guards (run automatically)
-- **PostToolUse hook**: Type Check Command runs automatically after every file Edit/Write (Lint Command runs during explicit verification phases, not per-edit — this is intentional to avoid noise)
-- **Pre-flight check**: Constitution and memory review before each task
-- **Post-execution**: type check + lint + build on all changed files after each task
+### Checks and Guards
+- **After each task and fix** the command itself runs the type check, the lint and the tests of the changed files (`.claude/commands/_implement-pipeline.md` → "Verify"), and the build; in a batch the full build and the full test suite run once, at the end of each wave. Nothing runs after a single edit.
+- **Hooks** (`.claude/hooks/forge/`): the push guard and the hand-back guard (autonomous mode), the task-review guard (a finished task's commit needs a review record of the same code) and the context guard.
 
 ### Structural Checks
 - The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/frg:review`'s Structural Check: a grown ratchet or a copy the plan did not decide is Critical.
@@ -83,6 +82,8 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 
 ## Key Rules
 
+The short form; where `constitution.md` says more, it holds.
+
 ### Always
 1. **Read before write** — always read files before modifying them
 2. **Constitution is law** — `constitution.md` rules override everything except user instructions
@@ -96,9 +97,9 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 10. **Validate at boundaries** — validate external input (user input, API responses, env vars); trust internal code
 11. **SOLID, DRY, KISS** — single responsibility, no copied logic (any logic at its second copy, constitution §3.6; see Always 3), keep it simple
 12. **Search before building** — before writing anything generic/reusable, search the codebase for existing utilities, helpers, or components that already do it
-13. **Session state** — after each `/frg:implement`, overwrite `.claude/session-state.md` with a fixed-size snapshot of current progress. At session start, read it first if it exists.
-14. **Crash recovery** — `/frg:implement` writes a WIP marker before execution and creates git checkpoints at each phase. If interrupted, the next run detects it and offers resume/rollback/skip options.
-15. **Check output stays out of context** — run type checks, lint, builds and tests through `scripts/forge/gate.sh <name> -- <command>` (a check that runs in another directory, such as the Source Root of a wrapper project, adds `-C <dir>`: relative to the project root, never to the current directory). It prints `<name>=<exit>` plus a few summary or error lines and writes the full output to `.claude/.gate-logs/<name>.log`; read a log only with a targeted grep, to diagnose a failure
+13. **Session state** — at session start, read `.claude/session-state.md` if it exists ("Session Continuity" below)
+14. **Crash recovery** — a `.claude/wip.md` means an interrupted `/frg:implement` or `/frg:fix`; running that command again offers the recovery options ("Crash Recovery" below)
+15. **Check output stays out of context** — run type checks, lint, builds and tests through `scripts/forge/gate.sh <name> -- <command>` (a check that runs in another directory, such as the Source Root of a wrapper project, adds `-C <dir>`: relative to the project root, never to the current directory). Pass the bare command: `cd <dir> && <command>` becomes `-C <dir> -- <command>` (the shell would run what follows `&&` outside the gate), a compound one `-- bash -c '<commands>'`, and a trailing `| head` is dropped (it hides the exit code). It prints `<name>=<exit>` plus a few summary or error lines and writes the full output to `.claude/.gate-logs/<name>.log`; read a log only with a targeted grep, to diagnose a failure
 16. **Resume agents, don't restart them** — when an agent you launched ends on an API error (timeout, server error) before it reports, first resume it with `SendMessage`: "resume where you stopped; check `git status` and what you already wrote first". Launch a fresh agent only when the resume fails. Before trusting either, check the tree for what actually landed.
 17. **Reading budget** — a survey of more than ~5 files or ~30k tokens goes to Explore subagents (the Agent tool's `model: haiku`), in parallel, each with a precise question and a `file:line` answer format. Read directly only what you quote or what a contract relies on. A generated directory is never read as the definition of what it generates.
 
@@ -106,7 +107,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 1. **Never swallow errors** — empty catch blocks are forbidden; handle, re-throw, or log with reason
 2. **Never commit secrets** — no API keys, tokens, or credentials in code
 3. **Never commit debug artifacts** — no console.log, debugger, print() left behind
-4. **Never leave bare TODOs** — every TODO must have context and a reference
+4. **Never leave bare TODOs** — a TODO says what is missing and what it waits for, without a ticket or task id (no ids in comments)
 5. **Never modify outside scope** — do not "fix" unrelated code you happen to see. A copy of the logic your task touches is not unrelated: it falls under the consolidation exception (Always 3)
 6. **Never guess** — if unsure how code works, read it; if unsure what user wants, ask
 
@@ -118,8 +119,8 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
   - `fix(scope):` — bug fix
   - `refactor(scope):` — behavior-preserving restructuring
   - `docs:` — documentation only
-- **WIP commits**: `[WIP] Type: description — phase detail` (squashed into final commit)
-- **Checkpoint commits**: `[checkpoint] Pre-type: description` (squashed into final commit)
+- **WIP commits**: `[WIP] Task N: title — step`, `[WIP] Fix: description — step`, `[WIP] <document>: feature` (squashed into the final commit)
+- **Checkpoint commits**: `[checkpoint] Pre-task N: title`, `[checkpoint] Pre-fix: description` (squashed into the final commit)
 
 ### Attribution
 {{COMMIT_ATTRIBUTION}}
@@ -132,19 +133,13 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 
 ## Artifact Storage
 
-Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `gates/`, `escapes.md`); docs by topic in `docs/` (`overview.md`, `architecture.md`, `features/`, `api/`, `guides/`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside `{{SOURCE_ROOT}}`.
+Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs by topic in `docs/` (`overview.md`, `architecture.md`, `features/`, `api/`, `guides/`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside `{{SOURCE_ROOT}}`.
 
 ## Session Continuity
 
-At the start of each session, read `.claude/session-state.md` if it exists. It contains a compact snapshot from the last completed task — current feature, progress, recent decisions, and recently modified files.
+At the start of each session, read `.claude/session-state.md` if it exists: a snapshot of the last completed task (the current feature, its progress, the last 3 decisions, the files of the last 3 tasks), at most ~40 lines and always overwritten whole. It lets the next `/frg:implement` go on after a `/clear` or a compaction.
 
-This file is:
-- **Fixed-size** — always fully overwritten, never appended, max ~40 lines
-- **A sliding window** — only tracks the last 3 tasks' modifications and last 3 decisions
-- **Not a history log** — history lives in task completion notes (`specs/`) and `MEMORY.md`
-- **Updated automatically** by `/frg:implement` (Phase 5); closed by `/frg:finalize` (Phase 3.5) with a "no active feature" snapshot after the squash; reset by `/frg:specify` for the next feature
-
-If you run `/clear` or context is compacted, session-state.md ensures the next `/frg:implement` can bootstrap without re-discovering state.
+The commands keep it: `/frg:implement` after each task, `/frg:fix` at its end, `/frg:finalize` closes it ("no active feature"), `/frg:specify` clears it for the next feature. In autonomous mode runners leave it alone, and the conductor resumes from its ledger `.claude/delivery-status.md`. History lives in the task completion notes (`specs/`) and in `MEMORY.md`.
 
 ### After a Compaction
 
@@ -159,7 +154,7 @@ The `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures the main-
 
 ### Crash Recovery
 
-If a task execution is interrupted (power loss, terminal crash, network drop), the next `/frg:implement` will detect the interrupted state via `.claude/wip.md` and offer recovery options: resume from where it stopped, rollback and retry, rollback and skip, or keep changes for manual handling. The WIP marker includes a `Command` field identifying which command (`/frg:implement` or `/frg:fix`) was interrupted — if you run a different command, it will detect the mismatch and ask you to resolve the previous session first. Checkpoint (`[checkpoint]`) and `[WIP]` commits preserve partial work and are squashed into a clean feature commit by `/frg:finalize` when the feature is approved.
+When `/frg:implement` or `/frg:fix` is interrupted (power loss, terminal crash, network drop), `.claude/wip.md` stays. The same command, run again, finds it and offers: resume, roll back and retry, roll back and stop there, or keep the changes for manual handling. The other of the two commands stops and names the interrupted one. A `[checkpoint]` commit before the run and a `[WIP]` commit after each step keep the partial work; `/frg:finalize` squashes a feature's, `/frg:fix` its own.
 
 ## References
 

@@ -222,7 +222,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
 /frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
-/frg:implement → updates individual task file status + completion notes
+/frg:implement → updates the task file (status, completion notes) and its row in tasks/README.md; writes reviews/task-<NNN>.md
 /frg:review   → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)
 /frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates spec.md status to Complete; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
 /frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
@@ -238,11 +238,11 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ### Spec Status (in spec.md header)
 - `Draft` — initial creation, not yet approved
 - `Approved` — user approved, ready for /frg:plan
-- `In Progress` — tasks are being executed
+- `In Progress` — a change spec that `/frg:fix` has built and `/frg:verify` has not yet accepted; the spec of a feature with tasks stays `Approved` until then, and its task index shows the progress
 - `Complete` — all acceptance criteria verified
 
 ### Plan Status (in plan.md header)
-- `Draft` — initial creation
+- `Draft` — written or rewritten by /frg:plan, not yet approved
 - `Approved` — user approved, ready for /frg:breakdown
 
 ### Task Index Status (in tasks/README.md header)
@@ -252,7 +252,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 
 ### Task Status (in each task file header)
 - `Pending` — not yet started
-- `In Progress` — currently being executed
+- `In Progress` — built, but the batch gate over it failed (`Batch gate failed` in its Completion Notes); the next run repeats the gate, not the task
 - `Complete` — done and verified
 
 ## Labels
@@ -290,10 +290,9 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - One file per logical feature area — don't create a new file per task
 
 ### When Docs Are Updated
-- At `/frg:finalize`, for the whole feature (also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`)
-- It reads the spec, the plan and the changed files
-- It updates existing docs or creates new ones in the appropriate subfolder
-- Not every task produces doc changes — internal refactoring, bug fixes, and test-only changes are skipped
+- At `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`
+- Existing docs are updated; a new file goes in the matching subfolder
+- Not every change needs docs: internal refactoring, a fix that restores the described behaviour and test-only changes are skipped
 
 ### Doc File Structure
 ```markdown
