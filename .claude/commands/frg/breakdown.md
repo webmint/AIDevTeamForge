@@ -168,7 +168,7 @@ Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md
 
 ## PHASE 4.5: Independent Gate (breakdown-gate)
 
-Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `specs/[<KEY|NNN>-feature]/tasks/`. Apply its loop before presenting the breakdown. A Critical that needs a change to the plan is a plan gap, not a plan edit: record it under Dispositions as `plan gap — <what>`, set the README `**Status**: Rejected`, then STOP as Phase 2 says.
+Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `specs/[<KEY|NNN>-feature]/tasks/`. Apply its loop before presenting the breakdown. A Critical, or a Warning its Loop never defers, that needs a change to the plan is a plan gap, not a plan edit: record it under Dispositions as `plan gap — <what>`, set the README `**Status**: Rejected`, then STOP as Phase 2 says.
 
 ## PHASE 5: User Approval
 
