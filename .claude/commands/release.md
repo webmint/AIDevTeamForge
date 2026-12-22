@@ -31,7 +31,7 @@ Suggest the appropriate level based on the changes detected in Phase 1. Default 
 Update the version string in:
 1. `.claude/template-version`
 2. `.claude/template-manifest.json` (`"version"` field)
-3. Regenerate `.claude/template-checksums`: run `./update.sh --write-checksums` **after every other edit of this release** (version bump included). `update.sh` uses it to tell a project's local edits from older template versions; a stale file makes it back up or overwrite the wrong files.
+3. Regenerate `.claude/template-checksums` last, in Phase 5.8, after every other edit of this release. `update.sh` uses it to tell a project's local edits from older template versions; a stale file makes it back up or overwrite the wrong files. Do not run it here and forget it: Phase 5 edits owned files too.
 
 ## PHASE 4: Update CHANGELOG.md
 
@@ -39,6 +39,8 @@ Insert a new section at the top (after the header), following Keep a Changelog f
 
 ```markdown
 ## [X.Y.Z] - YYYY-MM-DD
+
+One opening line: what this release is about.
 
 ### Added
 - [items from Phase 1 categorization]
@@ -49,6 +51,12 @@ Insert a new section at the top (after the header), following Keep a Changelog f
 
 ### Fixed
 - [items from Phase 1 categorization]
+
+### Removed
+- [items from Phase 1 categorization]
+
+### For existing projects
+- [what a project that updates must do or will notice, or leave out the section when nothing]
 ```
 
 Omit empty categories. Write concise but specific entries — each should explain WHAT changed and WHY it matters. Include sub-bullets for details when the change has multiple aspects.
@@ -59,13 +67,12 @@ Reference the previous changelog entries for style consistency.
 
 ### 5.1: DEVELOPMENT-STATUS.md
 
-Update if any of these changed:
-- **Commands section**: new command added or command description changed
-- **Agent Templates section**: new agents, template structure changes
-- **Supporting Templates section**: new templates or template content changes
-- **Update System section**: update.sh strategy changes, new config keys
-- **Key Design Decisions**: new architectural decisions worth documenting
-- **Other sections**: wrapper mode, onboarding, context maintenance, crash recovery
+`DEVELOPMENT-STATUS.md` is a short status page (about 150 lines at most): what the template holds, one line per command, shared part, agent, script and hook; the update system in a few lines with a link; the design decisions that still hold; the open list. It carries no version history and no behaviour detail; that lives in the commands and in `docs/`.
+
+Update it if any of these changed:
+- **What the template holds**: a command, shared part, agent, script or hook added, removed or renamed, or its one-line purpose no longer true
+- **Design decisions**: a decision added, reversed or no longer holding
+- **Open list**: an item done or a new one found
 
 Skip if changes are purely internal (bug fixes, minor tweaks that don't affect the status overview).
 
@@ -103,6 +110,10 @@ When the release changes a rule, search every tracked file except `CHANGELOG.md`
 
 Skip if no rule changed.
 
+### 5.8: Checksums
+
+Run `./update.sh --write-checksums` now, after the last edit of any owned file (including 5.6), then run `tests/installer/test_install_update.sh`.
+
 ## PHASE 6: Summary
 
 Present what was done:
@@ -135,4 +146,4 @@ Present what was done:
 5. **Today's date** — use the current date for the changelog entry
 6. **Be concise** — changelog entries should be scannable, not essays
 7. **Skip unchanged README/DEVELOPMENT-STATUS** — update them only when the changes affect them. `docs/` is checked on every release (5.3)
-8. **Checksums last** — if any template-owned file changes after Phase 3, run `./update.sh --write-checksums` again; `tests/installer/test_install_update.sh` fails on a stale checksums file
+8. **Checksums last** — if any template-owned file changes after Phase 5.8, run `./update.sh --write-checksums` again; `tests/installer/test_install_update.sh` fails on a stale checksums file

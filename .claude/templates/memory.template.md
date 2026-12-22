@@ -1,5 +1,7 @@
 # Project Memory — {{PROJECT_NAME}}
 
+Entry format, search-before-append and the size budget: `.claude/storage-rules.md`, "Memory Entry Rules". Memory holds lessons, pitfalls and quirks. A rule that every run must follow goes in `CLAUDE.md` or `constitution.md`.
+
 ## Project Structure
 {{PROJECT_STRUCTURE_SUMMARY}}
 
@@ -12,29 +14,29 @@
 - **Source Root**: {{SOURCE_ROOT}}
 
 ## Architecture Decisions
-<!-- Populated during /frg:constitute — records WHY decisions were made, not just what -->
-<!-- Format: **Decision** - rationale -->
+<!-- Lessons about why a decision was made and what it cost, not rules. Filled by hand or by commands that find a lesson (/frg:onboard, /frg:verify). -->
+<!-- Format: - **[AREA]**: [observation] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## Naming Conventions
-<!-- Extracted during /frg:constitute -->
-<!-- Format: **Thing** - naming pattern used (e.g., "BLoCs" - PascalCase + "Bloc" suffix) -->
+<!-- Lessons about naming that went wrong or surprised someone, not rules. A naming rule belongs in the constitution. Filled by hand or by commands that find a lesson. -->
+<!-- Format: - **[AREA]**: [observation] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## Known Pitfalls
 <!-- Populated during work as mistakes are discovered -->
-<!-- Format: **Area** - what to watch out for and why -->
+<!-- Format: - **[AREA]**: [what to watch out for and why] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## What Worked
 <!-- Patterns and approaches that solved problems well -->
-<!-- Format: **Problem** - what approach worked and why -->
+<!-- Format: - **[AREA]**: [approach that worked and why] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## What Failed
-<!-- Approaches that were tried and didn't work — avoid repeating these -->
-<!-- Format: **Problem** - what was tried, why it failed, what worked instead -->
+<!-- Approaches that were tried and didn't work: avoid repeating these -->
+<!-- Format: - **[AREA]**: [what was tried, why it failed, what worked instead] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## External API Quirks
-<!-- Unexpected behavior from APIs, libraries, or services this project uses -->
-<!-- Format: **API/Library** - quirk description -->
+<!-- Unexpected behavior from APIs, libraries, or services this project uses. Start the entry with the tool and the version it was seen on. -->
+<!-- Format: - **[AREA]**: [Tool version: quirk] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## Performance Notes
 <!-- Any performance-sensitive areas or optimizations that matter -->
-<!-- Format: **Area** - what to watch for -->
+<!-- Format: - **[AREA]**: [what to watch for] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->

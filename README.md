@@ -7,7 +7,7 @@ It works on existing codebases and on new, empty projects.
 ## Requirements
 
 - Claude Code
-- git, Python 3, `jq` and `perl` (macOS and most Linux distributions have them)
+- git, Python 3.9 or newer, `jq` and `perl` (macOS and most Linux distributions have them)
 - Node.js (`npx`) for the Context7 documentation server
 - Optional: the `gh` CLI, for `/frg:review-pr` and pull requests on GitHub
 
@@ -17,6 +17,8 @@ It works on existing codebases and on new, empty projects.
 # 1. Copy the template into your project
 /path/to/AIDevTeamForge/install.sh /path/to/your-project
 ```
+
+`install.sh` refuses a project that already has Forge and tells you to run `update.sh` instead (see "Updating a project").
 
 Then open the project in Claude Code and run, once (every Forge command starts with `/frg:`, so none collides with a Claude Code command):
 
@@ -63,7 +65,7 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 | `/frg:fix "bug or small change"` | A small bug or change (1–5 files). Also `/frg:fix bugs/003-name.md` from the bug list. |
 | `/frg:review-pr 42` | Strict review of a pull request that had no spec. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |
-| `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. |
+| `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. In `advisory` mode (`auditGate.mode`) the reasons are printed and no spec is refused. |
 | `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
 | `/frg:report-bug "description"` | Saves a bug to `bugs/` for later. |
 | `/frg:refresh-docs` | Updates docs that went stale. |
@@ -96,7 +98,8 @@ You approve every spec, every plan and the pull request before it opens; then an
 
 ```
 specs/<KEY|NNN>-feature-name/   # everything for one feature
-  research-report.md  spec.md  plan.md  tasks/  gates/  reviews/  verification.md  summary.md
+  research-report.md  spec.md  history.md  plan.md  tasks/  gates/  reviews/  review.md
+  verification.md  summary.md  escapes.md  runs/
 bugs/                           # bug reports
 audits/                         # /frg:audit reports and the open-findings register
 decompositions/                 # /frg:decompose ticket trees
@@ -119,12 +122,15 @@ Your own work is kept:
 |-------|-----------|
 | Commands, Forge scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. A file you edited is backed up first to `.claude/.update-backup/`. |
 | `CLAUDE.md`, agents | Merged: template changes applied, your edits kept. |
-| `constitution.md`, `project-config.json`, memory, specs, docs | Never touched. |
+| `constitution.md`, memory, specs, docs | Never touched. |
+| `project-config.json` | Missing keys are added, only after you confirm. |
+| `quality-profile.json` | Kept, apart from renamed command paths. |
+| Files listed in `.claude/forge-local-edits` (one path per line) | Merged, not replaced. On a conflict your file is kept and the attempt is saved under `.claude/.update-backup/`. |
 | `.mcp.json`, `.gitignore` | New entries added. |
 | `.claude/checklists/` | Items still in the template's words are updated; yours are never touched. |
 | New template files | Copied only if missing. |
 
-Before applying, it shows the CHANGELOG entries between your version (`.claude/template-version`) and the new one.
+Before applying, it shows the CHANGELOG entries between your version (`.claude/template-version`) and the new one. `update.sh` will not take a project back to an older Forge checkout unless you add `--force`.
 
 ## Wrapper mode (client projects)
 

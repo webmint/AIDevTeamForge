@@ -122,7 +122,6 @@
       "update.sh",
       "AI-ISSUES-AUDIT.md",
       "COMPETITIVE-ANALYSIS.md",
-      "QUALITY-AUDIT.md",
       "tests/**",
       "tools/**"
     ]
