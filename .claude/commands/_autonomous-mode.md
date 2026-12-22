@@ -119,6 +119,13 @@ follow-ups: "<request>"; … (the other requests of a split, point `scope`) | no
 - `follow-ups` holds only the other requests of a split, each written as the user will start it; open items go under `## For the register`.
 - What reaches the user (a user-gate summary, a `blockers:` line, a STOP report) is in words: `CLAUDE.md` → "Talking to the User".
 
+## Rebase Runner
+
+Launched by the conductor when its own rebase of the spec branch hit conflicts and was aborted (`/frg:conduct` → "Rebase Points"). No Forge command, never `/frg:fix`.
+1. `git rebase <PUSH_REMOTE>/<DEFAULT_BRANCH>`; one already in progress (a dead runner's): continue it.
+2. Resolve each conflict so that both sides keep their intent: the spec's task, and the default branch's commits to that file. When they exclude each other: `git rebase --abort`, `blocked` (STOP 6) with the file and both sides.
+3. Before the review (before the plan there is no code): the type check, lint, build and the tests of the conflicted files, through `gate.sh`. What the merge broke, the specialist agent of the file's layer repairs, committed as `[WIP] Rebase: <feature>`.
+
 ## Pull Requests
 
 `MERGE_MODE` in `.claude/project-config.json` (missing = `local`):

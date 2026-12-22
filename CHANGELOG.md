@@ -10,21 +10,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The `/frg:conduct` review (a logic pass and a duplication pass).
 
 ### Fixed
-- **A rebase conflict no longer goes through `/frg:fix`.** That command ends with `git reset --soft` to its checkpoint, which the rebase has moved. Reproduced on a test repository: the rebase was undone, the branch was behind the default branch again, and everything merged there in the meantime was folded into one `fix(...)` commit of the feature. A conflict now gets a **rebase** runner of its own: it repeats the rebase, resolves each conflict so that both sides keep their intent, runs the checks, and parks the feature with both sides named when they exclude each other.
+- **A rebase conflict no longer goes through `/frg:fix`.** That command ends with `git reset --soft` to its checkpoint, which the rebase has moved. Reproduced on a test repository: the rebase was undone, the branch was behind the default branch again, and everything merged there in the meantime was folded into one `fix(...)` commit of the feature. A conflict now gets a **rebase** runner of its own (`_autonomous-mode.md` → "Rebase Runner"): it repeats the rebase, resolves each conflict so that both sides keep their intent, runs the checks, and parks the feature with both sides named when they exclude each other.
 - **The ledger holds the current feature.** Its start time and its open items had no place until the feature was parked or completed, so a new session lost both, and with the start the feature's timing and cost. The ledger has a **Started** and an **Open items** line now.
 - **Every runner is preceded by the pre-wave check**, not only the ones listed as writing: verify, plan, breakdown and the rebase commit too.
 - **A user gate other than spec, plan or PR in a roadmap run parks the feature**, as the rest of the file says; the outcome list said to ask at once. A feature parked before it has a directory gets a resume command that works.
 - **A runner that returns `failed`** has an outcome: at most two fresh runners of the phase, then STOP 6.
+- **A resume in a new session** has no previous runner to check: the pre-wave check says to leave out the expected commit and the runner id. A retry's effort never goes above `xhigh`.
 - The `fix` row names every input the conductor sends (a bug file, a review finding, a CI failure, a change spec).
 
 ### Changed
 - Said once: when the pull request phases run, the STOP report's content, what the conductor never pushes or merges, that `/frg:plan` gets a fresh runner.
-- `conduct.md`: 24,366 → 24,358 bytes.
+- `conduct.md`: 24,366 → 24,202 bytes. The rebase runner's steps are in `_autonomous-mode.md`, which every runner reads.
 - Docs: `docs/autonomous-mode.md`.
 - Template version: 1.71.2 → 1.71.3
 
 ### For existing projects
-- `update.sh` replaces `frg/conduct.md`; an edited copy is backed up. No setting changes. An older `.claude/delivery-status.md` keeps working; the conductor adds the two lines at the next feature.
+- `update.sh` replaces `frg/conduct.md` and `_autonomous-mode.md`; an edited copy is backed up. No setting changes. An older `.claude/delivery-status.md` keeps working; the conductor adds the two lines at the next feature.
 - If a conductor run resolved a rebase conflict before this version, look at that branch's `fix(...)` commit: it may hold other features' changes.
 - Not measured: the defect was reproduced on a test repository; the new text was checked by reading and an independent review.
 

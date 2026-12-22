@@ -85,7 +85,7 @@ Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
 | closing | Runs `/frg:finalize`; in `pr` mode it then stops for your yes to the pull request | `MODEL_DO` | medium |
 | pr-open | Pushes the branch and opens the pull request (`pr` mode, after your yes; never in wrapper mode); writes no run report and commits nothing | `MODEL_DO` | low |
 | rebase | Repeats a rebase that hit conflicts and resolves them (see "Rebases and overlapping features") | `MODEL_DO` | medium |
-| pr-update | Rebuilds an open pull request after a CI fix or a rebase (`pr` mode only) | `MODEL_DO` | medium |
+| pr-update | Rebuilds an open pull request after a CI fix or the review fixes you chose (`pr` mode only) | `MODEL_DO` | medium |
 
 A wave runner on a light model is enough because it only orchestrates `/frg:implement`: the specialist agents that write and review code (frontend engineer, code reviewer and so on) keep the models set in their own agent files. See [agents](agents.md).
 
@@ -222,7 +222,7 @@ The conductor reads only the result block. It opens a runner's full report only 
 - **Bugs from `/frg:verify`.** One `/frg:fix` runner per bug, then `/frg:verify` again. Still failing after three verify cycles is STOP 6.
 - **A crash marker of another command** in the tree: STOP 6 for that feature.
 - **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
-- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them in the feature's ledger row and tells you at the end where they are.
+- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them on the ledger's "Open items" line and tells you at the end where they are.
 
 Source: `.claude/commands/frg/conduct.md` ("Runner Outcomes")
 
@@ -293,7 +293,7 @@ Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 `.claude/delivery-status.md` is the conductor's memory between sessions. It is local to the working tree and never committed. It holds:
 
 - **Current**: the feature, the phase, the kind of run (task or roadmap), and the exact next command (or "none"). While the conductor waits for your answer, it says so here.
-- **Started** and **Open items**: when the current feature began (its timing and cost are counted from there) and what its phases left open. They follow the feature to its Parked or Completed row, so a new session does not lose them.
+- **Started** and **Open items**: when the current feature began (its timing and cost are counted from there) and what its phases left open. They follow the feature to its Parked or Completed row, so a new session does not lose them. In `pr` mode the Completed row is written when the pull request opens and completed after the merge.
 - **Parked**: one row per parked feature with reason, phase reached, branch and resume command.
 - **Completed**: one row per finished feature with its merge, a quality line from the feature's escape analysis, timing and cost (computed by `scripts/forge/spec-cost.py` over the feature's runners), and how much the conductor's context grew.
 
