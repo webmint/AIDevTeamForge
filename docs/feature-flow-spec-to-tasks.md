@@ -194,7 +194,9 @@ The **Runtime** section exists because failures in production often come from re
 
 Before the gate, `/frg:plan` cross-checks: every criterion has a path in the plan, every new symbol has a reuse row, every touched theme and copy group has a decision, every File Impact file and every criterion is in a Build Order step, and a label check (`spec_lint.py labels`) passes. Then come the plan-gate and the approval dialog; once approved, you run `/frg:breakdown`.
 
-Source: `.claude/commands/frg/plan.md` (Phases 2–3), `.claude/commands/_plan-checks.md` ("Runtime")
+The plan also states, when it has them, what the gate would otherwise have to ask for: every path that can write a store and where the rules hold on it, the bounds of numeric inputs, the write boundary of a command that changes files, caps on shared resources, the shared places the feature must be registered in and the check that notices a missing entry.
+
+Source: `.claude/commands/frg/plan.md` (Phases 2–3), `.claude/commands/_plan-checks.md` ("Runtime", "What the Gate Also Asks")
 
 ## How you approve a spec or a plan
 

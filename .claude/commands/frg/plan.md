@@ -134,7 +134,7 @@ The plan orders the work; `/frg:breakdown` turns each step into a task. List the
 
 ## PHASE 2: Write the Plan
 
-Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → "Rules" and "Plans" (the Summary; what an older spec's plan leaves out: the Format line, the Id columns). Read `.claude/commands/_plan-checks.md` → "Runtime" and "CI-unrun tests" and write what they ask for. Read `.claude/commands/_plan-templates.md` → "plan.md" now and write the plan in that form.
+Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → "Rules" and "Plans" (the Summary; what an older spec's plan leaves out: the Format line, the Id columns). Read `.claude/commands/_plan-checks.md` → "Runtime", "What the Gate Also Asks" and "CI-unrun tests" and write what they ask for. Read `.claude/commands/_plan-templates.md` → "plan.md" now and write the plan in that form.
 
 ## PHASE 2.5: Plan-Spec Cross-Reference Check
 

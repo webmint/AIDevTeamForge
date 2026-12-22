@@ -5,6 +5,19 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.5] - 2026-12-22
+
+### Added
+- **`/frg:plan` knows what its gate asks.** Seven plan-gate items asked for content the author was never told to write: write paths per role, bounds of numeric inputs, the write boundary of a file command, shared caps, reversible hashes, registration points, closed sets. The gate found them one by one and the plan was repaired. `_plan-checks.md` names them, each written only when the plan has the thing.
+
+### Changed
+- Docs: `docs/feature-flow-spec-to-tasks.md`.
+- Template version: 1.72.4 → 1.72.5
+
+### For existing projects
+- `update.sh` replaces the changed files. No setting changes.
+- Not measured. In earlier projects' plan-gate reports each of these items came up again and again, though not in every plan.
+
 ## [1.72.4] - 2026-12-22
 
 The last two groups of the agent review: `devops-engineer`, `migration-engineer`, `runtime-debugger`, `ac-verifier`, `design-auditor`, `tech-writer`. All 16 agent templates have been reviewed. And `update.sh` now delivers such changes: it left most customised agents, and every checklist, as they were.
