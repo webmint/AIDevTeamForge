@@ -23,7 +23,7 @@ Runs the whole spec cycle (`/frg:research` → `/frg:specify` → spec-gate → 
 3. `MERGE_MODE` `pr`: `gh auth status` must succeed; otherwise STOP 3.
 4. The push guard and the hand-back guard are active in autonomous mode: confirm `.claude/settings.json` lists `.claude/hooks/forge/push-guard.py` and `.claude/hooks/forge/nested-wait-guard.py` under `PreToolUse`; when either is missing, say so in one line (an older install: run `update.sh`) and continue only after the user confirms.
 5. Read the ledger `.claude/delivery-status.md` (create it from the template under "Status Ledger" when missing). It is local state of this working tree, never committed: add its path once to `$(git rev-parse --git-path info/exclude)`, so it survives branch switches, stays out of squashes and pull requests, and never makes the tree dirty.
-6. A new spec: write the ledger's **Started** and **Open items** lines (`date -u`; `python3 .claude/hooks/forge/context-guard.py --report`).
+6. A new spec: write the ledger's **Started** and **Open items** lines (`date -u +%FT%TZ`; `python3 .claude/hooks/forge/context-guard.py --report`).
 
 ## The Conductor's Role
 
@@ -100,7 +100,7 @@ Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n>].md. R
 
 Before any runner starts in a tree that a previous runner used, with no exception for a runner that looked finished:
 1. The previous runner returned its result block with `nested: all completed (<n>)` or `none` (a STOP's `nested: pending <ids>` parks the spec instead), and no agent of it is still running (the harness's agent list, `ListAgents` where the tool exists; a pending completion notification counts as running). `--runner <agent-id>` in step 2 checks it mechanically, nested work included.
-2. `scripts/forge/gate.sh wave-preflight -- python3 scripts/forge/wave-preflight.py . <expected> --runner <agent-id>` prints `ok`: the tree is clean, there is no `.claude/wip.md`, no git operation is in progress, and HEAD is `<expected>`: the last commit the previous runner reported (after a held PR: the closing sha in the "Parked" row), or the conductor's own last commit when it committed since (a saved refused write, a rebase). No previous runner in this session (a resume, another spec): omit `<expected>` and `--runner`; the other checks run. A `warning: stale wait` line is a leftover `sleep` or `until` loop: confirm no running runner owns it, then stop it.
+2. `python3 scripts/forge/wave-preflight.py . <expected> --runner <agent-id>` prints `ok`: the tree is clean, there is no `.claude/wip.md`, no git operation is in progress, and HEAD is `<expected>`: the last commit the previous runner reported (after a held PR: the closing sha in the "Parked" row), or the conductor's own last commit when it committed since (a saved refused write, a rebase). No previous runner in this session (a resume, another spec): omit `<expected>` and `--runner`; the other checks run. A `warning: stale wait` line is a leftover `sleep` or `until` loop: stop it once no runner owns it. `unchecked`: check that agent by hand.
 3. When it fails: wait for the straggler's notification, or resume the previous runner with `SendMessage` ("finish your nested agents, then commit or report"), or stop the straggler explicitly. Never start a second writer in the tree. A pending item the conductor knows is gone (a shell killed outside the runner, the shells of a stopped agent; confirmed with `ps` or the task's output file) does not block: first run `python3 scripts/forge/nested-pending.py <runner>` and confirm the waived ids are its only `pending:` lines, then rerun step 2 without that `--runner`, and record the ids and the evidence in the ledger. A `.claude/wip.md` left by a runner that cannot be resumed is handled by the fresh runner of the same phase (point `recovery` of `_autonomous-mode.md`); launch it and skip only the marker line of this check. A rebase that a dead **rebase** runner left in progress is continued by its fresh runner, skipping only that line.
 
 - **Hand-back hook**: `.claude/hooks/forge/nested-wait-guard.py` refuses a runner's hand-back while work it launched is pending (autonomous mode). A `fail-open` or `allow-loop-guard` line in `$(git rev-parse --git-common-dir)/forge/nested-wait-guard.log` means a hand-back passed unchecked: treat that runner as unverified (step 1). An `allow-stop` line (a STOP returned with work pending) needs a number from "STOP Conditions" and `nested:` ids equal to the log's `pending=`; otherwise unverified too.
@@ -169,7 +169,7 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 # Delivery Status
 
 **Current**: [specs/<KEY|NNN>-feature] — [phase] — run: [task | roadmap] — next: [exact command] | none
-**Started**: [the current spec's start, `date -u`] — context [tokens]
+**Started**: [the current spec's start, `date -u +%FT%TZ`] — context [tokens]
 **Open items**: [the current spec's, one line each with severity and source | none]
 
 ## Parked

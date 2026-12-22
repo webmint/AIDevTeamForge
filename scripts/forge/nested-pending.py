@@ -98,6 +98,8 @@ def _walk(hook, path: str, label: str, projects_dir: str, recursive: bool, depth
         records = hook.load_records(path)
     except OSError as error:
         raise Unresolvable(f"cannot read {path}: {error.__class__.__name__}") from error
+    if not any(isinstance(record, dict) and record.get("type") in ("user", "assistant") for record in records):
+        raise Unresolvable(f"{path} holds no message of a transcript (empty, or a format this script does not know)")
     result = hook.scan(records)
     suffix = f" via {parent}" if parent else ""
     lines = [f"pending: {hook.describe(item)}{suffix}" for item in result.pending]
@@ -125,12 +127,6 @@ def inspect(target: str, projects_dir: str | None = None,
     projects = projects_dir or default_projects_dir()
     path, label = resolve_target(target, projects)
     return _walk(_load_hook(), path, label, projects, recursive, 0, {label}, None)
-
-
-def pending_for(target: str, projects_dir: str | None = None, recursive: bool = True) -> list[str]:
-    """One `pending: ...` line per unfinished launch of the runner ``target`` (agent id or transcript path), plus the
-    unfinished launches inside the agents it launched when ``recursive``; raises Unresolvable."""
-    return inspect(target, projects_dir, recursive)[0]
 
 
 def main(argv: list[str]) -> int:

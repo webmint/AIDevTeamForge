@@ -79,7 +79,8 @@ _HEADING_ID_RE = re.compile(r"^ {0,3}###\s+[*`]*([^\s:*`]+)")
 _FINDING_ID = r"(?:CRIT|WARN|NOTE|[CWS])-\d+"  # CRIT-1, WARN-2, NOTE-3; old reports: C-1, W-2, S-3
 _FINDING_LINE_RE = re.compile(r"^\s*(?:(?:#{1,6}|[-*+])\s+[*`]*|\*\*|\d+[.)]\s+\*\*)(?P<id>%s)\b" % _FINDING_ID)
 _ID_HEADING_RE = re.compile(r"^ {0,3}###\s+[*`]*(?P<id>%s)\b" % _FINDING_ID)
-_NONE_LINES = ("none", "none.")
+# How reviewers write an empty section: "None", "None found.", "No critical findings.", "N/A", "—".
+_NONE_LINE = re.compile(r"(?:none\b[^:]{0,40}|n/?a|[—–-]|no (?:[\w-]+ ){0,3}(?:findings?|issues?|problems?|notes?|warnings?)(?: found)?)\.?", re.I)
 _DEEP_HEADING_RE = re.compile(r"^\s*#{4,}\s+[*`]*(?P<id>%s)\b" % _FINDING_ID)
 
 
@@ -236,7 +237,7 @@ def check_report(text: str, root: str, spec: Optional[str] = None, snapshots: Op
     seen_severity = False
     old_form = bool(_OLD_FORM_RE.search(text))  # an older report: its `## Note` is a plain section
     for sec in sections:
-        title = sec.title.lower()
+        title = re.sub(r"\s*\(\d+\)$", "", sec.title.lower())  # `## Note (2)`: a count is not part of the name
         severity = next((s for s in SEVERITIES
                          if (title == s and not old_form if s == "note" else title.startswith(s))), None)
         keeps_findings = severity or title.startswith(("re-check", "recheck", "disposition"))
@@ -248,7 +249,7 @@ def check_report(text: str, root: str, spec: Optional[str] = None, snapshots: Op
             fence = new
             if severity and in_preamble and not fenced and _H3_RE.match(line):
                 in_preamble = False
-            if severity and in_preamble and line.strip() and line.strip().strip("_*()").lower() not in _NONE_LINES:
+            if severity and in_preamble and line.strip() and not _NONE_LINE.fullmatch(line.strip().strip("_*()")):
                 res.fail("report", "finding_not_heading")  # text before the first `### <id>`: once per section
                 in_preamble = False
             if fenced:

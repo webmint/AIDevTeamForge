@@ -367,6 +367,17 @@ class ChangedLinesOnly(Case):
         code, out, _e = self.run_lint()
         self.assertEqual(self.codes(out), [(1, "C1")])
 
+    def test_a_python_test_title_carries_its_criterion(self):
+        title = '    """AC-3 [spec-007]: shows the total."""\n'
+        self.write("tests/test_total.py", "def test_total():\n" + title + "    assert 1\n")
+        self.write("src/total.py", "def total():\n" + title + "    return 1\n")
+        code, out, _e = self.run_lint()
+        self.assertEqual((self.codes(out, "tests/test_total.py"), self.codes(out, "src/total.py")), ([], [(2, "C1")]))
+
+    def test_an_unusable_base_is_said_on_stdout_too(self):
+        code, out, err = self.run_lint(base="no-such-rev")
+        self.assertEqual((code, "comment-lint: not checked, see the error" in out, "no-such-rev" in err), (2, True, True))
+
     def test_head_reads_the_other_revision_and_not_the_working_tree(self):
         self.write("src/pr.js", "// From AC-4.\nconst n = 1;\n")
         self.commit()

@@ -74,11 +74,8 @@ UNSET = "ratchet: ratchets is unset in the quality profile; no ratchet runs (the
 
 def configured_ratchets(profile_path: str) -> tuple[list[dict], str] | None:
     """Load and validate the binding; return the ratchets and the baseline file, or None when `ratchets` is unset.
-    Raise RatchetError when the binding is invalid."""
-    profile = quality_profile.load(profile_path)
-    problems = quality_profile.validate(profile, repo=repo_of(profile_path))
-    if problems:
-        raise RatchetError("quality profile: " + "; ".join(problems))
+    Raise ProfileError when the binding is invalid."""
+    profile = quality_profile.load_valid(profile_path, "ratchets", "baselineFile")
     if quality_profile.is_unset("ratchets", profile.get("ratchets", [])):
         return None
     return load_ratchets(profile)

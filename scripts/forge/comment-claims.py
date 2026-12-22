@@ -46,7 +46,10 @@ DEFINITION = re.compile(
     r"(?:IF\s+NOT\s+EXISTS\s+)?([\w\".]+)"
     r"|\b(?:function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)"
     r"|\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*[:=]"
-    r"|\bdef\s+([A-Za-z_]\w*)", re.IGNORECASE)
+    r"|\b(?:def|func|fun|fn|struct|trait|record|protocol|mixin|extension)\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)"
+    r"|\bvar\s+([A-Za-z_]\w*)\s*[:=]"
+    # a method of a C-like language: a modifier, a type, the name and its parameters
+    r"|\b(?:public|private|protected|internal|static|override)\s+(?:[\w<>\[\],.?]+\s+)+([A-Za-z_]\w*)\s*\(", re.IGNORECASE)
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 COMMENT_START = ("--", "//", "#", "*", "/*", "<!--")
 SKIPPED_DIRS = ("specs/", ".claude/")
@@ -193,6 +196,7 @@ def main(argv: List[str] | None = None) -> int:
             git_read.text(repo, "rev-parse", "--verify", args.head + "^{commit}")
         listed, count = claims(repo, base, args.head)
     except (comment_lint.LintError, git_read.GitError, quality_profile.ProfileError) as exc:
+        print("comment-claims: not checked, see the error")  # on stdout too: no output would read as a clean result
         print(f"comment-claims: {exc}", file=sys.stderr)
         return 2
     for path, line, named, text in listed:

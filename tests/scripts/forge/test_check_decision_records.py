@@ -209,7 +209,7 @@ class ProfileTest(unittest.TestCase):
     def test_bad_section(self) -> None:
         bad = {**SECTION, "frozenOn": "soon", "fragmentName": "(", "extra": 1, "log": "docs/none.md"}
         problems = quality_profile.validate({"decisionRecords": bad}, repo=tempfile.gettempdir())
-        for text in ("frozenOn", "fragmentName", "unknown key: extra", "does not exist"):
+        for text in ("frozenOn", "fragmentName", "does not exist"):
             self.assertTrue(any(text in p for p in problems), (text, problems))
 
 

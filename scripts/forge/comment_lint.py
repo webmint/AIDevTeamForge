@@ -142,6 +142,8 @@ PY_SECTION = re.compile(r"^(?:Args|Arguments|Parameters|Returns|Return|Yields|Ra
                         r"See Also|References)\s*:?\s*$")
 GO_DECL = re.compile(r"^(?:func|type|var|const)\b")
 PY_HEADER = re.compile(r"^(?:async\s+)?(?:def|class)\b")
+# A Python test has no title but its docstring, and a test title carries the criterion (`test-lens.md` TL-05).
+TEST_TITLE = re.compile(r'^\s*[rRuU]?("""|\'\'\')?\s*AC-\w+ \[spec-[^\]]+\]:')
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|spec)/|\.(?:test|spec)\.[a-z]+$|(?:^|/)test_[^/]*\.py$|_test\.go$")
 
 
@@ -628,6 +630,8 @@ def lint_file(path: str, text: str, added: Set[int], key: Optional[re.Pattern], 
         for number, ctext in block.lines:
             if number not in added:
                 continue
+            if path.endswith(".py") and TEST_PATH.search(path) and TEST_TITLE.match(lines[number - 1]):
+                continue
             blocking, advisory = line_findings(ctext, key, wrapper)
             if any(code == "C1" for code, _t in blocking):
                 measures["id_lines"] += 1
@@ -691,7 +695,7 @@ def _resolve(base: Optional[str], profile_path: str, head: Optional[str] = None)
             profile = quality_profile.load(profile_path)
         except quality_profile.MissingProfile:
             raise LintError(f"{quality_profile.MISSING}; or pass --base")
-        ref = profile.get("integrationRef") if isinstance(profile, dict) else None
+        ref = quality_profile.source_ref(profile, workspace)
         if not isinstance(ref, str) or not ref:
             raise LintError("integrationRef is unset in the quality profile; pass --base")
         base = git_read.text(repo, "merge-base", head or "HEAD", ref).strip()
@@ -741,6 +745,7 @@ def run(argv: List[str]) -> int:
             head = git_read.text(repo, "rev-parse", "--verify", args.head + "^{commit}").strip()
         added = {path: set(lines) for path, lines in git_read.added(repo, base, head).lines.items() if lines}
     except (LintError, git_read.GitError, quality_profile.ProfileError) as exc:
+        print("comment-lint: not checked, see the error")  # on stdout too: no output would read as a clean result
         print(f"comment-lint: {exc}", file=sys.stderr)
         return 2
     key = project_key(workspace)

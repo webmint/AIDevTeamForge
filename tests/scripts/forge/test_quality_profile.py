@@ -25,7 +25,7 @@ import quality_profile  # noqa: E402
 
 BINDING = "`.claude/quality-profile.json`"
 SHIPPED_KEYS = {
-    "$comment", "searchScopes", "generatedDirs", "integrationRef", "auditGate", "baselineFile", "ratchets",
+    "$comment", "searchScopes", "generatedDirs", "integrationRef", "sourceIntegrationRef", "auditGate", "baselineFile", "ratchets",
     "enforcementMap", "catalogTests", "layers", "planningSources", "canonicalSources", "newExports",
     "decisionRecords", "semanticClones", "hubFiles",
 }
@@ -102,8 +102,28 @@ class UnsetKeyTests(RepoCase):
     def test_an_empty_value_of_the_wrong_type_is_a_type_error(self) -> None:
         self.assertIn("searchScopes: expected list", quality_profile.validate({"searchScopes": ""}, repo=self.repo))
 
-    def test_a_removed_or_unknown_key_is_reported(self) -> None:
-        self.assertIn("unknown key: nonsense", quality_profile.validate({"nonsense": {}}, repo=self.repo))
+    def test_a_key_forge_does_not_know_is_the_projects_own(self) -> None:
+        profile = {"nonsense": {}, "hubFiles": {"tool": 1}, "ratchets": [{"owner": "x"}]}
+        self.assertEqual(quality_profile.foreign_keys(profile), ([], ["nonsense", "hubFiles.tool", "ratchets[0].owner"]))
+        path = os.path.join(self.repo, ".claude", "quality-profile.json")
+        self.write(".claude/quality-profile.json", json.dumps({"sourceRepo": "x", "integrationRef": "main"}))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(quality_profile.main(["validate", "--profile", path]), 0)
+        self.assertIn("the project's own keys, not read by Forge: sourceRepo", out.getvalue())
+
+    def test_a_misspelled_forge_key_is_a_problem(self) -> None:
+        self.assertEqual(quality_profile.validate({"serchScopes": []}, repo=self.repo), ["searchScopes: misspelled as `serchScopes`"])
+        found = quality_profile.validate({"canonicalSources": {"doc": "a.md", "headings": "## A"}}, repo=self.repo)
+        self.assertIn("canonicalSources.heading: misspelled as `headings`", found)
+
+    def test_a_script_is_stopped_only_by_the_keys_it_reads(self) -> None:
+        path = os.path.join(self.repo, ".claude", "quality-profile.json")
+        self.write(".claude/quality-profile.json", json.dumps({"integrationRef": "main", "searchScopes": ["gone/"], "newExport": {}}))
+        self.assertEqual(quality_profile.load_valid(path, "integrationRef")["integrationRef"], "main")
+        for key in ("searchScopes", "newExports"):
+            with self.assertRaises(quality_profile.ProfileError):
+                quality_profile.load_valid(path, key)
 
     def test_init_writes_once_and_refuses_to_overwrite(self) -> None:
         path = os.path.join(self.repo, ".claude", "quality-profile.json")
@@ -165,7 +185,7 @@ class HubFilesTests(RepoCase):
     def test_invalid_entries_are_reported(self) -> None:
         bad = dict(self.good, commitPattern="(", threshold=11, paths=["nowhere/"], extra=1, ignore=[""])
         found = quality_profile.validate({"hubFiles": bad}, repo=self.repo)
-        for message in ("hubFiles: unknown key: extra", "hubFiles.threshold: must be at least 1 and at most window",
+        for message in ("hubFiles.threshold: must be at least 1 and at most window",
                         "hubFiles.paths: nowhere/ does not exist under the source root", "hubFiles.ignore: must be a list of strings"):
             self.assertIn(message, found)
         self.assertTrue(any(m.startswith("hubFiles.commitPattern:") for m in found))
@@ -188,14 +208,15 @@ class GeneratedDirsTests(RepoCase):
 
     def test_invalid_entries_are_reported(self) -> None:
         self.assertIn("generatedDirs: 'pkg/gen' must be a directory path ending in '/'", self.problems(["pkg/gen"]))
-        self.assertIn("generatedDirs: pkg/none/ does not exist", self.problems(["pkg/none/"]))
+        self.assertEqual(self.problems(["pkg/none/"]), [])  # not built yet
+        self.assertIn("generatedDirs: nowhere/x/ must lie strictly inside one of searchScopes", self.problems(["nowhere/x/"]))
         self.assertIn("generatedDirs: pkg/ must lie strictly inside one of searchScopes", self.problems(["pkg/"]))
         self.assertIn("generatedDirs: pkg/gen/ must lie strictly inside one of searchScopes", self.problems(["pkg/gen/"], ["other/"]))
 
     def test_search_pathspecs_adds_one_exclude_per_directory(self) -> None:
         profile = {"searchScopes": ["pkg/", "other/"], "generatedDirs": ["pkg/gen/"]}
-        self.assertEqual(quality_profile.search_pathspecs(profile), ["pkg/", "other/", ":(exclude)pkg/gen/"])
-        self.assertEqual(quality_profile.search_pathspecs({"searchScopes": ["pkg/"]}), ["pkg/"])
+        self.assertEqual(quality_profile.search_pathspecs(profile, self.repo), ["pkg/", "other/", ":(exclude)pkg/gen/"])
+        self.assertEqual(quality_profile.search_pathspecs({"searchScopes": ["pk*/"]}, self.repo), ["pkg/"])
         self.assertEqual(quality_profile.search_pathspecs({}), [])
 
     def test_the_scopes_command_prints_the_resolved_scopes(self) -> None:

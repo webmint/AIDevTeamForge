@@ -58,6 +58,9 @@ Usage:
       blocking label, so a theme that only continues a warning-level issue cannot fail to block (without an issue
       tracker, its Issue cell is `-`). Exit 1 with one line per problem.
 
+With `auditGate.mode` set to `advisory` the gate never refuses a feature spec: `start-line` prints the header line and
+exits 0, with the reasons on stderr, and `check-pr` passes and names them. The default is `blocking`.
+
 When `auditGate` is unset (`{}`, as the binding skeleton writes it without an integration ref), every command prints
 one line saying so and exits 0: no gate runs, and whether an audit is due is decided by hand. A binding without the
 `auditGate` key at all is an error (exit 2).
@@ -228,7 +231,7 @@ def compute(repo: str, gate: dict, ref: str, issues: list[dict] | None = None, u
         if issues is None:
             issues, unknown = blocking_issues(repo, gate)
         return {
-            "ref": ref, "every": gate["every"], "specsSinceAudit": 0, "specs": [], "remediationSpecs": [],
+            "ref": ref, "mode": gate.get("mode", "blocking"), "every": gate["every"], "specsSinceAudit": 0, "specs": [], "remediationSpecs": [],
             "blockingIssues": issues, "blockingIssuesUnknown": unknown, "issueTracker": has_tracker(gate),
             "auditsOnRef": 0, "lastAudit": None, "triage": None, "triagePending": 0,
             "blocked": bool(issues), "reasons": [f"{len(issues)} blocking audit issue(s) open"] if issues else [],
@@ -276,6 +279,7 @@ def compute(repo: str, gate: dict, ref: str, issues: list[dict] | None = None, u
         reasons.append(f"{len(issues)} blocking audit issue(s) open: {numbers}")
     return {
         "ref": ref,
+        "mode": gate.get("mode", "blocking"),
         "every": every,
         "specsSinceAudit": len(merged),
         "specs": merged,
@@ -434,6 +438,8 @@ def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, l
             passed = passed and not problems
             notes += [f"{report}: triage: {problem}" for problem in problems] or [f"{report}: triage check passed"]
         return passed, state, notes
+    if state["blocked"] and state["mode"] == "advisory":
+        return True, state, unknown_note(state) + [f"advisory, not blocking: {reason}" for reason in state["reasons"]]
     if not state["blocked"]:
         return True, state, unknown_note(state) + [f"new spec allowed: {', '.join(specs)}"]
 
@@ -532,7 +538,10 @@ def start_line(state: dict, remediation: str | None, themes: list[str] | None = 
             return 1
         print(f"Audit gate: remediation of {report} ({', '.join(f'#{n}' for n in wanted)})")
         return 0
-    if state["blocked"]:
+    if state["blocked"] and state["mode"] == "advisory":
+        for reason in state["reasons"]:
+            print(f"audit-gate: an audit is advised: {reason}", file=sys.stderr)
+    elif state["blocked"]:
         print(status_line(state))
         for reason in state["reasons"]:
             print(f"blocked: {reason}")
@@ -584,10 +593,9 @@ def main(argv: list[str]) -> int:
 
     repo = os.path.dirname(os.path.dirname(os.path.abspath(args.profile)))
     try:
-        profile = quality_profile.load(args.profile)
-        problems = quality_profile.validate(profile, repo=repo)
-        if problems or "auditGate" not in profile:
-            raise GateError("quality profile: " + ("; ".join(problems) or "no auditGate section"))
+        profile = quality_profile.load_valid(args.profile, "auditGate", "integrationRef")
+        if "auditGate" not in profile:
+            raise GateError("quality profile: no auditGate section")
         if quality_profile.is_unset("auditGate", profile["auditGate"]):
             print("audit-gate: auditGate is unset in the quality profile; no audit gate runs "
                   "(decide by hand whether an audit is due)")

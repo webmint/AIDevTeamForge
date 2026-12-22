@@ -273,6 +273,12 @@ class TotalsTests(SpecCostCase):
         self.assertIn("SUMMARY wall=9:00 cost=$6.00", out)
         self.assertIn("verified UNVERIFIED", out)
 
+    def test_a_window_without_a_call_is_an_error_not_a_price(self) -> None:
+        code, out, err = self.run_cli("--since", "2020-01-01T00:00:00Z", "--until", "2020-01-02T00:00:00Z", window=False)
+        self.assertEqual(code, 2)
+        self.assertIn("no API call between 2020-01-01 00:00 and 2020-01-02 00:00 UTC", err)
+        self.assertNotIn("$0.00", out)
+
     def test_window_bounds_and_subagents_count(self) -> None:
         self.fx.session("s1", [self.fx.assistant(ts(0, hour=8)), self.fx.assistant(ts(1)),
                                self.fx.assistant(ts(0, hour=19))])

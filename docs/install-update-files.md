@@ -21,12 +21,12 @@ The target folder must already exist. In wrapper mode the inner folder must exis
 | `scripts/` | Forge's check scripts under `scripts/forge/`, plus `scripts/chrome-devtools-mcp.sh` |
 | `specs/`, `bugs/` | Empty folders (each holds only a `.gitkeep`) |
 | `.gitignore` | Forge's ignore lines (`wip.md`, `session-state.md`, update backups, gate logs, Python caches) are added to the project's `.gitignore`, created if missing; lines already there are not repeated |
-| `.mcp.json` | The MCP server list |
+| `.mcp.json` | The MCP server list, or its servers added to the project's own list |
 | `.claude/template-version` | The installed Forge version, written for later updates |
 
-**What it removes or leaves out:** the Forge repository's own `.claude/settings.local.json`, the maintainer-only `/release` command, the Forge repository's own memory folder (an empty `.claude/memory/` is created instead), and Python cache folders. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
+**What it leaves alone:** it copies only the files Forge ships. A project's own `.claude/settings.json`, `settings.local.json`, `memory/`, commands, hooks and scripts stay as they are, and Forge's MCP servers are added to an existing `.mcp.json` (without `jq`, or when the file is not valid JSON, it is left and named). The maintainer-only `/release` command, the Forge checkout's own memory, worktrees and logs, and Python caches are not copied; an empty `.claude/memory/` is created. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
 
-`install.sh` copies over whatever is there, so it is meant for a project without Forge. To move an installed project to a newer version, use `update.sh`.
+`install.sh` refuses a project that already has Forge. To move an installed project to a newer version, use `update.sh`.
 
 In wrapper mode the script also adds the inner folder to the wrapper's `.gitignore` (if it is not listed yet).
 

@@ -42,10 +42,6 @@ import git_read  # noqa: E402  (sibling module; path set above)
 import quality_profile  # noqa: E402
 
 
-class HubError(Exception):
-    """A git call failed or the binding is unusable."""
-
-
 def in_scope(path: str, section: dict) -> bool:
     """Under one of `paths` and matching none of `ignore`."""
     under = any(path == p.rstrip("/") or path.startswith(p.rstrip("/") + "/") for p in section["paths"])
@@ -110,20 +106,18 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     repo = os.path.dirname(os.path.dirname(os.path.abspath(args.profile)))
     try:
-        profile = quality_profile.load(args.profile)
-        problems = quality_profile.validate(profile, repo=repo)
+        profile = quality_profile.load_valid(args.profile, "hubFiles", "integrationRef", "sourceIntegrationRef")
         section = quality_profile.configured(profile).get("hubFiles")
-        if problems:
-            raise HubError("quality profile: " + "; ".join(problems))
         if not section:
             print("hub-files: hubFiles is unset in the quality profile; list the hubs by hand")
             return 0
         # Product code lives in the source root (wrapper mode: a nested repository); `paths`, `ignore` and the given
         # files are relative to it, and the ref is resolved there.
         workspace, repo = repo, quality_profile.source_root(repo)
-        section = dict(section, **{k: [quality_profile.source_path(p, workspace) for p in section[k]]
-                                   for k in ("paths", "ignore") if k in section})
-        ref = args.ref or profile.get("integrationRef") or "HEAD"
+        section = dict(section, paths=[p for entry in section["paths"]
+                                       for p in quality_profile.source_paths(entry, workspace)],
+                       ignore=[quality_profile.source_path(p, workspace) for p in section.get("ignore", [])])
+        ref = args.ref or quality_profile.source_ref(profile, workspace) or "HEAD"
         counts, read = edit_counts(repo, section, ref)
         window, threshold = section["window"], section["threshold"]
         scope = f"{read} feature commit(s) on {ref}, threshold {threshold}"
@@ -148,7 +142,7 @@ def main(argv: list[str]) -> int:
     except quality_profile.MissingProfile:
         print(f"hub-files: {quality_profile.MISSING}")
         return 0
-    except (HubError, git_read.GitError, quality_profile.ProfileError) as exc:
+    except (git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"hub-files: error: {exc}", file=sys.stderr)
         return 2
 

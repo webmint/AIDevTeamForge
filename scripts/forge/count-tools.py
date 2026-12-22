@@ -212,7 +212,7 @@ def count_matches(pattern: str, paths: list[str], repo: str | None = None) -> in
 
 def redefinition_config(ratchet: str, profile_path: str = quality_profile.DEFAULT_PROFILE) -> dict | None:
     """Return the `redefinitions` entry of the named ratchet (binding key `ratchets`), or None when it has none."""
-    profile = quality_profile.load_valid(profile_path)
+    profile = quality_profile.load_valid(profile_path, "ratchets")
     for entry in profile.get("ratchets") or []:
         if isinstance(entry, dict) and entry.get("name") == ratchet:
             section = entry.get("redefinitions")

@@ -770,6 +770,9 @@ def report(args: argparse.Namespace) -> int:
     args.branch = [norm_branch(b) for b in args.branch]
     if args.branch:
         calls = {k: v for k, v in calls.items() if v["branch"] in args.branch}
+    if not calls:  # $0.00 would read as a price
+        raise UsageError(f"no API call between {since:%Y-%m-%d %H:%M} and {until:%Y-%m-%d %H:%M} UTC"
+                         + (f" on {', '.join(args.branch)}" if args.branch else "") + f" in {', '.join(dirs)}")
 
     per_model: dict = {}
     unknown: set = set()
