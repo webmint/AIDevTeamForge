@@ -65,7 +65,7 @@ Options:
 
 Wait for user to choose.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
+**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description); otherwise return `blocked (crash marker: <marker summary>)` without touching it.
 
 ## 0.4: Execute Choice
 
@@ -75,7 +75,7 @@ Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
 
 Then check the Phase field in wip.md to determine where execution was interrupted:
 
-For `fix`, the `## Fix` block is the approved diagnosis (a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
+For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
 - **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix`: `git log --oneline <Rollback Point commit>..HEAD` still lists `[WIP]` commits → run 8.1 from the start; it lists none and `git diff --cached --quiet` fails → the reset ran: run the commit only; otherwise the squash is done: continue at 8.1.1.
@@ -91,6 +91,7 @@ For `fix`, the `## Fix` block is the approved diagnosis (a change: the Gate): us
 - Validate the hash: `git cat-file -t [hash]`. If valid, proceed. If invalid or missing, STOP and inform the user: "Rollback point hash in wip.md is missing or invalid. Use `git log --oneline` to find the checkpoint commit manually, then run `git reset --hard [hash]`."
 - `git reset --hard <base>`, the checkpoint's base (`.claude/commands/_implement-pipeline.md` → "Checkpoint"; read the part first)
 - **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then run `.claude/commands/_source-repo.md` → "Rollback" with the source base
+- **fix**: set wip.md's `Bug file:` back to `Open` when there is one
 - Delete `.claude/wip.md`
 - Re-run the calling command from PHASE 1:
   - `implement`: re-run the interrupted task, `/frg:implement [Feature]/[N]` (wip.md's `Feature:` and task number); when the arguments were a batch or named another task, then, once it completes, run `/frg:implement` with them
@@ -106,4 +107,4 @@ For `fix`, the `## Fix` block is the approved diagnosis (a change: the Gate): us
 - Delete `.claude/wip.md` only
 - Do nothing else
 - **implement**: Inform user: "WIP marker cleared. Git state untouched. Task file still shows in_progress — update it manually when done."
-- **fix**: Inform user: "WIP marker cleared. Git state untouched."
+- **fix**: Inform user: "WIP marker cleared. Git state untouched." With a `Bug file:`, add that the bug still says In Progress.

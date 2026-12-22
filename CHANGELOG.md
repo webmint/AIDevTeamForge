@@ -15,6 +15,8 @@ The `/frg:fix` review (a logic pass and a duplication pass).
 - **A bug goes In Progress when the fix starts.** The status changed on reading the file, so a fix stopped at the scope check or the diagnosis left the bug In Progress with nobody on it. A rollback sets it back to Open.
 - **Wrong input stops.** A bug path that does not exist was treated as a bug's description, and a feature spec's directory as a bug in words. A bug that is already Fixed asks whether it came back.
 - **The whole bug file is used**: expected and actual behaviour, evidence and every listed file (before: the description, the severity and the first file).
+- **A change spec that is already built says so.** `/frg:fix` sets it In Progress, and a second run then stopped with "The change spec is not approved". It asks whether to build it again now.
+- **An autonomous run** knows what to return on wrong input, covers no siblings by itself (they go to the open items), and resumes its own marker by the bug file or spec.
 - **The constitution guard runs first**, not after the diagnosis.
 - **A doc comment the tech-writer corrects is checked**: it changed source files after the last type check and lint.
 - **The 5-file check covers a change too** at its gate, as the documentation said.
