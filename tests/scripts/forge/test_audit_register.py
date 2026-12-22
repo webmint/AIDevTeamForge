@@ -1,7 +1,7 @@
-"""Tests for scripts/forge/audit-register.py (stdlib unittest)."""
+"""Tests for scripts/forge/audit-register.py (stdlib unittest; needs git for line ages and merges)."""
+import datetime
 import importlib.util
 import io
-import json
 import os
 import shutil
 import subprocess
@@ -22,23 +22,42 @@ def load(name, path):
 
 reg = load("audit_register", SCRIPT)
 
-REPORT1 = "audits/2026-12-01-audit.md"
-REPORT2 = "audits/2026-12-20-audit.md"
-CODE = "export function total(items) {\n  return items.reduce((sum, i) => sum + i.price, 0);\n}\n"
+R1 = "audits/2026-12-01-audit.md"
+R2 = "audits/2026-12-20-audit.md"
+SINCE = "2026-06-01"
+LINE = "  return items.reduce((sum, i) => sum + i.price, 0);"
+CODE = "export function total(items) {\n" + LINE + "\n}\n"
+LEGACY = "export function legacyTotal(rows) {\n  return rows.map(r => r.amount).reduce((a, b) => a + b);\n}\n"
+LEGACY_LINE = "  return rows.map(r => r.amount).reduce((a, b) => a + b);"
 
 
-def finding(severity="High", file="src/total.js", evidence="  return items.reduce((sum, i) => sum + i.price, 0);",
-            title="Total ignores quantity", pattern="Naming lie"):
-    return {"severity": severity, "file": file, "evidence": evidence, "title": title, "pattern": pattern}
+def finding(severity="High", file="src/total.js", evidence=LINE, rule="naming-lie", title="Total ignores quantity"):
+    return {"severity": severity, "file": file, "evidence": evidence, "rule": rule, "title": title,
+            "pattern": "Naming lie"}
 
 
-class RegisterCase(unittest.TestCase):
+@unittest.skipUnless(shutil.which("git"), "git not installed")
+class Case(unittest.TestCase):
     def setUp(self):
         self.repo = tempfile.mkdtemp()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.write("src/legacy.js", LEGACY)
+        self.commit("legacy", "2020-01-01T10:00:00")
         self.write("src/total.js", CODE)
+        self.commit("new code", "2026-11-01T10:00:00")
 
     def tearDown(self):
         shutil.rmtree(self.repo)
+
+    def git(self, *args, env=None):
+        return subprocess.run(["git", "-C", self.repo, *args], capture_output=True, text=True, check=False,
+                              env={**os.environ, **(env or {})})
+
+    def commit(self, message, date):
+        self.git("add", "-A")
+        self.git("commit", "-qm", message, env={"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date})
 
     def write(self, rel, text):
         path = os.path.join(self.repo, rel)
@@ -50,218 +69,203 @@ class RegisterCase(unittest.TestCase):
         with open(os.path.join(self.repo, rel), encoding="utf-8") as handle:
             return handle.read()
 
-    def add(self, findings, report=REPORT1):
-        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as handle:
-            json.dump(findings, handle)
-        try:
-            return reg.cmd_add(self.repo, report, reg.report_date(report, None), reg.load_findings(handle.name))
-        finally:
-            os.remove(handle.name)
+    def add(self, findings, report=R1, read=None):
+        return reg.cmd_add(self.repo, report, reg.report_date(report, None), findings, SINCE, read)
 
-    def entry(self, fid):
-        return reg.Entry(os.path.join(self.repo, "audits", "register", f"{fid}.md"),
-                         self.read(f"audits/register/{fid}.md"))
+    def record(self, rid):
+        return reg.Record(os.path.join(self.repo, "audits", "register", f"{rid}.md"),
+                          self.read(f"audits/register/{rid}.md"))
+
+    @staticmethod
+    def first_id(result):
+        return result["findings"][0]["id"]
 
 
-class AddTests(RegisterCase):
-    def test_new_high_finding_gets_a_file_and_union_attributes(self):
+class AgeTests(Case):
+    def test_new_code_finding_is_registered_with_union_attributes(self):
         result = self.add([finding()])
-        self.assertEqual(len(result["new"]), 1)
-        fid = result["new"][0]
-        entry = self.entry(fid)
-        self.assertTrue(entry.open)
-        self.assertEqual(entry.fields["Severity"], "High")
-        self.assertEqual(entry.quote, "return items.reduce((sum, i) => sum + i.price, 0);")
-        self.assertEqual(entry.events, [("seen", "2026-12-01", REPORT1)])
+        self.assertEqual((result["new"], result["findings"][0]["age"]), (1, "new"))
+        rec = self.record(self.first_id(result))
+        self.assertEqual((rec.state, rec.fields["Rule"], rec.quote), ("open", "naming-lie", reg.norm(LINE)))
         self.assertIn("register/*.md merge=union", self.read("audits/.gitattributes"))
 
-    def test_medium_and_info_are_not_registered(self):
-        result = self.add([finding(severity="Medium"), finding(severity="Info")])
-        self.assertEqual(result["new"], [])
-        self.assertEqual(result["skipped"], 2)
-        self.assertFalse(os.path.exists(os.path.join(self.repo, "audits", "register")))
+    def test_old_code_finding_is_debt_per_file(self):
+        old = finding(file="src/legacy.js", evidence=LEGACY_LINE, rule="error-handling")
+        result = self.add([old, dict(old, severity="Critical", rule="validation")])
+        self.assertEqual(result["new"], 0)
+        self.assertEqual([f["age"] for f in result["findings"]], ["old", "old"])
+        rec = self.record(self.first_id(result))
+        self.assertEqual((rec.state, rec.counts()), ("debt", (1, 1, "error-handling,validation")))
+        data = reg.summary(self.repo)
+        self.assertEqual((data["debt"]["files"], data["open"]), (1, []))
 
-    def test_same_finding_from_another_audit_is_seen_not_duplicated(self):
-        fid = self.add([finding()])["new"][0]
-        result = self.add([finding(title="Different words, same code")], report=REPORT2)
-        self.assertEqual(result["new"], [])
-        self.assertEqual(result["seen"], [fid])
-        self.assertEqual(len(os.listdir(os.path.join(self.repo, "audits", "register"))), 1)
-        self.assertEqual([e[1] for e in self.entry(fid).events], ["2026-12-01", "2026-12-20"])
+    def test_uncommitted_and_untracked_lines_are_new(self):
+        self.write("src/legacy.js", LEGACY.replace("rows.map", "rows.flatMap"))
+        changed = finding(file="src/legacy.js", evidence=LEGACY_LINE.replace("rows.map", "rows.flatMap"))
+        self.write("src/fresh.js", "const fresh = computeSomethingLong(1, 2, 3);\n")
+        fresh = finding(file="src/fresh.js", evidence="const fresh = computeSomethingLong(1, 2, 3);")
+        self.assertEqual([f["age"] for f in self.add([changed, fresh])["findings"]], ["new", "new"])
 
-    def test_wider_evidence_containing_the_quote_matches_the_open_entry(self):
-        fid = self.add([finding()])["new"][0]
-        wider = "export function total(items) {\n  return items.reduce((sum, i) => sum + i.price, 0);\n}"
-        result = self.add([finding(evidence=wider)], report=REPORT2)
-        self.assertEqual(result["seen"], [fid])
-        self.assertEqual(result["new"], [])
+    def test_read_file_without_old_findings_clears_its_debt(self):
+        rid = self.first_id(self.add([finding(file="src/legacy.js", evidence=LEGACY_LINE)]))
+        self.add([], report=R2, read=["src/legacy.js", "src/total.js"])
+        self.assertEqual(self.record(rid).state, "cleared")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "audits", "register",
+                                                     f"debt-{reg.sha('src/total.js')}.md")))
 
-    def test_one_seen_per_report(self):
-        fid = self.add([finding()])["new"][0]
-        self.add([finding()])
-        self.assertEqual(len(self.entry(fid).events), 1)
 
-    def test_severity_is_never_raised_by_sightings(self):
-        fid = self.add([finding()])["new"][0]
-        for n, report in enumerate(["audits/2026-12-0%d-audit.md" % d for d in range(2, 8)]):
-            self.add([finding(severity="Critical")], report=report)
-        self.assertEqual(self.entry(fid).fields["Severity"], "High")
+class IdentityTests(Case):
+    def test_same_finding_again_is_seen_not_duplicated(self):
+        rid = self.first_id(self.add([finding()]))
+        result = self.add([finding(title="Other words")], report=R2)
+        self.assertEqual((result["new"], result["seen"], self.first_id(result)), (0, 1, rid))
+        self.assertEqual([e[1] for e in self.record(rid).events], ["2026-12-01", "2026-12-20"])
 
-    def test_closed_finding_found_again_is_reopened(self):
-        fid = self.add([finding()])["new"][0]
-        reg.Entry.append(self.entry(fid), "closed", "2026-12-10", "audits/2026-12-10-audit.md")
-        result = self.add([finding()], report=REPORT2)
-        self.assertEqual(result["reopened"], [fid])
-        self.assertTrue(self.entry(fid).open)
+    def test_rule_is_part_of_the_identity(self):
+        self.assertNotEqual(self.first_id(self.add([finding(rule="naming-lie")])),
+                            self.first_id(self.add([finding(rule="dead-code")])))
 
-    def test_short_quote_is_not_registered_and_absorbs_nothing(self):
-        result = self.add([finding(evidence="}\n  return x;\n}")])
-        self.assertEqual((result["new"], result["short"]), ([], 1))
-        self.write("src/total.js", CODE + "function f() {\n  return x;\n}\n")
-        fid = self.add([finding()])["new"][0]
-        other = finding(evidence="  return items.reduce((sum, i) => sum + i.price, 0); // second rule here",
-                        title="Another finding")
-        self.assertEqual(self.add([other], report=REPORT2)["seen"], [fid])  # long quote still matches by containment
+    def test_unknown_rule_becomes_other(self):
+        rid = self.first_id(self.add([finding(rule="Some Free Text")]))
+        self.assertEqual(self.record(rid).fields["Rule"], "other")
 
     def test_path_forms_give_one_id(self):
-        a = self.add([finding(file="src/total.js")])["new"][0]
-        b = self.add([finding(file="./src/total.js")], report=REPORT2)
+        a = self.first_id(self.add([finding(file="src/total.js")]))
+        b = self.add([finding(file="./src/total.js")], report=R2)
         c = self.add([finding(file=os.path.join(self.repo, "src", "total.js"))], report="audits/2026-12-21-audit.md")
-        self.assertEqual((b["new"], b["seen"], c["new"], c["seen"]), ([], [a], [], [a]))
+        self.assertEqual((self.first_id(b), self.first_id(c), b["new"], c["new"]), (a, a, 0, 0))
 
-    def test_bad_findings_input_is_an_error(self):
-        path = os.path.join(self.repo, "bad.json")
-        with open(path, "w") as handle:
-            json.dump([{"severity": "High", "file": "x"}], handle)
-        with self.assertRaises(reg.InputError):
-            reg.load_findings(path)
+    def test_wider_evidence_matches_the_open_record(self):
+        rid = self.first_id(self.add([finding()]))
+        result = self.add([finding(evidence="export function total(items) {\n" + LINE + "\n}")], report=R2)
+        self.assertEqual((result["new"], self.first_id(result)), (0, rid))
+
+    def test_short_quote_is_report_only(self):
+        self.write("src/short.js", "if (a) {\n  return x;\n}\n")
+        result = self.add([finding(file="src/short.js", evidence="  return x;\n}")])
+        self.assertEqual((result["new"], result["not_registered"]["short quote"]), (0, 1))
+
+    def test_severity_never_rises_with_sightings(self):
+        rid = self.first_id(self.add([finding()]))
+        for day in range(2, 9):
+            self.add([finding(severity="Critical")], report=f"audits/2026-12-0{day}-audit.md")
+        self.assertEqual(self.record(rid).fields["Severity"], "High")
+
+    def test_medium_is_not_registered(self):
+        result = self.add([finding(severity="Medium")])
+        self.assertEqual((result["new"], result["not_registered"]["below High"]), (0, 1))
 
 
-class CheckTests(RegisterCase):
-    def test_quote_still_present_is_seen(self):
-        fid = self.add([finding()])["new"][0]
-        result = reg.cmd_check(self.repo, REPORT2, "2026-12-20")
-        self.assertEqual(result, {"seen": [fid], "closed": []})
-        self.assertTrue(self.entry(fid).open)
+class LimitTests(Case):
+    def many(self, n, prefix):
+        lines = [f"const {prefix}{i} = computeValue({i}, 'a long enough literal');" for i in range(n)]
+        self.write(f"src/{prefix}.js", "\n".join(lines) + "\n")
+        return [finding(file=f"src/{prefix}.js", evidence=line, rule="dead-code") for line in lines]
 
-    def test_quote_gone_is_closed(self):
-        fid = self.add([finding()])["new"][0]
-        self.write("src/total.js", "export function total(items) {\n  return items.reduce((s, i) => s + i.price * i.qty, 0);\n}\n")
-        result = reg.cmd_check(self.repo, REPORT2, "2026-12-20")
-        self.assertEqual(result["closed"], [fid])
-        self.assertFalse(self.entry(fid).open)
+    def test_at_most_15_new_high_per_audit_critical_always(self):
+        highs = self.many(20, "h")
+        crit = dict(highs[19], severity="Critical", rule="security")
+        result = self.add(highs + [crit])
+        self.assertEqual((result["new"], result["not_registered"]["limit"]), (16, 5))
 
-    def test_deleted_file_closes(self):
-        fid = self.add([finding()])["new"][0]
-        os.remove(os.path.join(self.repo, "src", "total.js"))
-        self.assertEqual(reg.cmd_check(self.repo, REPORT2, "2026-12-20")["closed"], [fid])
+    def test_at_most_60_open_high(self):
+        for n in range(4):
+            self.add(self.many(15, f"b{n}"), report=f"audits/2026-12-0{n + 1}-audit.md")
+        self.assertEqual(len(reg.summary(self.repo)["open"]), 60)
+        result = self.add(self.many(3, "c"), report=R2)
+        self.assertEqual((result["new"], result["not_registered"]["limit"]), (0, 3))
 
-    def test_whitespace_changes_do_not_close(self):
-        fid = self.add([finding()])["new"][0]
+
+class StateTests(Case):
+    def test_quote_gone_closes_and_found_again_reopens(self):
+        rid = self.first_id(self.add([finding()]))
+        self.write("src/total.js", CODE.replace("i.price", "i.price * i.qty"))
+        self.assertEqual(reg.cmd_check(self.repo, R2, "2026-12-20")["closed"], [rid])
+        self.write("src/total.js", CODE)
+        result = self.add([finding()], report="audits/2026-12-22-audit.md")
+        self.assertEqual((result["reopened"], self.record(rid).state), (1, "open"))
+
+    def test_whitespace_changes_keep_it_open(self):
+        rid = self.first_id(self.add([finding()]))
         self.write("src/total.js", CODE.replace("  return", "\treturn   "))
-        self.assertEqual(reg.cmd_check(self.repo, REPORT2, "2026-12-20")["seen"], [fid])
+        self.assertEqual(reg.cmd_check(self.repo, R2, "2026-12-20")["seen"], [rid])
 
-    def test_source_root_paths_resolve(self):
-        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "app"}))
-        self.write("app/src/total.js", CODE)
+    def test_accepted_is_not_counted_not_reopened_and_closes_when_its_line_goes(self):
+        rid = self.first_id(self.add([finding()]))
+        reg.set_state(self.repo, rid, "accepted", "kept on purpose", "2026-12-05")
+        result = self.add([finding()], report=R2)
+        self.assertEqual((result["accepted"], self.record(rid).state), (1, "accepted"))
+        data = reg.summary(self.repo)
+        self.assertEqual((data["accepted"], data["open"]), (1, []))
         os.remove(os.path.join(self.repo, "src", "total.js"))
-        fid = self.add([finding()])["new"][0]
-        self.assertEqual(reg.cmd_check(self.repo, REPORT2, "2026-12-20")["seen"], [fid])
-
-
-class CompactCloseListTests(RegisterCase):
-    def test_compact_removes_closed_and_trims_events(self):
-        fid = self.add([finding()])["new"][0]
-        for d in range(2, 9):
-            reg.cmd_check(self.repo, f"audits/2026-12-0{d}-audit.md", f"2026-12-0{d}")
-        other = self.add([finding(file="src/total.js", evidence="export function total(items) {")])["new"][0]
-        reg.cmd_close(self.repo, other, "fixed above the quoted line", "2026-12-09")
-        self.assertNotIn(f"removed {other} (closed 2026-12-09)", reg.cmd_compact(self.repo, "2026-12-20"))
-        out = reg.cmd_compact(self.repo, "2027-01-20")
-        self.assertIn(f"removed {other} (closed 2026-12-09)", out)
-        events = self.entry(fid).events
-        self.assertEqual(len(events), 4)
-        self.assertEqual(events[0][1], "2026-12-01")
-        self.assertEqual(events[-1][1], "2026-12-08")
-        self.assertEqual(reg.open_rows(self.repo)[0]["first_seen"], "2026-12-01")
+        reg.cmd_check(self.repo, "audits/2026-12-22-audit.md", "2026-12-22")
+        self.assertEqual(self.record(rid).state, "closed")
 
     def test_state_follows_dates_not_line_order(self):
-        fid = self.add([finding()])["new"][0]
-        path = os.path.join(self.repo, "audits", "register", f"{fid}.md")
-        with open(path, "a") as handle:  # a merge put the later sighting before the earlier close
-            handle.write("- seen 2026-12-12 audits/2026-12-12-audit.md\n- closed 2026-12-09 audits/2026-12-09-audit.md\n")
-        self.assertTrue(self.entry(fid).open)
+        rid = self.first_id(self.add([finding()]))
+        path = os.path.join(self.repo, "audits", "register", f"{rid}.md")
         with open(path, "a") as handle:
-            handle.write("- closed 2026-12-12 manual: same day\n- seen 2026-12-12 audits/2026-12-12-audit.md\n")
-        self.assertFalse(self.entry(fid).open)  # closed wins a tie; the repeated line counts once
-        self.assertEqual(sum(1 for e in self.entry(fid).events if e[1] == "2026-12-12"), 2)
+            handle.write(f"- seen 2026-12-12 {R2}\n- closed 2026-12-09 manual: x\n")
+        self.assertEqual(self.record(rid).state, "open")
+        with open(path, "a") as handle:
+            handle.write(f"- closed 2026-12-12 manual: same day\n- seen 2026-12-12 {R2}\n")
+        self.assertEqual(self.record(rid).state, "closed")
 
-    def test_close_unknown_id_is_an_error(self):
-        with self.assertRaises(reg.InputError):
-            reg.cmd_close(self.repo, "0000000000", "x", "2026-12-01")
+    def test_compact_keeps_closed_30_days_and_trims_logs(self):
+        rid = self.first_id(self.add([finding()]))
+        for day in range(2, 9):
+            reg.cmd_check(self.repo, f"audits/2026-12-0{day}-audit.md", f"2026-12-0{day}")
+        other = self.first_id(self.add([finding(rule="dead-code")]))
+        reg.set_state(self.repo, other, "closed", "fixed above the line", "2026-12-09")
+        self.assertEqual(reg.cmd_compact(self.repo, "2026-12-20"), [f"trimmed {rid} (8 -> 4 events)"])
+        self.assertIn(f"removed {other} (closed 2026-12-09)", reg.cmd_compact(self.repo, "2027-01-20"))
+        self.assertEqual(reg.summary(self.repo)["open"][0]["first_seen"], "2026-12-01")
 
-    def test_list_orders_critical_first(self):
-        high = self.add([finding()])["new"][0]
-        crit = self.add([finding(severity="Critical", evidence="export function total(items) {")],
-                        report=REPORT2)["new"][0]
-        self.assertEqual([r["id"] for r in reg.open_rows(self.repo)], [crit, high])
+    def test_cli(self):
         buf = io.StringIO()
         with redirect_stdout(buf):
-            self.assertEqual(reg.main(["list"], repo=self.repo), 0)
-        self.assertIn(f"| {crit} | Critical |", buf.getvalue())
-
-    def test_cli_bad_date_exits_2(self):
+            self.assertEqual(reg.main(["rules"], repo=self.repo), 0)
+        self.assertIn("naming-lie:", buf.getvalue())
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(reg.main(["check", "--report", REPORT1, "--date", "yesterday"], repo=self.repo), 2)
+            self.assertEqual(reg.main(["close", "0000000000", "--reason", "x"], repo=self.repo), 2)
+            self.assertEqual(reg.main(["check", "--report", R1, "--date", "yesterday"], repo=self.repo), 2)
+
+    def test_install_date_is_the_first_template_version_commit(self):
+        self.assertEqual(reg.install_date(self.repo), datetime.date.today().isoformat())
+        self.write(".claude/template-version", "1.0.0\n")
+        self.commit("install forge", "2026-03-04T10:00:00")
+        self.assertEqual(reg.install_date(self.repo), "2026-03-04")
 
 
-@unittest.skipUnless(shutil.which("git"), "git not installed")
-class UnionMergeTests(RegisterCase):
-    def git(self, *args):
-        return subprocess.run(["git", "-C", self.repo, *args], capture_output=True, text=True, check=False)
-
-    def test_two_developers_append_to_the_same_finding_without_conflict(self):
-        self.git("init", "-q", "-b", "main")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
-        fid = self.add([finding()])["new"][0]
-        self.git("add", "-A")
-        self.git("commit", "-qm", "base")
-        self.git("checkout", "-qb", "dev-a")
-        reg.cmd_check(self.repo, "audits/2026-12-10-audit.md", "2026-12-10")
-        self.git("commit", "-qam", "a")
+class MergeTests(Case):
+    def branch(self, name, report, findings=None):
         self.git("checkout", "-q", "main")
-        self.git("checkout", "-qb", "dev-b")
-        reg.cmd_check(self.repo, "audits/2026-12-11-audit.md", "2026-12-11")
-        self.git("commit", "-qam", "b")
+        self.git("checkout", "-qb", name)
+        if findings is None:
+            reg.cmd_check(self.repo, report, reg.report_date(report, None))
+        else:
+            self.add(findings, report=report)
+        self.commit(name, "2026-12-15T10:00:00")
+
+    def test_two_developers_append_to_one_record(self):
+        rid = self.first_id(self.add([finding()]))
+        self.commit("register", "2026-12-01T10:00:00")
+        self.branch("dev-a", "audits/2026-12-10-audit.md")
+        self.branch("dev-b", "audits/2026-12-11-audit.md")
         merged = self.git("merge", "-q", "dev-a", "-m", "merge")
         self.assertEqual(merged.returncode, 0, merged.stdout + merged.stderr)
-        dates = [e[1] for e in self.entry(fid).events]
-        self.assertEqual(dates, ["2026-12-01", "2026-12-10", "2026-12-11"])
+        self.assertEqual([e[1] for e in self.record(rid).events], ["2026-12-01", "2026-12-10", "2026-12-11"])
 
     def test_both_developers_add_the_same_new_finding(self):
-        self.git("init", "-q", "-b", "main")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
         self.write("audits/.gitattributes", "register/*.md merge=union\n")
-        self.git("add", "-A")
-        self.git("commit", "-qm", "base")
-        self.git("checkout", "-qb", "dev-a")
-        fid = self.add([finding(title="Words of developer A")], report="audits/2026-12-10-audit.md")["new"][0]
-        self.git("add", "-A")
-        self.git("commit", "-qm", "a")
-        self.git("checkout", "-q", "main")
-        self.git("checkout", "-qb", "dev-b")
-        self.assertEqual(self.add([finding(title="Words of developer B")],
-                                  report="audits/2026-12-11-audit.md")["new"], [fid])
-        self.git("add", "-A")
-        self.git("commit", "-qm", "b")
+        self.commit("attributes", "2026-12-01T10:00:00")
+        self.branch("dev-a", "audits/2026-12-10-audit.md", [finding(title="Words of A")])
+        self.branch("dev-b", "audits/2026-12-11-audit.md", [finding(title="Words of B")])
         merged = self.git("merge", "-q", "dev-a", "-m", "merge")
         self.assertEqual(merged.returncode, 0, merged.stdout + merged.stderr)
-        entry = self.entry(fid)
-        self.assertTrue(entry.open)
-        self.assertEqual([e[1] for e in entry.events], ["2026-12-10", "2026-12-11"])
-        self.assertEqual(reg.open_rows(self.repo)[0]["first_seen"], "2026-12-10")
+        data = reg.summary(self.repo)
+        self.assertEqual(len(data["open"]), 1)
+        self.assertEqual((data["open"][0]["first_seen"], data["open"][0]["times_seen"]), ("2026-12-10", 2))
 
 
 if __name__ == "__main__":

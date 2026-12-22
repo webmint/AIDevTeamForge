@@ -58,7 +58,7 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
    - `layers`: the declared layer directions; the structural lens checks imports against them (S5). Unset: S5 uses the layering the constitution states.
    - `auditGate` and `integrationRef`: where audit reports live (`auditGate.auditReports`) and the branch whose history dates the previous audit (the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef`, `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`). Unset: the previous audit is the newest `audits/*-audit.md` by name, dated from the working tree.
 
-6. **Findings register (broad mode only)**: the open Critical and High findings of earlier audits, by any developer, one file each in `audits/register/` (`scripts/forge/audit-register.py`, its docstring has the format). Fix the report path now (Phase 5 step 1's rule) and use it for the rest of the run. Run `python3 scripts/forge/audit-register.py compact` (drops the findings closed over 30 days ago), then `python3 scripts/forge/audit-register.py check --report <report path>`: each open finding whose quoted line is still in its file is marked seen again, the others closed. Mechanical, so every developer gets the same answer. No register yet: skip; this audit starts it (4.4).
+6. **Findings register (broad mode only)**: `audits/register/`, kept by `scripts/forge/audit-register.py` (its docstring has the format) for every developer. Findings are split by the age of the quoted line (`git blame` against the day Forge was installed): new code gets one record per Critical or High finding, which can block; old code is debt, counted per source file, which never blocks. Fix the report path now (Phase 5 step 1's rule) and use it for the rest of the run. Run `python3 scripts/forge/audit-register.py compact` (drops what closed over 30 days ago), then `python3 scripts/forge/audit-register.py check --report <report path>`: an open finding whose quoted line is still in its file is seen again, the others closed. Mechanical, so every developer gets the same answer. No register yet: skip; this audit starts it (4.5).
 
 7. **Previous audit (broad mode only)**: the newest audit report other than the one this run writes (on the integration ref when `auditGate` is set; the commit that added it dates it). From it take:
    - its `## Structure` measurements table (the ratchet counts the trend in S1 compares with); a report without one means "first measurement";
@@ -98,9 +98,8 @@ Count and fan out this set as in broad mode. The structural lens (Phase 3.5) sti
 - **Directory path**: glob source files in the directory, exclude tests/config/assets. If more than 20, prioritize by criticality heuristic (auth, API, data access).
 
 **Pipeline simplifications for narrow mode**:
-- **The register is not touched** (Phase 1 step 6, 4.4): a narrow target sees only part of the code.
+- **The register is not touched** (Phase 1 step 6, 4.5): a narrow target sees only part of the code.
 - **No module fan-out**. Run all available agents on the same input set, single-batch.
-- **Cross-agent consensus still applies** (rare on a narrow input).
 - **Force-rank still runs** but produces a Top 5 (not Top 10).
 - **No structural lens** (Phase 3.5), no theme status and no triage draft: a narrow target cannot show cross-module structure.
 
@@ -112,8 +111,8 @@ First `mkdir -p audits` (Phase 1 step 4); when `audits/.gitignore` does not exis
 2. Append the **Adversarial Preamble** (verbatim, see below).
 3. Append the **Mislogic Hunt Checklist** (verbatim, see below).
 4. Append the agent-specific focus block (see 3.1).
-5. Append the target files, constitution rules, MEMORY.md excerpts and the Source Root (Phase 1 step 4).
-6. Append the **Output Contract** (see 3.2 — every agent must follow it identically so the parent can parse it).
+5. Append the target files, constitution rules, MEMORY.md excerpts, the Source Root (Phase 1 step 4) and, in broad mode, the register's open findings (`audit-register.py list`) as "Known open findings: do not report them again".
+6. Append the **Output Contract** (see 3.2 — every agent must follow it identically so the parent can parse it), then the rule ids it takes (`python3 scripts/forge/audit-register.py rules`).
 7. **Append the closing mode reminder as the very last instruction** (see 3.3) — the most-recent instruction wins over the agent's baked-in polite tone.
 8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` instead of returning them inline. The parent will stream-consolidate from these temp files in Phase 4.
 
@@ -151,6 +150,7 @@ Severity: Critical | High | Medium | Info
 File: path/to/file.ext
 Line: 42
 Pattern: <one-line pattern name, e.g. "Naming lie">
+Rule: <one rule id from the list after this contract, e.g. naming-lie>
 Confidence: Certain | Likely | Speculative
 Evidence:
 ```
@@ -177,7 +177,6 @@ Also at:                                         (structural findings only: ever
 
 **Hard rules for the agent**:
 - **Cap at 30 findings.** Self-triage. If you have more, drop the lowest-confidence ones.
-- **Every finding MUST have a verbatim Evidence block.** No quote = no finding. The parent will validate this and discard ungrounded findings (see Phase 4).
 - **The Evidence block must be a literal copy from the file.** Do not paraphrase, do not abbreviate, do not insert `...`. If the relevant code is more than 20 lines, cite the most important 5–10 lines.
 - **The Line field must point to the first line of the Evidence block in the actual file.**
 - **Every `Also at` entry carries its own verbatim line** from the cited file; Phase 4.2 validates each entry like the Evidence block and drops an entry that fails (the finding stays if its main Evidence holds).
@@ -365,11 +364,7 @@ After every agent's output is streamed in:
 
 **No semantic matching.** "Similar findings" do NOT merge. The parent command does not get to decide that two differently-worded findings are "really the same" — that path leads to confabulated consensus.
 
-### 4.4 — Register update (broad mode only)
-
-Write the validated Critical and High findings as a JSON array (`severity`, `file`, `evidence`, `title`, `pattern` of each) to `audits/.tmp-findings.md`, run `python3 scripts/forge/audit-register.py add --report <report path> --findings audits/.tmp-findings.md`, then delete the temp file. A finding already registered gets one more sighting, never a new file, and never a higher severity: the count of sightings is information only. A finding whose longest evidence line is under 20 characters is not registered (too common to identify it); it stays in the report. Then `python3 scripts/forge/audit-register.py list` prints the report's Register table.
-
-### 4.5 — Force-rank the Top 10
+### 4.4 — Force-rank the Top 10
 
 Score each finding:
 
@@ -384,13 +379,17 @@ where:
 
 Sort descending. Take the top 10 (or top 5 in narrow mode).
 
+### 4.5 — Register update (broad mode only)
+
+Write the validated Critical and High findings, in 4.4's rank order, as a JSON array (`severity`, `file`, `line`, `evidence`, `rule`, `title`, `pattern`) to `audits/.tmp-findings.md` and the audit's file set (Phase 2), one path per line, to `audits/.tmp-read.md`; run `python3 scripts/forge/audit-register.py add --report <report path> --findings audits/.tmp-findings.md --read audits/.tmp-read.md`, then delete both. Its JSON gives each finding's `age`: tag an `old` one `[LEGACY]` (old-code debt, counted for its file). A known finding gets one more sighting, never a new record and never a higher severity. Not registered, report only: a quote under 20 characters, and High findings past 15 new per audit or 60 open (Critical always registered). `python3 scripts/forge/audit-register.py list` prints the report's Register section.
+
 ### 4.6 — Truncation safety
 
-If the parent's context fills before consolidation completes (e.g., on very large codebases with 4 large temp files), the partial consolidated list still goes into the report with a note: `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` Better partial than nothing. The temp files left undeleted will be cleaned up by the next `/frg:audit` run (PHASE 3, its first step).
+If the context fills before consolidation completes, the partial list still goes into the report with `⚠️ Consolidation truncated due to context limits — N agent reports merged out of M.` The next run deletes the leftover temp files (Phase 3).
 
 ### 4.7 — Themes and theme status (broad mode only)
 
-A triage view over the validated findings; it never merges findings or changes their severity (the rules of 4.3 and 4.4 still hold).
+A triage view over the validated findings; it never merges findings or changes their severity (4.3's merges and severities stand).
 
 1. **Group** every Critical and High finding, and every structural finding, into themes by root cause: one concept, one missing seam, one unenforced rule or one defect class is one theme. Start from the structural pass's S6 themes; add the mislogic and security findings that share a root cause; findings without a shared cause stay single-finding themes.
 2. **Theme status** for each open theme of the previous audit (Phase 1 step 7), from evidence only:
@@ -400,7 +399,7 @@ A triage view over the validated findings; it never merges findings or changes t
    - `grown`: more copies, more modules or a higher ratchet count.
    Cite the counts (copies before → now, the ratchet trend from the measurements). A theme of the previous audit that this audit cannot re-measure is `unknown`, never `fixed`.
 3. **Machine check for every theme**: every theme's row names the machine check its fix leaves behind, a lint rule, catalog test or ratchet that fails on a new copy (an existing ratchet with its locations, or the rule to add); a non-blocking theme with no copyable class may say `none: <reason>`. **Escalation**: a `grown` theme is marked **escalated**: its machine check becomes mandatory before the next feature spec starts, and the triage row says so.
-4. **Disposition** of every new or still-open theme, a default that needs no ruling: `fix` (small, user-visible defects), `touch-rule` (fixed by the next change that touches its files), `class-guard` (a machine check first, then the fix), or `seam-before:<upcoming planning item>` (must land before the named item of the planning sources). Blocking: every theme with a Critical finding, and every escalated theme. Inserting new work into the roadmap is not a disposition; it is proposed to the user with the theme list and a cost estimate.
+4. **Disposition** of every new or still-open theme, a default that needs no ruling: `fix` (small, user-visible defects), `touch-rule` (fixed by the next change that touches its files), `class-guard` (a machine check first, then the fix), or `seam-before:<upcoming planning item>` (must land before the named item of the planning sources). Blocking: every theme with a Critical finding in new code, and every escalated theme; a theme whose findings are all `[LEGACY]` is `touch-rule` and never blocks. Inserting new work into the roadmap is not a disposition; it is proposed to the user with the theme list and a cost estimate.
 
 ## PHASE 5 — Write Report
 
@@ -440,7 +439,7 @@ Force-ranked across all buckets. Fix these first.
   Why it's wrong: [the contradiction]
   Remediation: [specific fix]
   Confidence: Certain | Likely | Speculative
-  Tags: [CROSS-AGENT] [CONSTITUTION-VIOLATION]
+  Tags: [CROSS-AGENT] [CONSTITUTION-VIOLATION] [LEGACY]
 
 ### Cross-Module Contradictions
 [same finding format]
@@ -465,8 +464,7 @@ Force-ranked across all buckets. Fix these first.
 [from qa-engineer]
 
 ## Register
-(Broad mode, 4.4.) New N, seen again N, closed N ([ids]), reopened N. The `list` table:
-| Id | Severity | File | Finding | First seen | Last seen | Times seen |
+(Broad mode, 4.5.) New N, seen again N, closed N ([ids]), reopened N, not registered N (why). Then the `list` output: the open findings, the accepted count and the old-code debt.
 
 ## Structure
 (Broad mode; from the structural lens, Phase 3.5. Omitted in narrow mode.)
@@ -553,20 +551,12 @@ Print to console:
 **Themes**: N (blocking N); previous themes fixed N / shrinking N / unchanged N / grown N (escalated N)
 
 ### Top 5 Priorities
-1. ...
-2. ...
-3. ...
-4. ...
-5. ...
+1. … 5.
 
 Full report: audits/YYYY-MM-DD-audit.md
 
 Not committed — review, then commit if you want audit history in git, or delete. With `auditGate` set: triage, then commit and merge the report, or the gate stays due.
 Next (broad mode): triage the `## Theme triage` table (see "Audit Gate").
-
-NOTE: /frg:audit is adversarial. It biases toward false positives over false
-negatives. "Speculative" findings are hypotheses, not verdicts. Review with
-that in mind.
 ```
 
 ## Audit Gate
@@ -699,10 +689,4 @@ Scope creep residue
 - Code for cut features whose plumbing remains
 - Comments referring to removed systems
 - Abstractions with one consumer that never grew the second one
-
-For each mislogic finding, state:
-- Pattern matched
-- Evidence (verbatim quoted code/comment from the file)
-- Why it's wrong (the contradiction)
-- Remediation
 ```

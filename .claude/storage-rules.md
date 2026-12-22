@@ -15,8 +15,9 @@ audits/
   YYYY-MM-DD-audit.md                  # Adversarial codebase audits (/frg:audit) — periodic, dated, not auto-committed
   .gitignore                           # Auto-created on first /frg:audit run (excludes .tmp-* files)
   .gitattributes                       # register/*.md merge=union (created with the register)
-  register/<id>.md                     # Findings register: one open Critical or High finding per file, an append-only
+  register/<id>.md                     # Findings register: one new-code Critical or High finding per file, an append-only
                                        # log of sightings; kept by scripts/forge/audit-register.py, committed with the report
+  register/debt-<hash>.md              # Old-code debt of one source file (counts per audit); never blocks
 
 decompositions/
   YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed

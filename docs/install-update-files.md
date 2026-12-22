@@ -201,7 +201,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 |------|------------|-------|
 | `bugs/NNN-short-description.md` | `/frg:report-bug`, or `/frg:verify` when you file its findings | Status goes Open, In Progress, Fixed; `/frg:fix` updates it |
 | `audits/YYYY-MM-DD-audit.md` | `/frg:audit` | Dated, never overwritten, not committed automatically. `/frg:audit` creates `audits/.gitignore` on its first run |
-| `audits/register/<id>.md`, `audits/.gitattributes` | `/frg:audit` (broad mode, through `audit-register.py`) | One open finding per file with an append-only log; union merge, so several developers can push it. Committed with the report |
+| `audits/register/<id>.md`, `audits/register/debt-<hash>.md`, `audits/.gitattributes` | `/frg:audit` (broad mode, through `audit-register.py`) | One file per new-code finding, one debt file per source file with old-code findings; append-only logs and union merge, so several developers can push them. Committed with the report |
 | `decompositions/YYYY-MM-DD-<slug>.md` | `/frg:decompose` | A large request as a tree of tickets; not committed automatically |
 | `research/YYYY-MM-DD-<topic>.md` | Nothing any more | Research reports saved before Forge 1.39.0; `/frg:specify` still accepts them. New research goes into the feature folder |
 
