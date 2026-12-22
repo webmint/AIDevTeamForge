@@ -37,6 +37,8 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 ### Layer Map
 
+[One row per layer of the constitution that the feature touches; the rows below are an example]
+
 | Layer | What | Files (existing or new) |
 |-------|------|------------------------|
 | Domain | [types, interfaces, use cases] | [file paths] |
@@ -106,7 +108,7 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 | Step | Change | Files | Produces | Serves | After |
 |------|--------|-------|----------|--------|-------|
-| 1 | [one logical change, verifiable alone] | [paths from File Impact] | [every new exported name the step adds: function, type, table, file; or —] | [AC-N, DEC-N, seam, #theme] | [earlier steps, or —] |
+| 1 | [one logical change, verifiable alone] | [paths from File Impact] | [every new exported name the step adds: function, type, table, file; or —] | [AC-N (level of its proof), DEC-N, seam, #theme] | [earlier steps, or —] |
 
 ## Runtime
 

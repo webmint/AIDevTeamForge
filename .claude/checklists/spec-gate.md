@@ -14,7 +14,7 @@
 
 ## Items
 
-- **SG-01** Every AC states an observable outcome with exact expected values (texts, codes, counts, states) that a test, a command or a person can decide; which of them is the plan's choice. — seed
+- **SG-01** Every AC states an observable outcome with exact expected values (texts, codes, counts, states) that a test, a command or a person can decide; which of them is the plan's choice, except in a structural spec, where each criterion names the check that proves it. — seed
 - **SG-02** No AC or rule can be read two ways: no "should", "may", "appropriate" or "etc.", no undefined term, and no quantity without a unit or bound. Where two readings exist, the spec picks one. — seed
 - **SG-03** Every flow specifies its negative paths with the user-visible result: invalid input, permission denied, not found, conflict or stale version, offline or server error, and the empty state. — seed
 - **SG-04** Nothing contradicts a rule in `CLAUDE.md` or `constitution.md`. A spec decision that relaxes a project rule is a conflict to raise with the user, not a decision. — seed

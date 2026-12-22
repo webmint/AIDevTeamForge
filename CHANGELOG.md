@@ -15,19 +15,20 @@ The third group of the agent review: `architect`, `api-designer`, and the `spec-
 - **Error details are for the client.** The API designer's error shape had "details (debugging)", against the backend agent's rule never to expose internals.
 - **The API designer's defaults no longer compete with the project's API**: the existing API, the feature's `contracts.md` and the constitution win. An approved contract is implemented as written; before, the agent was to validate it with a backend agent that some projects do not have.
 - **The breakdown gate knows the rule for mechanical tasks.** `/frg:breakdown` gives a task that only follows a pattern to the agent of its nearest dependency; the gate's reviewer saw only the assignment table and could report the right agent as wrong.
-- **Plan-gate items no plan could meet**: PG-A12 read "the tasks", which do not exist yet, and had no room for the user's answer to keep a copy; PG-Q02 and PG-Q05 asked for end-to-end and browser tests in projects with no runner; PG-Q06 asked for a traceability list the plan does not have (it is the Build Order's Serves column). PG-Q02 asks for the spec tag too.
-- **SG-01 leaves the test level to the plan.** It asked every criterion to name how it is checked, which the spec format has no place for and the plan gate asks of the plan (PG-Q01).
+- **Plan-gate items no plan could meet**: PG-A12 read "the tasks", which do not exist yet, and had no room for a copy the user already chose to keep; PG-Q02 and PG-Q05 asked for end-to-end and browser tests in projects with no runner; PG-Q06 asked for a traceability list the plan does not have (it reads the Build Order now). PG-Q02 asks for the spec tag too.
+- **The level of a criterion's proof has one place, the plan.** SG-01 asked every criterion of the spec to name how it is checked, which the spec format has no place for; the plan gate asked it of the plan (PG-Q01), and `/frg:plan` never told the author to write it. The Build Order's Serves column holds it now: `AC-3 (unit)`. A structural spec's criteria still name their check.
 
 ### Changed
-- `architect` and `api-designer` say what changes when they review, implement or design; the architect's rules no longer state reuse and the type check twice.
+- `architect` says what changes when it reviews, implements or designs, `api-designer` when it implements or designs; the architect's rules no longer state reuse, minimal changes and the type check twice.
+- The plan's Layer Map takes the constitution's layers; its three fixed rows are an example.
 - Docs: `docs/agents.md`, `docs/feature-flow-spec-to-tasks.md`.
 - Template version: 1.72.1 → 1.72.2
 
 ### For existing projects
-- `update.sh` merges the agents and replaces `_agent-assignment.md`. The checklists are yours, and `update.sh` never overwrites them. Copy by hand into `.claude/checklists/`:
+- `update.sh` merges the agents and replaces `_agent-assignment.md`, `_plan-templates.md` and `/frg:plan`. The checklists are yours, and `update.sh` never overwrites them. Copy by hand into `.claude/checklists/`:
   - `spec-gate.md`: SG-01;
-  - `plan-gate.md`: PG-A12, PG-Q02, PG-Q05, PG-Q06;
-  - `breakdown-gate.md`: BG-06.
+  - `plan-gate.md`: the `**Inputs**` line, PG-A12, PG-Q02, PG-Q05, PG-Q06;
+  - `breakdown-gate.md`: BG-01, BG-06.
 - Not measured: checked by reading, by gate reports from earlier projects, and by an independent review.
 
 ## [1.72.1] - 2026-12-22

@@ -50,17 +50,17 @@ Defaults for a new API. The project's existing API, the feature's `contracts.md`
 
 ## Output Format
 
-In an implementation task, report what you changed, file by file, and what the prompt asks for. For a design:
+In an implementation task, report what you changed, file by file, and what the prompt asks for. An API design or spec, asked as a question or as a task's deliverable, takes this form, unless the project's API docs have their own:
 
 For REST:
 ```markdown
 ## [Resource Name]
 
-### [METHOD] /api/v1/[resource]
+### [METHOD] [path]
 **Description**: [what it does]
 **Auth**: Required / Public
 **Request**: [body schema or query params]
-**Response 200**: [success schema]
+**Response 2xx**: [the success status and its schema]
 **Response 4xx**: [error cases]
 ```
 
