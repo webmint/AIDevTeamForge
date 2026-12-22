@@ -20,7 +20,7 @@ The third group of the agent review: `architect`, `api-designer`, and the `spec-
 
 ### Changed
 - `architect` and `api-designer` say what changes when they review, implement or design; the architect's rules no longer state reuse and the type check twice.
-- Docs: `docs/agents.md`.
+- Docs: `docs/agents.md`, `docs/feature-flow-spec-to-tasks.md`.
 - Template version: 1.72.1 → 1.72.2
 
 ### For existing projects
