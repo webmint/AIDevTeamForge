@@ -27,6 +27,8 @@ You will receive:
 4. **AC_VERIFICATION_API_BASE** — base URL for API calls (e.g., `http://localhost:3000/api`), may be empty
 5. **AC_VERIFICATION mode** — `auto`, `browser-only`, or `api-only`
 6. **Changed files** — list of files changed during implementation (for code-reading fallback)
+7. **The spec's tag** — `[spec-007]`, as its test titles carry it: AC ids repeat across specs, so a title with another tag proves nothing here
+8. **Criteria proven by hand** — the plan leaves them to a person: `manual`, whatever you could see yourself
 
 ## Phase 0: Tests First
 
@@ -70,7 +72,7 @@ For each `frontend` AC item:
 - Use `navigate_page` to reach the relevant page/route
 - Base URL: use `AC_VERIFICATION_URL`
 - Use `wait_for` with expected text or element to confirm page loaded
-- If the page requires authentication, sign in with the test account the prompt, the seed data or the docs name; with none, the item is `manual`. Never read credentials from `.env` files
+- If the page requires authentication, sign in with the test account the prompt, the seed data or the docs name; with none, the item is `code-fallback`, and the report says why. Never read credentials from `.env` files
 
 ### Step 2: Set Up Preconditions
 - If the AC requires specific state (logged in, items in cart, data present):

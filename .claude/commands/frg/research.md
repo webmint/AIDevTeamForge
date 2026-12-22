@@ -120,7 +120,7 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 # Research: [Topic Name]
 
 **Date**: [YYYY-MM-DD]
-**Investigated at**: [`git rev-parse <ref>` at investigation time, `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
+**Investigated at**: [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
 **Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
 **This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]
@@ -205,8 +205,8 @@ Use `AskUserQuestion` to ask: **"Save this research as feature `specs/<directory
 **Autonomous mode** (`_autonomous-mode.md`, point `research-save`): save it without asking, as "If yes" below, reusing without asking a same-ticket directory that has no `spec.md` and whose report is tracked and unmodified (`git status --porcelain <report>` prints nothing); when that report is untracked or modified, return `blocked (user gate research-save)` with its path. The result block names the directory.
 
 - **If yes**: the report starts the feature's directory and spec branch.
-  1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket chosen in Phase 1 step 6 (not asked again). When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 7.
-  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, the three options of `/frg:specify` 0.3, where options 1 and 2 create `spec/<directory>` now (check it out when it exists) (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
+  1. **Directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket chosen in Phase 1 step 6 (not asked again). On `spec/<directory>` whose directory has no `spec.md` (a re-run of a stale report): that directory, and its report is overwritten. When a directory of the same ticket exists and has no `spec.md`, reuse it and overwrite its report (interactive: ask first); one with a `spec.md` is the existing-spec case of Phase 1 step 7.
+  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, options 1 and 2 of `/frg:specify` 0.3 (the next commands work on the spec branch), which create `spec/<directory>` now (check it out when it exists) (autonomous point `branch`: switch to `DEFAULT_BRANCH` first).
   3. **Write** `specs/<directory>/research-report.md`, then commit it alone (follow the **Commit Convention** section in CLAUDE.md): `git add specs/<directory>/research-report.md && git commit -m "[WIP] Research: <directory>"`.
   4. Confirm: `Saved to specs/<directory>/research-report.md on branch <the current branch>`
 - **If no**: Do nothing. The research stays in the console only.

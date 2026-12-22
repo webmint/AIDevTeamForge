@@ -187,25 +187,18 @@ Use AskUserQuestion for each category. Batch related questions. Example flow:
 - HTTP error codes (backend)
 - Mixed
 
-### Question 5: Development Workflow Preferences
-"How strict should the enforcement be?"
-- Strict: Every phase gate requires approval, all hooks active
-- Moderate: Approval for specs and tasks, hooks active, verify is optional
-- Light: Approval for specs only, hooks active
-(recommend Strict for new users)
-
-### Question 6: Additional Context
+### Question 5: Additional Context
 "Anything else I should know about this project? (team conventions, external services, special patterns, deployment targets)"
 - Free text input
 
-### Question 7: AI Attribution in Commits
+### Question 6: AI Attribution in Commits
 "Should commits created by Claude include AI co-author attribution (Co-Authored-By trailer)?"
 - No — commits will have no AI/Claude mention (recommended, default)
 - Yes — commits will include `Co-Authored-By: Claude <noreply@anthropic.com>`
 
 (Default to "No" if the user skips or doesn't have a preference.)
 
-### Question 8: Agent Model Tiers
+### Question 7: Agent Model Tiers
 "Agents are grouped into three tiers based on the reasoning they require. Which model should each tier use?"
 
 | Tier | Default | Agents | Purpose |
@@ -224,7 +217,7 @@ The `tech-writer` agent is hardcoded to `sonnet` regardless of tier choices.
 
 Then ask: "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it; with a wrong value it stops a 1M session far too early, or warns a 200k session too late. Recorded in `settings.json` (step 3.3).
 
-### Question 9: Acceptance Criteria Verification
+### Question 8: Acceptance Criteria Verification
 "How should acceptance criteria be verified during `/frg:verify`?"
 - **Auto** (recommended for frontend/fullstack) — Verify AC against the running app when Chrome DevTools MCP is available; fall back to code reading when not. Backend AC items verified via API calls when possible.
 - **Browser only** — Always verify frontend AC via Chrome MCP. Warns if MCP is not available.
@@ -260,7 +253,7 @@ Add the chrome-devtools MCP server to `.mcp.json`:
 ```
 If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.json` — it would be useless for these projects.
 
-### Question 10: Delivery Mode
+### Question 9: Delivery Mode
 "How should features be delivered?"
 - **Conductor** (recommended, default) — name a task or a ticket and the session runs the whole spec cycle (`/frg:conduct`, one subagent per phase), research first. You approve each spec, each plan and each pull request before it opens; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes. Writes `DELIVERY_MODE: "autonomous"`.
 - **Manual** — you run each command by hand; every command stops at its gates and questions, and you approve each spec, plan and breakdown. Writes `DELIVERY_MODE: "interactive"`.
@@ -274,7 +267,7 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 
 (Default to "Conductor" if the user skips. Manual writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out.)
 
-### Question 11: Pull Requests and Issue Tracker
+### Question 10: Pull Requests and Issue Tracker
 Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads an issue the topic names) and `/frg:decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/frg/review-pr.md` → "Configuration":
 - `github.com` in the URL → the GitHub (`gh`) preset; `gitlab` in the URL → the GitLab (`glab`) preset.
 - Any other host, or no remote → ask for the commands (`<N>` = PR number, `<KEY>` = issue key), or skip them (`/frg:review-pr` then stops with the keys to set). A host without PR refs uses `refs/heads/<HEAD>` as `PR_HEAD_REF` (`<HEAD>`: the head branch in the view output). Credentials (an API token) stay in the environment, referenced as `$VAR`, never in `project-config.json`.
@@ -290,7 +283,7 @@ Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads a
 
 Show the key pattern default and let the user replace it → `ISSUE_KEY_PATTERN`.
 
-### Question 12: Other Repositories
+### Question 11: Other Repositories
 Used by `/frg:decompose`. "Does work in this workspace span other repositories (a separate front end or back end)?"
 - **No** (default) — `RELATED_WORKSPACES: ""`.
 - **Yes** — ask for this workspace's role, what it delivers (one or more, for a repository with several), then for each other part its role and its workspace path (the directory that holds its `CLAUDE.md`, absolute or relative to this workspace). Each role is in English, without `=` or `;`, and used once. A part whose workspace is not installed yet gets an empty path. A non-empty path that holds no `CLAUDE.md` is not written: ask again, or take an empty path. Write one string, parts separated by `;`, each `<role>=<path>`, this workspace's roles at `.` → `RELATED_WORKSPACES` (`"backend API=.; web front end=../web-ws; mobile app="`).
@@ -323,7 +316,7 @@ Replace ALL placeholders:
 - `{{PROJECT_STRUCTURE}}` — generate a tree of the actual project structure (scanning SOURCE_ROOT)
 - `{{DEV_COMMANDS}}` — actual dev/build/test/lint commands from package.json scripts (from SOURCE_ROOT)
 - `{{AGENT_LIST}}` — list of agents generated for this project
-- `{{COMMIT_ATTRIBUTION}}` — commit attribution rule based on Question 7 answer:
+- `{{COMMIT_ATTRIBUTION}}` — commit attribution rule based on Question 6 answer:
   - **If No (default)**: replace with:
     ```
     Do NOT include any AI or Claude attribution in commits. Specifically:
@@ -403,14 +396,14 @@ Read agent templates from `.claude/templates/agents/` and generate `.claude/agen
 | Frontend or API project | `performance-analyst` |
 | Existing codebase with deprecated code or migration keywords in recent commits | `migration-engineer` |
 | Mobile framework detected (React Native, Expo, Flutter, Swift/Xcode, Kotlin/Android) | `mobile-engineer` |
-| AC_VERIFICATION != "off" (Question 9) | `ac-verifier` |
+| AC_VERIFICATION != "off" (Question 8) | `ac-verifier` |
 
 For each agent:
 - **Preserve ALL template content** — do NOT condense, simplify, or remove sections from the template
-- Replace `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ARCHITECTURE}}`, `{{ERROR_HANDLING}}`, `{{PROJECT_PATHS}}` (the project's actual source directories; greenfield: planned paths, marked as the Greenfield note says), `{{TESTING}}`, `{{LINT_CONFIG}}` (the linting setup) and `{{STYLING}}` with the actual values
+- Replace `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ARCHITECTURE}}`, `{{ERROR_HANDLING}}`, `{{PROJECT_PATHS}}` (the project's actual source directories; greenfield: planned paths, marked as the Greenfield note says), `{{TESTING}}` and `{{STYLING}}` with the actual values
 - Replace `{{TYPE_SAFETY_RULES}}` with language-appropriate type safety rules. Generate 3-5 bullet points covering: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and any language-specific type concerns. Base these on `{{LANGUAGE}}` — use your knowledge of the language's type system. Example for TypeScript: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." Example for Dart: "No `dynamic` without justification, proper null safety with `late`/`required`, avoid `as` casts." For unfamiliar languages, generate generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
 - Add project-specific patterns you discovered during detection (existing projects) or framework best-practice patterns (greenfield) — add these as NEW sections or append to existing sections, never replace template content
-- Replace `{{MODEL_THINK}}`, `{{MODEL_DO}}`, or `{{MODEL_VERIFY}}` with the model chosen for each tier in Question 8 (defaults: opus/sonnet/sonnet). Each template uses the placeholder for its tier.
+- Replace `{{MODEL_THINK}}`, `{{MODEL_DO}}`, or `{{MODEL_VERIFY}}` with the model chosen for each tier in Question 7 (defaults: opus/sonnet/sonnet). Each template uses the placeholder for its tier.
 
 ### 3.2.1: Save Agent Baselines
 
@@ -427,9 +420,9 @@ Read `.claude/templates/settings.template.json` and generate `.claude/settings.j
 
 It has no per-edit check: the commands run the type check themselves after each task and fix.
 
-**Context window** (Question 8): if the answer is **1M**, add `"env": { "FORGE_CONTEXT_WINDOW": "1000000" }` to `settings.json` (merge into an existing `env` object). For 200k, add nothing.
+**Context window** (Question 7): if the answer is **1M**, add `"env": { "FORGE_CONTEXT_WINDOW": "1000000" }` to `settings.json` (merge into an existing `env` object). For 200k, add nothing.
 
-**Commit attribution** (Question 7): if the answer is **No**, also add this key to `settings.json`, so Claude Code itself stops adding attribution and no longer contradicts the CLAUDE.md rule:
+**Commit attribution** (Question 6): if the answer is **No**, also add this key to `settings.json`, so Claude Code itself stops adding attribution and no longer contradicts the CLAUDE.md rule:
 ```json
 "attribution": { "commit": "", "pr": "", "sessionUrl": false }
 ```
@@ -541,11 +534,11 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
 
 **Required keys**: `PROJECT_NAME`, `PROJECT_TYPE`, `FRAMEWORK`, `LANGUAGE`, `BUILD_TOOL`, `BUILD_COMMAND`, `TYPE_CHECK_COMMAND`, `LINT_COMMAND`, `SOURCE_ROOT`, `PROJECT_MODE`, `ARCHITECTURE`, `ERROR_HANDLING`, `API_LAYER`, `STATE_MANAGEMENT`, `STYLING`, `MONOREPO_TOOL`, `TESTING`, `PROJECT_PATHS`, `PROJECT_STRUCTURE`, `DEV_COMMANDS`, `AGENT_LIST`, `WRAPPER_MODE_SECTION`, `COMMIT_ATTRIBUTION`, `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY`, `AC_VERIFICATION`, `AC_VERIFICATION_URL`, `AC_VERIFICATION_API_BASE`, `DEFAULT_BRANCH`, `TYPE_SAFETY_RULES`.
 
-**Optional delivery keys** (Question 10; a missing key means its default, so older configs need no migration): `DELIVERY_MODE` (`interactive` | `autonomous`; missing = `interactive`), and in autonomous mode `DELIVERY_GATES`, `MERGE_MODE`, `REVIEW_PR_AFTER_OPEN`, `ROADMAP_FILE`, `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`. Every value is a JSON string, as for the other keys.
+**Optional delivery keys** (Question 9; a missing key means its default, so older configs need no migration): `DELIVERY_MODE` (`interactive` | `autonomous`; missing = `interactive`), and in autonomous mode `DELIVERY_GATES`, `MERGE_MODE`, `REVIEW_PR_AFTER_OPEN`, `ROADMAP_FILE`, `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`. Every value is a JSON string, as for the other keys.
 
-**Optional review keys** (Question 11; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 11 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
+**Optional review keys** (Question 10; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 10 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
 
-**Optional parts key** (Question 12): `RELATED_WORKSPACES`, written as one string on **Yes** and as `""` on **No**, like the skipped Question 11 keys. `""` and `"N/A"` mean off.
+**Optional parts key** (Question 11): `RELATED_WORKSPACES`, written as one string on **Yes** and as `""` on **No**, like the skipped Question 10 keys. `""` and `"N/A"` mean off.
 
 Use the exact same values you substituted into the templates. For multi-line values, use `\n` for newlines in the JSON string. For values that don't apply, use `"N/A"` (not empty string).
 

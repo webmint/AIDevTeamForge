@@ -116,7 +116,7 @@ Audit themes are fixed by the next spec that touches their code. List the open t
 - **fix in place**: add the theme's fix for the touched files to File Impact (the breakdown gives it a task, and the pull request says `Fixes #n` when the theme is then fully fixed, `Refs #n` otherwise; without an issue tracker, name the triage theme id, e.g. `Fixes T1`); or
 - **defer**: when the fix exceeds about a quarter of this spec's tasks or needs a decision this spec cannot take, record the deferral with the issue number and the reason; the theme then gets its own chore.
 
-A plan that touches a theme's files and records neither is incomplete. A copy group of 1.3 step 5 is an open theme too.
+A plan that touches a theme's files and records neither is incomplete. A copy group of 1.3 step 5 is an open theme too, but you never defer it yourself: it gets its seam, or the user keeps it (a copy item, `_approval.md`).
 
 **A deferral holds once**: a theme or copy group that an earlier spec already deferred is fixed in place by the next spec that touches its files, whatever its size. When that is impossible, the plan says so and you tell the user, who decides: raise the theme to blocking (its issue gets the blocking labels, or, without a tracker, its triage row says Blocks `yes`; the audit gate then holds new feature specs until the seam lands), or defer again with the reason recorded in "Open Themes Touched".
 

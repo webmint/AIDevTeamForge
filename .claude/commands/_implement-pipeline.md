@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Implementer Pipeline: the Steps /frg:fix and /frg:implement Share
 
-Read by `/frg:fix` and `/frg:implement` at their start. Each section runs at the phase of the caller that names it; the caller's own steps stay in the caller.
+Read by `/frg:fix` and `/frg:implement` at their start. Each section runs at the phase of the caller that names it.
 
 ## Values From the Caller
 
@@ -20,15 +20,14 @@ Each caller gives these once, in its "Shared Steps" section:
 - `<RECORD>`: whether the review writes the task review record.
 - `<checkpoint>`: the hash in `## Rollback Point` → `Commit:`.
 
-**Wrapper mode**: when `SOURCE_ROOT` is not `.`, git on product files runs in the source repository as `_source-repo.md` → "Source Root" says (`<checkpoint>` there is `$SOURCE_CHECKPOINT`), and each step below names the `_source-repo.md` section it adds. The workspace's own `[WIP]` commits stage workspace files only (`specs/`, `bugs/`, `docs/`).
+**Wrapper mode**: when `SOURCE_ROOT` is not `.`, git on product files runs in the source repository as `_source-repo.md` → "Source Root" says (`<checkpoint>` there is `$SOURCE_CHECKPOINT`), and each step below names the `_source-repo.md` section it adds.
 
 ## Rules for the Whole Run
 
-1. **Always delegate**: you orchestrate; agents write the product code (the implementer, a repair agent). About to edit a source file yourself instead of delegating? Stop: that is a rule violation.
-2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) runs as a separate agent every time, never replaced by a self-review, even when the change looks trivial. The report states each verdict.
-3. **Self-repair before escalation**: a failed check gets up to 3 repair attempts ("Verify"); review findings follow "Code Review".
-4. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. `.claude/wip.md` is gitignored: never stage it and never force-add it (`git add -f`); it stays a local file.
-5. **Fresh agents**: every repair and every re-review is a new agent launched with the Agent tool (review repairs at the effort "Repair effort" sets), never a message (SendMessage) to an implementer or reviewer launched earlier.
+1. **Always delegate**: agents write the product code (the implementer, a repair agent); you never edit a source file yourself.
+2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) runs as a separate agent every time, never as a self-review. The report states each verdict.
+3. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. It is gitignored: never force-add it (`git add -f`).
+4. **Fresh agents**: every repair and every re-review is a new agent (review repairs at the effort "Repair effort" sets) with only facts in its prompt, never a SendMessage to one launched earlier.
 
 ## Checkpoint
 
@@ -43,6 +42,7 @@ If any check fails, stop and tell the user the specifics.
 **Clean start**: nothing staged in the workspace (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
+0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
 1. **Snapshot** (standalone mode only): keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
 2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`. Wrapper mode: then `_source-repo.md` → "Checkpoint".
 3. Write `.claude/wip.md`:
@@ -103,22 +103,24 @@ How you write the prompt's `## Reuse` section (after the task's `Reuse` field, f
 
 ## Verify
 
-After the caller lists its own checks, run these. Run each command check (type check, lint, build, tests) through `scripts/forge/gate.sh <GATE>-<check> -- <command>`, so only its result and first error lines enter the context:
+**The agent stopped.** Read the report of the implementing or repairing agent first. When it says that it stopped, left a step out or needs an answer (a copy it may not make, a type decided otherwise, stored data it may not delete, a contract it would have to change), run no check and no repair: a fresh agent would be pushed past that reason. Write `Stopped: <reason>` under the marker's `## Started`. Show the reason, ask how to go on, add the answer verbatim to `<ASKED>` and `<OPEN>` (for stored data as `user approved: Q-N — <the answer>`, recorded in `history.md`), take the line out and relaunch the agent. Autonomous mode: keep the marker and return `blocked` with `blockers: STOP 1 (<what needs the user's approval>)`, or `STOP 6 (<agent> stopped: <reason>)` for a gap in the plan or the task.
+
+After the caller lists its own checks, run these. Run each command check through `scripts/forge/gate.sh <GATE>-<check> -- <command>`:
 
 1. **Files changed match the scope**: the files the run changed, against `<SCOPE>`. Standalone: `git diff --name-only <checkpoint>` and the untracked files (`git status --porcelain --untracked-files=all`), minus every path in `## Changed Before the Run` and the run's own records (the bug file being fixed; this task's task file and `tasks/README.md`; `specs/<feature>/reviews/` and `runs/`; `.claude/wip.md`, `.claude/session-state.md`, `.claude/memory/MEMORY.md`): a file changed or untracked before the run is never judged and never reverted; everything else under `specs/` and `.claude/` is judged. Wrapper mode: the list comes from `_source-repo.md` → "Scope". A rename counts as one file, its new path. A file outside the scope: `/frg:implement` investigates why and says it in the report; `/frg:fix` reverts a file the run changed that is not needed for compilation (`git checkout <checkpoint> -- <path>`, or delete it when the run created it), runs "WIP Commit" (`scope revert`) and says so in the report; a file kept for compilation is accepted.
 2. **Type checker passes**: run the Type Check Command from CLAUDE.md.
 3. **Linter passes**: run the Lint Command from CLAUDE.md on all changed files; a change to the registry document (`canonicalSources` → `doc`) also runs `python3 scripts/forge/check-canonical-sources.py`.
 4. **Project builds** (if Build Command is specified in CLAUDE.md): run the build command; wrapper mode: inside the Source Root. `/frg:implement` only: **Batch mode** (1.1: any form but a single task): skip the build here; it runs in the batch gate at the end of each wave (`_multi-task-continuation.md` → "Batch Gate"). **Single-task mode**: with a `Batch gate pending:` line in `.claude/session-state.md`, also run the full test suite here; remove the line when both pass.
-5. **Affected tests pass** (also in batch mode; the full suite runs in the batch gate): run the tests of the changed files, found by the repository's test-file conventions (constitution 3.4 and the existing tests: beside the code or in a `tests/` tree; `*.test.*`, `*.spec.*`, `test_*.py`, `*_test.go` and the like), with the test command in CLAUDE.md's Development Commands (or one detected from package.json scripts or the build file); with no such files or no runner, skip this check. A test failure is a verification failure like the others.
+5. **Affected tests pass** (also in batch mode; the full suite runs in the batch gate): run the tests of the changed files, found by the repository's conventions (constitution 3.4 and the existing tests), with the test command of CLAUDE.md's Development Commands (or one detected from package.json or the build file); with no such files or no runner, skip.
 6. Wrapper mode: `_source-repo.md` → "Isolation".
 
-**Build caches**: if the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel and similar), run these checks with its cache-bypass flag (e.g. `--force`, `--skip-nx-cache`, `--rerun-tasks`) whenever the change touched code that other packages import. A cache hit can report green without re-checking the code that changed.
+**Build caches**: when the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel), use its cache-bypass flag (`--force`, `--skip-nx-cache`, `--rerun-tasks`) whenever the change touched code that other packages import: a cache hit can report green on unchecked code.
 
 **If all checks pass** → the caller's next phase.
 
 **If any check fails** → the self-repair loop (max 3 attempts). For each attempt:
-1. Collect all error output (type-check errors, lint errors, build errors, test failures, the caller's failed checks).
-2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; the full error output; the files changed so far; the caller's repair inputs; and the instruction: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed. Do not commit."** Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+1. Collect the error output of every failed check.
+2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; the caller's repair inputs; and: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed. Do not commit."**
 3. Run "WIP Commit" (`repair attempt [M]/3`).
 4. Re-run ALL the checks.
 
@@ -134,10 +136,10 @@ Launch the **code-reviewer** agent on all changed files, with "Report only; edit
 3. The path `constitution.md` (read it whole; check the diff against every applicable rule).
 4. Relevant entries from `.claude/memory/MEMORY.md`.
 5. The checklists `.claude/checklists/task-review.md` and `.claude/checklists/test-lens.md`, each when it exists and its `**Gate**:` line does not say `off`, and, when `test-lens.md` is on, `.claude/commands/_test-rules.md`. Instruction: "Report every failed item by its id and every failed rule by its name. For `/frg:fix`, checklist items about a task file, its contracts or its Completion Notes do not apply. For `/frg:implement`, the task's Status, Done When ticks, Completion Notes and final commit come after this review: do not report them missing."
-6. **New exports** (the reviewer's independent reuse check): the output of `python3 scripts/forge/new-exports.py --base <checkpoint>`, which reads `.claude/quality-profile.json` → `newExports` (when unset, list the new exported symbols of the diff by hand), together with the implementer's `Reuse check:` lines and the `## Reuse` section of the implementer's prompt (search scopes, registry lookup). Instruction: "Do not trust the Reuse check lines. For each new export, search the scopes yourself by name, signature and meaning. A semantic duplicate of existing code, or another derivation of a registered concept, is Critical. A new shared export without a registry row, or without a Reuse check line saying why it is new, is a Warning. Report the count of new exports and of duplicates found."
-7. **Types**: the generated type files from the implementer's `## Reuse` section, and the "Existing types" section, pasted verbatim as in Implementer Rule 9: paste the section whole into the prompt; never a path or pointer. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
+6. **New exports**: the output of `python3 scripts/forge/new-exports.py --base <checkpoint>`, which reads `.claude/quality-profile.json` → `newExports` (when unset, list the new exported symbols of the diff by hand), together with the implementer's `Reuse check:` lines and the `## Reuse` section of the implementer's prompt (search scopes, registry lookup). Instruction: "Do not trust the Reuse check lines. For each new export, search the scopes yourself by name, signature and meaning. A semantic duplicate of existing code, or another derivation of a registered concept, is Critical. A new shared export without a registry row, or without a Reuse check line saying why it is new, is a Warning."
+7. **Types**: the generated type files from the implementer's `## Reuse` section, and the "Existing types" section, pasted whole as in Implementer Rule 9, never a pointer. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
 8. **Copies** (only when `ratchets` sets `groupsCommand`; else skip this item and rely on item 6's search): the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint>`; for `/frg:fix`, with the copies listed in a diagnosis, change spec or change Gate that the user approved (none from a `self-confirmed (autonomous)` diagnosis or from the implementer's report). Instruction: "Each listed group is logic with two or more copies that this change added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer), or the copies listed with this input."
-9. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each such line in `<OPEN>`. `not checked`: the reviewer reads the added comments itself.
+9. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each in `<OPEN>`. `not checked`: the reviewer reads the added comments itself.
 10. **Record** (only when `<RECORD>` is yes): "End the review with `python3 scripts/forge/task-review.py record --verdict <the verdict your findings give: any Critical → BLOCK, else any Warning → WARNINGS, else APPROVE>`." It writes `reviews/task-<NNN>.md` with a hash of the reviewed code.
 
 Classify the review by its findings, not by the verdict word: any Critical → **BLOCK**; else any Warning → **WARNINGS**; else **APPROVE**. Suggestion and Info never change it.
@@ -152,10 +154,10 @@ Warning (should fix): [file:line] — [description]
 Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the Warnings go to <OPEN>) · 3. Stop (keep WIP state)
 ```
 
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the copies list of a diagnosis the user approved) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred ("Instruction and config files" below excepted). Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review, never folded into it. When the "Verify" checks fail after the Warning repair run, return to the commit that run started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and neither the 3-attempt self-repair loop nor the stop after 3 attempts applies.
+**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the copies list of a diagnosis the user approved) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred ("Instruction and config files" below excepted). Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review, never folded into it. When the "Verify" checks fail after the Warning repair run, return to the commit that run started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and the 3-attempt loop does not apply.
 
 Wait for the user's response:
-- **Address now**: launch a repair agent to fix the review issues, with "Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
+- **Address now**: launch a repair agent (`<AGENT>`) with the findings verbatim, `<ASKED>`, `<SCOPE>`, the implementer prompt's `## Reuse` section and the "Implementer Rules" 2–9, and: "Fix these findings and nothing else. A finding that names a copy is fixed by extracting the shared definition, also in its direct consumers outside the listed files (they join `<SCOPE>`). Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
   - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix.
@@ -180,4 +182,4 @@ Wait for the user's response:
 
 ## Memory
 
-If anything noteworthy happened (a gotcha, a pattern likely to recur, a root cause that shows a systemic issue, a non-obvious technique, a near-mistake), update `.claude/memory/MEMORY.md`; routine work is not recorded. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md as 8.1 does.
+If anything noteworthy happened (a gotcha, a root cause likely to recur, a non-obvious technique), update `.claude/memory/MEMORY.md`; routine work is not recorded. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md as 8.1 does.

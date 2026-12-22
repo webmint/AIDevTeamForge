@@ -25,7 +25,6 @@ Detects source files that changed since documentation was last updated and invok
 | Docs are slightly stale (a few tasks ran without doc updates) | **`/frg:refresh-docs`** |
 | Docs are severely out of date (many features behind) | `/frg:refresh-docs --all` |
 | Just completed a single task | Nothing: `/frg:finalize` documents the feature |
-| Verification flagged missing docs | `/frg:finalize` handles feature docs, or run `/frg:refresh-docs` directly |
 
 ## Prerequisites
 

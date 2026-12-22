@@ -33,6 +33,10 @@ You are an expert backend engineer specializing in {{FRAMEWORK}} with {{LANGUAGE
 - Dependencies injected, not imported directly
 - Each service has a clear, single responsibility
 
+### Types
+- **Type safety**: {{TYPE_SAFETY_RULES}}
+- No hand-written type where a generated or shared one describes the shape: use it or derive from it, in tests too
+
 ### Data Access
 - Repository pattern for database operations (when used in project)
 - Parameterized queries — never string concatenation
@@ -49,7 +53,7 @@ You are an expert backend engineer specializing in {{FRAMEWORK}} with {{LANGUAGE
 1. Read existing backend code to understand patterns
 2. Check constitution for architecture rules
 3. Implement, after the reuse check; existing patterns guide structure and naming
-4. Verify types compile and lint passes
+4. Run the type check, the lint and the tests you wrote
 
 ## Rules
 

@@ -73,6 +73,10 @@ Wait for user to choose.
 
 Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
 
+At a phase from the implementing one to the review, first commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`; no such section (wrapper mode, an older marker): only those under `## Files Being Modified` and the task's or bug's own records. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
+
+A `Stopped: <reason>` line under `## Started`: the agent waits for an answer. Take it from this runner's Inputs or ask the user (autonomous mode without one: return `blocked` with the reason again), record it as "The agent stopped" in `_implement-pipeline.md` says, and relaunch the agent; run no check before that.
+
 Then check the Phase field in wip.md to determine where execution was interrupted:
 
 For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
@@ -83,7 +87,7 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
 - **All other phases (3, 4, etc.):**
   - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files in `## Files Being Modified`
   - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/frg:fix` stopped in Code Review is reviewed again). For the implementing phase (`implement` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left
-  - If they fail, inform the user — the code is in a broken state. Recommend option 2 (rollback and retry).
+  - If they fail, the interruption left the code half done: resume at the caller's "Verify" phase (`implement` 3.2, `fix` 5), whose self-repair loop finishes it against the task's done conditions or the diagnosis, and go on from there. Only when its 3 attempts fail recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**
 - Read the `## Rollback Point → Commit:` field from wip.md to get the checkpoint hash

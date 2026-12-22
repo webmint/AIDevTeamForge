@@ -125,7 +125,8 @@ def message_for(tokens: int) -> Optional[dict]:
     if tokens >= stop:
         text = ("CONTEXT GUARD: main-session context ~%dk tokens (stop at %dk). "
                 "STOP at the nearest safe point: finish only the current atomic step, leave the tree "
-                "consistent (WIP commit or checkpoint), update .claude/session-state.md, then stop and "
+                "consistent (WIP commit or checkpoint), update .claude/session-state.md (a conductor: "
+                "its ledger, .claude/delivery-status.md), then stop and "
                 "tell the user to run /compact (or /clear) and resume. Do not start a new task or command." % (k, stop // 1000) + assumed)
         return {"systemMessage": "Context ~%dk tokens - stop requested (limit %dk)." % (k, stop // 1000),
                 "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}

@@ -48,7 +48,7 @@ Rules:
 4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents"). After the prompt block, append:
    - always: `Do not read specs/, .claude/, bugs/, research/ or docs/.`
    - in wrapper mode: `The repository after the change is <absolute Source Root path, from CLAUDE.md's Source Root>; read its code there.`
-5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, then `history.md`), and `<DIFF_PATH>` with the absolute diff path:
+5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, then `history.md` without its `/frg:plan HARD GATE` entries: they are design, and would hide what the design left out), and `<DIFF_PATH>` with the absolute diff path:
 
 ```
 You are an intent-alignment auditor. You have no other context about how this change was produced. Here is the verbatim request this work started from:

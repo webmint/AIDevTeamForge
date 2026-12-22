@@ -467,7 +467,7 @@ fi
 
 # Validate config values — warn about placeholder-in-placeholder
 if [ "$HAS_CONFIG" = true ]; then
-  bad_keys="$(jq -r 'to_entries[] | select(.value | test("\\{\\{[A-Z_]+\\}\\}")) | .key' "$WORK_CONFIG" 2>/dev/null || true)"
+  bad_keys="$(jq -r 'to_entries[] | select((.value | type) == "string" and (.value | test("\\{\\{[A-Z_]+\\}\\}"))) | .key' "$WORK_CONFIG" 2>/dev/null || true)"
   if [ -n "$bad_keys" ]; then
     warn "project-config.json has unresolved placeholders in: $bad_keys"
     warn "These values will not substitute correctly. Fix them or re-run /frg:setup-wizard"
