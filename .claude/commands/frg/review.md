@@ -34,13 +34,11 @@ Proceeding with review of current state.
 
 **Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
-Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents"). A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
+Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent is launched by its type and each prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and the line "Report only: change no file." A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
 
 ## PHASE 2: Security Review
 
 If `.claude/agents/security-reviewer.md` exists, launch the **security-reviewer** agent on the changed files (PHASE 1 step 6).
-
-Read `.claude/agents/security-reviewer.md` and include its **full content** as the opening section of the agent prompt.
 
 Provide the agent with:
 1. The list of all changed files (PHASE 1 step 6)
@@ -82,7 +80,7 @@ Provide the agent with:
 4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
 
 
-The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). It does NOT write tests — report only.
+The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). Instruct it: "Rate each gap and weak test Critical, Warning, Suggestion or Info, on the checklist's scale; an untested criterion is at least a Warning."
 
 If the agent doesn't exist, skip this phase and note in the report: _Skipped — no qa-engineer agent configured._
 
@@ -156,8 +154,8 @@ Read `.claude/commands/_writing.md` → "Reports", then save the structured revi
 - Coverage gaps: [list uncovered areas]
 - Verdict: ADEQUATE / GAPS FOUND
 
-[For each gap:]
-- [AC-N]: [description of missing coverage]
+[For each gap or weak test:]
+- **[Severity]** — [AC-N or file:line]: [what is missing or what the test would not notice]
 
 ## Adoption Check
 

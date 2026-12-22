@@ -114,7 +114,7 @@ After all subagents complete, consolidate:
 
 ### Not Checked
 - Files in scope that were not read: [count and their directories; omit when all were read]
-- Dependency vulnerabilities (run `npm audit` / `pip audit` / `cargo audit` separately)
+- Dependency vulnerabilities, unless an agent ran the audit command (`npm audit`, `pip-audit`, `cargo audit`)
 - Runtime behavior (requires dynamic testing)
 - Infrastructure configuration (outside code scope)
 - Cryptographic implementation correctness (requires specialist review)

@@ -5,6 +5,31 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.1] - 2026-12-22
+
+The second group of the agent review: `security-reviewer`, `performance-analyst`, `qa-engineer`, and the commands that launch them.
+
+### Fixed
+- **A Critical test gap stays Critical.** The test-lens checklist makes a test that cannot fail Critical when it is a criterion's only proof, but `/frg:review`'s report had no place for the severity and `/frg:verify` turned every gap into a Warning, which blocks nothing. The report carries each gap's severity, and `/frg:verify` keeps a Critical one that is still there.
+- **"Adequate" and "gaps found" have a definition**: gaps found when any Critical or Warning is listed. The verdict was the agent's to guess.
+- **The performance agent is told what a review is.** Its rules said to measure before and after, fix the biggest bottleneck and list the changes made, while the review commands ask it to answer questions from the code. It has a review mode with its own report line, `file:line` included.
+- **The test agent is told which of its three jobs it has**: assess and write nothing, check a fix's tests, or write tests. One workflow ended in "write tests", also during a review.
+- **Report only, in the prompt.** `/frg:review` and `/frg:review-pr` tell every agent they launch to change no file. Nothing said so to the security and performance agents.
+- **No agent file is pasted into its own agent.** `/frg:review`, `/frg:review-pr` and `/frg:audit` told the session to paste the security, code-review and audit agents' files into prompts for those same agents, which already run on them. They are launched by type, with their own model, effort and tools.
+- `security-reviewer`: no "PASS / FAIL" line that nothing defined or read; a constitution rule broken is Critical and advice is not, as for the code reviewer; parsed JSON is no longer called unsafe deserialization; browser storage is judged by what reaches it (cookie flags), not by "encryption".
+- `/frg:security` said dependencies were not checked, whatever the agent had run.
+
+### Added
+- `security-reviewer` checks that a client-supplied id belongs to the caller before the record is used (the plan gate asked this of the plan, nobody asked it of the code) and that a URL the server fetches comes from an allowlist. It runs the dependency audit command when a change touches a manifest or lockfile. Critical and High need an exploit path it can name.
+
+### Changed
+- Docs: `docs/agents.md`, `docs/feature-flow-build-to-finish.md`.
+- Template version: 1.72.0 → 1.72.1
+
+### For existing projects
+- `update.sh` merges the agents and replaces the commands. No setting changes. A `review.md` written before this release has no severities on its test gaps: `/frg:verify` treats them as Warnings, as before.
+- Not measured. In the maintainer's earlier sessions the security agent was launched by its type every time, and no review agent had edited project code: the launch and "report only" fixes remove a contradiction and a duplicate, not a seen failure.
+
 ## [1.72.0] - 2026-12-22
 
 The first release of the review of the agent templates and the checklists, one group at a time: `code-reviewer`, with the two checklists it works from, `task-review` and `test-lens`.
