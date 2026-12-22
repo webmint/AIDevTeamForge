@@ -230,7 +230,7 @@ def _unescape(quote: str, line: str) -> str:
     return quote.replace("\\|", "|") if line.lstrip().startswith("|") else quote
 
 
-_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
+EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 
 
 def iter_citations(text: str) -> Iterator[Citation]:
@@ -246,14 +246,14 @@ def iter_citations(text: str) -> Iterator[Citation]:
             path = m.group(1)
             quote, unclosed = _quote_after(line, e, spans)
             if quote is None and not unclosed:
-                if "/" not in path and not _EXT_RE.search(path):
+                if "/" not in path and not EXT_RE.search(path):
                     continue
             end = int(m.group(3)) if m.group(3) else None
             yield Citation(lineno, path, int(m.group(2)), end, quote, unclosed)
 
 
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-_H2_RE = re.compile(r"^ {0,3}##[ \t]+(.*)$")
+H2_RE = re.compile(r"^ {0,3}##[ \t]+(.*)$")
 
 
 def fence_update(fence: Optional[str], line: str) -> Optional[str]:
@@ -281,7 +281,7 @@ def split_sections(markdown: str) -> List[Section]:
         fenced = fence is not None or new is not None
         fence = new
         if not fenced:
-            m = _H2_RE.match(line)
+            m = H2_RE.match(line)
             if m:
                 if heading or any(b.strip() for b in body):
                     sections.append(Section(title, heading, first, body))

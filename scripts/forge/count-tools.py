@@ -95,7 +95,8 @@ import sys
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 
 def walk(data: Any, path: str) -> Any:
@@ -185,13 +186,13 @@ def count_matches(pattern: str, paths: list[str], repo: str | None = None) -> in
                if not re.search(r"[*?\[]", spec) and not os.path.exists(os.path.join(source, spec))]
     if missing:
         raise ValueError(f"not under the source root {source}: {', '.join(missing)}")
-    listing = subprocess.run(["git", "-C", source, "ls-files", "-z", "--", *specs], capture_output=True)
-    if listing.returncode != 0:
-        reason = listing.stderr.decode("utf-8", "replace").strip()
-        raise ValueError(f"git ls-files failed in {source}: {reason}")
+    try:
+        listing = git_read.paths(source, "ls-files", "--", *specs)
+    except git_read.GitError as exc:
+        raise ValueError(str(exc)) from exc
     total = 0
-    for raw in filter(None, listing.stdout.split(b"\0")):
-        path = os.path.join(source, os.fsdecode(raw))
+    for name in listing:
+        path = os.path.join(source, name)
         # Only regular files carry lines: a tracked symlink (to a directory, or a second name of a counted file), a
         # submodule and a file deleted from the working tree are skipped.
         try:

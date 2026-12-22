@@ -42,11 +42,11 @@ import argparse
 import datetime
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 PREFIX = "decision-records"
 
@@ -120,18 +120,11 @@ def check_fragment(name: str, text: str, header: list[str], pattern: re.Pattern[
 def added_rows(repo: str, base: str, log: str) -> list[str]:
     """Return the table rows the working tree adds to the log since the merge base of HEAD with `base`.
 
-    Raises ValueError when the base ref or the merge base cannot be resolved.
+    Raises GitError when the base ref or the merge base cannot be resolved.
     """
-    def git(*args: str) -> str:
-        result = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
-        if result.returncode != 0:
-            raise ValueError(f"git {' '.join(args)}: {result.stderr.strip() or result.returncode}")
-        return result.stdout
-
-    merge_base = git("merge-base", base, "HEAD").strip()
-    diff = git("diff", "--no-renames", "--unified=0", merge_base, "--", log)
-    return [line[1:].strip() for line in diff.splitlines()
-            if line.startswith("+") and not line.startswith("+++") and line[1:].strip().startswith("|")]
+    merge_base = git_read.text(repo, "merge-base", base, "HEAD").strip()
+    return [line.text.strip() for line in git_read.diff(repo, merge_base, pathspecs=[log])
+            if line.kind == "+" and line.text.strip().startswith("|")]
 
 
 def check_log_rows(rows: list[str], header: list[str], frozen_on: str) -> list[str]:
@@ -221,7 +214,7 @@ def run(profile_path: str, base: str | None, list_rows: bool, grep: str | None) 
             if not isinstance(ref, str):
                 raise ValueError("integrationRef: expected a string")
             rows = added_rows(repo, ref, section["log"])
-        except ValueError as exc:
+        except (git_read.GitError, ValueError) as exc:
             print(f"{PREFIX}: base unusable: {exc}", file=sys.stderr)
             return 2
     problems = check_log_rows(rows, header, frozen_on)

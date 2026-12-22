@@ -34,11 +34,13 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
-import json
 import os
 import re
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 VERDICTS = ("APPROVE", "WARNINGS", "BLOCK")
 EXCLUDED = ("specs/", ".claude/wip.md")
@@ -46,15 +48,6 @@ EXCLUDED = ("specs/", ".claude/wip.md")
 
 class ReviewError(Exception):
     """Bad input: the exit code is 2."""
-
-
-def git(repo: str, *args: str) -> str:
-    try:
-        done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
-        detail = getattr(exc, "stderr", "") or str(exc)
-        raise ReviewError(f"git {' '.join(args)} failed: {detail.strip()}") from exc
-    return done.stdout
 
 
 def read_wip(path: str) -> dict[str, str]:
@@ -79,33 +72,22 @@ def read_wip(path: str) -> dict[str, str]:
 
 def tree_hash(repo: str, base: str) -> str:
     """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ left out."""
-    changed = set(git(repo, "diff", "--name-only", base).splitlines())
-    changed |= set(git(repo, "ls-files", "--others", "--exclude-standard").splitlines())
+    changed = {*git_read.changed_paths(repo, base), *git_read.untracked(repo)}
     lines = []
     for path in sorted(p for p in changed if p and not p.startswith(EXCLUDED)):
         full = os.path.join(repo, path)
-        blob = git(repo, "hash-object", "--", path).strip() if os.path.isfile(full) else "deleted"
+        blob = git_read.text(repo, "hash-object", "--", path).strip() if os.path.isfile(full) else "deleted"
         lines.append(f"{path}\t{blob}")
     return "sha256:" + hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
-
-
-def configured_source_root(top: str) -> str:
-    """`SOURCE_ROOT` of `.claude/project-config.json` (`.` when it is missing or unreadable)."""
-    try:
-        with open(os.path.join(top, ".claude", "project-config.json"), encoding="utf-8") as handle:
-            value = json.load(handle).get("SOURCE_ROOT", ".")
-    except (OSError, ValueError, AttributeError):
-        return "."
-    return value if isinstance(value, str) and value.strip() else "."
 
 
 def context(args: argparse.Namespace) -> tuple[dict[str, str], str, str, str]:
     """(wip fields, the record path, the repository to hash, its base commit)."""
     wip = read_wip(args.wip)
-    top = git(os.path.dirname(os.path.abspath(args.wip)) or ".", "rev-parse", "--show-toplevel").strip()
-    source_root = args.source_root if args.source_root is not None else configured_source_root(top)
-    if source_root and source_root != ".":
-        repo, base = os.path.join(top, source_root), wip["source_base"]
+    top = git_read.text(os.path.dirname(os.path.abspath(args.wip)) or ".", "rev-parse", "--show-toplevel").strip()
+    source = os.path.join(top, args.source_root) if args.source_root is not None else quality_profile.source_root(top)
+    if os.path.normpath(source) != os.path.normpath(top):
+        repo, base = source, wip["source_base"]
     else:
         repo, base = top, wip["base"]
     if not base:
@@ -180,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"task-review: {reason or 'the last review covers the current code'}")
             return 1 if reason else 0
         return 0
-    except ReviewError as exc:
+    except (ReviewError, git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"task-review: {exc}", file=sys.stderr)
         return 2
 

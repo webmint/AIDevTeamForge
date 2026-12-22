@@ -75,20 +75,16 @@ git error.
 from __future__ import annotations
 
 import argparse
-import codecs
 import json
 import os
 import re
-import stat
-import subprocess
 import sys
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
-GIT_TIMEOUT = 60
-HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 DOC_LIMIT = 6
 DOC_SHORT = 2
 DEFAULT_RATIO = 35.0
@@ -166,73 +162,6 @@ class Finding(NamedTuple):
     line: int
     code: str
     text: str
-
-
-# ---------------------------------------------------------------------------------------------------------------------
-# Git
-
-def git(repo: str, *args: str) -> str:
-    try:
-        done = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], capture_output=True,
-                              timeout=GIT_TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise LintError(f"git {' '.join(args)}: {exc}") from exc
-    if done.returncode != 0:
-        raise LintError(f"git {' '.join(args)}: {done.stderr.decode('utf-8', 'replace').strip()}")
-    return done.stdout.decode("utf-8", "replace")
-
-
-def _diff_path(header: str) -> Optional[str]:
-    """The path of a `+++ ` header: `b/<path>`, or git's quoted form; a trailing tab (paths with spaces) is dropped."""
-    target = header[4:].rstrip("\n")
-    if target.endswith("\t"):
-        target = target[:-1]
-    if target.startswith('"') and target.endswith('"'):
-        target = codecs.decode(target[1:-1].encode("latin-1", "backslashreplace"), "unicode_escape")
-        target = target.encode("latin-1", "replace").decode("utf-8", "replace")
-    return target[2:] if target.startswith("b/") else None
-
-
-def _line_count(text: str) -> int:
-    """Lines as git counts them (newline-separated)."""
-    return 0 if not text else len(text.split("\n")) - (1 if text.endswith("\n") else 0)
-
-
-def added_line_numbers(repo: str, base: str, head: Optional[str] = None) -> Dict[str, Set[int]]:
-    """Path -> the line numbers `head` (default: the working tree, untracked files wholly added) adds to the base."""
-    revs = [base, head] if head else [base]
-    diff = git(repo, "diff", "--no-color", "--unified=0", "--no-renames", "--relative", *revs, "--")
-    added: Dict[str, Set[int]] = {}
-    path: Optional[str] = None
-    number = 0
-    in_header = False
-    for raw in diff.split("\n"):
-        if raw.startswith("diff --git "):
-            path, in_header = None, True
-        elif in_header and raw.startswith("+++ "):
-            path = _diff_path(raw)
-        elif raw.startswith("@@"):
-            in_header = False
-            found = HUNK.match(raw)
-            number = int(found.group(1)) if found else 0
-        elif not in_header and raw.startswith("+") and path:
-            added.setdefault(path, set()).add(number)
-            number += 1
-    if head:
-        return added
-    for rel in git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0"):
-        if not rel:
-            continue
-        full = os.path.join(repo, rel)
-        try:
-            if not stat.S_ISREG(os.lstat(full).st_mode):
-                continue
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                count = _line_count(handle.read())
-        except OSError:
-            continue
-        added[rel] = set(range(1, count + 1))
-    return added
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -742,14 +671,15 @@ def lint_document(path: str, text: str, added: Set[int]) -> List[Finding]:
 # ---------------------------------------------------------------------------------------------------------------------
 # CLI
 
-def _project_key(workspace: str) -> str:
+def project_key(root: str) -> Optional["re.Pattern[str]"]:
+    """`ISSUE_KEY_PATTERN` of `<root>/.claude/project-config.json` when it starts with a literal prefix, else None."""
     try:
-        with open(os.path.join(workspace, ".claude", "project-config.json"), encoding="utf-8") as handle:
+        with open(os.path.join(root, ".claude", "project-config.json"), encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError):
-        return ""
+        return None
     value = data.get("ISSUE_KEY_PATTERN", "") if isinstance(data, dict) else ""
-    return value if isinstance(value, str) else ""
+    return issue_key_regex(value) if isinstance(value, str) else None
 
 
 def _resolve(base: Optional[str], profile_path: str, head: Optional[str] = None) -> Tuple[str, str, str]:
@@ -764,12 +694,12 @@ def _resolve(base: Optional[str], profile_path: str, head: Optional[str] = None)
         ref = profile.get("integrationRef") if isinstance(profile, dict) else None
         if not isinstance(ref, str) or not ref:
             raise LintError("integrationRef is unset in the quality profile; pass --base")
-        base = git(repo, "merge-base", head or "HEAD", ref).strip()
+        base = git_read.text(repo, "merge-base", head or "HEAD", ref).strip()
     if not base or base.startswith("-"):
         raise LintError(f"not a revision: {base!r}")
     try:
-        commit = git(repo, "rev-parse", "--verify", base + "^{commit}").strip()
-    except LintError as exc:
+        commit = git_read.text(repo, "rev-parse", "--verify", base + "^{commit}").strip()
+    except git_read.GitError as exc:
         raise LintError(f"not a revision: {base!r} ({exc})") from exc
     return repo, commit, workspace
 
@@ -778,8 +708,8 @@ def _content(repo: str, path: str, head: Optional[str]) -> Optional[str]:
     """The file's text at `head`, or in the working tree; None when it is not a readable file there."""
     if head:
         try:
-            return git(repo, "show", f"{head}:./{path}")
-        except LintError:
+            return git_read.text(repo, "show", f"{head}:./{path}")
+        except git_read.GitError:
             return None
     full = os.path.join(repo, path)
     if not os.path.isfile(full):
@@ -808,12 +738,12 @@ def run(argv: List[str]) -> int:
         repo, base, workspace = _resolve(args.base, args.profile, args.head)
         head = None
         if args.head is not None:
-            head = git(repo, "rev-parse", "--verify", args.head + "^{commit}").strip()
-        added = added_line_numbers(repo, base, head)
-    except (LintError, quality_profile.ProfileError) as exc:
+            head = git_read.text(repo, "rev-parse", "--verify", args.head + "^{commit}").strip()
+        added = {path: set(lines) for path, lines in git_read.added(repo, base, head).lines.items() if lines}
+    except (LintError, git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"comment-lint: {exc}", file=sys.stderr)
         return 2
-    key = issue_key_regex(_project_key(workspace))
+    key = project_key(workspace)
     wrapper = os.path.normpath(repo) != os.path.normpath(workspace)
     findings: List[Finding] = []
     skipped: Set[str] = set()

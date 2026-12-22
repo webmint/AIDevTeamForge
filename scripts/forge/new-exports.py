@@ -36,65 +36,12 @@ import argparse
 import json
 import os
 import re
-import stat
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
-GIT_TIMEOUT = 60
-HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
-
-
-class ExportsError(Exception):
-    """The binding or git cannot answer."""
-
-
-def git(repo: str, *args: str, data: bytes | None = None) -> bytes:
-    """Run one git command in the repository and return its stdout; raise ExportsError on failure. Paths are printed
-    unquoted (`core.quotepath=off`), so a non-ASCII path reads as itself."""
-    try:
-        done = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args], input=data, capture_output=True,
-                              timeout=GIT_TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ExportsError(f"git {args[0]} failed: {type(exc).__name__}") from exc
-    if done.returncode != 0:
-        reason = done.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise ExportsError(f"git {args[0]} exited {done.returncode} in {repo}" + (f": {reason[0]}" if reason else ""))
-    return done.stdout
-
-
-# The C-style escapes git uses in a quoted path (`"b/src/caf\303\251.ts"`).
-_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
-
-
-def unquote(text: str) -> str:
-    """A path as a diff header prints it: without the tab git adds after a name with a space, and unquoted when git
-    quoted it (C-style escapes, octal bytes decoded as UTF-8)."""
-    text = text.rstrip("\t")
-    if not (len(text) >= 2 and text.startswith('"') and text.endswith('"')):
-        return text
-    raw, body, i = bytearray(), text[1:-1], 0
-    while i < len(body):
-        char = body[i]
-        if char == "\\" and i + 1 < len(body):
-            nxt = body[i + 1]
-            if nxt in "01234567" and re.match(r"[0-7]{3}", body[i + 1:i + 4]):
-                raw.append(int(body[i + 1:i + 4], 8))
-                i += 4
-                continue
-            raw.extend(bytes([_ESCAPES[nxt]]) if nxt in _ESCAPES else nxt.encode("utf-8"))
-            i += 2
-            continue
-        raw.extend(char.encode("utf-8"))
-        i += 1
-    return raw.decode("utf-8", "replace")
-
-
-def names_z(out: bytes) -> list[str]:
-    """The paths of a NUL-separated (`-z`) git listing."""
-    return [name.decode("utf-8", "surrogateescape") for name in out.split(b"\0") if name]
 
 
 def glob_regex(glob: str) -> re.Pattern[str]:
@@ -137,48 +84,6 @@ def stem(path: str) -> str:
     return os.path.splitext(os.path.basename(path))[0]
 
 
-def added_lines(repo: str, base: str, pathspecs: list[str]) -> tuple[list[tuple[str, int, str]], set[str]]:
-    """The added lines (path, line number, text) of the working tree against the base, and the added files."""
-    diff = git(repo, "diff", "--no-color", "--unified=0", "--no-renames", base, "--", *pathspecs).decode("utf-8", "replace")
-    lines: list[tuple[str, int, str]] = []
-    added: set[str] = set()
-    path = None
-    number = 0
-    was_new = False
-    in_header = False  # between `diff --git` and the first hunk: only there is `+++ ` a file header
-    for raw in diff.splitlines():
-        if raw.startswith("diff --git "):
-            path, was_new, in_header = None, False, True
-        elif in_header and raw.startswith("new file mode"):
-            was_new = True
-        elif in_header and raw.startswith("+++ "):
-            target = unquote(raw[4:])
-            path = target[2:] if target.startswith("b/") else None
-            if path and was_new:
-                added.add(path)
-        elif raw.startswith("@@"):
-            in_header = False
-            found = HUNK.match(raw)
-            number = int(found.group(1)) if found else 0
-        elif not in_header and raw.startswith("+") and path:
-            lines.append((path, number, raw[1:]))
-            number += 1
-    untracked = names_z(git(repo, "ls-files", "-z", "--others", "--exclude-standard", "--", *pathspecs))
-    for rel in untracked:
-        full = os.path.join(repo, rel)
-        # Only regular files carry lines: an untracked symlink (broken or not) or an unreadable file is skipped.
-        try:
-            if not stat.S_ISREG(os.lstat(full).st_mode):
-                continue
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                text = handle.read()
-        except OSError:
-            continue
-        added.add(rel)
-        lines.extend((rel, i, line) for i, line in enumerate(text.splitlines(), start=1))
-    return lines, added
-
-
 def base_pattern_globs(repo: str, base: str, profile_path: str | None, entry: dict) -> list[str]:
     """The file globs of the base profile's pattern with the same `regex` as `entry`, read with `git show`.
     Empty when there is no profile path, the base profile is absent or unparseable, or no pattern matches."""
@@ -186,10 +91,10 @@ def base_pattern_globs(repo: str, base: str, profile_path: str | None, entry: di
         return []
     try:
         rel = os.path.relpath(os.path.abspath(profile_path), repo)
-        data = json.loads(git(repo, "show", f"{base}:{rel}"))
+        data = json.loads(git_read.text(repo, "show", f"{base}:./{rel}"))
         patterns = data["newExports"]["patterns"]
         return [g for p in patterns if isinstance(p, dict) and p.get("regex") == entry["regex"] for g in p.get("files", [])]
-    except (ExportsError, ValueError, KeyError, TypeError):
+    except (git_read.GitError, ValueError, KeyError, TypeError):
         return []
 
 
@@ -203,7 +108,7 @@ def base_names(repo: str, base: str, pathspecs: list[str], entries: list[dict],
     old_globs = {i: base_pattern_globs(repo, base, profile_path, e) for i, e in enumerate(entries)}
     roots = sorted({literal_root(spec.removeprefix(":(glob)")) for spec in pathspecs}
                    | {literal_root(g) for globs in old_globs.values() for g in globs})
-    listing = names_z(git(repo, "ls-tree", "-r", "-z", "--name-only", base, "--", *roots))
+    listing = git_read.paths(repo, "ls-tree", "-r", "--name-only", base, "--", *roots)
     regex_files: list[tuple[str, int]] = []
     for path in listing:
         index = entry_of(path, entries)
@@ -214,8 +119,8 @@ def base_names(repo: str, base: str, pathspecs: list[str], entries: list[dict],
         regex_files += [(path, i) for i, globs in old_globs.items()
                         if globs and i != index and matches(path, {"files": globs, "exclude": entries[i].get("exclude", [])})]
     if regex_files:
-        request = "".join(f"{base}:{path}\n" for path, _ in regex_files).encode()
-        blob = git(repo, "cat-file", "--batch", data=request)
+        request = "".join(f"{base}:./{path}\n" for path, _ in regex_files).encode()
+        blob = git_read.run(repo, "cat-file", "--batch", data=request)
         offset = 0
         for _path, index in regex_files:
             header_end = blob.index(b"\n", offset)
@@ -230,11 +135,11 @@ def base_names(repo: str, base: str, pathspecs: list[str], entries: list[dict],
 def new_exports(repo: str, base: str, entries: list[dict], profile_path: str | None = None) -> list[tuple[str, int, str]]:
     """The new exports of the working tree against the base: (path, line, name), in diff order, each name once."""
     pathspecs = [f":(glob){g}" for entry in entries for g in entry.get("files", [])]
-    lines, added = added_lines(repo, base, pathspecs)
+    added = git_read.added(repo, base, pathspecs=pathspecs)
     known = base_names(repo, base, pathspecs, entries, profile_path)
     found: list[tuple[str, int, str]] = []
     seen: set[tuple[int, str]] = set()
-    for path in sorted(added):
+    for path in sorted(added.files):
         index = entry_of(path, entries)
         if index is not None and entries[index].get("kind") == "file":
             name = stem(path)
@@ -242,7 +147,7 @@ def new_exports(repo: str, base: str, entries: list[dict], profile_path: str | N
                 seen.add((index, name))
                 found.append((path, 1, name))
     patterns = [re.compile(e["regex"]) if e.get("kind") != "file" else None for e in entries]
-    for path, number, text in lines:
+    for path, number, text in ((p, n, t) for p, lines in added.lines.items() for n, t in lines.items()):
         index = entry_of(path, entries)
         if index is None or patterns[index] is None:
             continue
@@ -283,9 +188,9 @@ def run(base: str | None, profile_path: str) -> int:
         base_profile = profile_path if repo == workspace else None
         if base is None:
             ref = profile.get("integrationRef") or "HEAD"
-            base = git(repo, "merge-base", "HEAD", ref).decode().strip()
+            base = git_read.text(repo, "merge-base", "HEAD", ref).strip()
         found = new_exports(repo, base, entries, base_profile)
-    except (ExportsError, quality_profile.ProfileError, ValueError, IndexError) as exc:
+    except (git_read.GitError, quality_profile.ProfileError, ValueError, IndexError) as exc:
         print(f"new-exports: {exc}", file=sys.stderr)
         return 2
     for path, number, name in found:

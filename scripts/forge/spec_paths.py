@@ -43,7 +43,6 @@ MAX_NOTE = 400
 _URL_RE = re.compile(r"(?:https?|ftp)://\S+|www\.\S+", re.IGNORECASE)
 _TOKEN_RE = re.compile(
     r"(?<![\w@~.\-/])([\w@~.\-/]+?)(?::(\d+(?:[-–]\d+)?(?:,\s*\d+(?:[-–]\d+)?(?![\w]))*))?(?![\w@~\-/])(?!\.\w)")
-_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 _NOTES_RE = re.compile(
     r"validat|normali[sz]|canonical|\btrim|\bcase\b|slash|encod|unicode|default|sanitis|sanitiz|\bpath\b|\bkey\b",
     re.IGNORECASE)
@@ -71,9 +70,9 @@ def extract_tokens(text: str) -> List[Tuple[str, str, bool]]:
             token = m.group(1).rstrip(".,;")
             if not token or token.endswith("/") or token.lower() in _NOT_PATHS:
                 continue
-            if "/" not in token and not _EXT_RE.search(token):
+            if "/" not in token and not spec_refs.EXT_RE.search(token):
                 continue
-            if token.startswith("/") and token.count("/") == 1 and not _EXT_RE.search(token):
+            if token.startswith("/") and token.count("/") == 1 and not spec_refs.EXT_RE.search(token):
                 continue  # a slash command (`/frg:plan`) or a collection name, not a file
             if "//" in token or not re.search(r"[A-Za-z]", token):
                 continue
@@ -101,13 +100,6 @@ def _section_body(text: str, title_prefix: str) -> str:
         if section.title.lower().startswith(title_prefix):
             return "\n".join(section.body)
     return ""
-
-
-def _read(path: str) -> str:
-    lines = spec_refs.read_lines(path)
-    if lines is None:
-        raise PathsError("cannot read {}".format(path))
-    return "\n".join(lines)
 
 
 def _label(path: str, root: str) -> str:
@@ -164,7 +156,7 @@ def build(feature: str, root: str, run_report: Optional[str]) -> str:
             is_dir = any(os.path.isdir(os.path.join(base, rel)) for base in (root, src_root) if base)
             if _SCOPED_RE.match(token):
                 continue  # an npm package name, not a file
-            if "/" in token and (in_code or _EXT_RE.search(token)) and not is_dir and token not in missing:
+            if "/" in token and (in_code or spec_refs.EXT_RE.search(token)) and not is_dir and token not in missing:
                 missing.append(token)
             continue
         if len(candidates) > MAX_AMBIGUOUS:

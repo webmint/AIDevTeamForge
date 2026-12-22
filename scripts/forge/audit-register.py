@@ -77,8 +77,11 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REGISTER_DIR = os.path.join("audits", "register")
@@ -149,22 +152,12 @@ def pick_quote(evidence: str) -> str:
     return best
 
 
-def source_root(repo: str) -> str:
-    try:
-        with open(os.path.join(repo, ".claude", "project-config.json"), encoding="utf-8") as handle:
-            value = json.load(handle).get("SOURCE_ROOT", ".")
-    except (OSError, ValueError, AttributeError):
-        value = "."
-    root = os.path.normpath(os.path.join(repo, value or "."))
-    return root if os.path.isdir(root) else os.path.abspath(repo)
-
-
 def norm_path(repo: str, path: str) -> str:
     """One path form: relative, `/`-separated, no `./`; an absolute path under the source root or the workspace root
     is made relative to it."""
     path = norm(path)
     if os.path.isabs(path):
-        for base in (source_root(repo), os.path.abspath(repo)):
+        for base in (quality_profile.source_root(repo), os.path.abspath(repo)):
             rel = os.path.relpath(path, base)
             if not rel.startswith(".."):
                 path = rel
@@ -174,19 +167,11 @@ def norm_path(repo: str, path: str) -> str:
 
 
 def resolve(repo: str, path: str) -> str | None:
-    for base in (source_root(repo), repo):
+    for base in (quality_profile.source_root(repo), repo):
         full = os.path.join(base, path)
         if os.path.isfile(full):
             return full
     return None
-
-
-def git(cwd: str, *args: str) -> str | None:
-    try:
-        done = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, check=False)
-    except OSError:
-        return None
-    return done.stdout if done.returncode == 0 else None
 
 
 def utc_day(stamp: int) -> str:
@@ -196,14 +181,14 @@ def utc_day(stamp: int) -> str:
 def install_date(repo: str) -> str:
     """The UTC day `.claude/template-version` was first committed (the Forge install); today when it never was or
     the workspace is not a git repository (then only uncommitted lines are new)."""
-    out = git(repo, "log", "--diff-filter=A", "--format=%at", "--", ".claude/template-version")
+    out = git_read.try_text(repo, "log", "--diff-filter=A", "--format=%at", "--", ".claude/template-version")
     stamps = [int(token) for token in (out or "").split() if token.isdigit()]
     return utc_day(min(stamps)) if stamps else datetime.date.today().isoformat()
 
 
 def shallow(repo: str) -> bool:
-    for where in {repo, source_root(repo)}:
-        if (git(where, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
+    for where in {repo, quality_profile.source_root(repo)}:
+        if (git_read.try_text(where, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
             return True
     return False
 
@@ -221,11 +206,12 @@ def line_age(full: str, quote: str, hint: int | None, since: str) -> str:
     number = quote_line(full, quote, hint)
     if number is None:
         return "unknown"
-    out = git(os.path.dirname(full), "blame", "--porcelain", "-w", "-M", "-L", f"{number},{number}", "--",
-              os.path.basename(full))
-    if out is None:  # an untracked file in a work tree is new code; outside git the age is unknown
-        inside = git(os.path.dirname(full), "rev-parse", "--is-inside-work-tree")
-        return "new" if inside and inside.strip() == "true" else "unknown"
+    where, name = os.path.split(full)
+    out = git_read.blame(where, "--porcelain", "-w", "-M", "-L", f"{number},{number}", "--", name)
+    if out is None:  # an untracked file in a work tree is new code; otherwise (outside git, a failed blame) unknown
+        inside = (git_read.try_text(where, "rev-parse", "--is-inside-work-tree") or "").strip() == "true"
+        tracked = git_read.try_text(where, "ls-files", "--error-unmatch", "--", name) is not None
+        return "new" if inside and not tracked else "unknown"
     first = out.split("\n", 1)[0].split()
     if first and set(first[0]) == {"0"}:
         return "new"
@@ -624,7 +610,7 @@ def main(argv: list[str] | None = None, repo: str = REPO) -> int:
                 print_open(data)
             else:
                 print_summary(data)
-    except InputError as exc:
+    except (InputError, quality_profile.ProfileError) as exc:
         print(f"audit-register: {exc}", file=sys.stderr)
         return 2
     return 0

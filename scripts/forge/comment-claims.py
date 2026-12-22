@@ -38,6 +38,7 @@ from typing import Dict, List, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comment_lint  # noqa: E402  (sibling module)
+import git_read  # noqa: E402
 import quality_profile  # noqa: E402
 
 DEFINITION = re.compile(
@@ -70,45 +71,31 @@ def definition_names(line: str) -> Set[str]:
 
 def changed_definitions(repo: str, base: str, head: str | None = None) -> Dict[str, Set[str]]:
     """Definition name -> the files whose added or removed code lines define it."""
-    revs = [base, head] if head else [base]
-    diff = comment_lint.git(repo, "diff", "--no-color", "--unified=0", "--no-renames", "--relative", *revs, "--")
     out: Dict[str, Set[str]] = {}
-    old = new = None
-    for raw in diff.split("\n"):
-        if raw.startswith("diff --git "):
-            old = new = None
-        elif raw.startswith("--- "):
-            old = raw[6:] if raw.startswith("--- a/") else None
-        elif raw.startswith("+++ "):
-            new = comment_lint._diff_path(raw)
-        elif raw.startswith("@@"):
-            path = new or old  # git's hunk header names the enclosing definition: a body-only edit counts
-            parts = raw.split("@@", 2)
-            if path and len(parts) == 3 and not path.startswith(SKIPPED_DIRS):
-                for name in definition_names(parts[2].strip()):
-                    out.setdefault(name, set()).add(path)
-        elif raw[:1] in ("+", "-") and not raw.startswith(("+++", "---")):
-            path = new if raw[0] == "+" else old
-            if path and not path.startswith(SKIPPED_DIRS):
-                for name in definition_names(raw[1:]):
-                    out.setdefault(name, set()).add(path)
-    if head:
-        return out
-    for rel in comment_lint.git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0"):
-        if not rel or rel.startswith(SKIPPED_DIRS):
-            continue
-        text = read(os.path.join(repo, rel))
-        for line in text.split("\n"):
+
+    def note(path: str | None, line: str) -> None:
+        if path and not path.startswith(SKIPPED_DIRS):
             for name in definition_names(line):
-                out.setdefault(name, set()).add(rel)
+                out.setdefault(name, set()).add(path)
+
+    for line in git_read.diff(repo, base, head):
+        if line.kind == "@":  # git's hunk header names the enclosing definition: a body-only edit counts
+            note(line.new or line.old, line.text.strip())
+        elif line.kind == "+":
+            note(line.new, line.text)
+        elif line.kind == "-":
+            note(line.old, line.text)
+    if head is None:
+        for rel in git_read.untracked(repo):
+            for text in git_read.file_lines(os.path.join(repo, rel)) or []:
+                note(rel, text)
     return out
 
 
 def changed_files(repo: str, base: str, head: str | None = None) -> List[str]:
-    revs = [base, head] if head else [base]
-    tracked = comment_lint.git(repo, "diff", "--name-only", "--no-renames", "--relative", *revs, "--").split("\n")
-    untracked = [] if head else comment_lint.git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
-    return sorted({p for p in tracked + untracked if p and not p.startswith(SKIPPED_DIRS)})
+    tracked = git_read.changed_paths(repo, *([base, head] if head else [base]), "--")
+    untracked = [] if head else git_read.untracked(repo)
+    return sorted({p for p in tracked + untracked if not p.startswith(SKIPPED_DIRS)})
 
 
 def read(path: str) -> str:
@@ -150,8 +137,8 @@ def content(repo: str, path: str, head: str | None) -> str | None:
     """The file's text in the working tree, or at `head`; None when it is deleted there."""
     if head:
         try:
-            return comment_lint.git(repo, "show", f"{head}:{path}")
-        except comment_lint.LintError:
+            return git_read.text(repo, "show", f"{head}:./{path}")
+        except git_read.GitError:
             return None
     full = os.path.join(repo, path)
     return read(full) if os.path.isfile(full) else None
@@ -203,9 +190,9 @@ def main(argv: List[str] | None = None) -> int:
     try:
         repo, base, _workspace = comment_lint._resolve(args.base, args.profile, args.head)
         if args.head:
-            comment_lint.git(repo, "rev-parse", "--verify", args.head + "^{commit}")
+            git_read.text(repo, "rev-parse", "--verify", args.head + "^{commit}")
         listed, count = claims(repo, base, args.head)
-    except (comment_lint.LintError, quality_profile.ProfileError) as exc:
+    except (comment_lint.LintError, git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"comment-claims: {exc}", file=sys.stderr)
         return 2
     for path, line, named, text in listed:

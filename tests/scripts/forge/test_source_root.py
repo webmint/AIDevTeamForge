@@ -143,6 +143,30 @@ class WrapperScriptTests(WrapperCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("not under the source root", done.stderr)
 
+    def test_forbidden_forms_are_searched_in_both_repositories(self) -> None:
+        self.write("app/src/money.py", "def round_money():\n    pass\n")
+        self.write("app/dist/out.py", "to_fixed(2)\n")
+        self.write("docs/note.py", "to_fixed(2)\n")
+        commit(self.app, "money")
+        self.write("app/src/old.py", "to_fixed(2)\nx = to_fixed(2)\n")
+        self.write("docs/architecture.md", "## Registry\n\n| Concept | Kind | Single definition | Status | Forbidden form |\n"
+                   "|---|---|---|---|---|\n| Money | shared helper | `app/src/money.py` `round_money` | single | "
+                   "`re:to_fixed` `in:src/*.py` `in:docs/*.py` |\n")
+        binding = {"canonicalSources": {"doc": "docs/architecture.md", "heading": "## Registry"}}
+        in_app, in_docs = "app/src/old.py:2 Money", "docs/note.py:1 Money"
+        for scopes, expected in ((["app/src/", "docs/"], (True, True)), (["app/"], (True, False)),
+                                 (["docs/"], (False, True)), ([], (True, True))):
+            with self.subTest(scopes=scopes):
+                generated = ["app/dist/"] if scopes == ["app/"] else []
+                self.set_profile(dict(binding, searchScopes=scopes, generatedDirs=generated))
+                out = self.run_script("check-canonical-sources.py", "--profile", self.profile_path, "--forbidden").stdout
+                self.assertEqual((in_app in out, in_docs in out), expected, out)
+                self.assertNotIn("app/dist", out)  # `in:` leaves it out, or `generatedDirs` does
+        self.set_profile(dict(binding, searchScopes=["app/src/"]))
+        done = self.run_script("check-canonical-sources.py", "--profile", self.profile_path, "--forbidden", "--base", "HEAD")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("app/src/old.py:2 added Money", done.stdout)
+
     def test_hub_files_reads_the_source_history(self) -> None:
         self.set_profile({"integrationRef": "feature",
                           "hubFiles": {"commitPattern": "^feat", "window": 2, "threshold": 1, "paths": ["src/"]}})

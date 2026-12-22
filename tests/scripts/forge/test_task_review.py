@@ -122,7 +122,8 @@ class Guard(Base):
     def setUp(self):
         super().setUp()
         os.makedirs(os.path.join(self.repo, "scripts", "forge"))
-        shutil.copy(SCRIPT, os.path.join(self.repo, "scripts", "forge", "task-review.py"))
+        for name in ("task-review.py", "git_read.py", "quality_profile.py"):
+            shutil.copy(os.path.join(os.path.dirname(SCRIPT), name), os.path.join(self.repo, "scripts", "forge", name))
         self.env = {"CLAUDE_PROJECT_DIR": self.repo}
 
     def decide(self, command, cwd=None, **env):

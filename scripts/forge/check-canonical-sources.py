@@ -34,8 +34,9 @@ when unset; tracked and untracked, not ignored) for each row's `re:` patterns, o
 definition cell and the paths of its Forbidden form cell, and prints `<path>:<line> <concept> | <line text>` per match,
 then a count line. `--base <rev>` limits it to the files the working tree changes against that revision (a review or
 a CI run of one change), every line of them, and tags each match `added` (a line the change adds) or `kept` (an older
-line of a changed file, which the change may have wrapped or generalized). Exit 1 when anything matches; 0 when
-nothing does or the registry has no Forbidden form column.
+line of a changed file, which the change may have wrapped or generalized). In a wrapper project the nested source
+repository is searched too, and `<rev>` is a revision of it, so `--base` compares its files only. Exit 1 when
+anything matches; 0 when nothing does or the registry has no Forbidden form column.
 
 When `canonicalSources` is unset (absent or `{}`) there is no registry: the check and both lookups print one line
 saying so and exit 0.
@@ -70,11 +71,11 @@ import argparse
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 # The kinds of concept the registry holds. Generic vocabulary, the same on every project.
 KINDS = ("derived figure", "business rule", "shared helper", "closed set", "cross-cutting seam", "variation point")
@@ -202,31 +203,47 @@ def forbidden_patterns(cell: str, prefix: str = "re:") -> list[str]:
     return [t.strip()[len(prefix):] for t in TOKEN.findall(cell) if t.strip().startswith(prefix)]
 
 
-def _git(repo: str, *args: str) -> str:
-    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
-    if done.returncode != 0:
-        raise OSError(f"git {' '.join(args[:2])} failed: {done.stderr.strip()}")
-    return done.stdout
+def under_source(pathspecs: list[str], prefix: str) -> list[str] | None:
+    """The workspace pathspecs as pathspecs of the source repository at `prefix`; None when they leave it out."""
+    scopes, excludes = [], []
+    for spec in pathspecs:
+        exclude = spec.startswith(":(exclude)")
+        path = os.path.normpath(spec.removeprefix(":(exclude)")).replace(os.sep, "/")
+        if path == "." or (prefix + "/").startswith(path + "/"):
+            inner = "."
+        elif path.startswith(prefix + "/"):
+            inner = path[len(prefix) + 1:]
+        else:
+            continue
+        if exclude and inner == ".":
+            return None
+        (excludes if exclude else scopes).append((":(exclude)" if exclude else "") + inner)
+    if pathspecs and not scopes:
+        return None
+    return scopes + excludes
 
 
-def added_lines(repo: str, base: str) -> dict[str, set[int] | None]:
-    """The changed files against `base` with the line numbers the working tree adds (a file with only deletions maps to
-    an empty set); None for an untracked file (every line is added)."""
-    added: dict[str, set[int] | None] = {}
-    path = None
-    for line in _git(repo, "diff", "--no-color", "--unified=0", "--no-renames", base, "--").splitlines():
-        if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-            if path:
-                added.setdefault(path, set())
-        elif line.startswith("@@") and path:
-            m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
-            if m and int(m.group(2) or "1") > 0:
-                start, count = int(m.group(1)), int(m.group(2) or "1")
-                added.setdefault(path, set()).update(range(start, start + count))
-    for path in _git(repo, "ls-files", "--others", "--exclude-standard").splitlines():
-        added[path] = None
-    return added
+def searched(repo: str, pathspecs: list[str], base: str | None) -> tuple[list[str], dict[str, set[int]] | None]:
+    """The files of the search scopes, workspace-relative, and with `base` the added line numbers of each file changed
+    since it. In a wrapper project the product code is in a repository of its own: it is searched too, and `base` is a
+    revision of that repository, so then only its files are compared."""
+    def one(root: str, specs: list[str], prefix: str) -> tuple[list[str], dict[str, set[int]] | None]:
+        files = [prefix + p for p in git_read.paths(root, "ls-files", "--cached", "--others", "--exclude-standard",
+                                                    "--", *specs)]
+        if base is None:
+            return files, None
+        return files, {prefix + p: set(lines) for p, lines in git_read.added(root, base).lines.items()}
+
+    source = quality_profile.source_root(repo)
+    tops = [git_read.text(where, "rev-parse", "--show-toplevel").strip() for where in (repo, source)]
+    if tops[0] == tops[1]:
+        return one(repo, pathspecs, "")
+    prefix = os.path.relpath(source, repo).replace(os.sep, "/")
+    inner = under_source(pathspecs, prefix)
+    files, scope = one(source, inner, prefix + "/") if inner is not None else ([], {} if base else None)
+    if base is None:
+        files += one(repo, pathspecs, "")[0]
+    return files, scope
 
 
 def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: list[str],
@@ -236,8 +253,8 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
     column = forbidden_column(columns)
     if column is None:
         return []
-    files = _git(repo, "ls-files", "--cached", "--others", "--exclude-standard", "--", *pathspecs).splitlines()
-    scope = added_lines(repo, base) if base else None
+    files, scope = searched(repo, pathspecs, base)
+    source = os.path.relpath(quality_profile.source_root(repo), repo).replace(os.sep, "/") + "/"
     out: list[str] = []
     for row in rows:
         cell = row[column] if column < len(row) else ""
@@ -252,22 +269,18 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
             if any(rel == a or rel.startswith(a + "/") for a in allowed):
                 continue
             keep = [g for g in globs if not g.startswith("!")]
-            if keep and not any(fnmatch.fnmatch(rel, g) for g in keep):
+            names = (rel, rel.removeprefix(source))  # a glob may leave out the wrapper prefix
+            if keep and not any(fnmatch.fnmatch(n, g) for g in keep for n in names):
                 continue
-            if any(fnmatch.fnmatch(rel, g[1:]) for g in globs if g.startswith("!")):
+            if any(fnmatch.fnmatch(n, g[1:]) for g in globs if g.startswith("!") for n in names):
                 continue
             if scope is not None and rel not in scope:
                 continue
-            try:
-                with open(os.path.join(repo, rel), encoding="utf-8") as handle:
-                    text = handle.read().splitlines()
-            except (OSError, UnicodeDecodeError):
-                continue
-            for number, line in enumerate(text, 1):
+            for number, line in enumerate(git_read.file_lines(os.path.join(repo, rel)) or [], 1):
                 if any(p.search(line) for p in patterns):
                     tag = ""
                     if scope is not None:
-                        tag = "added " if scope[rel] is None or number in scope[rel] else "kept "
+                        tag = "added " if number in scope[rel] else "kept "
                     out.append(f"{rel}:{number} {tag}{concept} | {line.strip()[:160]}")
     return out
 
@@ -498,7 +511,7 @@ def run(profile_path: str, concepts: bool = False, pattern: str | None = None, f
         except re.error as exc:
             print(f"canonical-sources: invalid forbidden form: {exc}", file=sys.stderr)
             return 2
-        except OSError as exc:
+        except (git_read.GitError, quality_profile.ProfileError, OSError) as exc:
             print(f"canonical-sources: {exc}", file=sys.stderr)
             return 2
         for line in lines:

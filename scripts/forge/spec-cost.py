@@ -109,9 +109,11 @@ import glob
 import json
 import os
 import re
-import subprocess
 import sys
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402  (sibling module; path set above)
 
 # This file sits in <project>/scripts/forge/, so the project root is three levels up.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -262,7 +264,7 @@ def transcript_dir_name(path: str) -> str:
 
 def default_project_dir() -> str:
     """Claude Code transcript dir of this project."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR", os.path.expanduser("~/.claude"))
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
     return os.path.join(config, "projects", transcript_dir_name(REPO))
 
 
@@ -343,21 +345,13 @@ def first_prompt_ts(project_dir: str, session: str) -> datetime:
     return fallback
 
 
-def git_out(*args: str, repo: str = REPO) -> str:
-    """stdout of a git command in `repo`; empty on failure."""
-    try:
-        return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return ""
-
-
 def tree_roots(repo: str = REPO) -> tuple[str, list[str]]:
     """(main worktree, every worktree root of the repo: current, pruned and removed ones). Works from any worktree."""
-    listed = [line[9:].strip() for line in git_out("worktree", "list", "--porcelain", repo=repo).splitlines()
+    listed = [line[9:].strip() for line in (git_read.try_text(repo, "worktree", "list", "--porcelain") or "").splitlines()
               if line.startswith("worktree ")]
     main = listed[0] if listed else repo
     roots = {main, repo, *listed}
-    common = git_out("rev-parse", "--path-format=absolute", "--git-common-dir", repo=repo).strip()
+    common = (git_read.try_text(repo, "rev-parse", "--path-format=absolute", "--git-common-dir") or "").strip()
     for gitdir in glob.glob(os.path.join(common or os.path.join(main, ".git"), "worktrees", "*", "gitdir")):
         try:
             with open(gitdir, encoding="utf-8") as fh:

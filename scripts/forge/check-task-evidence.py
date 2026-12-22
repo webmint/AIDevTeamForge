@@ -38,11 +38,11 @@ import argparse
 import glob
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import quality_profile  # noqa: E402  (sibling module; path set above)
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
 
 PREFIX = "task-evidence"
 README = re.compile(r"^specs/[^/]+/tasks/README\.md$")
@@ -54,16 +54,6 @@ SEPARATOR_CELL = re.compile(r":?-+:?")
 PLACEHOLDER_LINE = re.compile(r"^\s*\[[^\]]+\]\s*$")
 FIELD = re.compile(r"^\s*\*\*[^*]+\*\*:?\s*(.*)$")
 PLACEHOLDER = re.compile(r"\[[^\]]{2,}\](?!\()")
-
-
-def git(repo: str, *args: str, check: bool = True) -> str:
-    """Run git in the repository; raise ValueError on failure when `check`, else return an empty string."""
-    result = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
-    if result.returncode != 0:
-        if check:
-            raise ValueError(f"git {' '.join(args)}: {result.stderr.strip() or result.returncode}")
-        return ""
-    return result.stdout
 
 
 def row_statuses(text: str) -> dict[str, str]:
@@ -131,12 +121,12 @@ def names_task(subject: str, number: str) -> bool:
 
 def check(repo: str, base: str) -> tuple[list[str], int]:
     """Return (problems, number of newly Complete tasks examined)."""
-    if not git(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", check=False).strip():
+    if git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
         raise ValueError(f"integrationRef {base} does not resolve (no remote or no commits yet); "
                          "fetch it or set integrationRef")
-    merge_base = git(repo, "merge-base", base, "HEAD").strip()
-    changed = git(repo, "diff", "--name-only", "--no-renames", merge_base, "--", "specs").split()
-    subjects = git(repo, "log", "--no-merges", "--format=%s", f"{merge_base}..HEAD").splitlines()
+    merge_base = git_read.text(repo, "merge-base", base, "HEAD").strip()
+    changed = git_read.changed_paths(repo, merge_base, "--", "specs")
+    subjects = git_read.text(repo, "log", "--no-merges", "--format=%s", f"{merge_base}..HEAD").splitlines()
     readme_new: set[tuple[str, str]] = set()
     for path in sorted(p for p in changed if README.match(p)):
         full = os.path.join(repo, path)
@@ -144,7 +134,7 @@ def check(repo: str, base: str) -> tuple[list[str], int]:
             continue
         with open(full, encoding="utf-8") as fh:
             now = complete_ids(fh.read())
-        before = complete_ids(git(repo, "show", f"{merge_base}:{path}", check=False))
+        before = complete_ids(git_read.try_text(repo, "show", f"{merge_base}:./{path}") or "")
         readme_new.update((path.split("/")[1], number) for number in now - before)
     file_new: set[tuple[str, str]] = set()
     for path in changed:
@@ -154,7 +144,7 @@ def check(repo: str, base: str) -> tuple[list[str], int]:
             continue
         with open(full, encoding="utf-8") as fh:
             now_status = task_status(fh.read())
-        before_status = task_status(git(repo, "show", f"{merge_base}:{path}", check=False))
+        before_status = task_status(git_read.try_text(repo, "show", f"{merge_base}:./{path}") or "")
         if is_complete(now_status) and not is_complete(before_status):
             file_new.add((match.group(1), match.group(2)))
     problems: list[str] = []
@@ -228,7 +218,7 @@ def main(argv: list[str]) -> int:
     except quality_profile.MissingProfile:
         print(f"{PREFIX}: {quality_profile.MISSING}")
         return 0
-    except (quality_profile.ProfileError, OSError, ValueError) as exc:
+    except (git_read.GitError, quality_profile.ProfileError, OSError, ValueError) as exc:
         print(f"{PREFIX}: {exc}", file=sys.stderr)
         return 2
     for problem in problems:
