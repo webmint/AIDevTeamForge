@@ -5,6 +5,23 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.71.5] - 2026-12-22
+
+A duplication pass over `/frg:research`, `/frg:specify` and `/frg:plan`, which had only a logic review in 1.70.1–1.70.5. Little was left to remove; reading them side by side with the later commands showed two gaps.
+
+### Fixed
+- **A new feature gets its own branch.** `/frg:specify "<a new feature>"` run on the branch of an earlier feature stayed on that branch, so the new spec was written there, while the later commands take the feature from the branch name and would have picked the earlier one. When the branch's folder already has a spec, the command asks whether you are revising it or starting a new feature; a new feature starts from the default branch or branches off the current one, and cannot stay on the earlier feature's branch.
+- **`/frg:plan` with no argument** took the most recently modified feature. It takes the feature of the checked-out `spec/<directory>` branch, otherwise the one approved spec without a plan; with several or none it stops and asks for one. It was the last command of the cycle with the old rule.
+
+### Changed
+- Said once: when `/frg:research` searches the web, what its constitution section names, that a change spec skips the gate.
+- Docs: `docs/feature-flow-spec-to-tasks.md`.
+- Template version: 1.71.4 → 1.71.5
+
+### For existing projects
+- `update.sh` replaces `frg/research.md`, `frg/specify.md` and `frg/plan.md`; an edited copy is backed up. No setting changes.
+- Not measured: the questions these commands ask about a feature, the report and the spec and plan formats are unchanged.
+
 ## [1.71.4] - 2026-12-22
 
 The review of the independent gate (`_independent-gate.md`, shared by `/frg:specify`, `/frg:plan` and `/frg:breakdown`). Contradictions and duplicates only: what the reviewers check, and how, is unchanged.

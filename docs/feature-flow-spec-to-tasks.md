@@ -85,7 +85,7 @@ Source: `.claude/commands/frg/research.md`
 
 ### Before any writing
 
-**Branch.** It checks that you are in a git repository and takes the default branch from the config (`DEFAULT_BRANCH`), detecting it only when the key is missing. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch, it stays. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to switch to the default branch (recommended), branch off the current branch, or stay without a spec branch; either branch is created once the directory is named, so it carries the directory's name. Every path then runs the audit gate check below.
+**Branch.** It checks that you are in a git repository and takes the default branch from the config (`DEFAULT_BRANCH`), detecting it only when the key is missing. If you passed a feature directory, it checks out that directory's spec branch. If you are already on a `spec/*` branch whose folder holds only a research report, it stays. If that folder has a spec, it asks whether you are revising it or starting a new feature. A new feature always gets a branch of its own (from the default branch, or from the current one if you choose so), because the later commands find a feature by its branch. On the default branch it waits: it reads freely, and creates the branch only once the directory is named, so both share the name. On any other branch it asks whether to switch to the default branch (recommended), branch off the current branch, or stay without a spec branch; either branch is created once the directory is named, so it carries the directory's name. Every path then runs the audit gate check below.
 
 **Audit gate.** When the project uses an audit gate (`auditGate` in the quality profile), a script checks whether a periodic `/frg:audit` is due or blocking issues are open. If it is blocked, you choose: run `/frg:audit` first, or start anyway, and your reason is written into the spec header. Where the project runs `check-pr` in CI, a spec started anyway fails it until the gate opens; the question says so.
 
@@ -159,6 +159,8 @@ The spec then goes through the spec-gate (see [Independent gates](#independent-g
 Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
 ## /frg:plan: decide how to build it
+
+With no argument it takes the feature of the checked-out `spec/<directory>` branch, otherwise the one approved spec that has no plan yet; with several or none it stops and asks for a name.
 
 `/frg:plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft, and a change spec, which has no plan (`/frg:fix` builds it). It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review. A `plan.md` that already exists is written again whole, as a Draft, and goes through the plan-gate and your approval again; the old approval and gate report do not carry over. This is also how a stop from `/frg:breakdown` (a plan gap, a changed spec, a plan with no Build Order) is settled: the re-run answers each point it names.
 

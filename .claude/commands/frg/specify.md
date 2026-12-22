@@ -40,11 +40,14 @@ Use `DEFAULT_BRANCH` from `.claude/project-config.json`. Only when it is missing
 
 **If `$ARGUMENTS` is a feature directory** (or its `research-report.md`): check out `spec/<directory name>`, creating it from the current branch when it is missing, and go on at 0.4.
 
-**If already on a `spec/*` branch**: stay on it and go on at 0.4.
+**If already on a `spec/<name>` branch**:
+- `specs/<name>/` exists and has no `spec.md` (a saved research report): stay on the branch; the feature directory is `specs/<name>/`. Go on at 0.4.
+- it has a `spec.md`: ask whether the request revises that spec (stay; the feature directory is `specs/<name>/`) or is a new feature (**Autonomous mode**: a new feature).
+- a new feature, or no `specs/<name>/`: the question below without option 3. Each feature's branch and directory share one name, and the later commands find the feature by it.
 
 **If on the default branch**: the branch is created in Phase 4, once the directory is named, so both share the name; Phases 1-3 only read and are safe here.
 
-**If on any other branch** (not default, not `spec/*`): Ask the user:
+**If on any other branch**: Ask the user:
 ```
 You're currently on branch `[branch-name]`, which is not the default branch.
 
@@ -158,9 +161,9 @@ Since there's little or no existing code:
 
 ## PHASE 4: Write the Specification
 
-Use the feature directory of `$ARGUMENTS` when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); when Phase 1 read no research report and the directory reused here holds one, stop and tell the user to run `/frg:specify specs/<directory>`, so the report is read from the start (**Autonomous mode**: note it under the run report's `## HARD GATE notes` and go on without it). Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
+Use the feature directory of `$ARGUMENTS`, or the one 0.3 names, when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); when Phase 1 read no research report and the directory reused here holds one, stop and tell the user to run `/frg:specify specs/<directory>`, so the report is read from the start (**Autonomous mode**: note it under the run report's `## HARD GATE notes` and go on without it). Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
 
-**The spec branch**: unless the run is on a `spec/*` branch or the user chose at 0.3 to stay, before writing any files create `spec/<directory name>` from the current branch (`git checkout -b spec/<directory name>`; `git checkout spec/<directory name>` when it exists) and tell the user. The branch and the directory share the name.
+**The spec branch**: unless 0.3 checked out or kept this feature's branch, or the user took its option 3, before writing any files create `spec/<directory name>` from the current branch (`git checkout -b spec/<directory name>`; `git checkout spec/<directory name>` when it exists) and tell the user. The branch and the directory share the name.
 
 ### An existing spec keeps its format
 
@@ -249,7 +252,7 @@ A `**Format**: 2` feature or structural spec, once its criteria are written: run
 
 ## PHASE 4.5: Independent Gate (spec-gate)
 
-Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs/<KEY|NNN>-[feature-name]/spec.md`. Apply its loop before presenting the spec. A change spec skips it.
+Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs/<KEY|NNN>-[feature-name]/spec.md`. Apply its loop before presenting the spec.
 
 ## PHASE 5: User Approval
 
