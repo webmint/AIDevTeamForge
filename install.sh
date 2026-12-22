@@ -63,7 +63,7 @@ fi
 
 if [ -f "$TARGET_DIR/.claude/template-version" ]; then
   echo "'$TARGET_DIR' already has AIDevTeamForge $(cat "$TARGET_DIR/.claude/template-version")."
-  echo "Update it instead:  $TEMPLATE_DIR/update.sh $TARGET_DIR"
+  printf 'Update it instead:  %q %q\n' "$TEMPLATE_DIR/update.sh" "$TARGET_DIR"
   exit 1
 fi
 

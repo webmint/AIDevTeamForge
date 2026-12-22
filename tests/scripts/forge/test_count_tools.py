@@ -69,18 +69,20 @@ class CountToolsTests(unittest.TestCase):
         data = {"f1": {"rule": {"count": 1}}, "f2": {"rule": {"count": 4}, "flag": True}}
         self.assertEqual(count_tools.json_leaves(data), [(4, "f2 :: rule :: count"), (1, "f1 :: rule :: count")])
 
-    def test_matches_counts_lines_in_tracked_files_under_the_given_paths(self) -> None:
+    def test_matches_counts_lines_in_tracked_and_new_files_under_the_given_paths(self) -> None:
         repo = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, repo)
         for rel, text in {"in/a.txt": "x\nTODO\nTODO\n", "in/b.txt": "TODO\n", "out/c.txt": "TODO\n"}.items():
             write(repo, rel, text)
-        write(repo, "in/untracked.txt", "TODO\n")
+        write(repo, "in/new.txt", "TODO\n")
+        write(repo, "in/built.txt", "TODO\n")
+        write(repo, ".gitignore", "built.txt\n")
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         subprocess.run(["git", "add", "in/a.txt", "in/b.txt", "out/c.txt"], cwd=repo, check=True)
         previous = os.getcwd()
         os.chdir(repo)
         try:
-            self.assertEqual(count_tools.count_matches("TODO", ["in"]), 3)
+            self.assertEqual(count_tools.count_matches("TODO", ["in"]), 4)
         finally:
             os.chdir(previous)
 

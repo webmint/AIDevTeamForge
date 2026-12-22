@@ -515,6 +515,9 @@ def search_dirs(profile: dict, repo: str) -> tuple[list[str], list[str], list[st
             return any(form != scope and form.startswith(scope) for scope in scopes)
         found = workspace_paths(entry, repo)
         inside = [form for form in found or (entry, f"{prefix}/{entry}") if inside_a_scope(form)]
+        if not found and not inside and re.search(r"[*?\[]", entry) and any(isinstance(scope, str) and entry != scope and entry.startswith(scope)
+                                            for scope in profile.get("searchScopes") or []):
+            continue  # a wildcard inside a wildcard scope, with nothing built yet: nothing to leave out
         generated += inside if found else inside[:1]
         if not inside:
             outside.append(entry)
@@ -537,7 +540,7 @@ def _objects(value: object, path: str, pattern: str) -> list[tuple[str, dict]]:
 
 def foreign_keys(profile: dict) -> tuple[list[str], list[str]]:
     """(problems, the project's own keys): a key Forge does not read is a problem only when it looks like a misspelled
-    one that is missing from the same object."""
+    one that is missing or still empty in the same object."""
     problems, own = [], []
     for pattern, known in KNOWN_KEYS.items():
         for label, section in _objects(profile, "", pattern):
@@ -545,7 +548,7 @@ def foreign_keys(profile: dict) -> tuple[list[str], list[str]]:
             for key in section:
                 if key in known or key == "$comment":
                     continue
-                near = difflib.get_close_matches(key, [k for k in known if k not in section], n=1, cutoff=0.8)
+                near = difflib.get_close_matches(key, [k for k in known if section.get(k) in (None, "", [], {})], n=1, cutoff=0.8)
                 if near:
                     problems.append(f"{at}{near[0]}: misspelled as `{key}`")
                 else:

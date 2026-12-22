@@ -353,5 +353,16 @@ class CopyGroupTests(unittest.TestCase):
         self.assertIn("ratchets[0].groupsCommand: expected non-empty str", found)
 
 
+class BaselineFileTests(unittest.TestCase):
+    def test_what_else_the_baseline_file_holds_stays(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "baseline.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"sourceSha": "abc", "baselines": {"b": 2}}, handle)
+            ratchet.write_baselines(path, {"b": 1, "a": 3})
+            with open(path, encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle), {"sourceSha": "abc", "baselines": {"a": 3, "b": 1}})
+
+
 if __name__ == "__main__":
     unittest.main()

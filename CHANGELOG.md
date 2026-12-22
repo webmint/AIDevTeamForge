@@ -23,12 +23,20 @@ The quality profile in projects that extend it, the installer and updater, and t
 - `nested-pending.py` and `wave-preflight.py` called an empty or unknown transcript finished. The pre-wave check now also names nested agents whose transcript it could not find.
 - `spec-cost.py` printed `$0.00` for a window without a single call; it now says so and exits 2. `/frg:conduct` writes the start time in the form the script reads.
 
+- **A stale research report looked fresh in a wrapper project**: its commit and its paths were read in the wrapper repository, which does not hold the code. Both now belong to the source repository, and an error of that diff means stale.
+- `count-tools.py matches` did not count new files that are not committed yet, so a ratchet passed on them.
+- `ratchet.py update` dropped every other key of the baseline file.
+- `update.sh` left an old command file behind when an earlier update was made by hand. It now removes it when it is exactly a file Forge once shipped; anything else under that name stays.
+
 ### Added
+- **Recorded local edits.** A project lists the Forge-owned files it edits on purpose in `.claude/forge-local-edits`, one path per line. `update.sh` then merges each update into them instead of overwriting them; a conflict keeps the project's file and saves the attempt.
+- `.claude/model-prices.json`, optional: the project's own prices for `spec-cost.py`. Forge ships none for models called through Amazon Bedrock or another provider, because they depend on the region and the contract; such calls are shown in tokens.
 - `sourceIntegrationRef` in the quality profile: the branch the product code is compared against in a wrapper project, when it differs from the wrapper's own `integrationRef`. New installs fill it from the source repository's default branch.
 - `auditGate.mode`: `advisory` prints why an audit is due and never refuses a spec. The default stays `blocking`.
 
 ### Changed
 - `/frg:conduct` runs the pre-wave check directly; `gate.sh` hid its `ok` line and part of its problems.
+- `update.sh` names the tools that a project's own copy of a Forge hook does not cover, and finds a silent background check that hides behind a project script.
 - All tests also pass on Linux with Python 3.9.
 - Docs: `docs/setup-and-configuration.md`, `docs/machine-checks.md`, `docs/install-update-files.md`.
 - Template version: 1.72.8 → 1.72.9

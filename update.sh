@@ -571,6 +571,15 @@ fi
 #   UPDATE     — target matches the checksum its installed version recorded (no local edit)
 #   LOCAL      — target differs from its recorded checksum (local edit) → backup, then overwrite
 #   UNKNOWN    — no checksum recorded (installed before 1.29.0) and target differs → backup, then overwrite
+#   KEEP       — differs, and the project lists it in .claude/forge-local-edits → backup, then a three-way merge
+LOCAL_EDITS_REL=".claude/forge-local-edits"   # one path per line; a line starting with # is a comment
+kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && tr -d '\r' < "$TARGET_DIR/$LOCAL_EDITS_REL" | grep -qxF -- "$1"; }
+# The template text a listed file was last merged with: its saved baseline, else the file as the project's version
+# shipped it (from this repository's tag). Fails when neither is known.
+local_edit_base() {   # $1 path, $2 output file
+  if [ -f "$TARGET_DIR/.claude/.baseline/$1" ]; then cp "$TARGET_DIR/.claude/.baseline/$1" "$2"; return 0; fi
+  git -C "$TEMPLATE_DIR" show "v$TARGET_VERSION:$1" > "$2" 2>/dev/null
+}
 OLD_CHECKSUMS="$TARGET_DIR/$CHECKSUMS_REL"
 recorded_sum() {
   [ -f "$OLD_CHECKSUMS" ] || return 0
@@ -588,6 +597,8 @@ OWNED_STATUS="$(echo "$TEMPLATE_OWNED_FILES" | while IFS= read -r f; do
   rec="$(recorded_sum "$f")"
   if [ "$f" = "$CHECKSUMS_REL" ] || [ "$f" = ".claude/template-manifest.json" ]; then
     printf "UPDATE\t%s\n" "$f"
+  elif [ "$rec" != "$cur" ] && kept_edit "$f"; then
+    printf "KEEP\t%s\n" "$f"
   elif [ -z "$rec" ]; then
     printf "UNKNOWN\t%s\n" "$f"
   elif [ "$rec" = "$cur" ]; then
@@ -601,7 +612,16 @@ done)"
 #   REMOVE_BACKUP  — differs from it, or no checksum recorded → backup, then remove
 REMOVED_STATUS="$(while IFS='|' read -r rp rby rto; do
   [ -n "$rp" ] && [ -f "$TARGET_DIR/$rp" ] || continue
-  version_lt "$TARGET_VERSION" "$rby" || continue
+  if ! version_lt "$TARGET_VERSION" "$rby"; then
+    # The project is past that release, so the file may be its own. Remove it only when it is byte for byte a file
+    # Forge once shipped under this path (a leftover of an update done by hand).
+    blob="$(git -C "$TEMPLATE_DIR" hash-object --no-filters "$TARGET_DIR/$rp" 2>/dev/null || true)"
+    shipped="$(git -C "$TEMPLATE_DIR" log --format= --raw --no-abbrev --no-renames -- "$rp" 2>/dev/null || true)"
+    if [ -n "$blob" ] && grep -qF -- "$blob" <<< "$shipped"; then
+      printf "REMOVE|%s|%s\n" "$rp" "$rto"
+    fi
+    continue
+  fi
   rec="$(recorded_sum "$rp")"
   if [ -n "$rec" ] && [ "$rec" = "$(sha256_of "$TARGET_DIR/$rp")" ]; then
     printf "REMOVE|%s|%s\n" "$rp" "$rto"
@@ -698,7 +718,8 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   case "$st" in
     ADD)       added   "ADD (template)  $f" ;;
     UPDATE)    overwrt "OVERWRITE  $f" ;;
-    LOCAL)     warn    "OVERWRITE (local edit → backup)  $f" ;;
+    LOCAL)     warn    "OVERWRITE (local edit → backup; list it in $LOCAL_EDITS_REL to keep it)  $f" ;;
+    KEEP)      merged  "KEEP (recorded local edit, three-way merge)  $f" ;;
     UNKNOWN)   warn    "OVERWRITE (no checksum record, differs → backup)  $f" ;;
   esac
 done
@@ -715,7 +736,7 @@ done
 if [ "$QP_CHANGED" = true ]; then
   merged "MIGRATE (moved command paths → backup)  .claude/quality-profile.json"
 fi
-BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN)' || true) \
+BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN|KEEP)' || true) \
   + $(echo "$REMOVED_STATUS" | grep -c '^REMOVE_BACKUP' || true) + $([ "$QP_CHANGED" = true ] && echo 1 || echo 0) ))"
 if [ "$BACKUP_COUNT" -gt 0 ]; then
   warn "$BACKUP_COUNT file(s) will be backed up to ${BACKUP_DIR#$TARGET_DIR/}/ before they change"
@@ -777,15 +798,31 @@ PROJECT_OWNED_FILES="$(echo "$PROJECT_OWNED_PATTERNS" | expand_patterns "$TARGET
 SKIP_COUNT="$(echo "$PROJECT_OWNED_FILES" | grep -c . || true)"
 skipped "SKIP  $SKIP_COUNT project-owned file(s)"
 
+# The tools Forge registers its hook $1 for that the project's matcher $2 leaves out, as the end of a sentence.
+missed_tools() {
+  local tool missed="" forge_matcher
+  case "$2" in ""|"*") return 0 ;; esac
+  forge_matcher="$(jq -r --arg b "/$1" '[.hooks[]? | .[]? | select(any(.hooks[]?; .command | contains($b))) | .matcher // ""] | first // ""' "$TEMPLATE_DIR/$HOOK_SRC")"
+  while IFS= read -r tool; do
+    [ -n "$tool" ] || continue
+    case "|$2|" in *"|$tool|"*) ;; *) missed="$missed $tool" ;; esac
+  done <<< "$(printf '%s' "$forge_matcher" | tr '|' '\n')"
+  [ -z "$missed" ] || printf '; if you keep it, add to its matcher:%s' "$missed"
+}
 # Project-local copies of Forge components (hand-ported before Forge shipped them): report only, never removed
 if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
-  jq -r '(.hooks // {}) | .[]? | .[]? | .hooks[]? | .command? // empty' "$TARGET_DIR/.claude/settings.json" 2>/dev/null \
+  jq -r '(.hooks // {}) | .[]? | .[]? | (.matcher // "") as $m | .hooks[]? | select(.command? | type == "string") | "\($m)\t\(.command | gsub("\\s+"; " "))"' \
+      "$TARGET_DIR/.claude/settings.json" 2>/dev/null \
     | grep -v -F "${HOOK_PREFIX:-.claude/hooks/forge/}" \
-    | grep -o -E '[^[:space:]"'"'"']+\.(py|sh|js)' | sort -u \
-    | while IFS= read -r hook_path; do
+    | while IFS="$(printf '\t')" read -r matcher command; do
+        printf '%s\n' "$command" | grep -o -E '[^[:space:]"'"'"']+\.(py|sh|js)' | while IFS= read -r hook_path; do
+          printf '%s\t%s\n' "$hook_path" "$matcher"
+        done
+      done | sort -u \
+    | while IFS="$(printf '\t')" read -r hook_path matcher; do
         base="$(basename "$hook_path")"
         if [ -f "$TEMPLATE_DIR/.claude/hooks/forge/$base" ]; then
-          warn "DUPLICATE  settings.json runs $hook_path; Forge ships .claude/hooks/forge/$base and registers it too — remove the local hook entry (move its settings into env) unless it does something else"
+          warn "DUPLICATE  settings.json runs $hook_path; Forge ships .claude/hooks/forge/$base and registers it too — remove the local hook entry (move its settings into env) unless it does something else$(missed_tools "$base" "$matcher")"
         fi
       done || true  # no local hook paths: grep finds nothing, which must not end the update (set -e, pipefail)
 fi
@@ -793,9 +830,9 @@ fi
 if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
   while IFS= read -r idle_hook; do
     [ -n "$idle_hook" ] || continue
-    warn "IDLE HOOK  settings.json runs a check in the background after every edit, and Claude never sees its output: ${idle_hook:0:100} — if it only checks, remove that PostToolUse entry; the commands run the check themselves"
-  done < <(jq -r '(.hooks.PostToolUse // [])[]? | .hooks[]? | select(.async == true and .asyncRewake != true) | .command? // empty
-      | select(test("\\btsc\\b|eslint|\\bmypy\\b|py_compile|go vet|cargo check|dart analyze|\\bmvn\\b")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
+    warn "IDLE HOOK  settings.json runs this in the background after every edit, and Claude never sees its output: ${idle_hook:0:100} — if it only checks, remove that PostToolUse entry; the commands run the check themselves"
+  done < <(jq -r '(.hooks.PostToolUse // [])[]? | select((.matcher // "") | test("Edit|Write")) | .hooks[]? | select(.async == true and .asyncRewake != true)
+      | .command? // empty | select(test("\\btsc\\b|lint|\\bmypy\\b|py_compile|go vet|dart analyze|\\bmvn\\b|check"; "i")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
@@ -834,6 +871,45 @@ if [ "$FORCE" != true ]; then
   case "$confirm" in [Yy]*) ;; *) info "Aborted."; exit 0 ;; esac
 fi
 
+# Merge the template's change into a project's copy. A plain three-way merge first. When it conflicts, once more with
+# the notes a project appended after the template's last line set aside and put back after it: git merge-file reports
+# a conflict when the template changes the line they follow.
+# Usage: merge_derived <current> <baseline> <new> <conflict-file>
+#   0: <current> holds the merged file.  1: a conflict; <conflict-file> holds the attempt with both sides marked.
+#   2: the merge could not run. <current> is unchanged unless the result is 0.
+merge_derived() {
+  local cur="$1" base="$2" new="$3" out="$4" dir last at f rc
+  dir="$(mktemp -d)" || return 2
+  cp "$cur" "$dir/cur" && cp "$base" "$dir/base" && cp "$new" "$dir/new" || return 2
+  # A final newline in one file and not in another is a difference in the last line: give each one.
+  for f in cur base new; do
+    [ ! -s "$dir/$f" ] || [ -z "$(tail -c 1 "$dir/$f")" ] || printf '\n' >> "$dir/$f"
+  done
+  cp "$dir/cur" "$dir/plain"
+  rc=0; git merge-file -L project -L before -L template "$dir/plain" "$dir/base" "$dir/new" 2>/dev/null || rc=$?
+  if [ "$rc" -gt 127 ]; then rm -rf "$dir"; return 2; fi
+  if [ "$rc" -gt 0 ]; then
+    last="$(grep -v '^[[:space:]]*$' "$dir/base" | tail -1)"
+    for at in $([ -z "$last" ] || grep -nxF -- "$last" "$dir/cur" | cut -d: -f1 | sort -rn); do
+      tail -n "+$((at + 1))" "$dir/cur" | grep -q '[^[:space:]]' || continue
+      head -n "$at" "$dir/cur" > "$dir/head" && tail -n "+$((at + 1))" "$dir/cur" > "$dir/notes" || break
+      if git merge-file -q "$dir/head" "$dir/base" "$dir/new" 2>/dev/null; then
+        cat "$dir/head" "$dir/notes" > "$dir/plain" || break
+        rc=0
+        break
+      fi
+    done
+  fi
+  if [ "$rc" -eq 0 ]; then
+    cat "$dir/plain" > "$cur" || rc=2
+  else
+    mkdir -p "$(dirname "$out")" && cat "$dir/plain" > "$out"
+    rc=1
+  fi
+  rm -rf "$dir"
+  return "$rc"
+}
+
 # ── Execute: templateOwned (overwrite) ─────────────────────────────────────
 header "Applying updates..."
 APPLYING=true
@@ -847,12 +923,33 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   [ -z "$f" ] && continue
   case "$st" in
     UNCHANGED) continue ;;
-    LOCAL|UNKNOWN)
+    LOCAL|UNKNOWN|KEEP)
       mkdir -p "$BACKUP_DIR/$(dirname "$f")"
       cp "$TARGET_DIR/$f" "$BACKUP_DIR/$f"
       warn "Backed up: $f → ${BACKUP_DIR#$TARGET_DIR/}/$f"
       ;;
   esac
+  if [ "$st" = "KEEP" ]; then
+    edit_base="$(mktemp)"; keep_rc=2
+    if local_edit_base "$f" "$edit_base"; then
+      keep_rc=0; merge_derived "$TARGET_DIR/$f" "$edit_base" "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f" || keep_rc=$?
+    fi
+    mkdir -p "$TARGET_DIR/.claude/.baseline/$(dirname "$f")"
+    if [ "$keep_rc" -eq 0 ]; then
+      cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/.claude/.baseline/$f"
+      merged "Kept your edit and merged the update: $f"
+    else
+      # The base of this file is still the old one: save it, so the next update merges from the right text.
+      [ "$keep_rc" -ne 1 ] || cp "$edit_base" "$TARGET_DIR/.claude/.baseline/$f"
+      mkdir -p "$BACKUP_DIR/conflicts/$(dirname "$f")"
+      [ -f "$BACKUP_DIR/conflicts/$f" ] || cp "$TARGET_DIR/$f" "$BACKUP_DIR/conflicts/$f"
+      cp "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f.baseline"
+      if [ "$keep_rc" -eq 1 ]; then warn "Merge conflicts in $f — not updated (see the end of this report)"
+      else warn "Not merged: $f — the template text your edit started from is not known (see the end of this report)"; fi
+    fi
+    rm -f "$edit_base"
+    continue
+  fi
   mkdir -p "$TARGET_DIR/$(dirname "$f")"
   cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
   if [ "$st" = "ADD" ]; then added "Added: $f"; else overwrt "Overwritten: $f"; fi
@@ -934,45 +1031,6 @@ esac
 #   preserving all project customizations (wizard-added items, manual edits)
 # - If no baseline: saves baseline for future merges, leaves current file unchanged
 # - Validates no unresolved {{PLACEHOLDER}} remain before writing
-# Merge the template's change into a project's copy. A plain three-way merge first. When it conflicts, once more with
-# the notes a project appended after the template's last line set aside and put back after it: git merge-file reports
-# a conflict when the template changes the line they follow.
-# Usage: merge_derived <current> <baseline> <new> <conflict-file>
-#   0: <current> holds the merged file.  1: a conflict; <conflict-file> holds the attempt with both sides marked.
-#   2: the merge could not run. <current> is unchanged unless the result is 0.
-merge_derived() {
-  local cur="$1" base="$2" new="$3" out="$4" dir last at f rc
-  dir="$(mktemp -d)" || return 2
-  cp "$cur" "$dir/cur" && cp "$base" "$dir/base" && cp "$new" "$dir/new" || return 2
-  # A final newline in one file and not in another is a difference in the last line: give each one.
-  for f in cur base new; do
-    [ ! -s "$dir/$f" ] || [ -z "$(tail -c 1 "$dir/$f")" ] || printf '\n' >> "$dir/$f"
-  done
-  cp "$dir/cur" "$dir/plain"
-  rc=0; git merge-file -L project -L before -L template "$dir/plain" "$dir/base" "$dir/new" 2>/dev/null || rc=$?
-  if [ "$rc" -gt 127 ]; then rm -rf "$dir"; return 2; fi
-  if [ "$rc" -gt 0 ]; then
-    last="$(grep -v '^[[:space:]]*$' "$dir/base" | tail -1)"
-    for at in $([ -z "$last" ] || grep -nxF -- "$last" "$dir/cur" | cut -d: -f1 | sort -rn); do
-      tail -n "+$((at + 1))" "$dir/cur" | grep -q '[^[:space:]]' || continue
-      head -n "$at" "$dir/cur" > "$dir/head" && tail -n "+$((at + 1))" "$dir/cur" > "$dir/notes" || break
-      if git merge-file -q "$dir/head" "$dir/base" "$dir/new" 2>/dev/null; then
-        cat "$dir/head" "$dir/notes" > "$dir/plain" || break
-        rc=0
-        break
-      fi
-    done
-  fi
-  if [ "$rc" -eq 0 ]; then
-    cat "$dir/plain" > "$cur" || rc=2
-  else
-    mkdir -p "$(dirname "$out")" && cat "$dir/plain" > "$out"
-    rc=1
-  fi
-  rm -rf "$dir"
-  return "$rc"
-}
-
 echo "$DERIVED_UPDATE" | while IFS= read -r line; do
   [ -z "$line" ] && continue
   src="$(echo "$line" | cut -f1)"
@@ -1147,7 +1205,8 @@ if [ -d "$CONFLICTS_DIR" ]; then
   echo "  Resolve the files in ${CONFLICTS_DIR#$TARGET_DIR/}/: in each marked place keep our text (the 'project'"
   echo "  side) and take the template's change where they do not contradict; ask me where they do. Check that no line with"
   echo "  <<<<<<<, ======= or >>>>>>> is left, write the result to the same path in the project, then copy <file>.baseline"
-  echo "  (the new template text) over that file's baseline in .claude/agents/.baseline/ (CLAUDE.md: .claude/.baseline/)."
+  echo "  (the new template text) over that file's baseline in .claude/agents/.baseline/ (CLAUDE.md: .claude/.baseline/;"
+  echo "  a file listed in $LOCAL_EDITS_REL: .claude/.baseline/<its path>)."
 fi
 
 # Check for major version bump and suggest migration guide

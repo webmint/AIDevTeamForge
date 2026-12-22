@@ -348,6 +348,46 @@ echo "1.72.0" > "$P11/.claude/template-version"; rm -rf "$P11/.claude/templates"
 check "an update that stops midway says so and keeps the old version marker" \
   '[ $rc -ne 0 ] && grep -q "stopped before it finished" "$WORK/stopped.txt" && [ "$(cat "$P11/.claude/template-version")" = "1.72.0" ]'
 
+echo "== recorded local edits, leftovers and hook hints"
+TG="$WORK/tagged"; cp -R "$TPL" "$TG"; cp "$REPO/.claude/hooks/forge/settings-hooks.json" "$TG/.claude/hooks/forge/"; G="git -C $TG -c user.name=t -c user.email=t@t"
+echo "an old command" > "$TG/.claude/commands/audit.md"
+$G init -q && $G add -A && $G commit -qm old && $G tag "v$(cat "$TG/.claude/template-version")"
+P13="$WORK/kept"; mkdir -p "$P13"; "$TG/install.sh" "$P13" >/dev/null; from="$(cat "$P13/.claude/template-version")"
+rm "$TG/.claude/commands/audit.md"
+F13=".claude/storage-rules.md"; O13=".claude/commands/_recovery.md"; X13=".claude/commands/_writing.md"
+for f in "$F13" "$O13" "$X13"; do printf '\nPROJECT LINE\n' >> "$P13/$f"; done
+sed -i.bak 's/^- \*\*A gate report\*\*/- **PROJECT TEXT**/' "$P13/$X13"; rm "$P13/$X13.bak"
+printf '# kept on purpose\n%s\n%s\n' "$F13" "$X13" > "$P13/.claude/forge-local-edits"
+bump() { sed -i.bak "s/\"version\": \"[^\"]*\"/\"version\": \"$1\"/" "$TG/.claude/template-manifest.json"; rm -f "$TG/.claude/template-manifest.json.bak"; echo "$1" > "$TG/.claude/template-version"; "$TG/update.sh" --write-checksums >/dev/null; $G add -A; $G commit -qm "$1"; $G tag "v$1"; }
+{ echo "TEMPLATE LINE"; cat "$TG/$F13"; } > "$WORK/t" && cat "$WORK/t" > "$TG/$F13"
+sed -i.bak 's/^- \*\*A gate report\*\*/- **TEMPLATE TEXT**/' "$TG/$X13"; rm "$TG/$X13.bak"; echo "TEMPLATE LINE" >> "$TG/$O13"
+bump 90.0.0
+echo "an old command" > "$P13/.claude/commands/audit.md"; echo "my own" > "$P13/.claude/commands/verify.md"
+"$TG/update.sh" --dry-run "$P13" > "$WORK/keep-dry.txt" 2>&1
+check "the dry run announces a recorded local edit and names the list for the others" \
+  'grep -q "KEEP (recorded local edit, three-way merge)  $F13" "$WORK/keep-dry.txt" && grep -q "forge-local-edits to keep it)  $O13" "$WORK/keep-dry.txt"'
+"$TG/update.sh" --force "$P13" < /dev/null > "$WORK/keep.txt" 2>&1; rc=$?
+check "a recorded edit is merged with the update" '[ $rc -eq 0 ] && grep -q "^TEMPLATE LINE" "$P13/$F13" && grep -q "^PROJECT LINE" "$P13/$F13"'
+check "an edit that is not recorded is overwritten and backed up" '! grep -q "PROJECT LINE" "$P13/$O13" && grep -q "PROJECT LINE" "$P13"/.claude/.update-backup/*/"$O13"'
+check "a recorded edit that conflicts stays, with the attempt and the new text saved" \
+  'grep -q "PROJECT TEXT" "$P13/$X13" && ! grep -q "TEMPLATE TEXT" "$P13/$X13" && grep -q "<<<<<<<" "$P13"/.claude/.update-backup/*/conflicts/"$X13" && grep -q "TEMPLATE TEXT" "$P13"/.claude/.update-backup/*/conflicts/"$X13".baseline'
+check "an unedited file of a removed command is cleared after a hand-made update" '[ ! -e "$P13/.claude/commands/audit.md" ] && grep -q "my own" "$P13/.claude/commands/verify.md"'
+{ echo "SECOND TEMPLATE LINE"; cat "$TG/$X13"; } > "$WORK/t" && cat "$WORK/t" > "$TG/$X13"
+bump 91.0.0
+rm -rf "$P13/.claude/.update-backup"; "$TG/update.sh" --force "$P13" < /dev/null > "$WORK/keep2.txt" 2>&1
+check "the next update merges a file left in conflict from its old text: the missed change is offered again" \
+  'grep -q "PROJECT TEXT" "$P13/$X13" && grep -q "TEMPLATE TEXT" "$P13"/.claude/.update-backup/*/conflicts/"$X13" && grep -q "SECOND TEMPLATE LINE" "$P13"/.claude/.update-backup/*/conflicts/"$X13"'
+check "a merged edit survives the next update" 'grep -q "^PROJECT LINE" "$P13/$F13" && grep -q "^TEMPLATE LINE" "$P13/$F13"'
+cat > "$P13/.claude/settings.json" <<'JSON'
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 .claude/hooks/push-guard.py"}]}],
+ "PostToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "async": true, "command": "python3 .claude/hooks/web-typecheck.py"},
+  {"type": "command", "async": true, "command": "npx prettier --write x"}]}, {"matcher": "Bash", "hooks": [{"type": "command", "async": true, "command": "log.sh"}]}]}}
+JSON
+"$TG/update.sh" --dry-run "$P13" > "$WORK/hints.txt" 2>&1
+check "a local copy of a Forge hook: the hint names the tools its matcher misses" 'grep "DUPLICATE" "$WORK/hints.txt" | grep -q "add to its matcher: Monitor"'
+check "a silent background check behind a script of the project is found too" \
+  '[ "$(grep -c "IDLE HOOK" "$WORK/hints.txt")" = 1 ] && grep "IDLE HOOK" "$WORK/hints.txt" | grep -q "web-typecheck.py"'
+
 echo "== wrapper install"
 P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"
 "$TPL/install.sh" --wrapper "$P5" inner >/dev/null

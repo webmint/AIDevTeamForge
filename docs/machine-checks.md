@@ -301,6 +301,8 @@ Source: `scripts/forge/nested-pending.py`, `scripts/forge/wave-preflight.py`; de
 
 **`spec-cost.py`** reads the Claude Code transcripts of the project (main sessions and every subagent) for a time window and reports tokens, dollar cost and wall time per model. It can split the figures by branch (subagent calls are attributed through the `Branch:` field of the conductor's runner prompt) and by phase. `/frg:conduct` runs it after each spec merges (`--by-phase --all-trees --branch <spec branch> --since <start> --until <end>`) and copies its timing line and total cost into its log; you can run it by hand for any window. The figure is a lower bound: Claude Code's own background calls are not in the transcripts.
 
+**`.claude/model-prices.json`**, optional and yours, adds or overrides prices in the same format. Use it for models called through Amazon Bedrock or another provider: their price depends on your region and contract, so Forge ships none and shows those calls in tokens only.
+
 **`model-prices.json`** is its price list: dollars per million tokens for each exact model id, including cache write and read rates, a long-context tier where one exists, and a multiplier for fast mode. It records the date the prices were last checked and the source page. A model not in the file is counted in tokens but reported as "cost unknown", never as $0. Update the file when prices change.
 
 Two smaller sources of numbers: `gate.sh` appends one timing line per check to `gate-timing.tsv`, and `context-guard.py --report` prints the current session's context size.

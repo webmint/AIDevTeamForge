@@ -85,6 +85,8 @@
       "DEVELOPMENT-STATUS.md",
       ".claude/.update-backup/**",
       ".claude/quality-profile.json",
+      ".claude/forge-local-edits",
+      ".claude/model-prices.json",
       ".claude/delivery-status.md",
       ".claude/setup-complete",
       ".claude/.gate-logs/**",

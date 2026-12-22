@@ -117,6 +117,19 @@ class UnsetKeyTests(RepoCase):
         found = quality_profile.validate({"canonicalSources": {"doc": "a.md", "headings": "## A"}}, repo=self.repo)
         self.assertIn("canonicalSources.heading: misspelled as `headings`", found)
 
+    def test_a_misspelled_key_beside_the_empty_one_that_init_wrote(self) -> None:
+        profile = dict(quality_profile.skeleton(), searchScope=["src/"], ratchet=[{}])
+        self.assertEqual(sorted(quality_profile.foreign_keys(profile)[0]),
+                         ["ratchets: misspelled as `ratchet`", "searchScopes: misspelled as `searchScope`"])
+
+    def test_an_unbuilt_generated_directory_may_be_a_wildcard(self) -> None:
+        os.makedirs(os.path.join(self.repo, "packages", "x", "src"))
+        profile = {"searchScopes": ["packages/*/src/"], "generatedDirs": ["packages/*/src/generated/"]}
+        self.assertEqual(quality_profile.validate(profile, repo=self.repo), [])
+        os.makedirs(os.path.join(self.repo, "packages", "x", "src", "generated"))
+        self.assertEqual(quality_profile.search_pathspecs(profile, self.repo),
+                         ["packages/x/src/", ":(exclude)packages/x/src/generated/"])
+
     def test_a_script_is_stopped_only_by_the_keys_it_reads(self) -> None:
         path = os.path.join(self.repo, ".claude", "quality-profile.json")
         self.write(".claude/quality-profile.json", json.dumps({"integrationRef": "main", "searchScopes": ["gone/"], "newExport": {}}))

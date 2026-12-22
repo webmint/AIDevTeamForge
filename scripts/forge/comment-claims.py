@@ -53,6 +53,7 @@ DEFINITION = re.compile(
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 COMMENT_START = ("--", "//", "#", "*", "/*", "<!--")
 SKIPPED_DIRS = ("specs/", ".claude/")
+PROSE = ("md", "mdx", "txt", "rst", "adoc")
 
 
 def identifier_like(name: str) -> bool:
@@ -77,7 +78,8 @@ def changed_definitions(repo: str, base: str, head: str | None = None) -> Dict[s
     out: Dict[str, Set[str]] = {}
 
     def note(path: str | None, line: str) -> None:
-        if path and not path.startswith(SKIPPED_DIRS):
+        # Prose defines nothing: "we record customer_name" in a document is no definition.
+        if path and not path.startswith(SKIPPED_DIRS) and comment_lint.extension(path) not in PROSE:
             for name in definition_names(line):
                 out.setdefault(name, set()).add(path)
 
