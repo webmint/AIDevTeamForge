@@ -132,6 +132,7 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
 | `PUSH_BRANCH_PREFIXES` | Branch prefixes that may be pushed: a space-separated string, or a JSON list of strings | `spec/ fix/ refactor/ chore/` (also when blank or malformed) | Push guard |
+| `SOURCE_REPO_PUSH` | Wrapper projects: `allow` lets agents push the source repository under the other push rules | `deny` when missing | Push guard |
 | `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/frg:review-pr` |
 | `PR_REMOTE` | The remote that holds pull requests (fork workflows) | `PUSH_REMOTE`, else `origin` | `/frg:review-pr` |
 | `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/frg:research`, `/frg:review-pr`, `/frg:decompose` |

@@ -92,4 +92,16 @@ FORGE_GATE_SLOT_DIR="$shared" FORGE_HEAVY_SLOTS=1 FORGE_GATE_QOS=none "$GATE" sd
 check "FORGE_GATE_SLOT_DIR holds the slot during the run" 'grep -q "slot.1" "$WORK/held.txt"'
 check "FORGE_GATE_SLOT_DIR slot released" '[ -z "$(ls -A "$shared")" ]'
 
+"$GATE" a/b -- true 2>/dev/null; rc=$?
+check "a gate name with a slash is a usage error" '[ $rc -eq 2 ]'
+
+# a stale slot is taken over by one waiter only
+stale="$WORK/stale-slots"; mkdir -p "$stale/slot.1"; echo 999999 > "$stale/slot.1/pid"; : > "$WORK/busy.log"
+printf '#!/bin/bash\necho 1 >> "%s/busy.log"; sleep 1; echo -1 >> "%s/busy.log"\n' "$WORK" "$WORK" > "$WORK/busy.sh"; chmod +x "$WORK/busy.sh"
+for n in 1 2 3 4; do FORGE_GATE_SLOT_DIR="$stale" FORGE_HEAVY_SLOTS=1 FORGE_GATE_HEAVY=1 FORGE_GATE_QOS=none "$GATE" "race$n" -- "$WORK/busy.sh" >/dev/null 2>&1 & done; wait
+check "waiters never share a slot that was stale" '[ "$(awk "{c+=\$1; if(c>m)m=c} END{print m}" "$WORK/busy.log")" = 1 ] && [ "$(grep -c "^1" "$WORK/busy.log")" = 4 ]'
+FORGE_GATE_SLOT_DIR="$stale" FORGE_GATE_HEAVY=1 FORGE_GATE_QOS=none "$GATE" stopped -- sleep 20 >/dev/null 2>&1 & gate_pid=$!
+sleep 1; kill -TERM "$gate_pid"; wait "$gate_pid" 2>/dev/null; rc=$?
+check "a stopped gate ends at once and frees its slot" '[ $rc -eq 143 ] && [ -z "$(ls -A "$stale")" ]'
+
 echo ""; echo "passed: $PASS  failed: $FAIL"; [ "$FAIL" -eq 0 ]

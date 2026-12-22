@@ -33,7 +33,7 @@ usage() {
   exit 2
 }
 
-[[ $# -ge 1 && -n "$1" && "$1" != -* ]] || usage
+[[ $# -ge 1 && -n "$1" && "$1" != -* && "$1" != */* ]] || usage   # the name is a file name: no slash
 name="$1"
 shift
 project_root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -59,7 +59,7 @@ mkdir -p "$log_dir"
 
 # --- heavy classification ---------------------------------------------------------------------
 cmd_text="$*"
-default_heavy_re='(^|[[:space:]:/])(build|test|tests|e2e|playwright|vitest|jest|pytest|tox|nox|bench)([-:][^[:space:]]+)?([[:space:]]|$)|emulators:(exec|start)|cargo (build|test)|go (build|test)|gradlew?[[:space:]]|mvnw?[[:space:]]|xcodebuild|flutter (build|test)|docker (build|compose)'
+default_heavy_re='(^|[[:space:]:/])(build|test|tests|e2e|playwright|vitest|jest|pytest|tox|nox|bench)([-:][^[:space:]]+)?([[:space:]]|$)|emulators:(exec|start)|(rspec|cypress|phpunit|nextest)([[:space:]]|$)|dotnet (build|test|publish)|cargo (build|test)|go (build|test)|gradlew?[[:space:]]|mvnw?[[:space:]]|xcodebuild|flutter (build|test)|docker (build|compose)'
 heavy_re="${FORGE_GATE_HEAVY_RE:-$default_heavy_re}"
 if [[ -n "${FORGE_GATE_HEAVY:-}" ]]; then
   heavy="$FORGE_GATE_HEAVY"
@@ -88,7 +88,7 @@ slot_is_stale() {
   if [[ -f "$d/pid" ]]; then
     pid=$(cat "$d/pid" 2>/dev/null || true)
     [[ -z "$pid" ]] && return 0
-    kill -0 "$pid" 2>/dev/null && return 1
+    { kill -0 "$pid" 2>/dev/null || ps -p "$pid" >/dev/null 2>&1; } && return 1   # `kill -0` fails for another user's
     return 0
   fi
   # GNU first: `stat -f` there means the file system, and prints it before it fails.
@@ -100,6 +100,8 @@ slot_is_stale() {
 acquire_slot() {
   local root="$1" n="$2" i d
   mkdir -p "$root"
+  # A `.reclaim` left by a waiter that was killed in that moment.
+  [[ -z "$(find "$root/.reclaim" -maxdepth 0 -mmin +1 2>/dev/null)" ]] || rmdir "$root/.reclaim" 2>/dev/null
   for ((i = 1; i <= n; i++)); do
     d="$root/slot.$i"
     if mkdir "$d" 2>/dev/null; then
@@ -107,13 +109,17 @@ acquire_slot() {
       slot_dir="$d"
       return 0
     fi
-    if slot_is_stale "$d"; then
-      rm -rf "$d"
+    # One waiter at a time takes over a stale slot: checking and removing are two steps, and a second waiter would
+    # otherwise remove the slot the first one has just made its own.
+    if slot_is_stale "$d" && mkdir "$root/.reclaim" 2>/dev/null; then
+      slot_is_stale "$d" && rm -rf "$d"
       if mkdir "$d" 2>/dev/null; then
         echo $$ >"$d/pid"
         slot_dir="$d"
+        rmdir "$root/.reclaim"
         return 0
       fi
+      rmdir "$root/.reclaim"
     fi
   done
   return 1
@@ -127,7 +133,11 @@ if [[ "$heavy" == "1" ]]; then
     if [[ -n "$common" && "$common" != /* ]]; then
       common="$project_root/$common"
     fi
-    [[ -n "$common" && -d "$common" ]] && slot_root="$common/forge-gate-slots"
+    if [[ -n "$common" && -d "$common" ]]; then
+      slot_root="$common/forge-gate-slots"
+    else
+      slot_root="${TMPDIR:-/tmp}/forge-gate-slots-$(id -u)"   # not a git repository
+    fi
   fi
   if [[ -n "$slot_root" ]]; then
     slots="${FORGE_HEAVY_SLOTS:-2}"
@@ -158,7 +168,13 @@ if [[ "$heavy" == "1" && "$qos" != "none" ]]; then
 fi
 
 run_start=$(date +%s)
-(cd "$run_dir" && "${prefix[@]+"${prefix[@]}"}" "$@") >"$log" 2>&1
+# In the background and waited for, so a signal is handled at once: bash runs a trap only between commands.
+(cd "$run_dir" && exec "${prefix[@]+"${prefix[@]}"}" "$@") >"$log" 2>&1 &
+child=$!
+stop_child() { kill -TERM "$child" 2>/dev/null; pkill -TERM -P "$child" 2>/dev/null; wait "$child" 2>/dev/null; }
+trap 'stop_child; exit 130' INT
+trap 'stop_child; exit 143' TERM
+wait "$child"
 code=$?
 ran=$(( $(date +%s) - run_start ))
 release_slot

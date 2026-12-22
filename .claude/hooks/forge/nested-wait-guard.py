@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nested-wait guard (PreToolUse hook, matcher Agent|SubagentHandback, Forge-owned).
+"""Hand-back guard (PreToolUse hook, matcher Agent|SubagentHandback, Forge-owned).
 
 1. `Agent` called inside a subagent with `run_in_background`: refused. In the foreground the report comes back as the
    tool result, several calls in one message still run in parallel, and there is nothing left to wait for.
@@ -30,6 +30,11 @@ own background work" (it stopped with background work of its own and may resume)
 record of an id counts: a later echo of a `backgroundTaskId` (an output-reading tool) or a launch record seen after the
 item's final notification does not make it pending again. Both the current `Agent` tool and the legacy `Task` tool
 name are recognised.
+
+A notification can also never come, or say "waiting on its own background work" with no word after it, although the
+agent has long finished (124 of 125 pending agents in 11,088 saved transcripts). So before an agent counts as pending,
+its own transcript (`agent-<id>.jsonl` beside the caller's) is read: an agent that ended its turn or handed back, was
+not written to since, and has no unfinished work of its own, is finished (`finished_by_itself`).
 
 Allowed anyway:
   - a real STOP: the message has a `status: blocked` field, a `blockers:` field with a STOP number, and a `nested:`
@@ -312,6 +317,49 @@ def scan(records: list[dict[str, Any]]) -> Scan:
     return Scan(pending, list(items.values()), denials)
 
 
+def finished_by_itself(folder: str, agent_id: str, depth: int = 0) -> bool:
+    """Whether the agent's own transcript shows that it has ended: its last message ends a turn or is a hand-back that
+    went through, and what it launched itself has ended too. False when the transcript is missing or unreadable."""
+    path = os.path.join(folder, f"agent-{agent_id}.jsonl")
+    if depth > 4 or not re.fullmatch(r"[\w-]+", agent_id):
+        return False
+    last: dict[str, Any] = {}
+    handed_back: set[str] = set()
+    ended = False
+    try:
+        with open(path, "rb") as handle:
+            for line in handle:
+                if b'"type":"user"' not in line and b'"type":"assistant"' not in line and b'"type": "' not in line:
+                    continue
+                try:
+                    record = json.loads(line.decode("utf-8", errors="replace"))
+                except ValueError:
+                    continue
+                if not isinstance(record, dict) or record.get("type") not in ("user", "assistant"):
+                    continue
+                last = record
+                blocks = message_blocks(record)
+                if record["type"] == "assistant":
+                    handed_back |= {str(b.get("id")) for b in blocks if b.get("type") == "tool_use" and b.get("name") == TOOL_NAME}
+                    message = record.get("message") if isinstance(record.get("message"), dict) else {}
+                    ended = message.get("stop_reason") in ("end_turn", "stop_sequence") and not any(
+                        b.get("type") == "tool_use" for b in blocks)
+                else:  # a user record after the end is a new message to the agent, except the result of its hand-back
+                    ended = any(b.get("type") == "tool_result" and b.get("is_error") is not True
+                                and str(b.get("tool_use_id")) in handed_back for b in blocks)
+        if not last or not ended:
+            return False
+        own = scan(load_records(path)).pending
+    except OSError:
+        return False
+    return all(item.kind == "agent" and finished_by_itself(folder, item.id, depth + 1) for item in own)
+
+
+def still_running(pending: list[Pending], folder: str) -> list[Pending]:
+    """The pending items without the agents whose own transcript, in `folder`, shows that they have finished."""
+    return [item for item in pending if item.kind != "agent" or not finished_by_itself(folder, item.id)]
+
+
 def pending_work(records: list[dict[str, Any]]) -> list[Pending]:
     """The launched agents and background shells that have not finished, in launch order."""
     return scan(records).pending
@@ -496,6 +544,7 @@ def check(payload: Any, root: str) -> int:
     except OSError as error:
         return fail_open(root, f"transcript unreadable ({error.__class__.__name__})", path=path, **ids)
     result = scan(records)
+    result = result._replace(pending=still_running(result.pending, os.path.dirname(path)))
     if not result.pending:
         return 0
     tool_input = payload.get("tool_input")
