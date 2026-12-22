@@ -72,16 +72,12 @@ Map what you find:
 
 ### Step 3: Constitution Check
 
-Cross-reference the request against the constitution, as facts:
+Cross-reference the request against the constitution, as facts; the report's Constitution Constraints names every one of them:
 - The architecture rules (layer boundaries, dependency rules) that govern the code the request touches
 - The NON-NEGOTIABLE rules that apply to that code
 - The constitution patterns that govern code of this kind
 
-Constitution Constraints (Phase 4) names every architecture rule and every NON-NEGOTIABLE rule that applies.
-
 ## PHASE 3: External Research (Signal-Based)
-
-**This phase is conditional.** Only run web research when signals justify it.
 
 ### Step 1: Signal Scan
 
