@@ -113,10 +113,12 @@ Source: `.claude/commands/_agent-assignment.md`, `.claude/commands/frg/breakdown
 
 A generic Claude asked to "add an endpoint" will happily write a fresh helper next to an existing one. Forge's implementing agents (architect, api-designer, backend, frontend, mobile, db) are built to resist that.
 
-- **Reuse check.** Before writing any new exported symbol (function, type, constant map, component, database function or view), the agent searches the source by name, by signature and by meaning, and reuses or extends what exists. Something it needs in a second module moves to the shared layer in the same task instead of being copied. Before copying a neighbour's pattern it counts that pattern's copies (`scripts/forge/ratchet.py copies`, or a text search when ratchets are not set up); when its code would be the second copy, it uses or creates the shared definition instead, unless the task or plan keeps the copy by the user's answer. It reports one `Reuse check:` line per new export, stating what it searched, what it found and what it decided. The code-reviewer does not trust these lines and repeats the search (see [machine checks](machine-checks.md)).
+- **Reuse check.** Before writing any new exported symbol (function, type, constant map, component, database function or view), the agent searches the source by name, by signature and by meaning, and reuses or extends what exists. It never writes the second copy of a block: it uses or extracts the shared definition when that stays within the task's files and their direct consumers, and otherwise stops and reports the copy. Before copying a neighbour's pattern it counts that pattern's copies (`scripts/forge/ratchet.py copies`, or a text search when ratchets are not set up). A copy the user's answer keeps stays. It reports one `Reuse check:` line per new export, stating what it searched, what it found and what it decided. The code-reviewer does not trust these lines and repeats the search (see [machine checks](machine-checks.md)).
 - **Comment rule.** A doc comment only on public API whose name and types do not already say it all, one or two lines; inline comments only for a reason, an invariant, a non-obvious decision or a file that must stay in step. Never ticket, spec, AC, task or phase ids, dates or history in a comment. The devops-engineer and migration-engineer carry the same rule.
 - **Test rules.** Tests follow `.claude/commands/_test-rules.md`.
 - **Scope.** Read before editing, check `constitution.md` and `.claude/memory/MEMORY.md` first, change only what the task needs (consolidating a copy the change touches is allowed), run the type checker and linter afterwards.
+
+The agent files carry a short form of the reuse and comment rules. The full form, with the count of copies and the report line, is in the prompt that `/frg:implement` and `/frg:fix` paste (`_implement-pipeline.md` → "Implementer Rules"), so an implementer reads it once. The short form is what a repair agent works by, and an agent you launch directly.
 
 When `/frg:implement` launches one of them it adds its own rules on top: the task's files, change details, criteria and the decisions it cites (verbatim, with their source), the constitution sections that govern those layers, the search scopes and registry for the reuse check, the "Existing types" rules pasted verbatim, and "make only the changes described". See [build to finish](feature-flow-build-to-finish.md).
 
@@ -167,19 +169,19 @@ Source: `.claude/templates/agents/backend-engineer.template.md`
 
 ### frontend-engineer
 
-Builds UI components, styling, routes and client state along SOLID, DRY and KISS. Its styling rules are specific: edit styles only on the targeted component, never on parents or wrappers; look for specificity conflicts before reaching for `!important`; confirm in a browser screenshot that a style change took effect. It checks components in loading, error, empty and populated states. It is one of the browser agents (Chrome DevTools tools).
+Builds UI components, styling, routes and client state along SOLID, DRY and KISS. Its styling rules are specific: edit styles on the targeted component, and on a parent or wrapper only when the cause is there; look for specificity conflicts before reaching for `!important`; confirm in a browser screenshot that a style change took effect. It checks components in loading, error, empty and populated states. It is one of the browser agents (Chrome DevTools tools).
 
 Source: `.claude/templates/agents/frontend-engineer.template.md`
 
 ### mobile-engineer
 
-The mobile counterpart: typed navigation and deep links, native modules, app lifecycle, permission requests that degrade gracefully, offline-first data, 60 fps rendering, iOS and Android build configuration. It tests on both platforms for cross-platform changes and never writes platform-specific logic without a platform guard. Created instead of the frontend-engineer for mobile-only projects.
+The mobile counterpart: typed navigation and deep links, native modules, app lifecycle, permission requests that degrade gracefully, a defined behaviour without a network (offline data where the spec asks for it), 60 fps rendering, iOS and Android build configuration. It tests on both platforms for cross-platform changes and never writes platform-specific logic without a platform guard. Created instead of the frontend-engineer for mobile-only projects.
 
 Source: `.claude/templates/agents/mobile-engineer.template.md`
 
 ### db-engineer
 
-Schema design (3NF unless a performance reason is documented, NOT NULL by default, real data types, constraints in the database rather than only in code), migrations and query optimisation. Its migration rules: one logical change per migration, always a down migration, never mix data and schema changes, test that migrations reverse, and never delete data without the user's explicit confirmation. Every index gets a stated purpose.
+Schema design (3NF unless a performance reason is documented, NOT NULL by default, real data types, constraints in the database rather than only in code), migrations and query optimisation. Its migration rules: one logical change per migration, an applied migration is never edited, a down migration unless the project is forward-only, never mix data and schema changes, run only against a local or test database, and never delete data unless the task or spec records the user's approval. An index is added where it pays, with the query it serves.
 
 Source: `.claude/templates/agents/db-engineer.template.md`
 

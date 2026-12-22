@@ -5,6 +5,27 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.72.3] - 2026-12-22
+
+The fourth group of the agent review: `backend-engineer`, `frontend-engineer`, `mobile-engineer`, `db-engineer`, and the rules that nine agents share.
+
+### Fixed
+- **The implementer no longer reads the same rules twice.** The reuse rule (about 150 words) and the comment rule (about 90) stood in the agent files and again in the prompt `/frg:implement` and `/frg:fix` paste. The full rules stay in the prompt; the agent files carry a short form, for the launches that get no such prompt: a repair agent, or an agent you launch yourself. `architect`, `api-designer`, `qa-engineer`, `devops-engineer` and `migration-engineer` get it too.
+- **One answer to a copy outside the task.** The agent files said to move it to the shared layer "in this task"; the prompt said to stop and report when that leaves the task's files and their direct consumers. The short form says the same as the prompt.
+- **`db-engineer`'s migration rules contradicted each other**: "forward-only" beside "always include a down migration". An applied migration is never edited; a down migration is written unless the project's tool or the constitution makes migrations forward-only. Migrations run on a local or test database only. Data is deleted only when the task or spec records the user's approval; an agent cannot ask for it. An index is added where the query plan or the size shows it pays, not for every filtered column.
+- **`frontend-engineer`** was forbidden to touch a parent's styles, also when the cause is there; it may, and says so. "Use {{STYLING}} utility classes" made no sense for a project styled another way.
+- **`mobile-engineer`** treated offline storage and sync as a principle of every feature; it follows the spec or the constitution. Without a simulator or emulator it says so instead of claiming the check.
+- Rules these agents stated two or three times (validation, constitution, type check, scope) are stated once.
+
+### Changed
+- Tests: the short rules are identical in all nine agents, the prompt carries the full ones, and no agent repeats 20 or more words of the prompt.
+- Docs: `docs/agents.md`.
+- Template version: 1.72.2 → 1.72.3
+
+### For existing projects
+- `update.sh` merges the agents; your own edits to them are kept. No setting changes.
+- MEASURED-PLACEHOLDER
+
 ## [1.72.2] - 2026-12-22
 
 The third group of the agent review: `architect`, `api-designer`, and the `spec-gate`, `plan-gate` and `breakdown-gate` checklists.
