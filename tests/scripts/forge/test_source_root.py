@@ -180,6 +180,26 @@ class WrapperScriptTests(WrapperCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("not under the source root", done.stderr)
 
+    def test_ratchet_rebase_takes_the_integration_state_and_only_that(self) -> None:
+        baseline = os.path.join(self.wrapper, ".claude", "b.json")
+        self.write(".claude/b.json", json.dumps({"note": "kept", "baselines": {"lines": 1}}))
+        self.set_profile({"integrationRef": "origin/x", "sourceIntegrationRef": "main", "baselineFile": ".claude/b.json",
+                          "ratchets": [{"name": "lines", "countCommand": "cat app/src/*.py | wc -l"}]})
+        args = ("ratchet.py", "rebase", "--profile", self.profile_path)
+        refused = self.run_script(*args)  # `feature` holds a commit of its own
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("commits that are not on main", refused.stderr)
+        git(self.app, "checkout", "-q", "main")
+        self.write("app/src/loose.py", "x = 1\n")
+        self.assertIn("uncommitted", self.run_script(*args).stderr)
+        os.remove(os.path.join(self.app, "src", "loose.py"))
+        done = self.run_script(*args)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "lines=4 (baseline 1) RAISED"), done.stderr)
+        with open(baseline, encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual((data["note"], data["baselines"], data["sourceSha"], data["sourceIntegrationRef"]),
+                         ("kept", {"lines": 4}, self.base, "main"))
+
     def test_forbidden_forms_are_searched_in_both_repositories(self) -> None:
         self.write("app/src/money.py", "def round_money():\n    pass\n")
         self.write("app/dist/out.py", "to_fixed(2)\n")

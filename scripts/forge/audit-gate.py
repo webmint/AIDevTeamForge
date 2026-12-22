@@ -186,13 +186,13 @@ def blocking_issues(repo: str, gate: dict) -> tuple[list[dict], str | None]:
     return sorted(found, key=lambda issue: issue["number"]), None
 
 
-def is_remediation(repo: str, ref: str, spec_dir: str, spec_file: str) -> bool:
-    """Whether the merged spec in `spec_dir` recorded a remediation line in its spec file."""
+def is_remediation(repo: str, ref: str, commit: str, spec_dir: str, spec_file: str) -> bool:
+    """Whether the merged spec in `spec_dir` recorded a remediation line in its spec file. A directory renamed since is
+    read at `commit`, which added its summary."""
     name = spec_file.rsplit("/", 1)[-1]
-    try:
-        text = git_read.text(repo, "show", f"{ref}:{spec_dir}/{name}")
-    except git_read.GitError:
-        return False
+    text = git_read.try_text(repo, "show", f"{ref}:{spec_dir}/{name}")
+    if text is None:
+        text = git_read.try_text(repo, "show", f"{commit}:{spec_dir}/{name}") or ""
     return bool(REMEDIATION_LINE.search(text))
 
 
@@ -253,8 +253,9 @@ def compute(repo: str, gate: dict, ref: str, issues: list[dict] | None = None, u
         last = {"report": path, "commit": commit[:10], "date": date}
 
     since = f"{audits[0][0]}..{ref}" if audits else ref
-    dirs = sorted({p.rsplit("/", 1)[0] for _, _, p in added_files(repo, since, gate["mergedSpecMarker"])})
-    remediation = [d for d in dirs if is_remediation(repo, ref, d, gate["specFile"])]
+    commits = {p.rsplit("/", 1)[0]: commit for commit, _, p in added_files(repo, since, gate["mergedSpecMarker"])}
+    dirs = sorted(commits)
+    remediation = [d for d in dirs if is_remediation(repo, ref, commits[d], d, gate["specFile"])]
     merged = [d for d in dirs if d not in remediation]
     if issues is None:
         issues, unknown = blocking_issues(repo, gate)
@@ -449,7 +450,8 @@ def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, l
         start, fix = START_LINE.search(text), REMEDIATION_LINE.search(text)
         if fix and state["triage"] is not False:
             notes.append(f"{spec}: remediation of {fix.group(1)} — allowed")
-        elif start and int(start.group(1)) < int(start.group(2)):
+        elif start and int(start.group(1)) < int(start.group(2)) and (
+                start.group(3) == "none" or matches(start.group(3), gate["auditReports"])):  # as `start-line` prints it
             notes.append(f"{spec}: started at {start.group(1)}/{start.group(2)} after {start.group(3)}, in flight — allowed")
         else:
             passed = False

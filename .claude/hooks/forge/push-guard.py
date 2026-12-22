@@ -33,6 +33,9 @@ Rules (a denial names one):
 - G6  no credential or token reads or key changes: `git credential*`, `gh auth token|login|
       logout|refresh|setup-git|switch`, `gh auth status --show-token`, `gh ssh-key add|delete`,
       `gh repo deploy-key add|delete`.
+- G8  wrapper projects (SOURCE_ROOT of the config is a git repository of its own): no push and no
+      `gh pr create` from inside that repository; it is the client's, and the user pushes it.
+      SOURCE_REPO_PUSH "allow" in the config lifts this rule; G1-G7 stay.
 - G7  no git configuration that re-routes pushes, credentials or hooks: `git config` of alias.*,
       remote.*.push|pushurl|url|mirror, remote.pushDefault, branch.*.pushRemote|remote|merge,
       push.*, url.*.insteadOf|pushInsteadOf, include*, core.hooksPath, core.sshCommand,
@@ -135,7 +138,8 @@ class Config:
     """The push destination rules in effect."""
 
     def __init__(self, remote=DEFAULT_REMOTE, prefixes=DEFAULT_PREFIXES,
-                 default_branch=DEFAULT_BRANCH):
+                 default_branch=DEFAULT_BRANCH, client=None):
+        self.client = client  # the wrapped repository agents never push from, or None
         self.remote = remote
         self.prefixes = tuple(prefixes)
         self.default_branch = default_branch
@@ -554,6 +558,14 @@ def check_dst(dst, cfg):
                    % (dst, ", ".join(p + "*" for p in cfg.prefixes), cfg.remote))
 
 
+def check_client(eff, st, what):
+    """G8: refuse `what` in the wrapped client repository (an unknown directory passes; G1-G7 still apply)."""
+    client = st["config"].client
+    if client and eff and (os.path.realpath(eff) + os.sep).startswith(client + os.sep):
+        raise Deny("G8", "%s from the client's repository %s" % (what, os.path.basename(client)),
+                   "Agents never push the client's repository; tell the user its branch and commit")
+
+
 def current_branch(cwd, st):
     """G1: the branch checked out in cwd (`git rev-parse --abbrev-ref HEAD`); any doubt denies."""
     if cwd is None or st["git_dir_env"]:
@@ -710,6 +722,7 @@ def do_git(args, st, xargs=False):
     if xargs and sub[0] in ("push", "config", "remote", "send-pack", "http-push"):
         raise Deny("G1", "git %s under xargs (operands unknown)" % sub[0])
     if sub[0] == "push":
+        check_client(eff, st, "a push")
         check_push(rest, st, eff)
     elif sub[0] == "config":
         check_config(rest)
@@ -951,6 +964,9 @@ def run_segment(seg, st, depth):
     elif b == "git":
         do_git(args, st, xargs)
     elif b == "gh":
+        words = [w for w, _ in args if not w.startswith("-")]
+        if words[:2] == ["pr", "create"]:
+            check_client(st.cwd, st, "gh pr create")
         do_gh(args, xargs)
     elif b in PKG_RUNNERS:
         do_pkg(args, st, depth)
@@ -1006,6 +1022,23 @@ def text_value(data, key, default):
     return value.strip() if isinstance(value, str) and value.strip() else default
 
 
+def client_repo(env, cwd, data):
+    """The real path of SOURCE_ROOT when it is a git repository of its own, else None."""
+    root = text_value(data, "SOURCE_ROOT", ".")
+    if root == "." or text_value(data, "SOURCE_REPO_PUSH", "deny").lower() == "allow":
+        return None
+    base = env.get("CLAUDE_PROJECT_DIR")
+    folder = os.path.abspath(cwd)
+    while not base:
+        if os.path.isfile(os.path.join(folder, ".claude", "project-config.json")):
+            base = folder
+        elif os.path.dirname(folder) == folder:
+            return None
+        folder = os.path.dirname(folder)
+    path = os.path.realpath(os.path.join(base, root))
+    return path if os.path.exists(os.path.join(path, ".git")) else None
+
+
 def settings(env, cwd):
     """(active, Config) from the environment and the project config."""
     force = env.get("FORGE_PUSH_GUARD", "").strip()
@@ -1015,7 +1048,7 @@ def settings(env, cwd):
     active = force == "1" or is_autonomous(data)
     cfg = Config(text_value(data, "PUSH_REMOTE", DEFAULT_REMOTE),
                  parse_prefixes(data.get("PUSH_BRANCH_PREFIXES")),
-                 text_value(data, "DEFAULT_BRANCH", DEFAULT_BRANCH))
+                 text_value(data, "DEFAULT_BRANCH", DEFAULT_BRANCH), client_repo(env, cwd, data))
     return active, cfg
 
 

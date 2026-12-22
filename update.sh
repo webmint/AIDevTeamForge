@@ -790,6 +790,12 @@ echo "$DERIVED_UPDATE" | while IFS= read -r line; do
     baseline_dir="$TARGET_DIR/$tgt_dirname/.baseline"
   fi
   baseline_name="$(basename "$tgt")"
+  if [ -f "$baseline_dir/$baseline_name" ] && old_text="$(git -C "$TEMPLATE_DIR" show "v$TARGET_VERSION:$(echo "$line" | cut -f1)" 2>/dev/null)"; then
+    # Lines of the installed version's template that the saved baseline lacks (a line with a placeholder says nothing).
+    if grep -v '{{' <<< "$old_text" | grep '[^[:space:]]' | grep -qvxFf "$baseline_dir/$baseline_name"; then
+      warn "OLD BASELINE  $tgt was not merged by an earlier update (a conflict left unresolved?); changes since then come again and may conflict"
+    fi
+  fi
   if [ -f "$baseline_dir/$baseline_name" ]; then
     merged "THREE-WAY MERGE  $tgt (template diff applied, project customizations preserved)"
   else

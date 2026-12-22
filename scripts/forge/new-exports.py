@@ -6,7 +6,8 @@ of the diff with this script and searches for each one itself. Which declaration
 `.claude/quality-profile.json` → `newExports.patterns`, one entry per language:
 
   {"files": ["<glob>", ...], "exclude": ["<glob>", ...], "regex": "<pattern with one capture group: the name>"}
-  {"files": ["<glob>", ...], "exclude": [...], "kind": "file"}     # every added file is one export, named by its stem
+  {"files": ["<glob>", ...], "exclude": [...], "kind": "file"}     # every added file is one export, named by its stem,
+                                                                     # or by <directory>/<stem> when the stem repeats
 
 The script ships no patterns (an unset `newExports` is handled as the exit codes below say). Example entries (data
 for the binding, not defaults): top-level Python definitions `{"files": ["src/**/*.py"], "exclude": ["**/test_*.py"],
@@ -14,7 +15,9 @@ for the binding, not defaults): top-level Python definitions `{"files": ["src/**
 "kind": "file"}`.
 
 A name is new when an added line of a matching file declares it and no file of the same entry declared it at the base
-revision, so a redefinition, a move or a `create or replace` of an existing object is not listed. A definition that
+revision, so a redefinition in its own file or a move is not listed. A name that another file declared at the base and
+still declares is a likely copy: it is listed with ` (also in <path>)`. Two exceptions: a `.sql` file (a later migration
+redefines an object), and a name that three or more files declared at the base (a convention such as `Props` or `GET`). A definition that
 moves between files stays known when the pattern's `regex` is unchanged: the base profile's files for that regex count
 too (read with `git show <base>:<profile>`; an absent or unparseable base profile means the branch globs only).
 
@@ -99,12 +102,13 @@ def base_pattern_globs(repo: str, base: str, profile_path: str | None, entry: di
 
 
 def base_names(repo: str, base: str, pathspecs: list[str], entries: list[dict],
-               profile_path: str | None = None) -> list[set[str]]:
-    """Per entry, the names its files declared at the base revision (regex entries) or their stems (file entries).
+               profile_path: str | None = None) -> list[dict[str, set[str]]]:
+    """Per entry, the names its files declared at the base revision (regex entries) or their stems (file entries), each
+    with the files that declared it.
     A regex entry also counts the names that its regex captures in the base files matched by the base profile's
     pattern with the identical regex, so a definition that moves between files keeps its identity. Names have
     `"` dropped, as the names of the added lines do."""
-    names: list[set[str]] = [set() for _ in entries]
+    names: list[dict[str, set[str]]] = [{} for _ in entries]
     old_globs = {i: base_pattern_globs(repo, base, profile_path, e) for i, e in enumerate(entries)}
     roots = sorted({literal_root(spec.removeprefix(":(glob)")) for spec in pathspecs}
                    | {literal_root(g) for globs in old_globs.values() for g in globs})
@@ -113,7 +117,7 @@ def base_names(repo: str, base: str, pathspecs: list[str], entries: list[dict],
     for path in listing:
         index = entry_of(path, entries)
         if index is not None and entries[index].get("kind") == "file":
-            names[index].add(stem(path))
+            names[index].setdefault(stem(path), set()).add(path)
         elif index is not None:
             regex_files.append((path, index))
         regex_files += [(path, i) for i, globs in old_globs.items()
@@ -122,14 +126,38 @@ def base_names(repo: str, base: str, pathspecs: list[str], entries: list[dict],
         request = "".join(f"{base}:./{path}\n" for path, _ in regex_files).encode()
         blob = git_read.run(repo, "cat-file", "--batch", data=request)
         offset = 0
-        for _path, index in regex_files:
+        for path, index in regex_files:
             header_end = blob.index(b"\n", offset)
             size = int(blob[offset:header_end].split()[2])
             text = blob[header_end + 1:header_end + 1 + size].decode("utf-8", "replace")
             offset = header_end + 1 + size + 1
             pattern = re.compile(entries[index]["regex"], re.MULTILINE)
-            names[index].update(m.group(1).replace('"', "") for m in pattern.finditer(text))
+            for m in pattern.finditer(text):
+                names[index].setdefault(m.group(1).replace('"', ""), set()).add(path)
     return names
+
+
+CONVENTION = 3  # a name that this many files declared at the base is a convention of the framework, not a definition
+
+
+def still_declared(repo: str, path: str, entry: dict, name: str) -> bool:
+    """Whether the working tree's file still declares the name (a file entry: still exists)."""
+    full = os.path.join(repo, path)
+    if entry.get("kind") == "file":
+        return os.path.isfile(full)
+    pattern = re.compile(entry["regex"])
+    hits = (pattern.search(line) for line in git_read.file_lines(full) or [])
+    return any(hit and hit.group(1).replace('"', "") == name for hit in hits)
+
+
+def copied_from(repo: str, path: str, entry: dict, name: str, declared: set[str]) -> str | None:
+    """The other file that declared the name at the base and still does, so the added one is a copy; None when the name
+    is redefined in place, moved, or a convention."""
+    if path in declared or path.endswith(".sql") or len(declared) >= CONVENTION:
+        return None
+    if not all(still_declared(repo, other, entry, name) for other in declared):
+        return None
+    return min(declared)
 
 
 def new_exports(repo: str, base: str, entries: list[dict], profile_path: str | None = None) -> list[tuple[str, int, str]]:
@@ -142,8 +170,13 @@ def new_exports(repo: str, base: str, entries: list[dict], profile_path: str | N
     for path in sorted(added.files):
         index = entry_of(path, entries)
         if index is not None and entries[index].get("kind") == "file":
-            name = stem(path)
-            if name not in known[index] and (index, name) not in seen:
+            name, declared = stem(path), known[index].get(stem(path), set())
+            if declared or (index, name) in seen:
+                # `index`, `page`: the directory names the export. A file whose namesake is gone was moved.
+                if path in declared or not all(still_declared(repo, other, entries[index], name) for other in declared):
+                    continue
+                name = f"{os.path.basename(os.path.dirname(path)) or '.'}/{name}"
+            if (index, name) not in seen:
                 seen.add((index, name))
                 found.append((path, 1, name))
     patterns = [re.compile(e["regex"]) if e.get("kind") != "file" else None for e in entries]
@@ -153,9 +186,15 @@ def new_exports(repo: str, base: str, entries: list[dict], profile_path: str | N
             continue
         hit = patterns[index].search(text)
         name = hit.group(1).replace('"', "") if hit else ""
-        if hit and name not in known[index] and (index, name) not in seen:
-            seen.add((index, name))
-            found.append((path, number, name))
+        if not hit or (index, name) in seen:
+            continue
+        other = None
+        if name in known[index]:
+            other = copied_from(repo, path, entries[index], name, known[index][name])
+            if other is None:
+                continue
+        seen.add((index, name))
+        found.append((path, number, f"{name} (also in {other})" if other else name))
     return found
 
 

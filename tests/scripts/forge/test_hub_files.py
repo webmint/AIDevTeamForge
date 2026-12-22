@@ -111,6 +111,17 @@ class HubFilesTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.splitlines(), ["hub 3/3 src/app/hub.ts", "hub-files: 1 hub(s) (3 feature commit(s) on main, threshold 3)"])
 
+    def test_a_renamed_hub_keeps_its_count_and_a_deleted_one_is_gone(self) -> None:
+        self.git("mv", "src/app/root.ts", "src/app/main.ts")
+        self.commit("chore: rename")
+        self.write("src/app/main.ts", "after the rename\n")
+        self.commit("feat(z): z")
+        lines = self.run_hubs("list").stdout.splitlines()
+        self.assertEqual([line for line in lines if "root.ts" in line], [])
+        self.git("rm", "-q", "src/app/main.ts")
+        self.commit("chore: gone")
+        self.assertNotIn("src/app/main.ts", self.run_hubs("list").stdout)
+
     def test_an_unset_integration_ref_reads_head(self) -> None:
         self.write(".claude/quality-profile.json", json.dumps({"integrationRef": "", "hubFiles": HUBS}))
         result = self.run_hubs("list")

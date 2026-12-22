@@ -163,7 +163,8 @@ def norm_path(repo: str, path: str) -> str:
                 path = rel
                 break
     path = os.path.normpath(path).replace(os.sep, "/")
-    return path[2:] if path.startswith("./") else path
+    # `<SOURCE_ROOT>/src/a` and `src/a` are one file, so one finding.
+    return quality_profile.source_path(path, repo)
 
 
 def resolve(repo: str, path: str) -> str | None:
@@ -184,6 +185,18 @@ def install_date(repo: str) -> str:
     out = git_read.try_text(repo, "log", "--diff-filter=A", "--format=%at", "--", ".claude/template-version")
     stamps = [int(token) for token in (out or "").split() if token.isdigit()]
     return utc_day(min(stamps)) if stamps else datetime.date.today().isoformat()
+
+
+def renamed_to(repo: str, path: str) -> str | None:
+    """Where the file at `path` lives now, when git recorded it as renamed (also more than once); None otherwise."""
+    out = git_read.try_text(quality_profile.source_root(repo), "log", "-M", "--diff-filter=R", "--name-status", "--format=",
+                            "--relative", "-n", "2000") or ""
+    moves = [line.split("\t") for line in reversed(out.splitlines()) if line.startswith("R")]  # oldest first
+    current = path
+    for _score, old, new in (move for move in moves if len(move) == 3):
+        if git_read.unquote(old) == current:
+            current = git_read.unquote(new)
+    return current if current != path and resolve(repo, current) else None
 
 
 def shallow(repo: str) -> bool:
@@ -274,6 +287,21 @@ class Record:
             handle.write(f"- {kind} {date} {rest}\n")
         self.events.append((kind, date, rest))
         self.events.sort(key=lambda e: (e[1], ORDER[e[0]], e[2]))
+
+    def move(self, path: str) -> None:
+        """Point the record at the file's new path; its id, and so its history, stays."""
+        with open(self.path, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(re.sub(r"(?m)^File: .*$", lambda _m: f"File: {path}", text, count=1))
+        self.fields["File"] = path
+
+    def reopen(self, date: str, report: str) -> None:
+        """A `seen` after the last `closed`: on the same day the close would win (events sort by day), so one day later."""
+        closed = max((d for k, d, _r in self.events if k == "closed"), default="")
+        if date <= closed:
+            date = (datetime.date.fromisoformat(closed) + datetime.timedelta(days=1)).isoformat()
+        self.append("seen", date, report)
 
 
 def register_dir(repo: str) -> str:
@@ -371,6 +399,10 @@ def cmd_check(repo: str, report: str, date: str) -> dict:
             continue
         if record.state not in ("open", "accepted"):
             continue
+        if resolve(repo, record.file) is None:
+            moved = renamed_to(repo, norm_path(repo, record.file))
+            if moved:
+                record.move(moved)
         if quote_present(repo, record):
             if record.state == "open" and not record.has("seen", report):
                 record.append("seen", date, report)
@@ -438,10 +470,11 @@ def cmd_add(repo: str, report: str, date: str, findings: list[dict], since: str,
             out["not_registered"]["short quote"] += 1
             continue
         fid = finding_id(path, rule, quote)
-        match = known.get(fid)
+        match = known.get(fid) or next((r for r in known.values() if not r.debt and norm_path(repo, r.file) == path
+                                        and r.fields.get("Rule") == rule and r.quote == norm(quote)), None)
         if match is None:
             evidence = [norm(line) for line in item["evidence"].splitlines()]
-            match = next((r for r in known.values() if not r.debt and r.state in ("open", "accepted") and r.file == path
+            match = next((r for r in known.values() if not r.debt and r.state in ("open", "accepted") and norm_path(repo, r.file) == path
                           and r.fields.get("Rule") == rule and len(r.quote) >= MIN_QUOTE
                           and any(r.quote in line for line in evidence)), None)
         if match is not None:
@@ -449,7 +482,7 @@ def cmd_add(repo: str, report: str, date: str, findings: list[dict], since: str,
             if match.state == "accepted":
                 out["accepted"] += 1
             elif match.state == "closed":
-                match.append("seen", date, report)
+                match.reopen(date, report)
                 out["reopened"] += 1
                 if match.fields.get("Severity") == "High":
                     open_high += 1
@@ -597,6 +630,9 @@ def main(argv: list[str] | None = None, repo: str = REPO) -> int:
                     raise InputError("a shallow clone dates every old line at its boundary commit: run "
                                      "`git fetch --unshallow`, or pass --since YYYY-MM-DD")
                 since = install_date(repo)
+                if git_read.try_text(repo, "log", "-1", "--format=%H", "--", ".claude/template-version") in (None, "", "\n"):
+                    print("audit-register: the install is not in this repository's history, so only lines not committed "
+                          f"before today ({since}) count as new code; pass --since YYYY-MM-DD for another day", file=sys.stderr)
             print(json.dumps(cmd_add(repo, args.report, report_date(args.report, args.date),
                                      load_findings(args.findings), since, read), indent=1))
         elif args.cmd in ("accept", "close"):

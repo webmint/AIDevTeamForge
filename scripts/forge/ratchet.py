@@ -10,6 +10,12 @@ command may run any tool the project uses, e.g. a clone detector such as jscpd o
 Usage:
   python3 scripts/forge/ratchet.py check  [name ...] [--profile <path>]   # exit 1 on growth, a missing baseline or a failed command
   python3 scripts/forge/ratchet.py update [name ...] [--profile <path>]   # lower baselines; set missing ones; never raises one
+  python3 scripts/forge/ratchet.py rebase [--profile <path>]
+      # wrapper projects: the baselines live in the wrapper, so other people's merges into the source repository move
+      # the counts. Measures every ratchet and writes it as the baseline, also a higher one (a `RAISED` line), with the
+      # source commit (`sourceSha`, `sourceIntegrationRef`, `sourceIntegrationSha`). Exit 2, and nothing is written,
+      # unless the source tree is clean and holds no commit of its own beyond the integration ref: a feature's own
+      # growth is never made the baseline
   python3 scripts/forge/ratchet.py report [name ...] [--previous <audit report>] [--locations <n>] [--profile <path>]
       # the measurements of an audit's Structure section: a Markdown table with the count, the baseline, the count in
       # the previous audit's Structure section and the trend, then the top <n> locations of every ratchet with a
@@ -96,7 +102,7 @@ def read_baselines(path: str) -> dict[str, int]:
     return dict(values)
 
 
-def write_baselines(path: str, baselines: dict[str, int]) -> None:
+def write_baselines(path: str, baselines: dict[str, int], stamp: dict[str, str] | None = None) -> None:
     """Write the baselines sorted by name so a diff shows only real changes; what else the file holds stays."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     data: dict = {}
@@ -104,7 +110,7 @@ def write_baselines(path: str, baselines: dict[str, int]) -> None:
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump({**data, "baselines": dict(sorted(baselines.items()))}, handle, indent=2)
+        json.dump({**data, **(stamp or {}), "baselines": dict(sorted(baselines.items()))}, handle, indent=2)
         handle.write("\n")
 
 
@@ -287,6 +293,43 @@ def run(mode: str, names: list[str], profile_path: str) -> int:
     return 1 if failed else 0
 
 
+def rebase(profile_path: str) -> int:
+    """Take the counts of the source repository's integration state as the baselines; return the exit code."""
+    repo = repo_of(profile_path)
+    try:
+        loaded = configured_ratchets(profile_path)
+        if loaded is None:
+            print(UNSET)
+            return 0
+        ratchets, baseline_file = loaded
+        path = os.path.join(repo, baseline_file)
+        baselines = read_baselines(path)
+        source = quality_profile.source_root(repo)
+        ref = quality_profile.source_ref(quality_profile.load(profile_path), repo)
+        if not ref:
+            raise RatchetError("rebase needs sourceIntegrationRef or integrationRef in the quality profile")
+        head = git_read.text(source, "rev-parse", "HEAD").strip()
+        tip = git_read.text(source, "rev-parse", f"{ref}^{{commit}}").strip()
+        if git_read.text(source, "status", "--porcelain").strip():
+            raise RatchetError(f"rebase: {source} has uncommitted changes")
+        if git_read.text(source, "rev-list", "--count", f"{ref}..HEAD").strip() != "0":
+            raise RatchetError(f"rebase: {source} has commits that are not on {ref}; their growth must not become the baseline")
+        counts = {entry["name"]: measure(entry["countCommand"], repo) for entry in ratchets}
+    except quality_profile.MissingProfile:
+        print(f"ratchet: {quality_profile.MISSING}")
+        return 0
+    except (quality_profile.ProfileError, RatchetError, git_read.GitError, subprocess.TimeoutExpired) as exc:
+        print(f"ratchet: {exc}", file=sys.stderr)
+        return 2
+    for name, count in counts.items():
+        old = baselines.get(name)
+        word = "NEW" if old is None else "RAISED" if count > old else "LOWERED" if count < old else "same"
+        print(f"{name}={count} (baseline {'-' if old is None else old}) {word}")
+    if counts != baselines:
+        write_baselines(path, {**baselines, **counts}, {"sourceSha": head, "sourceIntegrationRef": ref, "sourceIntegrationSha": tip})
+    return 0
+
+
 def added_lines(source: str, rev: str, path: str) -> set[int]:
     """Line numbers of `path` (relative to the source root `source`) added since `rev`, read with git in the source
     root: an untracked file has every line added, a file deleted since `rev` none. Raise RatchetError when the path is
@@ -384,7 +427,7 @@ def copies(names: list[str], profile_path: str, files: list[str], minimum: int, 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=["check", "update", "report", "copies"])
+    parser.add_argument("mode", choices=["check", "update", "rebase", "report", "copies"])
     parser.add_argument("names", nargs="*", help="ratchet names (default: all)")
     parser.add_argument("--profile", default=quality_profile.DEFAULT_PROFILE)
     parser.add_argument("--previous", help="report: the previous audit report, whose Structure section holds the counts")
@@ -404,6 +447,10 @@ def main(argv: list[str]) -> int:
         return report(args.names, args.profile, args.previous, max(args.locations, 0))
     if args.previous:
         parser.error("--previous is valid only with report")
+    if args.mode == "rebase":
+        if args.names:
+            parser.error("rebase takes every ratchet")
+        return rebase(args.profile)
     return run(args.mode, args.names, args.profile)
 
 

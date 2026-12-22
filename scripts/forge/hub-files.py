@@ -61,22 +61,32 @@ def edit_counts(repo: str, section: dict, ref: str) -> tuple[dict[str, int], int
     counts: dict[str, int] = {}
     if commits:
         # A merge commit (a merge-commit workflow) lists its change against the first parent, as a squash would.
-        out = git_read.text(repo, "show", "--no-renames", "--name-only", "--relative", "-m", "--first-parent",
+        out = git_read.text(repo, "show", "-M", "--name-status", "--relative", "-m", "--first-parent",
                             "--format=@%H", *commits)
-        for name in {(sha, path) for sha, path in _pairs(out)}:
-            if in_scope(name[1], section):
-                counts[name[1]] = counts.get(name[1], 0) + 1
+        for _sha, path in set(_edits(out)):
+            if in_scope(path, section):
+                counts[path] = counts.get(path, 0) + 1
+        there = set(git_read.paths(repo, "ls-tree", "-r", "--name-only", ref))
+        counts = {path: count for path, count in counts.items() if path in there}  # a deleted file is no hub
     return counts, len(commits)
 
 
-def _pairs(out: str):
-    """(commit, path) pairs of a `git show --name-only --format=@%H` listing."""
-    sha = ""
+def _edits(out: str):
+    """(commit, path) pairs of a `git show --name-status --format=@%H` listing, newest commit first; the edits a file
+    got under an earlier name count for the name it has now."""
+    sha, now = "", {}
     for line in out.splitlines():
         if line.startswith("@"):
             sha = line[1:]
-        elif line.strip():
-            yield sha, git_read.unquote(line)
+            continue
+        status, *names = line.split("\t")
+        names = [git_read.unquote(name) for name in names]
+        if not names:
+            continue
+        path = now.get(names[-1], names[-1])
+        if status.startswith("R") and len(names) == 2:
+            now[names[0]] = path
+        yield sha, path
 
 
 def classify(paths: list[str], counts: dict[str, int], threshold: int) -> list[tuple[str, int, str]]:

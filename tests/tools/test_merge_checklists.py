@@ -97,6 +97,13 @@ class MergeChecklistsTest(unittest.TestCase):
         self.assertIn("- **TR-06** Sixth rule.", text)
         self.assertIn("differs: TR-05", report)
 
+    def test_the_template_item_comes_once_the_project_frees_its_id(self):
+        _text, report = self.run_tool(OLD + "- **TR-05** Our own rule. — escape PROJ-1/E3\n")
+        self.assertIn("give yours another id to get the template's: TR-05", report)
+        text, _report = self.run_tool(OLD + "- **TR-95** Our own rule. — escape PROJ-1/E3\n")
+        self.assertIn("Fifth rule", text)
+        self.assertIn("- **TR-95** Our own rule.", text)
+
     def test_dry_run_writes_nothing_and_a_second_run_changes_nothing(self):
         self.assertEqual(self.run_tool(OLD, "--dry-run")[0], OLD)
         text, report = self.run_tool(NEW)

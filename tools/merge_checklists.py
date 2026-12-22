@@ -176,10 +176,13 @@ def main(argv):
             print(f"{name}: not updated ({error})")
             failed = True
             continue
-        now |= set(items(new))
+        # An id the project gave to an item of its own is not delivered: the template's item comes once the id is free.
+        taken = {key for key in kept if key not in delivered and key not in added}
+        now |= set(items(new)) - taken
         facts = [f"{label} {', '.join(ids)}" for label, ids in
                  (("updated", updated), ("added", added), ("removed", removed),
-                  ("yours kept, the template's text differs:", kept)) if ids]
+                  ("yours kept, the template's text differs:", kept),
+                  ("an item of your own under an id the template now uses; give yours another id to get the template's:", sorted(taken))) if ids]
         if facts or text != current:
             print(f"{name}: {'; '.join(facts) or 'header lines updated'}")
     if now != delivered and not dry:

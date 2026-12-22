@@ -406,6 +406,14 @@ check "a silent background check behind a script of the project is found too" \
   '[ "$(grep -c "IDLE HOOK" "$WORK/hints.txt")" = 2 ] && grep "IDLE HOOK" "$WORK/hints.txt" | grep -q "web-typecheck.py" && ! grep -q "git checkout" "$WORK/hints.txt"'
 check "a local copy of a hook without a matcher is reported" 'grep "DUPLICATE" "$WORK/hints.txt" | grep -q "conductor-start.py"'
 
+# the baseline of CLAUDE.md that an earlier update left behind
+echo "# A CLAUDE.md" > "$P14/CLAUDE.md"; mkdir -p "$P14/.claude/.baseline"; echo "# an old template" > "$P14/.claude/.baseline/CLAUDE.md"
+"$TG/update.sh" --dry-run "$P14" > "$WORK/oldbase.txt" 2>&1
+check "the dry run names a baseline that missed an update" 'grep -q "OLD BASELINE  CLAUDE.md" "$WORK/oldbase.txt"'
+cp "$TG/.claude/templates/CLAUDE.template.md" "$P14/.claude/.baseline/CLAUDE.md"
+"$TG/update.sh" --dry-run "$P14" > "$WORK/newbase.txt" 2>&1
+check "a current baseline is not named" '! grep -q "OLD BASELINE" "$WORK/newbase.txt"'
+
 echo "== wrapper install"
 P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"
 "$TPL/install.sh" --wrapper "$P5" inner >/dev/null

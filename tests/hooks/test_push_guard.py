@@ -550,6 +550,23 @@ class HookProcessTest(unittest.TestCase):
         self.config({"DELIVERY_MODE": "autonomous"})
         self.assertEqual(self.run_hook("git push -u origin spec/x"), (0, "", ""))
 
+    def test_the_clients_repository_is_never_pushed_by_agents(self):
+        client = os.path.join(self.project, "client")
+        os.makedirs(os.path.join(client, "src"))
+        config = {"DELIVERY_MODE": "autonomous", "SOURCE_ROOT": "client", "PUSH_BRANCH_PREFIXES": "spec/ feature/"}
+        self.config(config)
+        self.assertEqual(self.run_hook("git -C client push origin spec/x")[0], 0)  # a folder of the same repository
+        git(client, "init", "-q", "-b", "main")
+        for command, cwd in (("git -C client push origin spec/x", None), ("cd client && git push origin feature/K-1", None),
+                             ("git push origin feature/K-1", os.path.join(client, "src")), ("cd client && gh pr create --fill", None)):
+            code, err, _out = self.run_hook(command, cwd=cwd)
+            self.assertEqual((code, err.startswith("push guard [G8]: ")), (2, True), command)
+        self.assertEqual(self.run_hook("git push origin spec/x"), (0, "", ""))
+        self.assertEqual(self.run_hook("gh pr create --fill"), (0, "", ""))
+        self.config(dict(config, SOURCE_REPO_PUSH="allow"))
+        self.assertEqual(self.run_hook("git -C client push origin feature/K-1"), (0, "", ""))
+        self.assertEqual(self.run_hook("git -C client push origin main")[0], 2)
+
     def test_interactive_is_inactive(self):
         self.config({"DELIVERY_MODE": "interactive"})
         self.assertEqual(self.run_hook("git push --force origin main"), (0, "", ""))

@@ -476,6 +476,22 @@ def source_ref(profile: dict, repo: str) -> str | None:
     return own or profile.get("integrationRef") or None
 
 
+def default_ref(profile: dict, repo: str) -> str | None:
+    """The ref wrapper artifacts (specs, records) are compared against: `integrationRef`; when it is unset, the first of
+    `origin/<DEFAULT_BRANCH>` and `<DEFAULT_BRANCH>` (project-config.json, else `main`) that resolves, as the commands do."""
+    if profile.get("integrationRef"):
+        return profile["integrationRef"]
+    branch = "main"
+    try:
+        with open(os.path.join(repo, ".claude", PROJECT_CONFIG_NAME), encoding="utf-8") as handle:
+            data = json.load(handle)
+        branch = (isinstance(data, dict) and data.get("DEFAULT_BRANCH")) or "main"
+    except (OSError, ValueError):
+        pass
+    return next((ref for ref in (f"origin/{branch}", branch)
+                 if git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is not None), None)
+
+
 def _expand(entry: str, base: str) -> list[str]:
     """The existing directories or files under `base` that `entry` names, relative to it; wildcards are expanded."""
     if not re.search(r"[*?\[]", entry):

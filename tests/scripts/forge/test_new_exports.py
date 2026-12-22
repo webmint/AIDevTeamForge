@@ -83,10 +83,26 @@ class NewExportsCase(unittest.TestCase):
     def test_redefinitions_moves_tests_and_other_directories_are_not_new(self) -> None:
         self.write("db/002_redefine.sql", "create or replace function app.total() returns int as $$ select 3 $$;\n")
         self.write("src/reports/total.ts", "export function invoiceTotal() {}\n")
+        os.remove(os.path.join(self.repo, "src/billing/total.ts"))
+        card = next(p for p in new_exports.git_read.paths(self.repo, "ls-files") if p.endswith("Card.vue"))
+        os.remove(os.path.join(self.repo, card))
         self.write("src/billing/total.spec.ts", "export const fixture = 1;\n")
         self.write("other/more.ts", "export const ELSEWHERE = 2;\n")
         self.write("src/reports/Card.vue", "<template><span /></template>\n")
         self.assertEqual(self.names(), [])
+
+    def test_a_copy_of_a_name_that_stays_where_it_was_is_listed_with_its_source(self) -> None:
+        self.write("src/reports/total.ts", "export function invoiceTotal() {}\n")
+        self.write("src/reports/Card.vue", "<template><span /></template>\n")
+        self.assertEqual(sorted(self.names()), ["invoiceTotal (also in src/billing/total.ts)", "reports/Card"])
+
+    def test_a_name_many_files_declare_is_a_convention(self) -> None:
+        for name in "abc":
+            self.write(f"src/{name}/api.ts", "export const GET = 1;\n")
+        self.commit("routes")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.write("src/d/api.ts", "export const GET = 1;\nexport const PATCH = 1;\n")
+        self.assertEqual(self.names(), ["PATCH"])
 
     def test_committed_and_uncommitted_changes_both_count_with_their_lines(self) -> None:
         self.write("src/billing/committed.ts", "// header\nexport interface Line {}\n")
@@ -110,7 +126,7 @@ class NewExportsCase(unittest.TestCase):
         self.write("src/caf\u00e9 \u00fcber.ts", "export const LOOSE_UNICODE = 1;\n")
         found = sorted(new_exports.new_exports(self.repo, self.base, PATTERNS))
         self.assertEqual(found, [("src/caf\u00e9 \u00fcber.ts", 1, "LOOSE_UNICODE"), ("src/caf\u00e9.ts", 1, "CAFE"),
-                                 ("src/my mod.ts", 2, "SPACE_ADDED"), ("src/new file.ts", 1, "UNTRACKED"),
+                                 ("src/my mod.ts", 2, "SPACE_ADDED"), ("src/new file.ts", 1, "UNTRACKED"), ("src/new file.ts", 2, "KNOWN (also in src/old name.ts)"),
                                  ('src/say"hi".ts', 1, "QUOTED")])
 
     def test_an_added_line_starting_with_plus_plus_is_content_not_a_file_header(self) -> None:
@@ -157,9 +173,9 @@ class NewExportsCase(unittest.TestCase):
         profile = self.moved_profile()
         self.write("schemas/all.sql", "create function app.total() returns int as $$ select 1 $$;\n")
         entries = new_exports_entries(profile)
-        self.assertEqual(new_exports.base_names(self.repo, self.base, [":(glob)schemas/*.sql"], entries, None)[2], set())
+        self.assertEqual(new_exports.base_names(self.repo, self.base, [":(glob)schemas/*.sql"], entries, None)[2], {})
         self.assertEqual(new_exports.base_names(self.repo, self.base, [":(glob)schemas/*.sql"], entries, profile)[2],
-                         {"app.total"})
+                         {"app.total": {"db/001_init.sql"}})
 
     def test_cli_prints_the_list_and_the_count(self) -> None:
         self.write("src/billing/extra.ts", "export const EXTRA = 1;\n")

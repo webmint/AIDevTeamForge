@@ -16,7 +16,8 @@ The record is `specs/<feature>/reviews/task-<NNN>.md`, one block per review or r
 The feature, the task number and the base come from `.claude/wip.md` (`Feature:`, `Task:`, `## Rollback Point` →
 `Commit:`, `## Source Repo Checkpoint` → `Commit:`). The tree hash is SHA-256 over the sorted lines
 `<path>\\t<blob hash or deleted>` of every path that differs from the base, tracked or untracked (`git diff
---name-only <base>` and `git ls-files --others --exclude-standard`), leaving out `specs/` and `.claude/wip.md`. With
+--name-only <base>` and `git ls-files --others --exclude-standard`), leaving out `specs/`, `.claude/wip.md` and the files the user had changed before the run (`## Changed Before the Run`,
+unless the task modifies them). With
 a source root other than `.` (`--source-root`, default `SOURCE_ROOT` of `.claude/project-config.json`), the hash is
 computed in that repository against the source checkpoint.
 
@@ -50,7 +51,7 @@ class ReviewError(Exception):
     """Bad input: the exit code is 2."""
 
 
-def read_wip(path: str) -> dict[str, str]:
+def read_wip(path: str) -> dict:
     """Feature, task number and the two checkpoint commits from `.claude/wip.md`."""
     try:
         with open(path, encoding="utf-8") as handle:
@@ -66,14 +67,22 @@ def read_wip(path: str) -> dict[str, str]:
         found = re.search(r"(?ms)^## " + section + r"\s*$.*?^Commit:\s*\[?([0-9a-fA-F]{7,40})", text)
         return found.group(1) if found else ""
 
-    return {"feature": feature.group(1).strip().removeprefix("specs/").strip("/"), "task": task.group(1),
+    def section(name: str) -> str:
+        found = re.search(r"(?ms)^## " + name + r"\s*$(.*?)(?=^## |\Z)", text)
+        return found.group(1) if found else ""
+
+    scope = section("Files Being Modified")
+    before = [git_read.unquote(line[3:].split(" -> ")[-1]) for line in section("Changed Before the Run").splitlines()
+              if re.match(r"^[ MADRCU?!]{2} \S", line)]
+    return {"users": [path for path in before if path not in scope], "feature": feature.group(1).strip().removeprefix("specs/").strip("/"), "task": task.group(1),
             "base": commit("Rollback Point"), "source_base": commit("Source Repo Checkpoint")}
 
 
-def tree_hash(repo: str, base: str) -> str:
-    """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ left out."""
+def tree_hash(repo: str, base: str, users: list[str] = ()) -> str:
+    """SHA-256 of the paths changed since `base` (tracked or untracked) with their blob hashes; specs/ and `users`, the
+    files the user had changed before the run, left out."""
     changed = {*git_read.changed_paths(repo, base), *git_read.untracked(repo)}
-    paths = sorted(p for p in changed if not p.startswith(EXCLUDED))
+    paths = sorted(p for p in changed if not p.startswith(EXCLUDED) and p not in users)
     files = [p for p in paths if os.path.isfile(os.path.join(repo, p))]
     # One git process for all of them: one per file takes longer than the commit guard waits on a large change.
     listed = [p for p in files if "\n" not in p and not p.startswith('"')]
@@ -90,7 +99,7 @@ def tree_hash(repo: str, base: str) -> str:
     return "sha256:" + hashlib.sha256(lines.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def context(args: argparse.Namespace) -> tuple[dict[str, str], str, str, str]:
+def context(args: argparse.Namespace) -> tuple[dict, str, str, str]:
     """(wip fields, the record path, the repository to hash, its base commit)."""
     wip = read_wip(args.wip)
     folder = os.path.dirname(os.path.abspath(args.wip))
@@ -157,8 +166,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.verb == "record" and not args.verdict:
             raise ReviewError("record needs --verdict")
-        _wip, record, repo, base = context(args)
-        current = tree_hash(repo, base)
+        wip, record, repo, base = context(args)
+        current = tree_hash(repo, base, wip["users"])
         if args.verb == "hash":
             print(current)
         elif args.verb == "record":
