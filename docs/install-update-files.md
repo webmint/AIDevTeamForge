@@ -190,7 +190,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 | `reviews/task-NNN.md` | The code reviewer through `scripts/forge/task-review.py` | Proof that the reviewer saw the task's final code |
 | `gates/` | The independent gates and the approval step | `spec-gate.md`, `plan-gate-<lens>.md`, `breakdown-gate.md`; for approval, `spec-reader.md` / `plan-reader.md` (the reader's version) and `spec-items.md` / `plan-items.md` (the questions you answer); some check scripts write here too |
 | `review.md` | `/frg:review` | The review report; a rerun overwrites it and lists what was fixed since |
-| `reviews/false-positives.md` | `/frg:fix` | Comment-check lines a reviewer found to be false positives, so `/frg:review` does not report them again |
+| `reviews/accepted.md` | `/frg:fix` | What its review accepted (false positives of the comment check, copies you keep), so `/frg:review` does not report it again |
 | `verification.md` | `/frg:verify` | The verification report; a rerun overwrites it |
 | `summary.md` | `/frg:finalize` | The pull-request-ready summary; the audit gate counts finished features by this file |
 | `escapes.md` | `/frg:finalize` | Every defect found late and the gate that should have caught it |

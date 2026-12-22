@@ -363,7 +363,7 @@ After every agent's output is streamed in:
    - Bump severity by exactly one level (Info → Medium → High → Critical, capped at Critical).
 4. Findings whose hash key is unique stay as-is.
 
-**No semantic matching**: differently worded findings are never merged.
+Differently worded findings are never merged.
 
 ### 4.4 — Force-rank the Top 10
 
@@ -392,7 +392,7 @@ If the context fills before consolidation completes, the partial list still goes
 
 A triage view over the validated findings; it never merges findings or changes their severity (4.3's merges and severities stand).
 
-1. **Group** every Critical and High finding, and every structural finding, into themes by root cause: one concept, one missing seam, one unenforced rule or one defect class is one theme. Start from the structural pass's S6 themes; add the mislogic and security findings that share a root cause, and every open register finding 4.5 did not close (it reproduces; the agents were told not to report it again); findings without a shared cause stay single-finding themes.
+1. **Group** every Critical and High finding, and every structural finding, into themes by root cause: one concept, one missing seam, one unenforced rule or one defect class is one theme. Start from the structural pass's S6 themes; add the mislogic and security findings that share a root cause, and every register finding still open after Phase 1 step 6 (it reproduces, and the agents were told not to report it; the triage cites its register id); findings without a shared cause stay single-finding themes.
 2. **Theme status** for each open theme of the previous audit (Phase 1 step 7), from evidence only:
    - `fixed`: none of its findings reproduces, and its ratchet locations and copies are gone;
    - `shrinking`: fewer copies, sites or ratchet count than the previous audit recorded;

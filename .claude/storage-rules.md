@@ -37,14 +37,14 @@ specs/
       002-short-task-title.md
       003-short-task-title.md
     reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py);
-                                   # false-positives.md: comment-lint lines /frg:fix's reviewer dismissed
+                                   # accepted.md: what /frg:fix's review accepted (comment-lint false positives, kept copies)
     review.md                      # Review findings: security, performance, tests (/frg:review)
     verification.md                # Verify report (/frg:verify)
     summary.md                     # Feature summary (/frg:finalize)
     gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md;
                                    # approval: <spec|plan>-reader.md and <spec|plan>-items.md (`_approval.md`)
     escapes.md                     # Escape analysis (/frg:finalize): every defect, the gate that should have caught it
-    runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n>].md
+    runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n> | -<n>].md
 
 docs/
   overview.md                      # What the product does and its areas

@@ -31,7 +31,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squ
 - Record the source repo's current branch: `git -C $SOURCE_ROOT branch --show-current`
 - Find the source squash base: look for `[WIP]` commits in the source repo (`git -C $SOURCE_ROOT log --oneline --grep="\[WIP\]"`). The squash base is the parent of the oldest `[WIP]` commit. If no `[WIP]` commits exist, there are no source changes to squash.
 
-5. Check for WIP/checkpoint commits:
+5. Nothing is staged (`git diff --cached --quiet`; wrapper mode: in both repositories); otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `/frg:finalize` again.": the squash would take them along. Then check for WIP/checkpoint commits:
    ```
    git log --oneline --grep="\[WIP\]\|\[checkpoint\]" <feature base>..HEAD
    ```
@@ -117,7 +117,7 @@ Records where each defect of this feature came from and which gate should have s
 
 Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
-**Baselines** (a catch-up: a structural spec lowers its baselines in its last task; any feature may lower one by accident): when the binding sets `ratchets`, run `python3 scripts/forge/ratchet.py check`; for each ratchet it reports `LOWER`, run `python3 scripts/forge/ratchet.py update <name>`. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
+**Baselines** (a catch-up: a structural spec lowers its baselines in its last task; any feature may lower one by accident): when the binding sets `ratchets`, run `python3 scripts/forge/ratchet.py check`; for each ratchet it reports `LOWER`, run `python3 scripts/forge/ratchet.py update <name>`. For each `GREW` that `review.md` lists as kept by the user's answer, write the new count into the baseline file by hand (the script never raises one) and name the answer in the commit message. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
 
 ## PHASE 2: Feature Documentation
 

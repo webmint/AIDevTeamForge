@@ -87,7 +87,7 @@ If the agent doesn't exist, skip this phase and note in the report: _Skipped —
 
 ## PHASE 4.5: Adoption Check
 
-A shared source helps only when it is consumed. This phase reads the project binding `.claude/quality-profile.json`: the canonical sources registry (`canonicalSources`), the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) and the export patterns (`newExports`). When the registry is unset, skip the registry part (item 1, the forbidden forms of item 2 and the registry sentences of item 4) and note in the report: _Skipped — registry checks: no canonical sources registry set._
+A shared source helps only when it is consumed. This phase reads the project binding `.claude/quality-profile.json`: the canonical sources registry (`canonicalSources`), the search scopes (`searchScopes` minus `generatedDirs`, printed by `python3 scripts/forge/quality_profile.py scopes`; the source directories when unset) and the export patterns (`newExports`). When the registry is unset, skip the registry part (item 1 but its Reuse Map, the forbidden forms of item 2 and the registry sentences of item 4) and note in the report: _Skipped — registry checks: no canonical sources registry set._
 
 Launch the **code-reviewer** agent (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._) with:
 1. The registry's concepts, one line each: `python3 scripts/forge/check-canonical-sources.py --concepts`; the registry rows this spec added or changed (diff of the registry document against `<base>`); and the plan's Reuse Map, when it has one.
@@ -106,11 +106,11 @@ Findings:
 
 The gates above measure correctness, and a copied block looks clean in a per-task diff. This phase reads the same ratchets as `/frg:audit`, so the spec cannot add what the next audit would flag. It is mechanical: run it yourself (no agent) while the agents run, with the `<base>` of PHASE 1 step 6. It reads the project binding: `ratchets` (counts and the clone ratchets' `groupsCommand`) and `hubFiles`.
 
-1. **Ratchets**: `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check`. A `GREW` line is **Critical** (the spec added duplication, a suppression or a layer breach). A `LOWER` line is recorded for `/frg:finalize`'s baseline update.
-2. **Copies**: `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <base>`. Each listed group is a block of logic with two or more copies to which this spec added or changed lines. It is **Critical** unless the plan's "Copies and Hubs" decided it (`not a copy: <reason>` that the code bears out, or the user's answer); a seam task that landed leaves no such group. This also covers logic that is not a new export (a copied body inside an existing function).
+1. **Ratchets**: `scripts/forge/gate.sh ratchet -- python3 scripts/forge/ratchet.py check`. A `GREW` line is **Critical** (the spec added duplication, a suppression or a layer breach), except growth that is only the copies the user keeps (step 2): "kept by the user's answer", for `/frg:finalize` to raise the baseline. A `LOWER` line is recorded for `/frg:finalize`'s baseline update.
+2. **Copies**: `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <base>`. Each listed group is a block of logic with two or more copies to which this spec added or changed lines. It is **Critical** unless the plan's "Copies and Hubs" decided it (`not a copy: <reason>` that the code bears out, or the user's answer) or a task's Completion Notes or `specs/[feature]/reviews/accepted.md` hold the user's answer that keeps it; a seam task that landed leaves no such group. This also covers logic that is not a new export (a copied body inside an existing function).
 3. **Hubs**: `python3 scripts/forge/hub-files.py check --base <base>`. Each `hub` or `new-hub` file the spec edited is checked against the plan's "Copies and Hubs" decision: an edit the plan did not decide is a **Warning** that `/frg:verify` checks again (not a blocker here); a `new-hub` that no decision covers is a seam-first follow-up.
 4. **Placement and layers**: the layer and file-placement checks of the lint (the binding's `layers`) ran in the task gates; a suppression they added shows in step 1.
-5. **Comments**: `python3 scripts/forge/comment_lint.py --base <base>`. A `C` line is **Critical** (TR-27 in `.claude/checklists/task-review.md`), except a line recorded as `false positive: <reason>` in a task's Completion Notes or in `specs/[feature]/reviews/false-positives.md` (written by `/frg:fix`): list it with that reason. `A` lines are not reported. `not checked`: read the added comments by hand and say so.
+5. **Comments**: `python3 scripts/forge/comment_lint.py --base <base>`. A `C` line is **Critical** (TR-27 in `.claude/checklists/task-review.md`), except a line recorded as `false positive: <reason>` in a task's Completion Notes or in `reviews/accepted.md` (written by `/frg:fix`): list it with that reason. `A` lines are not reported. `not checked`: read the added comments by hand and say so.
 
 When a key is unset, run the step by hand (the clone detector on the changed files, `git log` on the hub candidates) and note in the report: _Covered by hand — <step>: <key> unset._ Record the counts in the report: ratchets grown, copies, hub edits decided / undecided, comment-lint `C` lines.
 
@@ -213,5 +213,5 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 Full report: specs/[feature]/review.md
 
-Next: [when there are Criticals (test gaps included) or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix` (High security findings too), then"] run `/frg:verify` to validate acceptance criteria and render verdict.
+Next: [when there are Criticals (test gaps included), High security findings or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix`, then"] run `/frg:verify` to validate acceptance criteria and render verdict.
 ```
