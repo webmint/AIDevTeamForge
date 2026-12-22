@@ -37,6 +37,13 @@ Limits: a quote shorter than `MIN_QUOTE` characters is too common to identify a 
 `MAX_NEW_HIGH` new High findings per audit and `MAX_OPEN_HIGH` open High findings in all, Critical always registered
 (the findings are given in rank order, so the strongest come first; the rest stay in the report).
 
+Ages use `git blame -w -M` (whitespace changes and lines moved inside a file keep their age; a project can also
+list formatting commits in `.git-blame-ignore-revs` with `blame.ignoreRevsFile`) and UTC days on both sides. The age
+is the quoted line's (the longest evidence line), not necessarily the defective one's. A shallow clone is refused
+unless `--since` is given. Debt counts are what each audit found: an audit that reads a file and misses its old
+problem clears its debt, and the next one that finds it restores it; a second `add` with the same report keeps the
+first snapshot.
+
 Paths are tried in the source root first (`.claude/project-config.json` → `SOURCE_ROOT`), then the workspace root.
 
 Usage:
@@ -58,7 +65,7 @@ Usage:
       Forge install), today when it never was.
   python3 scripts/forge/audit-register.py accept <id> --reason TEXT [--date YYYY-MM-DD]
   python3 scripts/forge/audit-register.py close <id> --reason TEXT [--date YYYY-MM-DD]
-  python3 scripts/forge/audit-register.py list [--json]
+  python3 scripts/forge/audit-register.py list [--json | --open]
       the open findings (most severe and oldest first), the accepted count and the debt summary (top 10 files).
 The date defaults to the one in the report's file name, else today. Exit codes: 0 done, 2 bad input.
 """
@@ -182,10 +189,23 @@ def git(cwd: str, *args: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def utc_day(stamp: int) -> str:
+    return datetime.datetime.fromtimestamp(stamp, datetime.timezone.utc).date().isoformat()
+
+
 def install_date(repo: str) -> str:
-    out = git(repo, "log", "--diff-filter=A", "--format=%as", "--", ".claude/template-version")
-    dates = [line for line in (out or "").split() if line]
-    return min(dates) if dates else datetime.date.today().isoformat()
+    """The UTC day `.claude/template-version` was first committed (the Forge install); today when it never was or
+    the workspace is not a git repository (then only uncommitted lines are new)."""
+    out = git(repo, "log", "--diff-filter=A", "--format=%at", "--", ".claude/template-version")
+    stamps = [int(token) for token in (out or "").split() if token.isdigit()]
+    return utc_day(min(stamps)) if stamps else datetime.date.today().isoformat()
+
+
+def shallow(repo: str) -> bool:
+    for where in {repo, source_root(repo)}:
+        if (git(where, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
+            return True
+    return False
 
 
 def quote_line(full: str, quote: str, hint: int | None) -> int | None:
@@ -201,7 +221,7 @@ def line_age(full: str, quote: str, hint: int | None, since: str) -> str:
     number = quote_line(full, quote, hint)
     if number is None:
         return "unknown"
-    out = git(os.path.dirname(full), "blame", "--porcelain", "-L", f"{number},{number}", "--",
+    out = git(os.path.dirname(full), "blame", "--porcelain", "-w", "-M", "-L", f"{number},{number}", "--",
               os.path.basename(full))
     if out is None:  # an untracked file in a work tree is new code; outside git the age is unknown
         inside = git(os.path.dirname(full), "rev-parse", "--is-inside-work-tree")
@@ -212,8 +232,7 @@ def line_age(full: str, quote: str, hint: int | None, since: str) -> str:
     match = re.search(r"^author-time (\d+)$", out, re.M)
     if not match:
         return "unknown"
-    day = datetime.datetime.fromtimestamp(int(match.group(1)), datetime.timezone.utc).date().isoformat()
-    return "new" if day >= since else "old"
+    return "new" if utc_day(int(match.group(1))) >= since else "old"
 
 
 class Record:
@@ -233,7 +252,7 @@ class Record:
             match = EVENT.match(line)
             if match and match.groups() not in self.events:
                 self.events.append(match.groups())
-        self.events.sort(key=lambda e: (e[1], ORDER[e[0]]))
+        self.events.sort(key=lambda e: (e[1], ORDER[e[0]], e[2]))
 
     @property
     def state(self) -> str:
@@ -268,7 +287,7 @@ class Record:
         with open(self.path, "a", encoding="utf-8") as handle:
             handle.write(f"- {kind} {date} {rest}\n")
         self.events.append((kind, date, rest))
-        self.events.sort(key=lambda e: (e[1], ORDER[e[0]]))
+        self.events.sort(key=lambda e: (e[1], ORDER[e[0]], e[2]))
 
 
 def register_dir(repo: str) -> str:
@@ -335,6 +354,8 @@ def cmd_compact(repo: str, date: str) -> list[str]:
     if os.path.isdir(register_dir(repo)):
         ensure_folder(repo)
     for record in records(repo):
+        if not record.events:
+            continue
         if record.state in ("closed", "cleared"):
             if (today - datetime.date.fromisoformat(record.events[-1][1])).days > RETENTION_DAYS:
                 os.remove(record.path)
@@ -394,7 +415,7 @@ def cmd_add(repo: str, report: str, date: str, findings: list[dict], since: str,
             read: list[str] | None = None) -> dict:
     known = {r.id: r for r in records(repo)}
     out = {"findings": [], "new": 0, "seen": 0, "reopened": 0, "accepted": 0, "debt_files": 0,
-           "not_registered": {"below High": 0, "short quote": 0, "limit": 0}}
+           "not_registered": {"below High": 0, "short quote": 0, "limit": 0, "file not found": 0}}
     new_high = sum(1 for r in known.values() if not r.debt and r.fields.get("Severity") == "High"
                    and r.events and r.events[0][0] == "seen" and r.events[0][2] == report)
     open_high = sum(1 for r in known.values() if not r.debt and r.state == "open"
@@ -413,8 +434,12 @@ def cmd_add(repo: str, report: str, date: str, findings: list[dict], since: str,
         rule = rule if rule in RULES else "other"
         quote = pick_quote(item["evidence"])
         full = resolve(repo, path)
+        if full is None:
+            row["not_registered"] = "file not found"
+            out["not_registered"]["file not found"] += 1
+            continue
         hint = item.get("line") if isinstance(item.get("line"), int) else None
-        age = line_age(full, quote, hint, since) if full and quote else "unknown"
+        age = line_age(full, quote, hint, since) if quote else "unknown"
         row["age"] = age
         if age == "old":
             counts = debt.setdefault(path, [0, 0, set()])
@@ -430,7 +455,7 @@ def cmd_add(repo: str, report: str, date: str, findings: list[dict], since: str,
         match = known.get(fid)
         if match is None:
             evidence = [norm(line) for line in item["evidence"].splitlines()]
-            match = next((r for r in known.values() if not r.debt and r.state == "open" and r.file == path
+            match = next((r for r in known.values() if not r.debt and r.state in ("open", "accepted") and r.file == path
                           and r.fields.get("Rule") == rule and len(r.quote) >= MIN_QUOTE
                           and any(r.quote in line for line in evidence)), None)
         if match is not None:
@@ -440,6 +465,8 @@ def cmd_add(repo: str, report: str, date: str, findings: list[dict], since: str,
             elif match.state == "closed":
                 match.append("seen", date, report)
                 out["reopened"] += 1
+                if match.fields.get("Severity") == "High":
+                    open_high += 1
             else:
                 if not match.has("seen", report):
                     match.append("seen", date, report)
@@ -480,8 +507,8 @@ def set_state(repo: str, fid: str, kind: str, reason: str, date: str) -> str:
     record = next((r for r in records(repo) if r.id == fid and not r.debt), None)
     if record is None:
         raise InputError(f"no register finding {fid}")
-    if record.state == "closed":
-        return f"{fid} is already closed"
+    if record.state in ("closed", kind):
+        return f"{fid} is already {record.state}"
     record.append(kind, date, f"manual: {norm(reason)}")
     return f"{kind} {fid}"
 
@@ -509,6 +536,12 @@ def summary(repo: str) -> dict:
     return {"open": rows, "accepted": accepted,
             "debt": {"files": len(debt), "critical": sum(d["critical"] for d in debt),
                      "high": sum(d["high"] for d in debt), "top": debt[:10]}}
+
+
+def print_open(data: dict) -> None:
+    print("| Id | Severity | Rule | File | Finding |\n|---|---|---|---|---|")
+    for r in data["open"]:
+        print(f"| {r['id']} | {r['severity']} | {r['rule']} | {r['file']} | {r['title']} |")
 
 
 def print_summary(data: dict) -> None:
@@ -550,6 +583,7 @@ def main(argv: list[str] | None = None, repo: str = REPO) -> int:
         p.add_argument("--date")
     p = sub.add_parser("list")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--open", action="store_true", help="the open findings only (the agents' known list)")
     args = parser.parse_args(argv)
     try:
         if args.cmd == "rules":
@@ -571,7 +605,12 @@ def main(argv: list[str] | None = None, repo: str = REPO) -> int:
                         read = handle.read().splitlines()
                 except OSError as exc:
                     raise InputError(f"cannot read {args.read}: {exc}") from exc
-            since = check_date(args.since) or install_date(repo)
+            since = check_date(args.since)
+            if since is None:
+                if shallow(repo):
+                    raise InputError("a shallow clone dates every old line at its boundary commit: run "
+                                     "`git fetch --unshallow`, or pass --since YYYY-MM-DD")
+                since = install_date(repo)
             print(json.dumps(cmd_add(repo, args.report, report_date(args.report, args.date),
                                      load_findings(args.findings), since, read), indent=1))
         elif args.cmd in ("accept", "close"):
@@ -581,6 +620,8 @@ def main(argv: list[str] | None = None, repo: str = REPO) -> int:
             data = summary(repo)
             if args.json:
                 print(json.dumps(data, indent=1))
+            elif args.open:
+                print_open(data)
             else:
                 print_summary(data)
     except InputError as exc:

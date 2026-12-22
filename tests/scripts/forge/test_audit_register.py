@@ -114,6 +114,32 @@ class AgeTests(Case):
                                                      f"debt-{reg.sha('src/total.js')}.md")))
 
 
+    def test_reindented_old_line_stays_old(self):
+        self.write("src/legacy.js", LEGACY.replace("  return", "\t\treturn"))
+        self.commit("reformat", "2026-11-20T10:00:00")
+        result = self.add([finding(file="src/legacy.js", evidence=LEGACY_LINE)])
+        self.assertEqual(result["findings"][0]["age"], "old")
+
+    def test_missing_file_is_not_registered(self):
+        result = self.add([finding(file="src/gone.js")])
+        self.assertEqual((result["new"], result["not_registered"]["file not found"]), (0, 1))
+
+    def test_shallow_clone_is_refused_without_since(self):
+        clone = tempfile.mkdtemp()
+        try:
+            subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{self.repo}", clone], check=True)
+            self.assertTrue(reg.shallow(clone))
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                findings = os.path.join(clone, "f.json")
+                with open(findings, "w") as handle:
+                    handle.write("[]")
+                self.assertEqual(reg.main(["add", "--report", R1, "--findings", findings], repo=clone), 2)
+                self.assertEqual(reg.main(["add", "--report", R1, "--findings", findings, "--since", SINCE],
+                                          repo=clone), 0)
+        finally:
+            shutil.rmtree(clone)
+
+
 class IdentityTests(Case):
     def test_same_finding_again_is_seen_not_duplicated(self):
         rid = self.first_id(self.add([finding()]))
@@ -226,6 +252,12 @@ class StateTests(Case):
         with redirect_stdout(buf):
             self.assertEqual(reg.main(["rules"], repo=self.repo), 0)
         self.assertIn("naming-lie:", buf.getvalue())
+        self.add([finding()])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(reg.main(["list", "--open"], repo=self.repo), 0)
+        self.assertIn("| naming-lie | src/total.js |", buf.getvalue())
+        self.assertNotIn("debt", buf.getvalue())
         with redirect_stderr(io.StringIO()):
             self.assertEqual(reg.main(["close", "0000000000", "--reason", "x"], repo=self.repo), 2)
             self.assertEqual(reg.main(["check", "--report", R1, "--date", "yesterday"], repo=self.repo), 2)
