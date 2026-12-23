@@ -7,7 +7,7 @@ parallel branches never append to the same lines of one shared log. The binding 
   log           the frozen history log: a markdown table (`| Date | ... |`) that no branch appends to any more
   frozenOn      the freeze date (YYYY-MM-DD): rows dated on or before it may still land in the log (branches opened
                 before the freeze); a row dated later, or without a date, fails the check
-  fragments     the directory of fragment files, one per unit of work; it must exist (a README.md keeps an empty one)
+  fragments     the directory of fragment files, one per unit of work; a missing one holds no fragments, and a line says so
   fragmentName  a regular expression every fragment's base name (without `.md`) must match
 The integration ref is the binding's `integrationRef` (or `--base`).
 
@@ -142,9 +142,12 @@ def check_log_rows(rows: list[str], header: list[str], frozen_on: str) -> list[s
 
 
 def fragment_files(repo: str, directory: str) -> list[str]:
-    """Return the fragment file names in the fragments directory, sorted: the `*.md` files, without dotfiles (`.DS_Store`, `.gitkeep`) and without a `README.md` that explains the
+    """Return the fragment file names in the fragments directory, sorted (none when the directory does not exist):
+    the `*.md` files, without dotfiles (`.DS_Store`, `.gitkeep`) and without a `README.md` that explains the
     directory."""
     path = os.path.join(repo, directory)
+    if not os.path.isdir(path):
+        return []
     return sorted(name for name in os.listdir(path)
                   if name.endswith(".md") and not name.startswith(".") and name.lower() != "readme.md"
                   and os.path.isfile(os.path.join(path, name)))
@@ -201,6 +204,8 @@ def run(profile_path: str, base: str | None, list_rows: bool, grep: str | None) 
         print(f"{PREFIX}: {exc}", file=sys.stderr)
         return 2
 
+    if not os.path.isdir(os.path.join(repo, section["fragments"])):
+        print(f"{PREFIX}: no fragments: decisionRecords.fragments names {section['fragments']}, which does not exist")
     if list_rows:
         return lookup(repo, section, header, log_text, grep)
 

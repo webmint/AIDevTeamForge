@@ -905,7 +905,7 @@ def _validate_canonical_sources(profile: dict, repo: str) -> list[str]:
 
 
 def _validate_decision_records(profile: dict, repo: str) -> list[str]:
-    """decisionRecords: every key present and non-empty, the log and the fragments directory exist, the date and the pattern parse."""
+    """decisionRecords: every key present and non-empty, the log exists, `fragments` is no file, the date and the pattern parse."""
     problems: list[str] = []
     section = profile.get("decisionRecords")
     if not isinstance(section, dict):
@@ -917,9 +917,9 @@ def _validate_decision_records(profile: dict, repo: str) -> list[str]:
     if isinstance(log, str) and log and not os.path.isfile(os.path.join(repo, log)):
         problems.append(f"decisionRecords.log: {log} does not exist")
     fragments = section.get("fragments")
-    if isinstance(fragments, str) and fragments and not os.path.isdir(os.path.join(repo, fragments)):
-        problems.append(f"decisionRecords.fragments: {fragments} does not exist; correct the path, or create the directory "
-                        "with a README.md")
+    path = os.path.join(repo, fragments) if isinstance(fragments, str) and fragments else ""
+    if path and os.path.lexists(path) and not os.path.isdir(path):  # a missing one is empty: a clone has no empty directory
+        problems.append(f"decisionRecords.fragments: {fragments} is not a directory")
     frozen = section.get("frozenOn")
     if isinstance(frozen, str) and frozen and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", frozen):
         problems.append("decisionRecords.frozenOn: expected a date YYYY-MM-DD")

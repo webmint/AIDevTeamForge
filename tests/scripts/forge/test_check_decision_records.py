@@ -192,12 +192,18 @@ class UnsetKeyTest(RecordsCase):
         self.assertEqual(code, 1)
         self.assertIn("name does not match", out)
 
-    def test_a_missing_fragments_directory_is_unusable(self) -> None:
+    def test_a_missing_fragments_directory_is_empty_and_named_and_a_file_is_unusable(self) -> None:
+        self.assertNotIn("does not exist", self.run_check()[1])
         self.set_profile({"integrationRef": "base", "decisionRecords": dict(SECTION, fragments="docs/decision")})
         for args in ((), ("--list",)):
             code, out = self.run_check(*args)
-            self.assertEqual(code, 2)
-            self.assertIn("decisionRecords.fragments: docs/decision does not exist; correct the path, or create", out)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(out.count("decisionRecords.fragments names docs/decision, which does not exist"), 1)
+        self.assertIn("0 fragment(s)", self.run_check()[1])
+        self.write("docs/decision", "a file\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 2)
+        self.assertIn("decisionRecords.fragments: docs/decision is not a directory", out)
 
     def test_a_wrong_type_is_unusable_and_a_missing_profile_is_unset(self) -> None:
         self.set_profile({"decisionRecords": ["docs/log.md"]})

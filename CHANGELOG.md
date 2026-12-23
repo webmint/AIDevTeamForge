@@ -19,7 +19,7 @@ Review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security
 - `check-canonical-sources.py` took a path with a space or brackets for a symbol, and `[id]` in a path for a wildcard.
 - `audit-gate.py`: `check-pr` prints why it blocks; `--remediation T1` in a project with an issue tracker was read as issue 1; an advisory gate no longer prints `BLOCKED`.
 - `check-task-evidence.py` reads task files that are not added yet.
-- A `decisionRecords.fragments` directory that does not exist is an error; a mistyped one switched the check off.
+- `check-decision-records.py` names a `decisionRecords.fragments` directory that does not exist, so a mistyped path shows; it still counts as empty.
 - **`/frg:decompose`**: a leaf without a ticket carried the key of an existing issue into `/frg:research`, which took it as the feature's ticket. A restructuring intent, and a tree with nothing new in it, have an answer now.
 - **Gate reviewers** were not given `CLAUDE.md` or the quality profile, though their checklists ask about both. Warning and Note are told apart in the reviewer's prompt.
 - Checklist items that no reviewer could decide are narrowed: evidence of a test run nobody records, anchors a spec does not name, a source cited in a test comment, which the comment check forbids.
@@ -27,9 +27,6 @@ Review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security
 ### Added
 - Checklist items PG-A17 (the Migration section of a structural plan), PG-A18 and BG-14 (a step or task that deletes stored data).
 - A spec whose request names a design names its source and version; a plan says whose records an id from the client may name.
-
-### For existing projects
-- A project with `decisionRecords` whose fragments directory does not exist yet: create it with a `README.md`.
 
 ## [1.73.0] - UNRELEASED
 

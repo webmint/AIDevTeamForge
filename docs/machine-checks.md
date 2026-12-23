@@ -312,7 +312,7 @@ Source: `scripts/forge/check-enforcement-map.py`
 
 ### check-decision-records.py
 
-For projects that keep a decision log, this keeps parallel branches from colliding on one shared file. The old log is frozen at a date; new decisions go into one fragment file per unit of work (a spec, a fix, a chore). The check fails when a branch adds a row dated after the freeze to the old log, when a fragment's name does not match the configured pattern, or when a fragment's table is malformed. The fragments directory must exist (exit 2). `/frg:finalize` runs it when `decisionRecords` is set and stops on problems. In autonomous mode, `--list --grep <regex>` looks up earlier decisions.
+For projects that keep a decision log, this keeps parallel branches from colliding on one shared file. The old log is frozen at a date; new decisions go into one fragment file per unit of work (a spec, a fix, a chore). The check fails when a branch adds a row dated after the freeze to the old log, when a fragment's name does not match the configured pattern, or when a fragment's table is malformed. A fragments directory that does not exist counts as empty (a clone has no empty directories), and a line names it, so a mistyped path shows. `/frg:finalize` runs it when `decisionRecords` is set and stops on problems. In autonomous mode, `--list --grep <regex>` looks up earlier decisions.
 
 Source: `scripts/forge/check-decision-records.py`
 
