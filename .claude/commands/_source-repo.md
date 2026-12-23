@@ -55,7 +55,7 @@ Run by the conductor at its rebase points, after the wrapper branch. `<ref>`: "B
 1. `python3 scripts/forge/wip-commits.py clean` exits 0 (the user's claimed files may stay); otherwise tell the user what is uncommitted and wait. `git -C "$SOURCE_ROOT" fetch <PUSH_REMOTE>`.
 2. `<ref>` has nothing the branch lacks (`git -C "$SOURCE_ROOT" rev-list --count HEAD..<ref>` is 0): done.
 3. Some of `<ref>..HEAD` is on a remote (the two counts of "Base Branch" differ): do not rebase; add an open item "the client branch is pushed and behind `<ref>`".
-4. HEAD is an ancestor of `<ref>` (nothing of this feature yet): `git -C "$SOURCE_ROOT" merge -q --ff-only <ref>`. Otherwise `git -C "$SOURCE_ROOT" rebase -q --autostash <ref>`; a conflict: `git -C "$SOURCE_ROOT" rebase --abort`, then a **rebase** runner whose Inputs say "source repository", with the branch and `<ref>`.
+4. HEAD is an ancestor of `<ref>` (nothing of this feature yet): `git -C "$SOURCE_ROOT" merge -q --ff-only <ref>`. Otherwise `git -C "$SOURCE_ROOT" rebase -q --autostash <ref>`. Git says "applying autostash resulted in conflicts" (exit 0): stop; the user settles their edit in the named files, a copy is in `git -C "$SOURCE_ROOT" stash list`. A conflict: `git -C "$SOURCE_ROOT" rebase --abort`, then a **rebase** runner whose Inputs say "source repository", with the branch and `<ref>`.
 5. Before the `plan` runner, when the binding sets `ratchets`: `python3 scripts/forge/ratchet.py rebase`, and commit a changed baseline file by path (`[WIP] Ratchet baselines: rebase`). Its `RAISED` lines came with other people's merges: hand them to the plan runner. Exit 2 because the branch already has commits: keep the baselines and go on; another reason: show it to the user.
 
 ## Pull Request

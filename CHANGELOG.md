@@ -5,7 +5,7 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.73.1] - UNRELEASED
+## [1.73.1] - 2026-12-23
 
 Crash recovery and the final squash were sequences of git commands that trusted the checked-out branch and searched the whole history. They were run in toy projects, interrupted at every step, and two of eighteen findings lost work. The other half answers review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security` and the checklists.
 
@@ -49,6 +49,9 @@ Crash recovery and the final squash were sequences of git commands that trusted 
 - **`/frg:decompose`**: a leaf without a ticket carried the key of an existing issue into `/frg:research`, which took it as the feature's ticket. A restructuring intent, and a tree with nothing new in it, have an answer now.
 - **Gate reviewers** were not given `CLAUDE.md` or the quality profile, though their checklists ask about both. Warning and Note are told apart in the reviewer's prompt.
 - Checklist items that no reviewer could decide are narrowed: evidence of a test run nobody records, anchors a spec does not name, a source cited in a test comment, which the comment check forbids.
+
+### Changed
+- Template version: 1.73.0 → 1.73.1
 
 ### For existing projects
 - A crash marker written before this version names no workspace branch. When only one branch holds its checkpoint, that is the one; otherwise the rollback asks you to add the line.
