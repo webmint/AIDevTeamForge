@@ -808,6 +808,104 @@ class WrapperSquash(Case):
         self.ok(*given, "--source-base", base, "--all")
         self.assertEqual(self.subjects()[:2], ["x", "the client's own"])
 
+    def theirs(self, name):
+        self.write(f"src/{name}.ts", "by hand\n")
+        return self.commit(f"{name} by hand")
+
+    def kept(self, base, keep, after, *more):
+        """The stop offers to keep the commits up to `keep`; that option is run. Returns the history before and after it."""
+        given = ("squash", "source", "--feature", FEATURE, "--again", "-m", "[PROJ-7] - Corrections")
+        before, tree = self.git("rev-list", "HEAD").split(), self.git("rev-parse", "HEAD^{tree}")
+        out = self.stop(*given, "--source-base", base, says=f"run again with `--source-base {keep[:10]}`")
+        self.assertIn(after, out)
+        for text in more:
+            self.assertIn(text, out)
+        self.assertEqual(self.head(), before[0])
+        self.ok(*given, "--source-base", keep[:10])
+        self.assertEqual(self.git("rev-parse", "HEAD^{tree}"), tree)
+        self.assertEqual(self.git("for-each-ref", "refs/forge"), "")
+        now = self.git("rev-list", "HEAD").split()
+        self.assertEqual(now[now.index(keep):], before[before.index(keep):])  # nothing up to theirs is rewritten
+        self.assertIn("nothing to squash", self.ok(*given, "--source-base", keep[:10]))
+        self.assertEqual(self.head(), now[0])
+        return before, now
+
+    def test_the_users_commit_before_the_fixes_stays(self):
+        base = self.finalized()
+        mine = self.theirs("mine")
+        self.fix()
+        self.fix("a")
+        self.kept(base, mine, "The 2 after them become one commit.", "run again with `--all`")
+        self.assertEqual(self.subjects()[:3], ["[PROJ-7] - Corrections", "mine by hand", "[PROJ-7] - Total"])
+
+    def test_the_users_commit_between_the_fixes_stays(self):
+        base = self.finalized()
+        self.fix()
+        mine = self.theirs("mine")
+        self.fix("a", "[PROJ-7] - Another finding")
+        before, now = self.kept(base, mine, "The one after them stays one commit.")
+        self.assertEqual(now, before)
+
+    def test_the_users_commit_after_the_fixes_stays(self):
+        base = self.finalized()
+        self.fix()
+        before, now = self.kept(base, self.theirs("mine"), "None is after them: nothing is squashed.")
+        self.assertEqual(now, before)
+
+    def test_several_commits_of_the_user_stay(self):
+        base = self.finalized()
+        first = self.theirs("one")
+        self.fix()
+        self.commit("[WIP] Fix: left over")
+        last = self.theirs("two")
+        self.fix("a")
+        self.fix("b")
+        self.kept(base, last, "The 2 after them become one commit.", first[:10], "fixes included, 1 of them `[WIP]`")
+        self.assertEqual(self.subjects()[:2], ["[PROJ-7] - Corrections", "two by hand"])
+
+    def test_a_merge_by_the_user_stays_and_is_never_folded_in(self):
+        base = self.finalized()
+        self.fix()
+        self.git("switch", "-q", "develop")
+        self.theirs("colleague")
+        self.git("switch", "-q", "feature/PROJ-7")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge develop", "develop")
+        merge = self.head()
+        self.fix("a")
+        self.fix("b")
+        out = self.stop("squash", "source", "--feature", FEATURE, "--again", "--source-base", base, "-m", "x", says="a merge brought in")
+        self.assertNotIn("--all", out)
+        self.kept(base, merge, "The 2 after them become one commit.")
+        self.assertEqual(self.subjects(None, "--first-parent")[:2], ["[PROJ-7] - Corrections", "Merge develop"])
+
+    def test_a_pushed_commit_of_the_user_stays(self):
+        base = self.finalized()
+        mine = self.theirs("mine")
+        self.git("push", "-q", "origin", "feature/PROJ-7")
+        self.fix()
+        self.fix("a")
+        self.kept(base, mine, "The 2 after them become one commit.", "commits here are on a remote")
+        self.assertEqual(self.git("rev-parse", "HEAD^"), mine)
+
+    def test_interrupted_behind_the_users_commit(self):
+        base = self.finalized()
+        mine = self.theirs("mine")
+        self.fix()
+        self.fix("a")
+        tip, tree, ref = self.head(), self.git("rev-parse", "HEAD^{tree}"), "refs/forge/squash/feature/PROJ-7"
+        given = ("squash", "source", "--feature", FEATURE, "--again", "--source-base", mine, "-m", "[PROJ-7] - Corrections")
+        for steps in ((), (("reset", "-q", "--soft", mine),),
+                      (("reset", "-q", "--soft", mine), ("commit", "-q", "-m", "[PROJ-7] - Corrections"))):
+            with self.subTest(steps=len(steps)):
+                self.git("reset", "-q", "--hard", tip)
+                self.git("update-ref", ref, tip)
+                for step in steps:
+                    self.git(*step)
+                self.ok(*given)
+                self.assertEqual(self.git("rev-parse", "HEAD^"), mine)
+                self.assertEqual(self.git("rev-parse", "HEAD^{tree}"), tree)
+                self.assertEqual(self.git("for-each-ref", "refs/forge"), "")
+
     def test_a_rebase_by_the_user_keeps_the_new_base_out(self):
         base = self.finalized()
         self.fix()
@@ -859,7 +957,7 @@ class WrapperSquash(Case):
         self.assertIn("workspace: squash: 3 commit(s)", self.status("--again")[1])
         self.write("notes.txt", "mine\n", self.root)
         self.commit("my notes", self.root)
-        self.stop(*again, says="my notes")
+        self.stop(*again, says=f"run again with `--base {self.head(self.root)[:10]}`")
         self.ok(*again, "--all")
         self.assertEqual(self.subjects(self.root)[:2], ["feat: x", "base"])
 
