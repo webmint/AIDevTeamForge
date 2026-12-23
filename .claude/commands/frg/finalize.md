@@ -22,7 +22,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: Phase 1 che
    - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first." Finalize does not verify the code again.
 2. Read the feature's `plan.md` (architecture context for tech-writer)
 3. **What is there to squash**: `python3 scripts/forge/wip-commits.py status --feature specs/<directory>` prints for the workspace, and in wrapper mode for the source, a state, the squash base (`<feature base>`, `<source base>`) and the commits.
-   - Exit 1: show its `problem:` lines and stop: they say what is wrong (staged changes, another branch, a base it cannot determine, commits that belong to other work) and what to do. When they ask for a base, ask the user and run it again with `--base <ref>` or `--source-base <ref>`; Phase 3 gets the same option. Autonomous mode: STOP 5 with the line.
+   - Exit 1: show its `problem:` or `busy:` lines and stop: they say what is wrong (staged changes, another branch, a base it cannot determine, commits that belong to other work) and what to do. When they ask for a base, ask the user and run it again with `--base <ref>` or `--source-base <ref>` (`HEAD`: the source is left unsquashed); Phase 3 gets the same option. Autonomous mode: STOP 5 with the line.
    - The workspace says `squash` or `pushed`: go on. This is also where a run that stopped before its squash starts again: the phases below overwrite what it wrote.
    - The workspace says `interrupted`, or `none` or `done` while the source has commits to squash: an earlier run stopped inside Phase 3. Go on there; only what is missing is done.
    - The workspace says `done`, the source has nothing to squash: an earlier run stopped after its squash. Go on at Phase 3.5.
@@ -167,7 +167,7 @@ python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory
 ```
 The message follows the **Commit Convention** section in CLAUDE.md (format and attribution rules). With the `--base` of Phase 1, if any.
 - `pushed`: some of the commits are on a remote, as last fetched; they stay as they are. Warn the user: "WIP commits have already been pushed. Squash skipped to avoid rewriting shared history. Consider an interactive rebase before creating a PR."
-- Exit 1: nothing was changed; show its lines (a hook's refusal among them) and stop. Run again, `/frg:finalize` goes on from here.
+- Exit 1: nothing was changed; show its lines (a hook's refusal among them) and stop. Exit 2: git failed; show its message and stop. Run again, `/frg:finalize` goes on from here.
 
 **Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with `--feature specs/<directory>` and the first 1–2 sentences of the spec overview (Phase 1 step 1) as the description.
 

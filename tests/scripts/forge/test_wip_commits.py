@@ -152,11 +152,91 @@ class Rollback(Case):
             self.stop(verb, says=f"`main` is checked out, the run was on `spec/{FEATURE}`")
         self.assertEqual(self.head(self.root), kept)
 
-    def test_a_marker_without_a_branch_is_not_guessed(self):
+    def test_a_marker_without_a_branch_is_read_only_when_one_branch_holds_the_checkpoint(self):
         self.start()
         text = self.read(".claude/wip.md")
         self.write(".claude/wip.md", text.replace(f"Branch: spec/{FEATURE}\n", "", 1), self.root)
-        self.stop("rollback", says="does not say which branch")
+        self.git("switch", "-q", "main", repo=self.root)
+        self.stop("rollback", says=f"`main` is checked out, the run was on `spec/{FEATURE}`")
+        self.git("switch", "-q", f"spec/{FEATURE}", repo=self.root)
+        self.git("branch", "backup", repo=self.root)
+        out = self.stop("rollback", says=f"these branches hold its checkpoint: backup, spec/{FEATURE};")
+        self.assertIn("below `Commit:` under `## Rollback Point`", out)
+        self.git("branch", "-D", "backup", repo=self.root)
+        self.ok("rollback")
+        self.assertEqual(self.subjects(self.root), ["base"])
+
+    def test_what_git_stash_cannot_take_is_unstaged_first(self):
+        self.write("src/a.ts", "a\n")
+        self.write("src/old name.ts", "one\ntwo\nthree\n")
+        base = self.commit("files")
+        self.write("notes.txt", "mine\n", self.root)
+        self.git("stash", "push", "-q", "notes.txt", repo=self.root)
+        self.write("notes.txt", "other\n", self.root)
+        self.git("commit", "-q", "-am", "notes", repo=self.root)
+        self.start()
+        self.commit("[WIP] Task 2: total — tests")
+        subprocess.run(["git", "stash", "pop"], cwd=self.root, capture_output=True, env=ENV, check=False)  # a conflict
+        self.git("rm", "-q", "src/a.ts")
+        self.git("mv", "src/old name.ts", "src/new.ts")
+        self.write("src/n.ts", "n\n")
+        self.git("add", "-N", "src/n.ts")
+        self.assertIn("UU notes.txt", self.git("status", "--porcelain", repo=self.root))
+        out = self.ok("rollback")
+        self.assertIn("src/a.ts, src/n.ts, src/new.ts, src/old name.ts", out)
+        self.assertEqual(self.git("status", "--porcelain", repo=self.root), "")
+        self.assertEqual(self.git("diff", base, "HEAD", "--", "src"), "")
+
+    def test_a_squash_that_died_can_be_rolled_back(self):
+        self.write("src/a.ts", "a\n")
+        before = self.commit("a")
+        self.start("fix")
+        self.git("rm", "-q", "src/a.ts")
+        self.write("src/b.ts", "b\n")
+        self.git("add", "src")
+        self.git("commit", "-q", "-m", "[WIP] Fix: total — fix applied")
+        self.git("update-ref", f"refs/forge/squash/spec/{FEATURE}", "HEAD")
+        self.git("reset", "-q", "--soft", before)
+        self.ok("rollback")
+        self.assertEqual((self.head(), self.read("src/a.ts", self.src)), (before, "a\n"))
+        self.assertEqual(self.git("for-each-ref", "refs/forge"), "")
+
+    def test_the_old_head_is_named(self):
+        self.start()
+        self.write("mine.txt", "mine\n")
+        self.git("add", "mine.txt")
+        old = self.commit("[WIP] Task 2: total — tests")
+        self.assertIn(f"it was at {old[:10]}", self.ok("rollback"))
+
+    def test_the_users_files_that_git_would_overwrite_or_delete(self):
+        self.write("local.json", "tracked\n")
+        self.commit("local")
+        self.write("draft.txt", "mine\n", self.root)
+        self.start()
+        self.git("rm", "-q", "local.json")
+        self.write(".gitignore", ".claude/wip.md\napps/\nlocal.json\n", self.root)
+        self.write("draft.txt", "mine\nthe run's\n", self.root)
+        self.commit("[WIP] Task 2: total — tests")
+        self.write("local.json", "the user's, ignored\n")
+        out = self.ok("rollback")
+        self.assertIn("holds what was uncommitted: local.json\n", out)
+        self.assertEqual(self.git("show", "stash^3:local.json"), "the user's, ignored")
+        self.assertIn("in place with what the run changed in them: draft.txt", out)
+        self.assertEqual(self.read("draft.txt"), "mine\nthe run's\n")
+
+    def test_work_inside_a_submodule_stays(self):
+        inner = os.path.join(self.tmp, "inner")
+        os.makedirs(inner)
+        self.git("init", "-q", repo=inner)
+        self.write("f", "one\n", inner)
+        self.commit("inner", inner)
+        self.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner, "vendor/inner")
+        self.commit("submodule")
+        self.git("config", "submodule.recurse", "true")
+        self.write("vendor/inner/f", "the user's\n")
+        self.start()
+        self.ok("rollback")
+        self.assertEqual(self.read("vendor/inner/f"), "the user's\n")
 
     def test_a_missing_checkpoint_and_a_rebased_one(self):
         self.start()
@@ -256,6 +336,19 @@ class WrapperRollback(Case):
         kept = self.commit("Users own commit")
         self.stop("rollback", says=f"{kept[:10]} Users own commit")
         self.assertEqual(self.head(), kept)
+
+    def test_a_failure_in_the_second_repository_hides_nothing_of_the_first(self):
+        self.write("notes.txt", "mine\n", self.root)
+        self.run_a_task()
+        self.write("src/new.ts", "left\n")
+        lock = os.path.join(self.root, ".git", "refs", "stash.lock")
+        self.write(".git/refs/stash.lock", "", self.root)
+        code, out = self.script("rollback")
+        self.assertEqual(code, 2, out)
+        self.assertRegex(out, "source: stash .* src/new.ts")
+        os.remove(lock)
+        self.ok("rollback")
+        self.assertEqual(self.read("notes.txt"), "mine\n")
 
 
 class Squash(Case):
@@ -370,6 +463,21 @@ class Squash(Case):
         self.finish("--base", "trunk")
         self.assertEqual(self.subjects(), ["feat(cart): cart", "[WIP] old spike", "base"])
 
+    def test_a_force_pushed_base_branch_leaves_its_old_commits_out(self):
+        remote = os.path.join(self.tmp, "remote")
+        self.git("init", "-q", "--bare", remote, repo=self.tmp)
+        self.git("remote", "add", "origin", remote)
+        self.git("switch", "-q", "main")
+        self.commit("dropped later")
+        self.git("push", "-q", "origin", "main")
+        self.git("switch", "-q", "-C", f"spec/{FEATURE}")
+        self.work()
+        self.git("switch", "-q", "-C", "main", "HEAD~3")
+        self.commit("rewritten")
+        self.git("push", "-q", "--force", "origin", "main")
+        self.git("switch", "-q", f"spec/{FEATURE}")
+        self.assertNotIn("dropped later", self.ok("status", "--feature", FEATURE))
+
     def test_no_branch_and_a_rebase_in_progress(self):
         self.work()
         self.git("switch", "-q", "--detach")
@@ -417,6 +525,20 @@ class FixSquash(Case):
         self.assertEqual(self.subjects(), ["The total", "client base"])
         self.git("switch", "-q", "-c", "elsewhere")
         self.stop("squash", "source", "--wip", "-m", "x", says="`elsewhere` is checked out")
+
+    def test_a_fix_without_a_branch(self):
+        self.git("switch", "-q", "--detach")
+        self.fix()
+        self.ok("squash", "source", "--wip", "-m", "The total")
+        self.assertEqual(self.subjects(), ["The total", "client base"])
+
+    def test_a_ref_left_by_a_killed_script_goes(self):
+        self.fix()
+        self.git("update-ref", "refs/forge/squash/develop", self.head())
+        self.git("reset", "-q", "--soft", "HEAD~1")
+        self.git("commit", "-q", "-m", "The total")  # git ended the commit after the script was killed
+        self.assertIn("nothing to squash", self.ok("squash", "source", "--wip", "-m", "The total"))
+        self.assertEqual(self.git("for-each-ref", "refs/forge"), "")
 
 
 class WrapperSquash(Case):
@@ -488,6 +610,9 @@ class WrapperSquash(Case):
         self.assertIn("its last task was built on `feature/PROJ-7`", out)
         self.record(FEATURE, self.fork)
         self.assertIn("no record says on which branch", self.status()[1])
+        self.assertIn("run again with `--source-base HEAD`", self.status()[1])
+        self.assertEqual(self.status("--source-base", "HEAD")[0], 0)
+        self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, "--source-base", "HEAD"))
 
     def test_stopped_between_the_repositories(self):
         self.build()

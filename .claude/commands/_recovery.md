@@ -95,7 +95,8 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
 **If Rollback and retry:**
 - `python3 scripts/forge/wip-commits.py rollback`. It works on both repositories and only on the run's own branch and commits: it stashes what is uncommitted, resets to the checkpoint's base and gives the user the edits back that they had before the run. Never reset by hand instead.
   - Exit 1: nothing was changed. Show its lines (another branch, commits that are not the run's, a missing checkpoint) with what they say to do, and stop with the marker in place. A `pushed` line alone: ask whether the branch may go back behind its remote; yes: run it again with `--pushed-ok`.
-  - Exit 0: tell the user each stash it names, the edits that are only in the stash, and what it left in place; a retry in wrapper mode needs a nested repository deleted first ("Clean Start").
+  - Exit 2: git or the marker failed it, perhaps after the first repository was done. Show the message and stop with the marker in place; run again, it goes on where it stopped.
+  - Exit 0: tell the user where each branch was, each stash it names, the edits that are only in the stash, and what it left in place; a retry in wrapper mode needs a nested repository deleted first ("Clean Start").
 - **fix**: set wip.md's `Bug file:` back to `Open` when there is one
 - Delete `.claude/wip.md`
 - Re-run the calling command from PHASE 1:

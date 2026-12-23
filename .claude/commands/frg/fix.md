@@ -277,7 +277,7 @@ Commit a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash a
 ```
 python3 scripts/forge/wip-commits.py squash workspace --wip -m "fix([area]): [concise description of what was fixed]"
 ```
-It leaves commits that are on a remote as they are: say so in the report. Exit 1: nothing was changed; show its lines and stop, with the marker in place. A commit it names that the user says belongs to the fix: again with `--all`. Autonomous mode: STOP 5.
+It leaves commits that are on a remote as they are: say so in the report. Exit 1: nothing was changed; show its lines and stop, with the marker in place. Exit 2 (git failed): the same, with its message. A commit it names that the user says belongs to the fix: again with `--all`. Autonomous mode: STOP 5.
 
 Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules).
 

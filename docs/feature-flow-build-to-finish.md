@@ -149,7 +149,7 @@ Source: `.claude/commands/_multi-task-continuation.md`
 | Rollback and skip | The same reset, then the task is set to Pending and you decide what to do next |
 | Keep changes, mark manual | Deletes only the marker; git is left as it is and you finish the task by hand |
 
-A rollback only undoes its own run (`scripts/forge/wip-commits.py rollback`). The marker records the branch of each repository. When another branch is checked out, when the checkpoint is missing or no longer in the branch's history, or when there are commits since that the run did not make, nothing is touched in either repository; you see what differs and what to do, for example a tag that keeps your commit. Commits of the run that are already on a remote go back only after your yes.
+A rollback only undoes its own run (`scripts/forge/wip-commits.py rollback`). The marker records the branch of each repository (in one written before 1.73.1 the branch is the one that holds the checkpoint; when several do, you are asked to add the line). When another branch is checked out, when the checkpoint is missing or no longer in the branch's history, or when there are commits since that the run did not make, nothing is touched in either repository; you see what differs and what to do, for example a tag that keeps your commit. Commits of the run that are already on a remote go back only after your yes. It tells you the commit each branch was at, so nothing it undoes is out of reach.
 
 Source: `scripts/forge/wip-commits.py`, `.claude/commands/_recovery.md`, `.claude/commands/_source-repo.md`
 

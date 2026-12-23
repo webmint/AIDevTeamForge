@@ -29,6 +29,8 @@ Crash recovery and the final squash were sequences of git commands that trusted 
 - The source repository's base branch was guessed when nobody had named it: the review listed other people's files, and a rebase replayed pushed commits. The setup wizard asks for it, and an existing project is asked once.
 - `install.sh --wrapper <dir> ./apps/shop` wrote an ignore line that ignores nothing.
 - A source folder with a space in its name broke the commands for the client's repository.
+- A squash of a branch whose base was force-pushed took the base's dropped commits along.
+- A rollback names the commit each branch was at and the stash, also when it is run a second time.
 - A nested repository that a rolled-back run left is named, since the retry stops on it.
 - `task-review.py` finds the marker from any directory.
 - **`/frg:security` with a line range** reviewed the whole file. The lines reach the agent now, and only findings in them are reported.
@@ -46,7 +48,7 @@ Crash recovery and the final squash were sequences of git commands that trusted 
 - Checklist items that no reviewer could decide are narrowed: evidence of a test run nobody records, anchors a spec does not name, a source cited in a test comment, which the comment check forbids.
 
 ### For existing projects
-- A crash marker written before this version names no workspace branch. The rollback asks you to add it.
+- A crash marker written before this version names no workspace branch. When only one branch holds its checkpoint, that is the one; otherwise the rollback asks you to add the line.
 - A feature under way whose review records name no branch: `/frg:finalize` asks only when it finds none of its commits in the client's repository.
 
 ## [1.73.0] - UNRELEASED

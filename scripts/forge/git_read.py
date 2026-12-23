@@ -4,7 +4,7 @@
 A script that calls git itself has to repeat every rule below, and a missed one makes a check pass on nothing:
   - The developer's own git settings never change what a script reads. `diff.noprefix`, `diff.mnemonicPrefix`, an
     external diff tool, a text conversion, `diff.relative` and `log.showSignature` are
-    all overridden.
+    all overridden; so is `submodule.recurse`, with which a reset would throw away work inside a submodule.
   - Output is decoded as UTF-8 with undecodable bytes replaced, whatever the locale: a changed file in another encoding
     is read, not a crash.
   - Paths come from `-z` listings or go through `unquote`, so a space, a quote or a non-ASCII letter in a name reads as itself.
@@ -22,7 +22,7 @@ import subprocess
 from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Set
 
 TIMEOUT = 120  # seconds, for one git call
-_CONFIG = ("-c", "core.quotepath=off", "-c", "log.showSignature=false")
+_CONFIG = ("-c", "core.quotepath=off", "-c", "log.showSignature=false", "-c", "submodule.recurse=false")
 _NAMES = ("-z", "--name-only", "--no-renames", "--relative")
 _DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative", "--unified=0",
          "--src-prefix=a/", "--dst-prefix=b/")

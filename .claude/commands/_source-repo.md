@@ -40,7 +40,7 @@ A marker with `Clean start: yes`: skip this check when its phase is 8 (the squas
 
 Run by `/frg:fix` (a bug or a direct change, 8.1.1) and `/frg:finalize` (Phase 3). `/frg:implement` and a change spec leave the source `[WIP]` commits for `/frg:finalize`. The caller gives `<range>` (`/frg:fix`: `--wip`; `/frg:finalize`: `--feature specs/<directory>`, with the `--source-base` of its Phase 1, if any) and where the description comes from.
 1. `python3 scripts/forge/wip-commits.py squash source <range>` without a message, when no source file changed: it drops empty commits and is done. It answers `nothing to squash`: done. `pushed` (some of the commits are on a remote branch, as last fetched): they stay as they are; warn the user. It asks for `-m`: go on.
-2. Exit 1 at any step: nothing was changed. Show its lines and stop; what they ask for (a base, whether a commit belongs to the work) is the user's to say. Autonomous mode: STOP 5.
+2. Exit 1 at any step: nothing was changed. Show its lines and stop; what they ask for (a base, whether a commit belongs to the work) is the user's to say. Exit 2 (git failed): the same, with its message; run again, it goes on where it stopped. Autonomous mode: STOP 5.
 3. Ticket ID: the first `[A-Z][A-Z0-9]+-[0-9]+` in the source branch name, else in the name of the feature's `specs/` directory (`/frg:fix`: of the bug's **Feature**, when it has one). A `GH-<n>` is written `#<n>`. None: ask for it; autonomous mode, or the user has none: the message is the description alone, without brackets.
 4. The description, without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them.
 5. Present: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
