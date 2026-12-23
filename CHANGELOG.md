@@ -5,6 +5,32 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.75.0] - 2026-12-23
+
+The independent review of a finished feature, by a session that did not build it, now also runs in wrapper projects and with `MERGE_MODE: "local"`, before the code goes out. Until now only a standalone project with pull requests got it.
+
+### Added
+- `/frg:review-pr <base>...<branch>` reviews local commits: no push, no host and no `PR_*` command. In a wrapper project both sides are commits or branches of the source repository. Text after the range is your request in your own words; it is a source of criteria, and the main one when there is no ticket.
+- `REVIEW_BEFORE_PUSH` in `.claude/project-config.json`: `on` (the default) or `off`, for the new review before the push. `REVIEW_PR_AFTER_OPEN` keeps its meaning, the review after a pull request opens; neither key affects the other. The setup wizard writes both from its one question about the review.
+- `/frg:conduct` runs that review once per feature in wrapper mode and with `MERGE_MODE: "local"`, after `/frg:finalize` has squashed and before it tells you to push or merge, or asks about the wrapper's pull request. The session runs in a temporary tree of the commit the feature started from, so the spec, the plan and the reports are not in it, and without Claude Code's own memory, which all worktrees of a repository share.
+- You see each finding in one line and choose: fix all, fix the ones you name, or leave them. The fixes go through `/frg:fix`; then the checks of `/frg:verify` and `/frg:finalize` run again, and each repository is one clean commit. What you leave is recorded with your reason in the feature's `reviews/accepted.md`.
+- In wrapper mode with `PR_APPROVAL: "auto"`, a Critical or a High security finding or an incomplete review makes the conductor ask. Milder findings are shown with the pull request's URL.
+- A session that ended during the review or the fixes goes on there. It waits for a review that is still running, and does not repeat one whose report is whole and whose commit is still the branch's head.
+- `spec-cost.py --all-trees` counts the review session as phase `review-pr` of the feature, after a pull request too. Its cost was missing from the ledger.
+- `pr-tree.py add '<base>...<branch>'` and `remove --all`; `wip-commits.py status|squash --feature` with `--again`, which makes one commit again of a squashed branch that got fixes. It stops at a commit that Forge did not make for the feature.
+
+### Fixed
+- The checkout that the reviewers of a pull request search held Forge's own records (the spec, the plan, the reports); only the diff left them out. They are removed from it, and the reviewers are told not to open them through git either. The `.txt` files under `specs/` are left out as well.
+- `check-task-evidence.py` asked for a task commit in a branch that was squashed and then got a fix, which stopped a second `/frg:finalize`.
+
+### Changed
+- The review's report is named after the feature: `.git/forge/review-pr/<feature>.md`, not after the pull request.
+- Template version: 1.74.0 → 1.75.0
+
+### For existing projects
+- The review before the push is on by default: a wrapper project and one with `MERGE_MODE: "local"` pay for one more session per feature. This holds also for a project that has `"REVIEW_PR_AFTER_OPEN": "off"` today, because that key covers only the review after a pull request. To switch the new one off, add `"REVIEW_BEFORE_PUSH": "off"` to `.claude/project-config.json`.
+- A feature that started before this update is reviewed only when its branch was rebased onto the update: the review reads the project's rules as they were where the feature started.
+
 ## [1.74.0] - 2026-12-23
 
 A project may let the pull request of a clean feature open without a question. Without the new key nothing changes.

@@ -410,6 +410,48 @@ class AllTreesTests(unittest.TestCase):
             self.assertFalse(sc.cwd_allowed(cwd, [main, lane], main), cwd)
 
 
+class ReviewSessionTests(SpecCostCase):
+    """The headless `/frg:review-pr` session, whose transcripts lie under its temporary worktree's name."""
+
+    def review(self, tree: str) -> None:
+        cwd = f"/private/tmp/{tree}"
+        self.fx.dir = os.path.join(self.root, "projects", sc.transcript_dir_name(cwd))
+        os.makedirs(self.fx.dir)
+        moved = os.path.join("/private/tmp", "elsewhere")
+        self.fx.session("r1", [self.fx.assistant(ts(10), "HEAD", cwd=cwd), self.fx.assistant(ts(30), "HEAD", cwd=moved)])
+        self.fx.agent("r1", "x", "Review the change", [self.fx.assistant(ts(20), "HEAD", cwd=moved)])
+
+    def cli(self, *extra: str) -> str:
+        home, self.fx.dir = self.fx.dir, os.path.join(self.root, "projects", "-tmp-fixture")
+        with mock.patch.object(sc, "tree_roots", return_value=("/tmp/fixture", ["/tmp/fixture", "/tmp/fixture-b"])):
+            code, out, err = self.run_cli("--by-phase", *extra)
+        self.fx.dir = home
+        self.assertEqual(code, 0, err)
+        return out
+
+    def test_it_is_a_phase_of_the_spec_it_reviewed(self) -> None:
+        self.fx.session("m1", [self.fx.assistant(ts(1))])
+        self.review("forge-review-pr-fixture-900-fixture")
+        out = self.cli("--all-trees", "--branch", SPEC)
+        self.assertRegex(out, r"review-pr +runs +1 +wall +0:20 .* calls +3 .* \$ +9\.00")
+        self.assertIn("(main sessions)        conductor, no phase: calls 1  $3.00", out)
+        self.assertIn("TIMING spec/900-fixture wall 0:20", out)
+        self.assertIn("cost=$12.00", out)
+
+    def test_not_another_specs_not_another_projects_and_only_with_all_trees(self) -> None:
+        self.fx.session("m1", [self.fx.assistant(ts(1))])
+        for tree in ("forge-review-pr-fixture-901-other", "forge-review-pr-other-900-fixture", "forge-review-pr-fixture-"):
+            self.review(tree)
+        self.assertIn("cost=$3.00", self.cli("--all-trees", "--branch", SPEC))
+        self.assertIn("cost=$12.00", self.cli("--all-trees"))
+        self.assertNotIn("review-pr", self.cli())
+
+    def test_the_longest_repository_name_is_the_projects(self) -> None:
+        self.fx.session("m1", [self.fx.assistant(ts(1))])
+        self.review("forge-review-pr-fixture-b-900-fixture")
+        self.assertIn("cost=$12.00", self.cli("--all-trees", "--branch", SPEC))
+
+
 class LabelTests(unittest.TestCase):
     def test_phase_runner_labels(self) -> None:
         cases = {

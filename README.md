@@ -63,7 +63,7 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 | Command | Use it for |
 |---------|------------|
 | `/frg:fix "bug or small change"` | A small bug or change (1–5 files). Also `/frg:fix bugs/003-name.md` from the bug list. |
-| `/frg:review-pr 42` | Strict review of a pull request that had no spec. |
+| `/frg:review-pr 42` | Strict review of a pull request that had no spec; `main...my-branch` reviews local commits. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |
 | `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. In `advisory` mode (`auditGate.mode`) the reasons are printed and no spec is refused. |
 | `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
@@ -81,7 +81,7 @@ fix the login timeout from issue 42   # any task or ticket: research to pull req
 /frg:conduct                          # resume, or take the next roadmap item
 ```
 
-You approve every spec, every plan and the pull request before it opens (`PR_APPROVAL: "auto"` opens it without asking when the review and the verification passed); then an independent `/frg:review-pr` runs in a separate session and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
+You approve every spec, every plan and the pull request before it opens (`PR_APPROVAL: "auto"` opens it without asking when the review and the verification passed); an independent `/frg:review-pr` runs in a separate session after it opens (before you push, in a wrapper project or without pull requests), and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
 
 ## What keeps the quality up
 
