@@ -235,6 +235,7 @@ Update `.claude/wip.md` — change Phase to `4 (Complete)`.
      **Files changed**: [actual files that changed]
      **Contract**: Expects [X/Y verified] | Produces [X/Y verified]
      **Reuse checks**: [the agent's `Reuse check:` lines, one per new exported symbol, or "none"]
+     **Suppressions**: [the agents' `Suppression:` lines, or "none"]
      **Notes**: [as "Tasks" says]
      ```
 2. Update the task index (`specs/<KEY|NNN>-feature/tasks/README.md`) — mark this task's status as Complete

@@ -5,6 +5,22 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.75.1] - 2026-12-23
+
+A new comment that switches a check off was defended without trying the code without it, and a read with no deadline passed the task review.
+
+### Added
+- **A new suppression is tried before it is kept** (a lint disable, a type ignore, `@SuppressWarnings`). The implementing agent and every repair agent take out each one they added, run the check on that file and put back only what the check reports. Each kept one is reported with the check's error line, and the line stays in the task's Completion Notes.
+- Checklist item TR-30: a suppression with no such line is a Warning, and the fix is to try the code without it.
+- `/frg:onboard` names the linter's own option that reports unused suppressions (ESLint, mypy, Ruff, Pylint, golangci-lint) when the project runs without it. It changes no lint configuration.
+
+### Changed
+- **A suppression that grows a ratchet reaches you only when it is needed.** The agent stops with the error line, and you decide whether it stays. `/frg:review` takes growth you allowed as kept, and `/frg:finalize` raises the baseline for it. Until now only copies could be kept that way.
+- Checklist item TR-29: a call that can wait forever (the network, another process, a lock, a stream or state read) has a deadline or a way to cancel it, and what happens when it fails or hangs is defined. It stood in TR-17, inside a sentence about entry points, and was read as a rule for those only.
+
+### For existing projects
+- `update.sh` adds TR-29 and TR-30 to `.claude/checklists/task-review.md` and shortens TR-17 when you have not changed it. An id that your project already uses for an item of its own is left alone.
+
 ## [1.74.0] - 2026-12-23
 
 A project may let the pull request of a clean feature open without a question. Without the new key nothing changes.
