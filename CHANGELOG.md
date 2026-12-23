@@ -51,7 +51,7 @@ Crash recovery and the final squash were sequences of git commands that trusted 
 - A crash marker written before this version names no workspace branch. When only one branch holds its checkpoint, that is the one; otherwise the rollback asks you to add the line.
 - A feature under way whose review records name no branch: `/frg:finalize` asks only when it finds none of its commits in the client's repository.
 
-## [1.73.0] - UNRELEASED
+## [1.73.0] - 2026-12-23
 
 Every document under `docs/` has one structure, written for the agents that read it, and a script that finds, checks and dates it.
 
