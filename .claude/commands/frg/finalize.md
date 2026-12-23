@@ -127,7 +127,7 @@ Provide the agent with:
 2. The feature's `plan.md` (architecture decisions and data flow)
 3. The changed files (Phase 1 step 4)
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
-5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none (`project-docs.py place <its source files>` prints where). Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
+5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none, as its "A New Document" says. Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 

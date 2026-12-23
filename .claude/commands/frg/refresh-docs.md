@@ -84,7 +84,14 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 ### 1.3: Map to Documents
 
-`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by module or area; `python3 scripts/forge/project-docs.py place <its files>` prints where each one's new document would go (a part in `<>`: name it).
+`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by module or area.
+
+Then list the **new documents** of this run, each with its place and the directories and files of its area, unchanged ones included (`DOCS_LAYOUT` in `.claude/project-config.json` set: `project-docs.py places` prints the place of an API document and a guide):
+- An uncovered area: the place that `python3 scripts/forge/project-docs.py place <its files>` prints (a part in `<>`: name it). `exists: <document>` below it: the area has that one, which is updated instead.
+- A new API resource: `docs/api/<resource>.md`, also when its area has a document.
+- A new starter or template directory: a guide, `docs/guides/<topic>.md`, and no area document.
+
+With a new document on the list, run `python3 scripts/forge/project-docs.py removed`: the documents deleted from `docs/` within a year. Give each to the new document whose area it describes, by its title and path; leave out one whose code is gone.
 
 ### 1.4: Assess Scale
 
@@ -109,7 +116,10 @@ Present the detected scope to the user:
 ### Documents:
 - docs/features/auth.md — will be updated ([count] files: auth.service.ts, auth.guard.ts, ...)
 - docs/api/users.md — will be repaired ([the problem `check` printed])
-- docs/billing.md — new, if the module needs one ([count] files no document covers)
+- docs/billing.md — new, if the module needs one ([count] files no document covers; notes of a deleted document: [path, or "none"])
+- docs/api/invoices.md — new, an API resource
+- docs/guides/new-widget.md — new, how to start from templates/widget/
+- docs/overview.md — a line for each new area
 - docs/guides/deploy.md — in free form, stays so (`--convert` rewrites such documents in the structure)
 
 ### Uncommitted (read only, never edited):
@@ -141,20 +151,30 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 ## Documents
 [The `index --for` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
+[Batched run, the last agent excepted: "`docs/overview.md` and `docs/architecture.md` are another agent's: name in your report what belongs in them."]
+
+## New Documents of This Run
+[Every one of 1.3 with its place and what it covers, those of the other agents too, marked "yours" or "another agent's". Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path. "none" when there are none]
+
+## Prior Notes
+[The lines `project-docs.py removed` printed for the areas of your new documents, or "none"]
+
+## Reports of the Other Agents
+[Only for the last agent of a batched run: the reports, whole. Omit otherwise]
 
 ## Instructions
 1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
 2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
-3. For changed files no document covers: create the area's document, at the place the scope gives or `project-docs.py place <files>` prints, when they hold a behaviour or an API that others use; a small helper with no public entry goes to the "Extend and reuse" section of `docs/architecture.md`
+3. Create each new document that is yours as `_project-docs.md` → "A New Document" says. An uncovered area gets one when it holds a behaviour or an API that others use; what is too small is named where "Where a Document Goes" says
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
-6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change: it is then checked against the code as it is now
+6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change, once you have compared it with every file on its `stale:` line (files unknown: every source)
 7. Report what you updated, what you created, and what you skipped (with reasons)
 ```
 
 ### 3.2: Batched Invocation (21–50 files)
 
-For each affected document or uncovered module, launch a separate tech-writer agent with only its files and the prompt of 3.1. Run up to 3 in parallel; `docs/architecture.md` and `docs/overview.md` get one agent together, after the others.
+For each affected document or uncovered module, launch a separate tech-writer agent with only its files and the prompt of 3.1; a new API document goes to the agent of its area. Run up to 3 in parallel. When all have returned, one last agent writes `docs/architecture.md` and `docs/overview.md`, if either is in scope, a document was created, or a report names something for them; it gets the reports, which name the documents created and those left out.
 
 ## PHASE 4: Verify & Commit
 
@@ -170,7 +190,7 @@ After the tech-writer completes:
    - Every corrected doc comment matches the actual signature, and none was added
    - Only doc comments were changed (no logic modifications)
 
-4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope>`. Printed problems go back to the tech-writer once; what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
+4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once; what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
 
 ### 4.2: Commit
 
