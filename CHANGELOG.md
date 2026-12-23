@@ -17,6 +17,10 @@ A new comment that switches a check off was defended without trying the code wit
 ### Changed
 - **A suppression that grows a ratchet reaches you only when it is needed.** The agent stops with the error line, and you decide whether it stays. `/frg:review` takes growth you allowed as kept, and `/frg:finalize` raises the baseline for it; `/frg:fix` does it itself. Until now only copies could be kept that way.
 - Checklist item TR-29: a call that can wait forever (the network, another process, a lock, a stream or state read) has a deadline or a way to cancel it, and what happens when it fails or hangs is defined. It stood in TR-17, inside a sentence about entry points, and was read as a rule for those only.
+- **A commit of yours beside the fixes of the review before the push is not rewritten.** The second squash offered to keep it apart but had no way to. It now offers only what it can do. Your commit stays with its id: the fixes before it stay commits of their own, those after it become one. Or, after your yes, it goes into the feature's one commit; this is not offered when commits are on a remote or a merge is among them.
+- The run report and the findings you leave are no longer amended into a commit of yours at the head of the branch.
+- `reviews/accepted.md` names who left a finding (you, a fix run or the conductor) and why. It said "Left by the user" for findings you had wanted fixed. The closing message names those.
+- In wrapper mode the closing message says what to do next with the source branch: the push command with the branch and the remote, or the branch to merge it into when there is no remote.
 - Template version: 1.75.0 → 1.75.1
 
 ### For existing projects

@@ -37,7 +37,8 @@ Usage:
       user's yes, takes commits along that are not the run's. `--base` / `--source-base` as above; `--source-base HEAD`
       leaves the source repository as it is. Safe to run again. `--feature` with `--again` makes one commit again of a
       branch that was squashed and then got `/frg:fix` commits; one commit alone stays as it is. It stops at a commit
-      that Forge did not make for this feature; `--all`, after the user's yes, takes it along.
+      that Forge did not make for this feature and names the choices: `--base` / `--source-base` with the newest such
+      commit rewrites nothing up to it and makes one commit of what is after it; `--all`, after the user's yes, takes it along.
 
 A squash writes its commit down in `forge/squashed` in the git directory: for whom (the feature, or a fix on this workspace
 branch), the author time and the subject, which an amend and a rebase keep. By that Forge knows its own commits again. A
@@ -642,9 +643,22 @@ def not_ours(project: str, repo: Repo, feature: str, base: str, tip: str, option
     foreign = [(sha, subject) for sha, subject in commits if sha not in ours and not WORK.match(subject)
                and (repo.inside or not is_record(sha))]
     if foreign:
+        theirs = {sha for sha, _ in foreign}
+        keep = next((sha for sha, _ in repo.log("--first-parent", f"{base}..{tip}") if sha in theirs), tip)
+        after = repo.count(f"{keep}..{tip}")
+        work = sum(1 for _, subject in repo.log(f"{base}..{keep}") if WORK.match(subject))
+        rest = {0: "None is after them: nothing is squashed.", 1: "The one after them stays one commit."}.get(
+            after, f"The {after} after them become one commit.")
+        stay = (f"  - They stay, with the ids they have: run again with `{option} {keep[:10]}`. The commits before them stay as they "
+                f"are too, fixes included{f', {work} of them `[WIP]` or `[checkpoint]`' if work else ''}. {rest}")
+        if repo.on_remote(f"{base}..{tip}"):
+            fold = "  - Taking them into the feature's commit is no choice: commits here are on a remote."
+        elif repo.count("--merges", f"{base}..{tip}"):
+            fold = "  - Taking them into the feature's commit is no choice: it would swallow what a merge brought in."
+        else:
+            fold = "  - They go into the feature's one commit and are gone as commits of their own: run again with `--all`."
         raise Stop([f"problem: {repo.name}: commits after {base[:10]} that Forge did not make for this feature:", *listed(foreign),
-                    f"  The squash would take them along. Ask whether they belong to it: yes: run again with `--all`; no: "
-                    f"`{option} <commit>` leaves that commit and all before it as they are, `{option} HEAD` leaves every one."])
+                    "  Nothing was changed. Ask the user what happens to them:", stay, fold])
 
 
 def feature_start(project: str, repo: Repo, feature: str, tip: str, given: Optional[str], again: bool,
@@ -659,8 +673,8 @@ def feature_start(project: str, repo: Repo, feature: str, tip: str, given: Optio
         again = again or squashed_before(project, repo, feature, base, tip)
         if (again or everything) and len(commits) > 1:
             if not everything:
-                doubts(repo, records(project), feature, base, tip, option)
                 not_ours(project, repo, feature, base, tip, option)
+                doubts(repo, records(project), feature, base, tip, option)
             return base, commits
         return base, [entry for entry in commits if WORK.match(entry[1])]
     refs = base_branches(project, repo)

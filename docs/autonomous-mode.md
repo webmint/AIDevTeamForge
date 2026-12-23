@@ -302,7 +302,9 @@ It cannot ask for permissions, so it runs in auto mode, where Claude Code's clas
 **Then you choose.** You see the findings by severity, one line each, and choose: fix all, fix the ones you name, or leave them.
 
 - After a pull request, fixes go through `/frg:fix` runners and one PR update.
-- Before the push, fixes go through `/frg:fix` runners. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes is never folded in: the runner stops, and you are asked. What you leave is recorded with your reason in the feature's `reviews/accepted.md`.
+- Before the push, fixes go through `/frg:fix` runners. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes stops the runner, and you choose. It stays with its id: the fixes before it stay commits of their own, and those after it become one. Or it becomes part of the feature's one commit; that is not offered when commits are on a remote or a merge is among them.
+- What is left is recorded in the feature's `reviews/accepted.md`, with who left it (you, a fix run or the conductor) and why. A finding you wanted fixed and that was not is also named in the closing message.
+- In wrapper mode that message has a line that says what to do next with the source branch: the command that pushes it, or the branch to merge it into when the repository has no remote.
 
 The review runs once per feature: fixes do not start a second one, unless you ask. It costs extra on every feature, and its cost is part of the feature's cost in the ledger. A roadmap run does not ask about findings: it parks the feature with its resume command. A session that ends during the review or the fixes goes on there when you resume, and a finished report of the same commit is not produced twice.
 
