@@ -234,4 +234,6 @@ In words (`CLAUDE.md` → "Talking to the User"):
 Feature is ready for PR.
 ```
 
+Wrapper mode, when `docs/` changed, add: "The documents describe the client's code with this feature. Merge the wrapper's pull request after the client has merged the source branch: until then they describe code that the client's default branch does not have."
+
 Start no other command; the user decides the next step.

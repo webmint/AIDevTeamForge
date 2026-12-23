@@ -72,7 +72,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Code quality: `ratchet.py`, `count-tools.py`, `hub-files.py`, `new-exports.py`, `check-canonical-sources.py`, `check-enforcement-map.py`, `check-decision-records.py`.
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
-- Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, and checks and stamps documents.
+- Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, and checks and stamps documents.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
 - Pull requests: `pr-tree.py` checks a pull request's head out into a temporary directory for its review.
 - Audit: `audit-gate.py`, `audit-register.py`.

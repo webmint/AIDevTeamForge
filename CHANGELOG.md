@@ -5,6 +5,26 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.76.0] - 2026-12-23
+
+The first field evaluation of `/frg:onboard` 1.73.0: the new documents are far better than the old ones, and lose correct content. Shared libraries shrank to a line in the architecture document, and what only the old documents knew was gone.
+
+### Added
+- **A shared library has its own document**: a package or folder that other areas import through a public entry, with one row per export and what a caller cannot guess. Its Contracts do not count against the 150 lines. `docs/architecture.md` links to it and keeps what holds across areas.
+- **Earlier documents are input.** `/frg:onboard` gives each area's agent the documents deleted from `docs/` within a year (`project-docs.py removed` lists them). It carries over each pitfall, reason and constraint that the code still bears out and drops what is false; what the code cannot settle becomes a `Not known` line. You need not delete documents before a run.
+- For an exact dependency pin, a rule switched off, a field left out on purpose or a "do not" comment, the agent looks for the reason in the earlier documents and in the git history, and writes it under Pitfalls.
+- A starter or template directory gets a guide with its steps.
+- `project-docs.py check` reports a document that is still called "(planned)" although it exists.
+- In wrapper mode `/frg:finalize` says to merge the wrapper's pull request after the client has merged the source branch: until then the documents describe code that the client's default branch does not have. `project-docs.py index` shows them as stale there.
+
+### Changed
+- Documents written together link to each other at once. `project-docs.py stamp` prints a link to a document that is not there yet and goes on; `check` counts it as a problem.
+- A rule names the symbol that decides it, and a fallback that each caller applies differently is written per caller. A permission, a role or a feature flag is described once, where it is defined, with the places that apply it.
+- `project-docs.py place` names the document of a shared folder (`src/shared/`: `docs/features/shared.md`, `src/lib/http/`: `docs/features/http.md`), and treats `libs/` like `packages/` (`libs/common/`: `docs/libs/common.md`, before `docs/features/<area>.md`).
+
+### For existing projects
+- Documents stay where they are, also those of an area under `libs/`. To bring in what an earlier run lost, run `/frg:refresh-docs --all`: it updates the documents in place.
+
 ## [1.75.1] - 2026-12-23
 
 A new comment that switches a check off was defended without trying the code without it, and a read with no deadline passed the task review.
