@@ -38,6 +38,7 @@ specs/
       003-short-task-title.md
     reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py);
                                    # accepted.md: what /frg:fix's review accepted (comment-lint false positives, kept copies)
+                                   # and the independent review's findings the user left, with the reason
     review.md                      # Review findings: security, performance, tests (/frg:review)
     verification.md                # Verify report (/frg:verify)
     summary.md                     # Feature summary (/frg:finalize)

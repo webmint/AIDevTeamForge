@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Source Repository Steps (Wrapper Mode)
 
-Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5), by `/frg:review` ("Base Branch") and by `/frg:conduct` ("Rebase", "Pull Request"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so what changes in it until the squash is the run's, except the files the user claimed at a resume (`_recovery.md` 0.2): that is why "WIP Commit" stages everything else (the exception `_autonomous-mode.md` → **Commits** names).
+Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5), by `/frg:review` ("Base Branch") and by `/frg:conduct` ("Rebase", "Push"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so what changes in it until the squash is the run's, except the files the user claimed at a resume (`_recovery.md` 0.2): that is why "WIP Commit" stages everything else (the exception `_autonomous-mode.md` → **Commits** names).
 
 ## Source Root
 
@@ -42,6 +42,7 @@ Run by `/frg:fix` (a bug or a direct change, 8.1.1) and `/frg:finalize` (Phase 3
 5. Present: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
    **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.
 6. On confirmation: `python3 scripts/forge/wip-commits.py squash source <range> -m "<confirmed message>"`. A commit that a hook of the client's repository refuses is undone, with the `[WIP]` commits back in place: show the hook's message and ask for a message it accepts (autonomous mode: STOP 4).
+7. Whatever the outcome, a closing runner adds to `artifacts:` the source's squash commit, `source <sha>`, or `source unchanged`; commits left unsquashed: `source not squashed`.
 
 No `Co-Authored-By`. No AI traces. No conventional commit prefixes.
 
@@ -58,8 +59,8 @@ Run by the conductor at its rebase points, after the wrapper branch. `<ref>`: "B
 4. HEAD is an ancestor of `<ref>` (nothing of this feature yet): `git -C "$SOURCE_ROOT" merge -q --ff-only <ref>`. Otherwise `git -C "$SOURCE_ROOT" rebase -q --autostash <ref>`. Git says "applying autostash resulted in conflicts" (exit 0): stop; the user settles their edit in the named files, a copy is in `git -C "$SOURCE_ROOT" stash list`. A conflict: `git -C "$SOURCE_ROOT" rebase --abort`, then a **rebase** runner whose Inputs say "source repository", with the branch and `<ref>`.
 5. Before the `plan` runner, when the binding sets `ratchets`: `python3 scripts/forge/ratchet.py rebase`, and commit a changed baseline file by path (`[WIP] Ratchet baselines: rebase`). Its `RAISED` lines came with other people's merges: hand them to the plan runner. Exit 2 because the branch already has commits: keep the baselines and go on; another reason: show it to the user.
 
-## Pull Request
+## Push
 
-`MERGE_MODE` `pr` in wrapper mode. Agents never push the source repository or open a pull request from it; the push guard refuses both.
-- The wrapper repository has the remote `<PUSH_REMOTE>`: its pull request goes as in standalone mode, `PR_APPROVAL` included. No such remote: skip that part.
-- In the message that asks or reports the URL (no remote: in one of its own), tell the user the source repository's branch and squash commit (`git -C "$SOURCE_ROOT" log -1 --format='%h %s'`) to push. There is no review after the pull request: the client's code is not in it.
+Agents never push the source repository or open a pull request from it; the push guard refuses both. The independent review before the push (`_review-after-pr.md`), when it is on, has ended before the user hears of the source's commit here.
+- `MERGE_MODE` `pr`: the wrapper repository has the remote `<PUSH_REMOTE>`: its pull request goes as in standalone mode, `PR_APPROVAL` included. No such remote: skip that part.
+- In the message that asks, reports the URL or says "merge it" (none of them: in one of its own), tell the user the source repository's branch and squash commit (`git -C "$SOURCE_ROOT" log -1 --format='%h %s'`) to push.

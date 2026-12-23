@@ -21,7 +21,8 @@ Scope: only tasks that turned `Complete` between the merge base of HEAD with the
 `.claude/quality-profile.json`, or `--base`) and the working tree, untracked files included. Historical features are never re-checked; a task
 index untouched by the branch is read only for a task whose file changed. After `/frg:finalize` squashes the branch into one commit the subject no longer
 names a task, so the commit evidence is required only when the range has more than one non-merge commit (a pull
-request merge ref adds a merge commit on top of the squashed one); the Completion Notes check always applies.
+request merge ref adds a merge commit on top of the squashed one) and none of them is that squash: a commit without
+`[WIP]` that holds the feature's `summary.md` (fixes may follow it). The Completion Notes check always applies.
 
 When `integrationRef` is unset and no `--base` is given, the base is the first of `origin/<DEFAULT_BRANCH>` and
 `<DEFAULT_BRANCH>` (`.claude/project-config.json`) that resolves. When none does, nothing can be checked: exit 2.
@@ -149,7 +150,10 @@ def check(repo: str, base: str) -> tuple[list[str], int]:
             file_new.add((match.group(1), match.group(2)))
     problems: list[str] = []
     for feature, number in sorted(readme_new | file_new):
-        problems.extend(task_problems(repo, base, feature, number, subjects))
+        closed = git_read.text(repo, "log", "--no-merges", "--format=%s", f"{merge_base}..HEAD", "--",
+                               f"specs/{feature}/summary.md").splitlines()
+        squashed = any(not subject.startswith("[WIP]") for subject in closed)
+        problems.extend(task_problems(repo, base, feature, number, [] if squashed else subjects))
     return problems, len(readme_new | file_new)
 
 

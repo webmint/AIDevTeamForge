@@ -192,7 +192,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 | `reviews/task-NNN.md` | The code reviewer through `scripts/forge/task-review.py` | Proof that the reviewer saw the task's final code |
 | `gates/` | The independent gates and the approval step | `spec-gate.md`, `plan-gate-<lens>.md`, `breakdown-gate.md`; for approval, `spec-reader.md` / `plan-reader.md` (the reader's version) and `spec-items.md` / `plan-items.md` (the questions you answer); some check scripts write here too |
 | `review.md` | `/frg:review` | The review report; a rerun overwrites it and lists what was fixed since |
-| `reviews/accepted.md` | `/frg:fix` | What its review accepted (false positives of the comment check, copies you keep), so `/frg:review` does not report it again |
+| `reviews/accepted.md` | `/frg:fix`, `/frg:conduct` | What a fix's review accepted (false positives of the comment check, copies you keep), so `/frg:review` does not report it again; and the findings of the independent review that you left, with your reason |
 | `verification.md` | `/frg:verify` | The verification report; a rerun overwrites it |
 | `summary.md` | `/frg:finalize` | The pull-request-ready summary; the audit gate counts finished features by this file |
 | `escapes.md` | `/frg:finalize` | Every defect found late and the gate that should have caught it |
@@ -239,7 +239,7 @@ A note on ignoring: the "ignored" entries above come from Forge's `.gitignore`, 
 A few files live in the repository's shared git folder (`git rev-parse --git-common-dir`), so every worktree of the repository sees them and they never show up as changes:
 
 - `forge/nested-wait-guard.log`: the hand-back guard's log in autonomous mode.
-- `forge/review-pr/<N>.md`: the report of the review the conductor runs after it opens pull request `<N>`.
+- `forge/review-pr/<feature>.md`: the report of the [independent review](autonomous-mode.md#the-independent-review) of a finished feature; `<feature>-request.md` beside it is your request, handed to that review.
 - `forge-gate-slots/`: the machine-wide slots that limit how many heavy checks (builds, test runs) run at once.
 
 ### Naming rules

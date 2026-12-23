@@ -26,7 +26,7 @@ Usage:
       checkpoint's base, and the edits the user had before the run come back from the stash. It names the stash and the
       commit each branch was at. Any obstacle stops it;
       `--pushed-ok`, after the user's yes, lets `pushed` pass. A rollback that died can be run again.
-  python3 scripts/forge/wip-commits.py status --feature specs/<dir> [--base <ref>] [--source-base <ref>]
+  python3 scripts/forge/wip-commits.py status --feature specs/<dir> [--base <ref>] [--source-base <ref>] [--all]
       The commits `/frg:finalize` would squash. Per repository a line `<repository>: <state>`, its `base:` and the
       commits. States: `squash`; `interrupted` (an earlier squash died before its commit; `squash` finishes it);
       `pushed` (some are on a remote: `squash` leaves them); `done` (squashed: the feature's summary is committed and no
@@ -34,7 +34,9 @@ Usage:
   python3 scripts/forge/wip-commits.py squash workspace|source (--feature specs/<dir> | --wip) -m <message>
       Makes one commit of them. `--wip`: the run of `.claude/wip.md` (`/frg:fix`), from its checkpoint; `--all`, after the
       user's yes, takes commits along that are not the run's. `--base` / `--source-base` as above; `--source-base HEAD`
-      leaves the source repository as it is. Safe to run again.
+      leaves the source repository as it is. Safe to run again. `--feature` with `--all`: where the base is given, every
+      commit after it is the feature's, whatever its subject. That makes one commit again of a branch that was squashed
+      and then got `/frg:fix` commits; one commit alone stays as it is.
 
 A run's own commits are known by their subject: `[WIP] Task <N>: `, `[WIP] Fix: `, `[checkpoint] Pre-...`, a runner's
 `[WIP] Docs: <feature> ... run report`, and a revert of one. A commit that another branch, a tag or a remote also holds is not
@@ -579,14 +581,16 @@ def staged(repo: Repo, saved: Optional[str]) -> None:
                     "command again."])
 
 
-def feature_start(project: str, repo: Repo, feature: str, tip: str, given: Optional[str]) -> Tuple[str, List[Tuple[str, str]]]:
+def feature_start(project: str, repo: Repo, feature: str, tip: str, given: Optional[str],
+                  everything: bool) -> Tuple[str, List[Tuple[str, str]]]:
     """(the squash base, the work commits after it) of a feature; no work commit: (the base branch's merge base, [])."""
     option = "--source-base" if repo.name == "source" else "--base"
     if given:
         base = repo.ask("merge-base", tip, given) if repo.commit(given) else None
         if not base:
             raise Stop([f"problem: {repo.name}: {option} {given} is no commit or branch with a common history here."])
-        return base, [entry for entry in repo.log(f"{base}..{tip}") if WORK.match(entry[1])]
+        commits = repo.log(f"{base}..{tip}")
+        return base, commits if everything and len(commits) > 1 else [entry for entry in commits if WORK.match(entry[1])]
     refs = base_branches(project, repo)
     base = repo.ask("merge-base", tip, *refs) if refs else None
     for ref in refs if base else ():
@@ -637,7 +641,7 @@ def doubts(repo: Repo, known: Dict[str, List[Tuple[str, str]]], feature: str, ba
                         f"would mix both features. {settle} The squash takes every commit after it.{leave}"])
 
 
-def feature_span(project: str, repo: Repo, feature: str, given: Optional[str]) -> Span:
+def feature_span(project: str, repo: Repo, feature: str, given: Optional[str], everything: bool) -> Span:
     if busy(repo):
         raise Stop(busy(repo))
     if not repo.branch():
@@ -645,7 +649,7 @@ def feature_span(project: str, repo: Repo, feature: str, given: Optional[str]) -
     saved = saved_head(repo)
     tip = saved or repo.text("rev-parse", "HEAD")
     staged(repo, saved)
-    base, work = feature_start(project, repo, feature, tip, given)
+    base, work = feature_start(project, repo, feature, tip, given, everything)
     if not work:
         summary = git_read.changed_paths(repo.path, base, tip, "--", f":(glob)**/specs/{feature}/summary.md")
         if repo.name == "workspace":
@@ -757,6 +761,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if name in ("status", "squash"):
             verb.add_argument("--base")
             verb.add_argument("--source-base")
+            verb.add_argument("--all", action="store_true")
         if name == "status":
             verb.add_argument("--feature", required=True)
         if name == "squash":
@@ -764,7 +769,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             what = verb.add_mutually_exclusive_group(required=True)
             what.add_argument("--feature")
             what.add_argument("--wip", action="store_true")
-            verb.add_argument("--all", action="store_true")
             verb.add_argument("-m", "--message", default="")
     args = parser.parse_args(argv)
     project = os.path.realpath(args.root)
@@ -786,7 +790,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 feature, stopped = feature_name(project, args.feature), False
                 for repo in repos:
                     try:
-                        print("\n".join(describe(repo, feature_span(project, repo, feature, given[repo.name]))))
+                        print("\n".join(describe(repo, feature_span(project, repo, feature, given[repo.name], args.all))))
                     except Stop as stop:
                         print("\n".join(stop.lines))
                         stopped = True
@@ -795,7 +799,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             if repo is None:
                 raise BadInput("no source repository: SOURCE_ROOT is the project itself")
             span = run_span(project, repo, path, args.all) if args.wip else \
-                feature_span(project, repo, feature_name(project, args.feature), given[repo.name])
+                feature_span(project, repo, feature_name(project, args.feature), given[repo.name], args.all)
             print(squash(repo, span, args.message))
         return 0
     except Stop as stop:

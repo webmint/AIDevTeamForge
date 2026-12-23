@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""A temporary checkout of a pull request's head, for `/frg:review-pr`: reviewers search it and read parts of files there,
-instead of whole files from `git show`, and the project's checks can run in it.
+"""A temporary checkout of the change `/frg:review-pr` reviews, a pull request or a local range: reviewers search it and
+read parts of files there, instead of whole files from `git show`, and the project's checks can run in it.
 
 Usage:
   python3 scripts/forge/pr-tree.py add <N> [--ref <ref>] [--root <dir>]
       Checks the PR head out (`--ref`, default `refs/forge/review-pr/<N>`, already fetched) and prints two lines:
       `tree: <dir>`, the PR's version of the source, and `root: <dir>`, what `remove` takes.
+  python3 scripts/forge/pr-tree.py add '<base>...<branch>' [--root <dir>]
+      The same for commits that are not pushed. Both sides are commits or branches of the source repository; nothing is
+      fetched. Two more lines come first: `base: <commit>`, where the branch left the base, and `head: <commit>`.
   python3 scripts/forge/pr-tree.py remove <root dir> [--root <dir>]
       Removes it with its git metadata. Only a checkout that `add` made for this project: git's record of it, in the
       repository's own `.git/worktrees/`, holds a file `MARKER` with the project's and the checkout's path.
+  python3 scripts/forge/pr-tree.py remove --all [--root <dir>]
+      Every checkout made for this project: what a review that was cut off left.
 
 The checkout is a detached linked worktree in the system's temporary directory. The project's working tree, index and
 branches are not touched. It is never inside the project: Claude Code takes every `CLAUDE.md` on the way to a file it
@@ -18,8 +23,11 @@ reads below its own directory as instructions, and those of a pull request are w
 checkout gets the local one in its place: `constitution.md`, `scripts/forge/`, the parts of `.claude/` listed in
 `HARNESS_PARTS`, and at every depth what `AGENT_FILES` names (`CLAUDE.md`, `.claude/`, ...), as far as the project tracks
 it; the PR's version of all of them is removed. What the PR changes there is still reviewed: the diff comes from git, not
-from the checkout, where `git status` and `git diff` show the exchanged files as changes. In a wrapper project the checkout is of the source repository, left as the PR has it, with the
-local harness beside it as in the project, so the scripts run there too.
+from the checkout, where `git status` and `git diff` show the exchanged files as changes. Forge's own records
+(`RECORDS`: the author's spec, plan and reports) are removed too: the review judges without them.
+
+In a wrapper project the checkout is of the source repository, left as the PR has it, with the local harness beside it
+as in the project, so the scripts run there too.
 
 Safety of an unknown author's files: no git hook runs, no LFS file is downloaded, and a symbolic link is written as a
 plain file with its target's name, so reading it never leaves the checkout.
@@ -53,6 +61,8 @@ HARNESS_DIR = ".claude"
 AGENT_FILES = frozenset(("claude.md", "claude.local.md", "agents.md", ".mcp.json", HARNESS_DIR))
 HARNESS_PARTS = ("agents", "commands", "checklists", "hooks", "memory", "storage-rules.md", "project-config.json",
                  quality_profile.BINDING_NAME, "model-prices.json", "settings.json", "template-version")
+# folder -> the files in it, at any depth, that Forge writes about a change; the same list as in `/frg:review-pr` step 5a.
+RECORDS = {"specs": (".md", ".txt"), "bugs": (".md",), "research": (".md",), "audits": (".md",), "decompositions": (".md",)}
 STOPS = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
 _NO_HOOKS = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.symlinks=false")
 
@@ -90,6 +100,15 @@ def strip(top: str) -> None:
         for name in [name for name in dirs + files if name.casefold() in AGENT_FILES]:
             drop(os.path.join(folder, name))
         dirs[:] = [name for name in dirs if name.casefold() not in AGENT_FILES]
+
+
+def drop_records(top: str) -> None:
+    """Remove Forge's records of this and of earlier work; code in folders of those names stays."""
+    for name, endings in RECORDS.items():
+        for folder, _, files in os.walk(os.path.join(top, name)):
+            for file in files:
+                if file.endswith(endings):
+                    os.remove(os.path.join(folder, file))
 
 
 def overlay(project: str, top: str) -> None:
@@ -158,16 +177,34 @@ def sweep(project: str) -> None:
             discard(source, top, tree)
 
 
-def add(project: str, number: str, ref: Optional[str]) -> int:
-    if not number.isdigit():
-        raise TreeError(f"not a PR number: {number}")
+def ends(source: str, span: str) -> Tuple[str, str]:
+    """(where the branch left the base, the branch's commit) of `<base>...<branch>`."""
+    sides = span.split("...")
+    if len(sides) != 2 or not all(sides) or any(side.startswith("-") for side in sides):
+        raise TreeError(f"not a range <base>...<branch>: {span}")
+    found = [git_read.try_text(source, "rev-parse", "--verify", "--quiet", f"{side}^{{commit}}") for side in sides]
+    missing = [side for side, commit in zip(sides, found) if commit is None]
+    if missing:
+        raise TreeError(f"no such commit or branch in {source}: {', '.join(missing)}")
+    base, head = (str(commit).strip() for commit in found)
+    base = git_read.merge_base(source, base, head)
+    if base == head:
+        raise TreeError(f"nothing to review: {sides[1]} has no commit that {sides[0]} lacks")
+    return base, head
+
+
+def add(project: str, change: str, ref: Optional[str]) -> int:
+    local = "..." in change
+    if not local and not change.isdigit():
+        raise TreeError(f"neither a PR number nor a range <base>...<branch>: {change}")
     if os.path.commonpath([temporary(), project]) == project:
         raise TreeError(f"the temporary directory {temporary()} is inside the project; set TMPDIR to one outside it")
+    base, head = ends(places(project, temporary())[0], change) if local else ("", ref or f"refs/forge/review-pr/{change}")
     sweep(project)
-    top = os.path.realpath(tempfile.mkdtemp(prefix=f"{PREFIX}{number}-"))
+    top = os.path.realpath(tempfile.mkdtemp(prefix=f"{PREFIX}{'range' if local else change}-"))
     source, tree = places(project, top)
     try:
-        commit = git_read.text(source, "rev-parse", "--verify", f"{ref or f'refs/forge/review-pr/{number}'}^{{commit}}").strip()
+        commit = git_read.text(source, "rev-parse", "--verify", f"{head}^{{commit}}").strip()
         env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
         # Marked before the files are written, so that a checkout killed on the way is found again.
         git_read.run(source, *_NO_HOOKS, "worktree", "add", "--no-checkout", "--detach", tree, commit)
@@ -177,22 +214,25 @@ def add(project: str, number: str, ref: Optional[str]) -> int:
         git_read.run(tree, *_NO_HOOKS, "reset", "--hard", "--quiet", "--no-recurse-submodules", env=env)
         if tree == top:
             strip(top)
+            drop_records(top)
         overlay(project, top)
         if tree == top:
             restore(project, top)
     except BaseException:  # an interrupt too
         discard(source, top, tree)
         raise
-    print(f"tree: {tree}\nroot: {top}")
+    print((f"base: {base}\nhead: {commit}\n" if local else "") + f"tree: {tree}\nroot: {top}")
     return 0
 
 
-def remove(project: str, path: str) -> int:
-    top = os.path.realpath(path)
-    if top not in checkouts(project):
+def remove(project: str, path: Optional[str]) -> int:
+    """Remove one checkout, or, without a path, every one of this project."""
+    found = checkouts(project)
+    if path is not None and os.path.realpath(path) not in found:
         raise TreeError(f"not a checkout of this script for this project: {path}")
-    source, tree = places(project, top)
-    discard(source, top, tree)
+    for top in found if path is None else [os.path.realpath(path)]:
+        source, tree = places(project, top)
+        discard(source, top, tree)
     return 0
 
 
@@ -204,13 +244,15 @@ def stop(number: int, _frame: object) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="A temporary checkout of a pull request's head.")
+    parser = argparse.ArgumentParser(description="A temporary checkout of a pull request's head or of a local branch.")
     verbs = parser.add_subparsers(dest="verb", required=True)
     one = verbs.add_parser("add")
-    one.add_argument("number")
+    one.add_argument("change", help="a PR number, or <base>...<branch>")
     one.add_argument("--ref")
     two = verbs.add_parser("remove")
-    two.add_argument("path")
+    what = two.add_mutually_exclusive_group(required=True)
+    what.add_argument("path", nargs="?")
+    what.add_argument("--all", action="store_true")
     for verb in (one, two):
         verb.add_argument("--root", default=os.getcwd())
     args = parser.parse_args()
@@ -218,7 +260,7 @@ def main() -> int:
     for name in STOPS:
         signal.signal(name, stop)
     try:
-        return add(project, args.number, args.ref) if args.verb == "add" else remove(project, args.path)
+        return add(project, args.change, args.ref) if args.verb == "add" else remove(project, args.path)
     except (OSError, git_read.GitError, TreeError, quality_profile.ProfileError) as exc:
         print(f"pr-tree: {exc}", file=sys.stderr)
         return 2

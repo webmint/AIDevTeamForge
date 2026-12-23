@@ -10,7 +10,7 @@ session only, never for subagents, so phase runners never see the note.
 
 Activation: the config is a JSON object whose DELIVERY_MODE is the string "autonomous" (any
 case), and the environment does not set FORGE_CONDUCTOR=0 (a launcher that wants a plain
-session, such as the review session /frg:conduct starts after it opens a pull request). The
+session, such as the review session /frg:conduct starts on a finished feature). The
 project is $CLAUDE_PROJECT_DIR; when that is unset, the first config found walking up from the
 current directory to the git toplevel. Anything else, or any error: print nothing.
 

@@ -747,6 +747,23 @@ class WrapperSquash(Case):
         self.assertEqual(self.status("--source-base", "HEAD")[0], 0)
         self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, "--source-base", "HEAD"))
 
+    def test_fixes_after_the_squash_become_one_commit_with_it(self):
+        self.build()
+        self.commit("the client's own")
+        base = self.head()
+        self.write("src/total.ts", "y\n")
+        self.commit("[WIP] Task 2: t — complete")
+        given = ("--source-base", base)
+        self.ok("squash", "source", "--feature", FEATURE, *given, "-m", "[PROJ-7] - Total")
+        self.assertIn("source: none", self.status(*given, "--all")[1])
+        self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, *given, "--all", "-m", "x"))
+        self.commit("[PROJ-7] - A finding")
+        self.assertIn("source: none", self.status(*given)[1])
+        self.assertIn(f"source: squash: 2 commit(s) to squash on `feature/PROJ-7`\n  base: {base}",
+                      self.status(*given, "--all")[1])
+        self.ok("squash", "source", "--feature", FEATURE, *given, "--all", "-m", "[PROJ-7] - Total")
+        self.assertEqual(self.subjects()[:2], ["[PROJ-7] - Total", "the client's own"])
+
     def test_stopped_between_the_repositories(self):
         self.build()
         self.write(f"specs/{FEATURE}/summary.md", "s\n", self.root)
