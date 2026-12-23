@@ -312,7 +312,7 @@ Delete `.claude/wip.md`.
 
 [`_implement-pipeline.md` → "Report Block": Changes and Verification]
 
-**Open findings**: [Warnings continued or reverted, comment-lint false positives, or "none"]
+**Open findings**: [Warnings continued or reverted, comment-lint false positives, defects in other code (`/frg:report-bug "<what is wrong>" --file <path>`), or "none"]
 
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 

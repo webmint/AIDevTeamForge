@@ -15,6 +15,9 @@ Crash recovery and the final squash were sequences of git commands that trusted 
 - A spec whose request names a design names its source and version; a plan says whose records an id from the client may name.
 
 ### Fixed
+- **A resumed run threw away an edit you made after the crash.** `wip-commits.py check` lists every uncommitted file, in both repositories, that nothing connects with the run; you are asked once, in autonomous mode too, whether they are yours. Yours stay uncommitted and untouched through later tasks, a rollback, the rebase and the final squash. `CLAUDE.md` forbids every agent to discard, revert or commit a change it cannot attribute.
+- **A defect that a reviewer found in existing code stayed in the run reports.** The task report, `/frg:finalize` and the pull request question name it, with the `/frg:report-bug` command that files it.
+- The pull request question listed open items that a later step had fixed. `/frg:finalize` checks each against the final state first.
 - **A rollback reset whatever branch was checked out.** After a crash, a switch to a hotfix branch and "roll back", the hotfix lost its commits. The crash marker records the branch of both repositories; another branch stops the rollback and the resume, and says which one to check out.
 - **A rollback dropped commits you made after the crash.** They are shown and nothing is touched. A tag or another branch that holds them lets the rollback go on. Commits already on a remote go back only after your yes.
 - **An interrupted `/frg:finalize` could not be run again**: staged changes stopped it, or it said "nothing to finalize" while the client's repository was still unsquashed. It goes on where it stopped, inside a squash, between the two repositories and after both.

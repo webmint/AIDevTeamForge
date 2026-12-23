@@ -327,7 +327,9 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 
 **`wip-commits.py`** is the one place where Forge rewrites history. It reads the crash marker, the task review records and git, looks at both repositories of a wrapper project first, and exits 1 without a change when something is not as expected.
 
-- `check` says whether the interrupted run can be resumed or rolled back: the right branch, the checkpoint in its history, no commits of others since.
+- `check` says whether the interrupted run can be resumed or rolled back: the right branch, the checkpoint in its history, no commits of others since, no uncommitted files that nothing connects with the run (exit 3 when that is all).
+- `claim --user|--run` records your answer about those files. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
+- `clean` says whether the client's repository is clean but for such files; `stage` stages everything there except them.
 - `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
 - `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository.
 - `squash` makes one commit of them. Between its reset and its commit the old head is kept in `refs/forge/squash/<branch>`, so a squash that dies is finished by the next run; that ref is never pushed. `--source-base HEAD` leaves the client's commits as they are.

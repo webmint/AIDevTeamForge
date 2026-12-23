@@ -39,7 +39,7 @@ Before writing any code, after the caller's own checks:
 
 If any check fails, stop and tell the user the specifics.
 
-**Clean start**: nothing staged in the workspace (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
+**Clean start**: nothing staged (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
 0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
@@ -160,7 +160,7 @@ Wait for the user's response:
 - **Address now**: launch a repair agent (`<AGENT>`) with the findings verbatim, `<ASKED>`, `<SCOPE>`, the implementer prompt's `## Reuse` section and the "Implementer Rules" 2–9, and: "Fix these findings and nothing else. A finding that names a copy is fixed by extracting the shared definition, also in its direct consumers outside the listed files (they join `<SCOPE>`). Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
   - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
-  - **Suggestion / Info**: record in the report; do not fix.
+  - **Suggestion / Info**: record in the report; do not fix. A real defect in code outside the change, whatever its severity, goes to `<OPEN>`.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
   - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed.
 - **Continue**: only with no Critical issues. Go on with the Warnings in `<OPEN>`.

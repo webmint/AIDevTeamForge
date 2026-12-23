@@ -10,7 +10,17 @@ Usage:
       May the interrupted run of `.claude/wip.md` be resumed or rolled back? Prints `ok`, or one block per obstacle:
       `branch` (another branch is checked out, or it is not known which one is the run's), `moved` (the checkpoint is not in the branch's
       history), `commits` (commits after the checkpoint that are not the run's), `pushed` (commits of the run are on a
-      remote), `busy` (a git operation is open).
+      remote), `busy` (a git operation is open), `files` (uncommitted files that the run may not have changed, one per line:
+      neither the marker, the task's `## Files`, the run's commits nor Forge's own records name them).
+  python3 scripts/forge/wip-commits.py claim --user|--run [<path> ...]
+      The user's answer about the `files` of `check`: all of them, or these. `--user`: the marker lists them under `## Changed
+      Before the Run`, so the run leaves them alone, and later tasks and `wave-preflight.py` know them until they are
+      committed (without a marker: name the paths). `--run`: the marker lists them under `## Files Being Modified`.
+  python3 scripts/forge/wip-commits.py clean
+      Is the source repository clean for a new run? Prints the files that `claim --user` recorded, for the marker's `## Changed
+      Before the Run`, or `none`. Any other uncommitted file: exit 1.
+  python3 scripts/forge/wip-commits.py stage
+      Stages everything in the source repository but the user's files.
   python3 scripts/forge/wip-commits.py rollback [--pushed-ok]
       Undoes that run in both repositories: what is uncommitted goes into a stash, the branch goes back to the
       checkpoint's base, and the edits the user had before the run come back from the stash. It names the stash and the
@@ -39,7 +49,8 @@ it moves up to the parent of the first work commit, and in the source repository
 While a squash is between its reset and its commit, `refs/forge/squash/<branch>` holds the old head. A commit that a hook of the
 project refuses is undone: the branch is as it was.
 
-Exit codes: 0 done; 1 stopped, nothing changed (what to do is in the lines); 2 bad input or git failed.
+Exit codes: 0 done; 1 stopped, nothing changed (what to do is in the lines); 2 bad input or git failed; 3 the same as 1,
+and `files` is the only obstacle.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -66,15 +77,17 @@ HASH = r"\[?([0-9a-fA-F]{7,64})"
 SHOWN = 20
 UNSQUASHED = "{}: run again with `--source-base HEAD`."
 MARKER = ".claude/wip.md"
+SNAPSHOT = "## Changed Before the Run"
+FORGE_RECORDS = (MARKER, ".claude/session-state.md", ".claude/memory/MEMORY.md")
 SECTIONS = {"workspace": "## Rollback Point", "source": "## Source Repo Checkpoint"}
 
 
 class Stop(Exception):
     """Something is not as it should be; nothing was changed. `lines` say what and what to do."""
 
-    def __init__(self, lines: List[str]):
+    def __init__(self, lines: List[str], code: int = 1):
         super().__init__("\n".join(lines))
-        self.lines = lines
+        self.lines, self.code = lines, code
 
 
 class BadInput(Exception):
@@ -86,6 +99,7 @@ class BadInput(Exception):
 class Repo(NamedTuple):
     name: str  # workspace | source
     path: str  # its top folder
+    inside: str = ""  # the source repository's folder as the marker writes it, relative to the workspace: `shop/`
 
     def text(self, *args: str) -> str:
         return git_read.text(self.path, *args).strip()
@@ -126,7 +140,7 @@ def repositories(project: str) -> List[Repo]:
     source = quality_profile.source_root(project)
     source_top = git_read.text(source, "rev-parse", "--show-toplevel").strip()
     if source_top != top:
-        found.append(Repo("source", source_top))
+        found.append(Repo("source", source_top, os.path.relpath(source_top, top).replace(os.sep, "/") + "/"))
     return found
 
 
@@ -147,9 +161,22 @@ class Marker(NamedTuple):
     fix: bool
     task: str
     feature: str
-    scope: str  # the text of `## Files Being Modified`
+    scope: str  # the text of `## Files Being Modified` and the task's or the bug's files
     before: Optional[Dict[str, str]]  # path -> status, `## Changed Before the Run`; None without that section
     points: Dict[str, Point]
+    records: Tuple[str, ...]  # files and folders of the workspace that Forge itself writes
+
+
+def in_scope(marker: Marker, repo: Repo, path: str, prefix: str) -> bool:
+    """Whether the marker names the path. Its paths are relative to the project, which may be a folder (`prefix`) of the
+    repository, and, for the source repository, also to that repository."""
+    name = path[len(prefix):] if path.startswith(prefix) and not repo.inside else path
+    return any(re.search(rf"(?<![\w./-]){re.escape(one)}(?![\w/-]|\.\w)", marker.scope) for one in {name, repo.inside + name})
+
+
+def users_files(repo: Repo, before: Optional[Dict[str, str]]) -> Dict[str, str]:
+    """The user's files among `## Changed Before the Run` that lie in this repository, relative to it."""
+    return {path[len(repo.inside):]: state for path, state in (before or {}).items() if path.startswith(repo.inside)}
 
 
 def read_marker(path: str) -> Marker:
@@ -178,10 +205,17 @@ def read_marker(path: str) -> Marker:
     # A copy of the status output often loses the first line's leading space.
     lines = [re.match(r"\s*([MADRCTU?!]{1,2})\s+(\S.*)$", line) for line in (snapshot or "").splitlines()]
     before = None if snapshot is None else {git_read.unquote(line.group(2).split(" -> ")[-1]): line.group(1) for line in lines if line}
+    name = feature.group(1).strip().removeprefix("specs/").strip("/") if feature else ""
+    scope = [section("Files Being Modified") or "", *re.findall(r"(?m)^(?:Bug file|Test):.*$", section("Fix") or "")]
+    spec = name or "".join(re.findall(r"(?m)^Spec:.*?\bspecs/([^/\s\]]+)", text)[:1])
+    folder = os.path.join(os.path.dirname(os.path.dirname(path)), "specs", glob.escape(name), "tasks")
+    for task_file in glob.glob(os.path.join(folder, f"{int(task.group(1)):03d}*.md")) if task and name else []:
+        with open(task_file, encoding="utf-8") as handle:
+            scope += re.findall(r"(?ms)^## Files[ \t]*$(.*?)(?=^## |\Z)", handle.read())
     return Marker(command in ("fix", "refactor"), task.group(1) if task else "",
-                  feature.group(1).strip().removeprefix("specs/").strip("/") if feature else "",
-                  section("Files Being Modified") or "", before,
-                  {name: point(title[len("## "):]) for name, title in SECTIONS.items()})
+                  name, "\n".join(scope), before,
+                  {repo: point(title[len("## "):]) for repo, title in SECTIONS.items()},
+                  tuple(FORGE_RECORDS) + ((f"specs/{spec}/",) if spec else ()))
 
 
 def is_own(subject: str, marker: Marker) -> bool:
@@ -262,11 +296,110 @@ def obstacles(repo: Repo, marker: Marker) -> List[Tuple[str, List[str]]]:
 def check(project: str, path: str, passed: Tuple[str, ...] = ()) -> None:
     marker = read_marker(path)
     lines: List[str] = []
+    files: List[str] = []
     for repo in repositories(project):
-        lines += busy(repo)
-        lines += [line for kind, text in obstacles(repo, marker) if kind not in passed for line in text]
+        found = obstacles(repo, marker)
+        lines += busy(repo) + [line for kind, text in found if kind not in passed for line in text]
+        if not {"branch", "moved"} & {kind for kind, _ in found}:
+            files += [repo.inside + name for name in foreign_files(project, repo, marker)]
+    if files:
+        lines += ["files: uncommitted, and nothing says that the run changed them:", *(f"  {name}" for name in files),
+                  "  Ask the user whose they are, then `wip-commits.py claim --user` or `claim --run`. Change none of them before."]
     if lines:
-        raise Stop(lines)
+        raise Stop(lines, 3 if lines[0].startswith("files: ") else 1)
+
+
+# --- uncommitted files: the run's or the user's ----------------------------------------------------------------------
+
+def foreign_files(project: str, repo: Repo, marker: Marker) -> List[str]:
+    """The uncommitted files that cannot be attributed: not the user's from before, and nothing says they are the run's."""
+    prefix = git_read.text(project, "rev-parse", "--show-prefix").strip()
+    users, base = users_files(repo, marker.before), base_of(repo, marker.points[repo.name])
+    committed = set(git_read.changed_paths(repo.path, base, saved_head(repo) or "HEAD"))
+    records = () if repo.inside else tuple(prefix + name for name in marker.records)
+    return sorted(path for path in uncommitted(repo) if path not in users and path not in committed
+                  and not path.startswith(records or "\0") and not in_scope(marker, repo, path, prefix))
+
+
+def add_lines(path: str, title: str, lines: List[str]) -> None:
+    """Add lines at the end of a section of the marker, which is made when it is missing; a lone `none` goes."""
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    found = re.search(r"(?ms)^" + re.escape(title) + r"[ \t]*$\n?(.*?)(?=^## |\Z)", text)
+    old = [line for line in (found.group(1) if found else "").splitlines() if line.strip() and line.strip().strip("[]") != "none"]
+    body = title + "\n" + "\n".join(old + lines) + "\n"
+    text = text[:found.start()] + body + ("\n" if text[found.end():] else "") + text[found.end():] if found else \
+        text.rstrip("\n") + "\n\n" + body
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def quoted(path: str) -> str:
+    """As `git status --porcelain` prints a path."""
+    return json.dumps(path, ensure_ascii=False) if re.search(r'[\s"\\]', path) else path
+
+
+def claim(project: str, path: str, users: bool, names: List[str]) -> Iterator[str]:
+    marker = read_marker(path) if os.path.exists(path) else None
+    if marker is None and not (users and names):
+        raise BadInput(f"no {MARKER}: only `claim --user <path> ...` works without a run")
+    if marker is not None:
+        try:
+            check(project, path)
+        except Stop as stop:
+            if any(line.startswith(("branch: ", "moved: ")) for line in stop.lines):
+                raise
+    repos, found = repositories(project), {}
+    for repo in repos:
+        states = uncommitted(repo)
+        for name in foreign_files(project, repo, marker) if marker else states:
+            found[repo.inside + name] = (repo, name, states[name])
+    unknown = [name for name in names if name not in found]
+    if unknown:
+        raise BadInput(f"not in the list of `check`: {', '.join(unknown)}")
+    chosen = {name: found[name] for name in names or found}
+    if not chosen:
+        yield "nothing to claim"
+        return
+    if not users:
+        add_lines(path, "## Files Being Modified", [f"- {name}" for name in chosen])
+        yield f"the run's: {', '.join(chosen)}"
+        return
+    both = [name for name, (_, _, state) in chosen.items() if " " not in state and state != "??"]
+    if both:  # unstaging would lose the staged version
+        raise Stop([f"problem: staged, and changed again since: {', '.join(both)}. Ask the user to unstage or commit them, then "
+                    "run the command again."])
+    for repo in repos:
+        on_paths(repo, [name for one, name, state in chosen.values() if one == repo and state[0] not in " ?"], "reset", "--quiet")
+    states = {repo.inside + name: state for repo in repos for name, state in uncommitted(repo).items()}
+    if marker:
+        add_lines(path, SNAPSHOT, [f"{states[name]} {quoted(name)}" for name in chosen if name in states])
+    preflight.write_user_files(repos[0].path, sorted({*preflight.user_files(repos[0].path), *chosen}))
+    yield f"the user's, left alone from here on: {', '.join(chosen)}"
+
+
+def source_of(project: str) -> Repo:
+    repo = repositories(project)[-1]
+    if not repo.inside:
+        raise BadInput("no source repository: SOURCE_ROOT is the project itself")
+    return repo
+
+
+def clean(project: str) -> Iterator[str]:
+    repo, top = source_of(project), repositories(project)[0]
+    states = {repo.inside + name: state for name, state in uncommitted(repo).items()}
+    users = [name for name in preflight.user_files(top.path) if name in states or not name.startswith(repo.inside)]
+    other = [name for name in states if name not in users]
+    if other:
+        raise Stop([f"source: uncommitted changes: {', '.join(other)}"])
+    preflight.write_user_files(top.path, users)
+    yield "\n".join(f"{states[name]} {quoted(name)}" for name in users if name in states) or "none"
+
+
+def stage(project: str, path: str) -> None:
+    repo = source_of(project)
+    users = users_files(repo, read_marker(path).before if os.path.exists(path) else None)
+    on_paths(repo, [name for name, state in uncommitted(repo).items() if name not in users and state[1] != " "], "add", "-A")
 
 
 # --- rollback --------------------------------------------------------------------------------------------------------
@@ -298,12 +431,7 @@ def roll(repo: Repo, marker: Marker, wip: str, prefix: str) -> List[str]:
     """Undo the run in one repository, already checked. `prefix`: the project's folder below the repository's top."""
     point = marker.points[repo.name]
     base, head, was = base_of(repo, point), repo.text("rev-parse", "HEAD"), saved_head(repo)
-    users = (marker.before or {}) if repo.name == "workspace" else {}
-
-    def in_scope(path: str) -> bool:
-        """Whether the marker lists the path; its paths are relative to the project, which may be a folder of the repository."""
-        name = path[len(prefix):] if path.startswith(prefix) else path
-        return re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-]|\.\w)", marker.scope) is not None
+    users = users_files(repo, marker.before)
 
     # `git stash` fails on a staged deletion or rename, on `git add -N` and on a conflict: unstage those, the files stay.
     on_paths(repo, [path for path, state in uncommitted(repo).items()
@@ -312,7 +440,7 @@ def roll(repo: Repo, marker: Marker, wip: str, prefix: str) -> List[str]:
     kept = {path for path, state in users.items() if state == "??"}
     kept &= set(git_read.changed_paths(repo.path, "--diff-filter=A", base, was or head))
 
-    save, left, nested = [], [], []
+    save, nested = [], []
     states = uncommitted(repo)
     # Where the run deleted a file, the reset writes over what lies there now, an ignored file too.
     deleted = set(git_read.changed_paths(repo.path, "--diff-filter=D", base, head))
@@ -324,8 +452,6 @@ def roll(repo: Repo, marker: Marker, wip: str, prefix: str) -> List[str]:
             nested.append(path)
         elif path in kept or state == "??" and path in users:
             continue  # the user's, and the reset leaves it alone
-        elif state == "??" and repo.name == "workspace" and marker.before is None and not in_scope(path) and path not in deleted:
-            left.append(path)
         else:
             save.append(path)
     name = point.commit[:10]
@@ -342,25 +468,24 @@ def roll(repo: Repo, marker: Marker, wip: str, prefix: str) -> List[str]:
         new = git_read.paths(repo.path, "ls-tree", "-r", "--name-only", f"{stash}^3") if repo.commit(f"{stash}^3") else []
         out.append(f"{repo.name}: stash {stash[:10]} holds what was uncommitted: "
                    f"{', '.join(sorted({*new, *git_read.changed_paths(repo.path, f'{stash}^1', stash)}))}")
-    out += restore(repo, base, stashes, [path for path, state in users.items() if state != "??"], in_scope)
+    out += restore(repo, base, stashes, [path for path, state in users.items() if state != "??"],
+                   lambda path: in_scope(marker, repo, path, prefix))
     if kept:
         out.append(f"{repo.name}: yours before the run, in place with what the run changed in them: {', '.join(sorted(kept))}")
-    if left:
-        out.append(f"{repo.name}: left in place, the marker does not say whose they are: {', '.join(sorted(left))}")
     if nested:
         out.append(f"{repo.name}: left in place, a git repository of its own: {', '.join(sorted(nested))}. When the run "
                    "created it, delete it before a retry.")
     return out
 
 
-def restore(repo: Repo, base: str, stashes: List[str], users: List[str], in_scope: Callable[[str], bool]) -> List[str]:
+def restore(repo: Repo, base: str, stashes: List[str], users: List[str], listed_by_run: Callable[[str], bool]) -> List[str]:
     """The user's own edits to tracked files, back from this checkpoint's stashes, the newest first."""
     back, mixed = [], {}
     for path in users:
         for stash in stashes:
             if path not in git_read.changed_paths(repo.path, f"{stash}^1", stash):
                 continue
-            if in_scope(path) or path in git_read.changed_paths(repo.path, base, f"{stash}^1"):
+            if listed_by_run(path) or path in git_read.changed_paths(repo.path, base, f"{stash}^1"):
                 mixed[path] = stash
             elif repo.ask("rev-parse", "--verify", "--quiet", f"{stash}:{path}") is None:
                 full = os.path.join(repo.path, path)  # the user had deleted it
@@ -619,9 +744,14 @@ def feature_name(project: str, value: str) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     verbs = parser.add_subparsers(dest="verb", required=True)
-    for name in ("check", "rollback", "status", "squash"):
+    for name in ("check", "claim", "clean", "stage", "rollback", "status", "squash"):
         verb = verbs.add_parser(name)
         verb.add_argument("--root", default=quality_profile.REPO, help="the project (default: the one this script is in)")
+        if name == "claim":
+            whose = verb.add_mutually_exclusive_group(required=True)
+            whose.add_argument("--user", action="store_true")
+            whose.add_argument("--run", action="store_true")
+            verb.add_argument("paths", nargs="*")
         if name == "rollback":
             verb.add_argument("--pushed-ok", action="store_true")
         if name in ("status", "squash"):
@@ -643,8 +773,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.verb == "check":
             check(project, path)
             print("ok")
-        elif args.verb == "rollback":
-            for line in rollback(project, path, args.pushed_ok):
+        elif args.verb == "stage":
+            stage(project, path)
+        elif args.verb in ("rollback", "claim", "clean"):
+            for line in rollback(project, path, args.pushed_ok) if args.verb == "rollback" else \
+                    claim(project, path, args.user, args.paths) if args.verb == "claim" else clean(project):
                 print(line, flush=True)
         else:
             given = {"workspace": args.base, "source": args.source_base}
@@ -667,7 +800,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     except Stop as stop:
         print("\n".join(stop.lines))
-        return 1
+        return stop.code
     except (BadInput, OSError, git_read.GitError, quality_profile.ProfileError) as exc:
         print(f"wip-commits: {exc}", file=sys.stderr)
         return 2

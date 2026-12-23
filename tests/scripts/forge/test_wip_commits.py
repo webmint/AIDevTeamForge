@@ -33,6 +33,8 @@ class Case(unittest.TestCase):
         self.write("gone.txt", "one\n", self.root)
         self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": self.source, "DEFAULT_BRANCH": "main"}), self.root)
         self.write(f"specs/{FEATURE}/spec.md", "spec\n", self.root)
+        self.write(f"specs/{FEATURE}/tasks/002-total.md", "# Task 002\n\n## Files\n- `src/a.ts` (modify)\n- src/b.ts\n\n## Notes\nsee notes.txt\n",
+                   self.root)
         self.commit("base", self.root)
         self.git("switch", "-q", "-c", f"spec/{FEATURE}", repo=self.root)
         if self.src != self.root:
@@ -80,6 +82,12 @@ class Case(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn(says, out)
         return out
+
+    def files(self, verb="check"):
+        """The paths that this verb asks about; nothing else stops it."""
+        code, out = self.script(verb)
+        self.assertEqual(code, 3, out)
+        return [line[2:] for line in out.splitlines()[1:-1]]
 
     def start(self, command="implement", scope="src/a.ts", title="Task: 2 — total"):
         """The checkpoint and the marker, as `_implement-pipeline.md` writes them."""
@@ -182,6 +190,7 @@ class Rollback(Case):
         self.write("src/n.ts", "n\n")
         self.git("add", "-N", "src/n.ts")
         self.assertIn("UU notes.txt", self.git("status", "--porcelain", repo=self.root))
+        self.ok("claim", "--run")
         out = self.ok("rollback")
         self.assertIn("src/a.ts, src/n.ts, src/new.ts, src/old name.ts", out)
         self.assertEqual(self.git("status", "--porcelain", repo=self.root), "")
@@ -273,12 +282,15 @@ class Rollback(Case):
         self.stop("rollback", says="pushed: workspace: 2 commit(s)")
         self.ok("rollback", "--pushed-ok")
 
-    def test_an_old_marker_without_a_snapshot_names_what_it_leaves(self):
+    def test_an_old_marker_without_a_snapshot_asks_about_the_rest(self):
         self.start()
         self.write("src/a.ts", "run\n")
         self.write("whose.txt", "?\n", self.root)
         self.write(".claude/wip.md", self.read(".claude/wip.md").split("## Changed Before")[0], self.root)
-        self.assertIn("does not say whose they are: whose.txt", self.ok("rollback"))
+        self.assertEqual(self.files("rollback"), ["whose.txt"])
+        self.ok("claim", "--user")
+        self.ok("rollback")
+        self.assertEqual(self.read("whose.txt"), "?\n")
         self.assertFalse(os.path.exists(os.path.join(self.root, "src/a.ts")))
 
     def test_a_project_in_a_folder_of_a_larger_repository(self):
@@ -297,6 +309,124 @@ class Rollback(Case):
         out = self.ok("rollback")
         self.assertIn("back: pkg/n.txt", out)
         self.assertIn("together: pkg/src/a.ts", out)
+
+
+class Foreign(Case):
+    """Files that changed after a crash, in the repository with the product code."""
+
+    def crash(self):
+        self.write("README.md", "client\n")
+        self.write("old.txt", "old\n")
+        self.commit("more")
+        self.start(scope="see task file")
+        self.write("src/a.ts", "run\n")
+        self.commit("[WIP] Task 2: total — agent execution complete")
+        self.write("src/a.ts", "run 2\n")
+        self.write("src/b.ts", "run\n")
+        self.write(f"specs/{FEATURE}/tasks/002-total.md", self.read(f"specs/{FEATURE}/tasks/002-total.md") + "done\n", self.root)
+        self.write(".claude/memory/MEMORY.md", "m\n", self.root)
+
+    def edit(self):
+        self.write("README.md", "mine\n")
+        self.write("src/my new.ts", "mine\n")
+        os.remove(os.path.join(self.src, "old.txt"))
+        inside = "" if self.src == self.root else self.source + "/"
+        return [inside + name for name in ("README.md", "old.txt", "src/my new.ts")]
+
+    def mine(self):
+        self.assertEqual((self.read("README.md", self.src), self.read("src/my new.ts", self.src)), ("mine\n", "mine\n"))
+        self.assertFalse(os.path.exists(os.path.join(self.src, "old.txt")))
+
+    def test_without_foreign_files_nothing_is_asked(self):
+        self.crash()
+        self.assertEqual(self.ok("check"), "ok\n")
+
+    def test_the_users_files_are_asked_about_once_and_survive_a_rollback(self):
+        self.crash()
+        names = self.edit()
+        self.git("add", "README.md")
+        self.assertEqual(self.files(), names)
+        self.assertEqual(self.files("rollback"), names)
+        self.ok("claim", "--user")
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        self.assertEqual(self.ok("check"), "ok\n")
+        self.ok("rollback")
+        self.mine()
+        self.assertFalse(os.path.exists(os.path.join(self.src, "src/b.ts")))
+
+    def test_the_answer_may_differ_per_file(self):
+        self.crash()
+        names = self.edit()
+        self.ok("claim", "--run", names[0])
+        self.assertEqual(self.files(), names[1:])
+        self.ok("claim", "--user", *names[1:])
+        self.assertEqual(self.ok("check"), "ok\n")
+        self.assertEqual(self.script("claim", "--user", "src/a.ts")[0], 2)
+
+    def test_a_file_staged_and_changed_again_is_left(self):
+        self.crash()
+        self.write("README.md", "one\n")
+        self.git("add", "README.md")
+        self.write("README.md", "two\n")
+        self.stop("claim", "--user", says="staged, and changed again")
+        self.assertEqual(self.git("show", ":README.md"), "one")
+
+    def test_another_branch_comes_first(self):
+        self.crash()
+        self.edit()
+        self.git("switch", "-q", "-c", "hotfix")
+        for args in (["check"], ["claim", "--user"]):
+            self.assertIn("is checked out, the run was on", self.stop(*args))
+
+    def test_the_bug_file_is_the_runs(self):
+        self.start("fix", "src/a.ts")
+        self.write(".claude/wip.md", self.read(".claude/wip.md").replace("Bug: total", "Bug: total\nBug file: bugs/001-x.md\nTest: src/a.test.ts"),
+                   self.root)
+        self.write("bugs/001-x.md", "x\n", self.root)
+        self.write("src/a.test.ts", "x\n")
+        self.assertEqual(self.ok("check"), "ok\n")
+
+
+class WrapperForeign(Foreign):
+    source = "apps/my shop"
+
+    def test_no_commit_of_the_run_takes_them_and_the_next_task_starts(self):
+        self.crash()
+        names = self.edit()
+        self.ok("claim", "--user")
+        self.ok("stage")
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "src/a.ts\nsrc/b.ts")
+        self.stop("clean", says="src/a.ts")
+        self.git("commit", "-q", "-m", "[WIP] Task 2: total — complete")
+        self.git("add", "-A", repo=self.root)
+        self.git("commit", "-q", "-m", "[WIP] Task 2: total — complete", repo=self.root)
+        os.remove(os.path.join(self.root, ".claude/wip.md"))
+        self.assertEqual(self.ok("clean").splitlines(), [f' M "{names[0]}"', f' D "{names[1]}"', f'?? "{names[2]}"'])
+        preflight = [sys.executable, os.path.join(os.path.dirname(SCRIPT), "wave-preflight.py"), self.root]
+        self.assertEqual(subprocess.run(preflight, capture_output=True, text=True, env=ENV).returncode, 0)
+        self.write("src/a.ts", "whose?\n")
+        self.assertEqual(subprocess.run(preflight, capture_output=True, text=True, env=ENV).returncode, 1)
+        self.git("checkout", "--", "src/a.ts")
+        self.commit("the user commits")
+        self.assertEqual(self.ok("clean"), "none\n")
+        self.write("README.md", "again\n")
+        self.stop("clean", says="README.md")
+
+    def test_the_review_record_leaves_them_out(self):
+        self.crash()
+        args = [sys.executable, os.path.join(os.path.dirname(SCRIPT), "task-review.py"), "hash", "--wip",
+                os.path.join(self.root, ".claude/wip.md")]
+        reviewed = subprocess.run(args, capture_output=True, text=True, env=ENV, check=True).stdout
+        self.edit()
+        self.assertNotEqual(subprocess.run(args, capture_output=True, text=True, env=ENV, check=True).stdout, reviewed)
+        self.ok("claim", "--user")
+        self.assertEqual(subprocess.run(args, capture_output=True, text=True, env=ENV, check=True).stdout, reviewed)
+
+    def test_without_a_run_the_paths_are_named(self):
+        self.write("src/a.ts", "mine\n")
+        self.assertEqual(self.script("claim", "--user")[0], 2)
+        self.ok("claim", "--user", "apps/my shop/src/a.ts")
+        self.assertIn("src/a.ts", self.ok("clean"))
 
 
 class WrapperRollback(Case):
@@ -318,6 +448,8 @@ class WrapperRollback(Case):
         os.makedirs(os.path.join(self.src, "vendor/x"))
         self.git("init", "-q", repo=os.path.join(self.src, "vendor/x"))
         self.write("vendor/x/f", "x\n")
+        self.assertEqual(self.files(), ["apps/my shop/src/new.ts", "apps/my shop/vendor/x/"])
+        self.ok("claim", "--run")
         out = self.ok("rollback")
         self.assertEqual((self.head(self.root), self.head()), (was, client))
         self.assertEqual((self.read("notes.txt"), self.read("src/a.ts", self.src)), ("mine\n", "a\n"))
@@ -341,6 +473,7 @@ class WrapperRollback(Case):
         self.write("notes.txt", "mine\n", self.root)
         self.run_a_task()
         self.write("src/new.ts", "left\n")
+        self.ok("claim", "--run")
         lock = os.path.join(self.root, ".git", "refs", "stash.lock")
         self.write(".git/refs/stash.lock", "", self.root)
         code, out = self.script("rollback")

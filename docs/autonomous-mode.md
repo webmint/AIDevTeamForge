@@ -220,7 +220,7 @@ The conductor reads only the result block. It opens a runner's full report only 
 - **Bugs from `/frg:verify`.** One `/frg:fix` runner per bug, then `/frg:verify` again. Still failing after three verify cycles is STOP 6.
 - **A crash marker of another command** in the tree: STOP 6 for that feature.
 - **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
-- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them on the ledger's "Open items" line and tells you at the end where they are.
+- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them on the ledger's "Open items" line. `/frg:finalize` checks each against the final state and drops what was fixed meanwhile; the rest is shown at the end and in the pull request question, a defect in existing code with its `/frg:report-bug` command.
 
 Source: `.claude/commands/frg/conduct.md` ("Runner Outcomes")
 

@@ -20,11 +20,17 @@ Read the `## Command` field from wip.md:
 Read the WIP marker to determine what was in progress, which phase was interrupted, and what files were being modified.
 
 Run these checks:
-1. `python3 scripts/forge/wip-commits.py check`: are both repositories as the run left them? It prints `ok`, or lines that start with `branch`, `moved`, `commits`, `pushed` or `busy` and say what to do. 0.4 says which of them stop which option.
+1. `python3 scripts/forge/wip-commits.py check`: are both repositories as the run left them? It prints `ok`, or lines that start with `branch`, `moved`, `commits`, `pushed`, `busy` or `files` and say what to do. 0.4 says which of them stop which option; "Files Nobody Claimed" below comes before every option.
 2. `git status` — are there uncommitted changes?
 3. `git log --oneline -5` — are there `[WIP]` commits?
 4. Read relevant task/context files referenced in the WIP marker
 5. **Source repo state** (if wip.md has a `## Source Repo Checkpoint` section with a commit hash): checks 2 and 3 with `git -C "$SOURCE_ROOT"`
+
+**Files Nobody Claimed** (a `files` line; it alone: exit 3): uncommitted files that nothing says the run changed, often edited after the crash. Ask the user once, with the list, in autonomous mode too: "These files are yours, or the run's?" (the answer may differ per file). A runner takes the answer from its Inputs; without one it changes nothing, keeps the marker and returns `blocked (user files: <the list>)`.
+- The user's: `python3 scripts/forge/wip-commits.py claim --user [<paths>]`. They join `## Changed Before the Run`: uncommitted and untouched to the end.
+- The run's: `claim --run [<paths>]`. They count as the task's files.
+
+Run the check again; it no longer names them.
 
 ## 0.3: Present Recovery Options
 
@@ -66,7 +72,7 @@ Options:
 
 Wait for user to choose.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description) and 0.4 does not stop it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
+**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description) and neither 0.2's `files` nor 0.4 stops it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
 
 ## 0.4: Execute Choice
 
@@ -74,9 +80,7 @@ Wait for user to choose.
 
 First 0.2's check. A `branch`, `moved` or `busy` line: show it and stop, changing nothing. A `commits` line: show the commits and ask whether they belong to this run; yes: go on, they are checked, reviewed and squashed with it (`/frg:fix` 8.1: with `--all`); no: stop, so the user moves them. `pushed` does not matter here. At `/frg:fix`'s phase 8, `moved` and `commits` lines are its own squash: go on. Autonomous mode: STOP 5, `blockers: STOP 5 (<the line>)`.
 
-Wrapper mode: then run `.claude/commands/_source-repo.md` → "Resume".
-
-At a phase from the implementing one to the review, first commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`; no such section (an older marker): only those under `## Files Being Modified` and the task's or bug's own records. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
+At a phase from the implementing one to the review, first commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
 
 A `Stopped: <reason>` line under `## Started`: the agent waits for an answer. Take it from this runner's Inputs or ask the user (autonomous mode without one: return `blocked` with the reason again), record it as "The agent stopped" in `_implement-pipeline.md` says, and relaunch the agent; run no check before that.
 

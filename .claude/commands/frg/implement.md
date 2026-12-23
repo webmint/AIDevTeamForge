@@ -258,6 +258,8 @@ Provide a concise summary to the user:
 
 **Spec criteria addressed**: [each in a few words, its id in brackets], or none (<plan item>)
 
+**Open findings**: [what went to `<OPEN>`, one line each; a defect in code outside the change with `/frg:report-bug "<what is wrong>" --file <path>`; or "none"]
+
 **Next task**: [NNN]-[title] (ready / blocked by [NNN])
 ```
 

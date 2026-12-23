@@ -111,7 +111,8 @@ def context(args: argparse.Namespace) -> tuple[dict, str, str, str]:
         raise ReviewError(f"{args.wip} has no checkpoint commit for {'the source repo' if repo != top else 'the task'}")
     record = os.path.join(top, "specs", wip["feature"], "reviews", f"task-{int(wip['task']):03d}.md")
     if repo != top:
-        wip["users"] = []
+        inside = os.path.relpath(os.path.realpath(repo), os.path.realpath(top)).replace(os.sep, "/") + "/"
+        wip["users"] = [path[len(inside):] for path in wip["users"] if path.startswith(inside)]
     return wip, record, repo, base
 
 
