@@ -32,7 +32,9 @@ _ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34,
 
 
 class GitError(Exception):
-    """git could not be run, timed out, or failed."""
+    """git could not be run, timed out, or failed. `said`: every line it printed when it failed, a hook's included."""
+
+    said: Sequence[str] = ()
 
 
 class DiffLine(NamedTuple):
@@ -49,19 +51,22 @@ class Added(NamedTuple):
     files: Set[str]  # the files that are new, untracked ones included
 
 
-def run(repo: str, *args: str, data: Optional[bytes] = None, env: Optional[Dict[str, str]] = None) -> bytes:
-    """The stdout of one git command run in `repo`."""
+def run(repo: str, *args: str, data: Optional[bytes] = None, env: Optional[Dict[str, str]] = None,
+        timeout: Optional[int] = TIMEOUT) -> bytes:
+    """The stdout of one git command run in `repo` (`timeout=None`: a command that runs the project's own hooks)."""
     try:
-        done = subprocess.run(["git", "-C", repo, *_CONFIG, *args], input=data, capture_output=True, timeout=TIMEOUT,
+        done = subprocess.run(["git", "-C", repo, *_CONFIG, *args], input=data, capture_output=True, timeout=timeout,
                               check=False, env=env)
     except subprocess.TimeoutExpired as exc:
-        raise GitError(f"git {args[0]}: no answer in {TIMEOUT} s in {repo}") from exc
+        raise GitError(f"git {args[0]}: no answer in {timeout} s in {repo}") from exc
     except (OSError, ValueError) as exc:
         raise GitError(f"git {args[0]}: {exc}") from exc
     if done.returncode != 0:
         said = done.stderr.decode("utf-8", "replace").strip().splitlines()
         reason = next((line for line in said if line.startswith(("fatal:", "error:"))), said[0] if said else f"exit {done.returncode}")
-        raise GitError(f"git {' '.join(args)} failed in {repo}: {reason}")
+        error = GitError(f"git {' '.join(args)} failed in {repo}: {reason}")
+        error.said = [*done.stdout.decode("utf-8", "replace").strip().splitlines(), *said]
+        raise error
     return done.stdout
 
 

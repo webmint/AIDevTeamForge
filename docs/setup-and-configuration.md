@@ -237,7 +237,7 @@ Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`
 | Key | What it binds | Filled by |
 |-----|---------------|-----------|
 | `integrationRef` | The branch changes are compared against (`origin/<default branch>`). When it does not resolve, the commands fall back to `origin/<default branch>`, then to the local default branch; the scripts that read it (the task-evidence check in `/frg:finalize`, the hub check, the audit gate) still need it to resolve: without a remote, set it to your local default branch | `/frg:setup-wizard` |
-| `sourceIntegrationRef` | Wrapper projects only: the same for the source repository, when its branch differs (`origin/develop`). Unset: `integrationRef` is used there too | `/frg:setup-wizard`, when the source repository names its default branch |
+| `sourceIntegrationRef` | Wrapper projects only: the same for the source repository, when its branch differs (`origin/develop`). Unset: `integrationRef` is used there too, and you are asked once when that branch does not fit | `/frg:setup-wizard`: the default branch the source repository names, else your answer |
 | `auditGate` | When an audit is due: by default after every 3 merged feature specs, plus open critical audit issues that block (a `gh` command; set it to `""` without GitHub). `"mode": "advisory"` prints the reasons and never refuses a spec | `/frg:setup-wizard`, on by default |
 | `searchScopes`, `generatedDirs` | Folders agents may search, and generated folders inside them to skip. Written from the project root; in a wrapper project also from the source root; wildcards such as `packages/*/src/` work | `/frg:constitute`, `/frg:onboard` |
 | `layers` | Layers, their folders and what each may import | `/frg:constitute` |

@@ -11,13 +11,14 @@ The record is `specs/<feature>/reviews/task-<NNN>.md`, one block per review or r
   ## Review 1 (2026-11-30T12:00:00Z)          or  ## Repair 1 (...)
   **Verdict**: APPROVE | WARNINGS | BLOCK      (a repair block repeats the last review's verdict)
   **Base**: <the task's rollback commit, or the source checkpoint in wrapper mode>
+  **Branch**: <the branch the code is on; wip-commits.py finds the feature's source commits by it>
   **Tree**: sha256:<hex>
 
 The feature, the task number and the base come from `.claude/wip.md` (`Feature:`, `Task:`, `## Rollback Point` →
 `Commit:`, `## Source Repo Checkpoint` → `Commit:`). The tree hash is SHA-256 over the sorted lines
 `<path>\\t<blob hash or deleted>` of every path that differs from the base, tracked or untracked (`git diff
 --name-only <base>` and `git ls-files --others --exclude-standard`), leaving out `specs/`, `.claude/wip.md` and the files the user had changed before the run (`## Changed Before the Run`,
-unless the task modifies them). With
+unless the task modifies them; they are files of the workspace, so the source repository leaves none out). With
 a source root other than `.` (`--source-root`, default `SOURCE_ROOT` of `.claude/project-config.json`), the hash is
 computed in that repository against the source checkpoint.
 
@@ -109,6 +110,8 @@ def context(args: argparse.Namespace) -> tuple[dict, str, str, str]:
     if not base:
         raise ReviewError(f"{args.wip} has no checkpoint commit for {'the source repo' if repo != top else 'the task'}")
     record = os.path.join(top, "specs", wip["feature"], "reviews", f"task-{int(wip['task']):03d}.md")
+    if repo != top:
+        wip["users"] = []
     return wip, record, repo, base
 
 
@@ -128,12 +131,12 @@ def blocks(record: str) -> list[dict[str, str]]:
     return out
 
 
-def append(record: str, kind: str, verdict: str, base: str, tree: str) -> None:
+def append(record: str, kind: str, verdict: str, base: str, branch: str, tree: str) -> None:
     os.makedirs(os.path.dirname(record), exist_ok=True)
     number = sum(1 for b in blocks(record) if b["kind"] == kind) + 1
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     with open(record, "a", encoding="utf-8") as handle:
-        handle.write(f"## {kind} {number} ({stamp})\n**Verdict**: {verdict}\n**Base**: {base}\n**Tree**: {tree}\n\n")
+        handle.write(f"## {kind} {number} ({stamp})\n**Verdict**: {verdict}\n**Base**: {base}\n**Branch**: {branch}\n**Tree**: {tree}\n\n")
 
 
 def check(record: str, current: str) -> str:
@@ -154,7 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("verb", choices=("record", "repair", "check", "hash"))
     parser.add_argument("--verdict", choices=VERDICTS)
-    parser.add_argument("--wip", default=".claude/wip.md")
+    parser.add_argument("--wip", default=os.path.join(quality_profile.REPO, ".claude", "wip.md"),
+                        help="default: the marker of the project this script is in")
     parser.add_argument("--source-root", default=None, help="the source root (default: SOURCE_ROOT of .claude/project-config.json)")
     args = parser.parse_args(argv)
     try:
@@ -162,16 +166,17 @@ def main(argv: list[str] | None = None) -> int:
             raise ReviewError("record needs --verdict")
         wip, record, repo, base = context(args)
         current = tree_hash(repo, base, wip["users"])
+        branch = git_read.text(repo, "branch", "--show-current").strip() or "(none)"
         if args.verb == "hash":
             print(current)
         elif args.verb == "record":
-            append(record, "Review", args.verdict, base, current)
+            append(record, "Review", args.verdict, base, branch, current)
             print(f"task-review: recorded {args.verdict} for {current} in {os.path.relpath(record)}")
         elif args.verb == "repair":
             reviews = [b for b in blocks(record) if b["kind"] == "Review"]
             if not reviews:
                 raise ReviewError(f"no review to repair in {record}")
-            append(record, "Repair", reviews[-1]["verdict"], base, current)
+            append(record, "Repair", reviews[-1]["verdict"], base, branch, current)
             print(f"task-review: recorded a repair for {current} in {os.path.relpath(record)}")
         else:
             reason = check(record, current)

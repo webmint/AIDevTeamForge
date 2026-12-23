@@ -67,7 +67,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `task-review` | `_implement-pipeline.md` → "Code Review" | "Address now" for every Critical and Warning |
 | `checkpoint` | `_multi-task-continuation.md` review checkpoint; `/frg:implement` 1.1.1 item 7 (first task of a run) | "Continue" |
 | `context` | `_multi-task-continuation.md` context health | Never pauses |
-| `recovery` | `_recovery.md` 0.3 | "Resume" its own marker, else `blocked (crash marker …)` |
+| `recovery` | `_recovery.md` 0.3 | "Resume" its own marker on its own branch, else `blocked` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
 | `bugs` | `/frg:verify` 9.3 | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
 | `fix-scope` | `/frg:fix` 1.3 | STOP 1: `blocked`, recommend `/frg:specify` |

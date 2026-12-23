@@ -43,8 +43,8 @@ If any check fails, stop and tell the user the specifics.
 
 Then:
 0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
-1. **Snapshot** (standalone mode only): keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
-2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`. Wrapper mode: then `_source-repo.md` → "Checkpoint".
+1. **Snapshot**: keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
+2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`; HEAD already is an empty `[checkpoint]` commit (a run died before its marker): use that one. Wrapper mode: then `_source-repo.md` → "Checkpoint".
 3. Write `.claude/wip.md`:
    ```markdown
    # Work In Progress
@@ -62,18 +62,18 @@ Then:
 
    ## Rollback Point
    Commit: [hash of the checkpoint commit]
+   Branch: [`git branch --show-current`]
 
    ## Source Repo Checkpoint
    Commit: [$SOURCE_CHECKPOINT or N/A for standalone]
    Branch: [source branch or N/A]
    [wrapper mode: Clean start: yes]
 
-   [standalone mode only; wrapper mode writes no such section:]
    ## Changed Before the Run
    [the snapshot's lines, or none]
    ```
 
-**The checkpoint's base**: the squash and a rollback reset to `<checkpoint>^` when the checkpoint commit is empty (`git diff --quiet <checkpoint>^ <checkpoint>` exits 0), else to `<checkpoint>` (a checkpoint made before 1.67.0 holds whatever was staged then). The source repository's base: `_source-repo.md` → "Checkpoint".
+A squash and a rollback go through `scripts/forge/wip-commits.py`, which reads this marker: never `git reset` by hand.
 
 ## WIP Commit
 

@@ -1,0 +1,640 @@
+#!/usr/bin/env python3
+"""The `[WIP]` and `[checkpoint]` commits of a run or a feature: whose they are, undo them, squash them.
+
+`/frg:implement` and `/frg:fix` commit after every step, in the workspace repository and, in a wrapper project, in the
+source repository too. Undoing those commits and squashing them rewrites history, so both go through this script: it
+looks at both repositories first, and when something is not as the run left it, it says what, changes nothing and exits 1.
+
+Usage:
+  python3 scripts/forge/wip-commits.py check
+      May the interrupted run of `.claude/wip.md` be resumed or rolled back? Prints `ok`, or one block per obstacle:
+      `branch` (another branch is checked out, or the marker names none), `moved` (the checkpoint is not in the branch's
+      history), `commits` (commits after the checkpoint that are not the run's), `pushed` (commits of the run are on a
+      remote), `busy` (a git operation is open).
+  python3 scripts/forge/wip-commits.py rollback [--pushed-ok]
+      Undoes that run in both repositories: what is uncommitted goes into a stash, the branch goes back to the
+      checkpoint's base, and the edits the user had before the run come back from the stash. Any obstacle stops it;
+      `--pushed-ok`, after the user's yes, lets `pushed` pass. A rollback that died can be run again.
+  python3 scripts/forge/wip-commits.py status --feature specs/<dir> [--base <ref>] [--source-base <ref>]
+      The commits `/frg:finalize` would squash. Per repository a line `<repository>: <state>`, its `base:` and the
+      commits. States: `squash`; `interrupted` (an earlier squash died before its commit; `squash` finishes it);
+      `pushed` (some are on a remote: `squash` leaves them); `done` (squashed: the feature's summary is committed and no
+      work commit is left); `none`. Exit 1 with a `problem:` line when the base or the branch is not certain.
+  python3 scripts/forge/wip-commits.py squash workspace|source (--feature specs/<dir> | --wip) -m <message>
+      Makes one commit of them. `--wip`: the run of `.claude/wip.md` (`/frg:fix`), from its checkpoint; `--all`, after the
+      user's yes, takes commits along that are not the run's. `--base` / `--source-base` as above. Safe to run again.
+
+A run's own commits are known by their subject: `[WIP] Task <N>: `, `[WIP] Fix: `, `[checkpoint] Pre-...`, a runner's
+`[WIP] Docs: <feature> ... run report`, and a revert of one. A commit that another branch, a tag or a remote also holds is not
+lost by a rollback and is no obstacle.
+
+The squash base of a feature: the merge base of HEAD with every base branch that resolves (`integrationRef`,
+`<PUSH_REMOTE>/<DEFAULT_BRANCH>`, `<DEFAULT_BRANCH>`; the source repository: `sourceIntegrationRef` and its `origin/HEAD` too;
+never the branch that is checked out). On `spec/<dir>` that is the base. Elsewhere commits of other work may come first, so
+it moves up to the parent of the first work commit, and in the source repository to the first task's checkpoint
+(`**Base**:` in `reviews/task-*.md`). With no base branch and no such record the base is asked for, never guessed.
+
+While a squash is between its reset and its commit, `refs/forge/squash/<branch>` holds the old head. A commit that a hook of the
+project refuses is undone: the branch is as it was.
+
+Exit codes: 0 done; 1 stopped, nothing changed (what to do is in the lines); 2 bad input or git failed.
+Python 3.9+, standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import glob
+import importlib
+import json
+import os
+import re
+import shlex
+import sys
+from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import git_read  # noqa: E402  (sibling module; path set above)
+import quality_profile  # noqa: E402
+
+preflight = importlib.import_module("wave-preflight")
+
+WORK = re.compile(r"^\[(WIP|checkpoint)\]")
+HASH = r"\[?([0-9a-fA-F]{7,64})"
+SHOWN = 20
+MARKER = ".claude/wip.md"
+
+
+class Stop(Exception):
+    """Something is not as it should be; nothing was changed. `lines` say what and what to do."""
+
+    def __init__(self, lines: List[str]):
+        super().__init__("\n".join(lines))
+        self.lines = lines
+
+
+class BadInput(Exception):
+    """The marker, a path or an option is unusable: exit code 2."""
+
+
+# --- git, one repository ---------------------------------------------------------------------------------------------
+
+class Repo(NamedTuple):
+    name: str  # workspace | source
+    path: str  # its top folder
+
+    def text(self, *args: str) -> str:
+        return git_read.text(self.path, *args).strip()
+
+    def ask(self, *args: str) -> Optional[str]:
+        out = git_read.try_text(self.path, *args)
+        return None if out is None else out.strip()
+
+    def commit(self, name: str) -> Optional[str]:
+        return self.ask("rev-parse", "--verify", "--quiet", f"{name}^{{commit}}") if name else None
+
+    def branch(self) -> str:
+        return self.text("branch", "--show-current")
+
+    def holds(self, older: str, newer: str) -> bool:
+        """Whether `older` is `newer` or in its history."""
+        return self.ask("merge-base", "--is-ancestor", older, newer) is not None
+
+    def log(self, *args: str) -> List[Tuple[str, str]]:
+        """(hash, subject), newest first."""
+        lines = self.text("log", "--format=%H%x09%s", *args).splitlines()
+        return [(line.partition("\t")[0], line.partition("\t")[2]) for line in lines]
+
+    def count(self, *args: str) -> int:
+        return int(self.text("rev-list", "--count", *args))
+
+    def on_remote(self, span: str) -> int:
+        """How many commits of `span` a remote branch holds, as last fetched."""
+        return self.count(span) - self.count(span, "--not", "--remotes")
+
+    def shown(self, command: str) -> str:
+        return f"`git -C {shlex.quote(self.path)} {command}`"
+
+
+def repositories(project: str) -> List[Repo]:
+    top = git_read.text(project, "rev-parse", "--show-toplevel").strip()
+    found = [Repo("workspace", top)]
+    source = quality_profile.source_root(project)
+    source_top = git_read.text(source, "rev-parse", "--show-toplevel").strip()
+    if source_top != top:
+        found.append(Repo("source", source_top))
+    return found
+
+
+def listed(commits: List[Tuple[str, str]]) -> List[str]:
+    more = len(commits) - SHOWN
+    return [f"  {sha[:10]} {subject}" for sha, subject in commits[:SHOWN]] + ([f"  +{more} more"] if more > 0 else [])
+
+
+# --- the marker of a run ---------------------------------------------------------------------------------------------
+
+class Point(NamedTuple):
+    commit: str  # the checkpoint
+    branch: Optional[str]  # None: the marker names none
+    clean: bool  # the source repository was clean at the start and got no checkpoint commit
+
+
+class Marker(NamedTuple):
+    fix: bool
+    task: str
+    feature: str
+    scope: str  # the text of `## Files Being Modified`
+    before: Optional[Dict[str, str]]  # path -> status, `## Changed Before the Run`; None without that section
+    points: Dict[str, Point]
+
+
+def read_marker(path: str) -> Marker:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as exc:
+        raise BadInput(f"no work-in-progress file at {path}") from exc
+
+    def section(name: str) -> Optional[str]:
+        found = re.search(r"(?ms)^## " + re.escape(name) + r"[ \t]*$(.*?)(?=^## |\Z)", text)
+        return found.group(1) if found else None
+
+    def point(name: str) -> Point:
+        body = section(name) or ""
+        commit = re.search(r"(?m)^Commit:[ \t]*" + HASH, body)
+        branch = re.search(r"(?m)^Branch:[ \t]*(.*?)[ \t]*$", body)
+        value = branch.group(1).strip("`[]") if branch else None
+        return Point(commit.group(1) if commit else "", None if value == "N/A" else value,
+                     re.search(r"(?m)^\[?Clean start: yes", body) is not None)
+
+    command = (section("Command") or "").strip().strip("[]")
+    task = re.search(r"(?m)^Task:\s*\[?(\d+)", text)
+    feature = re.search(r"(?m)^Feature:\s*\[?([^\]\n]+?)\]?\s*$", text)
+    snapshot = section("Changed Before the Run")
+    # A copy of the status output often loses the first line's leading space.
+    lines = [re.match(r"\s*([MADRCTU?!]{1,2})\s+(\S.*)$", line) for line in (snapshot or "").splitlines()]
+    before = None if snapshot is None else {git_read.unquote(line.group(2).split(" -> ")[-1]): line.group(1) for line in lines if line}
+    return Marker(command in ("fix", "refactor"), task.group(1) if task else "",
+                  feature.group(1).strip().removeprefix("specs/").strip("/") if feature else "",
+                  section("Files Being Modified") or "", before,
+                  {"workspace": point("Rollback Point"), "source": point("Source Repo Checkpoint")})
+
+
+def is_own(subject: str, marker: Marker) -> bool:
+    """Whether a commit with this subject was made by the marker's run."""
+    while subject.startswith('Revert "'):
+        subject = subject[len('Revert "'):]
+    if re.match(rf"\[WIP\] Docs: {re.escape(marker.feature)}.*\brun report", subject):
+        return True
+    label = r"\[WIP\] Fix: |\[checkpoint\] Pre-fix\b" if marker.fix else \
+        rf"\[WIP\] Task 0*{int(marker.task or 0)}\b|\[checkpoint\] Pre-task 0*{int(marker.task or 0)}\b"
+    return re.match(label, subject) is not None
+
+
+def base_of(repo: Repo, point: Point) -> str:
+    """Where a rollback or a squash of the run goes back to: the commit before an empty checkpoint, else the checkpoint
+    (the source repository gets no checkpoint commit; one made before 1.67.0 may hold what was staged then)."""
+    parent = repo.commit(f"{point.commit}^")
+    if (repo.name == "source" and point.clean) or not parent:
+        return repo.commit(point.commit) or ""
+    same = repo.text("rev-parse", f"{parent}^{{tree}}") == repo.text("rev-parse", f"{point.commit}^{{tree}}")
+    return parent if same else (repo.commit(point.commit) or "")
+
+
+def not_own(repo: Repo, marker: Marker, commits: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    """The commits the run did not make. Its checkpoint may be one that an earlier run left, with that run's subject."""
+    point = repo.commit(marker.points[repo.name].commit)
+    return [(sha, subject) for sha, subject in commits if sha != point and not is_own(subject, marker)]
+
+
+def held_elsewhere(repo: Repo, branch: str) -> List[str]:
+    return ["--not", *([f"--exclude={branch}"] if branch else []), "--branches", "--tags", "--remotes"]
+
+
+def busy(repo: Repo) -> List[str]:
+    return [f"busy: {repo.name}: git operation in progress: {name}. Finish or abort it, then run the command again."
+            for name in preflight.operations_in_progress(repo.path)]
+
+
+def obstacles(repo: Repo, marker: Marker) -> List[Tuple[str, List[str]]]:
+    """(kind, lines) of everything that makes this repository differ from how the run left it."""
+    point = marker.points[repo.name]
+    again = "then run the command again."
+    if not point.commit or not repo.commit(point.commit):
+        return [("branch", [f"branch: {repo.name}: the checkpoint hash in {MARKER} is missing or not a commit here. Find the "
+                            f"checkpoint with {repo.shown('log --oneline')} and correct the `Commit:` line, {again}"])]
+    now = repo.branch() or "(detached HEAD)"
+    if point.branch is None:
+        return [("branch", [f"branch: {repo.name}: {MARKER} does not say which branch the run was on; `{now}` is checked out. "
+                            f"Add the line `Branch: <the run's branch>` under the checkpoint's `Commit:`, {again}"])]
+    if now != (point.branch or "(detached HEAD)"):
+        return [("branch", [f"branch: {repo.name}: `{now}` is checked out, the run was on `{point.branch}`. Check out "
+                            f"`{point.branch}` (when it was renamed: correct `Branch:` in {MARKER}), {again}"])]
+    base, head = base_of(repo, point), repo.text("rev-parse", "HEAD")
+    if head == base:
+        return []  # no commit of the run, or a rollback that already moved the branch
+    if not repo.holds(point.commit, head):
+        return [("moved", [f"moved: {repo.name}: the checkpoint {point.commit[:10]} is not in the history of `{now}`: squashed, "
+                           "rebased or reset since. Undo that, or keep the changes and clear the marker."])]
+    found = []
+    foreign = not_own(repo, marker, repo.log(f"{base}..{head}", *held_elsewhere(repo, point.branch)))
+    if foreign:
+        found.append(("commits", [
+            f"commits: {repo.name}: on `{now}` since the checkpoint, not made by the run:", *listed(foreign),
+            f"  To roll back and keep them: {repo.shown(f'tag keep-{head[:7]}')}, choose the rollback again, then "
+            f"{repo.shown('cherry-pick <commit>')}."]))
+    pushed = repo.on_remote(f"{base}..{head}")
+    if pushed:
+        found.append(("pushed", [f"pushed: {repo.name}: {pushed} commit(s) since the checkpoint are on a remote; after a "
+                                 "rollback that branch is ahead of the local one. Only on the user's word: `--pushed-ok`."]))
+    return found
+
+
+def check(project: str, path: str, passed: Tuple[str, ...] = ()) -> None:
+    marker = read_marker(path)
+    lines: List[str] = []
+    for repo in repositories(project):
+        lines += busy(repo)
+        lines += [line for kind, text in obstacles(repo, marker) if kind not in passed for line in text]
+    if lines:
+        raise Stop(lines)
+
+
+# --- rollback --------------------------------------------------------------------------------------------------------
+
+def uncommitted(repo: Repo) -> Dict[str, str]:
+    """path -> its two status letters; a rename gives both paths."""
+    fields = git_read.text(repo.path, "status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0")
+    found, index = {}, 0
+    while index < len(fields):
+        entry = fields[index]
+        index += 1
+        if len(entry) < 4:
+            continue
+        found[entry[3:]] = entry[:2]
+        if entry[0] in "RC" or entry[1] in "RC":
+            found[fields[index]] = entry[:2]
+            index += 1
+    return found
+
+
+def roll(repo: Repo, marker: Marker, wip: str, prefix: str) -> List[str]:
+    """Undo the run in one repository, already checked. `prefix`: the project's folder below the repository's top."""
+    point = marker.points[repo.name]
+    base = base_of(repo, point)
+    users = (marker.before or {}) if repo.name == "workspace" else {}
+    out: List[str] = []
+
+    def in_scope(path: str) -> bool:
+        """Whether the marker lists the path; its paths are relative to the project, which may be a folder of the repository."""
+        name = path[len(prefix):] if path.startswith(prefix) else path
+        return re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-]|\.\w)", marker.scope) is not None
+
+    save, left, nested = [], [], []
+    for path, state in uncommitted(repo).items():
+        if os.path.join(repo.path, path) == wip:
+            continue
+        if path.endswith("/"):  # git lists a folder only for a repository inside this one
+            nested.append(path)
+        elif state == "??" and path in users:
+            continue  # the user's, and a reset leaves it alone
+        elif state == "??" and repo.name == "workspace" and marker.before is None and not in_scope(path):
+            left.append(path)
+        else:
+            save.append(path)
+    name = point.commit[:10]
+    if save:
+        was = repo.commit("refs/stash")
+        git_read.run(repo.path, "--literal-pathspecs", "stash", "push", "--quiet", "--include-untracked", "-m",
+                     f"forge rollback {datetime.date.today()} {name}", "--pathspec-from-file=-", "--pathspec-file-nul",
+                     data=b"\0".join(os.fsencode(path) for path in save))
+        now = repo.commit("refs/stash")
+        if now and now != was:
+            out.append(f"{repo.name}: stash {now[:10]} holds what was uncommitted: {', '.join(sorted(save))}")
+    repo.text("reset", "--quiet", "--hard", base)
+    repo.ask("update-ref", "-d", saved_ref(repo))
+    out.insert(0, f"{repo.name}: `{point.branch}` is back at {base[:10]}")
+    out += restore(repo, base, name, [path for path, state in users.items() if state != "??"], in_scope)
+    if left:
+        out.append(f"{repo.name}: left in place, the marker does not say whose they are: {', '.join(sorted(left))}")
+    if nested:
+        out.append(f"{repo.name}: left in place, a git repository of its own: {', '.join(sorted(nested))}. When the run "
+                   "created it, delete it before a retry.")
+    return out
+
+
+def restore(repo: Repo, base: str, name: str, users: List[str], in_scope: Callable[[str], bool]) -> List[str]:
+    """The user's own edits to tracked files, back from this checkpoint's stash; also from the one of a rollback that died."""
+    back, mixed = [], {}
+    stashes = [line.split("\t")[0] for line in (repo.ask("stash", "list", "--format=%H%x09%gs") or "").splitlines()
+               if re.search(rf"forge rollback \S+ {name}$", line)]
+    for path in users:
+        for stash in stashes:
+            if path not in git_read.changed_paths(repo.path, f"{stash}^1", stash):
+                continue
+            if in_scope(path) or path in git_read.changed_paths(repo.path, base, f"{stash}^1"):
+                mixed[path] = stash
+            elif repo.ask("rev-parse", "--verify", "--quiet", f"{stash}:{path}") is None:
+                full = os.path.join(repo.path, path)  # the user had deleted it
+                if os.path.lexists(full):
+                    os.remove(full)
+                back.append(path)
+            else:
+                git_read.run(repo.path, "--literal-pathspecs", "restore", f"--source={stash}", "--worktree", "--", path)
+                back.append(path)
+            break
+    lines = [f"{repo.name}: your own edits are back: {', '.join(sorted(back))}"] if back else []
+    return lines + [f"{repo.name}: only in the stash, your edits and the run's together: {path} "
+                    f"({repo.shown(f'diff {stash[:10]}^1 {stash[:10]} -- {shlex.quote(path)}')})"
+                    for path, stash in sorted(mixed.items())]
+
+
+def rollback(project: str, path: str, pushed_ok: bool) -> List[str]:
+    check(project, path, ("pushed",) if pushed_ok else ())
+    marker, wip = read_marker(path), os.path.realpath(path)
+    prefix = git_read.text(project, "rev-parse", "--show-prefix").strip()
+    lines: List[str] = []
+    for repo in reversed(repositories(project)):
+        lines += roll(repo, marker, wip, prefix)
+    return lines
+
+
+# --- squash ----------------------------------------------------------------------------------------------------------
+
+class Span(NamedTuple):
+    state: str  # squash | interrupted | pushed | done | none
+    base: str
+    tip: str
+    commits: List[Tuple[str, str]]
+
+
+def settings(project: str) -> dict:
+    try:
+        with open(os.path.join(project, ".claude", quality_profile.PROJECT_CONFIG_NAME), encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def base_branches(project: str, repo: Repo) -> List[str]:
+    """Every ref that names a base branch and resolves, without the branch that is checked out."""
+    config = settings(project)
+    remote, default = config.get("PUSH_REMOTE") or "origin", config.get("DEFAULT_BRANCH") or "main"
+    try:
+        profile = quality_profile.load(os.path.join(project, ".claude", quality_profile.BINDING_NAME))
+    except quality_profile.MissingProfile:
+        profile = {}
+    names = [profile.get("integrationRef") or "", f"{remote}/{default}", default]
+    if repo.name == "source":
+        own = profile.get("sourceIntegrationRef") or ""
+        names = [own, own.split("/", 1)[-1], "refs/remotes/origin/HEAD", *names]
+    return [name for name in dict.fromkeys(names) if name and name != repo.branch() and repo.commit(name)]
+
+
+def records(project: str) -> Dict[str, List[Tuple[str, str]]]:
+    """feature -> (Base, Branch) of the last block of each of its task review records, in task order."""
+    found: Dict[str, List[Tuple[str, str]]] = {}
+    for path in sorted(glob.glob(os.path.join(glob.escape(project), "specs", "*", "reviews", "task-*.md"))):
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        bases = re.findall(r"(?m)^\*\*Base\*\*:[ \t]*" + HASH, text)
+        branches = re.findall(r"(?m)^\*\*Branch\*\*:[ \t]*(\S+)", text)
+        if bases:
+            found.setdefault(path.split(os.sep)[-3], []).append((bases[-1], branches[-1] if branches else ""))
+    return found
+
+
+def saved_ref(repo: Repo) -> str:
+    return f"refs/forge/squash/{repo.branch()}"
+
+
+def saved_head(repo: Repo) -> Optional[str]:
+    """The old head of a squash that died between its reset and its commit; None when there was none."""
+    saved, head = repo.commit(saved_ref(repo)), repo.text("rev-parse", "HEAD")
+    return saved if saved and saved != head and repo.holds(head, saved) else None
+
+
+def staged(repo: Repo, saved: Optional[str]) -> None:
+    """Stop on staged changes: the squash would take them along."""
+    names = git_read.changed_paths(repo.path, "--cached", saved or "HEAD")
+    if names and saved:
+        raise Stop([f"problem: {repo.name}: a squash of `{repo.branch()}` was interrupted, and what it had staged was changed "
+                    f"since: {', '.join(names[:SHOWN])}. {repo.shown(f'reset {saved[:10]}')} brings its commits back (your files "
+                    f"stay as they are); then run the command again. You undid it yourself: {repo.shown(f'update-ref -d {saved_ref(repo)}')}."])
+    if names:
+        raise Stop([f"problem: {repo.name}: staged changes: {', '.join(names[:SHOWN])}. Commit or unstage them, then run the "
+                    "command again."])
+
+
+def feature_start(project: str, repo: Repo, feature: str, tip: str, given: Optional[str]) -> Tuple[str, List[Tuple[str, str]]]:
+    """(the squash base, the work commits after it) of a feature; no work commit: (the base branch's merge base, [])."""
+    option = "--source-base" if repo.name == "source" else "--base"
+    if given:
+        base = repo.ask("merge-base", tip, given) if repo.commit(given) else None
+        if not base:
+            raise Stop([f"problem: {repo.name}: {option} {given} is no commit or branch with a common history here."])
+        return base, [entry for entry in repo.log(f"{base}..{tip}") if WORK.match(entry[1])]
+    refs = base_branches(project, repo)
+    base = repo.ask("merge-base", tip, *refs) if refs else None
+    known = records(project)
+    own = [repo.commit(one) for one, _ in known.get(feature, [])] if repo.name == "source" else []
+    first = None
+    if own and all(one and repo.holds(one, tip) for one in own):  # a rebase makes these stale, all or the first ones
+        first = max(own, key=lambda one: repo.count(f"{one}..{tip}"))
+    if not base and not first and own and own[0] and repo.holds(own[0], tip) \
+            and not any(WORK.match(subject) for _, subject in repo.log(f"{own[0]}..{tip}")):
+        return own[0], []  # squashed: the later tasks' checkpoints are gone, the first one's is the base
+    if not base and not first:
+        raise Stop([f"problem: {repo.name}: no base branch resolves (tried the integration ref, the remote's and the local "
+                    f"default branch), so where the feature starts is not known. Ask for the branch it was cut from, or the "
+                    f"commit before its first one, and run again with `{option} <that>`."])
+    base = base or first
+    work = [entry for entry in repo.log(f"{base}..{tip}") if WORK.match(entry[1])]
+    if work and not (repo.name == "workspace" and repo.branch() == f"spec/{feature}"):
+        for start in (repo.commit(f"{work[-1][0]}^"), first):
+            if start and repo.holds(base, start):
+                base = start
+        work = [entry for entry in repo.log(f"{base}..{tip}") if WORK.match(entry[1])]
+    if work:
+        doubts(repo, known, feature, base, tip, option)
+    return base, work
+
+
+def doubts(repo: Repo, known: Dict[str, List[Tuple[str, str]]], feature: str, base: str, tip: str, option: str) -> None:
+    """Stop when the range holds commits that belong to other work as well."""
+    span, settle = f"{base}..{tip}", f"Ask which commit the feature starts after, and run again with `{option} <that>`."
+    commits = repo.log(span)
+    for branch in (repo.ask("for-each-ref", "--format=%(refname)", "refs/heads") or "").splitlines():
+        alone = repo.log(span, "--not", branch)
+        if branch != f"refs/heads/{repo.branch()}" and len(alone) < len(commits):
+            shared = [entry for entry in commits if entry not in alone]
+            raise Stop([f"problem: {repo.name}: {len(shared)} of the {len(commits)} commits to squash are on "
+                        f"`{branch[len('refs/heads/'):]}` too:", *listed(shared), f"  {settle}"])
+    for other, points in known.items():
+        inside = [one for one, _ in points if repo.commit(one) and repo.holds(one, tip) and not repo.holds(one, base)]
+        if other != feature and inside:
+            raise Stop([f"problem: {repo.name}: `{repo.branch()}` also holds tasks of specs/{other} after {base[:10]}; one commit "
+                        f"would mix both features. {settle}"])
+
+
+def feature_span(project: str, repo: Repo, feature: str, given: Optional[str]) -> Span:
+    if busy(repo):
+        raise Stop(busy(repo))
+    if not repo.branch():
+        raise Stop([f"problem: {repo.name}: no branch is checked out. Check out the feature's branch, then run again."])
+    saved = saved_head(repo)
+    tip = saved or repo.text("rev-parse", "HEAD")
+    staged(repo, saved)
+    base, work = feature_start(project, repo, feature, tip, given)
+    if not work:
+        summary = git_read.changed_paths(repo.path, base, tip, "--", f":(glob)**/specs/{feature}/summary.md")
+        if repo.name == "workspace":
+            return Span("done" if summary else "none", base, tip, [])
+        built_here(repo, records(project).get(feature, []))
+        return Span("none", base, tip, [])
+    return Span(state_of(repo, base, tip, saved), base, tip, repo.log(f"{base}..{tip}"))
+
+
+def built_here(repo: Repo, points: List[Tuple[str, str]]) -> None:
+    """No work commit in the source repository: right when no task changed it, wrong when another branch is out."""
+    branch, now = points[-1][1] if points else "", repo.branch()
+    if branch != now:
+        said = f"its last task was built on `{branch}`" if branch else "no record says on which branch it was built"
+        raise Stop([f"problem: source: no work commits of this feature on `{now}`; {said}. Check out the feature's source branch "
+                    "and run again. When the feature changed no source file, go on without the source squash."])
+
+
+def run_span(project: str, repo: Repo, path: str, everything: bool) -> Span:
+    marker = read_marker(path)
+    saved = saved_head(repo)
+    found = dict(obstacles(repo, marker))
+    lines = busy(repo) + found.get("branch", [])
+    if lines:
+        raise Stop(lines)
+    staged(repo, saved)
+    base, tip = base_of(repo, marker.points[repo.name]), saved or repo.text("rev-parse", "HEAD")
+    commits = repo.log(f"{base}..{tip}")
+    if repo.holds(base, tip) and not any(WORK.match(subject) for _, subject in commits):
+        return Span("none", base, tip, [])  # squashed already: the checkpoint is no longer in the history
+    if "moved" in found:
+        raise Stop(found["moved"])
+    foreign = not_own(repo, marker, commits)
+    if foreign and not everything:
+        raise Stop([f"problem: {repo.name}: commits since the checkpoint that the run did not make:", *listed(foreign),
+                    "  The squash would take them along. Ask whether they belong to it: yes: run again with `--all`; no: leave "
+                    "the commits unsquashed."])
+    return Span(state_of(repo, base, tip, saved), base, tip, commits)
+
+
+def state_of(repo: Repo, base: str, tip: str, saved: Optional[str]) -> str:
+    if saved:
+        return "interrupted"
+    return "pushed" if repo.on_remote(f"{base}..{tip}") else "squash"
+
+
+def same_tree(repo: Repo, one: str, other: str) -> bool:
+    return repo.text("rev-parse", f"{one}^{{tree}}") == repo.text("rev-parse", f"{other}^{{tree}}")
+
+
+def describe(repo: Repo, span: Span) -> List[str]:
+    told = {"squash": f"{len(span.commits)} commit(s) to squash",
+            "interrupted": f"a squash of {len(span.commits)} commit(s) died before its commit",
+            "pushed": f"{repo.on_remote(f'{span.base}..{span.tip}')} of {len(span.commits)} commit(s) on a remote, not squashed",
+            "done": "squashed already", "none": "no work commits"}[span.state]
+    empty = " (no change in them: the squash needs no message)" if span.commits and same_tree(repo, span.base, span.tip) else ""
+    return [f"{repo.name}: {span.state}: {told} on `{repo.branch()}`{empty}", f"  base: {span.base}", *listed(span.commits)]
+
+
+def squash(repo: Repo, span: Span, message: str) -> str:
+    if span.state in ("none", "done"):
+        return f"{repo.name}: nothing to squash"
+    if span.state == "pushed":
+        return describe(repo, span)[0]
+    change = not same_tree(repo, span.base, span.tip)
+    if change and not message:
+        raise BadInput("squash needs -m <message>")
+    ref = saved_ref(repo)
+    repo.text("update-ref", ref, span.tip)
+    repo.text("reset", "--quiet", "--soft", span.base)
+    if change:
+        try:
+            git_read.run(repo.path, "commit", "--quiet", "-m", message, timeout=None)
+        except git_read.GitError as exc:
+            repo.text("reset", "--quiet", "--soft", span.tip)
+            repo.text("update-ref", "-d", ref)
+            raise Stop([f"problem: {repo.name}: git refused the commit, the branch is as it was:",
+                        *(f"  {line}" for line in exc.said or [str(exc)])]) from exc
+    repo.text("update-ref", "-d", ref)
+    now = repo.text("log", "-1", "--format=%h %s")
+    return f"{repo.name}: {len(span.commits)} commit(s) squashed into {now}" if change else \
+        f"{repo.name}: {len(span.commits)} commit(s) without a change dropped; HEAD is {now}"
+
+
+# --- command line ----------------------------------------------------------------------------------------------------
+
+def feature_name(project: str, value: str) -> str:
+    name = os.path.basename(os.path.normpath(value))
+    if not os.path.isdir(os.path.join(project, "specs", name)):
+        raise BadInput(f"no such feature directory: specs/{name}")
+    return name
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    for name in ("check", "rollback", "status", "squash"):
+        verb = verbs.add_parser(name)
+        verb.add_argument("--root", default=quality_profile.REPO, help="the project (default: the one this script is in)")
+        if name == "rollback":
+            verb.add_argument("--pushed-ok", action="store_true")
+        if name in ("status", "squash"):
+            verb.add_argument("--base")
+            verb.add_argument("--source-base")
+        if name == "status":
+            verb.add_argument("--feature", required=True)
+        if name == "squash":
+            verb.add_argument("repository", choices=("workspace", "source"))
+            what = verb.add_mutually_exclusive_group(required=True)
+            what.add_argument("--feature")
+            what.add_argument("--wip", action="store_true")
+            verb.add_argument("--all", action="store_true")
+            verb.add_argument("-m", "--message", default="")
+    args = parser.parse_args(argv)
+    project = os.path.realpath(args.root)
+    path = os.path.join(project, *MARKER.split("/"))
+    try:
+        if args.verb == "check":
+            check(project, path)
+            print("ok")
+        elif args.verb == "rollback":
+            print("\n".join(rollback(project, path, args.pushed_ok)))
+        else:
+            given = {"workspace": args.base, "source": args.source_base}
+            repos = repositories(project)
+            if args.verb == "status":
+                feature, stopped = feature_name(project, args.feature), False
+                for repo in repos:
+                    try:
+                        print("\n".join(describe(repo, feature_span(project, repo, feature, given[repo.name]))))
+                    except Stop as stop:
+                        print("\n".join(stop.lines))
+                        stopped = True
+                return 1 if stopped else 0
+            repo = next((one for one in repos if one.name == args.repository), None)
+            if repo is None:
+                raise BadInput("no source repository: SOURCE_ROOT is the project itself")
+            span = run_span(project, repo, path, args.all) if args.wip else \
+                feature_span(project, repo, feature_name(project, args.feature), given[repo.name])
+            print(squash(repo, span, args.message))
+        return 0
+    except Stop as stop:
+        print("\n".join(stop.lines))
+        return 1
+    except (BadInput, OSError, git_read.GitError, quality_profile.ProfileError) as exc:
+        print(f"wip-commits: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -73,6 +73,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, and checks and stamps documents.
+- Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
 - Pull requests: `pr-tree.py` checks a pull request's head out into a temporary directory for its review.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.

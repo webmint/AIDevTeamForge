@@ -20,12 +20,11 @@ Read the `## Command` field from wip.md:
 Read the WIP marker to determine what was in progress, which phase was interrupted, and what files were being modified.
 
 Run these checks:
-1. `git status` — are there uncommitted changes?
-2. `git log --oneline -5` — are there `[WIP]` commits?
-3. Read relevant task/context files referenced in the WIP marker
-4. **Source repo state** (if wip.md has a `## Source Repo Checkpoint` section with a commit hash):
-   - `git -C $SOURCE_ROOT status` — uncommitted source changes?
-   - `git -C $SOURCE_ROOT log --oneline -5` — source WIP commits?
+1. `python3 scripts/forge/wip-commits.py check`: are both repositories as the run left them? It prints `ok`, or lines that start with `branch`, `moved`, `commits`, `pushed` or `busy` and say what to do. 0.4 says which of them stop which option.
+2. `git status` — are there uncommitted changes?
+3. `git log --oneline -5` — are there `[WIP]` commits?
+4. Read relevant task/context files referenced in the WIP marker
+5. **Source repo state** (if wip.md has a `## Source Repo Checkpoint` section with a commit hash): checks 2 and 3 with `git -C "$SOURCE_ROOT"`
 
 ## 0.3: Present Recovery Options
 
@@ -39,10 +38,11 @@ Interrupted during: Phase [N] — [phase name]
 Git state:
 - Uncommitted changes: [yes/no] ([list files])
 - WIP commits found: [yes/no] ([count])
+- [the lines of `wip-commits.py check`, unless `ok`]
 
 Options:
 1. **Resume** — Continue from where it stopped. Will re-run verification (type check, lint) on current state and continue from the interrupted phase.
-2. **Rollback and retry** — Reset to the last clean checkpoint (git reset to pre-WIP state), then re-execute the task from scratch.
+2. **Rollback and retry** — Reset to the last clean checkpoint (uncommitted work goes into a stash), then re-execute the task from scratch.
 3. **Rollback and skip** — Reset to pre-WIP state, mark task as Pending, and let you choose what to do next.
 4. **Keep changes, mark manual** — Keep current git state as-is, delete WIP marker, and let you handle it manually.
 ```
@@ -55,25 +55,28 @@ Interrupted during: Phase [N] — [phase name]
 Git state:
 - Uncommitted changes: [yes/no] ([list files])
 - WIP commits found: [yes/no] ([count])
+- [the lines of `wip-commits.py check`, unless `ok`]
 
 Options:
 1. **Resume** — Re-run verification on current state and continue from the interrupted phase.
-2. **Rollback and retry** — Reset to the last clean checkpoint, then re-execute from scratch.
+2. **Rollback and retry** — Reset to the last clean checkpoint (uncommitted work goes into a stash), then re-execute from scratch.
 3. **Rollback and abandon** — Reset to pre-WIP state. You handle it manually.
 4. **Keep changes, clear marker** — Keep current git state as-is, delete WIP marker only.
 ```
 
 Wait for user to choose.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description); otherwise return `blocked (crash marker: <marker summary>)` without touching it.
+**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description) and 0.4 does not stop it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
 
 ## 0.4: Execute Choice
 
 **If Resume:**
 
-Wrapper mode: first run `.claude/commands/_source-repo.md` → "Resume".
+First 0.2's check. A `branch`, `moved` or `busy` line: show it and stop, changing nothing. A `commits` line: show the commits and ask whether they belong to this run; yes: go on, they are checked, reviewed and squashed with it (`/frg:fix` 8.1: with `--all`); no: stop, so the user moves them. `pushed` does not matter here. At `/frg:fix`'s phase 8, `moved` and `commits` lines are its own squash: go on. Autonomous mode: STOP 5, `blockers: STOP 5 (<the line>)`.
 
-At a phase from the implementing one to the review, first commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`; no such section (wrapper mode, an older marker): only those under `## Files Being Modified` and the task's or bug's own records. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
+Wrapper mode: then run `.claude/commands/_source-repo.md` → "Resume".
+
+At a phase from the implementing one to the review, first commit what the interrupted step left: `_implement-pipeline.md` → "WIP Commit" (`agent execution complete`; `fix applied`) with every uncommitted file that is not in `## Changed Before the Run`; no such section (an older marker): only those under `## Files Being Modified` and the task's or bug's own records. The checks and the review read the run's commits, so an uncommitted file would be reviewed by nobody.
 
 A `Stopped: <reason>` line under `## Started`: the agent waits for an answer. Take it from this runner's Inputs or ask the user (autonomous mode without one: return `blocked` with the reason again), record it as "The agent stopped" in `_implement-pipeline.md` says, and relaunch the agent; run no check before that.
 
@@ -82,7 +85,7 @@ Then check the Phase field in wip.md to determine where execution was interrupte
 For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
 - **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
-- **Phase 8 (squash-related)** — for `fix`: `git log --oneline <Rollback Point commit>..HEAD` still lists `[WIP]` commits → run 8.1 from the start; it lists none and `git diff --cached --quiet` fails → the reset ran: run the commit only; otherwise the squash is done: continue at 8.1.1.
+- **Phase 8 (squash-related)** — for `fix`: run 8.1 and 8.1.1 from the start: `wip-commits.py squash` finishes a squash that died, drops a checkpoint commit that is left, and does nothing when all is done. Then 8.1.5.
 
 - **All other phases (3, 4, etc.):**
   - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files in `## Files Being Modified`
@@ -90,14 +93,9 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
   - If they fail, the interruption left the code half done: resume at the caller's "Verify" phase (`implement` 3.2, `fix` 5), whose self-repair loop finishes it against the task's done conditions or the diagnosis, and go on from there. Only when its 3 attempts fail recommend option 2 (rollback and retry).
 
 **If Rollback and retry:**
-- Read the `## Rollback Point → Commit:` field from wip.md to get the checkpoint hash
-- Validate the hash: `git cat-file -t [hash]`. If valid, proceed. If invalid or missing, STOP and inform the user: "Rollback point hash in wip.md is missing or invalid. Use `git log --oneline` to find the checkpoint commit manually, then run `git reset --hard [hash]`."
-- **Save what is uncommitted.** List it with `git status --porcelain -z --untracked-files=all` (paths come unquoted; a rename gives two). `<paths>`: every tracked path, and every untracked one that is not in `## Changed Before the Run` (those are the user's, and a reset leaves them alone; a file the run created would survive the reset and count as the user's in the next run). No such section (an older marker, wrapper mode): of the untracked files take only those under `## Files Being Modified` and name the others to the user. Then:
-  - `<paths>` is empty: no stash. Never run the next command without paths: it would take everything.
-  - Otherwise `git --literal-pathspecs stash push --include-untracked -m "forge rollback <date>" -- <paths>`, and note `<stash>`, the output of `git rev-parse 'stash@{0}'`.
-- `git reset --hard <base>`, the checkpoint's base (`.claude/commands/_implement-pipeline.md` → "Checkpoint"; read the part first)
-- **Give the user their edits back**, only from `<stash>`, never from another entry of the stash list; with no `<stash>` there is nothing to give back. Each tracked path of `## Changed Before the Run` that is not under `## Files Being Modified`: `git --literal-pathspecs restore --source=<stash> --worktree -- <path>`. One that is under it holds both the user's edits and the run's: leave it in the stash and name it. Always name the stash to the user; with no `## Changed Before the Run`, add that it may hold their own edits to tracked files
-- **Source repo rollback** (if `## Source Repo Checkpoint → Commit:` exists in wip.md and is not `N/A`): validate with `git -C $SOURCE_ROOT cat-file -t [hash]`, then run `.claude/commands/_source-repo.md` → "Rollback" with the source base
+- `python3 scripts/forge/wip-commits.py rollback`. It works on both repositories and only on the run's own branch and commits: it stashes what is uncommitted, resets to the checkpoint's base and gives the user the edits back that they had before the run. Never reset by hand instead.
+  - Exit 1: nothing was changed. Show its lines (another branch, commits that are not the run's, a missing checkpoint) with what they say to do, and stop with the marker in place. A `pushed` line alone: ask whether the branch may go back behind its remote; yes: run it again with `--pushed-ok`.
+  - Exit 0: tell the user each stash it names, the edits that are only in the stash, and what it left in place; a retry in wrapper mode needs a nested repository deleted first ("Clean Start").
 - **fix**: set wip.md's `Bug file:` back to `Open` when there is one
 - Delete `.claude/wip.md`
 - Re-run the calling command from PHASE 1:
@@ -105,7 +103,7 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
   - `fix`: re-run `/frg:fix [same arguments]`
 
 **If Rollback and skip/abandon:**
-- The same rollback as above: the hash validated, the stash, the reset, the user's edits back, the source repo rollback if applicable
+- The same rollback as above
 - **implement only**: Update the task file — set status back to `Pending`. Inform user the task is pending.
 - **fix**: set the `Bug file:` of wip.md back to `Open` when there is one. Inform user the state is cleared and they can handle it manually.
 - Delete `.claude/wip.md`
