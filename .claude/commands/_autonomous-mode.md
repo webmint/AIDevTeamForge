@@ -50,9 +50,9 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 
 | Point | Where | Gist |
 |-------|-------|------|
-| `branch` | `/frg:research` Phase 5 "If yes" item 2 | Switch to `DEFAULT_BRANCH`; the spec branch is named after the directory |
+| `branch` | `/frg:research` Phase 5 "If yes" item 2 | A new spec branch starts from `DEFAULT_BRANCH` |
 | `default-branch` | `/frg:specify` 0.2 | Use `DEFAULT_BRANCH`; never ask |
-| `audit-gate` | `/frg:specify` 0.4 | Audit due: STOP 8 |
+| `audit-gate` | `/frg:specify` 0.4; `/frg:research` Phase 1 step 10 | Audit due: STOP 8 |
 | `spec-type` | `/frg:specify` Phase 1.6 | An unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
 | `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)` |
@@ -70,7 +70,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `recovery` | `_recovery.md` 0.3 | "Resume" its own marker on its own branch; files nobody claimed: the user is asked; else `blocked` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
 | `bugs` | `/frg:verify` 9.3 | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
-| `fix-scope` | `/frg:fix` 1.3 | STOP 1: `blocked`, recommend `/frg:specify` |
+| `fix-scope` | `/frg:fix` 1.3 | STOP 1: `blocked`, recommend `/frg:research` |
 | `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` (a change spec) | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
 | `research-save` | `/frg:research` Phase 5 | Save without asking |

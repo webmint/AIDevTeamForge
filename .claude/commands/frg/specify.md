@@ -25,13 +25,13 @@ If the command fails, stop and tell the user: **"This directory is not a git rep
 A new spec, of any type, size or source, starts from the finished `/frg:research` report for its request. Settle this before any other question, checkout or write.
 
 1. **The feature directory**: the first of these that exists, in the working tree or on its branch (`git branch -a --list '*spec/*'`; read there with `git show <branch>:specs/<directory>/research-report.md`):
-   - `$ARGUMENTS` starts with a feature directory or its `research-report.md`: that directory;
+   - `$ARGUMENTS` starts with a feature directory or its `research-report.md`, or asks to change the spec of a feature it names: that directory;
    - `$ARGUMENTS` is empty: the directory of the current `spec/<directory>` branch;
    - the directory of a ticket the request names (`.claude/storage-rules.md` → "Feature Directories");
    - a directory without a `spec.md` whose report covers this request: its Request block states it, or after a split its `**This part**:` line does;
    - the directory of the current `spec/<directory>` branch, when it has a `spec.md`: ask whether the request revises that spec. No: a new feature, and it has no directory.
 2. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2.
-3. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
+3. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in ("none" is an answer), in any language. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
 4. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
    ```
    ⛔ A spec starts from a research report, and there is none for this request. Run:
@@ -55,11 +55,11 @@ Check out `spec/<directory>`, creating it from the current branch when it is mis
 
 ### 0.4: Audit Gate
 
-Skip this step when the feature directory already has a `spec.md`: its header keeps its `Audit gate:` line.
+`/frg:research` runs this step too, before its search (its Phase 1 step 10). Skip it when the feature directory already has a `spec.md`: its header keeps its `Audit gate:` line.
 
-When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge/audit-gate.py start-line`. A request that remediates audit themes gets its type at Phase 1.6 like any spec's, and runs `start-line --remediation "#n,#m"` instead, naming the blocking issues it fixes (without an issue tracker, the theme ids: `--remediation T1,T3`):
+When `.claude/quality-profile.json` sets `auditGate`, run `python3 scripts/forge/audit-gate.py start-line`. A **remediation request** asks to fix themes of the last audit, or names issues and each of them blocks the gate (`blockingIssues` in `python3 scripts/forge/audit-gate.py status --json`). It gets its type at Phase 1.6 like any spec's, and runs `start-line --remediation "#n,#m"` instead, naming the blocking issues it fixes (without an issue tracker, the theme ids: `--remediation T1,T3`):
 - **Exit 0**: keep the printed `Audit gate: …` line; Phase 4 writes it verbatim into the spec header.
-- **Exit 1**: show the printed reason and ask the user: run `/frg:audit` first (stop here), or start anyway (where the project runs `check-pr`, the PR fails it until the gate opens). On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`.
+- **Exit 1**: show the printed reason and ask the user: run `/frg:audit` first (stop here), or start anyway (where the project runs `check-pr`, the PR fails it until the gate opens). On "start anyway", the header records `Audit gate: started while blocked — <user's reason>`. When the report's `**Audit gate**:` line holds that answer for every printed reason, do not ask again.
   **Autonomous mode** (`_autonomous-mode.md`, point `audit-gate`): STOP 8 — return `blocked (audit due)`; never start anyway.
 
 - **Exit 2**: show the error line (for example an `integrationRef` that does not resolve yet), note it in the HARD GATE summary and continue without an `Audit gate:` line (never write one by hand). A remediation request needs its printed line (without it `check-pr` rejects the spec while the gate is blocked): fix the cause (for example `git fetch` the integration ref) and run it again; when it still exits 2, ask the user how to proceed.

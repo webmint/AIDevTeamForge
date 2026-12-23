@@ -566,7 +566,7 @@ A broad-mode audit ends with a drafted `## Theme triage` table; the user triages
 - Confirm or change each row's disposition, `Blocks` and machine check.
 - When the project uses an issue tracker, file one issue per blocking theme with the labels the binding's `auditGate.blockingIssues` command filters on, and replace the row's `(to file)` with its number (`#n`). The fixing change closes the issue.
 - Without an issue tracker, set `auditGate.blockingIssues.command` to `""`: the cadence and the triage check still run, and the triage table itself is the record: write `-` in the Issue column. A remediation spec names the themes instead of issues (`audit-gate.py start-line --remediation T1,T3`), and plans and tasks refer to a theme by its triage id (`fixes T1`).
-- **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage, `audits/register/` and `audits/.gitattributes` (and the learning step's checklist items) and merge it there. Until then, `/frg:specify` keeps reporting the audit as due.
+- **Commit the report** when `auditGate` is set: the gate counts an audit only when a commit on the integration ref adds the report, so commit it with its triage, `audits/register/` and `audits/.gitattributes` (and the learning step's checklist items) and merge it there. Until then, `/frg:research` keeps reporting the audit as due.
 - Validate with `python3 scripts/forge/audit-gate.py triage-check --report audits/YYYY-MM-DD-audit.md` (exit 1 names each problem; with `auditGate` unset it prints one line and exits 0). `python3 scripts/forge/audit-gate.py status` shows whether the gate is open.
 
 ## The Adversarial Preamble (verbatim, injected per agent invocation)

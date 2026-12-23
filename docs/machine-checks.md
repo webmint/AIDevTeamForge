@@ -23,7 +23,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
 | `spec_paths.py` | Gives the spec-gate reviewer the files the spec cites | Spec-gate, before the reviewer | Informational |
 | `verify_citations.py` | Every reviewer finding quotes real code | Spec-gate, after each review round | Finding goes back to the reviewer, then "unverified" |
-| `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
+| `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:research` and `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
 | `audit-register.py` | Audit findings are kept once across audits and developers; only new code can block, old code is counted as debt | `/frg:audit` (broad mode) | Information: closed findings drop out; severity never changes |
 | `ratchet.py` | Counted problems (duplication, suppressions) never grow; copies are decided | `/frg:review`, `/frg:verify`, `/frg:finalize`, `/frg:audit`, `/frg:plan`, task review, implementers | A `GREW` line or an undecided copy is Critical |
 | `count-tools.py` | Helper counters for ratchets | Inside ratchet commands | n/a |
@@ -195,7 +195,7 @@ The audit gate stops new feature work from piling up on top of unaddressed struc
 | Verb | What it does | Exit |
 |------|--------------|------|
 | `status` | Prints the state. | 0 whatever it is |
-| `start-line` | Run by `/frg:specify` before a new spec. Prints the header line the spec records. `--remediation` names the blocking issues (or themes) a remediation spec fixes. | 0 when open or advisory; 1 with the reasons when blocked |
+| `start-line` | Run by `/frg:research` before its search and by `/frg:specify` before a new spec. Prints the header line the spec records. `--remediation` names the blocking issues (or themes) a remediation spec fixes. | 0 when open or advisory; 1 with the reasons when blocked |
 | `check-pr --base <ref>` | For CI: fails a change that adds a spec while the gate is blocked, unless the spec carries a remediation line or started legally. No Forge command runs it; wiring it into CI is up to the project. | 0 or 1 |
 | `triage-check` | Validates the triage table of an audit report after the issues are filed. | 0 or 1 with one line per problem |
 

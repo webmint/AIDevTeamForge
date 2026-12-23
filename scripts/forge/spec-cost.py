@@ -65,7 +65,7 @@ else a `Branch:` that starts a line. Its value is the text up to the next whites
 surrounding backticks, quotes or brackets and without trailing `.`, `:` or `)`; a placeholder (`<…>`, `[…]`) is no
 value. It counts only when it is a plausible git branch name (letters, digits, `.`, `_`, `/`, `-`; no `..`; not
 starting with `-` or `.`, not ending with `/`) and is not the integration branch, `HEAD`, `N/A` or `none` (case
-ignored): a `/specify` runner starts on the default branch and creates its spec branch midway, so its calls keep
+ignored): a `/research` runner starts on the default branch and creates its spec branch midway, so its calls keep
 their own lines' branches. A main-session call, and a subagent call whose run prompt has no usable field, keeps the
 line's `gitBranch`; a line without one is reported under `(none)`. A trailing `-r<n>` (a re-pushed pull request
 branch, `_autonomous-mode.md` → "Pull Requests") is stripped from every branch name, `--branch` and
