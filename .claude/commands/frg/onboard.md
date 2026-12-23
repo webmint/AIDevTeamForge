@@ -35,8 +35,7 @@ Divide them into **areas**, each a behaviour of the product or a module others u
 - One document for each area, at the place `python3 scripts/forge/project-docs.py place <the area's directories and files>` prints (run it per area; a part in `<>` is yours to name); `docs/api/<resource>.md` for each group of endpoints, planned with the area that serves it.
 - A shared library (`_project-docs.md` → "What each kind of document is for") is an area with a document of its own, also a folder such as `src/shared/`.
 - A starter or template directory gets a guide, `docs/guides/<topic>.md`. Do not search for other procedures.
-- What is too small for a document: `_project-docs.md` → "Where a Document Goes".
-- An area of more than about 100 source files is split into areas that a request would name separately.
+- What is too small for a document, and what is split: `_project-docs.md` → "Where a Document Goes".
 
 ### 1.3: Documents That Exist
 
@@ -69,6 +68,7 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 
 ## All Documents of the Plan
 [Every document and what it covers. Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path]
+[From 50 source files on, for each area agent: "`docs/overview.md` and `docs/architecture.md` are another agent's: name in your report what belongs in them."]
 
 ## Prior Notes
 [The lines `project-docs.py removed` printed for these areas, or "none"]
@@ -77,7 +77,7 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 [Only for the architecture and overview agent: the reports, whole. Omit otherwise]
 
 ## Instructions
-1. Research and write each of your documents, also one you update or convert, as `_project-docs.md` → "A New Document" says. The architecture and overview agent starts from the reports and the area documents, and opens the code to confirm what holds across areas.
+1. Research and write each of your documents, also one you update or convert, as `_project-docs.md` → "A New Document" says. The architecture and overview agent reads the reports and the area documents instead of the code of every area (steps 1 and 2 there), and opens the code to confirm what holds across areas.
 2. Stamp your documents (`_project-docs.md` → "Finishing").
 3. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
 ```

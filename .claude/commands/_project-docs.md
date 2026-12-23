@@ -69,7 +69,7 @@ The documents of areas mirror the source tree, so whoever knows the code knows w
 - **`exists: <document>`** below the place: the area has that one. Update it; write a new one only for a part that a request would name separately.
 - **`the project's own: <document>`** below the place: a document written by hand has the area's place. Read it: when it describes this code, update it, otherwise leave it alone and write yours at the printed place.
 - **An area that has a document keeps it**, wherever it lies: update that one. A document is moved only when the user agreed.
-- **One document per module or area**, not per folder: a part gets its own when a request would name it separately.
+- **One document per module or area**, not per folder: a part gets its own when a request would name it separately, and an area of more than about 100 source files is split into such parts.
 - **No document of its own**: a few small helpers with no public entry go to "Extend and reuse" of `docs/architecture.md`; any other area of one or two files without rules of its own gets a line in `docs/overview.md`.
 - **Behaviour across modules** is described in the document of the module that starts it; the others link to it. A rule that cuts across areas (a permission, a role, a feature flag) is described in the document of the area that defines it, with each place that applies it; the others link to it.
 - `docs/overview.md`, `docs/architecture.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have these places in every project, unless `DOCS_LAYOUT` in `.claude/project-config.json` says otherwise (it can fix the place of area documents too): `project-docs.py places` prints where each kind goes, and every command that names one of these paths means that place.
@@ -99,7 +99,7 @@ For each document you create, and for every one when your prompt says so. An edi
 
 ## Finishing
 
-`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths and the symbols, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
+`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths and the symbols, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. A file that another agent of the run read counts when you have its report. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
 
 ## A Document in Free Form
 

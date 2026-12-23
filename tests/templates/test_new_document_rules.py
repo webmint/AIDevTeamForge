@@ -17,6 +17,7 @@ SHARED = os.path.join(COMMANDS, "_project-docs.md")
 ONBOARD = os.path.join(COMMANDS, "frg", "onboard.md")
 REFRESH = os.path.join(COMMANDS, "frg", "refresh-docs.md")
 FINALIZE = os.path.join(COMMANDS, "frg", "finalize.md")
+FIX = os.path.join(COMMANDS, "frg", "fix.md")
 TECH_WRITER = os.path.join(REPO, ".claude", "templates", "agents", "tech-writer.template.md")
 
 TITLE = "A New Document"
@@ -50,27 +51,39 @@ class NewDocumentRulesTest(unittest.TestCase):
         self.prompts = {"onboard.md": prompt(ONBOARD, "ONBOARDING MODE"), "refresh-docs.md": prompt(REFRESH, "REFRESH MODE")}
 
     def test_the_section_holds_every_step(self):
-        for step, sign in {"function bodies": "bodies of the functions", "callers": "callers", "earlier documents": "project-docs.py removed",
-                           "reasons": "git log -S", "wrapper mode": "git -C <Source Root>", "unread files": "Not here",
-                           "overview": "docs/overview.md", "shared library": "docs/architecture.md",
-                           "API resource": "docs/api/<resource>.md"}.items():
-            self.assertIn(sign, self.rules, step)
+        steps = re.findall(r"^\d+\. .*$", self.rules, re.M)
+        for name, signs in {"function bodies": ("bodies of the functions", "`.env`"), "callers": ("Search", "callers", "entry points"),
+                            "earlier documents": ("project-docs.py removed", "Prior Notes"),
+                            "reasons": ("git log -S", "git -C <Source Root>", "Pitfalls"),
+                            "unread files": ('"Not here"', "did not read"),
+                            "known elsewhere": ("line in `docs/overview.md`", "link from `docs/architecture.md`",
+                                                "docs/api/<resource>.md", "another agent")}.items():
+            found = [step for step in steps if all(sign in step for sign in signs)]
+            self.assertEqual(len(found), 1, f"{name}: one step with {signs}")
 
     def test_whoever_creates_a_document_points_to_the_section(self):
         for name, text in {**self.prompts, "finalize.md": section(read(FINALIZE), "## PHASE 2: Feature Documentation"),
                            "tech-writer.template.md": read(TECH_WRITER)}.items():
             self.assertIn("_project-docs.md", text, name)
-            self.assertIn(f'"{TITLE}"', text, name)
+            self.assertRegex(text, f"[\"']{TITLE}[\"']", name)
+
+    def test_the_fix_prompt_lets_the_agent_create_a_document(self):
+        launch = read(FIX).split("### 7.5.1: Launch Tech-Writer", 1)[1].split("```")[1]
+        self.assertRegex(launch, r"write one for a new area, as `\.claude/commands/_project-docs\.md` says")
 
     def test_nobody_keeps_a_copy(self):
         rules = word_runs(self.rules, REPEAT_WORDS)
-        for path in (ONBOARD, REFRESH, FINALIZE, TECH_WRITER):
+        for path in (ONBOARD, REFRESH, FINALIZE, FIX, TECH_WRITER):
             self.assertEqual(sorted(word_runs(read(path), REPEAT_WORDS) & rules)[:1], [], os.path.basename(path))
 
     def test_both_prompts_give_the_agent_what_the_section_needs(self):
         for name, text in self.prompts.items():
             self.assertIn("## Prior Notes", text, name)
             self.assertRegex(text, r"(?i)## (?:All|New) Documents of", name)
+
+    def test_area_agents_leave_the_overview_to_the_last_agent(self):
+        for name, text in self.prompts.items():
+            self.assertRegex(text, r"`docs/overview\.md` and `docs/architecture\.md` are another agent's", name)
 
     def test_refresh_plans_its_new_documents(self):
         plan = section(read(REFRESH), "### 1.3: Map to Documents")

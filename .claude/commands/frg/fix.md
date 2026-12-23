@@ -257,7 +257,7 @@ A bug fix changed these files. Evaluate whether documentation needs updating.
 
 ## Instructions
 1. Read each changed file and determine if any public API signatures, documented behavior, or user-facing output changed
-2. If so: fix doc comments it made wrong (add none) and the document, as `.claude/commands/_project-docs.md` says (read it first; stamp the document last)
+2. If so: fix doc comments it made wrong (add none) and the document, or write one for a new area, as `.claude/commands/_project-docs.md` says (read it first; stamp the document last)
 3. If the fix only restores previously-documented behavior or is purely internal: report "No doc update needed" with justification, and stamp the documents above that still hold
 
 Use the document-when/skip-when criteria from the tech-writer workflow.
