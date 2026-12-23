@@ -79,7 +79,7 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 ## Instructions
 1. Research and write each of your documents, also one you update or convert, as `_project-docs.md` → "A New Document" says. The architecture and overview agent reads the reports and the area documents instead of the code of every area (steps 1 and 2 there), and opens the code to confirm what holds across areas.
 2. Stamp your documents (`_project-docs.md` → "Finishing").
-3. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
+3. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; the files or directories read; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know, and what else concerns the architecture; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
 ```
 
 ## PHASE 3: Process Results
