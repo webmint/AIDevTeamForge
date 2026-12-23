@@ -17,7 +17,7 @@ Finds the documents whose source files changed after they were last checked, and
   - **`--since <commit>`**: Manual override. Diff source files from the given commit to HEAD.
   - **`--module <name>`**: Refresh docs for a specific module/directory only. Scans all source files in that module regardless of git history.
   - **`--convert`**: Convert documents in free form (written by hand or by an older Forge) to the document structure, after asking which.
-  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (which updates existing documents in place). Use when docs are severely out of date.
+  - **`--all`**: Full rescan of the entire codebase. Delegates to `/frg:onboard` (which updates existing documents in place; do not delete them first). Use when docs are severely out of date.
 
 ## When to Use
 
@@ -145,7 +145,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 ## Instructions
 1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
 2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
-3. For changed files no document covers: create the area's document, at the place the scope gives or `project-docs.py place <files>` prints, when they hold a behaviour or an API that others use; a small helper goes to the "Extend and reuse" section of `docs/architecture.md`
+3. For changed files no document covers: create the area's document, at the place the scope gives or `project-docs.py place <files>` prints, when they hold a behaviour or an API that others use; a small helper with no public entry goes to the "Extend and reuse" section of `docs/architecture.md`
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
 6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change: it is then checked against the code as it is now

@@ -33,7 +33,9 @@ List the source files. A Source Root other than `.` in `CLAUDE.md` is where the 
 Divide them into **areas**, each a behaviour of the product or a module others use, and write the plan as a table: document, the directories and files it covers, its source file count.
 - An area is what a request would name (`auth`, `cart`, `orders`), also when the code is laid out by layer (`components/`, `services/`, `models/`): it then takes its files from several directories.
 - One document for each area, at the place `python3 scripts/forge/project-docs.py place <the area's directories and files>` prints (run it per area; a part in `<>` is yours to name); `docs/api/<resource>.md` for each group of endpoints, planned with the area that serves it.
-- An area of one or two files without rules of its own gets a line in `docs/overview.md`; shared helpers and types belong to `docs/architecture.md`.
+- A shared library (`_project-docs.md` → "What each kind of document is for") is an area with a document of its own, also a folder such as `src/shared/`. A few small helpers with no public entry stay in `docs/architecture.md`.
+- A starter or template directory gets a guide, `docs/guides/<topic>.md`. Do not search for other procedures.
+- Any other area of one or two files without rules of its own gets a line in `docs/overview.md`.
 - An area of more than about 100 source files is split into areas that a request would name separately.
 
 ### 1.3: Documents That Exist
@@ -43,11 +45,13 @@ The document of an area stays where it is, also when `place` prints another path
 - **A document with the header**: updated in place: what the code still bears out stays, what is false is corrected, what is missing is added.
 - **A document in free form**, stubs aside. Ask with `AskUserQuestion`, one question for each of the two groups the script prints, with its documents listed: **convert** to the structure (every true statement is kept, and passages that are not about the code word for word), **leave the form** and update in place, or **do not touch**. For those `by an older Forge` convert is (Recommended): the other commands find a document by its header. For the others, written by hand, leave the form is (Recommended); the user may answer per document. An area whose document is not touched gets no second document: say so in the summary.
 
+**Prior notes**: `python3 scripts/forge/project-docs.py removed` lists the documents deleted from `docs/` within a year. Give each to the area of the plan it describes, by its title and path (one about the whole project: the architecture and overview); leave out one whose code is gone.
+
 Never replace a document; only a stub of the setup wizard is written anew. When `docs/` has uncommitted changes, ask the user to commit them first, so that every change made here can be compared and undone.
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan, each document with its place, and the number of agents, then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan, each document with its place, and the number of agents. When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|
@@ -64,7 +68,10 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 [The rows of the document plan for this agent: document, the files and directories it covers. Per document: new / update in place / convert to the structure, the user agreed / keep its free form]
 
 ## All Documents of the Plan
-[Every document and what it covers, so you link to a neighbour instead of describing it]
+[Every document and what it covers. Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path]
+
+## Prior Notes
+[The lines `project-docs.py removed` printed for these areas. Omit when there are none]
 
 ## Reports of the Area Agents
 [Only for the architecture and overview agent: the reports, whole. Omit otherwise]
@@ -72,10 +79,12 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 ## Instructions
 1. Read the area's types, public entries (index files, routes, commands, events), schemas and configuration whole, never `.env`; then the bodies of the functions where a rule, a limit, an error or a side effect is decided: a signature does not show them. Test names state intended behaviour. Skip generated code, styles and assets.
 2. Search the source for the callers of the area's entry points: they show who depends on it and which call to point to.
-3. Write each document. The architecture and overview agent starts from the reports and the area documents, and opens the code to confirm what holds across areas.
-4. Name under "Not here" the files of the area you did not read.
-5. Stamp your documents (`_project-docs.md` → "Finishing").
-6. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
+3. Then go through the earlier texts of the area: the documents you convert, and the prior notes, each printed by the command on its line. Up to about 400 lines together: whole. More: their headings first (`<command> | grep -n "^#"`), then the sections on pitfalls, rules, limits, decisions and dependencies. `_project-docs.md` → "Writing" says what is carried over.
+4. For an exact dependency pin, a rule switched off, a field deliberately left out or a "do not" comment, look for the reason: in the earlier texts, then `git log -S"<the text>" --oneline -- <file>` (wrapper mode: `git -C <Source Root>`) and the message of the commit it names. Write it under Pitfalls.
+5. Write each document. The architecture and overview agent starts from the reports and the area documents, and opens the code to confirm what holds across areas.
+6. Name under "Not here" the files of the area you did not read.
+7. Stamp your documents (`_project-docs.md` → "Finishing").
+8. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
 ```
 
 ## PHASE 3: Process Results

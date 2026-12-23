@@ -285,7 +285,7 @@ Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.
 | `--since <commit>` | Source files changed since that commit |
 | `--module <name>` | Every source file in that module, regardless of history |
 | `--convert` | Documents in free form: asks which to rewrite in the [document structure](setup-and-configuration.md#the-structure-of-a-document). Statements the code bears out move to their section; passages that are not about the code stay word for word |
-| `--all` | Hands over to `/frg:onboard`, which rescans everything and keeps existing docs |
+| `--all` | Hands over to `/frg:onboard`, which rescans everything and keeps existing docs; do not delete them first |
 
 It groups the changed files by the document that covers them and shows you the scope (base commit, documents with their files, code no document covers and where a document for it would go), then **waits for your confirmation**. Up to 20 files go to one tech-writer run; 21 to 50 get one run per document (up to 3 in parallel); above 50 it recommends `--all` and you decide. The tech-writer, in refresh mode, documents new public APIs, updates changed ones, removes deleted ones, may correct a doc comment only where the change made it wrong (it adds none), and updates `docs/architecture.md` if cross-module patterns moved.
 

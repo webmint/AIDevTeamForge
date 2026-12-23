@@ -4,7 +4,8 @@
 The document of an area goes where its code is in the source tree: `src/billing/` has `docs/billing.md`, and
 `packages/core/src/auth/` has `docs/packages/core/auth.md`; `place` prints it. A directory of a technical layer
 (`services/`, `components/`; `LAYERS` below) is no area: code laid out by layer has `docs/features/<area>.md`, and a file
-in a layer of a module belongs to the module (`src/billing/services/invoice.ts`: `docs/billing.md`). In a Java, Kotlin,
+in a layer of a module belongs to the module (`src/billing/services/invoice.ts`: `docs/billing.md`). A shared library is
+an area although its folder has a layer's name: `src/shared/` has `docs/features/shared.md`. In a Java, Kotlin,
 Scala or Groovy tree the area starts below `src/main/java/com/acme/`. The
 overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places. `DOCS_LAYOUT` in
 `.claude/project-config.json` replaces the place of a kind (overview, architecture, features, api, guides) by a path
@@ -32,16 +33,20 @@ Usage:
       `the project's own: <doc>`, another document at the area's place; the place printed is then in `docs/features/`.
   python3 scripts/forge/project-docs.py places [--root <dir>]
       Where each kind of document goes, one `<kind>: <path>` line each.
+  python3 scripts/forge/project-docs.py removed [--root <dir>]
+      The documents deleted from `docs/` within the last year, newest first, each with its title, its length and the
+      command that prints its text. Placeholders are left out.
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
       The problems of every document (or of those named), then the stale ones with the source files that changed.
   python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
       Checks each document and writes its `**Checked**` line; a document with a problem is not written, and one that is
-      not under `docs/` is refused.
+      not under `docs/` is refused. A link to a document that does not exist is printed and does not hold the line back:
+      documents written together link to each other before all of them are there. `check` counts it as a problem.
 
 Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
 does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
 ignores is build output and passes), a line past the end of its file, a symbol written as `` `symbol` (`path`) `` that
-the file does not contain, and a relative link to a missing file.
+the file does not contain, a relative link to a missing file, and a document called "(planned)" that exists.
 
 `**Checked**: <date>, sources <stamp>`: the stamp is a hash of the content of the source files, not a commit: the
 commit a document is written on disappears when the feature is squashed. The changed files of a stale document are
@@ -69,6 +74,7 @@ import itertools
 import json
 import os
 import re
+import shlex
 import sys
 from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Pattern, Set, Tuple
 
@@ -93,10 +99,12 @@ BY_SOURCE = ("where the code is in the source tree, or docs/features/<area>.md f
 LAYERS = frozenset(name for one in (
     "action adapter component composable constant controller decorator directive domain dto enum guard handler helper hook "
     "http interceptor interface lib mapper middleware mixin model page presentation reducer resolver route router schema screen "
-    "selector serializer service store type typing util validator view").split() for name in (one, one + "s")) | frozenset(
+    "selector serializer service store type typing util validator view").split() for name in (one, one + "s")) - {"libs"} | frozenset(
     "application common dao daos entity entities infrastructure repository repositories shared utility utilities".split())
 # A directory below one of these is a package or a module, whatever its name (`packages/utils/`).
-CONTAINERS = frozenset(("apps", "crates", "modules", "packages", "pkg", "plugins", "projects", "workspaces"))
+CONTAINERS = frozenset(("apps", "crates", "libs", "modules", "packages", "pkg", "plugins", "projects", "workspaces"))
+# Layers whose folder, outside a module, is an area: what it holds is used by all the others.
+LIBRARIES = frozenset("common helper helpers shared util utils utility utilities".split())
 # File names that say nothing about the area, and the last words of a file name that do not belong to it.
 ENTRY_FILES = frozenset(("app", "index", "init", "main", "mod"))
 JVM_LANGUAGES = frozenset(("groovy", "java", "kotlin", "scala"))
@@ -113,6 +121,7 @@ _EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 _SYMBOL_RE = re.compile(r"^(?:[\w$]+(?:\.|::|#))*([A-Za-z_$][\w$]*[?!]?)(?:[(<].*)?$")
 _LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 _NAMED_RE = re.compile(r"[\w@+.-]+(?:/[\w@+.-]+)*")  # what may be a path in prose
+_PLANNED_RE = re.compile(r"([\w@+./-]+\.md)[`)\]]* \(planned\b", re.I)
 
 
 OLD_FORGE_HEADINGS = {
@@ -340,9 +349,34 @@ class Project:
         if not found:
             return [AREA]
         before = [name for name, _ in itertools.takewhile(lambda item: not item[1], found)]
-        place = before + [name for name, layer in found[len(before):] if not layer][:1]
+        rest = found[len(before):]
+        place = before + [name for name, layer in rest if not layer][:1]
+        if rest and place == before and not module:
+            in_lib = not before and len(rest) > 1 and rest[-2][0] == "lib"  # `lib/` holds libraries: `src/lib/http/`
+            place += [rest[-1][0]] if rest[-1][0] in LIBRARIES or in_lib else []
         other_kind = self.kind(f"docs/{'/'.join(place)}.md") not in (None, "features") or place[:1] in (["api"], ["guides"])
         return place if before and not other_kind else ["features", *(place[-1:] or [AREA])]
+
+    # -- documents that are gone
+
+    def removed(self) -> List[Tuple[Doc, str]]:
+        """The documents deleted from `docs/` within a year, newest first, each with the revision that still has it.
+        No repository or no commit: nothing was removed."""
+        if git_read.try_text(self.root, "rev-parse", "--verify", "--quiet", "HEAD") is None:
+            return []
+        log = git_read.text(self.root, "log", "--since=1.year", "--diff-filter=D", "-M", "--name-only", "--relative",
+                            "--format=%x01%P", "-z", "--", "docs")
+        found: Dict[str, Tuple[Doc, str]] = {}
+        for entry in log.split("\x01")[1:]:
+            parents, *names = (part.strip("\n") for part in entry.split("\0"))
+            for path in names:
+                if not path.endswith(".md") or path in found:
+                    continue
+                parent = parents.split()[0]
+                text = git_read.try_text(self.root, "show", f"{parent}:./{path}")
+                if text:
+                    found[path] = parse(path, text), parent[:12]
+        return [(doc, parent) for doc, parent in found.values() if not form(doc).startswith("stub")]
 
     def own_layout(self) -> Dict[str, str]:
         """The project's DOCS_LAYOUT."""
@@ -504,6 +538,33 @@ class Project:
         found += self._claim_problems(doc)
         return [f"{doc.path}{':%d' % line if line else ''}: {text}" for line, text in found]
 
+    def unwritten(self, doc: Doc) -> List[str]:
+        """The links to documents that are not there (yet)."""
+        return [] if doc.free_form else [f"{doc.path}:{number}: link to a missing file: {target}"
+                                         for number, target in self._dead_links(doc) if self._is_document(doc, target)]
+
+    def _is_document(self, doc: Doc, target: str) -> bool:
+        path = os.path.normpath(os.path.join(os.path.dirname(doc.path), target))
+        return path.startswith("docs" + os.sep) and path.endswith(".md")
+
+    def _dead_links(self, doc: Doc) -> Iterable[Tuple[int, str]]:
+        for number, line in self._prose(doc):
+            for target in _LINK_RE.findall(line):
+                full = os.path.join(self.root, os.path.dirname(doc.path), target)
+                if not re.match(r"[a-z][a-z0-9+.-]*:|/", target) and not os.path.exists(full):
+                    yield number, target
+
+    @staticmethod
+    def _prose(doc: Doc) -> Iterable[Tuple[int, str]]:
+        """The lines that make claims, by number: not a code block, nor the two header fields checked on their own."""
+        fence = None
+        for number, line in enumerate(doc.text.split("\n"), 1):
+            line = line.rstrip("\r")
+            before, fence = fence, spec_refs.fence_update(fence, line)
+            field = _FIELD_RE.match(line)
+            if before is None and fence is None and not (field and field.group(1) in ("Sources", "Checked")):
+                yield number, line
+
     def _section_problems(self, doc: Doc) -> List[Tuple[int, str]]:
         sections = [s for s in spec_refs.split_sections(doc.text) if s.title]
         titles = [s.title for s in sections]
@@ -516,25 +577,19 @@ class Project:
         return found
 
     def _claim_problems(self, doc: Doc) -> List[Tuple[int, str]]:
-        found: List[Tuple[int, str]] = []
-        fence = None
-        for number, line in enumerate(doc.text.split("\n"), 1):
-            line = line.rstrip("\r")
-            before, fence = fence, spec_refs.fence_update(fence, line)
-            field = _FIELD_RE.match(line)
-            if before is not None or fence is not None or (field and field.group(1) in ("Sources", "Checked")):
-                continue
+        found: List[Tuple[int, str]] = [(number, f"link to a missing file: {target}")
+                                        for number, target in self._dead_links(doc) if not self._is_document(doc, target)]
+        for number, line in self._prose(doc):
             code = spec_refs.code_spans(line)
             for i, (_, end, content) in enumerate(code):
                 follows = code[i + 1] if i + 1 < len(code) else None
                 if follows and line[end:follows[0]] == " (" and line[follows[1]:follows[1] + 1] == ")":
                     found += [(number, p) for p in self._symbol(content.strip(), follows[2].strip())]
                 found += [(number, p) for p in self._path(content.strip())]
-            for target in _LINK_RE.findall(line):
-                full = os.path.join(self.root, os.path.dirname(doc.path), target)
-                if not re.match(r"[a-z][a-z0-9+.-]*:|/", target) and not os.path.exists(full):
-                    found.append((number, f"link to a missing file: {target}"))
-        return found
+            for name in _PLANNED_RE.findall(line):
+                if any(os.path.isfile(os.path.join(self.root, base, name)) for base in ("", os.path.dirname(doc.path))):
+                    found.append((number, f"called planned, but it exists; link to it: {name}"))
+        return sorted(found)
 
     def _path(self, text: str) -> List[str]:
         cited = _PATH_RE.match(text)
@@ -609,6 +664,15 @@ def index(project: Project, wanted: List[str]) -> int:
     return 0
 
 
+def removed(project: Project) -> int:
+    documents = project.removed()
+    for doc, parent in documents:
+        print(f"{doc.path} | {summary(doc)} | {len(doc.text.splitlines())} lines | git show {shlex.quote(f'{parent}:./{doc.path}')}")
+    if not documents:
+        print("project-docs: no document was removed within the last year")
+    return 0
+
+
 def check(project: Project, names: List[str]) -> int:
     documents = [project.read(name) for name in names] if names else project.documents()
     problems = stale = free = 0
@@ -617,7 +681,7 @@ def check(project: Project, names: List[str]) -> int:
             free += 1
             print(f"{doc.path}: {form(doc)}")
             continue
-        for line in project.problems(doc):
+        for line in project.problems(doc) + project.unwritten(doc):
             problems += 1
             print(line)
         if project.stale(doc):
@@ -642,6 +706,8 @@ def stamp(project: Project, names: List[str]) -> int:
             code = 1
             print("\n".join(problems))
             continue
+        for line in project.unwritten(doc):
+            print(line)
         if not project.stale(doc):
             print(f"{doc.path}: unchanged")
             continue
@@ -661,15 +727,15 @@ def stamp(project: Project, names: List[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices=("index", "place", "places", "check", "stamp"))
+    parser.add_argument("verb", choices=("index", "place", "places", "removed", "check", "stamp"))
     parser.add_argument("docs", nargs="*", help="documents (check, stamp), or the sources of one area (place)")
     parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH", help="index: only what covers these")
     parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
     args = parser.parse_args(argv)
     if args.verb in ("stamp", "place") and not args.docs:
         parser.error("stamp needs a document, place a source path")
-    if args.verb in ("index", "places") and args.docs:
-        parser.error("index takes paths with --for, places takes none")
+    if args.verb in ("index", "places", "removed") and args.docs:
+        parser.error("index takes paths with --for, places and removed take none")
     if args.paths and args.verb != "index":
         parser.error("--for goes with index")
     try:
@@ -678,6 +744,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             places = {**LAYOUT, "features": BY_SOURCE, **project.own_layout()}
             print("\n".join(f"{kind}: {place}" for kind, place in places.items()))
             return 0
+        if args.verb == "removed":
+            return removed(project)
         if args.verb == "place":
             print("\n".join(project.placed(args.docs)))
             return 0

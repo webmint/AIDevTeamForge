@@ -143,6 +143,69 @@ class Claims(Case):
             self.assertEqual(code, 0, f"{line}: {out}")
 
 
+class LinksBetweenDocuments(Case):
+    """Documents written together link to each other before all of them are there."""
+
+    def test_a_link_to_a_document_not_yet_written_is_stamped_and_reported(self):
+        self.write(DOC, HEADER + BODY.replace("None found.", "The lines are in [cart](../cart.md).", 1))
+        missing = f"{DOC}:9: link to a missing file: ../cart.md\n"
+        code, out, _ = self.run_docs("stamp", DOC)
+        self.assertEqual((code, out), (0, f"{missing}{DOC}: checked\n"))
+        self.assertEqual(self.run_docs("check")[:2], (1, f"{missing.replace(':9:', ':10:')}project-docs: 1 documents, 1 problems, 0 stale, 0 free form\n"
+                                                         f"The structure is defined in {pd.STRUCTURE}\n"))
+        self.write("docs/cart.md", "# Cart\n")
+        self.assertIn("0 problems, 0 stale", self.run_docs("check")[1])
+
+    def test_a_link_to_another_missing_file_is_not_stamped(self):
+        for target in ("../../src/gone.md", "../diagram.png"):
+            self.write(DOC, HEADER + BODY.replace("None found.", f"See [it]({target}).", 1))
+            self.assertEqual(self.run_docs("stamp", DOC)[0], 1, target)
+        self.assertNotIn("**Checked**", self.text())
+
+    def test_a_document_called_planned_that_exists(self):
+        lines = ("The lines are in docs/cart.md (planned).", "See `docs/cart.md` (planned)", "See [cart](../cart.md) (Planned, not written)")
+        for exists in (False, True):
+            for line in lines:
+                self.write(DOC, HEADER + BODY.replace("None found.", line, 1))
+                self.assertIs("called planned, but it exists; link to it:" in self.run_docs("check")[1], exists, line)
+            self.write("docs/cart.md", "# Cart\n")
+
+
+class Removed(Case):
+    def test_no_history_means_nothing_was_removed(self):
+        fresh = tempfile.mkdtemp(prefix="pd-nohist-")
+        self.addCleanup(shutil.rmtree, fresh, True)
+        os.makedirs(os.path.join(fresh, "docs"))
+        for init in (False, True):
+            if init:
+                subprocess.run(["git", "init", "-q", fresh], check=True)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = pd.main(["removed", "--root", fresh])
+            self.assertEqual((code, "no document was removed" in out.getvalue()), (0, True), init)
+
+    def test_removed_documents_are_listed_with_the_command_that_prints_them(self):
+        self.write("docs/old notes.md", "# Orders\n\nWhy ids are kept.\n")
+        self.write("docs/moved.md", "# Moved\n\nThis one only gets another name.\n")
+        self.write("docs/stub.md", "# Stub\n\nTODO: populate later\n")
+        self.commit("docs")
+        self.assertIn("no document was removed", self.run_docs("removed")[1])
+        self.git("mv", "docs/moved.md", "docs/renamed.md")
+        self.git("rm", "-q", "docs/old notes.md", "docs/stub.md", DOC)
+        self.write(DOC, "# Sign-in\n\nWritten anew.\n")
+        self.commit("anew")
+        self.git("rm", "-q", DOC)
+        self.git("rm", "-q", "src/cart/cart.ts")
+        self.commit("gone")
+        code, out, _ = self.run_docs("removed")
+        self.assertEqual(code, 0)
+        auth, orders = out.splitlines()
+        self.assertTrue(auth.startswith(f"{DOC} | Sign-in: Written anew. | 3 lines | git show "), auth)
+        self.assertTrue(orders.startswith("docs/old notes.md | Orders: Why ids are kept. | 3 lines | git show "), orders)
+        shown = subprocess.run(orders.split(" | ")[-1], shell=True, cwd=self.root, capture_output=True, text=True, check=True)
+        self.assertEqual(shown.stdout, "# Orders\n\nWhy ids are kept.\n")
+
+
 class Stamp(Case):
     def test_stamp_then_a_source_change_makes_it_stale(self):
         self.stamped()
@@ -285,6 +348,21 @@ class Wrapper(Case):
         self.write("app/src/auth/service.ts", "export function login() {}\n")
         self.assertIn(f"{DOC}: stale: app/src/auth/service.ts\n", self.run_docs("check")[1])
 
+    def test_a_document_ahead_of_the_checked_out_source_branch_is_stale(self):
+        source = os.path.join(self.root, "app")
+        self.git("checkout", "-qb", "feature", repo=source)
+        self.write("app/src/auth/service.ts", "export function login() {}\n")
+        self.write("app/src/auth/lockout.ts", "export const lockout = 1;\n")
+        self.commit_source("feature")
+        self.write(DOC, self.text().replace("## Rules\n\nNone found.", "## Rules\n\n`lockout` (`app/src/auth/lockout.ts`)"))
+        self.stamped()
+        self.assertNotIn("stale", self.run_docs("index")[1])
+        self.git("checkout", "-q", "main", repo=source)
+        self.assertRegex(self.run_docs("index")[1], r"\| stale\n")
+        out = self.run_docs("check")[1]
+        self.assertIn("path not found: app/src/auth/lockout.ts", out)
+        self.assertIn(f"{DOC}: stale: ", out)
+
     def test_paths_may_be_relative_to_the_source_root(self):
         self.assertTrue(self.run_docs("index", "--for", "src/auth/service.ts")[1].startswith(DOC))
         self.assertTrue(self.run_docs("index", "--for", "src/auth/deleted.ts")[1].startswith(DOC))
@@ -333,6 +411,15 @@ class Place(Case):
                      "packages/utils/src/dates.ts": "packages/utils", "common/src/money/": "common/money",
                      "apps/web/src/components/Cart.tsx": "apps/web/cart", "pkg/util/strings.go": "pkg/util",
                      "src/modules/billing/services/invoice.service.ts": "modules/billing"})
+
+    def test_a_shared_library(self):
+        self.places({"packages/utils/src/": "packages/utils", "libs/common/": "libs/common", "libs/auth/src/": "libs/auth",
+                     "libs/common/src/lib/services/": "libs/common", "libs/shared/ui/": "libs/shared/ui",
+                     "src/shared/": "features/shared", "src/common/": "features/common", "src/utils/": "features/utils",
+                     "src/lib/http/": "features/http", "src/lib/": "features/<area>", "src/shared/index.ts": "features/shared",
+                     "src/components/common/": "features/common", "src/shared/services/": "features/<area>",
+                     "apps/web/src/helpers/": "apps/web/helpers", "packages/core/src/index.ts packages/core/src/utils/":
+                     "packages/core", "src/billing/utils/": "billing", "src/utils/cart.ts src/components/cart/": "features/cart"})
 
     def test_a_jvm_tree(self):
         self.places({"src/main/java/com/acme/billing/": "billing", "src/test/java/com/acme/billing/InvoiceTest.java": "billing",
