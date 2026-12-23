@@ -154,6 +154,7 @@ For each derived file:
 
 1. It fills the new template with the values from `project-config.json`. If any `{{PLACEHOLDER}}` remains unfilled, the file is skipped with a warning.
 2. **With a baseline:** it applies the difference between the old baseline and the new template to your current file (`git merge-file`), so the template changes arrive and your additions stay. On success the baseline becomes the new template. Notes added after the template's last line never conflict. On a conflict (you and the template changed the same lines), your file and the baseline stay unchanged, the attempt with both sides marked is saved under `.claude/.update-backup/<…>/conflicts/`, and the report ends with the list of these files and a sentence to give Claude to finish them; the next update tries again.
+   To avoid conflicts in `CLAUDE.md`, put your own rule on a line of its own below Forge's line, with an empty line between, never inside it: an edit inside a Forge line conflicts whenever Forge changes that line.
 3. **Without a baseline:** it saves the new template as the baseline and leaves your file unchanged. From the next update on, merges work.
 
 ### Attribution setting
@@ -183,7 +184,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 
 | File or folder | Written by | What it is |
 |----------------|------------|------------|
-| `research-report.md` | `/frg:research` when you save it | What exists in the code for the request; creating this also creates the folder and its spec branch |
+| `research-report.md` | `/frg:research` when you save it; `/frg:specify` needs it | What exists in the code for the request; creating this also creates the folder and its spec branch |
 | `spec.md` | `/frg:specify` | The specification and its status |
 | `history.md` | `/frg:specify`, `/frg:plan`, `/frg:verify` | Your request and your answers, word for word; append-only |
 | `plan.md` | `/frg:plan` | The technical plan |

@@ -45,7 +45,7 @@ In manual mode, run the steps yourself, starting with `/frg:research "what you w
 
 | Command | What it does |
 |---------|--------------|
-| `/frg:research "idea"` | Finds what already exists: code, definitions, copies, a linked issue. Optional, but the next steps build on it. |
+| `/frg:research "idea"` | Finds what already exists: code, definitions, copies, a linked issue. Every spec starts from its report. |
 | `/frg:specify` | Writes the spec with acceptance criteria. Asks you the decisions no source answers. **You approve.** |
 | `/frg:plan` | Technical plan: architecture, data, contracts. Asks you the open technical choices. **You approve.** |
 | `/frg:breakdown` | Ordered small tasks, each with an agent and what it expects and produces. **You approve.** |
@@ -154,7 +154,7 @@ After `/frg:setup-wizard` you can edit:
 - `constitution.md` — your project's rules
 - `.claude/agents/*.md` — what each agent knows about your project
 - `.claude/checklists/*.md` — what the gates check (each can be turned off)
-- `CLAUDE.md` — workflow settings
+- `CLAUDE.md` — workflow settings; put your own rule on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
 
 ## More
 

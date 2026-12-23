@@ -8,7 +8,7 @@ This page explains the one-time setup of a project that has Forge installed, and
 | 2 | `/frg:constitute` | The real `constitution.md`: the project's rules | After the wizard |
 | 3 | `/frg:onboard` | Real documentation of the existing code in `docs/` | Existing projects only, after `/frg:constitute` |
 
-After these three, the feature flow starts with `/frg:research` or `/frg:specify` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
+After these three, the feature flow starts with `/frg:research` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
 
 ---
 

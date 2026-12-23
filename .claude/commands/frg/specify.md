@@ -1,18 +1,16 @@
 # /frg:specify — Feature Specification
 
-Create a structured specification for a feature or change. This command takes a natural language description and produces an unambiguous, reviewable spec.
+Turns a request that `/frg:research` has investigated into an unambiguous, reviewable spec for a feature or change.
 
 ## Usage
 ```
-/frg:specify "feature description here"
+/frg:specify specs/<KEY|NNN>-feature-name
 ```
 
 ## Arguments
-- `$ARGUMENTS` — The feature description provided by the user, or a feature directory from `/frg:research` (`specs/<KEY|NNN>-*`, with its `research-report.md`), or the path of a `/frg:research` report. If empty, ask the user to describe what they want.
+- `$ARGUMENTS` — The feature directory `/frg:research` saved, the path of its report, or the request it was given. If empty, the directory of the current `spec/<directory>` branch.
 
-## PHASE 0: Branch Setup
-
-Checks git and decides where the spec branch comes from. A branch that already exists is checked out here; a new one is created in Phase 4, once the directory is named.
+## PHASE 0: Research Report and Branch
 
 ### 0.0: Prerequisites
 
@@ -22,9 +20,24 @@ git rev-parse --is-inside-work-tree
 ```
 If the command fails, stop and tell the user: **"This directory is not a git repository. Initialize with `git init` and make an initial commit first."**
 
-### 0.1: Detect Current Branch
+### 0.1: The Research Report
 
-Run `git branch --show-current` to get the current branch name.
+A new spec, of any type, size or source, starts from the finished `/frg:research` report for its request. Settle this before any other question, checkout or write.
+
+1. **The feature directory**: the first of these that exists, in the working tree or on its branch (`git branch -a --list '*spec/*'`; read there with `git show <branch>:specs/<directory>/research-report.md`):
+   - `$ARGUMENTS` starts with a feature directory or its `research-report.md`: that directory;
+   - `$ARGUMENTS` is empty: the directory of the current `spec/<directory>` branch;
+   - the directory of a ticket the request names (`.claude/storage-rules.md` → "Feature Directories");
+   - a directory without a `spec.md` whose report covers this request: its Request block states it, or after a split its `**This part**:` line does;
+   - the directory of the current `spec/<directory>` branch, when it has a `spec.md`: ask whether the request revises that spec. No: a new feature, and it has no directory.
+2. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2.
+3. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
+4. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
+   ```
+   ⛔ A spec starts from a research report, and there is none for this request. Run:
+   /frg:research "<the request as given>"
+   ```
+   The request is `$ARGUMENTS`, or the Request block of an unfinished report; with neither, the command alone. **Autonomous mode**: return `blocked (no research report)`.
 
 ### 0.2: Detect Default Branch
 
@@ -36,30 +49,9 @@ Use `DEFAULT_BRANCH` from `.claude/project-config.json`. Only when it is missing
 
 **Autonomous mode** (`_autonomous-mode.md`, point `default-branch`): use `DEFAULT_BRANCH` from `.claude/project-config.json` as the default branch; never detect or ask.
 
-### 0.3: Branch Decision
+### 0.3: The Spec Branch
 
-**If `$ARGUMENTS` is a feature directory** (or its `research-report.md`): check out `spec/<directory name>`, creating it from the current branch when it is missing, and go on at 0.4.
-
-**If already on a `spec/<name>` branch**:
-- `specs/<name>/` exists and has no `spec.md` (a saved research report): stay on the branch; the feature directory is `specs/<name>/`. Go on at 0.4.
-- it has a `spec.md`: ask whether the request revises that spec (stay; the feature directory is `specs/<name>/`) or is a new feature (**Autonomous mode**: a new feature).
-- a new feature, or no `specs/<name>/`: the question below without option 3. Each feature's branch and directory share one name, and the later commands find the feature by it.
-
-**If on the default branch**: the branch is created in Phase 4, once the directory is named, so both share the name; Phases 1-3 only read and are safe here.
-
-**If on any other branch**: Ask the user:
-```
-You're currently on branch `[branch-name]`, which is not the default branch.
-
-Options:
-1. Switch to [default-branch] (Recommended: the spec starts from the code everyone builds on)
-2. Branch off the current branch
-3. Stay on the current branch, no spec branch
-```
-
-Option 1 switches now. Options 1 and 2 create the spec branch in Phase 4, named after the directory; option 3 creates none.
-
-**Autonomous mode** (`_autonomous-mode.md`, point `branch`): take option 1.
+Check out `spec/<directory>`, creating it from the current branch when it is missing. A report outside `specs/`: first name the directory and create its branch as `/frg:research` Phase 5 "If yes" items 1 and 2 say. The branch and the directory share the name, and the later commands find the feature by it.
 
 ### 0.4: Audit Gate
 
@@ -91,7 +83,7 @@ No tasks executed yet. This file is updated automatically after each `/frg:imple
 
 ## PHASE 1: Understand the Request
 
-Read the user's description from `$ARGUMENTS`, or from the report's Request block when `$ARGUMENTS` is a report or its directory. It is recorded verbatim: read `.claude/commands/_intent-check.md` → "The Request Record".
+Read the request: the report's Request block, and what `$ARGUMENTS` adds to it. It is recorded verbatim: read `.claude/commands/_intent-check.md` → "The Request Record".
 
 Before doing ANY analysis, read these files for context:
 1. `constitution.md` — project rules and patterns
@@ -99,13 +91,13 @@ Before doing ANY analysis, read these files for context:
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
 4. `docs/architecture.md` (`DOCS_LAYOUT` set: where `project-docs.py places` says), and the documents related to the request: `python3 scripts/forge/project-docs.py index` prints one line per document of `docs/` with what it covers, its sources and entry points. `stale` means the code changed since: check it in the code. No documents: rely on the codebase analysis of Phase 3
-5. The `/frg:research` report for this request (`specs/<KEY|NNN>-*/research-report.md`, or a `research/YYYY-MM-DD-<slug>.md` from before 1.39.0), when `$ARGUMENTS` is it or its feature directory, or the user names one. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale: bring the branch up to date (`git rebase <ref>`), then run `/frg:research` again. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
+5. The research report of 0.1. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale: bring the branch up to date (`git rebase <ref>`), then run `/frg:research` again. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
 
 ## PHASE 1.5: Prior Art
 
 Answers "does the product already do this, or something that overlaps or contradicts it?" before the questions of Phase 2 are asked, because prior art changes them.
 
-1. **Search.** Start from a fresh research report's "Definitions and Copies" rows, when there is one. Scan the feature docs related to the request (Phase 1 step 4) and search the search scopes for the request's concepts by name and meaning. The search scopes are `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json` (`python3 scripts/forge/quality_profile.py scopes` prints them; the source directories when unset).
+1. **Search.** Start from a fresh research report's "Definitions and Copies" rows. Scan the feature docs related to the request (Phase 1 step 4) and search the search scopes for the request's concepts by name and meaning. The search scopes are `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json` (`python3 scripts/forge/quality_profile.py scopes` prints them; the source directories when unset).
 2. **Pick 0-5 candidates by meaning**: code or documented behaviour that the request needs, extends, re-specifies or may contradict.
 3. **Open only the candidates.** Read the entry point's declaration and doc comment, and the candidate's section of its feature doc. When the spec may change shared behaviour, search the scopes for its callers.
 4. **Record** the section "2a. Prior art" (template below): one row per candidate. A candidate that is unrelated after reading is listed as such. "None: no candidate for <need>; searched <scopes and terms>, read <docs>" is a valid entry.
@@ -157,9 +149,7 @@ Since there's little or no existing code:
 
 ## PHASE 4: Write the Specification
 
-Use the feature directory of `$ARGUMENTS`, or the one 0.3 names, when there is one. Otherwise name and create it by `.claude/storage-rules.md` → "Feature Directories" (autonomous point `ticket`); when Phase 1 read no research report and the directory reused here holds one, stop and tell the user to run `/frg:specify specs/<directory>`, so the report is read from the start (**Autonomous mode**: note it under the run report's `## HARD GATE notes` and go on without it). Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`.
-
-**The spec branch**: unless 0.3 checked out or kept this feature's branch, or the user took its option 3, before writing any files create `spec/<directory name>` from the current branch (`git checkout -b spec/<directory name>`; `git checkout spec/<directory name>` when it exists) and tell the user. The branch and the directory share the name.
+Save the spec to `specs/<KEY|NNN>-feature-name/spec.md`, in the feature directory of Phase 0.
 
 ### An existing spec keeps its format
 

@@ -65,7 +65,7 @@ docs/
 - **The ticket**: the key of the request (the arguments, or the roadmap row in autonomous mode), matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json` when it is set and `ISSUE_TRACKER` is not `none`. A match that names a standard, an algorithm or an encoding (`SHA-256`, `UTF-8`, `ISO-8601`), or that the tracker does not know, is not a key. One feature has exactly one ticket: when the request holds several keys, ask which one names the feature. **Autonomous mode** (`_autonomous-mode.md`, point `ticket`): never chosen: return `blocked (user gate ticket)` with the keys found, before creating anything. No key: the number form.
 - **The key in names**: in directory and branch names a GitHub key `#123` is written `GH-123` (`specs/GH-123-user-report/`): a `#` in a path starts a shell comment. Every other key is written as the tracker writes it. Text keeps the tracker's form (`#123` in a spec, a commit message, a PR description).
 - **The spec branch** is `spec/<directory name>`.
-- **Created by** `/frg:research` when it saves its report, or by `/frg:specify` when no directory exists yet. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
+- **Created by** `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
 - Existing directories keep their names; both forms are valid everywhere.
 - Feature name part: lowercase kebab-case, 2-4 words
 
@@ -95,15 +95,15 @@ The thresholds are starting values, kept as constants in `scripts/forge/spec_lin
 - **Where**: `/frg:research` after it shows its report, before the save question, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Split" section, the spec's `**Scope**:` line) is not asked again.
 - **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec (at `/frg:research`, a request that names no behaviour change) whose signal is its layers, the parts are its layers.
 - **When a signal fires**: say which signals fired, with the numbers. With two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then 1–2 other splits, and "keep it whole" with what that risks. The user decides; "keep it whole" is a valid answer. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
-- **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in order. Every other part goes, in order, into one second request, which gets its own Size Check when it is researched or specified.
+- **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in order. Every other part goes, in order, into one second request, which gets its own Size Check when it is researched.
 - **Autonomous mode** (`_autonomous-mode.md`, point `scope`): never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
 - **Recording the choice**: the options as offered, with the (Recommended) mark and its reason, each other request of a split written out, then the user's answer in the user's words. The intent check sees only this record, so a part it names is answered, not a new question.
-  - `/frg:research`: in the report's "Split" section. A report that is not saved records nothing, and `/frg:specify` asks again.
+  - `/frg:research`: in the report's "Split" section.
   - `/frg:specify`: a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record"), holding the same, and the header line `**Scope**: whole, <reason>` or `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes (2 for the recommended option). A choice the report recorded is copied into that entry the same way, options and requests included.
 - **Split**: one feature directory, for the part kept now (this feature). The request is never rewritten.
   - `/frg:research` saves the report for the part kept: its `**This part**:` field names that part, and its "Split" section lists the other requests of the split, each without this feature's ticket key.
   - `/frg:specify` writes the spec for the part kept (the report's `**This part**:`), or cuts an existing spec down to it; the Out of Scope lines for the other requests name the `Q-N` answer. The run goes on.
-  - The run that took the answer returns the other requests to the user: in its final message, or, as an autonomous runner, under `follow-ups:`. Each starts as its own feature, with its own ticket when there is a tracker: `/frg:research "<request>"` or `/frg:specify "<request>"`, never this feature's report path (that report is the kept part's).
+  - The run that took the answer returns the other requests to the user: in its final message, or, as an autonomous runner, under `follow-ups:`. Each starts as its own feature, with its own ticket when there is a tracker: `/frg:research "<request>"`.
 
 ## Task File Format
 
@@ -221,7 +221,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ## File Lifecycle
 
 ```
-/frg:research  → displays report in console; when saved, creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
+/frg:research  → displays report in console; when saved (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
 /frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)

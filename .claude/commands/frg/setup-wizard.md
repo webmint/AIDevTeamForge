@@ -588,7 +588,7 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 1. Review the generated files, adjust if needed, and commit them with the installed .claude/ and scripts/forge/ (the audit counts code older than that commit as old)
 2. Run /frg:constitute to generate your project's constitution (the conductor will not start without it)
 3. [Existing projects only] Run /frg:onboard to generate comprehensive codebase documentation
-4. Start working: Conductor mode: name your first task or ticket in a new session; Manual mode: /frg:specify "your first feature"
+4. Start working: Conductor mode: name your first task or ticket in a new session; Manual mode: /frg:research "your first feature"
 ```
 
 2. **Write setup completion marker**: After presenting the summary, write `.claude/setup-complete` with content:

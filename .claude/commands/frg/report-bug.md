@@ -1,6 +1,6 @@
 # /frg:report-bug — Report a Bug for Later
 
-Creates a structured bug report file in `bugs/` for tracking and later fixing via `/frg:fix` or `/frg:specify`. It records only: no diagnosis, no fix (`/frg:fix` diagnoses).
+Creates a structured bug report file in `bugs/` for tracking and later fixing via `/frg:fix` or a spec. It records only: no diagnosis, no fix (`/frg:fix` diagnoses).
 
 ## Usage
 ```
@@ -86,5 +86,5 @@ Bug reported: bugs/NNN-short-description.md
   File(s): [file path or "not specified"]
 
 Not committed. To fix this bug, run: /frg:fix bugs/NNN-short-description.md
-To escalate to a full spec: /frg:specify "[title], as described in bugs/NNN-short-description.md"
+To escalate to a full spec: /frg:research "[title], as described in bugs/NNN-short-description.md"
 ```

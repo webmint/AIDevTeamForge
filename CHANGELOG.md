@@ -5,6 +5,25 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.77.0] - 2026-12-23
+
+`/frg:research` is mandatory before every spec. It was optional, and a spec written without it can re-implement something that is already in the code.
+
+### Changed
+- **`/frg:specify` starts no new spec without a finished research report for its request.** It stops before it asks or writes anything and prints the command to run: `/frg:research "<the request as given>"`. There is no question, flag or config key to go on without it. This holds for every spec: feature, structural, change (the small-change path) and remediation, a ticket from `/frg:decompose`, a roadmap item, in manual and conductor mode.
+- A finished report quotes the request and has its Summary, Codebase Findings and Constitution Constraints filled in. When you give `/frg:specify` your request instead of a directory, it looks for the saved report that covers it, also on the `spec/` branches. Another feature's report does not count.
+- `/frg:research` recommends saving its report every time, because `/frg:specify` starts only from a saved one. It creates the feature's directory and branch, and now asks itself whether a branch that is not the default one is the starting point; `/frg:specify` no longer asks this and has no option to stay without a spec branch.
+- `/frg:research` reads a file that the request names, such as a bug file or an audit or verification report.
+- Commands that sent you to `/frg:specify` for new work now name `/frg:research`: `/frg:fix` for a bug or change that is too large, `/frg:report-bug`, a rejected `/frg:verify`, the setup wizard and `/frg:constitute`.
+- `/frg:fix` on its own, for a small bug or change, has no spec and needs no research.
+- Template version: 1.76.0 → 1.77.0
+
+### For existing projects
+- A feature that already has a `spec.md` goes on, with or without a report: `/frg:specify specs/<directory>`, `/frg:plan` and the later commands do not ask for one.
+- A line of your own in `CLAUDE.md` that makes research mandatory can go.
+- When you edited Forge's flow line in `CLAUDE.md` ("Workflow Commands"), for example its "(optional)", this update reports a conflict there. Take Forge's line.
+- Put a rule of your own on a line of its own below Forge's line, with an empty line between, never inside it: an edit inside a Forge line conflicts whenever Forge changes that line.
+
 ## [1.76.0] - 2026-12-23
 
 The first field evaluation of `/frg:onboard` 1.73.0: the new documents are far better than the old ones, and lose correct content. Shared libraries shrank to a line in the architecture document, and what only the old documents knew was gone.
