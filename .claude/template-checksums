@@ -31,7 +31,7 @@ cce7a123a4e89d66ab3b0b365933b56dc076bdca8b48fa9e32cadbc5e296702c  .claude/comman
 f1cb10df9c988710183159f6321db4f10b2cbc46cc3ce9f5f53fffef62f2d13a  .claude/commands/frg/refresh-docs.md
 2dbe2b64cd19429444f08635b72717ae8c63e976ea48a877bd2b7e5fd5399e76  .claude/commands/frg/report-bug.md
 d388c792dcc7630d18b881f75c413f362444d16615bc4c071b1bfbd7ad609319  .claude/commands/frg/research.md
-86ea915e91dfb9e2cb0aaaca3880e2bae9a052dd9d9a89b50961f2575c186187  .claude/commands/frg/review-pr.md
+8e924073c9f3cea5d1e1b2e1f2efd0800624587e8e4c1d134ead514f55a2d8f3  .claude/commands/frg/review-pr.md
 77683145a5827488aae3b63741805927001b417e5f74427eac05837abce02d60  .claude/commands/frg/review.md
 217225541d36cbf7b3b99d08ac9be1f0bf8c76c48268d8ad8d512dfa31507640  .claude/commands/frg/security.md
 d3d050fe5dc4178382f38c7808e25c171d27ebf6fe5d14d427cac9910e14d15e  .claude/commands/frg/setup-wizard.md
@@ -45,7 +45,7 @@ ede24643847770b99ec1fcb998739fcdf1a6d9562bb0f5c9635c7fb9300b4720  .claude/hooks/
 d339069593d6cd29207260532c6569b112117ed838602a6c8c4f376a60d86dcb  .claude/hooks/forge/settings-hooks.json
 fe4a36d6f7e5e993d5fb878a66443de47a5f06657baad04044db639707cd624a  .claude/hooks/forge/task-review-guard.py
 57b82e5688fadce66540db69f7c8a9cb6ec2165a2aa469124f594e4a24541175  .claude/storage-rules.md
-0aa3b21f12ea22a2bf65eb607bd40d2f4a66128a78997dde3fb0a2a10500c18b  .claude/template-manifest.json
+e91bad53dc0fa1387a5c76f3631498d2e1a2dbbc3a133c4f52ae62dda9512b7a  .claude/template-manifest.json
 c3de3e980d8cca1952bb65deb75497b833d54683f1aea08f8340c3534db2b4c0  .claude/templates/CLAUDE.template.md
 9ca84ba0ab4785f39ccbcce6a273bded3afbb9f9197a722fee6cfc937aa4e097  .claude/templates/agents/ac-verifier.template.md
 f972dd0fdef81d503f49300a9fcb3bc6d7c79b76d12eb309121e7f45a34cdb8a  .claude/templates/agents/api-designer.template.md

@@ -5,7 +5,7 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.73.0] - UNRELEASED
+## [1.73.0] - 2026-12-23
 
 Every document under `docs/` has one structure, written for the agents that read it, and a script that finds, checks and dates it.
 
