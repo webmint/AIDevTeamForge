@@ -137,6 +137,29 @@ class EvidenceCase(EvidenceRepo):
         self.commit("feat(x): the squashed feature")
         self.assertEqual(self.run_check(), ([], 1))
 
+    def test_fixes_after_the_squash_need_no_task_commit(self):
+        self.write("specs/900-x/tasks/README.md", DONE_1)
+        self.write("specs/900-x/tasks/001-one.md", NOTES)
+        self.commit("feat(900-x): one")
+        self.write("src/a.py", "x = 1\n")
+        self.commit("fix(a): a finding of the review")
+        self.assertIn("no commit since", self.run_check()[0][0])
+        self.write("specs/900-x/summary.md", "s\n")
+        self.commit("[WIP] Feature summary: 900-x")
+        self.assertIn("no commit since", self.run_check()[0][0])
+        self.git("reset", "-q", "--soft", "base")
+        self.commit("feat(900-x): one")
+        self.write("src/a.py", "x = 2\n")
+        self.commit("fix(a): a finding of the review")
+        self.assertEqual(self.run_check(), ([], 1))
+        self.write("specs/900-x/tasks/README.md", DONE_1.replace("Pending", "Complete"))
+        self.write("specs/900-x/tasks/002-two.md", NOTES)
+        self.write("specs/900-x/reviews/task-002.md", REVIEWED)
+        self.commit("more")
+        problems, _ = self.run_check()
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("task 002: marked Complete but no commit since", problems[0])
+
     def test_squashed_commit_under_a_merge_commit_needs_notes_only(self):
         # CI checks out the pull request merge ref: a merge commit sits on top of the single squashed commit.
         self.write("specs/900-x/tasks/README.md", DONE_1)

@@ -52,6 +52,11 @@ merely shares the prefix (`<repo>2`) does not match. Within those dirs a call co
 tree root, a subdirectory of one, or a sibling `<main>-<suffix>` path. Calls are deduplicated across dirs, so nothing
 is counted twice.
 
+Review rule: `/frg:conduct` runs `/frg:review-pr` as a session of its own in a temporary worktree
+`<temporary dir>/forge-review-pr-<repo>-<feature directory>` (`_review-after-pr.md`; `<repo>`: a tree root's name).
+With `--all-trees` its transcript dir is read too, also after the worktree is gone. The whole session, its agents
+included, is one run of phase `review-pr` on the branch `spec/<feature directory>`, not a main session.
+
 Branch rule: a subagent call belongs to the branch named by the `Branch: <name>` field of its depth-1 run's first
 prompt (the conductor's reference prompt, `conduct.md` → "Reference Prompts"). A runner in a sibling worktree is
 recorded under the main tree's `gitBranch` (the shell cwd resets after each command), so its prompt is the reliable
@@ -157,7 +162,10 @@ NOT_A_BRANCH = {"head", "n/a", "none", "(none)"}
 REVISION_SUFFIX = re.compile(r"-r\d+$")
 GATE_PHASES = ("spec-gate", "plan-gate", "breakdown-gate")
 PHASE_ORDER = ("/research", "/specify", "spec-gate", "/plan", "plan-gate", "/breakdown", "breakdown-gate",
-               "/implement", "/review", "/verify", "/fix", "/summarize", "/finalize", "closing", "pr-open", "pr-update")
+               "/implement", "/review", "/verify", "/fix", "/summarize", "/finalize", "closing", "pr-open",
+               "review-pr", "pr-update")
+# The temporary worktree of a review session (see "Review rule").
+REVIEW_DIR = "forge-review-pr-"
 ISO = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -389,13 +397,39 @@ def tree_project_dirs(projects_root: str, roots: list[str], main: str) -> list[s
     return sorted(d for d in dirs if os.path.isdir(d))
 
 
+def review_dirs(projects_root: str, roots: list[str]) -> dict[str, str]:
+    """Transcript dir of each review session of this project -> the branch it reviewed (see "Review rule")."""
+    found: dict = {}
+    names = sorted({os.path.basename(root) for root in roots}, key=len, reverse=True)
+    for name in os.listdir(projects_root) if os.path.isdir(projects_root) else []:
+        if f"-{REVIEW_DIR}" not in name:
+            continue
+        for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(projects_root, name)), "*.jsonl"))):
+            tree = os.path.basename(first_cwd(path) or "")
+            prefix = next((p for p in (f"{REVIEW_DIR}{repo}-" for repo in names) if tree.startswith(p)), None)
+            if prefix and tree != prefix:
+                found[os.path.dirname(path)] = norm_branch(f"spec/{tree[len(prefix):]}")
+                break
+    return found
+
+
+def first_cwd(path: str) -> str | None:
+    """The working directory a session started in."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            cwd = (json_object(line) or {}).get("cwd") if '"cwd"' in line else None
+            if isinstance(cwd, str) and cwd:
+                return cwd
+    return None
+
+
 def collect(project_dirs: list[str], since: datetime, until: datetime, cwd_filter=None,
-            integration: str | None = None) -> dict:
+            integration: str | None = None, reviews: dict | None = None) -> dict:
     """Deduplicated API calls inside [since, until]; `cwd_filter(cwd) -> bool` optionally restricts them by the
     line's cwd. The dedupe table is shared across dirs. A prompt `Branch:` naming `integration` is ignored."""
     since_epoch = since.timestamp()
     calls: dict = {}
-    index = RunIndex()
+    index = RunIndex(reviews)
     prompt_branches: dict = {}
     files = [(d, f) for d in project_dirs for f in sorted(glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True))]
     for project_dir, path in files:
@@ -429,7 +463,7 @@ def collect(project_dirs: list[str], since: datetime, until: datetime, cwd_filte
                     continue
                 if ts < since:
                     continue  # a line after --until still counts: its call may have started inside the window
-                if cwd_filter is not None and not cwd_filter(entry.get("cwd")):
+                if cwd_filter is not None and project_dir not in index.reviews and not cwd_filter(entry.get("cwd")):
                     continue
                 cc = usage.get("cache_creation")
                 cc = cc if isinstance(cc, dict) else {}
@@ -550,12 +584,14 @@ def prompt_branch(text: str | None) -> str | None:
 
 
 def transcript_branch(path: str, index: RunIndex, cache: dict) -> str | None:
-    """Branch named by the first prompt of the depth-1 run a subagent transcript belongs to; None for a main
-    session or a run prompt without a `Branch:` field."""
+    """Branch named by the first prompt of the depth-1 run a subagent transcript belongs to, or the one a review
+    session reviewed; None for a main session or a run prompt without a `Branch:` field."""
     chain = index.chain(path)
     if not chain:
         return None
     root = chain[-1]
+    if os.path.dirname(root) in index.reviews:
+        return index.reviews[os.path.dirname(root)]
     if root not in cache:
         cache[root] = prompt_branch(first_user_text(root))
     return cache[root]
@@ -564,22 +600,26 @@ def transcript_branch(path: str, index: RunIndex, cache: dict) -> str | None:
 class RunIndex:
     """Maps a transcript to the run it belongs to (see "By-phase rule"), caching sidecars and labels."""
 
-    def __init__(self) -> None:
+    def __init__(self, reviews: dict | None = None) -> None:
+        self.reviews = reviews or {}  # see `review_dirs`
         self.chains: dict = {}
         self.labels: dict = {}
 
     def label(self, path: str) -> tuple[str, str]:
+        if os.path.dirname(path) in self.reviews:
+            return "review-pr", "runner"
         if path not in self.labels:
             self.labels[path] = parse_label(first_user_text(path))
         return self.labels[path]
 
     def chain(self, path: str) -> list[str]:
-        """`[path, parent, …, depth-1 runner]` by `parentAgentId`; `[]` for a main session."""
+        """`[path, parent, …, depth-1 runner]` by `parentAgentId`; `[]` for a main session. A review session is the
+        runner of its agents."""
         if path in self.chains:
             return self.chains[path]
         if os.path.basename(os.path.dirname(path)) != "subagents":
-            self.chains[path] = []
-            return []
+            self.chains[path] = [path] if os.path.dirname(path) in self.reviews else []
+            return self.chains[path]
         chain = [path]
         while True:
             try:
@@ -591,6 +631,9 @@ class RunIndex:
             if not parent or not os.path.isfile(parent_path) or parent_path in chain:
                 break
             chain.append(parent_path)
+        session = os.path.dirname(os.path.dirname(path))
+        if os.path.dirname(session) in self.reviews:
+            chain.append(session + ".jsonl")
         self.chains[path] = chain
         return chain
 
@@ -606,12 +649,12 @@ class RunIndex:
         return top, None
 
 
-def group_runs(calls: dict, branches: list[str], prices: dict):
+def group_runs(calls: dict, branches: list[str], prices: dict, reviews: dict | None = None):
     """Roll calls up into runs. Returns `(runs, nested, main)`: runs keyed by the run transcript, each with its
     `label`, `kind` and `parent` (the runner a nested gate reviewer ran in); nested transcript -> [run key, first
     call, last call]; main = [calls, cost, unpriced calls] of the main sessions. With `branches`, a run is kept whole
     when any of its calls was on a named branch."""
-    index = RunIndex()
+    index = RunIndex(reviews)
     runs: dict = {}
     nested: dict = {}
     main = [0, 0.0, 0]
@@ -720,9 +763,10 @@ def phase_sort_key(name: str) -> tuple:
     return (PHASE_ORDER.index(base) if base in PHASE_ORDER else len(PHASE_ORDER), name)
 
 
-def print_by_phase(calls: dict, branches: list[str], integration: str, prices: dict) -> None:
+def print_by_phase(calls: dict, branches: list[str], integration: str, prices: dict,
+                   reviews: dict | None = None) -> None:
     """Per-phase breakdown of subagent runs and per-spec TIMING lines (`--by-phase`)."""
-    runs, nested, main = group_runs(calls, branches, prices)
+    runs, nested, main = group_runs(calls, branches, prices, reviews)
     phases, specs, nested_fix = tally_runs(runs, nested, branches, integration)
     print("by phase (subagent runs; nested agents rolled up into their runner, gate reviewers their own runs; "
           "wall = sum of run spans, span = first start to last end):")
@@ -750,9 +794,12 @@ def report(args: argparse.Namespace) -> int:
     if own:
         prices["models"].update(own["models"])
         prices["fast_multiplier"] = own["fast_multiplier"] or prices["fast_multiplier"]
+    reviews: dict = {}
     if args.all_trees:
         main_tree, roots = tree_roots()
-        dirs = tree_project_dirs(os.path.dirname(args.project_dir.rstrip(os.sep)), roots, main_tree)
+        projects_root = os.path.dirname(args.project_dir.rstrip(os.sep))
+        reviews = review_dirs(projects_root, roots)
+        dirs = sorted({*tree_project_dirs(projects_root, roots, main_tree), *reviews})
         if not dirs:
             raise UsageError(f"no transcript dir found for the worktrees of {main_tree}")
     else:
@@ -774,7 +821,7 @@ def report(args: argparse.Namespace) -> int:
     integration = norm_branch(args.integration_branch or integration_branch())
 
     if args.all_trees:
-        calls = collect(dirs, since, until, lambda cwd: cwd_allowed(cwd, roots, main_tree), integration)
+        calls = collect(dirs, since, until, lambda cwd: cwd_allowed(cwd, roots, main_tree), integration, reviews)
     else:
         calls = collect(dirs, since, until, integration=integration)
     all_calls = calls  # --by-phase attributes whole runs, so it needs the unfiltered calls
@@ -843,7 +890,7 @@ def report(args: argparse.Namespace) -> int:
             print(f"  {name:<34} ${r['cost']:>8.2f}  calls {r['calls']:>5}  span {sp}"
                   f"  {r['first'].strftime(ISO)} -> {r['last'].strftime(ISO)}{unpriced_note(r['unpriced'])}")
     if args.by_phase:
-        print_by_phase(all_calls, args.branch, integration, prices)
+        print_by_phase(all_calls, args.branch, integration, prices, reviews)
     print(f"SUMMARY wall={wall} cost=${total:.2f}" + (" unpriced=yes" if unknown else ""))
     return 0
 
