@@ -61,5 +61,5 @@ Run by the conductor at its rebase points, after the wrapper branch. `<ref>`: "B
 ## Pull Request
 
 `MERGE_MODE` `pr` in wrapper mode. Agents never push the source repository or open a pull request from it; the push guard refuses both.
-- The wrapper repository has the remote `<PUSH_REMOTE>`: ask and open its pull request as in standalone mode. No such remote: skip that part.
-- In the same message tell the user the source repository's branch and squash commit (`git -C "$SOURCE_ROOT" log -1 --format='%h %s'`) to push. There is no review after the pull request: the client's code is not in it.
+- The wrapper repository has the remote `<PUSH_REMOTE>`: its pull request goes as in standalone mode, `PR_APPROVAL` included. No such remote: skip that part.
+- In the message that asks or reports the URL (no remote: in one of its own), tell the user the source repository's branch and squash commit (`git -C "$SOURCE_ROOT" log -1 --format='%h %s'`) to push. There is no review after the pull request: the client's code is not in it.

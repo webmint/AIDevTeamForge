@@ -50,6 +50,8 @@ my-workspace/            ← the wrapper: your repository, holds all Forge files
 
 **The rules** (written into the generated `CLAUDE.md`): never create Forge files inside the source root; scan the source root for code; commit to both repositories as described below; use workspace-relative paths.
 
+**Before a run, check out a feature branch in the source repository.** Forge creates its `spec/` branch only in the wrapper. In the source repository it commits onto whatever branch is checked out, `main` included.
+
 **Who commits where.** Each repository gets its own commits:
 
 | Moment | Wrapper repository | Source repository (client) |

@@ -81,7 +81,7 @@ fix the login timeout from issue 42   # any task or ticket: research to pull req
 /frg:conduct                          # resume, or take the next roadmap item
 ```
 
-You approve every spec, every plan and the pull request before it opens; then an independent `/frg:review-pr` runs in a separate session and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
+You approve every spec, every plan and the pull request before it opens (`PR_APPROVAL: "auto"` opens it without asking when the review and the verification passed); then an independent `/frg:review-pr` runs in a separate session and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
 
 ## What keeps the quality up
 
