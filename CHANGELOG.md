@@ -15,7 +15,7 @@ A new comment that switches a check off was defended without trying the code wit
 - `/frg:onboard` names the linter's own option that reports unused suppressions (ESLint, mypy, Ruff, Pylint, golangci-lint) when the project runs without it. It changes no lint configuration.
 
 ### Changed
-- **A suppression that grows a ratchet reaches you only when it is needed.** The agent stops with the error line, and you decide whether it stays. `/frg:review` takes growth you allowed as kept, and `/frg:finalize` raises the baseline for it. Until now only copies could be kept that way.
+- **A suppression that grows a ratchet reaches you only when it is needed.** The agent stops with the error line, and you decide whether it stays. `/frg:review` takes growth you allowed as kept, and `/frg:finalize` raises the baseline for it; `/frg:fix` does it itself when the fix belongs to no spec. Until now only copies could be kept that way.
 - Checklist item TR-29: a call that can wait forever (the network, another process, a lock, a stream or state read) has a deadline or a way to cancel it, and what happens when it fails or hangs is defined. It stood in TR-17, inside a sentence about entry points, and was read as a rule for those only.
 
 ### For existing projects
