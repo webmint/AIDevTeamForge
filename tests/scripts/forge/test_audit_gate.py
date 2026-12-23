@@ -278,6 +278,10 @@ class FixesTest(unittest.TestCase):
         wrong = self.repo.run("start-line", "--remediation", "#9")
         self.assertEqual(wrong.returncode, 1)
         self.assertIn("refused: #9 is not an open blocking issue", wrong.stdout)
+        theme = self.repo.run("start-line", "--remediation", "T1")
+        self.assertEqual(theme.returncode, 1)
+        self.assertIn("refused: T1: a theme id names nothing here, because the project has an issue tracker", theme.stdout)
+        self.assertNotIn("#1", theme.stdout)
 
     def test_a_refused_remediation_names_the_labels_and_the_way_out(self) -> None:
         self.repo.issues([{"number": 7, "title": "theme", "labels": BLOCKING[:1]}])
@@ -403,6 +407,7 @@ class CheckPrTest(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 1)
         self.assertIn("specs/004-d/spec.md: new development is blocked", result.stdout)
+        self.assertIn("blocked: 3 specs merged since the last audit (threshold 3)", result.stdout)
 
     def test_an_advisory_gate_names_the_reasons_and_refuses_nothing(self) -> None:
         self.branch("spec/004-d", {"specs/004-d/spec.md": "# d\n"})
@@ -416,6 +421,7 @@ class CheckPrTest(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("advisory, not blocking: 3 specs merged", result.stdout)
+        self.assertIn("audit-gate: audit due (advisory) — ", result.stdout)
         start = self.repo.run("start-line", "--ref", "main")
         self.assertEqual((start.returncode, start.stdout.startswith("Audit gate: started at 3/3")), (0, True), start.stdout)
         self.assertIn("an audit is advised: 3 specs merged", start.stderr)

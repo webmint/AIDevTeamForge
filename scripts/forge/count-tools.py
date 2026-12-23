@@ -185,7 +185,7 @@ def count_matches(pattern: str, paths: list[str], repo: str | None = None) -> in
     missing = [p for p, spec in zip(paths, specs)
                if not re.search(r"[*?\[]", spec) and not os.path.exists(os.path.join(source, spec))]
     if missing:
-        raise ValueError(f"not under the source root {source}: {', '.join(missing)}")
+        raise ValueError(f"no such path under the source root {source}: {', '.join(missing)}")
     try:
         listing = git_read.paths(source, "ls-files", "--cached", "--others", "--exclude-standard", "--", *specs)
     except git_read.GitError as exc:
@@ -594,7 +594,8 @@ def main(argv: list[str]) -> int:
             return 2
     except (OSError, ValueError, KeyError, TypeError, IndexError, json.JSONDecodeError, re.error,
             subprocess.CalledProcessError, quality_profile.ProfileError) as exc:
-        print(f"count-tools: {type(exc).__name__}: {exc}", file=sys.stderr)
+        kind = "" if type(exc) is ValueError else f"{type(exc).__name__}: "  # a ValueError here has a full message
+        print(f"count-tools: {kind}{exc}", file=sys.stderr)
         return 2
     return 0
 

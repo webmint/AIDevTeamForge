@@ -7,10 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.73.1] - UNRELEASED
 
-Crash recovery and the final squash were sequences of git commands that trusted the checked-out branch and searched the whole history. They were run in toy projects, interrupted at every step, and two of eighteen findings lost work.
+Crash recovery and the final squash were sequences of git commands that trusted the checked-out branch and searched the whole history. They were run in toy projects, interrupted at every step, and two of eighteen findings lost work. The other half answers review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security` and the checklists.
 
 ### Added
 - `scripts/forge/wip-commits.py`: the one place where Forge undoes or squashes work commits, in both repositories of a wrapper project. It checks first, and changes nothing when something is not as the run left it.
+- Checklist items PG-A17 (the Migration section of a structural plan), PG-A18 and BG-14 (a step or task that deletes stored data).
+- A spec whose request names a design names its source and version; a plan says whose records an id from the client may name.
 
 ### Fixed
 - **A rollback reset whatever branch was checked out.** After a crash, a switch to a hotfix branch and "roll back", the hotfix lost its commits. The crash marker records the branch of both repositories; another branch stops the rollback and the resume, and says which one to check out.
@@ -29,6 +31,19 @@ Crash recovery and the final squash were sequences of git commands that trusted 
 - A source folder with a space in its name broke the commands for the client's repository.
 - A nested repository that a rolled-back run left is named, since the retry stops on it.
 - `task-review.py` finds the marker from any directory.
+- **`/frg:security` with a line range** reviewed the whole file. The lines reach the agent now, and only findings in them are reported.
+- `/frg:security` tells its agents to change no file, leaves Forge's own files out when it has no argument, takes 20 files at most there, and names a module whose agent gave no report instead of showing it as clean. The report ends with where a finding goes next.
+- **`ratchet.py copies` with a mistyped path** answered "0 groups". It is an error now (exit 2).
+- `ratchet.py` took a negative number as a count and would have made it the baseline.
+- Scripts that compare with the integration ref say what to do when the ref does not exist or shares no history, where they printed git's own error.
+- `quality_profile.py init` says so when it cannot tell the default branch of a wrapper's source repository.
+- `check-canonical-sources.py` took a path with a space or brackets for a symbol, and `[id]` in a path for a wildcard.
+- `audit-gate.py`: `check-pr` prints why it blocks; `--remediation T1` in a project with an issue tracker was read as issue 1; an advisory gate no longer prints `BLOCKED`.
+- `check-task-evidence.py` reads task files that are not added yet.
+- `check-decision-records.py` names a `decisionRecords.fragments` directory that does not exist, so a mistyped path shows; it still counts as empty.
+- **`/frg:decompose`**: a leaf without a ticket carried the key of an existing issue into `/frg:research`, which took it as the feature's ticket. A restructuring intent, and a tree with nothing new in it, have an answer now.
+- **Gate reviewers** were not given `CLAUDE.md` or the quality profile, though their checklists ask about both. Warning and Note are told apart in the reviewer's prompt.
+- Checklist items that no reviewer could decide are narrowed: evidence of a test run nobody records, anchors a spec does not name, a source cited in a test comment, which the comment check forbids.
 
 ### For existing projects
 - A crash marker written before this version names no workspace branch. The rollback asks you to add it.

@@ -128,9 +128,12 @@ def measure(command: str, repo: str) -> int:
     """Run a count command and parse its last non-empty stdout line as an integer."""
     lines = output_lines("count", command, repo)
     try:
-        return int(lines[-1])
+        count = int(lines[-1])
     except (IndexError, ValueError) as exc:
         raise RatchetError(f"count command did not print an integer: {command}") from exc
+    if count < 0:
+        raise RatchetError(f"count command printed a negative number, which is no count: {command}: {count}")
+    return count
 
 
 def previous_counts(report_text: str) -> dict[str, int]:
@@ -309,7 +312,7 @@ def rebase(profile_path: str) -> int:
         if not ref:
             raise RatchetError("rebase needs sourceIntegrationRef or integrationRef in the quality profile")
         head = git_read.text(source, "rev-parse", "HEAD").strip()
-        tip = git_read.text(source, "rev-parse", f"{ref}^{{commit}}").strip()
+        tip = git_read.commit(source, ref)
         if git_read.text(source, "status", "--porcelain").strip():
             raise RatchetError(f"rebase: {source} has uncommitted changes")
         if git_read.text(source, "rev-list", "--count", f"{ref}..HEAD").strip() != "0":
@@ -344,6 +347,13 @@ def added_lines(source: str, rev: str, path: str) -> set[int]:
     if git_read.try_text(source, "cat-file", "-e", f"{rev}:./{path}") is not None:
         return set()
     raise RatchetError(f"{path}: not in the source repository {source} at {rev} nor in its working tree")
+
+
+def known_file(source: str, path: str, rev: str | None) -> bool:
+    """Whether `path` is in the working tree of the source root, in its index, or at `rev` (default HEAD)."""
+    return (os.path.lexists(os.path.join(source, path))
+            or git_read.try_text(source, "ls-files", "--error-unmatch", "--", path) is not None
+            or git_read.try_text(source, "cat-file", "-e", f"{rev or 'HEAD'}:./{path}") is not None)
 
 
 def parse_group(line: str) -> tuple[int, int, list[tuple[str, int, int]]] | None:
@@ -383,6 +393,11 @@ def copies(names: list[str], profile_path: str, files: list[str], minimum: int, 
         wanted = [quality_profile.source_path(os.path.normpath(f), repo) for f in files]
     except quality_profile.ProfileError as exc:
         print(f"ratchet: {exc}", file=sys.stderr)
+        return 2
+    unknown = [path for path in wanted if not known_file(source, path, since)]
+    if unknown:
+        print(f"ratchet: not in the source repository {source} nor in its working tree: {', '.join(unknown)}; "
+              "correct the path, or leave out a file that does not exist yet", file=sys.stderr)
         return 2
     selected = [e for e in ratchets if e.get("groupsCommand") and (not names or e["name"] in names)]
     if not selected:

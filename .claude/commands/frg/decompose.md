@@ -21,7 +21,7 @@ Not part of the workflow chain and not run by `/frg:conduct`: no autonomous poin
 ## Arguments
 `$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/_review-pr-config.md` defines them, defaults included):
 1. Empty: ask for the intent (`AskUserQuestion`).
-2. A path to an existing `decompositions/*.md` file: resume it (PHASE 7, "Resume from a file"). When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first; where they differ, the partial wins.
+2. A path to an existing `decompositions/*.md` file: resume it (PHASE 7, "Resume from a file"). When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first.
 3. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `jira`: that issue is the parent (PHASE 1, an existing parent).
 4. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `github`: run `gh issue view <n> --json title,body` (`<n>` = the argument without its `#`) (in wrapper mode inside the Source Root); its title and body are the intent. No parent: the shape follows PHASE 3, "Shape". The issue cannot be read: stop and say why.
 5. Anything else is an intent. Keys inside an intent are never read: to build under a parent, pass the key alone. With `ISSUE_TRACKER` `none`, a key-shaped argument is an intent.
@@ -56,6 +56,8 @@ No deeper search and no web research: each leaf's own `/frg:research` does that.
 
 **An unfamiliar technology**: when slicing needs facts this look cannot give (a technology neither the project nor you know well enough to name the steps of its path), say so and stop. Recommend `/frg:research "<the intent>"` on the whole intent first, then `/frg:decompose` with an intent that names the chosen approach.
 
+**A restructuring intent** (no user or consumer would see a difference): it has no leaves by the rules below. Say so, recommend `/frg:research "<the intent>"` and stop.
+
 ## PHASE 3: Slice
 
 **Rules**:
@@ -67,7 +69,7 @@ No deeper search and no web research: each leaf's own `/frg:research` does that.
 - **Under the size thresholds.** Estimate each leaf against `.claude/storage-rules.md` → "Feature Size": at most 20 acceptance criteria, fewer than 3 parts delivered separately. A leaf that would cross them, its foundation included, is cut thinner along the path, each piece still end to end (a report's sales total for one fixed period first; choosing the period and downloading the report second).
 - **Order.** Each leaf names the leaves it depends on, with no cycles.
 - **What is left out.** Each leaf says what it leaves to which other leaf.
-- **Existing children** (PHASE 1) are in the tree as already present. A new leaf fills only what they do not cover; a leaf an existing child already covers is not proposed.
+- **Existing children** (PHASE 1) are in the tree as already present. A new leaf fills only what they do not cover; a leaf an existing child already covers is not proposed. No new leaf is left: say which child covers what; nothing is saved; stop.
 
 **Shape**:
 - Without a parent, by the number of leaves:
@@ -107,12 +109,12 @@ Depends on: <the outside work of its leaves, listed for the reader>
 
 Rules for the text:
 - **Other issues by title.** A leaf names another leaf by its title, never by its number in the file: the number means nothing in the tracker or to `/frg:research`. An existing parent or child is named by key and title (`PROJ-123 <title>`).
-- **Each leaf stands on its own.** `/frg:research` reads only the leaf's summary and description, and those of the issues its `Depends on:` names, one hop (never the issues those name); never the parent.
+- **Each leaf stands on its own.** `/frg:research` reads only the leaf's summary and description, and those of the first five issues its `Depends on:` names, so the most needed come first, one hop (never the issues those name); never the parent.
 - **No design** and no implementation steps ("add a method to the service"): those are `/frg:breakdown`'s tasks.
 - **No Forge traces**: no command names, no `decompositions/` paths, no `file:line` into the workspace. People outside this workspace read the tracker; in wrapper mode, the client does.
 - **English**, whatever the intent's language. Only the quoted source text in the file (the intent, the parent's or the issue's text, the answers) stays word for word in its own language.
 - **Every tracker, the same template**: with `github` or `none` the texts in the file read the same.
-- **A leaf's request**, for `/frg:research "<its request>"`: its summary (the heading without `### <n>. <level>: `), then its sections, as the file holds them.
+- **A leaf's request**, for `/frg:research "<its request>"`: its summary (the heading without `### <n>. <level>: `), then its sections, as the file holds them, but with every issue by its title alone: `/frg:research` takes a key in a request as the feature's ticket.
 
 ## PHASE 5: Review
 

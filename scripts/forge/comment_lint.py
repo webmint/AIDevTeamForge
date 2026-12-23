@@ -988,7 +988,7 @@ def _resolve(base: Optional[str], profile_path: str, head: Optional[str] = None)
         ref = quality_profile.source_ref(profile, workspace)
         if not isinstance(ref, str) or not ref:
             raise LintError("integrationRef is unset in the quality profile; pass --base")
-        base = git_read.text(repo, "merge-base", head or "HEAD", ref).strip()
+        base = git_read.merge_base(repo, ref, head or "HEAD")
     if not base or base.startswith("-"):
         raise LintError(f"not a revision: {base!r}")
     try:
