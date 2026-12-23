@@ -116,7 +116,7 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 14. **Per-task review, integration check at the end.** The code reviewer runs after each task; `verify` checks the whole.
 15. **Waves and a batch gate.** The full build and tests run once per wave, not once per task.
 16. **Hosts and trackers are configuration.** Commands name no host or tracker; an unset key stops the step and says so.
-17. **Autonomy is earned per gate.** `conduct` self-approves a breakdown only after its independent gate ran clean; spec, plan and pull request stay with the user.
+17. **Autonomy is earned per gate.** `conduct` self-approves a breakdown only after its independent gate ran clean; spec, plan and pull request stay with the user (a project may let a clean feature's pull request open unasked: `PR_APPROVAL`).
 18. **A thin conductor.** The main session reads no sources; one subagent per phase, result blocks only, a local ledger that is never committed.
 19. **A rule that fails as text becomes a hook.** The guards check from the transcript or the tree what an instruction could not make certain.
 20. **Pipeline commands defer, standalone commands finish.** `implement` leaves squash and feature docs to `finalize`; `fix` does its own.

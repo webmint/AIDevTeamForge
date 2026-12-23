@@ -208,6 +208,12 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 
 **Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md` and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in code outside the change ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
 
+**Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
+- `verification.md` says APPROVED, and `review.md` exists and lists nothing that `/frg:review` wants fixed before `/frg:verify` (a Critical, a High security finding, a false sentence).
+- This command finished: the work commits of every repository are squashed, the documentation is written or not needed.
+- Every check of `/frg:review`, `/frg:verify` and this command that the project has set up ran to its end. An agent that failed, a denied command, tests skipped or criteria only read in code because something was not reachable: not clean. A check the project has not set up, or switched off, is no obstacle.
+- No open item needs the user's decision. The others (Warnings, Info, a check by hand, a defect in existing code) are no obstacle.
+
 In words (`CLAUDE.md` → "Talking to the User"):
 
 ```

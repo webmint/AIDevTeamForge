@@ -5,6 +5,28 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.74.0] - 2026-12-23
+
+A project may let the pull request of a clean feature open without a question. Without the new key nothing changes.
+
+### Added
+- `PR_APPROVAL` in `.claude/project-config.json`: `ask` (the default) or `auto`. With `auto` and `MERGE_MODE: "pr"`, `/frg:conduct` opens the pull request right after `/frg:finalize` when the feature is clean: the review left nothing to fix before the verification, the verification says APPROVED, every check the project has set up ran to its end, `/frg:finalize` finished, and no open item needs your decision. In any other case it asks as before, and says why. `DELIVERY_GATES: "all"` wins over it.
+- The open items then come with the pull request's URL, each with its command. They are not written into the pull request.
+- A roadmap run with `auto` opens the pull request instead of parking, waits for the review after it and for the checks, and takes the next item. Findings park the feature. Items that depend on it wait until you merge.
+- `/frg:finalize` in a conductor run writes `Clean: yes`, or `Clean: no` with the reasons, into the report's pull request section.
+
+### Fixed
+- A run interrupted while it opened the pull request looks for one of the same branch first, so a resume opens no second one.
+- `docs/setup-and-configuration.md` said that `MERGE_MODE: "pr"` does not exist in wrapper mode. It opens the wrapper repository's pull request; the source branch is yours to push.
+- `docs/install-update-files.md` says that in wrapper mode the work commits go onto the branch that is checked out in the source repository, so check out a feature branch there before a run.
+
+### Changed
+- The final report of a roadmap run lists the open pull requests too.
+- Template version: 1.73.1 → 1.74.0
+
+### For existing projects
+- To switch it on, add `"PR_APPROVAL": "auto"` to `.claude/project-config.json`. Specs, plans, the choice of review findings to fix and the merge stay with you. In wrapper mode it concerns the wrapper repository's pull request only.
+
 ## [1.73.1] - 2026-12-23
 
 Crash recovery and the final squash were sequences of git commands that trusted the checked-out branch and searched the whole history. They were run in toy projects, interrupted at every step, and two of eighteen findings lost work. The other half answers review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security` and the checklists.

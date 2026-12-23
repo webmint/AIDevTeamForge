@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Autonomous Mode: Rules for Conductor Runs
 
-Referenced by `/frg:conduct` and by every command that has an interactive point. Interactive delivery (manual mode) waits for the user at every gate and question; a missing `DELIVERY_MODE` means it. Autonomous delivery (the setup wizard's default, "Conductor"): `/frg:conduct` runs the spec cycle one subagent per phase, the main session acts as its conductor when the user asks for work (`.claude/hooks/forge/conductor-start.py`), and the runners decide where the commands would ask, as each step's **Autonomous mode** line and the rules below say. The user approves every spec, plan (`_approval.md`) and pull request before it opens, and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
+Referenced by `/frg:conduct` and by every command that has an interactive point. Interactive delivery (manual mode) waits for the user at every gate and question; a missing `DELIVERY_MODE` means it. Autonomous delivery (the setup wizard's default, "Conductor"): `/frg:conduct` runs the spec cycle one subagent per phase, the main session acts as its conductor when the user asks for work (`.claude/hooks/forge/conductor-start.py`), and the runners decide where the commands would ask, as each step's **Autonomous mode** line and the rules below say. The user approves every spec, plan (`_approval.md`) and, unless `PR_APPROVAL` is `auto`, pull request before it opens, and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
 
 ## When It Applies
 
@@ -62,7 +62,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `clarify` | `_specify-checks.md` → "Decision Points"; `_plan-checks.md` → "Open Decisions" | Sources of truth first, else the recommended option |
 | `specify` | `_approval.md` → "Conductor Mode" (`/frg:specify` Phase 5) | Never self-approved: the user answers the items |
 | `plan` | `_approval.md` → "Conductor Mode" (`/frg:plan` Phase 3) | Never self-approved: the user answers the items |
-| `pr` | "Pull Requests" below; the closing prompt (`/frg:conduct` → "Reference Prompts") | Never self-approved: `blocked (user gate pr)` |
+| `pr` | "Pull Requests" below; the closing prompt (`/frg:conduct` → "Reference Prompts") | Always `blocked (user gate pr)`; the conductor asks or, with `PR_APPROVAL` `auto`, opens |
 | `breakdown` | `/frg:breakdown` Phase 5 HARD GATE | Self-approval ("Self-Approval at a HARD GATE") |
 | `task-review` | `_implement-pipeline.md` → "Code Review" | "Address now" for every Critical and Warning |
 | `checkpoint` | `_multi-task-continuation.md` review checkpoint; `/frg:implement` 1.1.1 item 7 (first task of a run) | "Continue" |
@@ -131,10 +131,11 @@ Launched by the conductor when its own rebase of the spec branch hit conflicts a
 ## Pull Requests
 
 `MERGE_MODE` in `.claude/project-config.json` (missing = `local`):
-- `local`: the closing runner ends after `/frg:finalize`; the user merges the spec branch.
-- `pr`: the closing runner stops after `/frg:finalize` and returns `blocked (user gate pr)` with a `## Pull request` section in its run report: the branch, the squash commit's subject (the title), the body path `specs/<KEY|NNN>-*/summary.md`, the review and verify outcome in one line each, and the open items (`/frg:finalize` Phase 4). After the user's yes, a **pr-open** runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squash commit's subject, or the user's title>" --body-file specs/<KEY|NNN>-*/summary.md`). It writes no run report and commits nothing; the PR URL goes into `artifacts:`. Wrapper mode (`SOURCE_ROOT` not `.`): this is the wrapper repository's pull request only; the user pushes the source branch (`_source-repo.md` → "Pull Request").
+- `local`: the closing runner ends after `/frg:finalize`; the user merges.
+- `pr`: the closing runner stops after `/frg:finalize` and returns `blocked (user gate pr)` with a `## Pull request` section in its run report: the branch, the squash commit's subject (the title), the body path `specs/<KEY|NNN>-*/summary.md`, the review and verify outcome in one line each, its **Clean** line and the open items (both `/frg:finalize` Phase 4). After the user's yes, or unasked (`PR_APPROVAL`), a **pr-open** runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squash commit's subject, or the user's title>" --body-file specs/<KEY|NNN>-*/summary.md`). Before the push it runs `gh pr list --head <branch> --state all`: when one exists it opens none and returns its URL and state. It writes no run report and commits nothing; the PR URL goes into `artifacts:`. Wrapper mode: this is the wrapper repository's pull request only; the user pushes the source branch (`_source-repo.md` → "Pull Request").
+- **`PR_APPROVAL`** (`ask` | `auto`; anything else = `ask`; no effect with `MERGE_MODE` `local`): with `auto` the conductor opens a clean feature's pull request without asking (`/frg:finalize` Phase 4, "Clean"); `DELIVERY_GATES` `all` wins over it.
 - Only the user merges. An open pull request is never force-pushed and gets no new commit.
-- **Update** (a rebase because the default branch moved, a fix after red CI, or fixes chosen after the review that follows the pull request), run by a PR update runner after any `/frg:fix` runner landed its commits on the spec branch:
+- **Update** (a rebase because the default branch moved, a fix after red CI, or fixes chosen after the pull request's review), run by a PR update runner after any `/frg:fix` runner landed its commits on the spec branch:
   1. `git fetch <PUSH_REMOTE>`; `git switch -c <branch>-r<n>` (the next free `n`); `git rebase -q <PUSH_REMOTE>/<DEFAULT_BRANCH>` when it moved (a conflict that is not mechanical: `blocked`).
   2. Squash to one commit with the original message: `git reset --soft $(git merge-base HEAD <PUSH_REMOTE>/<DEFAULT_BRANCH>)`, then `git commit -q -C <the old pull request's squashed commit>`.
   3. Re-run the checks `/frg:verify` ran (through `gate.sh`); a failure is `blocked`.
