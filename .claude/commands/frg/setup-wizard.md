@@ -261,7 +261,7 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 **Conditional follow-ups (if Conductor):**
 - "Which points stay interactive?" (multi-select, default none; offer **All** first): `breakdown`, `fix`, the other point ids of `_autonomous-mode.md` → "Interactive Points". Store as `DELIVERY_GATES`, space-separated `<point>=interactive` pairs (empty string for none), or `all` when the user picks **All** (every point except `context`).
 - "How does a finished feature reach the default branch?" — **Pull request** (the branch is pushed and a PR opened after your yes, or unasked when clean: `PR_APPROVAL` `auto`; you merge; needs an authenticated `gh`) or **Local** (the feature is squashed on its branch; you merge). Default: **Pull request** when `git remote get-url origin` is a `github.com` URL and `gh auth status` succeeds, else **Local** (pull requests are GitHub-only). Store as `MERGE_MODE` (`pr` | `local`).
-- Pull request only: "Run an independent /frg:review-pr after each pull request opens?" — **Yes** (default; a separate session, extra cost per PR) or **No**. Store as `REVIEW_PR_AFTER_OPEN` (`on` | `off`).
+- "Run an independent /frg:review-pr on each finished feature?" — **Yes** (default; extra cost) or **No**. Store as `REVIEW_PR_AFTER_OPEN` and `REVIEW_BEFORE_PUSH` (`on` | `off`).
 - "Is there a roadmap file listing the features in order?" (optional): a markdown table with `ID`, `Title`, `Depends on` columns. Store its path as `ROADMAP_FILE`, or an empty string.
 - `PUSH_REMOTE` (default `origin`) and `PUSH_BRANCH_PREFIXES` (default `spec/ fix/ refactor/ chore/`) are written with their defaults; mention that they can be edited.
 
@@ -518,6 +518,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
   "DELIVERY_GATES": "",
   "MERGE_MODE": "pr",
   "REVIEW_PR_AFTER_OPEN": "on",
+  "REVIEW_BEFORE_PUSH": "on",
   "PR_VIEW_COMMAND": "gh pr view <N> --json number,title,body,author,headRefName,headRefOid,baseRefName,url,closingIssuesReferences",
   "PR_DIFF_COMMAND": "gh pr diff <N>",
   "PR_SEARCH_COMMAND": "gh pr list --search \"<KEY> in:title\" --state all --json number,title,url",
@@ -535,7 +536,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
 
 **Required keys**: `PROJECT_NAME`, `PROJECT_TYPE`, `FRAMEWORK`, `LANGUAGE`, `BUILD_TOOL`, `BUILD_COMMAND`, `TYPE_CHECK_COMMAND`, `LINT_COMMAND`, `SOURCE_ROOT`, `PROJECT_MODE`, `ARCHITECTURE`, `ERROR_HANDLING`, `API_LAYER`, `STATE_MANAGEMENT`, `STYLING`, `MONOREPO_TOOL`, `TESTING`, `PROJECT_PATHS`, `PROJECT_STRUCTURE`, `DEV_COMMANDS`, `AGENT_LIST`, `WRAPPER_MODE_SECTION`, `COMMIT_ATTRIBUTION`, `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY`, `AC_VERIFICATION`, `AC_VERIFICATION_URL`, `AC_VERIFICATION_API_BASE`, `DEFAULT_BRANCH`, `TYPE_SAFETY_RULES`.
 
-**Optional delivery keys** (Question 9; a missing key means its default, so older configs need no migration): `DELIVERY_MODE` (`interactive` | `autonomous`; missing = `interactive`), and in autonomous mode `DELIVERY_GATES`, `MERGE_MODE`, `PR_APPROVAL`, `REVIEW_PR_AFTER_OPEN`, `ROADMAP_FILE`, `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`. Every value is a JSON string, as for the other keys.
+**Optional delivery keys** (Question 9; a missing key means its default, so older configs need no migration): `DELIVERY_MODE` (`interactive` | `autonomous`; missing = `interactive`), and in autonomous mode `DELIVERY_GATES`, `MERGE_MODE`, `PR_APPROVAL`, `REVIEW_PR_AFTER_OPEN`, `REVIEW_BEFORE_PUSH`, `ROADMAP_FILE`, `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`. Every value is a JSON string.
 
 **Optional review keys** (Question 10; a missing key means its default): `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF`, `PR_REMOTE`, `PR_CHECK_COMMAND` (never proposed: it runs the PR author's code; `_review-pr-config.md`), `ISSUE_TRACKER` (`jira` | `github` | `none`), `ISSUE_KEY_PATTERN`, and for Jira `JIRA_MCP_SERVER`, `JIRA_SITE`. Write the user's answers as JSON strings; every Question 10 key that is skipped or does not apply is `""`, never `"N/A"` (the rule below is for the other keys). Placeholders `<N>` and `<KEY>` stay literal: commands replace them at run time.
 

@@ -273,7 +273,7 @@ Update `.claude/wip.md` — change Phase to `8 (Report & Clean Up)`.
 
 ### 8.1: Final Commit
 
-Commit a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash all `[WIP]` and `[checkpoint]` commits of this fix into one:
+A ratchet grew by a copy or suppression the user keeps: write the new count into `baselineFile` by hand. Commit it or a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash all `[WIP]` and `[checkpoint]` commits of this fix into one:
 ```
 python3 scripts/forge/wip-commits.py squash workspace --wip -m "fix([area]): [concise description of what was fixed]"
 ```

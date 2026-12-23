@@ -21,7 +21,9 @@ Scope: only tasks that turned `Complete` between the merge base of HEAD with the
 `.claude/quality-profile.json`, or `--base`) and the working tree, untracked files included. Historical features are never re-checked; a task
 index untouched by the branch is read only for a task whose file changed. After `/frg:finalize` squashes the branch into one commit the subject no longer
 names a task, so the commit evidence is required only when the range has more than one non-merge commit (a pull
-request merge ref adds a merge commit on top of the squashed one); the Completion Notes check always applies.
+request merge ref adds a merge commit on top of the squashed one). Fixes may follow the squash: a task that is Complete in
+a commit without `[WIP]` or `[checkpoint]` that holds the feature's `summary.md` needs no commit of its own, a later one
+does. The Completion Notes check always applies.
 
 When `integrationRef` is unset and no `--base` is given, the base is the first of `origin/<DEFAULT_BRANCH>` and
 `<DEFAULT_BRANCH>` (`.claude/project-config.json`) that resolves. When none does, nothing can be checked: exit 2.
@@ -149,8 +151,24 @@ def check(repo: str, base: str) -> tuple[list[str], int]:
             file_new.add((match.group(1), match.group(2)))
     problems: list[str] = []
     for feature, number in sorted(readme_new | file_new):
-        problems.extend(task_problems(repo, base, feature, number, subjects))
+        squashed = len(subjects) > 1 and complete_in_squash(repo, f"{merge_base}..HEAD", feature, number)
+        problems.extend(task_problems(repo, base, feature, number, [] if squashed else subjects))
     return problems, len(readme_new | file_new)
+
+
+def complete_in_squash(repo: str, span: str, feature: str, number: str) -> bool:
+    """Whether a squash commit of the feature in `span` holds the task as Complete."""
+    folder = f"specs/{feature}"
+    for line in git_read.text(repo, "log", "--no-merges", "--format=%H %s", span, "--", f"{folder}/summary.md").splitlines():
+        commit, _, subject = line.partition(" ")
+        if re.match(r'(Revert ")*\[(WIP|checkpoint)\]', subject):
+            continue
+        index = git_read.try_text(repo, "show", f"{commit}:./{folder}/tasks/README.md") or ""
+        files = git_read.paths(repo, "ls-tree", "--name-only", commit, "--", f"{folder}/tasks/")
+        texts = [git_read.text(repo, "show", f"{commit}:./{path}") for path in files if os.path.basename(path).startswith(f"{number}-")]
+        if number in complete_ids(index) or any(is_complete(task_status(text)) for text in texts):
+            return True
+    return False
 
 
 def review_verdict(path: str) -> str | None:

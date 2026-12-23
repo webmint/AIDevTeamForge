@@ -360,7 +360,10 @@ class Project:
     # -- documents that are gone
 
     def removed(self) -> List[Tuple[Doc, str]]:
-        """The documents deleted from `docs/` within a year, newest first, each with the revision that still has it."""
+        """The documents deleted from `docs/` within a year, newest first, each with the revision that still has it.
+        No repository or no commit: nothing was removed."""
+        if git_read.try_text(self.root, "rev-parse", "--verify", "--quiet", "HEAD") is None:
+            return []
         log = git_read.text(self.root, "log", "--since=1.year", "--diff-filter=D", "-M", "--name-only", "--relative",
                             "--format=%x01%P", "-z", "--", "docs")
         found: Dict[str, Tuple[Doc, str]] = {}

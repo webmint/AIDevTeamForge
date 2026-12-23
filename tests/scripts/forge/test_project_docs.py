@@ -172,6 +172,18 @@ class LinksBetweenDocuments(Case):
 
 
 class Removed(Case):
+    def test_no_history_means_nothing_was_removed(self):
+        fresh = tempfile.mkdtemp(prefix="pd-nohist-")
+        self.addCleanup(shutil.rmtree, fresh, True)
+        os.makedirs(os.path.join(fresh, "docs"))
+        for init in (False, True):
+            if init:
+                subprocess.run(["git", "init", "-q", fresh], check=True)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = pd.main(["removed", "--root", fresh])
+            self.assertEqual((code, "no document was removed" in out.getvalue()), (0, True), init)
+
     def test_removed_documents_are_listed_with_the_command_that_prints_them(self):
         self.write("docs/old notes.md", "# Orders\n\nWhy ids are kept.\n")
         self.write("docs/moved.md", "# Moved\n\nThis one only gets another name.\n")

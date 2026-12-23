@@ -237,6 +237,57 @@ class Standalone(Case):
         self.assertFalse(os.path.exists(old))
         self.assertTrue(os.path.exists(fresh))
 
+    def test_a_local_range(self):
+        fork = self.git("rev-parse", "main").strip()
+        self.write("src/b.ts", "later on the base\n")
+        self.git("add", "src/b.ts")
+        self.git("commit", "-q", "-m", "later")
+        code, out, err = self.run_script("add", "main...pr")
+        self.assertEqual((code, err), (0, ""))
+        lines = dict(line.split(": ", 1) for line in out.splitlines())
+        self.assertEqual(list(lines), ["base", "head", "tree", "root"])
+        self.assertEqual((lines["base"], lines["head"]), (fork, self.git("rev-parse", "pr").strip()))
+        self.assertEqual(self.read(lines["tree"], "src/a.ts"), "export const a = 2\n")
+        self.assertEqual(self.read(lines["tree"], "CLAUDE.md"), "local rules\n")
+        self.assertEqual(self.run_script("remove", lines["root"]), (0, "", ""))
+        self.git("tag", "pr", "main")  # a tag of the branch's name is not the branch
+        self.assertIn(f"head: {lines['head']}\n", self.run_script("add", "main...pr")[1])
+
+    def test_a_range_that_cannot_be_reviewed(self):
+        for span, said in (("main...gone", "no such commit or branch"), ("main...", "not a range"), ("...pr", "not a range"),
+                           ("a...b...c", "not a range"), ("a...-b", "not a range"), ("^main...pr", "not a range"), ("main..pr", "neither a PR number"),
+                           ("pr...main", "main has no commit that pr lacks"), ("PROJ-7", "neither a PR number")):
+            code, out, err = self.run_script("add", span)
+            self.assertEqual((code, out), (2, ""), span)
+            self.assertIn(said, err)
+        self.assertEqual(os.listdir(self.temp), [])
+
+    def test_the_authors_records_are_not_in_it(self):
+        self.git("switch", "-q", "-f", "pr")
+        records = ("specs/007-x/spec.md", "specs/007-x/gates/spec.citations.txt", "specs/007-x/runs/review.md", "bugs/001-a.md",
+                   "research/a.md", "audits/a.md", "decompositions/a.md")
+        for path in (*records, "specs/total.spec.ts", "research/model.py", "src/specs/a.md"):
+            self.write(path, "x\n")
+        self.git("add", "-f", *records, "specs", "research", "src")
+        self.git("commit", "-q", "-m", "records")
+        self.git("update-ref", REF, "HEAD")
+        self.git("switch", "-q", "-f", "main")
+        for tree in (self.add()[0], dict(line.split(": ", 1) for line in self.run_script("add", "main...pr")[1].splitlines())["tree"]):
+            for path in records:
+                self.assertFalse(os.path.exists(os.path.join(tree, path)), path)
+            for path in ("specs/total.spec.ts", "research/model.py", "src/specs/a.md"):
+                self.assertTrue(os.path.exists(os.path.join(tree, path)), path)
+
+    def test_remove_all_takes_what_a_dead_review_left(self):
+        mine = os.path.join(self.temp, "mine")
+        self.git("worktree", "add", "-q", "--detach", mine)
+        self.add()
+        self.add()
+        self.assertEqual(self.run_script("remove", "--all"), (0, "", ""))
+        self.assertEqual(os.listdir(self.temp), ["mine"])
+        self.assertEqual(self.run_script("remove", "--all"), (0, "", ""))
+        self.assertEqual(self.run_script("remove")[0], 2)
+
     def test_errors_leave_nothing(self):
         self.assertEqual(self.run_script("add", "8")[0], 2)
         self.assertEqual(self.run_script("add", "7; rm")[0], 2)
@@ -250,6 +301,13 @@ class Standalone(Case):
 
 class Wrapper(Case):
     source = "app"
+
+    def test_a_local_range_is_of_the_source_repository(self):
+        code, out, err = self.run_script("add", "main...pr")
+        self.assertEqual((code, err), (0, ""))
+        lines = dict(line.split(": ", 1) for line in out.splitlines())
+        self.assertEqual(lines["tree"], os.path.join(lines["root"], "app"))
+        self.assertEqual(self.read(lines["tree"], "src/a.ts"), "export const a = 2\n")
 
     def test_the_source_is_left_as_the_pull_request_has_it(self):
         tree, root = self.add()

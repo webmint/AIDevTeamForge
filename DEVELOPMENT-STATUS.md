@@ -19,7 +19,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `verify` checks every acceptance criterion and the integration of the tasks.
 - `finalize` closes a feature: squashes commits, writes feature docs, records what to learn.
 - `fix` handles a small bug or a small change without a plan.
-- `review-pr` reviews a pull request that has no spec.
+- `review-pr` reviews a pull request or a local range of commits, without a spec.
 - `security` is a security review.
 - `audit` is the adversarial audit of the codebase and keeps a findings register.
 - `decompose` splits a large intent into tracker tickets, each ready for `research`.
@@ -41,7 +41,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
-- `_review-after-pr` runs the independent `review-pr` after a pull request opens.
+- `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
 - `_source-repo` holds the extra steps in wrapper mode.
 - `_specify-checks` holds what every spec asks before it is saved.
 - `_project-docs` is the one structure of every document under `docs/`, where it goes, and how to write in it.
@@ -74,7 +74,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, and checks and stamps documents.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
-- Pull requests: `pr-tree.py` checks a pull request's head out into a temporary directory for its review.
+- Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
