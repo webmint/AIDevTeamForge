@@ -64,9 +64,11 @@ After these a document may keep sections of its own: the canonical sources regis
 
 ## Where a Document Goes
 
-The documents of areas mirror the source tree, so whoever knows the code knows where its document is: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. A folder of a technical layer (`services/`, `components/`) is no area: an area spread over such folders at the top of the source has `docs/features/<area>.md`. Do not work the place out: `python3 scripts/forge/project-docs.py place <the area's source paths>` prints it. A part in `<>` is yours to name.
+The documents of areas mirror the source tree, so whoever knows the code knows where its document is: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. A folder of a technical layer (`services/`, `components/`) is no area: an area spread over such folders has `docs/features/<area>.md`. Do not work the place out: `python3 scripts/forge/project-docs.py place <the area's source paths>` prints it. A part in `<>` is yours to name.
 
-- **An area that has a document keeps it**, wherever it lies: update that one (`project-docs.py index --for <paths>` names it). A document is moved only when the user agreed.
+- **`exists: <document>`** below the place: the area has that one. Update it; write a new one only for a part that a request would name separately.
+- **`the project's own: <document>`** below the place: a document written by hand has the area's place. Read it: when it describes this code, update it, otherwise leave it alone and write yours at the printed place.
+- **An area that has a document keeps it**, wherever it lies: update that one. A document is moved only when the user agreed.
 - **One document per module or area**, not per folder: a part gets its own when a request would name it separately.
 - **Behaviour across modules** is described in the document of the module that starts it; the others link to it.
 - `docs/overview.md`, `docs/architecture.md`, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have these places in every project, unless `DOCS_LAYOUT` in `.claude/project-config.json` says otherwise (it can fix the place of area documents too): `project-docs.py places` prints where each kind goes, and every command that names one of these paths means that place.

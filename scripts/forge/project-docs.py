@@ -3,17 +3,21 @@
 
 The document of an area goes where its code is in the source tree: `src/billing/` has `docs/billing.md`, and
 `packages/core/src/auth/` has `docs/packages/core/auth.md`; `place` prints it. A directory of a technical layer
-(`services/`, `components/`; `LAYERS` below) is no area: code laid out by layer has `docs/features/<area>.md`. The
+(`services/`, `components/`; `LAYERS` below) is no area: code laid out by layer has `docs/features/<area>.md`, and a file
+in a layer of a module belongs to the module (`src/billing/services/invoice.ts`: `docs/billing.md`). In a Java, Kotlin,
+Scala or Groovy tree the area starts below `src/main/java/com/acme/`. The
 overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places. `DOCS_LAYOUT` in
 `.claude/project-config.json` replaces the place of a kind (overview, architecture, features, api, guides) by a path
 with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}`.
 
 The structure of a document (four header fields, seven sections) is defined in `.claude/commands/_project-docs.md`.
 The script looks at the `.md` files of `docs/features/`, `docs/api/` and `docs/guides/` and the other fixed places (or
-those of `DOCS_LAYOUT`); and, anywhere under `docs/`, at a file with at least two of the header fields, and at one whose
-path mirrors a source directory or file (`docs/packages/core/auth.md`: `packages/core/auth/`, with a `src/` at any
-position, or `auth.ts` there; names are compared in kebab-case, a file at the top of the source root does not count).
-Other `.md` files under `docs/` belong to the project: they are never checked, only `index` names them.
+those of `DOCS_LAYOUT`); and, anywhere under `docs/`, at a file with at least two of the header fields, and at one that
+mirrors a source directory or file: its path does (`docs/packages/core/auth.md`: `packages/core/auth/`, with a `src/` at
+any position, or `auth.ts` there; names are compared in kebab-case; tests, the files at the top of the source root and the
+directories beside its `src/`, such as `infra/`, do not count), and most of the source files and directories its text names
+lie there. So a page on how to deploy is not taken for the document of `src/deployment/`. Other `.md` files under `docs/` belong to the project: they are never checked,
+only `index` and `place` name them.
 
 Usage:
   python3 scripts/forge/project-docs.py index [--for <path> ...] [--root <dir>]
@@ -23,13 +27,16 @@ Usage:
       whose text names one of the paths, or without `--for` only how many there are.
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
-      for the caller to name: the paths lie in several places, or name a layer only.
+      for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
+      is there already: `exists: <doc>`, the area's document (at that place, or its sources hold all the paths), and
+      `the project's own: <doc>`, another document at the area's place; the place printed is then in `docs/features/`.
   python3 scripts/forge/project-docs.py places [--root <dir>]
       Where each kind of document goes, one `<kind>: <path>` line each.
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
       The problems of every document (or of those named), then the stale ones with the source files that changed.
   python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
-      Checks each document and writes its `**Checked**` line; a document with a problem is not written.
+      Checks each document and writes its `**Checked**` line; a document with a problem is not written, and one that is
+      not under `docs/` is refused.
 
 Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
 does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
@@ -63,9 +70,10 @@ import json
 import os
 import re
 import sys
-from typing import Dict, Iterable, List, NamedTuple, Optional, Pattern, Set, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Pattern, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comment_lint  # noqa: E402
 import git_read  # noqa: E402
 import quality_profile  # noqa: E402  (sibling module; path set above)
 import spec_refs  # noqa: E402
@@ -84,13 +92,15 @@ BY_SOURCE = ("where the code is in the source tree, or docs/features/<area>.md f
 # own subject (`templates`, `config`, `jobs`).
 LAYERS = frozenset(name for one in (
     "action adapter component composable constant controller decorator directive domain dto enum guard handler helper hook "
-    "interceptor interface lib mapper middleware mixin model page presentation reducer resolver route router schema screen "
+    "http interceptor interface lib mapper middleware mixin model page presentation reducer resolver route router schema screen "
     "selector serializer service store type typing util validator view").split() for name in (one, one + "s")) | frozenset(
     "application common dao daos entity entities infrastructure repository repositories shared utility utilities".split())
 # A directory below one of these is a package or a module, whatever its name (`packages/utils/`).
-CONTAINERS = frozenset(("apps", "crates", "modules", "packages", "plugins", "projects", "workspaces"))
+CONTAINERS = frozenset(("apps", "crates", "modules", "packages", "pkg", "plugins", "projects", "workspaces"))
 # File names that say nothing about the area, and the last words of a file name that do not belong to it.
 ENTRY_FILES = frozenset(("app", "index", "init", "main", "mod"))
+JVM_LANGUAGES = frozenset(("groovy", "java", "kotlin", "scala"))
+REVERSE_DOMAINS = frozenset(("app", "com", "dev", "io", "net", "org"))
 FILE_ROLES = LAYERS | {"module", "spec", "test"}
 NOT_SOURCE = (".claude", "docs", "specs")  # at the top of the source tree
 MAX_SUMMARY = 160
@@ -102,6 +112,7 @@ _PATH_RE = re.compile(r"^(?P<path>[\w@.+()\[\]-]*(?:/[\w@.+()\[\]-]+)*/?)(?::(?P
 _EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 _SYMBOL_RE = re.compile(r"^(?:[\w$]+(?:\.|::|#))*([A-Za-z_$][\w$]*[?!]?)(?:[(<].*)?$")
 _LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+_NAMED_RE = re.compile(r"[\w@+.-]+(?:/[\w@+.-]+)*")  # what may be a path in prose
 
 
 OLD_FORGE_HEADINGS = {
@@ -149,9 +160,19 @@ def kebab(name: str) -> str:
     return "-".join(re.findall(r"[^\W_]+", split)).lower()
 
 
-def mirror_key(parts: Iterable[str]) -> Tuple[str, ...]:
+def trim(parts: List[str]) -> List[str]:
+    """A path without what a JVM build puts between `src` and the areas: the source set, the language and the company's
+    reversed domain (`src/main/java/com/acme/billing`: `src/billing`)."""
+    for i in range(len(parts) - 2):
+        if parts[i] == "src" and parts[i + 2] in JVM_LANGUAGES:
+            rest = parts[i + 3:]
+            return parts[:i + 1] + (rest[2:] if len(rest) > 2 and rest[0] in REVERSE_DOMAINS else rest)
+    return parts
+
+
+def mirror_key(parts: List[str]) -> Tuple[str, ...]:
     """A path as it is compared between `docs/` and the source tree."""
-    return tuple(filter(None, (kebab(part) for part in parts if part != "src")))
+    return tuple(filter(None, (kebab(part) for part in trim(parts) if part != "src")))
 
 
 def file_area(name: str) -> str:
@@ -165,9 +186,15 @@ def file_area(name: str) -> str:
     return "" if len(words) == 1 and words[0] in ENTRY_FILES else "-".join(words)
 
 
+def inside(full: str, sources: Iterable[str]) -> bool:
+    """Whether a path is one of the sources or inside one."""
+    return any(full == s or full.startswith(s + os.sep) for s in sources)
+
+
 def overlap(full: str, sources: Iterable[str]) -> bool:
-    """Whether a path is one of the sources, inside one, or holds one."""
-    return any(full == s or full.startswith(s + os.sep) or s.startswith(full + os.sep) for s in sources)
+    """The same, or it holds one."""
+    sources = list(sources)
+    return inside(full, sources) or any(s.startswith(full + os.sep) for s in sources)
 
 
 class Project:
@@ -200,7 +227,7 @@ class Project:
         ours, others = [self.read(path) for path in placed], []
         for path in sorted(set(found) - set(placed)):
             doc = self.read(path)
-            (ours if len(doc.fields) > 1 or self.mirrored(path) else others).append(doc)
+            (ours if len(doc.fields) > 1 or self.about(doc, self.mirrored(path)) else others).append(doc)
         return ours, others
 
     @functools.cached_property
@@ -214,19 +241,49 @@ class Project:
         return next((kind for kind, place in self.places.items() if place.fullmatch(path)), None)
 
     @functools.cached_property
+    def _listed(self) -> List[str]:
+        """The files of the source tree, relative to the source root, without documents."""
+        listed = git_read.paths(self.source, "ls-files", "-c", "-o", "--exclude-standard")
+        return [path.rstrip("/") for path in listed if not path.endswith(".md")]
+
+    @functools.cached_property
+    def _by_name(self) -> Dict[str, Set[str]]:
+        """Their absolute paths and those of their directories, by the last part."""
+        names: Dict[str, Set[str]] = {}
+        for path in self._listed:
+            parts = path.split("/")
+            for n in range(1, len(parts) + 1):
+                names.setdefault(parts[n - 1], set()).add(os.path.join(self.source, *parts[:n]))
+        return names
+
+    def about(self, doc: Doc, sources: Set[str]) -> bool:
+        """Whether most of the files and directories the text names lie in these sources. A single word is no path:
+        `infra/` is as often the subject of a sentence as a place in the code."""
+        if not sources:
+            return False
+        lies_here = []  # per name that exists in the source tree
+        for name in {re.sub(r"^(?:\.\.?/)+", "", word).rstrip(".") for word in _NAMED_RE.findall(doc.text)}:
+            found = [full for full in self._by_name.get(name.split("/")[-1], ()) if full.endswith("/" + name)]
+            if found and ("/" in name or _EXT_RE.search(name)):
+                lies_here.append(any(inside(full, sources) for full in found))
+        return sum(lies_here) * 2 > len(lies_here)
+
+    @functools.cached_property
     def _tree(self) -> Dict[Tuple[str, ...], Set[str]]:
         """The source directories and files (absolute) by the path of the document that mirrors them, which is without
         `src`. Asked for only when a document outside the fixed places has no header."""
         tree: Dict[Tuple[str, ...], Set[str]] = {}
         folders = set()
-        for path in git_read.paths(self.source, "ls-files", "-c", "-o", "--exclude-standard"):
-            parts = path.rstrip("/").split("/")
-            if parts[0] in NOT_SOURCE or parts[0].startswith(".") or path.endswith(".md"):
+        for path in self._listed:
+            parts = path.split("/")
+            if parts[0] in NOT_SOURCE or parts[0].startswith(".") or comment_lint.TEST_PATH.search(path):
                 continue
             folders.update(tuple(parts[:n]) for n in range(1, len(parts)))
             stem = os.path.splitext(parts[-1])[0]
             if len(parts) > 1 and kebab(stem) not in ENTRY_FILES:  # the files at the top are mostly configuration
                 tree.setdefault(mirror_key(parts[:-1] + [stem]), set()).add(os.path.join(self.source, *parts))
+        if ("src",) in folders:
+            folders -= {parts for parts in folders if len(parts) == 1}  # beside it: `infra/`, `scripts/`
         for parts in folders:
             tree.setdefault(mirror_key(parts), set()).add(os.path.join(self.source, *parts))
         return tree
@@ -249,22 +306,36 @@ class Project:
             first = os.path.commonprefix([place[:-1] for place in places]) + [AREA]
         return f"docs/{'/'.join(first)}.md"
 
+    def placed(self, paths: List[str]) -> List[str]:
+        """The place, then what is there already."""
+        place, lines = self.place(paths), []
+        if place in [doc.path for doc in self.others()]:
+            lines = [f"the project's own: {place}"]
+            place = f"docs/features/{os.path.basename(place)}"
+        full = [self.absolute(path) for path in paths]
+        exists = [f"exists: {doc.path}" for doc in self.documents() if self.kind(doc.path) in (None, "features")
+                  and (doc.path == place or all(self.covers(doc, one, inside) for one in full))]
+        return [place, *exists, *lines]
+
     def _place(self, path: str) -> List[str]:
         """The place of one source, as the names below `docs/`."""
         full = self.absolute(path)
         if full != self.root and not full.startswith(self.root + os.sep):
             raise DocsError(f"not in the project: {path}")
         base = self.repository(full)
-        parts = [] if full == base else os.path.relpath(full, base).split(os.sep)
+        parts = [] if full == base else trim(os.path.relpath(full, base).split(os.sep))
         planned = not os.path.exists(full) and not path.endswith("/") and _EXT_RE.search(path)
         stem = file_area(parts.pop()) if parts and (os.path.isfile(full) or planned) else ""
         found: List[Tuple[str, bool]] = []  # each name, and whether it is a layer
+        module = False  # inside a module; a package with a `src/` of its own, or `app/`, is a source tree
         for i, part in enumerate(parts):
             name = kebab(part)
             package = (i > 0 and parts[i - 1] in CONTAINERS) or parts[i + 1:i + 2] == ["src"]
             if name and part != "src":
-                found.append((name, name in LAYERS and not package))
-        if stem and (not found or found[-1][1]):
+                layer = name in LAYERS and not package
+                found.append((name, layer))
+                module = module if layer else name not in ENTRY_FILES and parts[i + 1:i + 2] != ["src"]
+        if stem and (not found or found[-1][1] and not module):
             found.append((stem, False))
         if not found:
             return [AREA]
@@ -396,13 +467,13 @@ class Project:
 
     # -- what a document covers
 
-    def covers(self, doc: Doc, full: str) -> bool:
+    def covers(self, doc: Doc, full: str, relation: Callable[[str, Iterable[str]], bool] = overlap) -> bool:
+        """Whether the document is about this path; `relation` is the one the path must have to its sources."""
         if not doc.free_form:
-            sources = [self.absolute(p) for p in doc.sources]
-            return overlap(full, sources)
+            return relation(full, [self.absolute(p) for p in doc.sources])
         kind = self.kind(doc.path)
         if self.names(doc, full) or kind is None:
-            return self.names(doc, full) or overlap(full, self.mirrored(doc.path))
+            return self.names(doc, full) or relation(full, self.mirrored(doc.path))
         stem = os.path.splitext(os.path.basename(doc.path))[0]
         return kind not in ("overview", "architecture") and stem in self.shown(full).split("/")
 
@@ -560,6 +631,9 @@ def check(project: Project, names: List[str]) -> int:
 
 
 def stamp(project: Project, names: List[str]) -> int:
+    for name in names:
+        if not inside(os.path.normpath(os.path.join(project.root, name)), [os.path.join(project.root, "docs")]):
+            raise DocsError(f"not under docs/ of this project: {name}")
     code = 0
     for name in names:
         doc = project.read(name)
@@ -605,7 +679,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("\n".join(f"{kind}: {place}" for kind, place in places.items()))
             return 0
         if args.verb == "place":
-            print(project.place(args.docs))
+            print("\n".join(project.placed(args.docs)))
             return 0
         if args.verb == "index":
             return index(project, args.paths)

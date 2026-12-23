@@ -213,7 +213,7 @@ It works in four steps:
 
 ### Where a document goes
 
-The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Code laid out by technical layer has no folder per area, so an area spread over `components/`, `services/` and the like has `docs/features/<area>.md`. The plan shows every document with its place before anything is written. The overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places.
+The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Code laid out by technical layer has no folder per area, so an area spread over `components/`, `services/` and the like has `docs/features/<area>.md`. In a Java, Kotlin, Scala or Groovy tree the area starts below `src/main/java/com/acme/`. The plan shows every document with its place before anything is written. The overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places.
 
 Documents you already have stay where they are: an area that has one gets no second, and nothing is moved without asking you. For another arrangement set `DOCS_LAYOUT` in [the project config](#2-claudeproject-configjson).
 
