@@ -37,7 +37,7 @@ specs/
       002-short-task-title.md
       003-short-task-title.md
     reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py);
-                                   # accepted.md: what /frg:fix's review accepted (comment-lint false positives, kept copies)
+                                   # accepted.md: what /frg:fix's review accepted (comment-lint false positives, kept copies and suppressions)
                                    # and the independent review's findings the user left, with the reason
     review.md                      # Review findings: security, performance, tests (/frg:review)
     verification.md                # Verify report (/frg:verify)
@@ -163,6 +163,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Files changed**: [actual files]
 **Contract**: Expects [X/Y verified] | Produces [X/Y verified]
 **Reuse checks**: [the agent's `Reuse check:` lines, one per new exported symbol, or "none"]
+**Suppressions**: [the agents' `Suppression:` lines, or "none"]
 **Notes**: [as `.claude/commands/_writing.md` → "Tasks" says]
 ```
 

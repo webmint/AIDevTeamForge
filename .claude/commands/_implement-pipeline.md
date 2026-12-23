@@ -25,7 +25,7 @@ Each caller gives these once, in its "Shared Steps" section:
 ## Rules for the Whole Run
 
 1. **Always delegate**: agents write the product code (the implementer, a repair agent); you never edit a source file yourself.
-2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) runs as a separate agent every time, never as a self-review. The report states each verdict.
+2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) is a separate agent every time, never a self-review. The report states each verdict.
 3. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. It is gitignored: never force-add it (`git add -f`).
 4. **Fresh agents**: every repair and every re-review is a new agent (review repairs at the effort "Repair effort" sets) with only facts in its prompt, never a SendMessage to one launched earlier.
 
@@ -37,9 +37,9 @@ Before writing any code, after the caller's own checks:
 2. **Memory check**: does MEMORY.md warn about similar changes or this area?
 3. **File state check**: are the target files clean (`git status`) and in the expected state (for a task: no unexpected changes since the breakdown was created)? For a new file: does its directory exist, or does this change or an earlier task create it?
 
-If any check fails, stop and tell the user the specifics.
+If one fails, stop and tell the user the specifics.
 
-**Clean start**: nothing staged (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
+**Clean start**: nothing staged (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
 0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
@@ -85,12 +85,12 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 ## Implementer Rules
 
-Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own (`CLAUDE.md` → "Prompts for Agents").
 ```
 2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them
 3. Known pitfalls for this area: [from MEMORY.md]
-4. Every file you change must pass the project's type checker (see Type Check Command in CLAUDE.md)
-5. Every file you change must pass the project's linter (see Lint Command in CLAUDE.md)
+4. Every file you change must pass the project's type checker and linter (commands: CLAUDE.md)
+5. A comment or annotation that switches a check off (lint, types) is tried before it is kept: take out each one you added, run that check on the file, put one back only for an error it then reports (no such command: none). Report each: `Suppression: <file:line> — without it: <the error line>`. Unless the user's answer in your prompt keeps it, also run `python3 scripts/forge/ratchet.py check`: when a count of suppressions `GREW`, stop and report the line
 6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors; inline comments only for a why, an invariant, a non-obvious decision or a keep-in-step file; never ids (ticket, spec, AC, plan, decision, task, phase), `§`, history, dates, branches, runbooks or dependency internals in a comment; no restating comments or banners; test titles keep AC ids
 7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol that a `Reuse` field in your prompt decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless your prompt keeps it by the user's answer (rule 1)
 8. Tests: follow `.claude/commands/_test-rules.md`
@@ -103,7 +103,7 @@ How you write the prompt's `## Reuse` section (after the task's `Reuse` field, f
 
 ## Verify
 
-**The agent stopped.** Read the report of the implementing or repairing agent first. When it says that it stopped, left a step out or needs an answer (a copy it may not make, a type decided otherwise, stored data it may not delete, a contract it would have to change), run no check and no repair: a fresh agent would be pushed past that reason. Write `Stopped: <reason>` under the marker's `## Started`. Show the reason, ask how to go on, add the answer verbatim to `<ASKED>` and `<OPEN>` (for stored data as `user approved: Q-N — <the answer>`, recorded in `history.md`), take the line out and relaunch the agent. Autonomous mode: keep the marker and return `blocked` with `blockers: STOP 1 (<what needs the user's approval>)`, or `STOP 6 (<agent> stopped: <reason>)` for a gap in the plan or the task.
+**The agent stopped.** Read the report of the implementing or repairing agent first. When it says that it stopped, left a step out or needs an answer (a copy it may not make, a suppression that grows a ratchet, a type decided otherwise, stored data it may not delete, a contract it would have to change), run no check and no repair. Write `Stopped: <reason>` under the marker's `## Started`. Show the reason, ask how to go on, add the answer verbatim to `<ASKED>` and `<OPEN>` (for stored data as `user approved: Q-N — <the answer>`, recorded in `history.md`), take the line out and relaunch the agent. Autonomous mode: keep the marker and return `blocked` with `blockers: STOP 1 (<what needs the user's approval>)`, or `STOP 6 (<agent> stopped: <reason>)` for a gap in the plan or the task.
 
 After the caller lists its own checks, run these. Run each command check through `scripts/forge/gate.sh <GATE>-<check> -- <command>`:
 
@@ -111,16 +111,16 @@ After the caller lists its own checks, run these. Run each command check through
 2. **Type checker passes**: run the Type Check Command from CLAUDE.md.
 3. **Linter passes**: run the Lint Command from CLAUDE.md on all changed files; a change to the registry document (`canonicalSources` → `doc`) also runs `python3 scripts/forge/check-canonical-sources.py`.
 4. **Project builds** (if Build Command is specified in CLAUDE.md): run the build command; wrapper mode: inside the Source Root. `/frg:implement` only: **Batch mode** (1.1: any form but a single task): skip the build here; it runs in the batch gate at the end of each wave (`_multi-task-continuation.md` → "Batch Gate"). **Single-task mode**: with a `Batch gate pending:` line in `.claude/session-state.md`, also run the full test suite here; remove the line when both pass.
-5. **Affected tests pass** (also in batch mode; the full suite runs in the batch gate): run the tests of the changed files, found by the repository's conventions (constitution 3.4 and the existing tests), with the test command of CLAUDE.md's Development Commands (or one detected from package.json or the build file); with no such files or no runner, skip.
+5. **Affected tests pass** (also in batch mode; the full suite runs in the batch gate): run the tests of the changed files, found by the repository's conventions (constitution 3.4, the existing tests), with the test command of CLAUDE.md (or one from package.json or the build file); no such files or no runner: skip.
 6. Wrapper mode: `_source-repo.md` → "Isolation".
 
-**Build caches**: when the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel), use its cache-bypass flag (`--force`, `--skip-nx-cache`, `--rerun-tasks`) whenever the change touched code that other packages import: a cache hit can report green on unchecked code.
+**Build caches**: when the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel), use its cache-bypass flag (`--force`, `--skip-nx-cache`, `--rerun-tasks`) when the change touched code other packages import: a cache hit can be green on unchecked code.
 
 **If all checks pass** → the caller's next phase.
 
 **If any check fails** → the self-repair loop (max 3 attempts). For each attempt:
 1. Collect the error output of every failed check.
-2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; the caller's repair inputs; and: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed. Do not commit."**
+2. Launch a **repair agent** with the Agent tool: the agent `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; "Implementer Rules" 5; the caller's repair inputs; and: **"Fix ONLY these errors. Do not add features, refactor, or change scope. Stay within the files listed. Do not commit."**
 3. Run "WIP Commit" (`repair attempt [M]/3`).
 4. Re-run ALL the checks.
 
@@ -131,7 +131,7 @@ After the caller lists its own checks, run these. Run each command check through
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 Launch the **code-reviewer** agent on all changed files, with "Report only; edit no file but item 10's record." and:
-1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits).
+1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits), and the agents' `Suppression:` lines, or "none".
 2. `<ASKED>`.
 3. The path `constitution.md` (read it whole; check the diff against every applicable rule).
 4. Relevant entries from `.claude/memory/MEMORY.md`.
@@ -154,17 +154,17 @@ Warning (should fix): [file:line] — [description]
 Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the Warnings go to <OPEN>) · 3. Stop (keep WIP state)
 ```
 
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the copies list of a diagnosis the user approved) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred ("Instruction and config files" below excepted). Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review, never folded into it. When the "Verify" checks fail after the Warning repair run, return to the commit that run started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and the 3-attempt loop does not apply.
+**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the copies list of a diagnosis the user approved) goes to `<OPEN>`, quoting the decision and its source. Nothing else is deferred ("Instruction and config files" below excepted). Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review. When the "Verify" checks fail after the Warning repair run, return to the commit that run started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and the 3-attempt loop does not apply.
 
 Wait for the user's response:
 - **Address now**: launch a repair agent (`<AGENT>`) with the findings verbatim, `<ASKED>`, `<SCOPE>`, the implementer prompt's `## Reuse` section and the "Implementer Rules" 2–9, and: "Fix these findings and nothing else. A finding that names a copy is fixed by extracting the shared definition, also in its direct consumers outside the listed files (they join `<SCOPE>`). Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
-  - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
+  - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. Still BLOCK: STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix. A real defect in code outside the change, whatever its severity, goes to `<OPEN>`.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
   - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed.
-- **Continue**: only with no Critical issues. Go on with the Warnings in `<OPEN>`.
-- **Stop**: keep the WIP marker and commits. Report the state for manual handling.
+- **Continue**: only with no Critical. The Warnings go to `<OPEN>`.
+- **Stop**: keep the WIP marker and commits; report the state.
 
 ## Report Block
 
@@ -182,4 +182,4 @@ Wait for the user's response:
 
 ## Memory
 
-If anything noteworthy happened (a gotcha, a root cause likely to recur, a non-obvious technique), update `.claude/memory/MEMORY.md`; routine work is not recorded. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md as 8.1 does.
+Something noteworthy (a gotcha, a root cause likely to recur, a non-obvious technique) goes into `.claude/memory/MEMORY.md`; routine work does not. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md.

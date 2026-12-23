@@ -29,7 +29,7 @@ Use `/frg:specify` instead when:
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
 
 Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
 
@@ -273,7 +273,7 @@ Update `.claude/wip.md` — change Phase to `8 (Report & Clean Up)`.
 
 ### 8.1: Final Commit
 
-Commit a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash all `[WIP]` and `[checkpoint]` commits of this fix into one:
+A ratchet grew by a copy or suppression the user keeps: write the new count into `baselineFile` by hand. Commit it or a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash all `[WIP]` and `[checkpoint]` commits of this fix into one:
 ```
 python3 scripts/forge/wip-commits.py squash workspace --wip -m "fix([area]): [concise description of what was fixed]"
 ```
