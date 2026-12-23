@@ -39,12 +39,12 @@ Before writing any code, after the caller's own checks:
 
 If any check fails, stop and tell the user the specifics.
 
-**Clean start**: nothing staged in the workspace (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
+**Clean start**: nothing staged (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: STOP 5, since a dirty shared tree is outside any one spec and going on could commit or delete the user's files: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
 0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
-1. **Snapshot** (standalone mode only): keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
-2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`. Wrapper mode: then `_source-repo.md` → "Checkpoint".
+1. **Snapshot**: keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
+2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`; HEAD already is an empty `[checkpoint]` commit (a run died before its marker): use that one. Wrapper mode: then `_source-repo.md` → "Checkpoint".
 3. Write `.claude/wip.md`:
    ```markdown
    # Work In Progress
@@ -62,18 +62,18 @@ Then:
 
    ## Rollback Point
    Commit: [hash of the checkpoint commit]
+   Branch: [`git branch --show-current`]
 
    ## Source Repo Checkpoint
    Commit: [$SOURCE_CHECKPOINT or N/A for standalone]
    Branch: [source branch or N/A]
    [wrapper mode: Clean start: yes]
 
-   [standalone mode only; wrapper mode writes no such section:]
    ## Changed Before the Run
    [the snapshot's lines, or none]
    ```
 
-**The checkpoint's base**: the squash and a rollback reset to `<checkpoint>^` when the checkpoint commit is empty (`git diff --quiet <checkpoint>^ <checkpoint>` exits 0), else to `<checkpoint>` (a checkpoint made before 1.67.0 holds whatever was staged then). The source repository's base: `_source-repo.md` → "Checkpoint".
+A squash and a rollback go through `scripts/forge/wip-commits.py`, which reads this marker: never `git reset` by hand.
 
 ## WIP Commit
 
@@ -160,7 +160,7 @@ Wait for the user's response:
 - **Address now**: launch a repair agent (`<AGENT>`) with the findings verbatim, `<ASKED>`, `<SCOPE>`, the implementer prompt's `## Reuse` section and the "Implementer Rules" 2–9, and: "Fix these findings and nothing else. A finding that names a copy is fixed by extracting the shared definition, also in its direct consumers outside the listed files (they join `<SCOPE>`). Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
   - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. If still BLOCK after this second review, STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
   - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
-  - **Suggestion / Info**: record in the report; do not fix.
+  - **Suggestion / Info**: record in the report; do not fix. A real defect in code outside the change, whatever its severity, goes to `<OPEN>`.
   - **Repair effort**: launch the repair agent with the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
   - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed.
 - **Continue**: only with no Critical issues. Go on with the Warnings in `<OPEN>`.

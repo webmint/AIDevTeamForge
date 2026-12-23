@@ -18,7 +18,7 @@ Optional columns the check reads when present:
                            form is also allowed; empty when the concept has no literal shape. The check compiles
                            every pattern
 Every backticked token that looks like a repository path (contains `/`; a trailing `:<line>[-<line>]` or `#<anchor>` is
-ignored) must exist (from the project root or, in a wrapper project, the source root), anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
+ignored), or that names an existing file whatever its characters, is a path. It must exist (from the project root or, in a wrapper project, the source root), anywhere in the row; an anchor on a markdown path must match one of its headings. Every other
 backticked token in the Single definition cell is a symbol and must occur in at least one of the paths of that cell,
 so a rename or a moved definition fails the check. Each row must cite at least one existing path.
 
@@ -121,10 +121,14 @@ def anchors(path: str) -> set[str]:
         return {slug(m.group(1)) for m in re.finditer(r"^#{1,6}\s+(.+?)\s*$", handle.read(), re.MULTILINE)}
 
 
-def path_of(token: str) -> str | None:
-    """Return the repository path a backticked token names, or None when it is a symbol."""
+def path_of(token: str, repo: str | None = None) -> str | None:
+    """Return the repository path a backticked token names, or None when it is a symbol. With `repo`, a token of another
+    shape (`src/my page/view.ts`, `app/(shop)/page.tsx`) is a path when it exists there."""
     candidate = SUFFIX.sub("", token.strip())
-    return candidate if PATH.match(candidate) else None
+    if PATH.match(candidate):
+        return candidate
+    odd = repo is not None and "/" in candidate and candidate[0] not in "/." and not re.search(r"[*?]", candidate)
+    return candidate if odd and located(repo, candidate) else None
 
 
 def located(repo: str, path: str) -> str | None:
@@ -158,7 +162,7 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
 
         existing: list[str] = []
         for token in TOKEN.findall(" | ".join(row)):
-            path = path_of(token)
+            path = path_of(token, repo)
             if path is None:
                 continue
             full = located(repo, path)
@@ -184,7 +188,7 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
                 problems.append(f"{concept}: no single definition and no status naming where it will come from")
             continue
         tokens = TOKEN.findall(definition)
-        paths = [p for p in (path_of(t) for t in tokens) if p and os.path.isfile(located(repo, p) or "")]
+        paths = [p for p in (path_of(t, repo) for t in tokens) if p and os.path.isfile(located(repo, p) or "")]
         if not paths:
             problems.append(f"{concept}: the single definition cites no existing file")
             continue
@@ -193,7 +197,7 @@ def check(header: list[str], rows: list[list[str]], repo: str) -> list[str]:
             with open(located(repo, path), encoding="utf-8") as handle:
                 texts.append(handle.read())
         for token in tokens:
-            if path_of(token) is not None:
+            if path_of(token, repo) is not None:
                 continue
             symbol = token.strip().rstrip("()")
             if not any(symbol in text for text in texts):
@@ -270,7 +274,7 @@ def forbidden(header: list[str], rows: list[list[str]], repo: str, pathspecs: li
             continue
         concept = row[columns["concept"]] if columns.get("concept", 0) < len(row) else "<empty concept>"
         definition = row[columns["single definition"]] if columns.get("single definition", 0) < len(row) else ""
-        allowed = [p.rstrip("/") for p in (path_of(t) for t in TOKEN.findall(definition + " " + cell)) if p]
+        allowed = [p.rstrip("/") for p in (path_of(t, repo) for t in TOKEN.findall(definition + " " + cell)) if p]
         globs = forbidden_patterns(cell, "in:")
         for rel in sorted(set(files)):
             names = (rel, rel.removeprefix(source))  # a path or glob may leave out the wrapper prefix

@@ -13,7 +13,7 @@ On-demand security review of specific files, directories, or the entire codebase
 
 ## Arguments
 - `$ARGUMENTS` — File path (with optional `:start-end` line range), directory path, `--full`, or empty.
-  - **File path**: Review that specific file. If line range provided, focus on that section but read the full file for context.
+  - **File path**: Review that specific file. If line range provided, review that section and read the full file for context.
   - **Directory**: Review all source files in that directory (exclude `node_modules`, `dist`, `build`, `__pycache__`, etc.).
   - **Empty**: Review all uncommitted changes, new files included.
   - **`--full`**: Full codebase security scan. Uses module-based subagent strategy for large codebases.
@@ -28,20 +28,21 @@ On-demand security review of specific files, directories, or the entire codebase
 
 ## PHASE 2: Determine Scope
 
+This phase makes the list of files; the agents read them.
+
 ### If file path provided:
-1. Read the target file completely
-2. If line range specified, note it as the focus area but include the full file for context
-3. Identify related files: what does this file import? What imports it? (Read up to 3 related files for data flow context)
+1. The target file, with the line range when one is given
+2. Up to 3 related files for data flow context: what it imports, what imports it
 
 ### If directory provided:
 1. Glob all source files in the directory (exclude test files, config files, assets)
 2. If more than 20 files, prioritize: files handling user input, auth, API calls, data storage, file operations
-3. Read prioritized files (up to 20); the rest go under "Not Checked"
+3. Take the first 20; the rest go under "Not Checked"
 
 ### If empty (uncommitted changes):
-1. Run `git status --porcelain -uall` (wrapper mode: `git -C <Source Root>`): every changed or new file that is not deleted; a rename counts as its new path
-2. Read the changed files completely
-3. If no uncommitted changes, inform user: "No uncommitted changes found. Specify a file, directory, or use `--full` for full codebase scan."
+1. Run `git status --porcelain -uall -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (wrapper mode: in the Source Root, `git -C <Source Root>`, and without the exclusions: Forge's records are not there): every changed or new file that is not deleted; a rename counts as its new path
+2. More than 20 files: choose as for a directory
+3. No such file: stop: "No uncommitted code changes found. Specify a file, directory, or use `--full` for full codebase scan."
 
 ### If `--full`:
 
@@ -49,11 +50,11 @@ On-demand security review of specific files, directories, or the entire codebase
 
 Count source files (exclude `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `vendor`, test files):
 
-**< 50 files**: Read all source files. Launch a single security-reviewer agent.
+**< 50 files**: Launch a single security-reviewer agent on all source files.
 
-**50-200 files**: Identify module boundaries (top-level source directories). Launch one security-reviewer subagent per module. Each subagent receives its module's files + constitution security rules.
+**50-200 files**: Identify module boundaries (top-level source directories). Launch one security-reviewer subagent per module.
 
-**200+ files**: Sample-based scan. Prioritize these file categories:
+**Over 200 files**: Sample-based scan. Prioritize these file categories:
 - Entry points (main files, index files, app bootstrap)
 - Auth/authorization code (middleware, guards, login handlers)
 - API handlers (routes, controllers, endpoints)
@@ -65,28 +66,31 @@ Launch one security-reviewer subagent per module on priority files only.
 
 ## PHASE 3: Launch Security Review
 
-Every agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and, in every mode, the line "A violation of a constitution security rule is Critical; cite the rule." Up to 4 agents run at once.
+Every agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and, in every mode, the lines "Report only: change no file." and "A violation of a constitution security rule is Critical; cite the rule." Up to 4 agents run at once.
 
 ### Targeted mode (file, directory, uncommitted)
 
 Launch the **security-reviewer** agent with:
-1. The target files content
+1. The list of target files (PHASE 2)
 2. Constitution security rules
 3. MEMORY.md security-related entries
 4. Related files for data flow context (if file mode)
-5. Instruction: "Review the provided code for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read up to 3 related files it passes through (file mode: the related files given)."
+5. With a line range: "Review lines <start>-<end> of <file>: report only findings in these lines or caused by them. Read the rest of the file for context."
+6. Instruction: "Read the listed files and review them for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read up to 3 related files it passes through (file mode: the related files given)."
 
 ### Full codebase mode
 
 For each module/batch, launch a security-reviewer subagent with:
-1. The module's source files
+1. The list of the module's source files
 2. Constitution security rules
 3. MEMORY.md security-related entries
 4. Instruction: "Scan for security vulnerabilities. Focus on: hardcoded secrets, injection vectors, auth gaps, unsafe code patterns, data exposure, input validation gaps. Return structured findings: file:line, severity and a specific remediation for each. Trace user input from its entry point to storage and output within your module."
 
 After all subagents complete, consolidate:
-- Deduplicate overlapping issues (same pattern in multiple files → one finding with multiple locations)
+- Deduplicate overlapping issues (same pattern in multiple files → one finding that lists every location)
 - Sort by severity (Critical → High → Medium → Info)
+
+In every mode, an agent that failed, or returned no report, leaves its files not reviewed: they go under "Not Checked" and are not counted under "Files reviewed". When no agent returned a report, say so instead of printing one.
 
 ## PHASE 4: Present Report
 
@@ -114,6 +118,7 @@ After all subagents complete, consolidate:
 
 ### Not Checked
 - Files in scope that were not read: [count and their directories; omit when all were read]
+- Not reviewed: [module and its file count, with why its agent gave no report; omit when every agent did]
 - Dependency vulnerabilities, unless an agent ran the audit command (`npm audit`, `pip-audit`, `cargo audit`)
 - Runtime behavior (requires dynamic testing)
 - Infrastructure configuration (outside code scope)
@@ -122,4 +127,6 @@ After all subagents complete, consolidate:
 ### Summary
 - Critical: N | High: N | Medium: N | Info: N
 - Top priorities: [top 3 findings, exploitable before theoretical]
+
+Next: [with findings: "nothing was saved. Fix one now with `/frg:fix "<finding, file:line>"`, or keep it for later with `/frg:report-bug "<finding>" --file <file>`"]
 ```

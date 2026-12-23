@@ -5,6 +5,58 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.1] - 2026-12-23
+
+Crash recovery and the final squash were sequences of git commands that trusted the checked-out branch and searched the whole history. They were run in toy projects, interrupted at every step, and two of eighteen findings lost work. The other half answers review findings on the quality-profile scripts, `/frg:decompose`, `/frg:security` and the checklists.
+
+### Added
+- `scripts/forge/wip-commits.py`: the one place where Forge undoes or squashes work commits, in both repositories of a wrapper project. It checks first, and changes nothing when something is not as the run left it.
+- Checklist items PG-A17 (the Migration section of a structural plan), PG-A18 and BG-14 (a step or task that deletes stored data).
+- A spec whose request names a design names its source and version; a plan says whose records an id from the client may name.
+
+### Fixed
+- **A resumed run threw away an edit you made after the crash.** `wip-commits.py check` lists every uncommitted file, in both repositories, that nothing connects with the run; you are asked once, in autonomous mode too, whether they are yours. Yours stay uncommitted and untouched through later tasks, a rollback, the rebase and the final squash. `CLAUDE.md` forbids every agent to discard, revert or commit a change it cannot attribute.
+- **A defect that a reviewer found in existing code stayed in the run reports.** The task report, `/frg:finalize` and the pull request question name it, with the `/frg:report-bug` command that files it.
+- The pull request question listed open items that a later step had fixed. `/frg:finalize` checks each against the final state first.
+- **A rollback reset whatever branch was checked out.** After a crash, a switch to a hotfix branch and "roll back", the hotfix lost its commits. The crash marker records the branch of both repositories; another branch stops the rollback and the resume, and says which one to check out.
+- **A rollback dropped commits you made after the crash.** They are shown and nothing is touched. A tag or another branch that holds them lets the rollback go on. Commits already on a remote go back only after your yes.
+- **An interrupted `/frg:finalize` could not be run again**: staged changes stopped it, or it said "nothing to finalize" while the client's repository was still unsquashed. It goes on where it stopped, inside a squash, between the two repositories and after both.
+- **The client's squash searched its whole history for `[WIP]`.** One old commit of that name made it skip every squash, or, without a remote, put other people's commits into the feature's. The range is the feature's own commits; when the base is not certain it asks.
+- `/frg:finalize` on the default branch found nothing to squash.
+- `/frg:finalize` with the client's repository on another branch reported "no source changes". The task review record names the branch now.
+- A rollback in wrapper mode left your own edits to workspace files in the stash. They come back, as in a standalone project.
+- A `/frg:fix` that changed only the client's code and was interrupted before its squash left its checkpoint commit. A crash between the checkpoint and its marker left a second one.
+- A commit that is not the fix's no longer disappears into its squash: it is shown first.
+- A client's git hook that refuses a commit: the message is shown, the final squash is undone with the `[WIP]` commits back in place, and hooks are skipped only on your word.
+- The scan for Forge files called new files in a client's own `specs/` or `.claude/` folder a mistake.
+- The source repository's base branch was guessed when nobody had named it: the review listed other people's files, and a rebase replayed pushed commits. The setup wizard asks for it, and an existing project is asked once.
+- `install.sh --wrapper <dir> ./apps/shop` wrote an ignore line that ignores nothing.
+- A source folder with a space in its name broke the commands for the client's repository.
+- A squash of a branch whose base was force-pushed took the base's dropped commits along.
+- A rollback names the commit each branch was at and the stash, also when it is run a second time.
+- A nested repository that a rolled-back run left is named, since the retry stops on it.
+- `task-review.py` finds the marker from any directory.
+- **`/frg:security` with a line range** reviewed the whole file. The lines reach the agent now, and only findings in them are reported.
+- `/frg:security` tells its agents to change no file, leaves Forge's own files out when it has no argument, takes 20 files at most there, and names a module whose agent gave no report instead of showing it as clean. The report ends with where a finding goes next.
+- **`ratchet.py copies` with a mistyped path** answered "0 groups". It is an error now (exit 2).
+- `ratchet.py` took a negative number as a count and would have made it the baseline.
+- Scripts that compare with the integration ref say what to do when the ref does not exist or shares no history, where they printed git's own error.
+- `quality_profile.py init` says so when it cannot tell the default branch of a wrapper's source repository.
+- `check-canonical-sources.py` took a path with a space or brackets for a symbol, and `[id]` in a path for a wildcard.
+- `audit-gate.py`: `check-pr` prints why it blocks; `--remediation T1` in a project with an issue tracker was read as issue 1; an advisory gate no longer prints `BLOCKED`.
+- `check-task-evidence.py` reads task files that are not added yet.
+- `check-decision-records.py` names a `decisionRecords.fragments` directory that does not exist, so a mistyped path shows; it still counts as empty.
+- **`/frg:decompose`**: a leaf without a ticket carried the key of an existing issue into `/frg:research`, which took it as the feature's ticket. A restructuring intent, and a tree with nothing new in it, have an answer now.
+- **Gate reviewers** were not given `CLAUDE.md` or the quality profile, though their checklists ask about both. Warning and Note are told apart in the reviewer's prompt.
+- Checklist items that no reviewer could decide are narrowed: evidence of a test run nobody records, anchors a spec does not name, a source cited in a test comment, which the comment check forbids.
+
+### Changed
+- Template version: 1.73.0 → 1.73.1
+
+### For existing projects
+- A crash marker written before this version names no workspace branch. When only one branch holds its checkpoint, that is the one; otherwise the rollback asks you to add the line.
+- A feature under way whose review records name no branch: `/frg:finalize` asks only when it finds none of its commits in the client's repository.
+
 ## [1.73.0] - 2026-12-23
 
 Every document under `docs/` has one structure, written for the agents that read it, and a script that finds, checks and dates it.

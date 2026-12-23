@@ -91,6 +91,13 @@ class EvidenceCase(EvidenceRepo):
         self.commit_extra()
         self.assertEqual(self.run_check(), ([], 1))
 
+    def test_an_untracked_task_directory_is_checked(self):
+        self.write("specs/901-y/tasks/README.md", DONE_1)
+        self.write("specs/901-y/tasks/001-one.md", NOTES)
+        problems, examined = self.run_check()
+        self.assertEqual(examined, 1)
+        self.assertIn("901-y task 001: marked Complete without a code review record", problems[0])
+
     def commit_extra(self):
         self.write("docs/b.md", "y")
         self.commit("[WIP] Task 2: Two — agent execution complete")

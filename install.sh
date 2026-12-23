@@ -44,7 +44,10 @@ if [ ! -d "$TARGET_DIR" ]; then
 fi
 
 # Wrapper mode validation
-INNER_FOLDER="${INNER_FOLDER%/}"
+# `./apps/shop`, `apps//shop` and `apps/shop/` are all `apps/shop`: git ignores nothing for the other spellings.
+if [ -n "$INNER_FOLDER" ]; then
+  INNER_FOLDER="$(python3 -c 'import os, sys; print(os.path.normpath(sys.argv[1]))' "$INNER_FOLDER")"
+fi
 if [ "$WRAPPER_MODE" = true ]; then
   if [ -z "$INNER_FOLDER" ]; then
     echo "Wrapper mode requires an inner project folder name."

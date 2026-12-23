@@ -407,7 +407,7 @@ def status_line(state: dict) -> str:
     triage = {None: "n/a", True: "present", False: "missing"}[state["triage"]]
     if state.get("triagePending"):
         triage = f"pending ({state['triagePending']} {PENDING_ISSUE})"
-    verdict = "BLOCKED" if state["blocked"] else "open"
+    verdict = "open" if not state["blocked"] else "audit due (advisory)" if state["mode"] == "advisory" else "BLOCKED"
     return (
         f"audit-gate: {verdict} — specs since last audit {state['specsSinceAudit']}/{state['every']} ({where}); "
         f"audits on {state['ref']}: {state['auditsOnRef']}; triage: {triage}; "
@@ -455,7 +455,9 @@ def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, l
             notes.append(f"{spec}: started at {start.group(1)}/{start.group(2)} after {start.group(3)}, in flight — allowed")
         else:
             passed = False
-            notes.append(f"{spec}: new development is blocked; only remediation specs may start (see the reasons)")
+            notes.append(f"{spec}: new development is blocked; only remediation specs may start")
+    if not passed:
+        notes += [f"blocked: {reason}" for reason in state["reasons"]]
     return passed, state, notes
 
 
@@ -515,11 +517,15 @@ def start_line(state: dict, remediation: str | None, themes: list[str] | None = 
         print(f"Audit gate: remediation of {report} ({', '.join(wanted)})")
         return 0
     if remediation is not None:
-        wanted = sorted({int(n) for n in re.findall(r"\d+", remediation)})
+        themes = re.findall(r"\b[Tt]\d+\b", remediation)
+        wanted = sorted({int(n) for n in re.findall(r"(?<!\w)\d+\b", remediation)})
         problems, not_blocking = [], []
+        if themes:
+            problems.append(f"{', '.join(themes)}: a theme id names nothing here, because the project has an issue tracker; "
+                            "give the number of the theme's issue (e.g. --remediation \"#3\")")
         if state["triage"] is False:
             problems.append("the last audit is not triaged yet")
-        if not wanted:
+        if not wanted and not themes:
             problems.append("--remediation names no issue")
         if state["blockingIssuesUnknown"] is None:
             open_numbers = {issue["number"] for issue in state["blockingIssues"]}

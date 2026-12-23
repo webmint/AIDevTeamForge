@@ -210,6 +210,18 @@ class ForbiddenFormTests(RegistryBase):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
 
+    def test_a_path_of_any_characters_is_a_path_when_it_exists(self) -> None:
+        for path in ("src/my page/money.ts", "src/(shop)/money.ts", "src/my page/[id]/money.ts"):
+            with self.subTest(path):
+                self.write(path, "export const MONEY_SCALE = 2;\nconst c = round(x, 2);\n")
+                self.git("add", "-A")
+                self.set_rows(FORM_ROWS.replace("`src/money.ts`", f"`{path}`"), header=FORM_HEADER)
+                code, out = self.run_check()
+                self.assertEqual(code, 0, out)
+                self.assertNotIn(path + ":", self.run_forbidden()[1])
+                os.remove(os.path.join(self.repo, path))
+        self.assertEqual(self.run_check()[0], 1)
+
     def test_an_invalid_pattern_fails_the_check(self) -> None:
         self.set_rows(FORM_ROWS.replace("`re:SCALE", "`re:(SCALE"), header=FORM_HEADER)
         code, out = self.run_check()

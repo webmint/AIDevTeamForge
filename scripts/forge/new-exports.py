@@ -226,7 +226,7 @@ def run(base: str | None, profile_path: str) -> int:
         base_profile = profile_path if repo == workspace else None
         if base is None:
             ref = quality_profile.source_ref(profile, workspace) or "HEAD"
-            base = git_read.text(repo, "merge-base", "HEAD", ref).strip()
+            base = git_read.merge_base(repo, ref)
         found = new_exports(repo, base, entries, base_profile)
     except (git_read.GitError, quality_profile.ProfileError, ValueError, IndexError) as exc:
         print(f"new-exports: {exc}", file=sys.stderr)

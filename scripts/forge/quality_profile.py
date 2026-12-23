@@ -494,8 +494,10 @@ def default_ref(profile: dict, repo: str) -> str | None:
 
 def _expand(entry: str, base: str) -> list[str]:
     """The existing directories or files under `base` that `entry` names, relative to it; wildcards are expanded."""
+    if os.path.exists(os.path.join(base, entry)):  # first: a route folder such as `[id]` is no wildcard
+        return [entry]
     if not re.search(r"[*?\[]", entry):
-        return [entry] if os.path.exists(os.path.join(base, entry)) else []
+        return []
     found = sorted(glob.glob(os.path.join(glob.escape(base), entry)))
     return [os.path.relpath(p, base).replace(os.sep, "/") + ("/" if entry.endswith("/") else "") for p in found]
 
@@ -903,7 +905,7 @@ def _validate_canonical_sources(profile: dict, repo: str) -> list[str]:
 
 
 def _validate_decision_records(profile: dict, repo: str) -> list[str]:
-    """decisionRecords: every key present and non-empty, the log exists, the date and the pattern parse."""
+    """decisionRecords: every key present and non-empty, the log exists, `fragments` is no file, the date and the pattern parse."""
     problems: list[str] = []
     section = profile.get("decisionRecords")
     if not isinstance(section, dict):
@@ -914,6 +916,10 @@ def _validate_decision_records(profile: dict, repo: str) -> list[str]:
     log = section.get("log")
     if isinstance(log, str) and log and not os.path.isfile(os.path.join(repo, log)):
         problems.append(f"decisionRecords.log: {log} does not exist")
+    fragments = section.get("fragments")
+    path = os.path.join(repo, fragments) if isinstance(fragments, str) and fragments else ""
+    if path and os.path.lexists(path) and not os.path.isdir(path):  # a missing one is empty: a clone has no empty directory
+        problems.append(f"decisionRecords.fragments: {fragments} is not a directory")
     frozen = section.get("frozenOn")
     if isinstance(frozen, str) and frozen and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", frozen):
         problems.append("decisionRecords.frozenOn: expected a date YYYY-MM-DD")
@@ -1148,6 +1154,9 @@ def main(argv: list[str]) -> int:
             handle.write("\n")
         state = "integrationRef and auditGate set, other keys unset" if args.integration_ref else "all keys unset"
         print(f"quality-profile: wrote {args.profile} ({state})")
+        if args.integration_ref and source != repo and not source_default:
+            print("quality-profile: sourceIntegrationRef is unset, because the source repository names no default branch; "
+                  "set it to the branch its changes are compared with, for example origin/develop")
         return 0
     try:
         profile = load(args.profile)

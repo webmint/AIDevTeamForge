@@ -45,6 +45,16 @@ class ChecklistIdsTest(unittest.TestCase):
                 missing += [f"{os.path.relpath(path, REPO)}: {i}" for i in CITED.findall(read(path)) if i not in ids]
         self.assertEqual(missing, [])
 
+    def test_a_gate_reviewer_is_given_every_file_its_checklist_reads(self):
+        """The prompt is built from the "Reviewers" table; the checklist's Inputs line promises the same files."""
+        table = read(os.path.join(REPO, ".claude", "commands", "_independent-gate.md"))
+        for gate in ("spec-gate", "plan-gate", "breakdown-gate"):
+            row = re.search(rf"^\| {gate} \|.*$", table, re.M).group(0)
+            inputs = re.search(r"^\*\*Inputs\*\*:.*$", read(os.path.join(CHECKLISTS, f"{gate}.md")), re.M).group(0)
+            for name in ("CLAUDE.md", "constitution.md", "history.md", "contracts.md", "data-model.md", "docs/architecture.md",
+                         "quality-profile.json", "_agent-assignment.md", "CI configuration"):
+                self.assertEqual(name in inputs, name in row, f"{gate}: {name}")
+
 
 if __name__ == "__main__":
     unittest.main()

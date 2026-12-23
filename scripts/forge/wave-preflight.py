@@ -10,7 +10,8 @@ Usage:
       [--runner AGENT_ID_OR_TRANSCRIPT]...
 
 It checks tree state only, and reports one line per problem:
-  - tracked changes (staged or not), or untracked files that .gitignore does not cover, in the whole worktree;
+  - tracked changes (staged or not), or untracked files that .gitignore does not cover, in the whole worktree; the files
+    that the user called theirs (`wip-commits.py claim --user`) are left out until they are committed;
     `--allow-untracked PATH` (repeatable; a file or a directory, relative to the checked repository) excuses
     untracked paths only, never a tracked change;
   - the crash marker `.claude/wip.md`;
@@ -74,6 +75,28 @@ def normalize_allowed(allowed: list, top: str) -> list:
         path = os.path.relpath(item, top) if os.path.isabs(item) else os.path.normpath(item)
         result.append(path.replace(os.sep, "/").strip("/"))
     return result
+
+
+def user_files_path(top: str) -> str:
+    path = answer(top, "rev-parse", "--git-path", "forge/user-files")
+    return path if os.path.isabs(path) else os.path.join(top, path)
+
+
+def user_files(top: str) -> list:
+    """The uncommitted files that the user called theirs, relative to the workspace's top folder."""
+    try:
+        with open(user_files_path(top), encoding="utf-8", errors="surrogateescape") as handle:
+            return [line for line in handle.read().split("\n") if line]
+    except OSError:
+        return []
+
+
+def write_user_files(top: str, names: list) -> None:
+    path = user_files_path(top)
+    if names or os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", errors="surrogateescape") as handle:
+            handle.write("".join(f"{name}\n" for name in names))
 
 
 def dirty_paths(tree: str, allowed: list) -> list:
@@ -193,11 +216,14 @@ def stale_waits(tree: str, stale_minutes: int = STALE_MINUTES) -> list:
     return lines
 
 
-def check_tree(tree: str, label: str, allowed: list) -> list:
-    """Problems of the repository containing ``tree``; the marker and the allowed paths resolve from its root."""
+def check_tree(tree: str, label: str, allowed: list, main_top: str) -> list:
+    """Problems of the repository containing ``tree``; the marker and the allowed paths resolve from its root, the user's
+    files from ``main_top``, the workspace's."""
     top = toplevel(tree)
     problems: list = []
-    dirty = dirty_paths(tree, normalize_allowed(allowed, top))
+    inside = "" if top == main_top else os.path.relpath(top, main_top).replace(os.sep, "/") + "/"
+    users = user_files(main_top)
+    dirty = [line for line in dirty_paths(tree, normalize_allowed(allowed, top)) if inside + line[3:] not in users]
     if dirty:
         problems.append(f"{label}tree not clean: {len(dirty)} path(s): "
                         + "; ".join(line.strip() for line in dirty[:SHOWN]) + ("; ..." if len(dirty) > SHOWN else ""))
@@ -219,14 +245,14 @@ def check(tree: str, expected_head: "str | None", allowed: "list | None" = None)
     allowed = list(allowed or [])
     if answer(tree, "rev-parse", "--is-inside-work-tree") != "true":
         raise RuntimeError(f"{tree} is not a git worktree")
-    problems = check_tree(tree, "", allowed)
+    problems = check_tree(tree, "", allowed, toplevel(tree))
     try:
         source = quality_profile.source_root(toplevel(tree))
     except quality_profile.ProfileError as error:
         raise RuntimeError(str(error))
     if os.path.realpath(source) != toplevel(tree) and toplevel(source) != toplevel(tree):
         if answer(source, "rev-parse", "--is-inside-work-tree") == "true":
-            problems += check_tree(source, "source repo: ", allowed)
+            problems += check_tree(source, "source repo: ", allowed, toplevel(tree))
     if expected_head:
         want = answer(tree, "rev-parse", "--verify", "--quiet", f"{expected_head}^{{commit}}")
         if not want:

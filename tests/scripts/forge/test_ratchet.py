@@ -116,6 +116,13 @@ class CheckTests(RatchetCase):
         self.set_profile([{"name": "alpha", "countCommand": "echo not-a-number"}])
         self.assertEqual(self.run_ratchet("check")[0], 1)
 
+    def test_a_negative_count_fails_and_is_never_a_baseline(self) -> None:
+        self.run_ratchet("update")
+        self.counter("alpha", -2)
+        code, out, _ = self.run_ratchet("update")
+        self.assertEqual((code, self.baselines()), (1, {"alpha": 10}))
+        self.assertIn("printed a negative number", out)
+
     def test_selecting_one_ratchet_leaves_the_others_alone(self) -> None:
         self.set_profile([
             {"name": "alpha", "countCommand": "cat alpha.count"},
@@ -315,7 +322,7 @@ class CopyGroupTests(unittest.TestCase):
 
         def copies(*args: str) -> tuple[int, str]:
             out = io.StringIO()
-            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            with redirect_stdout(out), redirect_stderr(out):
                 code = ratchet.main(["copies", "--profile", profile, *args])
             return code, out.getvalue()
 
@@ -340,6 +347,13 @@ class CopyGroupTests(unittest.TestCase):
         code, out = copies("--files", "src/a.ts", "--min-copies", "3", "--added-since", "HEAD", "--fail")
         self.assertEqual(code, 1, out)
         self.assertIn("dup copies=3 lines=11 added src/a.ts:10-22", out)
+        # a path that names no file is an error, never "no copies"; a file the change deletes is known
+        for since in ((), ("--added-since", "HEAD")):
+            code, out = copies("--files", "src/a.ts", "src/typo.ts", *since)
+            self.assertEqual(code, 2)
+            self.assertIn("nor in its working tree: src/typo.ts; correct the path", out)
+        git("rm", "-q", "src/d.ts")
+        self.assertEqual(copies("--files", "src/d.ts")[0], 0)
 
     def test_copies_needs_files_and_a_groups_command(self) -> None:
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

@@ -4,7 +4,7 @@
 A script that calls git itself has to repeat every rule below, and a missed one makes a check pass on nothing:
   - The developer's own git settings never change what a script reads. `diff.noprefix`, `diff.mnemonicPrefix`, an
     external diff tool, a text conversion, `diff.relative` and `log.showSignature` are
-    all overridden.
+    all overridden; so is `submodule.recurse`, with which a reset would throw away work inside a submodule.
   - Output is decoded as UTF-8 with undecodable bytes replaced, whatever the locale: a changed file in another encoding
     is read, not a crash.
   - Paths come from `-z` listings or go through `unquote`, so a space, a quote or a non-ASCII letter in a name reads as itself.
@@ -22,7 +22,7 @@ import subprocess
 from typing import Dict, Iterator, List, NamedTuple, Optional, Sequence, Set
 
 TIMEOUT = 120  # seconds, for one git call
-_CONFIG = ("-c", "core.quotepath=off", "-c", "log.showSignature=false")
+_CONFIG = ("-c", "core.quotepath=off", "-c", "log.showSignature=false", "-c", "submodule.recurse=false")
 _NAMES = ("-z", "--name-only", "--no-renames", "--relative")
 _DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative", "--unified=0",
          "--src-prefix=a/", "--dst-prefix=b/")
@@ -32,7 +32,9 @@ _ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34,
 
 
 class GitError(Exception):
-    """git could not be run, timed out, or failed."""
+    """git could not be run, timed out, or failed. `said`: every line it printed when it failed, a hook's included."""
+
+    said: Sequence[str] = ()
 
 
 class DiffLine(NamedTuple):
@@ -49,19 +51,22 @@ class Added(NamedTuple):
     files: Set[str]  # the files that are new, untracked ones included
 
 
-def run(repo: str, *args: str, data: Optional[bytes] = None, env: Optional[Dict[str, str]] = None) -> bytes:
-    """The stdout of one git command run in `repo`."""
+def run(repo: str, *args: str, data: Optional[bytes] = None, env: Optional[Dict[str, str]] = None,
+        timeout: Optional[int] = TIMEOUT) -> bytes:
+    """The stdout of one git command run in `repo` (`timeout=None`: a command that runs the project's own hooks)."""
     try:
-        done = subprocess.run(["git", "-C", repo, *_CONFIG, *args], input=data, capture_output=True, timeout=TIMEOUT,
+        done = subprocess.run(["git", "-C", repo, *_CONFIG, *args], input=data, capture_output=True, timeout=timeout,
                               check=False, env=env)
     except subprocess.TimeoutExpired as exc:
-        raise GitError(f"git {args[0]}: no answer in {TIMEOUT} s in {repo}") from exc
+        raise GitError(f"git {args[0]}: no answer in {timeout} s in {repo}") from exc
     except (OSError, ValueError) as exc:
         raise GitError(f"git {args[0]}: {exc}") from exc
     if done.returncode != 0:
         said = done.stderr.decode("utf-8", "replace").strip().splitlines()
         reason = next((line for line in said if line.startswith(("fatal:", "error:"))), said[0] if said else f"exit {done.returncode}")
-        raise GitError(f"git {' '.join(args)} failed in {repo}: {reason}")
+        error = GitError(f"git {' '.join(args)} failed in {repo}: {reason}")
+        error.said = [*done.stdout.decode("utf-8", "replace").strip().splitlines(), *said]
+        raise error
     return done.stdout
 
 
@@ -76,6 +81,26 @@ def try_text(repo: str, *args: str) -> Optional[str]:
         return text(repo, *args)
     except GitError:
         return None
+
+
+def commit(repo: str, ref: str) -> str:
+    """The commit a ref of the quality profile names; one that names none is an error that says what to do."""
+    found = try_text(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if found is None:
+        raise GitError(f"{ref} does not resolve in {repo}: fetch it, or correct the ref (the default comes from the quality "
+                       "profile: integrationRef, for the source repository of a wrapper project sourceIntegrationRef)")
+    return found.strip()
+
+
+def merge_base(repo: str, ref: str, head: str = "HEAD") -> str:
+    """The commit where `head` left `ref`; no shared history is an error that says what to do."""
+    commit(repo, ref)
+    commit(repo, head)
+    found = try_text(repo, "merge-base", ref, head)
+    if found is None:
+        raise GitError(f"{head} and {ref} share no history in {repo}: compare with the branch this one started from, or, in a "
+                       "shallow clone, fetch the full history")
+    return found.strip()
 
 
 def blame(repo: str, *args: str) -> Optional[str]:

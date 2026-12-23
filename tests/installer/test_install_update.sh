@@ -418,6 +418,12 @@ echo "== wrapper install"
 P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"
 "$TPL/install.sh" --wrapper "$P5" inner >/dev/null
 check "wrapper install adds Forge lines and the inner folder" 'grep -qx "inner/" "$P5/.gitignore" && grep -qx ".claude/wip.md" "$P5/.gitignore"'
+for spelling in ./apps/shop apps//shop "apps/my shop/"; do
+  P5B="$WORK/wrapper-spelling"; rm -rf "$P5B"; name="$(basename "$spelling")"; mkdir -p "$P5B/apps/$name"
+  git -C "$P5B" init -q; git -C "$P5B/apps/$name" init -q; touch "$P5B/apps/$name/f"
+  "$TPL/install.sh" --wrapper "$P5B" "$spelling" >/dev/null
+  check "the source folder written as '$spelling' is ignored" 'git -C "$P5B" check-ignore -q "apps/$name/f"'
+done
 TPL2="$WORK/template-nogi"; cp -R "$TPL" "$TPL2"; rm -f "$TPL2/.gitignore"
 P6="$WORK/nogi"; mkdir -p "$P6"
 "$TPL2/install.sh" "$P6" >/dev/null 2>&1; rc=$?

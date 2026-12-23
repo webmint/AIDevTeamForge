@@ -273,21 +273,17 @@ Update `.claude/wip.md` — change Phase to `8 (Report & Clean Up)`.
 
 ### 8.1: Final Commit
 
-Commit a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash all `[WIP]` and `[checkpoint]` commits of this fix into one.
-
-First, check that none of the commits to squash is on a remote (as `_source-repo.md` → "Squash" step 1): compare `git rev-list --count <base>..HEAD --not --remotes` with `git rev-list --count <base>..HEAD`.
-- Equal counts (also no remote, or no upstream) → the commits are **local only** → safe to squash, to the checkpoint's base (`_implement-pipeline.md` → "Checkpoint"):
-  ```
-  git reset --soft <base>
-  git diff --cached --quiet || git commit -q -m "fix([area]): [concise description of what was fixed]"
-  ```
-- A lower first count → some were already pushed (as last fetched) → **skip squashing** and keep commits as-is.
+Commit a changed `reviews/accepted.md` ("WIP Commit", `accepted`), then squash all `[WIP]` and `[checkpoint]` commits of this fix into one:
+```
+python3 scripts/forge/wip-commits.py squash workspace --wip -m "fix([area]): [concise description of what was fixed]"
+```
+It leaves commits that are on a remote as they are: say so in the report. Exit 1: nothing was changed; show its lines and stop, with the marker in place. Exit 2 (git failed): the same, with its message. A commit it names that the user says belongs to the fix: again with `--all`. Autonomous mode: STOP 5.
 
 Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules).
 
 ### 8.1.1: Source Repo Squash
 
-Skip when `SOURCE_ROOT` is `.`. Run `_source-repo.md` → "Squash" with the source base (its "Checkpoint") and the bug description (2.4) as the description.
+Skip when `SOURCE_ROOT` is `.`. Run `_source-repo.md` → "Squash" with `--wip` and the bug description (2.4) as the description.
 
 ### 8.1.5: Update Bug File (if applicable)
 
@@ -316,7 +312,7 @@ Delete `.claude/wip.md`.
 
 [`_implement-pipeline.md` → "Report Block": Changes and Verification]
 
-**Open findings**: [Warnings continued or reverted, comment-lint false positives, or "none"]
+**Open findings**: [Warnings continued or reverted, comment-lint false positives, defects in other code (`/frg:report-bug "<what is wrong>" --file <path>`), or "none"]
 
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 

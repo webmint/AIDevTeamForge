@@ -14,34 +14,29 @@ Writes the feature summary, generates feature documentation and squashes all WIP
 
 ## Source Repo (Wrapper Mode)
 
-Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: run the squash-related commands inside `SOURCE_ROOT`, and Phase 3 squashes the source repository with `.claude/commands/_source-repo.md` → "Squash".
+Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: Phase 1 checks both repositories, and Phase 3 squashes the source repository with `.claude/commands/_source-repo.md` → "Squash".
 
 ## PHASE 1: Gate Check
 
 1. Read the spec file of the feature resolved under Arguments. Its overview (for Phase 1.4 and the squash messages) is `## 1. Overview`, or `## 1. Summary` in a `**Format**: 2` spec
    - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first." Finalize does not verify the code again.
 2. Read the feature's `plan.md` (architecture context for tech-writer)
-3. Read `.claude/project-config.json` for `DEFAULT_BRANCH` and `SOURCE_ROOT`. If `DEFAULT_BRANCH` is missing, fall back to `main`. `<feature base>`, for this command's history and squash: `git merge-base HEAD <DEFAULT_BRANCH> <PUSH_REMOTE>/<DEFAULT_BRANCH>` (of the two only those that resolve; `PUSH_REMOTE` missing = `origin`): after a rebase the local branch alone is behind, and its merge base would take in other people's commits.
+3. **What is there to squash**: `python3 scripts/forge/wip-commits.py status --feature specs/<directory>` prints for the workspace, and in wrapper mode for the source, a state, the squash base (`<feature base>`, `<source base>`) and the commits.
+   - Exit 1: show its `problem:` or `busy:` lines and stop: they say what is wrong (staged changes, another branch, a base it cannot determine, commits that belong to other work) and what to do. When they ask for a base, ask the user and run it again with `--base <ref>` or `--source-base <ref>` (`HEAD`: the source is left unsquashed); Phase 3 gets the same option. Autonomous mode: STOP 5 with the line.
+   - The workspace says `squash` or `pushed`: go on. This is also where a run that stopped before its squash starts again: the phases below overwrite what it wrote.
+   - The workspace says `interrupted`, or `none` or `done` while the source has commits to squash: an earlier run stopped inside Phase 3. Go on there; only what is missing is done.
+   - The workspace says `done`, the source has nothing to squash: an earlier run stopped after its squash. Go on at Phase 3.5.
+   - Nothing anywhere: "Nothing to finalize — no work commits of this feature on this branch." Then stop; this is not an error.
 4. The changed files: `/frg:review` Phase 1 step 6 with those values (its `<base>`, from the binding's `integrationRef` and `DEFAULT_BRANCH`, and its exclusions; in the Source Root in wrapper mode); they include the `/frg:fix` runs after the tasks, which no task's Completion Notes list. Read all task files in `specs/<KEY|NNN>-feature/tasks/` for their Completion Notes (deviations)
    - **Task cross-check**: Verify all task files (excluding README.md) have `Status: Complete`. If any task is not Complete, stop: "⛔ Not all tasks are complete. Task [N] is [status]. Run `/frg:implement` to complete it first."
    - **Evidence check**: run `python3 scripts/forge/check-task-evidence.py`: a Complete task without filled Completion Notes, a review record or a task commit stops finalize with the script's lines. Exit 2 (nothing could be checked): show its line and stop until the ref or the file it names is fixed. When the binding sets `decisionRecords` (the project keeps one decision file per unit of work), also run `python3 scripts/forge/check-decision-records.py` and stop on its problems.
    - **Change spec** (`**Type**: change`, built by `/frg:fix`): no `plan.md` and no `tasks/`: skip step 2 and step 4's task files. In Phase 1.4 its key decisions come from the spec's Decisions, "Changes" has one line for the change, there is no "Deviations from plan", and the gates read `skipped (change spec)`.
 
-**Source repo tracking** (wrapper mode only, `SOURCE_ROOT != "."`):
-- Record the source repo's current branch: `git -C $SOURCE_ROOT branch --show-current`
-- Find the source squash base: look for `[WIP]` commits in the source repo (`git -C $SOURCE_ROOT log --oneline --grep="\[WIP\]"`). The squash base is the parent of the oldest `[WIP]` commit. If no `[WIP]` commits exist, there are no source changes to squash.
-
-5. Nothing is staged (`git diff --cached --quiet`; wrapper mode: in both repositories); otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `/frg:finalize` again.": the squash would take them along. Then check for WIP/checkpoint commits:
-   ```
-   git log --oneline --grep="\[WIP\]\|\[checkpoint\]" <feature base>..HEAD
-   ```
-   If no WIP or checkpoint commits found: "Nothing to finalize — no WIP commits found. Feature may have already been finalized." Then stop; this is not an error.
-
 ## PHASE 1.4: Feature Summary
 
 Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the audit gate counts finished features by it, `auditGate.mergedSpecMarker`). It runs before the squash, which needs the `[WIP]` history. An existing `summary.md` is overwritten.
 
-1. **Change data**: `git diff --stat <feature base>..HEAD` and `git log --oneline <feature base>..HEAD`; in wrapper mode also `git -C $SOURCE_ROOT diff --stat [source squash base]` and `git -C $SOURCE_ROOT log --oneline [source squash base]..HEAD` (skip these when Phase 1 found no source `[WIP]` commit). The changed files are Phase 1 step 4's.
+1. **Change data**: `git diff --stat <feature base>..HEAD` and `git log --oneline <feature base>..HEAD`; in wrapper mode also `git -C "$SOURCE_ROOT" diff --stat <source base>` and `git -C "$SOURCE_ROOT" log --oneline <source base>..HEAD` (skip these when the source has nothing to squash). The changed files are Phase 1 step 4's.
 2. **Write** (read `.claude/commands/_writing.md` → "Reports" first) in this format, each section 1–5 lines; omit a section that would be empty:
    ```markdown
    ## Feature Summary: [<KEY|NNN> — feature name]
@@ -167,23 +162,14 @@ List the remaining hits in the Phase 4 summary under "Pre-scaffolding notes left
 
 Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single clean commit.
 
-1. Find the squash base (`DEFAULT_BRANCH` from Phase 1 step 3):
-   - **If on a feature branch** (not on DEFAULT_BRANCH): `<feature base>` (Phase 1 step 3).
-   - **If on DEFAULT_BRANCH** (no feature branch): fall back to finding the oldest `[checkpoint]` commit via `git log --oneline --grep="\[checkpoint\]" | tail -1`, then use its parent as the squash base.
-2. Check that none of the commits to squash is on a remote (as `_source-repo.md` → "Squash" step 1): `git rev-list --count [squash-base]..HEAD --not --remotes` lower than `git rev-list --count [squash-base]..HEAD` means some are on a remote branch, as last fetched. Equal counts (also no remote, or no upstream): local only.
-3. If commits are local only — safe to squash:
-   ```
-   git reset --soft [squash-base]
-   git commit -q -m "feat([feature-name]): [spec title — 1-2 sentences from spec overview]"
-   ```
-   Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules).
-4. If some were already pushed — skip squash, warn user:
-   ```
-   ⚠️ WIP commits have already been pushed to remote. Squash skipped to avoid
-   rewriting shared history. Consider using an interactive rebase before creating a PR.
-   ```
+```
+python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat([feature-name]): [spec title — 1-2 sentences from spec overview]"
+```
+The message follows the **Commit Convention** section in CLAUDE.md (format and attribution rules). With the `--base` of Phase 1, if any.
+- `pushed`: some of the commits are on a remote, as last fetched; they stay as they are. Warn the user: "WIP commits have already been pushed. Squash skipped to avoid rewriting shared history. Consider an interactive rebase before creating a PR."
+- Exit 1: nothing was changed; show its lines (a hook's refusal among them) and stop. Exit 2: git failed; show its message and stop. Run again, `/frg:finalize` goes on from here.
 
-**Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with the source squash base of Phase 1 and the first 1–2 sentences of the spec overview (Phase 1 step 1) as the description.
+**Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with `--feature specs/<directory>` and the first 1–2 sentences of the spec overview (Phase 1 step 1) as the description.
 
 ## PHASE 3.5: Close Session State
 
@@ -220,6 +206,8 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 
 ## PHASE 4: Present Results
 
+**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md` and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in code outside the change ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
+
 In words (`CLAUDE.md` → "Talking to the User"):
 
 ```
@@ -233,6 +221,7 @@ In words (`CLAUDE.md` → "Talking to the User"):
 **Checklists**: [items added / origins added per checklist, or "no escapes"]
 **Ratchets lowered**: [names, or "none"]
 **Structural follow-ups**: [summary.md's "Structural follow-ups", seam first, or "none"]
+**Open items**: [one line each, defects in existing code first, or "none"]
 **Session state**: [closed (no active feature) / skipped (no file) / skipped (autonomous runner)]
 **Pre-scaffolding notes left**: [the hits Phase 2.5 left, or omit the line]
 

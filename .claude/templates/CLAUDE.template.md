@@ -100,6 +100,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 3. **Never leave bare TODOs** — a TODO says what is missing and what it waits for, without a ticket or task id (no ids in comments)
 4. **Never modify outside scope** — do not "fix" unrelated code you happen to see; report it (a copy your task touches: Always 3)
 5. **Never guess** — if unsure how code works, read it; if unsure what the user wants, ask. A subagent cannot ask: it stops and reports the question (a conductor runner: `.claude/commands/_autonomous-mode.md` says what it decides itself)
+6. **Never touch a change you cannot attribute** — an uncommitted change that is neither yours nor your run's is the user's: do not discard, revert, commit or leave it in a stash; stop and ask, or hand the list to your caller
 
 ## Commit Convention
 

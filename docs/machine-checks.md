@@ -37,6 +37,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
 | `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
+| `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
 | `spec-cost.py` + `model-prices.json` | Token cost and wall time of a spec | `/frg:conduct` after a merge; by hand | n/a |
@@ -147,7 +148,7 @@ The code-quality scripts below are generic. Everything project-specific they nee
 - A key whose value is empty (`[]`, `{}` or `""`) is **unset**. The script prints one line saying so and exits 0, and the command does that step by hand (the "manual form").
 - A missing binding file counts as every key unset. Each script prints `no .claude/quality-profile.json; run python3 scripts/forge/quality_profile.py init` and exits 0. Only an existing but invalid file is an error.
 
-`quality_profile.py` itself has four verbs. `init` writes a skeleton with every key empty; `/frg:setup-wizard` runs it with `--integration-ref origin/<default branch>`, which also sets the integration ref (and `sourceIntegrationRef` in a wrapper project) and turns the audit gate on (an audit after every 3 merged feature specs). `validate` checks types and paths, and reports a misspelled Forge key, so a typo cannot silently switch a mechanism off; any other key it does not know is the project's own and is only named; `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` run it after filling keys. `scopes` prints the search scopes (`searchScopes` minus `generatedDirs`), which `/frg:specify`, `/frg:plan`, `/frg:research`, `/frg:implement`, `/frg:fix`, `/frg:review`, `/frg:verify`, `/frg:audit` and `/frg:decompose` use to bound their searches. `consumers` checks that every key is actually read by some Forge file (a maintenance check).
+`quality_profile.py` itself has four verbs. `init` writes a skeleton with every key empty; `/frg:setup-wizard` runs it with `--integration-ref origin/<default branch>`, which also sets the integration ref (and, in a wrapper project, `sourceIntegrationRef` from the default branch the source repository's `origin` names; it says so when there is none to read) and turns the audit gate on (an audit after every 3 merged feature specs). `validate` checks types and paths, and reports a misspelled Forge key, so a typo cannot silently switch a mechanism off; any other key it does not know is the project's own and is only named; `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` run it after filling keys. `scopes` prints the search scopes (`searchScopes` minus `generatedDirs`), which `/frg:specify`, `/frg:plan`, `/frg:research`, `/frg:implement`, `/frg:fix`, `/frg:review`, `/frg:verify`, `/frg:audit` and `/frg:decompose` use to bound their searches. `consumers` checks that every key is actually read by some Forge file (a maintenance check).
 
 In wrapper mode, scripts that inspect product code run git in the source repository (`SOURCE_ROOT`), and product paths read by those scripts (`newExports.patterns`, `hubFiles.paths`, ratchet redefinitions) are relative to the source root. `searchScopes` and `generatedDirs` are workspace-relative, though source-root forms and `*` wildcards are accepted. Revisions default to `sourceIntegrationRef`, else `integrationRef`. Scripts about specs, audits and tasks stay in the wrapper. Which key does what, and who fills it, is covered in [setup and configuration](setup-and-configuration.md).
 
@@ -221,7 +222,7 @@ Source: `scripts/forge/audit-register.py`, `.claude/commands/frg/audit.md` (Phas
 
 ### ratchet.py and count-tools.py
 
-A ratchet is a problem the code base cannot fix all at once, turned into a number that may only go down. Each ratchet in the binding has a name and a shell command that prints one integer (for example the duplicated-line count of a clone detector such as jscpd, or the number of lint suppressions), and its baseline is committed in the baseline file.
+A ratchet is a problem the code base cannot fix all at once, turned into a number that may only go down. Each ratchet in the binding has a name and a shell command that prints one integer (for example the duplicated-line count of a clone detector such as jscpd, or the number of lint suppressions), and its baseline is committed in the baseline file (`{"baselines": {"<name>": <count>}}`, written by `update`).
 
 - `check` compares every count with its baseline and prints `ok`, `LOWER` or `GREW`. `/frg:review`'s structural check and `/frg:verify` run it through `gate.sh`; a `GREW` line is Critical (the spec added duplication or a suppression).
 - `update` lowers baselines (it never raises one; raising a baseline is a reviewed edit of the file). `/frg:finalize` runs `check` and then `update` for every `LOWER`, and commits the baseline file.
@@ -312,7 +313,7 @@ Source: `scripts/forge/check-enforcement-map.py`
 
 ### check-decision-records.py
 
-For projects that keep a decision log, this keeps parallel branches from colliding on one shared file. The old log is frozen at a date; new decisions go into one fragment file per unit of work (a spec, a fix, a chore). The check fails when a branch adds a row dated after the freeze to the old log, when a fragment's name does not match the configured pattern, or when a fragment's table is malformed. `/frg:finalize` runs it when `decisionRecords` is set and stops on problems. In autonomous mode, `--list --grep <regex>` looks up earlier decisions.
+For projects that keep a decision log, this keeps parallel branches from colliding on one shared file. The old log is frozen at a date; new decisions go into one fragment file per unit of work (a spec, a fix, a chore). The check fails when a branch adds a row dated after the freeze to the old log, when a fragment's name does not match the configured pattern, or when a fragment's table is malformed. A fragments directory that does not exist counts as empty (a clone has no empty directories), and a line names it, so a mistyped path shows. `/frg:finalize` runs it when `decisionRecords` is set and stops on problems. In autonomous mode, `--list --grep <regex>` looks up earlier decisions.
 
 Source: `scripts/forge/check-decision-records.py`
 
@@ -320,11 +321,20 @@ Source: `scripts/forge/check-decision-records.py`
 
 These two scripts, plus the task review guard hook above, make "the reviewer approved this task" a checkable fact instead of a claim.
 
-**`task-review.py`** writes and checks `specs/<feature>/reviews/task-<NNN>.md`. At the end of each task review (`/frg:implement` Phase 3.3) the code reviewer runs `record --verdict APPROVE|WARNINGS|BLOCK`, which appends a block with the verdict and a hash of the task's changed files compared with the task's rollback commit (specs and `.claude/wip.md` are left out). When a Warning is fixed and confirmed by the type check, lint and tests alone, without a new review, `/frg:implement` runs `repair`, which records the new hash under the same verdict. `check` passes only when the last block's hash equals the current code and its verdict is not BLOCK; this is what the guard hook runs before the "complete" commit.
+**`task-review.py`** writes and checks `specs/<feature>/reviews/task-<NNN>.md`. At the end of each task review (`/frg:implement` Phase 3.3) the code reviewer runs `record --verdict APPROVE|WARNINGS|BLOCK`, which appends a block with the verdict, the branch and a hash of the task's changed files compared with the task's rollback commit (specs and `.claude/wip.md` are left out). When a Warning is fixed and confirmed by the type check, lint and tests alone, without a new review, `/frg:implement` runs `repair`, which records the new hash under the same verdict. `check` passes only when the last block's hash equals the current code and its verdict is not BLOCK; this is what the guard hook runs before the "complete" commit.
 
 **`check-task-evidence.py`** runs in `/frg:finalize` when the integration ref is set. For every task that became Complete on this branch, it requires: the task file and the index agree that it is Complete, the Completion Notes section holds real text rather than template placeholders, a review record exists whose last verdict is not BLOCK, and (while the branch is not yet squashed) a commit names the task. Any missing piece stops finalize. Older features are never re-checked.
 
-Source: `scripts/forge/task-review.py`, `scripts/forge/check-task-evidence.py`, `.claude/hooks/forge/task-review-guard.py`; see also [build to finish](feature-flow-build-to-finish.md)
+**`wip-commits.py`** is the one place where Forge rewrites history. It reads the crash marker, the task review records and git, looks at both repositories of a wrapper project first, and exits 1 without a change when something is not as expected.
+
+- `check` says whether the interrupted run can be resumed or rolled back: the right branch, the checkpoint in its history, no commits of others since, no uncommitted files that nothing connects with the run (exit 3 when that is all).
+- `claim --user|--run` records your answer about those files. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
+- `clean` says whether the client's repository is clean but for such files; `stage` stages everything there except them.
+- `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
+- `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository.
+- `squash` makes one commit of them. Between its reset and its commit the old head is kept in `refs/forge/squash/<branch>`, so a squash that dies is finished by the next run; that ref is never pushed. `--source-base HEAD` leaves the client's commits as they are.
+
+Source: `scripts/forge/task-review.py`, `scripts/forge/wip-commits.py`, `scripts/forge/check-task-evidence.py`, `.claude/hooks/forge/task-review-guard.py`; see also [build to finish](feature-flow-build-to-finish.md)
 
 ## Autonomous-mode helpers
 

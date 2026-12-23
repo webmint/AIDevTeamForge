@@ -18,7 +18,7 @@ marked Complete while the index row is not, and the reverse). For each such task
     subject names the task: `Task N:` or `TN` (the `[WIP] Task N: <title> — complete` form of `/frg:implement`).
 
 Scope: only tasks that turned `Complete` between the merge base of HEAD with the integration ref (`integrationRef` in
-`.claude/quality-profile.json`, or `--base`) and the working tree. Historical features are never re-checked; a task
+`.claude/quality-profile.json`, or `--base`) and the working tree, untracked files included. Historical features are never re-checked; a task
 index untouched by the branch is read only for a task whose file changed. After `/frg:finalize` squashes the branch into one commit the subject no longer
 names a task, so the commit evidence is required only when the range has more than one non-merge commit (a pull
 request merge ref adds a merge commit on top of the squashed one); the Completion Notes check always applies.
@@ -124,8 +124,8 @@ def check(repo: str, base: str) -> tuple[list[str], int]:
     if git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
         raise ValueError(f"integrationRef {base} does not resolve (no remote or no commits yet); "
                          "fetch it or set integrationRef")
-    merge_base = git_read.text(repo, "merge-base", base, "HEAD").strip()
-    changed = git_read.changed_paths(repo, merge_base, "--", "specs")
+    merge_base = git_read.merge_base(repo, base)
+    changed = git_read.changed_paths(repo, merge_base, "--", "specs") + git_read.untracked(repo, "specs")
     subjects = git_read.text(repo, "log", "--no-merges", "--format=%s", f"{merge_base}..HEAD").splitlines()
     readme_new: set[tuple[str, str]] = set()
     for path in sorted(p for p in changed if README.match(p)):

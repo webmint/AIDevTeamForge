@@ -108,6 +108,17 @@ class GitReadCase(unittest.TestCase):
         with self.assertRaises(git_read.GitError):
             git_read.text(os.path.join(self.root, "missing"), "status")
 
+    def test_merge_base_says_what_to_do_when_there_is_none(self) -> None:
+        head = git_read.text(self.repo, "rev-parse", "HEAD").strip()
+        self.assertEqual(git_read.merge_base(self.repo, "HEAD"), head)
+        with self.assertRaisesRegex(git_read.GitError, "origin/none does not resolve in .*fetch it, or correct the ref"):
+            git_read.merge_base(self.repo, "origin/none")
+        self.git("branch", "old")
+        self.git("checkout", "-q", "--orphan", "fresh")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "unrelated")
+        with self.assertRaisesRegex(git_read.GitError, "HEAD and old share no history"):
+            git_read.merge_base(self.repo, "old")
+
     def test_unquote_reads_git_c_style_quoting(self) -> None:
         self.assertEqual(git_read.unquote('"b/src/caf\\303\\251.ts"'), "b/src/caf\u00e9.ts")
         self.assertEqual(git_read.unquote('"b/a\\"q\\"\\tz"'), 'b/a"q"\tz')
