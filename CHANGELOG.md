@@ -55,15 +55,16 @@ Every document under `docs/` has one structure, written for the agents that read
 
 ### Added
 - `.claude/commands/_project-docs.md`: the one structure of a project document. A header says what it covers, which sources it describes and where to start; seven sections, always the same, hold behaviour, contracts, rules, flow, how to extend, pitfalls, and what is not there.
-- `scripts/forge/project-docs.py`: `index` names the documents that cover a file, so no command searches `docs/` any more; `check` finds broken paths, names and links; `stamp` records the state of the sources a document was checked against, so a stale one is known; `place` prints where a new one goes.
-- The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Folders of a technical layer (`services/`, `components/`) are skipped; an area spread over them has `docs/features/<area>.md`, as before. `/frg:onboard` shows the places in its plan.
+- `scripts/forge/project-docs.py`: `index` names the documents that cover a file, so no command searches `docs/` any more; `check` finds broken paths, names and links; `stamp` records the state of the sources a document was checked against, so a stale one is known; `place` prints where a new one goes, and the document the area already has.
+- The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Folders of a technical layer (`services/`, `components/`) are skipped; an area spread over them has `docs/features/<area>.md`, as before. In a Java, Kotlin, Scala or Groovy tree the area starts below `src/main/java/com/acme/`. `/frg:onboard` shows the places in its plan.
 - `DOCS_LAYOUT` in `.claude/project-config.json`: a project may keep its documents in places of its own.
-- `/frg:review-pr` reads the pull request in a temporary checkout outside the project (`scripts/forge/pr-tree.py`): agents search it and read the parts they need, where they used to load whole files with `git show`. In a standalone project it carries your local harness instead of the pull request's; in a wrapper project the source stays as the author has it. No git hook of the repository runs, and a symbolic link cannot lead out of it.
+- `/frg:review-pr` reads the pull request in a temporary checkout outside the project (`scripts/forge/pr-tree.py`): agents search it and read the parts they need, where they used to load whole files with `git show`. In a standalone project it carries your local harness instead of the pull request's, whose `CLAUDE.md`, `AGENTS.md`, `.mcp.json` and `.claude/` are removed in every folder and reviewed from the diff; in a wrapper project the source stays as the author has it. No git hook of the repository runs, a symbolic link cannot lead out of it, and your other worktrees are not touched.
 - `PR_CHECK_COMMAND` in `.claude/project-config.json`: runs the project's tests on the pull request in that checkout. Off by default, since it executes the author's code.
-- A document anywhere under `docs/` is found when it has the header, or when its path mirrors a source directory or file.
+- A document anywhere under `docs/` is found when it has the header, or when its path mirrors a source directory or file and most of the source files its text names lie there. Any other document stays the project's own.
 - `/frg:refresh-docs --convert`: brings documents in free form into the structure, after asking.
 
 ### Changed
+- `/frg:review-pr` launches its agents for every pull request, also for a small diff.
 - The keys and presets of `/frg:review-pr` are in `.claude/commands/_review-pr-config.md`.
 - `/frg:onboard`: one agent per area reads the code and writes that area's documents, on the Think model; architecture and overview come last, from their reports. Before, one agent wrote everything from summaries of signatures, and the rules inside function bodies were lost.
 - `/frg:finalize`, `/frg:fix` and `/frg:refresh-docs` update the document that covers the changed files. The tech-writer runs on `sonnet` there.

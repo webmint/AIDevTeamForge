@@ -281,13 +281,13 @@ Source: `scripts/forge/comment-claims.py`
 
 ### project-docs.py
 
-Works on `docs/overview.md`, `docs/architecture.md`, the files of `docs/features/`, `docs/api/` and `docs/guides/`, and anywhere else under `docs/` on a file that has the header or whose path mirrors a source directory or file (`docs/packages/core/auth.md` for `packages/core/src/auth/`). Anything else under `docs/` is yours: it is never checked, and `index` only names it. Its verbs:
+Works on `docs/overview.md`, `docs/architecture.md`, the files of `docs/features/`, `docs/api/` and `docs/guides/`, and anywhere else under `docs/` on a file that has the header or mirrors a source directory or file: its path does (`docs/packages/core/auth.md` for `packages/core/src/auth/`), and most of the source files its text names lie there. So your page on how to deploy is not taken for the document of `src/deployment/`, nor one on `infra/` or `scripts/` beside `src/`. Anything else under `docs/` is yours: it is never checked, and only named. Its verbs:
 
 - **`index [--for <paths>]`**: one line per document with what it covers, its sources and entry points, and `stale` when a source changed since. With paths, only the documents that cover them, and `no document:` for a path none covers. Commands use it to pick the documents to open. Nothing is stored: the index is read from the headers each time, so it cannot fall behind them.
 - **`check [<documents>]`**: missing or misplaced sections and header fields; paths, line numbers, symbols and links that do not exist; then the stale documents with the source files that changed. Stale documents and documents in free form are information and do not fail the check.
-- **`place <source paths>`**: where a new document for the area with these sources goes. `src/billing/` gives `docs/billing.md`; folders of a technical layer such as `services/` or `components/` are skipped, so `src/components/cart/` gives `docs/features/cart.md`. Paths that lie in several places give their common folder and `<area>.md`, for the writer to name.
+- **`place <source paths>`**: where a new document for the area with these sources goes. `src/billing/` gives `docs/billing.md`; folders of a technical layer such as `services/` or `components/` are skipped, so `src/components/cart/` gives `docs/features/cart.md`; a file in such a folder of a module belongs to the module (`src/billing/services/invoice.ts`: `docs/billing.md`). In a Java, Kotlin, Scala or Groovy tree `src/main/java/com/acme/billing/` gives `docs/billing.md`. Paths that lie in several places give their common folder and `<area>.md`, for the writer to name. A document the area already has is printed below (`exists:`), and so is one of yours at that place (`the project's own:`); the new one then goes to `docs/features/`.
 - **`places`**: where each kind of document goes, with `DOCS_LAYOUT` applied.
-- **`stamp <documents>`**: writes the `Checked` line, only into a document without problems. The line holds a hash of the sources' content rather than a commit, because the commit a document is written on is gone after the feature is squashed.
+- **`stamp <documents>`**: writes the `Checked` line, only into a document under `docs/` without problems. The line holds a hash of the sources' content rather than a commit, because the commit a document is written on is gone after the feature is squashed.
 
 It checks that a named thing exists, not that the sentence about it is true.
 
@@ -295,13 +295,13 @@ Source: `scripts/forge/project-docs.py`, `.claude/commands/_project-docs.md`
 
 ### pr-tree.py
 
-`add <N>` checks the fetched head of a pull request out into the system's temporary directory and prints where; `remove <dir>` takes it away with its git metadata. It is a detached worktree, so your own working tree, index and branches are not touched.
+`add <N>` checks the fetched head of a pull request out into the system's temporary directory and prints where; `remove <dir>` takes it away with its git metadata, and refuses any directory that `add` did not make for this project. It is a detached worktree, so your own working tree, index and branches are not touched.
 
 - **Outside the project, always.** Claude Code follows every `CLAUDE.md` it finds on the way to a file below its own directory. Inside the project, a pull request's `CLAUDE.md` would instruct its own reviewers.
-- **The local harness wins** in a standalone project: `CLAUDE.md`, `constitution.md`, `.mcp.json`, `scripts/forge/` and the working parts of `.claude/` are yours, and the pull request's versions are removed from the checkout. In a wrapper project the source stays as the author has it, with your harness beside it.
+- **The local harness wins** in a standalone project: `constitution.md`, `scripts/forge/` and the working parts of `.claude/` are yours, and so is every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` and `.claude/` in any folder; the pull request's versions are removed from the checkout and reviewed from the diff. In a wrapper project the source stays as the author has it, with your harness beside it.
 - **An unknown author's files do nothing**: no git hook runs, no LFS file is downloaded, and a symbolic link becomes a plain file.
 
-A checkout that a stopped review left behind is removed by the next one after a day.
+An interrupted `add` removes what it made. A checkout that a stopped review left behind is removed by the next one after a day. Your other worktrees are never touched.
 
 Source: `scripts/forge/pr-tree.py`
 

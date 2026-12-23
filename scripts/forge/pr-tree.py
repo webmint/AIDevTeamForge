@@ -7,22 +7,26 @@ Usage:
       Checks the PR head out (`--ref`, default `refs/forge/review-pr/<N>`, already fetched) and prints two lines:
       `tree: <dir>`, the PR's version of the source, and `root: <dir>`, what `remove` takes.
   python3 scripts/forge/pr-tree.py remove <root dir> [--root <dir>]
-      Removes it with its git metadata.
+      Removes it with its git metadata. Only a checkout that `add` made for this project: git's record of it, in the
+      repository's own `.git/worktrees/`, holds a file `MARKER` with the project's and the checkout's path.
 
 The checkout is a detached linked worktree in the system's temporary directory. The project's working tree, index and
 branches are not touched. It is never inside the project: Claude Code takes every `CLAUDE.md` on the way to a file it
 reads below its own directory as instructions, and those of a pull request are written by its author.
 
 **The local harness wins.** In a standalone project (`SOURCE_ROOT` is `.`) the PR head has a harness of its own. The
-checkout gets the local one in its place: `CLAUDE.md`, `constitution.md`, `.mcp.json`, `scripts/forge/` and the parts of
-`.claude/` listed in `HARNESS_PARTS`; the PR's version of them is removed. What the PR changes there is still reviewed: the diff comes from
-git, not from the checkout. In a wrapper project the checkout is of the source repository, left as the PR has it, with the
+checkout gets the local one in its place: `constitution.md`, `scripts/forge/`, the parts of `.claude/` listed in
+`HARNESS_PARTS`, and at every depth what `AGENT_FILES` names (`CLAUDE.md`, `.claude/`, ...), as far as the project tracks
+it; the PR's version of all of them is removed. What the PR changes there is still reviewed: the diff comes from git, not
+from the checkout, where `git status` and `git diff` show the exchanged files as changes. In a wrapper project the checkout is of the source repository, left as the PR has it, with the
 local harness beside it as in the project, so the scripts run there too.
 
 Safety of an unknown author's files: no git hook runs, no LFS file is downloaded, and a symbolic link is written as a
 plain file with its target's name, so reading it never leaves the checkout.
 
-`add` also removes checkouts older than a day that a stopped review left. Exit 0, or 2 on a usage or git error.
+An `add` that fails or is interrupted leaves nothing. It also removes this project's checkouts older than a day, and the
+records of those whose directory is gone: a killed review leaves them. Other worktrees of the repository are never touched.
+Exit 0, or 2 on a usage or git error.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -30,21 +34,26 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import time
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import git_read  # noqa: E402
 import quality_profile  # noqa: E402
 
 PREFIX = "forge-pr-"
+MARKER = "forge-pr-tree"
 STALE_SECONDS = 24 * 3600
 HARNESS = ("CLAUDE.md", "constitution.md", ".mcp.json", "scripts/forge")
 HARNESS_DIR = ".claude"
+# What an agent takes as instructions or settings in any directory; compared without case, as macOS and Windows open them.
+AGENT_FILES = frozenset(("claude.md", "claude.local.md", "agents.md", ".mcp.json", HARNESS_DIR))
 HARNESS_PARTS = ("agents", "commands", "checklists", "hooks", "memory", "storage-rules.md", "project-config.json",
                  quality_profile.BINDING_NAME, "model-prices.json", "settings.json", "template-version")
+STOPS = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
 _NO_HOOKS = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.symlinks=false")
 
 
@@ -75,6 +84,14 @@ def copy(source: str, target: str) -> None:
         shutil.copy2(source, target)
 
 
+def strip(top: str) -> None:
+    """Remove what agents take as instructions or settings, at every depth."""
+    for folder, dirs, files in os.walk(top):
+        for name in [name for name in dirs + files if name.casefold() in AGENT_FILES]:
+            drop(os.path.join(folder, name))
+        dirs[:] = [name for name in dirs if name.casefold() not in AGENT_FILES]
+
+
 def overlay(project: str, top: str) -> None:
     """Put the local harness into `top` in place of any that is there."""
     drop(os.path.join(top, HARNESS_DIR))
@@ -83,6 +100,16 @@ def overlay(project: str, top: str) -> None:
     for name in HARNESS + tuple(f"{HARNESS_DIR}/{part}" for part in HARNESS_PARTS):
         parts = name.split("/")
         copy(os.path.join(project, *parts), os.path.join(top, *parts))
+
+
+def restore(project: str, top: str) -> None:
+    """Add the project's tracked files of the kind `strip` removed, where the checkout has their directory."""
+    for path in git_read.paths(project, "ls-files"):
+        parts = path.split("/")
+        depth = next((n for n, part in enumerate(parts) if part.casefold() in AGENT_FILES), None)
+        target = os.path.join(top, *parts)
+        if depth is not None and os.path.isdir(os.path.join(top, *parts[:depth])) and not os.path.lexists(target):
+            copy(os.path.join(project, *parts), target)
 
 
 def places(project: str, top: str) -> Tuple[str, str]:
@@ -94,24 +121,41 @@ def places(project: str, top: str) -> Tuple[str, str]:
     return source, os.path.normpath(os.path.join(top, inner))
 
 
-def discard(project: str, top: str) -> None:
-    source, tree = places(project, top)
-    git_read.try_text(source, "worktree", "remove", "--force", tree)
+def discard(source: str, top: str, tree: str) -> None:
+    """Remove the checkout, then git's record of it alone; `git worktree prune` would drop the user's own ones too."""
     if os.path.isdir(top):
         shutil.rmtree(top)
-    git_read.run(source, "worktree", "prune")
+    git_read.try_text(source, "worktree", "remove", "--force", "--force", tree)
+
+
+def mark(project: str, top: str) -> str:
+    return f"{project}\n{top}\n"
+
+
+def checkouts(project: str) -> List[str]:
+    """The directories of the checkouts this script made for this project, by the marks in git's records."""
+    source, _ = places(project, temporary())
+    records = os.path.join(git_read.text(source, "rev-parse", "--git-common-dir").strip(), "worktrees")
+    records = os.path.join(source, records)
+    found = []
+    for name in sorted(os.listdir(records)) if os.path.isdir(records) else []:
+        try:
+            with open(os.path.join(records, name, MARKER), encoding="utf-8", errors="surrogateescape") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        top = text.split("\n")[1] if text.count("\n") == 2 else ""
+        if top and text == mark(project, top):
+            found.append(top)
+    return found
 
 
 def sweep(project: str) -> None:
     """Remove this project's old checkouts; another project's are left to it."""
-    source, _ = places(project, temporary())
-    for line in (git_read.try_text(source, "worktree", "list", "--porcelain") or "").splitlines():
-        path = line[len("worktree "):] if line.startswith("worktree ") else ""
-        inside = os.path.relpath(os.path.realpath(path), temporary()) if path else os.pardir
-        name = inside.split(os.sep)[0]
-        top = os.path.join(temporary(), name)
-        if name.startswith(PREFIX) and os.path.isdir(top) and time.time() - os.path.getmtime(top) > STALE_SECONDS:
-            discard(project, top)
+    for top in checkouts(project):
+        if not os.path.isdir(top) or time.time() - os.path.getmtime(top) > STALE_SECONDS:
+            source, tree = places(project, top)
+            discard(source, top, tree)
 
 
 def add(project: str, number: str, ref: Optional[str]) -> int:
@@ -121,26 +165,42 @@ def add(project: str, number: str, ref: Optional[str]) -> int:
         raise TreeError(f"the temporary directory {temporary()} is inside the project; set TMPDIR to one outside it")
     sweep(project)
     top = os.path.realpath(tempfile.mkdtemp(prefix=f"{PREFIX}{number}-"))
+    source, tree = places(project, top)
     try:
-        source, tree = places(project, top)
         commit = git_read.text(source, "rev-parse", "--verify", f"{ref or f'refs/forge/review-pr/{number}'}^{{commit}}").strip()
         env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
-        git_read.run(source, *_NO_HOOKS, "worktree", "add", "--detach", tree, commit, env=env)
+        # Marked before the files are written, so that a checkout killed on the way is found again.
+        git_read.run(source, *_NO_HOOKS, "worktree", "add", "--no-checkout", "--detach", tree, commit)
+        record = git_read.text(tree, "rev-parse", "--absolute-git-dir").strip()
+        with open(os.path.join(record, MARKER), "w", encoding="utf-8", errors="surrogateescape") as handle:
+            handle.write(mark(project, top))
+        git_read.run(tree, *_NO_HOOKS, "reset", "--hard", "--quiet", "--no-recurse-submodules", env=env)
+        if tree == top:
+            strip(top)
         overlay(project, top)
-    except (OSError, git_read.GitError, TreeError, quality_profile.ProfileError):
-        shutil.rmtree(top, ignore_errors=True)
-        git_read.try_text(quality_profile.source_root(project), "worktree", "prune")
+        if tree == top:
+            restore(project, top)
+    except BaseException:  # an interrupt too
+        discard(source, top, tree)
         raise
     print(f"tree: {tree}\nroot: {top}")
     return 0
 
 
-def remove(project: str, top: str) -> int:
-    full = os.path.realpath(top)
-    if os.path.dirname(full) != temporary() or not os.path.basename(full).startswith(PREFIX):
-        raise TreeError(f"not a checkout of this script: {top}")
-    discard(project, full)
+def remove(project: str, path: str) -> int:
+    top = os.path.realpath(path)
+    if top not in checkouts(project):
+        raise TreeError(f"not a checkout of this script for this project: {path}")
+    source, tree = places(project, top)
+    discard(source, top, tree)
     return 0
+
+
+def stop(number: int, _frame: object) -> None:
+    """End through the clean-up of `add`; a second signal does not cut that short."""
+    for name in STOPS:
+        signal.signal(name, signal.SIG_IGN)
+    sys.exit(128 + number)
 
 
 def main() -> int:
@@ -155,6 +215,8 @@ def main() -> int:
         verb.add_argument("--root", default=os.getcwd())
     args = parser.parse_args()
     project = os.path.realpath(args.root)
+    for name in STOPS:
+        signal.signal(name, stop)
     try:
         return add(project, args.number, args.ref) if args.verb == "add" else remove(project, args.path)
     except (OSError, git_read.GitError, TreeError, quality_profile.ProfileError) as exc:
