@@ -32,6 +32,8 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `new-exports.py` | Lists new exported symbols for an independent reuse search | Task review (`/frg:implement`, `/frg:fix`), `/frg:review` | Informational (the reviewer judges) |
 | `comment_lint.py` | Comments carry no ids, dates, history or essays | Task review (`/frg:implement`, `/frg:fix`), `/frg:review`, `/frg:verify`, `/frg:review-pr` (with `--head`: the PR's commit, not the working tree) | A `C` line is Critical |
 | `comment-claims.py` | Comments that a later task may have made false get re-read | `/frg:review`, `/frg:review-pr` (`/frg:verify` re-reads the findings) | Informational (a reviewer judges) |
+| `project-docs.py` | Documents under `docs/` share one structure and name real files and symbols; finds the document that covers a file, and stale ones; says where a new one goes | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, the tech-writer; lookups in `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:fix` | Goes back to the tech-writer once, then reported |
+| `pr-tree.py` | A pull request is read in a temporary checkout that carries the local harness | `/frg:review-pr` | On an error the review reads files with `git show` and says so |
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
 | `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
@@ -275,6 +277,32 @@ Source: `scripts/forge/comment_lint.py`, `.claude/checklists/task-review.md`
 A comment that names other code ("called by X", "mirrors the rule in Y") is true when written and becomes false when a later task of the same spec changes X or Y; the per-task reviewer only saw its own task. This script lists, in the files the change touched, every comment, SQL `COMMENT ON` text and Markdown paragraph that names a definition the change created or altered in another file. `/frg:review` gives the list to an agent that reads each block against the final code; `/frg:review-pr` does the same against the pull request head, and a false sentence there is a Warning. It exits 0 whatever it lists, and 2 on a usage or git error.
 
 Source: `scripts/forge/comment-claims.py`
+
+### project-docs.py
+
+Works on `docs/overview.md`, `docs/architecture.md`, the files of `docs/features/`, `docs/api/` and `docs/guides/`, and anywhere else under `docs/` on a file that has the header or mirrors a source directory or file: its path does (`docs/packages/core/auth.md` for `packages/core/src/auth/`), and most of the source files its text names lie there. So your page on how to deploy is not taken for the document of `src/deployment/`, nor one on `infra/` or `scripts/` beside `src/`. Anything else under `docs/` is yours: it is never checked, and only named. Its verbs:
+
+- **`index [--for <paths>]`**: one line per document with what it covers, its sources and entry points, and `stale` when a source changed since. With paths, only the documents that cover them, and `no document:` for a path none covers. Commands use it to pick the documents to open. Nothing is stored: the index is read from the headers each time, so it cannot fall behind them.
+- **`check [<documents>]`**: missing or misplaced sections and header fields; paths, line numbers, symbols and links that do not exist; then the stale documents with the source files that changed. Stale documents and documents in free form are information and do not fail the check.
+- **`place <source paths>`**: where a new document for the area with these sources goes. `src/billing/` gives `docs/billing.md`; folders of a technical layer such as `services/` or `components/` are skipped, so `src/components/cart/` gives `docs/features/cart.md`; a file in such a folder of a module belongs to the module (`src/billing/services/invoice.ts`: `docs/billing.md`). In a Java, Kotlin, Scala or Groovy tree `src/main/java/com/acme/billing/` gives `docs/billing.md`. Paths that lie in several places give their common folder and `<area>.md`, for the writer to name. A document the area already has is printed below (`exists:`), and so is one of yours at that place (`the project's own:`); the new one then goes to `docs/features/`.
+- **`places`**: where each kind of document goes, with `DOCS_LAYOUT` applied.
+- **`stamp <documents>`**: writes the `Checked` line, only into a document under `docs/` without problems. The line holds a hash of the sources' content rather than a commit, because the commit a document is written on is gone after the feature is squashed.
+
+It checks that a named thing exists, not that the sentence about it is true.
+
+Source: `scripts/forge/project-docs.py`, `.claude/commands/_project-docs.md`
+
+### pr-tree.py
+
+`add <N>` checks the fetched head of a pull request out into the system's temporary directory and prints where; `remove <dir>` takes it away with its git metadata, and refuses any directory that `add` did not make for this project. It is a detached worktree, so your own working tree, index and branches are not touched.
+
+- **Outside the project, always.** Claude Code follows every `CLAUDE.md` it finds on the way to a file below its own directory. Inside the project, a pull request's `CLAUDE.md` would instruct its own reviewers.
+- **The local harness wins** in a standalone project: `constitution.md`, `scripts/forge/` and the working parts of `.claude/` are yours, and so is every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` and `.claude/` in any folder; the pull request's versions are removed from the checkout and reviewed from the diff. In a wrapper project the source stays as the author has it, with your harness beside it.
+- **An unknown author's files do nothing**: no git hook runs, no LFS file is downloaded, and a symbolic link becomes a plain file.
+
+An interrupted `add` removes what it made. A checkout that a stopped review left behind is removed by the next one after a day. Your other worktrees are never touched.
+
+Source: `scripts/forge/pr-tree.py`
 
 ### check-enforcement-map.py
 

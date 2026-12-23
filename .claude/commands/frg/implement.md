@@ -120,7 +120,7 @@ In a batch the current task is always the first item; after it completes (Phase 
 6. Read `constitution.md`
 7. Read `.claude/memory/MEMORY.md`
 8. Read the files in the task's "Files" section: whole up to about 500 lines in all; beyond that, only the functions or blocks the Change Details name.
-9. **Read referenced documentation**: the files the task's `Context docs` field lists, if any. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
+9. **Read referenced documentation**: the files the task's `Context docs` field lists, if any; of a file listed with sections, only those. Do not search `docs/` broadly: the breakdown already chose the docs relevant to this task.
 10. **Read prior task completion notes**: the `## Completion Notes` of each task the index marks Complete: what earlier tasks decided, which files they actually changed, and deviations from the plan. With 10+ completed tasks, read only those of the tasks in this task's "Depends on" field and of the 3 most recently completed.
 
 ## PHASE 2: Pre-Flight Check

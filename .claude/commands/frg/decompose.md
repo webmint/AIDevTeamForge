@@ -19,7 +19,7 @@ Not part of the workflow chain and not run by `/frg:conduct`: no autonomous poin
 ```
 
 ## Arguments
-`$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/frg/review-pr.md` → "Configuration" defines them, defaults included):
+`$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/_review-pr-config.md` defines them, defaults included):
 1. Empty: ask for the intent (`AskUserQuestion`).
 2. A path to an existing `decompositions/*.md` file: resume it (PHASE 7, "Resume from a file"). When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first; where they differ, the partial wins.
 3. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `jira`: that issue is the parent (PHASE 1, an existing parent).

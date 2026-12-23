@@ -107,6 +107,18 @@ def untracked(repo: str, *pathspecs: str) -> List[str]:
     return paths(repo, "ls-files", "--others", "--exclude-standard", "--", *pathspecs)
 
 
+def blobs(repo: str, files: Sequence[str]) -> Dict[str, str]:
+    """The blob id of each file (paths relative to `repo`), computed in one git process."""
+    # --stdin-paths reads the names from the top folder, and unquotes one that starts with a quote.
+    prefix = text(repo, "rev-parse", "--show-prefix").strip()
+    listed = [name for name in files if "\n" not in name and not name.startswith('"')]
+    out = run(repo, "hash-object", "--stdin-paths", data=os.fsencode("".join(f"{prefix}{name}\n" for name in listed)))
+    found = dict(zip(listed, out.decode().split()))
+    for name in set(files) - set(listed):
+        found[name] = text(repo, "hash-object", "--", name).strip()
+    return found
+
+
 def unquote(name: str) -> str:
     """A path as a diff header prints it: without the tab git adds after a name with a space, and unquoted when git
     quoted it (C-style escapes, octal bytes decoded as UTF-8)."""

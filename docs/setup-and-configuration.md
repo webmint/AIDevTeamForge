@@ -44,7 +44,7 @@ It shows what it found, then asks the following. Your answers mostly become valu
 
 A few details worth knowing:
 
-- **Model tiers (question 7).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is outside the tiers: `sonnet` in its template, and the light model in `/frg:finalize` (see [agents](agents.md#model-tiers)). Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
+- **Model tiers (question 7).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is outside the tiers: `sonnet` in its template, and the Think model in `/frg:onboard` (see [agents](agents.md#model-tiers)). Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
 - **Acceptance-criteria verification (question 8).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/frg:verify` and the `ac-verifier` agent read this key; `/frg:fix` does not.
 - **Autonomous delivery (question 9, "Conductor")** is the wizard's default. You name a task in a session and it runs the whole spec cycle through `/frg:conduct`, one subagent per phase; you still approve every spec, plan and pull request. The push guard hook becomes active and allows pushes only of feature branches. "Manual" keeps every command by hand; a config without `DELIVERY_MODE` means manual. Everything specific to it is in [autonomous mode](autonomous-mode.md).
 - **Pull-request commands (question 10).** For a host other than GitHub or GitLab you type the commands yourself, with `<N>` for a PR number and `<KEY>` for an issue key; they stay literal in the config and are filled at run time. API tokens are never written to the config: they stay in environment variables. In a fork workflow the wizard offers `upstream` as the remote that holds the pull requests.
@@ -81,7 +81,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 | `.claude/settings.json` | Permissions, hooks, plugins, optional `env` and `attribution` (see [settings](#3-settingsjson-and-environment-variables)) |
 | `.claude/memory/MEMORY.md` | Persistent memory, pre-filled with structure, key paths, workspace mode and patterns found (see [persistent memory](#7-persistent-memory)) |
 | `constitution.md` | A stub: header filled in, universal rules already present, project sections waiting for `/frg:constitute` |
-| `docs/overview.md`, `docs/architecture.md`, `docs/features/`, `docs/guides/`, `docs/api/` (API projects only) | Documentation stubs. If `docs/` already exists in an existing project the wizard leaves it alone |
+| `docs/overview.md`, `docs/architecture.md`, `docs/guides/`, `docs/api/` (API projects only) | Documentation stubs. The document of an area gets its place when it is written (see [below](#5-frgonboard)). If `docs/` already exists in an existing project the wizard leaves it alone |
 | `.mcp.json` | Gains the `chrome-devtools` server only when acceptance criteria are checked in the browser (Auto or Browser only) |
 | `.gitignore` | Wrapper mode: the inner source folder is ignored by the wrapper repository (`install.sh` has already added Forge's own ignore lines) |
 | `.claude/project-config.json` | Every value used during generation (see [the config keys](#2-claudeproject-configjson)) |
@@ -119,7 +119,7 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `PROJECT_MODE` | `greenfield` or `existing` | from the file count | `/frg:constitute`, `/frg:onboard`, `update.sh` |
 | `DEFAULT_BRANCH` | The integration branch | detected, else `main` | `/frg:specify`, `/frg:research`, `/frg:review`, `/frg:finalize`, `/frg:audit`, `/frg:conduct`, the push guard, `devops-engineer` |
 | `MODEL_THINK` / `MODEL_DO` / `MODEL_VERIFY` | Model per agent tier | `opus` / `sonnet` / `sonnet` | Agent `model:` lines; `/frg:conduct` for its phase runners |
-| `MODEL_LIGHT` | The light model: the task-wave runners of `/frg:conduct`, the tech-writer in `/frg:finalize` and the commands' codebase searches | `haiku` when missing | `/frg:conduct`, `/frg:finalize`; not asked by the wizard |
+| `MODEL_LIGHT` | The light model: the task-wave runners of `/frg:conduct` and the commands' codebase searches | `haiku` when missing | `/frg:conduct`; not asked by the wizard |
 | `MODEL_ARCHITECT_LENS` | Model for the architect lens of the plan gate | the `MODEL_DO` value when missing | The independent gate in `/frg:plan`; not asked by the wizard |
 | `AC_VERIFICATION` | `auto`, `browser-only`, `api-only` or `off` | Auto for front ends, Off for libraries | `/frg:verify`, `ac-verifier` |
 | `AC_VERIFICATION_URL` | Where the dev server serves the app | detected from scripts | `/frg:verify`, `ac-verifier` |
@@ -129,9 +129,11 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only; not in wrapper mode, where you get the source branch to push yourself) | `local` | `/frg:conduct` |
 | `REVIEW_PR_AFTER_OPEN` | `on` or `off`: an independent `/frg:review-pr` in a separate session after each PR opens | `on` | `/frg:conduct` |
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
+| `DOCS_LAYOUT` | Where the documents under `docs/` go, when not in the default places: an object from kind (`overview`, `architecture`, `features`, `api`, `guides`) to a path with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}` | Area documents mirror the source tree; the others have [fixed places](#5-frgonboard) | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, `/frg:fix`, `project-docs.py` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
 | `PUSH_BRANCH_PREFIXES` | Branch prefixes that may be pushed: a space-separated string, or a JSON list of strings | `spec/ fix/ refactor/ chore/` (also when blank or malformed) | Push guard |
 | `SOURCE_REPO_PUSH` | Wrapper projects: `allow` lets agents push the source repository under the other push rules | `deny` when missing | Push guard |
+| `PR_CHECK_COMMAND` | Runs the project's tests on a pull request under review, in a temporary checkout. Executes the author's code | empty: nothing of the PR is executed | `/frg:review-pr` |
 | `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/frg:review-pr` |
 | `PR_REMOTE` | The remote that holds pull requests (fork workflows) | `PUSH_REMOTE`, else `origin` | `/frg:review-pr` |
 | `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/frg:research`, `/frg:review-pr`, `/frg:decompose` |
@@ -204,23 +206,27 @@ Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.te
 
 It works in four steps:
 
-1. **Brief.** It condenses `CLAUDE.md`, the constitution and memory into a project brief of about 50 lines, and lists the module boundaries from the source tree.
-2. **Strategy by size.** It picks how to scan without overflowing the context:
+1. **Plan.** It condenses `CLAUDE.md`, the constitution and memory into a project brief of about 50 lines, divides the source into areas that a request would name (at most about 100 files each), and plans one document per area, one per API resource, plus the overview and the architecture. Documents that exist are updated in place. For documents in free form (written by hand, or by an older Forge) it asks you: convert them to the structure (advised for those an older Forge wrote), keep their form (advised for those written by hand), or leave them alone.
+2. **Writing.** Under 50 source files, one `tech-writer` agent writes every document. From 50 files on, each area gets its own agent, at most eight at once, which reads the area's code and writes its documents itself; then one more agent writes `docs/architecture.md` and `docs/overview.md` from their reports and the code. An agent reads types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided. What it did not read, it names in the document. Source files are never touched.
+3. **Check.** `project-docs.py` checks the structure of every document and that the paths and symbols it names exist; a document that fails goes back to its writer once.
+4. **Memory and profile.** Coupling, risky places and departures from the constitution are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
 
-   | Source files | Strategy |
-   |--------------|----------|
-   | under 50 | One tech-writer reads everything |
-   | 50 to 200 | One subagent per module |
-   | 200 to 1000 | One subagent per module, as for 50 to 200 |
-   | over 1000 | Samples: all type, entry-point and route files plus two or three representative files per module; `docs/overview.md` then says the scan was sample-based |
+### Where a document goes
 
-   Subagents read type, index and route files in full, but only signatures of implementation files and only the names of tests. At most eight run at once, and each returns at most 50 lines.
-3. **Writing.** The `tech-writer` agent, in onboarding mode, writes `docs/overview.md` (purpose, stack, annotated structure, entry points, commands, module map, cross-module dependencies), `docs/architecture.md` (pattern, layers, module structure, error handling, state, API, data flow, key types, boundaries), one `docs/features/<module>.md` per real feature area, and `docs/api/<resource>.md` when there are endpoints. Every code example must be copied from the real code; every path is checked; source files are never touched. The prompt lists the existing non-stub docs; the tech-writer updates them in place and never rewrites one whole.
-4. **Memory and profile.** Findings come back as module boundaries, dependency warnings, complex areas and inconsistencies, and are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
+The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Code laid out by technical layer has no folder per area, so an area spread over `components/`, `services/` and the like has `docs/features/<area>.md`. In a Java, Kotlin, Scala or Groovy tree the area starts below `src/main/java/com/acme/`. The plan shows every document with its place before anything is written. The overview, the architecture, `docs/api/<resource>.md` and `docs/guides/<topic>.md` have fixed places.
 
-The docs it writes are aimed at agents, not humans: explicit, structured and precise.
+Documents you already have stay where they are: an area that has one gets no second, and nothing is moved without asking you. For another arrangement set `DOCS_LAYOUT` in [the project config](#2-claudeproject-configjson).
 
-Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_tech-writer-onboarding.md`
+### The structure of a document
+
+Every document Forge writes under `docs/` (overview, architecture, features, API, guides) has the same shape, so that an agent finds the right one and the right section without reading the rest:
+
+- **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
+- **Seven sections, always in this order**: Behaviour, Contracts, Rules, Flow, Extend and reuse, Pitfalls, Not here. An empty one says `None found.` "Not here" lists what the code does not do and what the writer could not establish, so look there for questions to answer yourself.
+
+A document without the header is in free form and stays valid: every command still finds and reads it, by its name, title and the file names in it. `/frg:refresh-docs --convert` rewrites such documents in the structure after asking you which.
+
+Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`
 
 ---
 

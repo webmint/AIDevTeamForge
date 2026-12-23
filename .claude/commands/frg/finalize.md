@@ -125,18 +125,18 @@ A change spec skips this phase: `/frg:fix` documented the change.
 
 Launch the **tech-writer** agent to generate or update feature-level documentation in `docs/`.
 
-Not installed: launch a `general-purpose` agent with the same prompt. Launch either one with the Agent tool's `model` set to the light model (`MODEL_LIGHT` of `.claude/project-config.json`, missing = `haiku`), unless the feature adds or changes an ADR, a contract document or `docs/architecture.md`; then launch it with `model: sonnet`.
+Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
 
 Provide the agent with:
 1. The feature spec (what was built and why)
 2. The feature's `plan.md` (architecture decisions and data flow)
 3. The changed files (Phase 1 step 4)
-4. Existing `docs/` content (output of Glob on `docs/`)
-5. Instruction: "Write or update feature-level documentation for `docs/`. Do not add doc comments to source files (correct one only if the feature made it wrong) — focus on how the feature works as a whole, architecture decisions, and usage examples. Use the document-when/skip-when criteria from your workflow."
+4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
+5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none (`project-docs.py place <its source files>` prints where). Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
-If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification and skip.
+If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification; the covering documents it stamped are still committed.
 
 If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
 ```
@@ -144,7 +144,7 @@ If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails 
 Proceeding with squash — you may need to manually write/update docs after PR creation.
 ```
 
-If documentation was created or updated, commit it. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
+If documentation was created or updated, a document only stamped included, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
 ```
 git add docs/ [corrected source files] && git commit -m "[WIP] Feature docs: [feature-name]"
 ```

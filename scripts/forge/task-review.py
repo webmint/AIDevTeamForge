@@ -84,13 +84,7 @@ def tree_hash(repo: str, base: str, users: list[str] = ()) -> str:
     changed = {*git_read.changed_paths(repo, base), *git_read.untracked(repo)}
     paths = sorted(p for p in changed if not p.startswith(EXCLUDED) and p not in users)
     files = [p for p in paths if os.path.isfile(os.path.join(repo, p))]
-    # One git process for all of them: one per file takes longer than the commit guard waits on a large change.
-    listed = [p for p in files if "\n" not in p and not p.startswith('"')]
-    prefix = git_read.text(repo, "rev-parse", "--show-prefix").strip()  # --stdin-paths reads them from the top folder
-    out = git_read.run(repo, "hash-object", "--stdin-paths", data=os.fsencode("".join(f"{prefix}{p}\n" for p in listed)))
-    blobs = dict(zip(listed, out.decode().split()))
-    for path in set(files) - set(listed):
-        blobs[path] = git_read.text(repo, "hash-object", "--", path).strip()
+    blobs = git_read.blobs(repo, files)  # in one process: one per file takes longer than the commit guard waits
     for path in set(paths) - set(files):  # a submodule is a directory: its commit stands for it
         full = os.path.join(repo, path)
         head = git_read.try_text(full, "rev-parse", "HEAD") if os.path.isdir(full) else None

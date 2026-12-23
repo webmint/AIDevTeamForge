@@ -5,6 +5,36 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.0] - 2026-12-23
+
+Every document under `docs/` has one structure, written for the agents that read it, and a script that finds, checks and dates it.
+
+### Added
+- `.claude/commands/_project-docs.md`: the one structure of a project document. A header says what it covers, which sources it describes and where to start; seven sections, always the same, hold behaviour, contracts, rules, flow, how to extend, pitfalls, and what is not there.
+- `scripts/forge/project-docs.py`: `index` names the documents that cover a file, so no command searches `docs/` any more; `check` finds broken paths, names and links; `stamp` records the state of the sources a document was checked against, so a stale one is known; `place` prints where a new one goes, and the document the area already has.
+- The document of an area lies where its code lies: `src/billing/` has `docs/billing.md`, `packages/core/src/auth/` has `docs/packages/core/auth.md`. Folders of a technical layer (`services/`, `components/`) are skipped; an area spread over them has `docs/features/<area>.md`, as before. In a Java, Kotlin, Scala or Groovy tree the area starts below `src/main/java/com/acme/`. `/frg:onboard` shows the places in its plan.
+- `DOCS_LAYOUT` in `.claude/project-config.json`: a project may keep its documents in places of its own.
+- `/frg:review-pr` reads the pull request in a temporary checkout outside the project (`scripts/forge/pr-tree.py`): agents search it and read the parts they need, where they used to load whole files with `git show`. In a standalone project it carries your local harness instead of the pull request's, whose `CLAUDE.md`, `AGENTS.md`, `.mcp.json` and `.claude/` are removed in every folder and reviewed from the diff; in a wrapper project the source stays as the author has it. No git hook of the repository runs, a symbolic link cannot lead out of it, and your other worktrees are not touched.
+- `PR_CHECK_COMMAND` in `.claude/project-config.json`: runs the project's tests on the pull request in that checkout. Off by default, since it executes the author's code.
+- A document anywhere under `docs/` is found when it has the header, or when its path mirrors a source directory or file and most of the source files its text names lie there. Any other document stays the project's own.
+- `/frg:refresh-docs --convert`: brings documents in free form into the structure, after asking.
+
+### Changed
+- `/frg:review-pr` launches its agents for every pull request, also for a small diff.
+- The keys and presets of `/frg:review-pr` are in `.claude/commands/_review-pr-config.md`.
+- `/frg:onboard`: one agent per area reads the code and writes that area's documents, on the Think model; architecture and overview come last, from their reports. Before, one agent wrote everything from summaries of signatures, and the rules inside function bodies were lost.
+- `/frg:finalize`, `/frg:fix` and `/frg:refresh-docs` update the document that covers the changed files. The tech-writer runs on `sonnet` there.
+- `/frg:research`, `/frg:specify`, `/frg:plan` and `/frg:breakdown` take their documents from `project-docs.py index`; a task names the sections it needs.
+- Template version: 1.72.11 → 1.73.0
+
+### Removed
+- `.claude/commands/_tech-writer-onboarding.md`.
+
+### For existing projects
+- Documents you have stay where they are, those in `docs/features/` too: an area that has one gets no second, and nothing is moved without asking. Only a new area's document takes the new place; `DOCS_LAYOUT` with `"features": "docs/features/<area>.md"` keeps the old one for all.
+- Documents you have keep working in their own form. `/frg:onboard` asks before it converts one, and recommends it only for documents an older Forge wrote.
+- Measured on one small project, documented by both versions, with three runs of the same `/frg:research` on each: the same findings and no false claims on both sides, 12 % cheaper research, 30 % dearer writing. It shows the new form is no worse; a larger project may show more.
+
 ## [1.72.11] - 2026-12-23
 
 The commands and the agents read against each other as one system. Each had been rewritten alone; what broke was between them.

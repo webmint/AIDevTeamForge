@@ -29,7 +29,7 @@ Pre-step before `/frg:specify`. It finds all the code a request touches, with ea
 1. Read `constitution.md` for architecture constraints and NON-NEGOTIABLE rules
 2. Read `.claude/memory/MEMORY.md` for lessons from past work in related areas
 3. Read `CLAUDE.md` for project structure, tech stack, and available patterns
-4. Read `docs/architecture.md` if it exists — for current architecture patterns
+4. Run `python3 scripts/forge/project-docs.py index`: one line per document of `docs/` with what it covers, its sources and entry points. Read `docs/architecture.md` (`DOCS_LAYOUT` set: where `project-docs.py places` says), if it exists, for the current architecture patterns, and the documents whose line touches the request (their sources are where Phase 2 starts). `stale` means the code changed since: trust the code
 5. **Request**: Parse `$ARGUMENTS` for the research topic. If empty, use AskUserQuestion to ask what the user wants to investigate. Keep `$ARGUMENTS` exactly (or the user's reply when you asked) for the report's `**Request (verbatim)**` block; in autonomous mode, the roadmap row or the description from the conductor's Inputs. Never paraphrase it; a split leaves it whole (the part goes in `**This part**:`).
 6. **Ticket**: the feature's ticket (`.claude/storage-rules.md` → "Feature Directories", The ticket). Several keys in the request: ask which one names the feature. **Autonomous mode** (`_autonomous-mode.md`, point `ticket`): return `blocked (user gate ticket)` with the keys found, before step 7.
 7. **Existing spec**: scan `specs/` directory names. A directory of the feature's ticket that has a `spec.md`, or another directory whose name shows its spec covers this request, is an existing spec: inform the user and ask whether to proceed with research anyway or work with the existing spec. A same-ticket directory with no `spec.md` is not one: Phase 5 "If yes" item 1 reuses it. **Autonomous mode** (`_autonomous-mode.md`, point `existing-spec`): return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec instead.
@@ -56,8 +56,8 @@ From the request (with the issue folded into it), extract 3-7 search terms to st
 When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`).
 
 For each keyword:
-- Use Grep to find occurrences in source files and documentation (`docs/`) — docs may already describe existing functionality related to the topic
-- Use Glob to find files with related names (in both source and docs)
+- Use Grep to find occurrences in source files and documentation (`docs/`)
+- Use Glob to find files with related names
 - Read each file only as far as needed to say what it does
 
 **Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop); the code a new piece would sit beside or copy (**Patterns in use**); and, for each concept found (a rule, calculation, check, query or repeated block), its registered definition and every copy of it. It stops when each concept of the request has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.

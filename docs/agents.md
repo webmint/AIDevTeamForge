@@ -27,7 +27,7 @@ Every command launches an agent by its name, so Claude Code uses the agent's own
 
 **Missing agents.** Not every project gets every agent, so the commands are written to cope. A review phase whose agent is missing is skipped and the report says so (`/frg:review` hands the performance questions to the code-reviewer instead when there is no performance-analyst). `/frg:audit` runs with whichever of its four agents exist and stops only when none do. A plan-gate lens without its agent runs as a general-purpose reviewer with the same lens. Task assignment falls back to `architect`.
 
-**Tool lists.** Every template has a `tools:` line. Most agents get Read, Edit, Write, Bash, Agent and the context7 documentation server. The exceptions: the code-reviewer has no Edit, the ac-verifier has neither Edit nor Write (verification is read-only), the tech-writer has no context7, and the four browser agents (ac-verifier, design-auditor, frontend-engineer, runtime-debugger) also get ToolSearch and the Chrome DevTools server. Glob, Grep, WebFetch, WebSearch and other MCP servers (a Figma server, for example) are not in any list; a project that needs one adds it to the agent's `tools:` line.
+**Tool lists.** Every template has a `tools:` line. Most agents get Read, Edit, Write, Bash, Agent and the context7 documentation server. The exceptions: the code-reviewer has no Edit, the ac-verifier has neither Edit nor Write (verification is read-only), the tech-writer has neither Agent nor context7, and the four browser agents (ac-verifier, design-auditor, frontend-engineer, runtime-debugger) also get ToolSearch and the Chrome DevTools server. Glob, Grep, WebFetch, WebSearch and other MCP servers (a Figma server, for example) are not in any list; a project that needs one adds it to the agent's `tools:` line.
 
 ## Model tiers
 
@@ -39,15 +39,15 @@ Every command launches an agent by its name, so Claude Code uses the agent's own
 | **Do** (implementation) | sonnet | sonnet or opus | backend-engineer, frontend-engineer, mobile-engineer, db-engineer, devops-engineer, migration-engineer, runtime-debugger, performance-analyst, design-auditor | Building code along established patterns benefits from speed |
 | **Verify** (review and tests) | sonnet | sonnet or opus | code-reviewer, ac-verifier, qa-engineer | Needs to understand intent, not design from scratch |
 
-The tech-writer is outside the tiers: its template says `sonnet`, whatever you choose. `/frg:finalize` overrides that for one call (see below).
+The tech-writer is outside the tiers: its template says `sonnet`, whatever you choose. `/frg:onboard` overrides that (see below).
 
 The answers are stored as `MODEL_THINK`, `MODEL_DO` and `MODEL_VERIFY` in `.claude/project-config.json` and written into each agent's `model:` line. Effort is fixed in the templates: `high` for the Think tier, `medium` for everyone else. A project may edit either later.
 
 Some commands override an agent's model for one call:
 
 - **The plan-gate architect lens** runs on `MODEL_ARCHITECT_LENS` from `.claude/project-config.json`, whichever agent runs it. When the key is missing it uses the `MODEL_DO` value, so by default the architect lens is a Sonnet review even though the architect agent itself is Think tier. Set the key to the `MODEL_THINK` value to turn this off. The security and QA lenses keep their own models.
-- **The light model** (`MODEL_LIGHT`, missing = `haiku`) is used by `/frg:conduct` for the wave runner, the subagent that runs `/frg:implement` for one wave and only orchestrates. It also does the codebase searches of the commands and the tech-writer's work in `/frg:finalize`. The implementing agents and reviewers it launches keep their own models. A relaunch after a failed or blocked wave runs on `MODEL_DO`. See [autonomous mode](autonomous-mode.md).
-- **The tech-writer in `/frg:finalize`** runs on the light model (`MODEL_LIGHT`, `haiku` when missing), or on `sonnet` when the feature adds or changes an ADR, a contract document or `docs/architecture.md`.
+- **The light model** (`MODEL_LIGHT`, missing = `haiku`) is used by `/frg:conduct` for the wave runner, the subagent that runs `/frg:implement` for one wave and only orchestrates. It also does the codebase searches of the commands. The implementing agents and reviewers it launches keep their own models. A relaunch after a failed or blocked wave runs on `MODEL_DO`. See [autonomous mode](autonomous-mode.md).
+- **The tech-writer in `/frg:onboard`** runs on `MODEL_THINK` (missing = `opus`): it writes the documents once and every later command reads them. In `/frg:finalize`, `/frg:fix` and `/frg:refresh-docs` it keeps its own model, `sonnet`.
 - **Repair agents in `/frg:implement`** (the agent that fixes code-review findings) run one effort level above the agent's own (`medium` to `high` to `xhigh`, never `max`).
 
 Neither `MODEL_ARCHITECT_LENS` nor `MODEL_LIGHT` is asked by the wizard; you add them to `project-config.json` by hand if you want a non-default value.
@@ -138,7 +138,7 @@ When `/frg:implement` launches one of them it adds its own rules on top: the tas
 | ac-verifier | Checks acceptance criteria against the running app | Verify | AC verification on | `/frg:verify` |
 | qa-engineer | Tests, coverage gaps, test strength | Verify | Always | `/frg:plan` plan-gate QA lens, `/frg:review`, `/frg:review-pr`, `/frg:fix`, `/frg:audit`; end-to-end test tasks |
 | security-reviewer | Security review with CWE ids | Think | Always | `/frg:plan` plan-gate security lens, `/frg:review`, `/frg:review-pr`, `/frg:security`, `/frg:audit`; security tasks |
-| tech-writer | Maintains the project's `docs/` folder | sonnet (the light model in `/frg:finalize`, see "Model tiers") | Always | `/frg:finalize`, `/frg:onboard`, `/frg:refresh-docs`, `/frg:fix` |
+| tech-writer | Maintains the project's `docs/` folder | sonnet (`MODEL_THINK` in `/frg:onboard`, see "Model tiers") | Always | `/frg:finalize`, `/frg:onboard`, `/frg:refresh-docs`, `/frg:fix` |
 
 "Assigned tasks" means the agent runs only when the task-assignment table picks it: through the task's Agent field in `/frg:implement`, or the agent `/frg:fix` selects.
 
@@ -258,19 +258,19 @@ Source: `.claude/templates/agents/security-reviewer.template.md`
 
 ### tech-writer
 
-Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what is implemented, read only what the prompt lists and a caller or test of what it documents, update an existing file before creating a new one, one usage example from real code per public API, wrong docs are worse than none. It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
+Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what is implemented, read only what the prompt lists and a caller or test of what it documents, update an existing file before creating a new one, wrong docs are worse than none. Every document it writes has the same [structure](setup-and-configuration.md#the-structure-of-a-document). It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
 
 It has three modes, chosen by its prompt:
 
 | Mode | Called by | What it does |
 |------|-----------|--------------|
 | Normal | `/frg:finalize`, `/frg:fix` | Documents one finished feature from its spec, plan and changed files, or one fix from its cause and changed files |
-| Onboarding | `/frg:onboard` | Scans the whole codebase once and writes the initial `docs/` (it never touches source files in this mode) |
+| Onboarding | `/frg:onboard` | Reads one area of the codebase and writes its documents, or the overview and architecture (it never touches source files in this mode) |
 | Refresh | `/frg:refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs |
 
 `/frg:refresh-docs` checks afterwards that the tech-writer changed no logic (type check and lint) and reverts it if it did.
 
-Source: `.claude/templates/agents/tech-writer.template.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/onboard.md`, `.claude/commands/frg/refresh-docs.md`
+Source: `.claude/templates/agents/tech-writer.template.md`, `.claude/commands/_project-docs.md`, `.claude/commands/frg/finalize.md`, `.claude/commands/frg/onboard.md`, `.claude/commands/frg/refresh-docs.md`
 
 ## Changing agents in your project
 
