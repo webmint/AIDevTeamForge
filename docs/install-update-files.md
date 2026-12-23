@@ -240,6 +240,7 @@ A few files live in the repository's shared git folder (`git rev-parse --git-com
 
 - `forge/nested-wait-guard.log`: the hand-back guard's log in autonomous mode.
 - `forge/review-pr/<feature>.md`: the report of the [independent review](autonomous-mode.md#the-independent-review) of a finished feature; `<feature>-request.md` beside it is your request, handed to that review.
+- `forge/squashed`: one line for each squash commit Forge made (the feature, the time, the subject), so that a later squash tells its commits from yours. In wrapper mode the source repository has one too.
 - `forge-gate-slots/`: the machine-wide slots that limit how many heavy checks (builds, test runs) run at once.
 
 ### Naming rules

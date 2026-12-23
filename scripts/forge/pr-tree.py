@@ -180,9 +180,12 @@ def sweep(project: str) -> None:
 def ends(source: str, span: str) -> Tuple[str, str]:
     """(where the branch left the base, the branch's commit) of `<base>...<branch>`."""
     sides = span.split("...")
-    if len(sides) != 2 or not all(sides) or any(side.startswith("-") for side in sides):
+    if len(sides) != 2 or not all(sides) or any(side.startswith(("-", "^")) for side in sides):
         raise TreeError(f"not a range <base>...<branch>: {span}")
-    found = [git_read.try_text(source, "rev-parse", "--verify", "--quiet", f"{side}^{{commit}}") for side in sides]
+    # The branch first: git itself takes a tag of the same name.
+    found = [next((commit for name in (f"refs/heads/{side}", side)
+                   if (commit := git_read.try_text(source, "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}"))), None)
+             for side in sides]
     missing = [side for side, commit in zip(sides, found) if commit is None]
     if missing:
         raise TreeError(f"no such commit or branch in {source}: {', '.join(missing)}")

@@ -717,7 +717,7 @@ class WrapperSquash(Case):
         self.commit("[WIP] Task 2: t — complete")
         self.record(FEATURE, second, "feature/PROJ-7", task=2)
         self.ok("squash", "source", "--feature", FEATURE, "-m", "x")
-        self.assertIn("source: none", self.status()[1])
+        self.assertIn("source: done", self.status()[1])
 
     def test_without_a_remote_and_a_usable_record_the_base_is_asked_for(self):
         self.build(push=False)
@@ -747,22 +747,121 @@ class WrapperSquash(Case):
         self.assertEqual(self.status("--source-base", "HEAD")[0], 0)
         self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, "--source-base", "HEAD"))
 
+    def finalized(self):
+        """The feature squashed after the client's own commit, as its closing runner leaves both repositories."""
+        self.git("push", "-q", "origin", "develop")
+        self.git("remote", "set-head", "origin", "develop")
+        self.git("switch", "-q", "-c", "feature/PROJ-7")
+        self.write("src/own.ts", "o\n")
+        base = self.commit("the client's own")
+        self.write("src/total.ts", "x\n")
+        self.commit("[WIP] Task 1: t — complete")
+        self.record(FEATURE, base, "feature/PROJ-7")
+        self.commit("[WIP] Task 1: t — complete", self.root)
+        self.ok("squash", "source", "--feature", FEATURE, "-m", "[PROJ-7] - Total")
+        return base
+
+    def fix(self, name="total", message="[PROJ-7] - A finding"):
+        """A `/frg:fix` run, squashed in both repositories."""
+        self.start("fix", f"apps/shop/src/{name}.ts")
+        self.write(f"src/{name}.ts", f"fixed {self.head()}\n")
+        self.commit("[WIP] Fix: total — fix applied")
+        self.write("docs/a.md", self.head(), self.root)
+        self.commit("[WIP] Fix: total — doc update", self.root)
+        self.ok("squash", "workspace", "--wip", "-m", "fix(total): a finding")
+        self.ok("squash", "source", "--wip", "-m", message)
+        os.remove(os.path.join(self.root, ".claude/wip.md"))
+
     def test_fixes_after_the_squash_become_one_commit_with_it(self):
-        self.build()
-        self.commit("the client's own")
-        base = self.head()
-        self.write("src/total.ts", "y\n")
-        self.commit("[WIP] Task 2: t — complete")
-        given = ("--source-base", base)
+        base = self.finalized()
+        given = ("--source-base", base, "--again")
+        self.assertIn(f"source: done: squashed already on `feature/PROJ-7`\n  base: {base}", self.status()[1])
+        self.assertIn("source: done", self.status(*given)[1])
+        self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, *given, "-m", "x"))
+        self.fix()
+        self.fix("a")
+        for args in (given, ("--again",), (), ("--source-base", base)):
+            self.assertIn(f"source: squash: 3 commit(s) to squash on `feature/PROJ-7`\n  base: {base}", self.status(*args)[1])
         self.ok("squash", "source", "--feature", FEATURE, *given, "-m", "[PROJ-7] - Total")
-        self.assertIn("source: none", self.status(*given, "--all")[1])
-        self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, *given, "--all", "-m", "x"))
-        self.commit("[PROJ-7] - A finding")
-        self.assertIn("source: none", self.status(*given)[1])
-        self.assertIn(f"source: squash: 2 commit(s) to squash on `feature/PROJ-7`\n  base: {base}",
-                      self.status(*given, "--all")[1])
-        self.ok("squash", "source", "--feature", FEATURE, *given, "--all", "-m", "[PROJ-7] - Total")
         self.assertEqual(self.subjects()[:2], ["[PROJ-7] - Total", "the client's own"])
+        self.assertIn("nothing to squash", self.ok("squash", "source", "--feature", FEATURE, *given, "-m", "x"))
+
+    def test_a_users_commit_beside_the_fixes_is_never_taken_along(self):
+        base = self.finalized()
+        self.write("src/mine.ts", "m\n")
+        mine = self.commit("[PROJ-7] - by hand")
+        self.assertIn(f"source: done: squashed already on `feature/PROJ-7`\n  base: {base}", self.status()[1])
+        self.fix()
+        given = ("squash", "source", "--feature", FEATURE, "--again", "-m", "x")
+        head = self.head()
+        self.stop("status", "--feature", FEATURE, says="by hand")
+        for args in (("--source-base", base), ()):
+            out = self.stop(*given, *args, says="commits after")
+            self.assertIn(f"  {mine[:10]} [PROJ-7] - by hand\n", out)
+            self.assertNotIn("A finding", out)
+        self.assertEqual(self.head(), head)
+        self.assertIn("nothing to squash", self.ok(*given, "--source-base", mine))
+        self.fix("a")
+        last = self.commit("one after the fixes")
+        self.assertIn(last[:10], self.stop(*given, "--source-base", mine))
+        self.assertIn("nothing to squash", self.ok(*given, "--source-base", "HEAD"))
+        self.ok(*given, "--source-base", base, "--all")
+        self.assertEqual(self.subjects()[:2], ["x", "the client's own"])
+
+    def test_a_rebase_by_the_user_keeps_the_new_base_out(self):
+        base = self.finalized()
+        self.fix()
+        self.git("switch", "-q", "develop")
+        self.write("src/b.ts", "later\n")
+        other = self.commit("later on the base")
+        self.git("switch", "-q", "feature/PROJ-7")
+        self.git("rebase", "-q", "develop")
+        given = ("squash", "source", "--feature", FEATURE, "--again", "-m", "[PROJ-7] - Total")
+        self.stop(*given, "--source-base", self.fork, says="later on the base")
+        self.assertIn("source: squash: 2 commit(s)", self.status("--again")[1])
+        self.ok(*given)
+        self.assertEqual(self.subjects()[:3], ["[PROJ-7] - Total", "the client's own", "later on the base"])
+        self.assertEqual(self.head(), self.git("rev-parse", "feature/PROJ-7"))
+        self.assertTrue(base and other in self.git("rev-list", "HEAD"))
+
+    def test_another_feature_on_the_same_source_branch_is_never_taken_along(self):
+        base = self.finalized()
+        os.makedirs(os.path.join(self.root, "specs/PROJ-8-other"))
+        self.write("src/other.ts", "o\n")
+        self.commit("[WIP] Task 1: other — complete")
+        self.ok("squash", "source", "--feature", "PROJ-8-other", "-m", "[PROJ-8] - Other")
+        self.fix()
+        self.stop("squash", "source", "--feature", FEATURE, "--again", "--source-base", base, "-m", "x", says="[PROJ-8] - Other")
+
+    def test_a_second_squash_that_died_is_finished_also_without_the_option(self):
+        base = self.finalized()
+        self.fix()
+        tip, tree = self.head(), self.git("rev-parse", "HEAD^{tree}")
+        self.git("update-ref", "refs/forge/squash/feature/PROJ-7", tip)
+        self.git("reset", "-q", "--soft", base)
+        self.assertIn("source: interrupted: a squash of 2 commit(s)", self.status()[1])
+        self.ok("squash", "source", "--feature", FEATURE, "-m", "[PROJ-7] - Total")
+        self.assertEqual(self.subjects()[:2], ["[PROJ-7] - Total", "the client's own"])
+        self.assertEqual(self.git("rev-parse", "HEAD^{tree}"), tree)
+
+    def test_the_workspace_after_the_fixes(self):
+        self.finalized()
+        self.write(f"specs/{FEATURE}/summary.md", "s\n", self.root)
+        self.commit("[WIP] Feature summary", self.root)
+        self.ok("squash", "workspace", "--feature", FEATURE, "-m", "feat: x")
+        self.write(f"specs/{FEATURE}/runs/closing.md", "r\n", self.root)
+        self.git("add", "-A", repo=self.root)
+        self.git("commit", "-q", "--amend", "--no-edit", repo=self.root)
+        self.fix()
+        self.write(".claude/memory/MEMORY.md", "m\n", self.root)
+        self.commit("docs: memory — a gotcha", self.root)
+        again = ("squash", "workspace", "--feature", FEATURE, "--again", "-m", "feat: x")
+        self.assertIn("workspace: squash: 3 commit(s)", self.status("--again")[1])
+        self.write("notes.txt", "mine\n", self.root)
+        self.commit("my notes", self.root)
+        self.stop(*again, says="my notes")
+        self.ok(*again, "--all")
+        self.assertEqual(self.subjects(self.root)[:2], ["feat: x", "base"])
 
     def test_stopped_between_the_repositories(self):
         self.build()
@@ -773,7 +872,7 @@ class WrapperSquash(Case):
         self.assertIn("workspace: done", out)
         self.assertIn("source: squash", out)
         self.ok("squash", "source", "--feature", FEATURE, "-m", "x")
-        self.assertIn("source: none", self.status()[1])
+        self.assertIn("source: done", self.status()[1])
 
 
 if __name__ == "__main__":

@@ -152,6 +152,13 @@ class EvidenceCase(EvidenceRepo):
         self.write("src/a.py", "x = 2\n")
         self.commit("fix(a): a finding of the review")
         self.assertEqual(self.run_check(), ([], 1))
+        self.write("specs/900-x/tasks/README.md", DONE_1.replace("Pending", "Complete"))
+        self.write("specs/900-x/tasks/002-two.md", NOTES)
+        self.write("specs/900-x/reviews/task-002.md", REVIEWED)
+        self.commit("more")
+        problems, _ = self.run_check()
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("task 002: marked Complete but no commit since", problems[0])
 
     def test_squashed_commit_under_a_merge_commit_needs_notes_only(self):
         # CI checks out the pull request merge ref: a merge commit sits on top of the single squashed commit.

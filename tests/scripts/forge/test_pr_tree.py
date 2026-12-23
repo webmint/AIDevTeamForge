@@ -250,10 +250,12 @@ class Standalone(Case):
         self.assertEqual(self.read(lines["tree"], "src/a.ts"), "export const a = 2\n")
         self.assertEqual(self.read(lines["tree"], "CLAUDE.md"), "local rules\n")
         self.assertEqual(self.run_script("remove", lines["root"]), (0, "", ""))
+        self.git("tag", "pr", "main")  # a tag of the branch's name is not the branch
+        self.assertIn(f"head: {lines['head']}\n", self.run_script("add", "main...pr")[1])
 
     def test_a_range_that_cannot_be_reviewed(self):
         for span, said in (("main...gone", "no such commit or branch"), ("main...", "not a range"), ("...pr", "not a range"),
-                           ("a...b...c", "not a range"), ("a...-b", "not a range"), ("main..pr", "neither a PR number"),
+                           ("a...b...c", "not a range"), ("a...-b", "not a range"), ("^main...pr", "not a range"), ("main..pr", "neither a PR number"),
                            ("pr...main", "main has no commit that pr lacks"), ("PROJ-7", "neither a PR number")):
             code, out, err = self.run_script("add", span)
             self.assertEqual((code, out), (2, ""), span)

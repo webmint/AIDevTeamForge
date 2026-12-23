@@ -38,7 +38,7 @@ When `PR_HEAD_REF` contains `<HEAD>`, replace it with the head branch name read 
 
 1. **The checkout** comes first: `python3 scripts/forge/pr-tree.py add '<base>...<branch>'`, one plain command from the project root. It alone resolves the range: in wrapper mode both sides are commits or branches of the source repository, which git at the project root does not know. It prints `base:`, `head:`, `tree:` and `root:`: the `<merge-base>`, `<head>` and `<tree>` of every later step, and what PHASE 6 removes. No ref is created, so none is deleted. When it fails, or a side holds a space or a quote, stop: "⛔ The range cannot be reviewed: <its message>". Never put another range in its place.
 2. **What the PR view would say**: the title and the description are the subjects and bodies of `git log --format='%s%n%b' <base>..<head>`, the newest first; the head branch is the range's right side; the author is the newest commit's (`git log -1 --format=%an <head>`). There is no URL.
-3. **Forge's records** (step 5a): "Not reviewed" names the folders left out, not each path.
+3. **Forge's records** (step 5a): "Not reviewed" names the folders left out, not each path. This session opens none of them either, in no checkout and not through git.
 4. **Criteria** (step 6a): `<request>`, all text after the range, is what the user asked for, word for word. With an issue read, its points are criteria too (source: "the user's request"), and where it narrows the issue it wins: "This part" names the only part under review. With no issue read, it is the source of the criteria, and a missing issue is no traceability finding. With neither, the criteria come from the commit messages, each marked "the author's claim".
 5. **The report's first two lines**:
    ```
