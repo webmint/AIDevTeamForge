@@ -51,7 +51,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 First, resolve the **active feature** (used by all formats except `feature/task`):
 - A runner: the `Feature:` of its prompt.
-- Otherwise, on a branch `spec/<directory>` (the workspace's current branch, `git branch --show-current`, never `-C "$SOURCE_ROOT"`; `/frg:specify` names the spec branch after its directory) whose directory exists in `specs/`: that directory; with no `tasks/` in it, STOP: "No tasks yet for `<directory>`: run `/frg:breakdown` first."
+- Otherwise, on a branch `spec/<directory>` (the workspace's current branch, `git branch --show-current`, never `-C "$SOURCE_ROOT"`; `/frg:research` names the spec branch after its directory) whose directory exists in `specs/`: that directory; with no `tasks/` in it, STOP: "No tasks yet for `<directory>`: run `/frg:breakdown` first."
 - Otherwise the one directory in `specs/` with a task not marked Complete. With several, STOP: "Several features have pending tasks: [directories]. Check out (or create: `git checkout -b spec/<directory>`) the feature's `spec/` branch to run a wave or `all`, or name one task (`/frg:implement <directory>/<task>`)."
 - With none, inform the user there are no pending tasks
 

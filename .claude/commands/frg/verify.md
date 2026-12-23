@@ -249,7 +249,7 @@ Show the user the verification report and recommend next action, in words (`CLAU
 
 - If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
-- If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:specify` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
+- If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:research` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 

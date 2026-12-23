@@ -38,9 +38,9 @@ Usage:
   python3 scripts/forge/audit-gate.py status [--ref <ref>] [--json]
       print the state; exit 0 whatever it is.
   python3 scripts/forge/audit-gate.py start-line [--ref <ref>] [--remediation "#n,#m" | --remediation "T1,T3"]
-      before a new spec starts (`/frg:specify`): print the line the spec records in its header and exit 0, or exit 1 with
-      the reasons. A feature spec gets `Audit gate: started at <n>/<every> after <report>` and needs an open gate. A
-      remediation spec (--remediation, naming the blocking issues it fixes) gets
+      before new work starts (`/frg:research`, `/frg:specify`): print the line the spec records in its header and
+      exit 0, or exit 1 with the reasons. A feature spec gets `Audit gate: started at <n>/<every> after <report>` and
+      needs an open gate. A remediation spec (--remediation, naming the blocking issues it fixes) gets
       `Audit gate: remediation of <report> (#n, #m)` and is allowed while blocked by 1 or 3, never while the last
       audit is untriaged. Without an issue tracker it names the blocking themes instead (`--remediation T1,T3`:
       each a theme of the last report's triage table whose Blocks cell is `yes`, matched by the leading id of the
@@ -67,8 +67,8 @@ one line saying so and exits 0: no gate runs, and whether an audit is due is dec
 
 An integration ref that does not resolve is an error (exit 2, "integrationRef <ref> does not resolve ..."), except
 in a fresh project: no remote, and the working branch holds no audit report and no merged spec. There is then
-nothing to count, so the gate is open (`specs since last audit 0/<every>`, "no history yet") and `/frg:specify` can start
-the first spec; once a merged spec or an audit lands without the ref, the error returns.
+nothing to count, so the gate is open (`specs since last audit 0/<every>`, "no history yet") and the first spec can
+start; once a merged spec or an audit lands without the ref, the error returns.
 
 The history is read from the integration ref, so a shallow clone (CI checkouts default to depth 1) is an error:
 fetch the full history (e.g. `fetch-depth: 0`).

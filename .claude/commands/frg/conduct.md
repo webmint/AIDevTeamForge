@@ -35,7 +35,7 @@ This session runs only the loop:
 
 - It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages its own commits by explicit path.
 - Its messages to the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
-- It does only conducting: side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
+- Side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
 
 ## Task and Roadmap Runs
 
@@ -56,7 +56,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 
 | Phase | Command run by the runner | Model | Effort |
 |-------|---------------------------|-------|--------|
-| research | `frg:research "<topic>"` (the topic: the roadmap row or the description, as given; saved without asking) | `MODEL_THINK` | high |
+| research | `frg:research "<topic>"` (the topic: the roadmap row or the description, as given) | `MODEL_THINK` | high |
 | specify | `frg:specify specs/<KEY|NNN>-*` (the directory research created); stops before its gate when the gate is on | `MODEL_THINK` | xhigh |
 | spec-gate | no command: `_independent-gate.md` (spec-gate) on the spec, then `/frg:specify` from its gate step (inputs: the specify run report's `## Sources read` and `## HARD GATE notes`) | `MODEL_THINK` | high |
 | plan | `frg:plan specs/<KEY|NNN>-*`; stops before its gate when the gate is on | `MODEL_THINK` | high |
@@ -115,7 +115,7 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 - **STOP 6 from breakdown**: park the spec. A plan gap, a changed spec or no Build Order: Phase reached `plan re-run`, Reason its `blockers:`; resumed by a fresh `plan` runner.
 - **`failed`**, or a dead runner that cannot be resumed: a fresh runner of the same phase, at most two; then STOP 6.
 - **`/frg:review` findings** (Criticals, security Highs and Warnings "fixed before `/frg:verify`", listed under `blockers:` with severity and location): run one `fix` per finding (`fix "<severity> <location>: <one line> — see specs/<KEY|NNN>-*/review.md"`), sequentially, then `/frg:review` again. A Warning's prompt adds: "When the code shows the sentence is true, change nothing and return `done`." Warnings get that one round: a Warning any later review lists, new or not, gets no runner, goes to the spec's Open items, and neither holds the spec nor counts toward STOP 6. Still Critical after 3 rounds: STOP 6.
-- **`blocked (existing spec …)`** from research: resume that spec instead.
+- **`blocked (existing spec …)`** from research: resume it. **`blocked (no research report)`**: run **research** first.
 - **`blocked (crash marker …)`**: a marker of another command or task is in the tree; STOP 6 for the spec, with the marker summary in the report.
 - **`blocked (user files: …)`**: ask at once, also in a roadmap run: theirs or the run's? A fresh runner of the phase gets the answer in its Inputs.
 - **`blocked (user gate <point>)`**: `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, takes the answer, and resumes the same runner with it (after a park: a fresh runner, the answer in its Inputs).

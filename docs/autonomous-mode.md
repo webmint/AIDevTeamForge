@@ -119,7 +119,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 **Decided by the runner, and recorded.**
 
 - Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan.
-- Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. On an unrelated branch it switches to `DEFAULT_BRANCH`; the spec branch is created there once the directory is named.
+- Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. A new spec branch starts from `DEFAULT_BRANCH`.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
 - A stale research report in `/frg:specify`: the runner notes it for the approval summary and writes the spec from the request alone.
 - Several Jira sites and no `JIRA_SITE` in `/frg:research`: it proceeds without the issue, and the report's Issue line says why.
@@ -137,12 +137,12 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 | Point | Returns | Why it comes back |
 |-------|---------|-------------------|
 | Spec approval and plan approval | `blocked (user gate specify)`, `blocked (user gate plan)` | You approve every spec and plan (next section) |
-| Several ticket keys in one request | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
+| Several ticket keys in one request (a remediation request takes the first issue it names) | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
 | A size signal fired and no split choice is recorded | `blocked (user gate scope)` | Splitting or keeping a feature whole is your call |
 | The small-change path applies | `blocked (user gate small-change)` | Whether to take the short path is your call |
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
 | Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
-| A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to run `/frg:specify` | The conductor parks it; a `/frg:specify` is the better path |
+| A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to run `/frg:research` | The conductor parks it; a spec is the better path |
 | An audit is due | `blocked (audit due)` (STOP 8) | An audit and its triage need you |
 
 When research finds that an existing spec already covers the topic, the runner returns that spec and the conductor resumes it instead of starting a duplicate.

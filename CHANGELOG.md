@@ -5,6 +5,32 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.77.0] - 2026-12-23
+
+`/frg:research` is mandatory before every spec. It was optional, and a spec written without it can re-implement something that is already in the code.
+
+### Changed
+- **`/frg:specify` starts no new spec without a finished research report for its request.** It stops before it asks or writes anything and prints the command to run: `/frg:research "<the request as given>"`. There is no question, flag or config key to go on without it. This holds for every spec: feature, structural, change (the small-change path) and remediation, a ticket from `/frg:decompose`, a roadmap item, in manual and conductor mode.
+- A finished report quotes the request and has its Summary, Codebase Findings and Constitution Constraints filled in, in any language; "none" is an answer. When you give `/frg:specify` your request instead of a directory, it looks for the saved report that covers it, also on the `spec/` branches. Another feature's report does not count.
+- `/frg:research` recommends saving its report every time, because `/frg:specify` starts only from a saved one. It creates the feature's directory and branch, and now asks itself whether a branch that is not the default one is the starting point; `/frg:specify` no longer asks this and has no option to stay without a spec branch.
+- `/frg:research` reads a file that the request names, such as a bug file or an audit or verification report. A ticket key inside that file or in its path does not name the feature.
+- **The audit gate is checked before the research is paid for.** `/frg:research` runs the same check as `/frg:specify` before its search: the same reasons, question, advisory mode and remediation exception, and the same stop in conductor mode. `/frg:specify` checks again, and asks again only for a reason that "start anyway" did not cover.
+- **What a remediation request is** is now written down: it asks to fix themes of the last audit, or names issues and each of them blocks the gate. When it names several issues, the first one names the feature, without a question and without a stop in conductor mode, and `/frg:research` reads all of them.
+- `/frg:research` stops at once where no spec could follow: in a directory without a git commit, and while `constitution.md` is not filled in.
+- Reworking a built feature (after a rejected `/frg:verify`) starts a new feature. `/frg:research` could take the old feature for an existing spec, and the conductor would then go back to it.
+- `/frg:research` for a new request, run on the branch of another feature that has only a report, no longer overwrites that report.
+- Commands that sent you to `/frg:specify` for new work now name `/frg:research`: `/frg:fix` for a bug or change that is too large, `/frg:report-bug`, a rejected `/frg:verify`, the setup wizard and `/frg:constitute`.
+- After No to the save question, the next step says that you can still ask to save the report.
+- `/frg:fix` on its own, for a small bug or change, has no spec and needs no research.
+- Template version: 1.76.0 → 1.77.0
+
+### For existing projects
+- A project that works without branches: `/frg:research` creates `spec/<directory>` when it saves its report, as before. The answer "stay on the current branch, no spec branch" of `/frg:specify` is gone; merge the spec branch yourself.
+- A feature that already has a `spec.md` goes on, with or without a report: `/frg:specify specs/<directory>`, `/frg:plan` and the later commands do not ask for one.
+- A line of your own in `CLAUDE.md` that makes research mandatory can go.
+- When you edited Forge's flow line in `CLAUDE.md` ("Workflow Commands"), for example its "(optional)", this update reports a conflict there. Take Forge's line.
+- Put a rule of your own on a line of its own below Forge's line, with an empty line between, never inside it: an edit inside a Forge line conflicts whenever Forge changes that line.
+
 ## [1.76.0] - 2026-12-23
 
 The first field evaluation of `/frg:onboard` 1.73.0: the new documents are far better than the old ones, and lose correct content. Shared libraries shrank to a line in the architecture document, and what only the old documents knew was gone.

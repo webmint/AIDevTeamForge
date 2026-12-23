@@ -237,7 +237,7 @@ The check is skipped only for old specs that never recorded the request. An empt
 |---------|---------|-----------|
 | APPROVED | All criteria pass, no Critical issue, the checks pass, no included intent item is open; Warnings stay open items | `/frg:finalize` |
 | NEEDS WORK | Fixable issues | Fix them (see below), then `/frg:verify` again |
-| REJECTED | A fundamental problem with the spec itself, or an included intent surface that needs new behaviour or new ACs | Start the rework as a new feature with `/frg:specify`, naming this one and its verification report; this feature's tasks are done and are not re-run |
+| REJECTED | A fundamental problem with the spec itself, or an included intent surface that needs new behaviour or new ACs | Start the rework as a new feature with `/frg:research`, naming this one and its verification report; this feature's tasks are done and are not re-run |
 
 `/frg:verify` stops at the start if a task is not Complete. On approval the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec's status is left as it is (`Approved` for a feature, `In Progress` for a built change spec), and each issue not filed as a bug (below) is added to its task file. Either way, `/frg:verify` adds lessons to `MEMORY.md`, even when everything passed.
 

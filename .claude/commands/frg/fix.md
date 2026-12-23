@@ -14,7 +14,7 @@ Lightweight workflow for diagnosing and fixing small bugs, and for building smal
 ## Arguments
 - `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
 
-## When to Use /frg:fix vs /frg:specify
+## When to Use /frg:fix, and When a Spec
 
 Use `/frg:fix` when:
 - The bug is small and localized (1-5 files affected)
@@ -22,7 +22,7 @@ Use `/frg:fix` when:
 - No architectural changes are needed
 - Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
 
-Use `/frg:specify` instead when:
+Start a spec with `/frg:research` when:
 - A change larger than that, or one whose request leaves a product decision open
 - Multiple components need coordinated changes
 - The fix requires architectural decisions or trade-offs
@@ -84,7 +84,7 @@ This bug appears larger than expected:
 - Estimated files affected: [N]
 - Reason: [why it's complex]
 
-Recommend running `/frg:specify "[bug description]"` instead for proper planning.
+Recommend a spec instead: `/frg:research "[bug description]"`, then `/frg:specify`.
 Proceed with /frg:fix anyway? (not recommended)
 ```
 
@@ -94,7 +94,7 @@ Test files the fix adds or updates (its **Test** line) do not count toward the 5
 
 **Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:specify`; never proceed.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:research`; never proceed.
 
 ## PHASE 2: Diagnose
 

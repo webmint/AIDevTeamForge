@@ -8,7 +8,7 @@ This page explains the one-time setup of a project that has Forge installed, and
 | 2 | `/frg:constitute` | The real `constitution.md`: the project's rules | After the wizard |
 | 3 | `/frg:onboard` | Real documentation of the existing code in `docs/` | Existing projects only, after `/frg:constitute` |
 
-After these three, the feature flow starts with `/frg:research` or `/frg:specify` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
+After these three, the feature flow starts with `/frg:research` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
 
 ---
 
@@ -194,7 +194,7 @@ After approval it links the constitution from memory, tells you what to commit, 
 
 ### 4.3 How the rest of Forge uses it
 
-- **Guard.** `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
+- **Guard.** `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
 - **Implementation.** `/frg:implement` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
 - **Review.** In `/frg:review` and `/frg:review-pr`, a finding from any agent that breaks a constitution rule is Critical.
 
