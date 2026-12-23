@@ -258,7 +258,7 @@ Source: `.claude/templates/agents/security-reviewer.template.md`
 
 ### tech-writer
 
-Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what is implemented, read only what the prompt lists and a caller or test of what it documents, update an existing file before creating a new one, wrong docs are worse than none. Every document it writes has the same [structure](setup-and-configuration.md#the-structure-of-a-document). It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
+Owns the project's `docs/` folder (overview, architecture, features, API, guides). It does not own source comments: those belong to the implementer and the code-reviewer, and the tech-writer only corrects a doc comment the change made wrong, never adds one. Its principles: document only what is implemented, read only what the prompt lists, the area of a document it creates, and a caller or test of what it documents, update an existing file before creating a new one, wrong docs are worse than none. Every document it writes has the same [structure](setup-and-configuration.md#the-structure-of-a-document), and every new one is [researched the same way](setup-and-configuration.md#how-a-new-document-is-written), whichever command asked for it. It skips docs for internal refactors, bug fixes that restore expected behaviour, and type-only or test-only changes.
 
 It has three modes, chosen by its prompt:
 
@@ -266,7 +266,7 @@ It has three modes, chosen by its prompt:
 |------|-----------|--------------|
 | Normal | `/frg:finalize`, `/frg:fix` | Documents one finished feature from its spec, plan and changed files, or one fix from its cause and changed files |
 | Onboarding | `/frg:onboard` | Reads one area of the codebase and writes its documents, or the overview and architecture (it never touches source files in this mode) |
-| Refresh | `/frg:refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs |
+| Refresh | `/frg:refresh-docs` | Updates docs for source files changed since the docs were last updated, including removed APIs, and creates the planned documents for new areas |
 
 `/frg:refresh-docs` checks afterwards that the tech-writer changed no logic (type check and lint) and reverts it if it did.
 

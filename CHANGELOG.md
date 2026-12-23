@@ -5,6 +5,22 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.77.1] - 2026-12-23
+
+A document that `/frg:refresh-docs` created for a new area was poorer than one of `/frg:onboard`. Both commands had their own instructions for it, and only onboard's asked for real research.
+
+### Changed
+- **A new document is written the same way by every command.** The steps are in one place, `_project-docs.md` → "A New Document": read the whole area and the functions where its rules are decided, search for callers, go through earlier documents, look for the reason of a pin or a switched-off rule, name what was not read. `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize` and `/frg:fix` follow it. Updating a document that exists stays as light as before.
+- `/frg:refresh-docs` plans its new documents before it asks you to confirm: also one for a new API resource, and a guide for a new starter or template directory. It decides there which area is too small for a document, so no agent links to one that is never written.
+- `/frg:refresh-docs` counts all files of an area that gets a new document when it chooses between one agent and several, not only the changed ones. An area of more than about 100 source files is split, as in `/frg:onboard`.
+- `/frg:refresh-docs` gives the writer the documents deleted from `docs/` within a year that describe the new area, as `/frg:onboard` does.
+- Each agent of a `/frg:refresh-docs` run knows all new documents of the run, so it can link to them. In both commands the area agents leave `docs/overview.md` and `docs/architecture.md` to the last agent, which gets their reports: a new area gets its line in the overview, a shared library its link in the architecture document.
+- Template version: 1.77.0 → 1.77.1
+
+### Fixed
+- `/frg:refresh-docs` with `--module` or `--since` could mark a document as checked although a changed source file outside that scope had not been compared with it. Such a document now stays stale and is named in the report.
+- `/frg:refresh-docs` copied your uncommitted files to a temporary directory that it could not always delete. Git keeps their content now (`git hash-object -w`), with nothing to clean up.
+
 ## [1.77.0] - 2026-12-23
 
 `/frg:research` is mandatory before every spec. It was optional, and a spec written without it can re-implement something that is already in the code.

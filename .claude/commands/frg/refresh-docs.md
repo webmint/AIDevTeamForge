@@ -53,7 +53,7 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **If `--all` flag**: Skip delta detection. Delegate to `/frg:onboard` — it already handles full rescans and preserves existing docs. Stop execution of `/frg:refresh-docs` after delegating.
 
-**The baseline** (every form below): the source files with uncommitted changes, new ones included, each with its hash: `git diff HEAD --name-only` and `git ls-files --others --exclude-standard`, then `git hash-object <path>` for each (wrapper mode: all with `git -C [SOURCE_ROOT]`). Every file of the scope that is in the baseline is marked "uncommitted, do not edit" (3.1): the user's unfinished work is read, never edited, staged or reverted. A deleted file has no hash and is not recreated.
+**The baseline** (every form below): the source files with uncommitted changes, new ones included, each with its hash: `git diff HEAD --name-only` and `git ls-files --others --exclude-standard`, then `git hash-object -w --no-filters <path>` for each: git keeps the content too, `git cat-file blob <hash>` prints it (wrapper mode: all with `git -C [SOURCE_ROOT]`). Every file of the scope that is in the baseline is marked "uncommitted, do not edit" (3.1): the user's unfinished work is read, never edited, staged or reverted. A deleted file has no hash and is not recreated.
 
 **If `--module <name>` flag**: Skip delta detection. Set the changed files list to all source files in the specified module directory.
 
@@ -84,17 +84,25 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 ### 1.3: Map to Documents
 
-`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by module or area; `python3 scripts/forge/project-docs.py place <its files>` prints where each one's new document would go (a part in `<>`: name it).
+`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by module or area; a file for which it prints only the overview or the architecture is uncovered too, without such a line. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
+- It holds a behaviour or an API that others use: a new document, at the place that `python3 scripts/forge/project-docs.py place <its files>` prints (a part in `<>`: name it). `exists: <document>` below it: group the files under that document instead, marked "add to its Sources".
+- It is too small for a document: a line in the document that the section names.
+
+Then list the **new documents** of this run, each with its place and the directories and files of its area, unchanged ones included. Beside those of the uncovered areas (`DOCS_LAYOUT` in `.claude/project-config.json` set: `project-docs.py places` prints the place):
+- A new API resource: `docs/api/<resource>.md`, also when its area has a document.
+- A new starter or template directory: a guide, `docs/guides/<topic>.md`, and no area document.
+
+With a new document on the list, run `python3 scripts/forge/project-docs.py removed`: the documents deleted from `docs/` within a year. Give each to the new document whose area it describes, by its title and path; leave out one whose code is gone.
 
 ### 1.4: Assess Scale
 
-Count the changed files and affected modules:
+Count the changed files, and the files to read: the changed ones and, for each area that gets a new document, all its source files.
 
-| Changed Files | Strategy |
+| Files | Strategy |
 |---|---|
-| **1–20** | Single tech-writer invocation with all files |
-| **21–50** | Batched — one tech-writer invocation per affected document or uncovered module |
-| **51+** | Recommend `/frg:refresh-docs --all` instead (too many changes for a delta); the user decides; going on anyway: as 21–50 |
+| **Up to 20 to read** | Single tech-writer invocation with all files |
+| **More to read, up to 50 changed** | Batched — one tech-writer invocation per affected document, new area or guide |
+| **51+ changed** | Recommend `/frg:refresh-docs --all` instead (too many changes for a delta); the user decides; going on anyway: batched |
 
 ## PHASE 2: Scope Review
 
@@ -109,7 +117,11 @@ Present the detected scope to the user:
 ### Documents:
 - docs/features/auth.md — will be updated ([count] files: auth.service.ts, auth.guard.ts, ...)
 - docs/api/users.md — will be repaired ([the problem `check` printed])
-- docs/billing.md — new, if the module needs one ([count] files no document covers)
+- docs/billing.md — new ([count] files no document covers; notes of a deleted document: [path, or "none"])
+- docs/api/invoices.md — new, an API resource
+- docs/guides/new-widget.md — new, how to start from templates/widget/
+- docs/overview.md — a line for each new area
+- docs/architecture.md — a line for src/format/, too small for a document
 - docs/guides/deploy.md — in free form, stays so (`--convert` rewrites such documents in the structure)
 
 ### Uncommitted (read only, never edited):
@@ -122,9 +134,9 @@ Wait for user confirmation before proceeding. With `--convert`, list the free-fo
 
 ## PHASE 3: Refresh Documentation
 
-Take the baseline again now: the user may have edited files since 1.2. Copy each of its files to a new temporary directory outside the repository (`mktemp -d`), deleted at the end of Phase 4.
+Take the baseline again now, with the commands of 1.2: the user may have edited files since 1.2.
 
-### 3.1: Single Invocation (1–20 files)
+### 3.1: Single Invocation
 
 Launch the **tech-writer** agent, with only facts in the prompt (`CLAUDE.md` → "Prompts for Agents"). Not installed: a `general-purpose` agent with the same prompt. "REFRESH MODE" selects the agent's mode:
 
@@ -135,26 +147,37 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [Project name, framework, Source Root from CLAUDE.md]
 
 ## Changed Files (grouped by document)
-### [document, or "no document: <module>, new at <place>"]
-- [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is]
+### [document, or "<area>: new at <place>", or "<area>: too small, a line in <document>"]
+- [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is; "add to its Sources" when 1.3 marked it]
 - [file2]: [brief]
+[The last agent of a batched run: only the files of areas too small for a document, or "none"; the reports stand for the others]
 
 ## Documents
-[The `index --for` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
+[The `index` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
+[Batched run, the last agent excepted: "`docs/overview.md` and `docs/architecture.md` are another agent's: name in your report what belongs in them."]
+
+## New Documents of This Run
+[Every one of 1.3 with its place and what it covers, those of the other agents too, marked "yours" or "another agent's". Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path. "none" when there are none]
+
+## Prior Notes
+[The lines `project-docs.py removed` printed for the areas of your new documents, or "none"]
+
+## Reports of the Other Agents
+[Only for the last agent of a batched run: the reports, whole. Omit otherwise]
 
 ## Instructions
-1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
+1. Read `.claude/commands/_project-docs.md` whole, each document in scope, each changed file listed above and the reports, if there are any
 2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
-3. For changed files no document covers: create the area's document, at the place the scope gives or `project-docs.py place <files>` prints, when they hold a behaviour or an API that others use; a small helper with no public entry goes to the "Extend and reuse" section of `docs/architecture.md`
+3. Create each new document that is yours as `_project-docs.md` → "A New Document" says. An area too small for one gets only its line
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
-6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change: it is then checked against the code as it is now
-7. Report what you updated, what you created, and what you skipped (with reasons)
+6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change, once you have compared it with every file on its `stale:` line (files unknown: every source)
+7. Report what you updated, what you created, and what you skipped (with reasons); the files or directories you read, and what there concerns other areas or the architecture
 ```
 
-### 3.2: Batched Invocation (21–50 files)
+### 3.2: Batched Invocation
 
-For each affected document or uncovered module, launch a separate tech-writer agent with only its files and the prompt of 3.1. Run up to 3 in parallel; `docs/architecture.md` and `docs/overview.md` get one agent together, after the others.
+For each affected document, new area or guide, launch a separate tech-writer agent with only its files and the prompt of 3.1; a new API document goes to the agent of its area. Run up to 3 in parallel. When all have returned, one last agent writes `docs/architecture.md` and `docs/overview.md`, if either is in scope, a document was created, an area gets only a line, or a report names something for them. It gets the reports in place of the changed files, except those of the areas too small for a document, and opens the code only to confirm what holds across areas.
 
 ## PHASE 4: Verify & Commit
 
@@ -162,7 +185,7 @@ For each affected document or uncovered module, launch a separate tech-writer ag
 
 After the tech-writer completes:
 
-1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash changed was edited against the rule: show the user the difference to the copy and restore the copy only when they say so; never stage or revert it. Nothing changed: no updates were needed; report this and skip to Phase 5.
+1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. Nothing changed: no updates were needed; report this and skip to Phase 5.
 
 2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a baseline file.
 
@@ -170,7 +193,7 @@ After the tech-writer completes:
    - Every corrected doc comment matches the actual signature, and none was added
    - Only doc comments were changed (no logic modifications)
 
-4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope>`. Printed problems go back to the tech-writer once; what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
+4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once; what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
 
 ### 4.2: Commit
 

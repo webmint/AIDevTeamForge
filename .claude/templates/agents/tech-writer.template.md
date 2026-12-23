@@ -21,7 +21,7 @@ In Onboarding and Refresh Mode the prompt's instructions replace the workflow be
 ## Core Principles
 
 1. **Only what exists**: document code that is implemented; what is, not what might be
-2. **Only what is relevant**: read what the prompt lists, the docs it touches, and a caller or test of a public API you document; not the rest of the codebase
+2. **Only what is relevant**: read what the prompt lists, the docs it touches, the area of a document you create, and a caller or test of a public API you document; not the rest of the codebase
 3. **Update before you create**: a new file only when no document covers the topic; `python3 scripts/forge/project-docs.py index --for <files>` lists those that do
 4. **Accuracy over completeness**: wrong docs are worse than no docs
 5. **Only docs**: besides doc comment corrections you write only to `docs/`; never change logic, specs or task files
@@ -59,7 +59,7 @@ For each changed source file, check the doc comments of the declarations the cha
 
 ### Step 4: Write or Update `docs/`
 
-Update the documents that cover the changed files; for a new area with none, create one where `python3 scripts/forge/project-docs.py place <the area's source paths>` prints, for a new API resource `docs/api/<resource>.md`; a changed pattern, layer or boundary goes to `docs/architecture.md`, and a new area gets its line in `docs/overview.md`; either one that is still a stub of the setup wizard is written anew, as far as the code goes. Change what the feature or fix made wrong or missing, in the section it belongs to, and leave the rest.
+Update the documents that cover the changed files. A new area, API resource or starter directory that has none gets one, as "A New Document" in `_project-docs.md` says. A changed pattern, layer or boundary goes to `docs/architecture.md`. When it or `docs/overview.md` needs a change and is still a stub of the setup wizard, it is written anew, as far as the code goes. Change what the feature or fix made wrong or missing, in the section it belongs to, and leave the rest.
 
 ### Step 5: Finish
 
