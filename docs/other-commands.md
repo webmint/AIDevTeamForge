@@ -293,4 +293,4 @@ The tech-writer, in refresh mode, documents new public APIs, updates changed one
 
 Afterwards the type check and lint are re-run on any touched source file to prove no logic changed (a failure reverts the file it is in). A source file that already had uncommitted changes, whatever the argument, is only read: it is never edited or reverted, and a wrong doc comment in it is reported to you. `project-docs.py` checks the documents: structure, and that the paths, symbols and links in them exist. A document whose sources changed in files outside the scope you chose stays stale and is named in the report. It then commits only the documentation files and the corrected source files as `docs: refresh documentation for <modules>` (in wrapper mode the corrected source files are committed in the source repository, with its own message form), and reports what was updated, created and skipped, with reasons.
 
-Source: `.claude/commands/frg/refresh-docs.md`, `scripts/forge/project-docs.py`
+Source: `.claude/commands/frg/refresh-docs.md`, `.claude/commands/_docs-run.md`, `scripts/forge/project-docs.py`

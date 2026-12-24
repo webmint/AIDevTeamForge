@@ -15,7 +15,9 @@ If any prerequisite is missing, inform the user and suggest running the missing 
 
 ## PHASE 1: Plan the Documents
 
-Read `.claude/commands/_project-docs.md` first: the structure and the kinds of documents. When `.docs-run/plan.md` exists, go to its "Continuing a Run" before anything else.
+When `.docs-run/plan.md` exists: read `.claude/commands/_docs-run.md` and follow its "Continuing a Run" before anything else.
+
+Read `.claude/commands/_project-docs.md` first: the structure and the kinds of documents.
 
 ### 1.1: Project Brief
 
@@ -30,7 +32,7 @@ From `CLAUDE.md`, `constitution.md` and `.claude/memory/MEMORY.md`, compile a br
 
 List the source files. A Source Root other than `.` in `CLAUDE.md` is where the scan starts; paths stay relative to the workspace root (`SOURCE_ROOT/src/auth/`, not `src/auth/`). **Exclude**: `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `.next`, `.nuxt`, `vendor`, `coverage`, `.claude`, `specs`, `docs`, generated and lock files, binary and asset files.
 
-Divide them into **areas**, each a behaviour of the product or a module others use, and write the plan as a table: document, the directories and files it covers, its source file count.
+Divide them into **areas**, each a behaviour of the product or a module others use, and write the plan as a table: document, the directories and files it covers, its source file count. From 50 source files on, print no table: read `.claude/commands/_docs-run.md`; the plan goes into its run file, after 1.3.
 - An area is what a request would name (`auth`, `cart`, `orders`), also when the code is laid out by layer (`components/`, `services/`, `models/`): it then takes its files from several directories.
 - One document for each area, at the place `python3 scripts/forge/project-docs.py place <the area's directories and files>` prints (run it per area; a part in `<>` is yours to name); `docs/api/<resource>.md` for each group of endpoints, planned with the area that serves it.
 - A shared library (`_project-docs.md` → "What each kind of document is for") is an area with a document of its own, also a folder such as `src/shared/`.
@@ -55,7 +57,7 @@ Show the user the document plan, each document with its place, the number of age
 | Source files | Agents |
 |---|---|
 | **Under 50** | One agent writes every document of the plan |
-| **50 and more** | One agent per area with its documents, at most 8 at the same time; small areas may share one, up to about 100 source files. When all have finished, one more writes `docs/architecture.md`, then `docs/overview.md`. They work through files: "From 50 Source Files On" below |
+| **50 and more** | One agent per area with its documents, at most 8 at the same time; small areas may share one, up to about 100 source files. When all have finished, one more writes `docs/architecture.md`, then `docs/overview.md`. "From 50 Source Files On" below |
 
 ```
 You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.md` whole first: it defines the structure of every document you write.
@@ -80,9 +82,9 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 
 ### From 50 Source Files On
 
-Follow `_project-docs.md` → "A Run with Several Agents", after a compaction its "Continuing a Run" first.
-- **The run file** gets `## Project Brief` and `## Instructions` of the prompt above; its table stands for "All Documents of the Plan". Instruction 3 is there: "Change nothing outside your documents and your report, and do not commit. Write the report last."
-- **Each agent's prompt** names ONBOARDING MODE and gets `## Your Documents` and `## Prior Notes` of the prompt above.
+By `_docs-run.md`; read it again after a compaction and go on at its "Continuing a Run".
+- **The run file** is written before you show the plan: the user sees one line per document, its place and what happens to it. For all agents it gets `## Project Brief` and `## Instructions` of the prompt above, instruction 3 being: "Change nothing outside your documents and your report, and do not commit."
+- **Each agent's section** gets `### Your Documents` and `### Prior Notes`, filled as in the prompt above. Its prompt names ONBOARDING MODE.
 - **From the reports** you read `Not covered` (for the summary) and `For the project memory` (3.2).
 
 ## PHASE 3: Process Results
@@ -93,7 +95,7 @@ Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. 
 
 ### 3.2: Update Memory
 
-Add the memory findings of the reports (several agents: printed by the command in `_project-docs.md` → "A Run with Several Agents") to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). What a document already says is not repeated there.
+Add the memory findings of the reports to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). What a document already says is not repeated there. Several agents: their writers have left that out, so take the entries from the reports as `_docs-run.md` says and open no document for them.
 
 ### 3.3: Fill the Project Binding
 

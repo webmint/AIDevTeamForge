@@ -29,6 +29,7 @@
       ".claude/commands/_review-after-pr.md",
       ".claude/commands/_review-pr-config.md",
       ".claude/commands/_project-docs.md",
+      ".claude/commands/_docs-run.md",
       ".claude/commands/_independent-gate.md",
       ".claude/commands/_autonomous-mode.md",
       ".claude/commands/_intent-check.md",

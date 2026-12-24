@@ -31,7 +31,7 @@ Finds the documents whose source files changed after they were last checked, and
 
 ## Prerequisites
 
-When `.docs-run/plan.md` exists, first follow `.claude/commands/_project-docs.md` → "Continuing a Run". A refresh that is continued skips prerequisite 4 and goes on in Phase 3.
+When `.docs-run/plan.md` exists: read `.claude/commands/_docs-run.md` and follow its "Continuing a Run" before anything else. A refresh that is continued skips prerequisite 4 and goes on in Phase 3.
 
 1. `docs/` folder must exist (created by `/frg:setup-wizard` or `/frg:onboard`)
 2. Project must be a git repository
@@ -175,13 +175,13 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 ### 3.2: Batched Invocation
 
-Follow `_project-docs.md` → "A Run with Several Agents", after a compaction its "Continuing a Run" first. Each affected document, new area or guide has an agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel.
-- **The run file** gets `## Project Context` with the base commit and its date, and `## Instructions` of 3.1; its table stands for "New Documents of This Run", marks the new ones and names each changed file with its mark. Two instructions differ there:
-  - 1: "Read each document of yours and each changed file in your prompt. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
-  - 7: "Write your report last."
+By `.claude/commands/_docs-run.md`: read it now, and again after a compaction, to go on at its "Continuing a Run". Each affected document, new area or guide has a tech-writer agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel.
+- **The run file** gets, for all agents, `## Project Context` with the base commit and its date, and `## Instructions` of 3.1 without 7. Two differ:
+  - 1: "Read each document and each changed file of your section. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
+  - 4 begins with "The last agent:".
+- **Each agent's section** gets `### Changed Files`, `### Documents`, `### New Documents` (what each covers) and `### Prior Notes`, filled as in 3.1 with only what is its own; the last agent's changed files are those of areas too small for a document, or "none". Its prompt names REFRESH MODE.
 - **The baseline** taken above goes to `.docs-run/baseline.txt`, one `<hash> <path>` line per file. A continued run uses this one in 4.1 and takes no new one.
-- **Each agent's prompt** names REFRESH MODE and gets `## Changed Files`, `## Documents` and `## Prior Notes` of 3.1, with only what is its own; the last agent's changed files are those of areas too small for a document, or "none".
-- **The last agent** writes `docs/architecture.md` and `docs/overview.md`. It is needed when either is in scope, a document was created or an area gets only a line; otherwise only when the section `For the overview and the architecture` of a report is not `None.`
+- **The last agent** is needed when `docs/architecture.md` or `docs/overview.md` is in scope, a document was created or an area gets only a line; otherwise only when the section `For the overview and the architecture` of a report is not `None.`
 - **From the reports** you read `Documents`, `Not covered` and `For the project memory` (Phases 5 and 6).
 
 ## PHASE 4: Verify & Commit
@@ -238,7 +238,7 @@ Follow the **Commit Convention** section in CLAUDE.md (format and attribution ru
 
 ## PHASE 6: Memory Update
 
-If anything noteworthy was discovered during the refresh, update `.claude/memory/MEMORY.md`:
+If anything noteworthy was discovered during the refresh (batched run: from the reports' `For the project memory`; open no document for it), update `.claude/memory/MEMORY.md`:
 
 - **Documentation gaps**: If certain modules consistently lack docs, note the pattern
 - **Stale areas**: If docs were severely out of date for specific areas, note why (e.g., "cart module had 5 undocumented public APIs — no `/frg:finalize` docs step ran for it")

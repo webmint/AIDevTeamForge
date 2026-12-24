@@ -222,8 +222,8 @@ It works in four steps:
 
 From 50 source files on, `/frg:onboard` keeps the run in files, so that the prompts and reports of many agents do not fill your session. The folder is `.docs-run/` at the project root; it ignores itself in git and is deleted when the run is finished.
 
-- `plan.md` holds what all agents need (the project brief, every document with its agent, the instructions). It is written once; an agent's own prompt holds only its documents and the earlier texts about them.
-- `agent-<n>.md` is the report of one agent, written as its last action. Your session gets two or three lines and reads only two sections of each report: what was not covered, and what belongs in memory. The last agent reads the reports itself.
+- `plan.md` holds the whole plan, written once: the project brief, the instructions, and a section for each agent with its documents and the earlier texts about them. An agent's prompt is a few fixed lines that point there.
+- `agent-<n>.md` is the report of one agent, written as its last action. Your session gets two or three lines and reads only two sections of each report: what was not covered, and what belongs in memory and is in none of the documents. The last agent reads the reports itself.
 
 **Compacting.** Once the agents are launched, you can run `/compact` at any time, also while they work, and the command goes on from the files: an agent has finished when its report is there, a running one is left alone, a missing one is launched. Before the launch, wait: the plan is not saved yet.
 
@@ -256,7 +256,7 @@ A document without the header is in free form and stays valid: every command sti
 
 The documents lie in the wrapper repository and describe the client's code. Merge the wrapper's pull request after the client has merged the source branch. Merged earlier, the documents describe code that the client's default branch does not have yet; there `project-docs.py index` shows them as `stale`, and agents check in the code.
 
-Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`
+Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`, `.claude/commands/_docs-run.md`
 
 ---
 

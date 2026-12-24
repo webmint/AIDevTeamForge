@@ -27,7 +27,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (19 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (20 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
@@ -44,7 +44,8 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
 - `_source-repo` holds the extra steps in wrapper mode.
 - `_specify-checks` holds what every spec asks before it is saved.
-- `_project-docs` is the one structure of every document under `docs/`, where it goes, how to write in it, and how several agents write them in one run.
+- `_project-docs` is the one structure of every document under `docs/`, where it goes, and how to write in it.
+- `_docs-run` is how several agents write documents in one run, and how such a run is continued.
 - `_test-rules` states what a test must prove.
 - `_writing` holds the rules for documents a person can read.
 
