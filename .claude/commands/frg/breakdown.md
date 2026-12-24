@@ -41,19 +41,19 @@ For every file in the plan's File Impact, and every file of the spec's Affected 
 2. **A file to be created**: its directory per the constitution's scaffolding guide; its pattern reference (the constitution's Section 7.2, or the document Section 7 points to); what must exist before it.
 3. **Both**: the verifiable semantics (the exports, interfaces, functions and imports that must exist after the change), the basis of the cross-task contracts; and any directory, config or package the plan names.
 
-**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents, or add a file, an export, a seam, a registry row or a decision the plan does not have (excepted: a missing name and a missing boundary test, below). A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name. Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
+**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents, or add a file, an export, a seam, a registry row or a decision the plan does not have (excepted: a missing name and a missing boundary test, below). A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name, a value still open that the code cannot be written without (any other: `_writing.md` → "A Value Not Given Yet"). Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
 
 **A missing name.** The plan describes a thing of its own (a map, a helper, a type: what it holds or does, and where) without naming it, and a task or a check must refer to it: no plan gap, name it by the conventions of its file. An import alias, a local or a constant that a task can name itself is left to that task. Still a plan gap: a name that code outside this feature's files will import, a public package API, a contract field, a schema, a route, a stored or configured name, and any open choice of behaviour. Write the names only in Phase 4, just before `tasks/README.md` (one the gate finds: then save the README again), into the plan where it describes the thing (the step's Change, the decision, the Reuse Map row), and into the step's Produces when another file of this feature imports it; change nothing else there: the plan stays Approved. `plan.md` is then committed as the task files are: by a runner, not in a run by hand.
 
 **A missing boundary test.** A step adds or changes behaviour across an external boundary (read `.claude/commands/_test-rules.md` → "The real boundary" now), and the plan leaves out its boundary test, the test's dev dependency, or the manifest and lockfile of the package that holds the test: no plan gap. Add it to the task and, with the missing names, to the plan (the step's Change and Files, File Impact, Dependencies).
 
-**A new dev dependency**, in neither the plan nor that package's manifest (the monorepo root's does not count), is the user's decision. After Phase 3, before Phase 4 writes any file, ask: "The boundary test of task [N] needs [dependency] in [manifest]; the plan does not name it. 1. Add it (Recommended) 2. [a form that needs none, when there is one]". A plan-gap stop names it instead. Record the answer in the plan as `_plan-checks.md` → "Open Decisions", **Answers**, says. Autonomous mode: return `blocked (user gate breakdown)` with the question; its answer settles only this, and the run goes on from here.
+**A new dev dependency**, in neither the plan nor that package's manifest (the monorepo root's does not count), is the user's decision. After Phase 3, before Phase 4 writes any file, ask: "The boundary test of task [N] needs [dependency] in [manifest]; the plan does not name it. 1. Add it (Recommended) 2. [a form that needs none, when there is one] 3. Do not add it: [the lower test] proves the criterion, nothing proves it at the real boundary". A plan-gap stop names it instead. Record the answer in the plan as `_plan-checks.md` → "Open Decisions", **Answers**, says. Autonomous mode: return `blocked (user gate breakdown)` with the question; its answer settles only this, and the run goes on from here.
 
 ## PHASE 3: Generate Task Breakdown
 
 ### Task Granularity Rules
 - **One task = one logical change** that can be verified independently, with a clear **done condition**
-- At most **1-3 files** (exception: rename/replace across many files)
+- At most **1-3 files** (tests, manifests and lockfiles not counted; a rename may touch more)
 - A task takes **5-30 minutes** to implement; a longer one is split (Order, below)
 
 ### Task Risk
@@ -72,11 +72,11 @@ Two steps: the task's **nature**, then the agent by nature and file layer. One a
 #### 1. Classify Task Nature
 
 - **Design-decision**: The task chooses interfaces, data shapes, algorithms, orchestration logic or contracts that later tasks depend on. The codebase has no pattern to follow.
-- **Mechanical**: The task follows an example in the codebase (a DI registration, a route entry): its structure is followed, its logic is called, never copied.
+- **Mechanical**: The task follows an example in the codebase: its structure is followed, its logic is called, never copied.
 
 **Signals of a mechanical task**:
 - The plan or the constitution names the example (a `reuse` or `extend` Reuse Map row, the step's Change, the constitution's pattern reference)
-- The task's output is fully determined by its inputs (a repository implementation by its interface and the data source's)
+- The task's output is fully determined by its inputs
 - The task is <30 lines of boilerplate with no conditional logic, or "do what feature X did, for feature Y"
 
 #### 2. Assign Agent
@@ -117,7 +117,6 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 - Reference **identifiers that appear literally in the source** (export, function, interface, field and class names; `get cartTotals()`, not "has a getter"), never line numbers: earlier tasks shift them.
 - Good contracts:
   - `src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`
-  - `CartBLoC.ts` has a public getter named `cartTotals` returning `CartTotals`
 - Bad: "Cart totals work correctly" (not code-verifiable), "Line 45 of CartBLoC.ts returns the right value"
 
 ### Doc Reference Rules

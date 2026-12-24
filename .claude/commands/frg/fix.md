@@ -128,14 +128,14 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 ## Diagnosis
 
 **Bug**: [user's description]
-**Root cause**: [what's actually wrong and why]
+**Root cause**: [what is wrong and why]
 **File(s)**: [affected file paths with line numbers]
-**Fix approach**: [what needs to change — 1-3 sentences]
+**Fix approach**: [1-3 sentences]
 **Copies**: [the copies of the faulty logic (4.1 rule 1's command or search) and which of them the fix changes, their files in **File(s)**, or "none"]
 **Class**: [the class; the count of its siblings, the first 10 (file:line) and which of them this fix covers, their files in **File(s)**, or "no siblings"]
-**Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason; constitution 3.4 says when a test is required]
+**Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says); constitution 3.4 says when a test is required]
 **Fix agent**: [selected agent name]
-**Risk**: [what could go wrong with this fix]
+**Risk**: [what could go wrong]
 ```
 
 When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope check again first.

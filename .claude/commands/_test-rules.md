@@ -37,7 +37,7 @@ A stub of the project's own wrapper is not one of them, and neither is a library
 
 `<tail>` is empty, or "; replaces the plan's text test (Contract, not text)" when the test takes the place of a planned one that matches query or statement text, then "; overrides plan <DEC id>" when a plan decision chose a test form this rule excludes (for example "tests stub the module's `send`; a local server is rejected"). This rule wins over such a decision for the boundary test, and for the text-matching test it replaces; the plan's decisions stand for the criterion's other tests.
 
-The boundary test is written even when the plan chose only unit tests for the criterion. `/frg:plan` names it in the step, and `/frg:breakdown` adds what the plan leaves out. A dev dependency it needs (a local protocol server, an engine's test client) is declared by the package that holds the test: that package's manifest and the lockfile are among the files of the step and of the task, and the boundary done condition is the justification for the install. A repair that replaces the boundary test with a stub does not meet the condition; the task review checks that the test is the form its done condition names.
+The boundary test is written even when the plan chose only unit tests for the criterion. Only the user's answer against its dev dependency, recorded in the plan, leaves it out: the task then names the lower test that proves the criterion and that answer, and has no boundary done condition. `/frg:plan` names it in the step, and `/frg:breakdown` adds what the plan leaves out. A dev dependency it needs (a local protocol server, an engine's test client) is declared by the package that holds the test: that package's manifest and the lockfile are among the files of the step and of the task, and the boundary done condition is the justification for the install. A repair that replaces the boundary test with a stub does not meet the condition; the task review checks that the test is the form its done condition names.
 
 **Structural specs** are exempt: their tests follow `frg/breakdown.md` → "Structural specs".
 
@@ -61,7 +61,7 @@ A guard the task or a checklist names (a catalog test, a lint rule, a ratchet, P
 
 ## Types from the source
 
-A test types its mocks, fixtures and factory parameters from the generated or shared types (a narrower type derived from them, such as a `Pick` or `Partial`); a hand-written type that overlaps one (its fields, its keys) is not written, whether named or inline.
+A test types its mocks, fixtures and factory parameters from the generated or shared types (a narrower type derived from them, such as a `Pick` or `Partial`); a hand-written type that overlaps one (its fields, its keys) is not written, whether named or inline. A layer's own type that `_plan-checks.md` → "Existing types" allows is a source too.
 
 ## How reviewers apply it
 

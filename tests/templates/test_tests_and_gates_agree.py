@@ -61,6 +61,21 @@ class ValueOnlyTheUserKnows(unittest.TestCase):
         self.assertRegex(line(read(CHECKLISTS, "spec-gate.md"), "- **SG-05**"), r"only the user knows .* has no working default")
         self.assertIn("a `value` item for each Open Question", read(COMMANDS, "_approval.md"))
 
+    def test_no_run_picks_one(self):
+        plan = read(COMMANDS, "_plan-checks.md")
+        self.assertRegex(plan, r"A value only the user knows [^\n]* is never picked")
+        self.assertRegex(line(plan, "**Autonomous mode**"), r"never for a value only the user knows")
+        self.assertRegex(line(read(COMMANDS, "_specify-checks.md"), "**Autonomous mode** (`_autonomous-mode.md`, point `clarify`)"),
+                         r"A value only the user knows becomes an Open Question")
+
+    def test_a_value_still_open_stays_loud_to_the_end(self):
+        rule = read(COMMANDS, "_writing.md").split("## A Value Not Given Yet\n", 1)[1].split("\n## ", 1)[0]
+        self.assertRegex(rule, r"required setting.*missing or empty setting is an error at start")
+        self.assertIn("No invented or empty value", rule)
+        for name in ("_plan-checks.md", "_fix-change.md", "frg/breakdown.md"):
+            self.assertIn('"A Value Not Given Yet"', read(COMMANDS, name), name)
+        self.assertIn("### Values still to be given", read(COMMANDS, "frg", "finalize.md"))
+
 
 class CannotBeTested(unittest.TestCase):
     def test_a_manual_proof_needs_a_source(self):
@@ -80,9 +95,15 @@ class LayersOwnType(unittest.TestCase):
             self.assertRegex(text, r"one place converts between the two types")
 
 
+    def test_the_engineers_know_it(self):
+        for name in ("backend", "frontend", "mobile"):
+            rule = line(read(REPO, ".claude", "templates", "agents", f"{name}-engineer.template.md"), "- No hand-written type")
+            self.assertRegex(rule, r"a layer's own type that one place converts is no copy, where the project separates the layers", name)
+
+
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
-        for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md"):
+        for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md"):
             self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
 
 

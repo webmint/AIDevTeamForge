@@ -42,7 +42,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    ## Feature Summary: [<KEY|NNN> — feature name]
 
    ### What was built
-   [2-3 sentences from the spec overview and plan summary: what the user gets, not implementation details]
+   [2-3 sentences: what the user gets, not implementation details]
 
    ### Changes
    - Task 1: [title] — [1-line what it did]
@@ -60,6 +60,9 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    ### Acceptance criteria
    - [x] AC-1: [short description]
 
+   ### Values still to be given
+   - [each open question of the spec, or plan row, that is the user's to give: the value, the setting that reads it, what does not work without it]
+
    ### Structural follow-ups
    - [from `review.md`: the Warning and follow-up items of "Structural Check" and every item of "Follow-ups", seam first]
 
@@ -67,7 +70,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    [Omit the section when every check ran.]
    - [the check, in words]: [why] ("performance: covered by the code reviewer; no performance agent configured")
    ```
-   Describe behaviour and outcomes in user-facing language ("Added email validation to signup", not "Created validateEmail in utils/validation.ts"), group files by area, and state only what the spec, plan, task files and git history say. "Structural follow-ups" is one exception (read from `review.md`); "Checks not run" is the other: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
+   Describe behaviour and outcomes in user-facing language, group files by area, and state only what the spec, plan, task files and git history say. "Structural follow-ups" is one exception (read from `review.md`); "Checks not run" is the other: one line per review, verification or gate check that did not run or that another agent covered, each check once, in words and without Forge ids. Its sources:
    - `review.md`: its `_Skipped …_` and `_Covered by …_` lines, an older report's included;
    - `verification.md`: the `**Verified by**:` line when it says code reading, AC rows marked MANUAL, the Warnings an APPROVED verdict left open, and the intent check's skip or could-not-run line;
    - `runs/{spec-gate,plan-gate,breakdown,review,verify}.md`, when present: each `**Gate**:` line and `## HARD GATE notes`;
@@ -206,13 +209,13 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 
 ## PHASE 4: Present Results
 
-**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md` and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in code outside the change ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
+**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in code outside the change ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
 
 **Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
 - `verification.md` says APPROVED, and `review.md` exists and lists nothing that `/frg:review` wants fixed before `/frg:verify` (a Critical, a High security finding, a false sentence).
 - This command finished: the work commits of every repository are squashed, the documentation is written or not needed.
 - Every check of `/frg:review`, `/frg:verify` and this command that the project has set up ran to its end. An agent that failed, a denied command, tests skipped or criteria only read in code because something was not reachable: not clean. A check the project has not set up, or switched off, is no obstacle.
-- No open item needs the user's decision. The others (Warnings, Info, a check by hand, a defect in existing code) are no obstacle.
+- No open item needs the user's decision or a value from the user. The others (Warnings, Info, a check by hand, a defect in existing code) are no obstacle.
 
 In words (`CLAUDE.md` → "Talking to the User"):
 
@@ -220,7 +223,7 @@ In words (`CLAUDE.md` → "Talking to the User"):
 ## Feature Finalized
 
 **Commit**: [short hash] [commit message]
-**Files**: [N] files changed, [insertions] insertions, [deletions] deletions
+**Files**: [N] changed, [n] insertions, [n] deletions
 **Docs**: [updated / skipped — reason]
 **Summary**: [written by Phase 1.4, included in squash]
 **Quality**: [the `quality:` line from escapes.md, or "escape analysis skipped — no checklists"]
