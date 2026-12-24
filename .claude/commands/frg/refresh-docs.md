@@ -31,7 +31,7 @@ Finds the documents whose source files changed after they were last checked, and
 
 ## Prerequisites
 
-When `.docs-run/plan.md` exists: read `.claude/commands/_docs-run.md` and follow its "Continuing a Run" before anything else. A refresh that is continued skips prerequisite 4 and goes on in Phase 3.
+When `.docs-run/plan.md` exists: read `.claude/commands/_docs-run.md` and follow its "Continuing a Run" before anything else. A refresh that is continued skips prerequisite 4 and goes on at 3.2, with the baseline saved in `.docs-run/baseline.txt`.
 
 1. `docs/` folder must exist (created by `/frg:setup-wizard` or `/frg:onboard`)
 2. Project must be a git repository
@@ -137,7 +137,7 @@ Wait for user confirmation before proceeding. With `--convert`, list the free-fo
 
 ## PHASE 3: Refresh Documentation
 
-Take the baseline again now, with the commands of 1.2: the user may have edited files since 1.2.
+A run that starts (no `.docs-run/plan.md`) takes the baseline again now, with the commands of 1.2: the user may have edited files since 1.2.
 
 ### 3.1: Single Invocation
 
@@ -164,7 +164,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [The lines `project-docs.py removed` printed for the areas of your new documents, or "none"]
 
 ## Instructions
-1. Read `.claude/commands/_project-docs.md` whole, each document in scope, each changed file listed above and the reports, if there are any
+1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
 2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
 3. Create each new document that is yours as `_project-docs.md` → "A New Document" says. An area too small for one gets only its line
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
@@ -180,8 +180,8 @@ By `.claude/commands/_docs-run.md`: read it now, and again after a compaction, t
   - 1: "Read each document and each changed file of your section. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
   - 4 begins with "The last agent:".
 - **Each agent's section** gets `### Changed Files`, `### Documents`, `### New Documents` (what each covers) and `### Prior Notes`, filled as in 3.1 with only what is its own; the last agent's changed files are those of areas too small for a document, or "none". Its prompt names REFRESH MODE.
-- **The baseline** taken above goes to `.docs-run/baseline.txt`, one `<hash> <path>` line per file. A continued run uses this one in 4.1 and takes no new one.
-- **The last agent** is needed when `docs/architecture.md` or `docs/overview.md` is in scope, a document was created or an area gets only a line; otherwise only when the section `For the overview and the architecture` of a report is not `None.`
+- **The baseline** taken above goes to `.docs-run/baseline.txt`, one `<hash> <path>` line per file, before `plan.md` is written.
+- **The last agent** has its section in the run file in any case. It is needed when `docs/architecture.md` or `docs/overview.md` is in scope, a document was created or an area gets only a line; otherwise print `For the overview and the architecture` of the reports: only when one is not `None.`
 - **From the reports** you read `Documents`, `Not covered` and `For the project memory` (Phases 5 and 6).
 
 ## PHASE 4: Verify & Commit
@@ -190,7 +190,7 @@ By `.claude/commands/_docs-run.md`: read it now, and again after a compaction, t
 
 After the tech-writer completes:
 
-1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. In a batched run, a changed source file that no report names (`grep -lF <path> .docs-run/agent-*.md`) may be the user's: ask before you touch or commit it. Nothing changed: no updates were needed; report this and skip to Phase 5.
+1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. In a batched run, a changed file, source or under `docs/`, that no `Documents` section of the reports names may be the user's: ask before you touch or commit it. Nothing changed: no updates were needed; report this and skip to Phase 5.
 
 2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a baseline file.
 
@@ -198,7 +198,7 @@ After the tech-writer completes:
    - Every corrected doc comment matches the actual signature, and none was added
    - Only doc comments were changed (no logic modifications)
 
-4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once; what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
+4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once (batched run: as `_docs-run.md` says); what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
 
 ### 4.2: Commit
 

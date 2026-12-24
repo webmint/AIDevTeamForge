@@ -27,7 +27,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (20 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (21 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.

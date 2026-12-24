@@ -10,9 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 `/frg:onboard` on a large monorepo filled its main session: it wrote the same long text into the prompt of every agent, copied all their reports into one more, and after a `/compact` took agents that were still running for finished.
 
 ### Changed
-- **A documentation run with several agents works through files.** `/frg:onboard` from 50 source files on, and `/frg:refresh-docs` when it uses more than one agent, write the plan once, to `.docs-run/plan.md`, with a section for each agent; the prompt of an agent is a few lines that point there. Each agent writes its report to a file there and returns two or three lines. The agent that writes the architecture and the overview reads the reports itself; the main session reads only the sections it needs. A run with one agent works as before.
+- **A documentation run with several agents works through files.** `/frg:onboard` from 50 source files on, and a batched `/frg:refresh-docs` write the plan once, to `.docs-run/plan.md`, with a section for each agent; the prompt of an agent is a few lines that point there. Each agent writes its report to a file there and returns two or three lines. The agent that writes the architecture and the overview reads the reports itself; the main session reads only the sections it needs. `/frg:onboard` under 50 source files and a refresh that is not batched work as before.
 - In such a run the writers name for the project memory only what their documents do not say, so the main session no longer opens the documents to compare.
-- Before the launch `/frg:onboard`, and `/frg:refresh-docs` when it uses several agents, show the number of agents, the number of files and the model.
+- Before the launch such a run shows the number of agents, the number of files and the model.
 - The `tech-writer` agent may write the report file its prompt names, besides `docs/`.
 - Template version: 1.78.0 → 1.78.1
 

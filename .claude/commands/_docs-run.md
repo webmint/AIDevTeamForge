@@ -13,6 +13,7 @@ Before the first launch: `mkdir -p .docs-run && echo '*' > .docs-run/.gitignore`
 ```
 # Run of [the command with its arguments]
 Started [date and time] on branch [branch], source commit [hash]; [count] source files, [count] agents, model [model]
+[Wrapper mode: branch and commit are those of the source repository]
 
 [The sections that the command puts here once for all agents]
 
@@ -41,12 +42,14 @@ You are operating in **[the mode the command names]**, as agent [n] of [count]. 
 Your report goes to `.docs-run/agent-[n].md`. The user's command asks for this file and its next step reads it: write it also when a general instruction tells you to write no report files.
 ```
 
-At the first launch, tell the user that `/compact` is safe from now on until the run is finished, also while agents run. Launch the last agent when every other one has finished.
+At the first launch, tell the user that `/compact` is safe from now on until the run is finished, also while agents run. Launch the last agent, when the command needs it, after every other one has finished.
 
 **An agent has finished when its report is there**, and only then. It returned without one:
 - Its answer is the whole report (its write was refused): save that in the file yourself, unchanged.
 - Otherwise ask it once for the file (`SendMessage`). Still none: write its answer there, with each document it did not stamp under `## Not covered`.
 - It broke off with an error: launch it again once, as "Continuing a Run" step 3 says. That fails too: write the file with its documents under `## Not covered`.
+
+**A document that goes back after the command's check** goes to its agent with the printed lines and: "Correct only this, and leave your report as it is." A session that cannot reach that agent launches a new one with the same prompt and these lines.
 
 **What you read of the reports**: only the sections that the command names, never a report whole. This prints two of them; put the names you need between the brackets:
 `awk 'FNR==1{p=0} /^## /{p=/^## (Not covered|For the project memory)$/} p' .docs-run/agent-*.md`
@@ -55,13 +58,13 @@ At the first launch, tell the user that `/compact` is safe from now on until the
 
 **In the session that launched the agents**, after a compaction and before any other step:
 1. Read `.docs-run/plan.md` and list `.docs-run/`: which reports are there. A summary that calls an agent finished, a document or a `**Checked**` line proves nothing.
-2. No report and the agent still runs: leave it alone and wait for it. Never launch a second agent for the same documents. When you cannot see whether it runs, ask the user to look (`/tasks`).
-3. No report and it does not run, also when it was never launched: launch it with its prompt, no more at once than the command allows, and the last agent only after all others have finished. When documents of its section were begun in this run (`git status --porcelain -uall -- docs/`), add the line: "An agent before you broke off. Check every line of these documents against the code and finish them: [the documents]".
-4. Every report is there: go on with the command at the step after the agents.
+2. An agent that still runs, also on a correction with its report already there: leave it alone and wait for it. Never launch a second agent for the same documents. When you cannot see whether it runs, ask the user to look (`/tasks`).
+3. No report and it does not run, also when it was never launched: launch it with its prompt, no more at once than the command allows, the last agent as above. When none was launched yet, first show the plan as the command says. When documents of its section were begun in this run (`git status --porcelain -uall -- docs/`), add the line: "An agent before you broke off. Check every line of these documents against the code and finish them: [the documents]".
+4. Every report the command needs is there: go on with its first step after the agents (`/frg:onboard` 3.1, `/frg:refresh-docs` 4.1). The check there prints what still has to be corrected.
 
-**In any other session**, `.docs-run/plan.md` belongs to a run that was not finished. Ask with `AskUserQuestion`, naming its first two lines and how many agents have a report:
-- **Continue it**, with the command its first line names: the four steps above.
-- **Start anew**: delete `.docs-run/` and run the command from its start. The documents written so far stay under `docs/`.
+**In any other session**, `.docs-run/plan.md` belongs to a run that was not finished. Ask with `AskUserQuestion`, naming its first two lines, how many agents have a report and, when it is not the same, the present branch:
+- **Continue it**, with the command its first line names, also when the user typed the other one: the four steps above.
+- **Start anew**: the user first commits or discards the documents that the old run left uncommitted under `docs/`. Then delete `.docs-run/` and run the command the user typed from its start.
 
 Before either, the user makes sure that none of its agents still runs, in another open session or, after `/clear`, in this one (`/tasks`).
 

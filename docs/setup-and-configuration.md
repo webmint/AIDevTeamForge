@@ -225,7 +225,7 @@ From 50 source files on, `/frg:onboard` keeps the run in files, so that the prom
 - `plan.md` holds the whole plan, written once: the project brief, the instructions, and a section for each agent with its documents and the earlier texts about them. An agent's prompt is a few fixed lines that point there.
 - `agent-<n>.md` is the report of one agent, written as its last action. Your session gets two or three lines and reads only two sections of each report: what was not covered, and what belongs in memory and is in none of the documents. The last agent reads the reports itself.
 
-**Compacting.** Once the agents are launched, you can run `/compact` at any time, also while they work, and the command goes on from the files: an agent has finished when its report is there, a running one is left alone, a missing one is launched. Before the launch, wait: the plan is not saved yet.
+**Compacting.** Once the agents are launched, you can run `/compact` at any time, also while they work, and the command goes on from the files: an agent has finished when its report is there, a running one is left alone, a missing one is launched.
 
 **A new session.** Run the same command again. It finds the unfinished run, says when it started and how many agents have finished, and asks whether to continue it or to start anew. Close the old session first: its agents work only as long as it is open, and two agents must not write the same document.
 

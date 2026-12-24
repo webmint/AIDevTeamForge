@@ -13,6 +13,7 @@ Run: python3 -m unittest discover -s tests/templates -v
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -97,10 +98,63 @@ class NewDocumentRulesTest(unittest.TestCase):
         for sign in ("project-docs.py place ", "project-docs.py removed", "docs/api/<resource>.md", "docs/guides/<topic>.md", "DOCS_LAYOUT"):
             self.assertIn(sign, plan)
 
+    def shell(self, start):
+        """The one command of `_docs-run.md` that begins so, as it is printed there."""
+        found = re.findall(r"`(%s[^`]+)`" % re.escape(start), self.launch)
+        self.assertEqual(len(found), 1, start)
+        return found[0]
+
     def for_agents(self):
         """What the command printed in `_docs-run.md` adds to the run file."""
-        command = re.search(r"`(sed -n '[^`]+) >> \.docs-run/plan\.md`", self.launch).group(1)
+        command = self.shell("sed -n ").split(" >> ")[0]
         return subprocess.run(["bash", "-c", command], cwd=REPO, capture_output=True, text=True, check=True).stdout
+
+    def test_the_shell_commands_of_a_run_do_what_the_text_says(self):
+        with tempfile.TemporaryDirectory() as root:
+            def run(command):
+                return subprocess.run(["bash", "-c", command], cwd=root, capture_output=True, text=True, check=True).stdout
+
+            def write(name, text):
+                with open(os.path.join(root, name), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+
+            run("git init -q . && mkdir -p .claude/commands")
+            write(".claude/commands/_docs-run.md", self.launch)
+            run("git add -A")
+            before = run("git status --porcelain -uall")
+            run(self.shell("mkdir -p .docs-run"))
+            write(".docs-run/plan.md", "# Run of /frg:onboard\n")
+            run(self.shell("sed -n "))
+            with open(os.path.join(root, ".docs-run", "plan.md"), encoding="utf-8") as handle:
+                plan = handle.read()
+            self.assertTrue(plan.startswith("# Run of /frg:onboard\n## For Every Agent of the Run\n"))
+            self.assertIn("## For the project memory\n", plan)
+            write(".docs-run/agent-1.md", "## Documents\nd1\n\n## Not covered\nn1\n\n## For the project memory\nm1\n")
+            write(".docs-run/agent-2.md", "stray\n## Read\nr2\n\n## Not covered\nn2\n\n## For the project memory\nm2\n")
+            printed = [line for line in run(self.shell("awk ")).splitlines() if line and not line.startswith("#")]
+            self.assertEqual(printed, ["n1", "m1", "n2", "m2"])
+            run("git add -A")
+            self.assertEqual(run("git status --porcelain -uall"), before, "the run files stay out of git")
+
+    def test_no_agent_is_launched_twice(self):
+        self.assertIn("**An agent has finished when its report is there**, and only then", self.launch)
+        steps = re.findall(r"^\d+\. .*$", section(self.launch, "## Continuing a Run"), re.M)
+        self.assertEqual(len(steps), 4)
+        for step, signs in zip(steps, (("list `.docs-run/`", "proves nothing"),
+                                       ("still runs", "wait for it", "Never launch a second agent", "/tasks"),
+                                       ("No report and it does not run", "launch it"),
+                                       ("Every report", "`/frg:onboard` 3.1", "`/frg:refresh-docs` 4.1"))):
+            for sign in signs:
+                self.assertIn(sign, step)
+        self.assertIn("none of its agents still runs", self.launch)
+        self.assertIn("leave your report as it is", self.launch)
+
+    def test_a_continued_refresh_keeps_its_baseline(self):
+        text = read(REFRESH)
+        self.assertRegex(section(text, "## Prerequisites"), r"goes on at 3\.2, with the baseline saved in `\.docs-run/baseline\.txt`")
+        self.assertRegex(text, r"(?m)^A run that starts \(no `\.docs-run/plan\.md`\) takes the baseline")
+        self.assertIn(".docs-run/baseline.txt", self.batched["refresh-docs.md"])
+        self.assertNotIn("grep -lF", text)
 
     def test_both_commands_run_several_agents_by_the_shared_text(self):
         for name, text in self.batched.items():

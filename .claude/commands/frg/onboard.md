@@ -52,7 +52,7 @@ Never replace a document; only a stub of the setup wizard is written anew. When 
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan, each document with its place, the number of agents and of source files, and the model. When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan, each document with its place, and the number of agents; from 50 source files on also the number of source files and the model. When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|
@@ -91,7 +91,7 @@ By `_docs-run.md`; read it again after a compaction and go on at its "Continuing
 
 ### 3.1: Check the Documents
 
-Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines (a new session cannot reach it: a new agent with the same prompt and these lines); what remains is named in the summary.
+Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines (several agents: as `_docs-run.md` says); what remains is named in the summary.
 
 ### 3.2: Update Memory
 
