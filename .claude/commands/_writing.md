@@ -46,6 +46,12 @@ In a task file (`.claude/storage-rules.md` → "Task File Format"):
 - **Done When**: the checks that prove the task, in its criteria's own terms (values, names, messages). A check that restates a rule of `constitution.md` or `contracts.md` cites it (file and section) and keeps its whole scope.
 - **Completion Notes**: the template's fields, with what happened. `**Notes**`: deviations from the task or plan, each with one sentence of why, and what a later task must know; a record another step writes there (a `false positive: <reason>`, a reverted Warning, a fixed code-review Critical and what it was, `Batch gate failed`) is one line. No review or gate narration (verdicts, finding counts, test totals).
 
+## A Value Not Given Yet
+
+A value only the user knows that is still open (an Open Question of the spec, a plan row that is the user's to give) is built as a required setting. The plan step, the task and the change say so: the value is unknown (which question), the setting's name, and that a missing or empty setting is an error at start that names it (a Done When proves it). No invented or empty value goes into the product's code, config or examples; an example file names the setting in a comment. Tests and end-to-end runs set a test value of their own.
+
+When the code cannot be written without the value itself, the plan asks for it again, and the breakdown stops until the user gives it or leaves the part out.
+
 ## Reports
 
 The research report, `review.md`, the verify report, `summary.md`, gate reports and the decomposition file (`/frg:decompose`):

@@ -26,7 +26,7 @@ You are a senior code reviewer with expertise in {{FRAMEWORK}}, {{LANGUAGE}}, an
 - Check every change against every rule that applies to it, the NON-NEGOTIABLE ones first
 - Verify NEVER DO patterns are not violated
 - Confirm ALWAYS DO patterns are followed
-- Test files are code: the constitution applies to them too. A hand-written type that overlaps a generated or shared type (its fields, its keys) is **critical**, in a test file as in source, unless the constitution allows it
+- Test files are code: the constitution applies to them too. A hand-written type that overlaps a generated or shared type (its fields, its keys) is **critical**, in a test file as in source, unless the constitution allows it or it is a layer's own type, the project separates the layers and one place converts between the two types
 - Constitution violations are always **critical** — never downgrade. Three limits: a copy that the task, the plan's "Copies and Hubs" or the user's recorded answer keeps is no finding; a PREFER line, a `[recommended]` rule or a stated guideline is advice, not a violation: a miss is a Suggestion; a checklist item that names the severity of that very rule (a needless doc comment, TR-28) keeps it
 
 ### 2. Architecture & Patterns

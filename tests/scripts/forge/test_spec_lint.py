@@ -1177,6 +1177,17 @@ class Reader(Base):
         self.assertIn("R4 items `Q1`: a copy question names its axis", out)
         self.assertIn("R5 items: 1 statement(s)", out)
 
+    def test_a_value_only_the_user_knows_has_no_recommended_option(self):
+        self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
+        item = "\n## V1\nKind: value\nContext: c\nAsk: Which address gets the mail?\n- Not known yet: no mail is sent{}\n- Leave it out: no mail\n"
+        self.write("gates/plan-items.md", READER_ITEMS + item.format(""))
+        code, out, _err = self.run_cli("reader", FEATURE, "plan")
+        self.assertEqual(code, 0, out)
+        self.write("gates/plan-items.md", READER_ITEMS + item.format(" (Recommended)"))
+        code, out, _err = self.run_cli("reader", FEATURE, "plan")
+        self.assertEqual(code, 1)
+        self.assertIn("R4 items `V1`: a value has two to four options, none marked (Recommended)", out)
+
     def test_missing_files_exit_2(self):
         code, _out, err = self.run_cli("reader", FEATURE, "spec")
         self.assertEqual(code, 2)

@@ -69,7 +69,7 @@ Attempt to call `mcp__chrome-devtools__list_pages`.
 - **If succeeds** → `CHROME_MCP_AVAILABLE = true`
 - **If fails**:
   - `CHROME_MCP_AVAILABLE = false`
-  - If mode is `"browser-only"`: warn — "Chrome DevTools MCP is not available. AC verification is set to browser-only but the debugger is not running. Falling back to code reading. Start the WebStorm JS debugger and re-run `/frg:verify` for browser-based verification."
+  - If mode is `"browser-only"`: warn — "Chrome DevTools MCP is not available: the criteria are checked by reading the code. Start it and run `/frg:verify` again for a check in the browser."
   - If mode is `"auto"`: note — "Chrome MCP not available. Frontend AC items will be verified by code reading."
 
 ### 3.2: Launch ac-verifier Agent
@@ -81,11 +81,13 @@ No `.claude/agents/ac-verifier.md`: code-reading mode (3.3-fallback). Otherwise 
 4. `AC_VERIFICATION_API_BASE` from `.claude/project-config.json`
 5. `AC_VERIFICATION` mode (`auto`/`browser-only`/`api-only`)
 6. The changed files (Phase 1 step 6; for code-reading fallback on items that cannot be browser/API verified)
-7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`), and the criteria the plan's Serves (a change spec: its test decision) proves by hand: they are MANUAL, whatever a screenshot shows, unless the user hands the check to you (item 8)
+7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`), and the criteria the plan's Serves (a change spec: its test decision) proves by hand: they are MANUAL, whatever a screenshot shows, unless the user hands the check to you (item 8). So are those that wait for a value still to be given (below)
 8. What the user made ready or handed over (their message; a runner's Inputs), verbatim: a sign-in, an account, a running server, "you check it"
 9. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+
+**A value still to be given** (an open question of the spec, or a plan row, that is the user's to give): a criterion that needs the value itself is MANUAL, its reason the value and its setting. An app that does not start without it is no bug: start it with a test value, for the check only, and check the other criteria so.
 
 **A runner launched for item 8**: resumed, it repeats 3.0–3.4 for those criteria and goes on from Phase 5; fresh, it runs this command from Phase 1. When it is told "after the closing", it runs only 3.0–3.3 for those criteria (fresh: Phase 1 first): it writes no file and no run report, files no bug and commits nothing. It returns each result on `gates:` (`AC-3=PASS`), a failed one also on `blockers:` with what was expected and observed.
 
@@ -111,7 +113,7 @@ If AC verification is off, the agent doesn't exist, or MCP probe failed in brows
 For EACH acceptance criterion (AC-N) in the spec:
 1. **Identify the task(s)** that addressed this criterion
 2. **Read the changed files** and verify the criterion is actually satisfied
-3. **Mark status**: PASS / FAIL / PARTIAL / MANUAL (a check only a person can make)
+3. **Mark status**: PASS / FAIL / PARTIAL / MANUAL (a check only a person can make, or a value still to be given)
 
 Generate the same checklist table (without the Category column), and record why code reading was used in the report's `**Verified by**:` line.
 
@@ -125,24 +127,20 @@ The ACs above come from the spec; this phase checks the change against the user'
 
 ## PHASE 4: Integration Check
 
-Each task was reviewed in `/frg:implement`; this phase checks what only the whole feature shows.
-
 ### 4.1: Cross-Task Consistency
 
 Read the key integration points between components built by different tasks:
-- Shared types/interfaces: are they used consistently across all consumers?
-- Import chains: do the pieces connect correctly?
+- Shared types: do all consumers use them the same way?
+- Imports: do the pieces connect?
 - API contracts: do callers and providers agree on signatures and behavior?
-- State flow: does data move correctly between layers built by different tasks?
+- State: does data move correctly between the layers?
 
 Flag any inconsistencies as Critical issues.
 
 ### 4.2: Automated Checks
 
 Run these on the changed files (Phase 1 step 6). Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", "Build caches"):
-- **Type checker**: Run the Type Check Command from CLAUDE.md and report result
-- **Linter**: Run the Lint Command from CLAUDE.md and report result
-- **Build** (if Build Command is specified in CLAUDE.md): Run the build command and report result. Skip if no Build Command is configured
+- **Type checker**, **linter** and **build**: the commands of CLAUDE.md (no Build Command: skip the build)
 - **Tests**: the full test suite, as `_multi-task-continuation.md` → "Batch Gate" step 2 finds it: fixes and a rebase came after the last wave's run
 - **Scope creep**: Compare changed files against the spec's scope boundaries — flag files outside scope. Files changed to cover a surface the user included (an Include answer in the request record, `_intent-check.md` → "The Request Record") are in scope. Behaviour that neither the spec nor an Include answer asked for, even useful, is scope creep too
 - **Leftover artifacts**: Check for debug logs, bare TODOs, commented-out code

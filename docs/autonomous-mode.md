@@ -120,7 +120,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 
 **Decided by the runner, and recorded.**
 
-- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan.
+- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan. A value only you know (an address, an account, the name of a key) is never filled in: it stays open and is asked at the approval.
 - Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. A new spec branch starts from `DEFAULT_BRANCH`.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
 - A stale research report in `/frg:specify`: the runner notes it for the approval summary and writes the spec from the request alone.
@@ -132,7 +132,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 - Review checkpoints (before a task, also the first of a run): continue. A crash marker left by the same command, task and feature: resume, when the run's branch is checked out and no commit of others came after it; otherwise stop. The wrapper-mode source commit message: the proposed one.
 - Context: a runner never pauses for it. The context guard watches the main session only, and Claude Code compacts a subagent by itself.
 
-**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. A Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved in its index, `tasks/README.md` (the task files stay Pending), and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive. The idea behind this is stated in the source: an artifact you never saw is approved on evidence, not on trust.
+**Self-approved on evidence: the breakdown only.** The task list approves itself only after its independent breakdown-gate has run and its review loop has ended with no open Critical finding. A Critical the author rejected stays open unless a fresh re-check reviewer accepts the rejection. The runner then marks the breakdown Approved in its index, `tasks/README.md` (the task files stay Pending), and writes a "Self-approved (autonomous mode, date)" line with the checks performed and the gate counts. A Critical still open is a STOP and the feature is parked. If the breakdown-gate checklist is switched off, there is no evidence to approve on, so the point becomes interactive.
 
 **Always returned to you.** These are never chosen by a runner. The runner stops, writes its run report, and returns the status in the table; the conductor asks you and resumes, or parks the feature:
 
@@ -141,6 +141,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 | Spec approval and plan approval | `blocked (user gate specify)`, `blocked (user gate plan)` | You approve every spec and plan (next section) |
 | Several ticket keys in one request (a remediation request takes the first issue it names) | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
 | A size signal fired and no split choice is recorded | `blocked (user gate scope)` | Splitting or keeping a feature whole is your call |
+| A boundary test needs a dev dependency that neither the plan nor the package has | `blocked (user gate breakdown)` | A new dependency is your decision |
 | The small-change path applies | `blocked (user gate small-change)` | Whether to take the short path is your call |
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
 | Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
@@ -215,13 +216,13 @@ A runner stops, reports and waits for you in these cases:
 | 1 | A product decision the sources do not answer and that is costly to reverse (scope, money, legal meaning, data loss). Unanswered intent questions count here. |
 | 2 | An irreconcilable conflict between sources of truth, or a needed change to a constitution rule. |
 | 3 | Anything touching credentials, accounts, paid or external services: any push beyond the routine spec-branch push, any force push, merging a pull request or merging into a remote branch, a deploy, or a change to repository, CI or cloud settings or secrets. |
-| 4 | A system-level install (package manager, runtime, global tool) or an environment problem the agent cannot fix. Project-local installs justified in the plan are routine. |
+| 4 | A system-level install (package manager, runtime, global tool) or an environment problem the agent cannot fix. Project-local installs justified in the plan or by a boundary test's done condition are routine. |
 | 5 | A destructive or irreversible operation outside the spec branch. |
 | 6 | The same blocker after three attempts: failing tests, flaky infrastructure, a review block after repair, a breakdown-gate Critical after its loop. Or a blocker only this feature has and the runner cannot clear: a contract violation, a spec changed after its plan, started tasks under a new breakdown, a breakdown not approved, a plan the breakdown cannot divide (a plan gap, or no Build Order), a verify that rejects the spec. |
 | 7 | The context limit of the conductor session (see below). |
 | 8 | The audit gate is closed: an audit is due, or its blocking themes are unfixed. Never with `auditGate.mode: advisory`. |
 
-Every STOP report says what is blocked, gives the options with a recommendation, and gives the exact command to resume. STOPs 1, 3, 4 and 6 that concern a single feature only park that feature; STOPs 2, 5, 7 and 8 stop the whole run. A breakdown that stops on the plan (a plan gap, a spec changed after its plan, a plan with no Build Order) parks the feature at the plan: resuming it runs `/frg:plan` again with the breakdown's findings, and the new plan comes back to you for approval.
+Every STOP report says what is blocked, gives the options with a recommendation, and gives the exact command to resume. STOPs 1, 3, 4 and 6 that concern a single feature only park that feature; STOPs 2, 5, 7 and 8 stop the whole run. A breakdown that stops on the plan (a plan gap, a spec changed after its plan, a plan with no Build Order) parks the feature at the plan: resuming it runs `/frg:plan` again with the breakdown's findings, and the new plan comes back to you for approval. An answer of yours that changes the spec (at the plan's approval, or a value the breakdown cannot do without) goes to a `/frg:specify` runner first; you approve the changed spec, and the plan is written again.
 
 Source: `.claude/commands/_autonomous-mode.md` ("STOP Conditions"), `.claude/commands/frg/conduct.md` ("Park and Continue")
 

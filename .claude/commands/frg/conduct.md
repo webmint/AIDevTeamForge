@@ -6,19 +6,12 @@ disable-model-invocation: true
 
 # /frg:conduct — Autonomous Delivery (Conductor)
 
-Runs the spec cycle with one subagent per phase ("Phases") and keeps this session small.
-
-## Usage
-```
-/frg:conduct ["feature description" | specs/<KEY|NNN>-feature | (empty)]
-```
-
 ## Arguments
 - `$ARGUMENTS` — a task (a description or a ticket key), a feature directory to resume, or empty: resume the ledger's **Current** spec, else start the next eligible item of `ROADMAP_FILE` ("Task and Roadmap Runs").
 
 ## PHASE 0: Preconditions
 
-1. Read `.claude/project-config.json`. When `DELIVERY_MODE` is not `autonomous`, stop: "⛔ /frg:conduct needs `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (re-run `/frg:setup-wizard` or edit the file). Manual mode: run the commands one by one." Note `DEFAULT_BRANCH`, `DELIVERY_GATES`, `ROADMAP_FILE`, `MERGE_MODE` (missing = `local`), `PR_APPROVAL` (missing = `ask`), `PUSH_REMOTE` (missing = `origin`), `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` (missing = `haiku`).
+1. Read `.claude/project-config.json`. When `DELIVERY_MODE` is not `autonomous`, stop: "⛔ /frg:conduct needs `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (re-run `/frg:setup-wizard` or edit the file)." Note `DEFAULT_BRANCH`, `DELIVERY_GATES`, `ROADMAP_FILE`, `MERGE_MODE` (missing = `local`), `PR_APPROVAL` (missing = `ask`), `PUSH_REMOTE` (missing = `origin`), `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` (missing = `haiku`).
 2. `constitution.md` must be populated (no `to populate_`), and the five gate checklists should exist with `**Gate**: on`: a breakdown-gate that is off makes its HARD GATE interactive (`_autonomous-mode.md` → "Self-Approval").
 3. `MERGE_MODE` `pr`: `gh auth status` must succeed; otherwise STOP 3.
 4. The push guard and the hand-back guard are active in autonomous mode: `.claude/settings.json` lists `.claude/hooks/forge/push-guard.py` and `.claude/hooks/forge/nested-wait-guard.py` under `PreToolUse`; when either is missing, say so (an older install: run `update.sh`) and continue only after the user confirms.
@@ -41,7 +34,7 @@ This session runs only the loop:
 
 - **Roadmap run**: the conductor picked a `ROADMAP_FILE` row (empty argument, nothing current), or resumed a **Current** line marked `run: roadmap`. User gates park the spec; "Park and Continue" takes the next eligible row.
 - **Task run**: every other run (a task, `specs/<KEY|NNN>-*`, a **Current** line marked `run: task`). It covers that one spec and never starts another item: after a park, a hold or its end it reports and stops.
-- Every write of **Current** keeps the run kind; a resume keeps it.
+- Every write of **Current** and a resume keep the run kind.
 
 **Asking in a task run**: a user gate (`specify`, `plan`, `pr`), verify's `intent` questions and the independent review's findings (`review-pr`) are asked at once:
 1. Before asking, write **Current**: `specs/<dir> — awaiting user at <point>[ (closing <sha>) | (report <path>)] — run: task — next: /frg:conduct specs/<dir>`.
@@ -50,7 +43,7 @@ This session runs only the loop:
 4. "Later" from the user: add the spec to "Parked" with the reason, "Phase reached" `awaiting user at <point>` (at `pr` also the closing sha, at `review-pr` the report) and the resume command; set **Current** to `none`; stop. A session that ends while asking leaves **Current** as the resume source.
 5. The run's end (`local`: the user told to merge; `pr`: the PR open; that review's findings answered): set **Current** to `none`. In `pr` mode it goes on watching the checks ("Merge").
 
-A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" **Current** line, or a "Parked" row) first switches to its branch (`git switch`, on a clean tree), then removes the spec's "Parked" row and asks the open question again from the files the runner left (`pr`: as "Merge" says; `plan re-run`: Runner Outcomes). A phase that names `review-pr`: `_review-after-pr.md` → "Resume".
+A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" **Current** line, or a "Parked" row) first switches to its branch (`git switch`, on a clean tree), then removes the spec's "Parked" row and asks the open question again from the files the runner left (`pr`: as "Merge" says; `plan re-run`, `spec change`: Runner Outcomes). A phase that names `review-pr`: `_review-after-pr.md` → "Resume".
 
 ## Phases
 
@@ -66,15 +59,14 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 | review | `frg:review specs/<KEY|NNN>-*` | `MODEL_DO` | medium |
 | verify | `frg:verify specs/<KEY|NNN>-*` | `MODEL_THINK` | high |
 | fix | `frg:fix` with one bug file, one finding or CI failure in words, or `specs/<KEY|NNN>-*` (a change spec) | `MODEL_DO` when the input names the root cause or for a change spec, else `MODEL_THINK` | medium / high |
-| closing | `frg:finalize specs/<KEY|NNN>-*` (the feature summary is its Phase 1.4, the escape analysis its Phase 1.5) | `MODEL_DO` | medium |
+| closing | `frg:finalize specs/<KEY|NNN>-*` | `MODEL_DO` | medium |
 | rebase | no command: `_autonomous-mode.md` → "Rebase Runner" (only after a conflict) | `MODEL_DO` | medium |
 | pr-open | no command: `_autonomous-mode.md` → "Pull Requests" ("Merge" says when) | `MODEL_DO` | low |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" | `MODEL_DO` | medium |
 
-- Every runner is a `general-purpose` subagent (it needs the Skill and Agent tools).
+- Every runner is a `general-purpose` subagent.
 - A change spec runs specify, fix, review, verify, closing.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the authoring runner returns the user gate itself (`_approval.md`).
-- `/frg:plan` always gets a fresh runner.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
 
 ## Reference Prompts
@@ -112,7 +104,8 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 
 ## Runner Outcomes
 
-- **STOP 6 from breakdown**: park the spec. A plan gap, a changed spec or no Build Order: Phase reached `plan re-run`, Reason its `blockers:`; resumed by a fresh `plan` runner.
+- **`STOP 6 (spec change: …)`** from plan-gate or breakdown: a task run goes on at once; a roadmap run parks (Phase reached `spec change`, Reason its `blockers:`) and goes on when resumed. From breakdown, first ask: the value, or leave the part out (neither: park). Then a **specify** runner on the directory, the answers verbatim in its Inputs; **spec-gate** and its user gate; a fresh **plan** runner with the same answers.
+- **Another STOP 6 from breakdown**: park the spec. A plan gap, a changed spec or no Build Order: Phase reached `plan re-run`, Reason its `blockers:`; resumed by a fresh `plan` runner.
 - **`failed`**, or a dead runner that cannot be resumed: a fresh one of the phase, at most two; then STOP 6.
 - **`/frg:review` findings** (Criticals, security Highs and Warnings "fixed before `/frg:verify`", listed under `blockers:` with severity and location): run one `fix` per finding (`fix "<severity> <location>: <one line> — see specs/<KEY|NNN>-*/review.md"`), sequentially, then `/frg:review` again. A Warning's prompt adds: "When the code shows the sentence is true, change nothing and return `done`." Warnings get that one round: a Warning any later review lists, new or not, gets no runner, goes to the spec's Open items, and neither holds the spec nor counts toward STOP 6. Still Critical after 3 rounds: STOP 6.
 - **`blocked (existing spec …)`** from research: resume it. **`blocked (no research report)`**: run **research** first.
@@ -128,7 +121,7 @@ A runner that ends on an API error (timeout, server error) is resumed first via 
 
 ## Rebase Points
 
-Before the `plan` and the `review` runner, after the pre-wave check (wrapper mode: then `_source-repo.md` → "Rebase" too): `git fetch <PUSH_REMOTE>`; when `<PUSH_REMOTE>/<DEFAULT_BRANCH>` has moved past the branch's base and the branch is not pushed, `git rebase -q --autostash <PUSH_REMOTE>/<DEFAULT_BRANCH>`. A clean rebase needs no checks. Git says "applying autostash resulted in conflicts" (exit 0): stop; the user settles their edit, also in `git stash`. A conflict: `git rebase --abort`, then a **rebase** runner (`_autonomous-mode.md` → "Rebase Runner"; a park's Phase reached is `rebase before <plan|review>`, and a resume starts at this point again). Never `/frg:fix`: its squash would undo the rebase.
+Before the `plan` and the `review` runner, after the pre-wave check (wrapper mode: then `_source-repo.md` → "Rebase" too): `git fetch <PUSH_REMOTE>`; when `<PUSH_REMOTE>/<DEFAULT_BRANCH>` has moved past the branch's base and the branch is not pushed, `git rebase -q --autostash <PUSH_REMOTE>/<DEFAULT_BRANCH>`. A clean rebase needs no checks. Git says "applying autostash resulted in conflicts" (exit 0): stop; the user settles their edit, also in `git stash`. A conflict: `git rebase --abort`, then a **rebase** runner (`_autonomous-mode.md` → "Rebase Runner"; a park's Phase reached is `rebase before <plan|review>`, and a resume starts at this point again).
 
 ## Overlapping Specs
 
@@ -192,4 +185,4 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 - **Quality**: the closing runner's `quality:` line (from `escapes.md`).
 - **Timing** and **Cost**: after the merge (`local` mode: at the run's end), `python3 scripts/forge/spec-cost.py --by-phase --all-trees --branch <spec branch> --since <start> --until <end>`; copy its `TIMING` line and the total cost.
 - **Context Δ**: `context-guard.py --report` at the end minus the start.
-- **Usefulness rule**: propose to the user a lighter gate (a shorter checklist, a cheaper model) when it caught nothing for 3 specs in a row, a stronger one when its "should have caught" escapes recur.
+- **Usefulness rule**: propose to the user a lighter gate (a shorter checklist, a cheaper model) when it caught nothing for 3 specs in a row, a stronger one when its escapes recur.

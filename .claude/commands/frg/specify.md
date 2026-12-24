@@ -157,7 +157,7 @@ When the directory already has a `spec.md` (a revision, for example when `/frg:p
 
 ### Spec Format:
 
-A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" and "Specs" now: each section holds what it says. Before a new or a revised spec is saved, apply `_specify-checks.md` → "Decision Points": points found later, one number, Open Questions only by the user's choice. Save the request record to a new `specs/<KEY|NNN>-feature-name/history.md` (`_intent-check.md` → "The Request Record").
+A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" and "Specs" now: each section holds what it says. Before a new or a revised spec is saved, apply `_specify-checks.md` → "Decision Points": points found later, one number, which Open Questions may stay. Save the request record to a new `specs/<KEY|NNN>-feature-name/history.md` (`_intent-check.md` → "The Request Record").
 
 ```markdown
 # Spec: [Feature Name]

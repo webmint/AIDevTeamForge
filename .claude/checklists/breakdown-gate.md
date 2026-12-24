@@ -6,7 +6,7 @@
 
 **How to use**:
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
-- Severity is Critical, Warning or Note. Critical when an AC has no task, a dependency or wave order would break a build, or a task contradicts a contract. A task that omits or contradicts an AC's literal wording or a contract behaviour is at least a Warning and is fixed, never deferred (`_independent-gate.md` → "Loop").
+- Severity is Critical, Warning or Note. Critical when an AC has no task, a dependency or wave order would break a build, or a task contradicts a contract. A task that omits or contradicts an AC's literal wording or a contract behaviour, or a test outside the task of its code (the end-to-end test task excepted), is at least a Warning and is fixed, never deferred (`_independent-gate.md` → "Loop").
 - Defects outside the list are reported too, as `new`.
 
 **Origin**: `seed` = shipped with Forge; `field` = generalized from defects that escaped earlier gates in field use; `escape <KEY|NNN>/E<n>` = added by this project's /frg:finalize learning step; `audit <date>/<theme>` = added by /frg:audit. New items take the next free id; ids are never reused. An escape that an existing item already covers adds its origin to that item instead of a new item.
@@ -19,7 +19,7 @@
 - **BG-04** Waves group up to 4 consecutive tasks in dependency order; a new wave starts at a dependency fan-in, after a large task, after 4 tasks or before a review checkpoint. Tasks in one wave do not edit the same file unless one depends on the other. — seed
 - **BG-05** Names, signatures, error codes and file paths in the task files match `plan.md` and `contracts.md` exactly. — seed
 - **BG-06** Agent assignment follows `.claude/commands/_agent-assignment.md` (its missing-agent and mechanical-task rules included) and the file-layer table of `CLAUDE.md`, when it has one; every task's agent has a file in `.claude/agents/`; each test sits in the task that changes the code it tests, the end-to-end test task excepted. — seed
-- **BG-07** Every plan item (decision, file, contract) lands in a task, and nothing in the tasks lies outside the plan (the tests of a step's code, the registry rows the plan wrote and a boundary test's dev dependency excepted). — seed
+- **BG-07** Every plan item (decision, file, contract) lands in a task, and nothing in the tasks lies outside the plan (the tests of a step's code and the registry rows the plan wrote excepted). A task whose boundary test needs a dev dependency that the package holding the test does not declare (being in the monorepo root's manifest does not count) lists that package's manifest and the lockfile in its Files. — seed
 - **BG-08** When one task composes parts that other tasks build, its Done when covers the composed result with its optional inputs, not only each part alone. — seed
 - **BG-09** Every control, anchor and action that the spec names has an owning task, found by searching the task files for each name, not only by reading the AC table. — field
 - **BG-10** Every reuse decision in the plan (reuse, extend or new) lands in the task that writes the consumer or creates the new definition. A task that creates an exported symbol that neither the Reuse Map nor its step's Produces lists (a test helper's excepted) is Critical. — seed

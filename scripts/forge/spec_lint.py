@@ -1078,7 +1078,7 @@ def render_reuse(entries: List[ReuseEntry], copies: List[Tuple[str, str]], tasks
 _CODE_RE = re.compile(r"(?<![\w-])([A-Z]{1,5})-(\d+)[a-z]?(?![\w-])")
 _FILE_LINE_RE = re.compile(r"(?<![\w/])[\w./-]*\w\.[A-Za-z]{1,5}:\d+")
 _DEFINED_RE = re.compile(r"^\|\s*\**((?:DEC|D|RISK)-\d+)\**\s*\||\*\*((?:AC|DEC|D|RISK)-\d+)\*\*", re.MULTILINE)
-_ITEM_KINDS = ("question", "copy", "statement")
+_ITEM_KINDS = ("question", "copy", "value", "statement")
 
 
 def _outside_code(text: str) -> str:
@@ -1145,6 +1145,10 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
                 problems.append("R4 items `{}`: code `{}` outside brackets in {}".format(title, bare[0], field.capitalize()))
         if kind == "statement":
             statements += 1
+            continue
+        if kind == "value":  # only the user knows it: a default would be a guess
+            if not 2 <= len(options) <= 4 or any("(Recommended)" in option for option in options):
+                problems.append("R4 items `{}`: a value has two to four options, none marked (Recommended)".format(title))
             continue
         if not 2 <= len(options) <= 4 or "(Recommended)" not in options[0]:
             problems.append("R4 items `{}`: two to four options, the default first, marked (Recommended)".format(title))
