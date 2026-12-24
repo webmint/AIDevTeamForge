@@ -292,7 +292,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - **Finding one**: `python3 scripts/forge/project-docs.py index` prints what each document covers; with `--for <paths>`, only the documents of those files.
 - **Placing one**: the document of an area mirrors the place of its code; `python3 scripts/forge/project-docs.py place <source paths>` prints it. With `DOCS_LAYOUT` in `.claude/project-config.json`, every Forge text that names `docs/architecture.md`, `docs/overview.md`, `docs/api/` or `docs/guides/` means the place that `project-docs.py places` prints.
 - **When docs are updated**: at `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`. Internal refactoring, a fix that restores the described behaviour and test-only changes are skipped.
-- **Run files**: `.docs-run/` at the project root holds the plan and the reports of an unfinished `/frg:onboard` or `/frg:refresh-docs` with several agents (`.claude/commands/_docs-run.md`). It is never committed, and only that run deletes it or a user who starts anew.
+- **Run files**: `.docs-run/` at the project root holds the plan and the reports of an unfinished batched run of `/frg:onboard` or `/frg:refresh-docs` (`.claude/commands/_docs-run.md`). It is never committed, and only that run deletes it or a user who starts anew.
 - **Update before create**: a new file only for an area no document covers, never one per task. A document is moved only when the user agreed.
 
 ## Bug Report Rules

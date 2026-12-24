@@ -52,7 +52,7 @@ Never replace a document; only a stub of the setup wizard is written anew. When 
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan, each document with its place, and the number of agents (from 50 source files on: in the message of `_docs-run.md` → "The Launch"). When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan, each document with its place, and the number of agents. From 50 source files on, the response that launches the agents begins with this, as the text in `_docs-run.md` → "The Launch". When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|
@@ -85,7 +85,7 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 By `_docs-run.md` → "The Launch", step by step; after a compaction read it again and go on at its "Continuing a Run".
 - **The run file** gets, for all agents, `## Project Brief` and `## Instructions` of the prompt above, instruction 3 being: "Change nothing outside your documents and your report, and do not commit."
 - **Each agent's section** gets `### Your Documents` and `### Prior Notes`, filled as in the prompt above. Its prompt names ONBOARDING MODE.
-- **From the reports** you read `Not covered` (for the summary) and `For the project memory` (3.2).
+- **From the reports** you read `Not covered` (for the summary) and what follows it, `For the project memory` (3.2).
 
 ## PHASE 3: Process Results
 
@@ -95,7 +95,9 @@ Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. 
 
 ### 3.2: Update Memory
 
-Add the memory findings of the reports to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). What a document already says is not repeated there. Several agents: their writers have left that out, so take the entries from the reports as `_docs-run.md` says and open no document for them.
+Add the memory findings to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search `MEMORY.md` before appending, size budget).
+- One agent: the findings of its report. What a document already says is not repeated there.
+- Several agents: each finding that the reports have under `For the project memory`, as it stands. Their writers have already compared it with the documents.
 
 ### 3.3: Fill the Project Binding
 

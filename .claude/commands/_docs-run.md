@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Docs Run: Documents Written by Several Agents
 
-Read by the session that runs `/frg:onboard` or `/frg:refresh-docs`, once several agents are to write the documents or `.docs-run/plan.md` exists. What the agents need and what they report goes through files in `.docs-run/` at the project root, not through this session.
+Read by the session that runs `/frg:onboard` or `/frg:refresh-docs`, once the documents are to be written in a batched run or `.docs-run/plan.md` exists. What the agents need and what they report goes through files in `.docs-run/` at the project root, not through this session.
 
 ## The Run File
 
@@ -36,11 +36,15 @@ Then add the rules for the agents as they stand: `sed -n '/^## For Every Agent o
 ## The Launch
 
 1. Write the run file.
-2. Send the user one message, always, before anything is launched: one line per document (its place, new or what happens to it), the number of agents and of source files, the model, and: "From now on `/compact` is safe until the run is finished, also while agents work." Leave out only what the user has already confirmed in this run.
-3. Launch the agents except the last, no more at once than the command allows.
-4. When each of them has finished, run `python3 scripts/forge/project-docs.py check <their documents>`. A document that is missing, `stale` or has a problem goes back to its agent once, with the printed lines and: "Correct only this, and leave your report as it is." A session that cannot reach that agent launches a new one with the same prompt and these lines. A link to an overview or architecture that is not written yet is no problem here.
-5. When no correction runs any more, launch the last agent, if the command needs it. When it has finished, check its documents in the same way.
-6. Only now go on with the command: its check, the memory, the summary.
+2. Launch the agents except the last, no more at once than the command allows. The first of these responses is this text, filled in, followed by the Agent calls:
+   ```
+   Plan: [count] documents by [count] agents, [count] source files, model [model]
+   - [document]: [new / updated / converted / keeps its form], agent [n]
+   From now on `/compact` is safe until the run is finished, also while agents work.
+   ```
+3. When each of them has finished, run `python3 scripts/forge/project-docs.py check <their documents>`. A document that is missing, `stale` or has a problem goes back to its agent once, with the printed lines and: "Correct only this, and leave your report as it is." A session that cannot reach that agent launches a new one: the same prompt with these lines in place of its report line. A link to an overview or architecture that is not written yet is no problem here.
+4. When no correction runs any more, launch the last agent, if the command needs it. When it has finished, check its documents in the same way.
+5. Only now go on with the command: its check, the memory, the summary.
 
 ## The Prompt of an Agent
 
@@ -56,16 +60,16 @@ Your report goes to `.docs-run/agent-[n].md`. The user's command asks for this f
 - Otherwise ask it once for the file (`SendMessage`). Still none: write its answer there, with each document it did not stamp under `## Not covered`.
 - It broke off with an error: launch it again once, as "Continuing a Run" step 3 says. That fails too: write the file with its documents under `## Not covered`.
 
-**What you read of the reports**: only the sections that the command names, never a report whole. This prints two of them for agents 1 and 2. Put the names you need between the brackets and write out the path of every report: Claude Code refuses a wildcard here.
-`awk 'FNR==1{p=0} /^## /{p=/^## (Not covered|For the project memory)$/} p' .docs-run/agent-1.md .docs-run/agent-2.md`
+**What you read of the reports**: from the section that the command names to the end, never a report whole. Here from `Not covered` on, for agents 1 and 2; write out the path of every report, without a wildcard:
+`grep -h -A 100 '^## Not covered$' .docs-run/agent-1.md .docs-run/agent-2.md`
 
 ## Continuing a Run
 
 **In the session that launched the agents**, after a compaction and before any other step:
 1. Read `.docs-run/plan.md` and list `.docs-run/`: which reports are there. A summary that calls an agent finished, a document or a `**Checked**` line proves nothing.
 2. An agent that still runs, also on a correction with its report already there: leave it alone and wait for it. Never launch a second agent for the same documents. When you cannot see whether it runs, ask the user to look (`/tasks`).
-3. No report and it does not run, also when it was never launched: launch it with its prompt, as "The Launch" says: from step 2 when none was launched yet, the last agent only in step 5. When documents of its section were begun in this run (`git status --porcelain -uall -- docs/`), add the line: "An agent before you broke off. Check every line of these documents against the code and finish them: [the documents]".
-4. All reports but the last agent's are there: go on at step 4 of "The Launch". The last agent's too: go on at the check in step 5. The check prints what still has to be corrected.
+3. No report and it does not run, also when it was never launched: launch it with its prompt, as "The Launch" says: from step 2 when none was launched yet, the last agent only in step 4. When documents of its section were begun in this run (`git status --porcelain -uall -- docs/`), add the line: "An agent before you broke off. Check every line of these documents against the code and finish them: [the documents]".
+4. All reports but the last agent's are there: go on at step 3 of "The Launch". The last agent's too: go on at the check in step 4. The check prints what still has to be corrected.
 
 **In any other session**, `.docs-run/plan.md` belongs to a run that was not finished. Ask with `AskUserQuestion`, naming its first two lines, how many agents have a report and, when it is not the same, the present branch:
 - **Continue it**, with the command its first line names, also when the user typed the other one: the four steps above.
@@ -81,14 +85,14 @@ Before either, the user makes sure that none of its agents still runs, in anothe
 - The report is your last action, when your documents are stamped: written once and whole, at most 40 lines, because the file says that you have finished. It has these five sections, with `None.` in an empty one:
 
 ```
-## Documents
-[One line each: path, what you did, stamped or not. Source files whose doc comment you corrected, and wrong doc comments in files you may not edit]
-
 ## Read
 [The files and directories you read, and what there concerns other areas. Which areas this one uses and which use it, each with the symbol]
 
 ## For the overview and the architecture
 [What belongs in the two documents: shared helpers and patterns that other areas should know, and what else concerns the architecture]
+
+## Documents
+[One line each: path, what you did, stamped or not. Source files whose doc comment you corrected, and wrong doc comments in files you may not edit]
 
 ## Not covered
 [Documents you could not finish and files you did not read, with why]

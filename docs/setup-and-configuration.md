@@ -231,7 +231,7 @@ From 50 source files on, `/frg:onboard` keeps the run in files, so that the prom
 
 **Size.** One measured run, in a monorepo of about 2,100 source files: 18 agents, 52 documents, about $50 on Opus. It was made before the run was kept in files. Another measurement, of the main session only: on an invented project of 616 source files, with eight area agents and the last one, its largest context was 163K tokens before the run was kept in files and 120K after, one run each. Forge shows no price, because it depends on your plan and model.
 
-`/frg:refresh-docs` works the same way when it needs more than one agent.
+`/frg:refresh-docs` works the same way in a batched run: more than 20 files to read.
 
 ### How a new document is written
 

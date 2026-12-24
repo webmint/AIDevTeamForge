@@ -130,8 +130,8 @@ class NewDocumentRulesTest(unittest.TestCase):
             self.assertTrue(plan.startswith("# Run of /frg:onboard\n## For Every Agent of the Run\n"))
             self.assertIn("## For the project memory\n", plan)
             write(".docs-run/agent-1.md", "## Documents\nd1\n\n## Not covered\nn1\n\n## For the project memory\nm1\n")
-            write(".docs-run/agent-2.md", "stray\n## Read\nr2\n\n## Not covered\nn2\n\n## For the project memory\nm2\n")
-            printed = [line for line in run(self.shell("awk ")).splitlines() if line and not line.startswith("#")]
+            write(".docs-run/agent-2.md", "## Read\nr2\n\n## Not covered\nn2\n\n## For the project memory\nm2\n")
+            printed = [line for line in run(self.shell("grep ")).splitlines() if line and line[0] not in "#-"]
             self.assertEqual(printed, ["n1", "m1", "n2", "m2"])
             run("git add -A")
             self.assertEqual(run("git status --porcelain -uall"), before, "the run files stay out of git")
@@ -142,8 +142,8 @@ class NewDocumentRulesTest(unittest.TestCase):
         self.assertEqual(len(steps), 4)
         for step, signs in zip(steps, (("list `.docs-run/`", "proves nothing"),
                                        ("still runs", "wait for it", "Never launch a second agent", "/tasks"),
-                                       ("No report and it does not run", "launch it", "only in step 5"),
-                                       ("step 4", "step 5"))):
+                                       ("No report and it does not run", "launch it", "only in step 4"),
+                                       ("step 3", "step 4"))):
             for sign in signs:
                 self.assertIn(sign, step)
         self.assertIn("none of its agents still runs", self.launch)
@@ -151,12 +151,16 @@ class NewDocumentRulesTest(unittest.TestCase):
 
     def test_the_launch_shows_the_plan_and_the_last_agent_comes_last(self):
         steps = re.findall(r"^\d+\. .*$", section(self.launch, "## The Launch"), re.M)
-        self.assertEqual(len(steps), 6)
-        for step, signs in zip(steps, (("run file",), ("one line per document", "source files", "model", "`/compact` is safe"),
-                                       ("except the last",), ("project-docs.py check", "goes back"),
+        self.assertEqual(len(steps), 5)
+        for step, signs in zip(steps, (("run file",), ("except the last", "this text", "followed by the Agent calls"), ("project-docs.py check", "goes back"),
                                        ("no correction runs", "last agent"), ("Only now", "memory"))):
             for sign in signs:
                 self.assertIn(sign, step)
+        text = section(self.launch, "## The Launch").split("```")[1]
+        for sign in ("[document]", "agents", "source files", "model", "`/compact` is safe"):
+            self.assertIn(sign, text)
+        self.assertRegex(read(ONBOARD), r"the response that launches the agents begins with this")
+        self.assertRegex(self.batched["refresh-docs.md"], r"response that launches the first ones begins with the text")
         for name, text in self.batched.items():
             self.assertIn('"The Launch"', text, name)
 
@@ -193,12 +197,15 @@ class NewDocumentRulesTest(unittest.TestCase):
             self.assertIn(sign, text)
         self.assertIn("## Agent 1\n", self.launch)
 
-    def test_the_memory_step_opens_no_document(self):
+    def test_the_memory_step_of_several_agents_needs_no_document(self):
         memory = self.for_agents().split("## For the project memory\n", 1)[1]
         self.assertIn("Only what your documents do not already say", memory)
         for name, text in {"onboard.md": section(read(ONBOARD), "### 3.2: Update Memory"),
                            "refresh-docs.md": section(read(REFRESH), "## PHASE 6: Memory Update")}.items():
-            self.assertIn("open no document", text, name)
+            self.assertRegex(text, r"(?m)^.*(?:Several agents|batched run): .*`For the project memory`, as it stands", name)
+            for line in text.splitlines():
+                if "Several agents" in line or "batched run" in line:
+                    self.assertNotIn("not repeated", line, name)
 
     def test_a_run_with_one_agent_uses_no_run_files(self):
         for name, text in self.prompts.items():
@@ -208,9 +215,10 @@ class NewDocumentRulesTest(unittest.TestCase):
 
     def test_the_sections_a_command_reads_are_in_the_report(self):
         form = self.for_agents().split("```")[1]
-        headings = set(re.findall(r"^## (.+)$", form, re.M))
-        printed = set(re.search(r"\^## \((.+?)\)\$", self.launch).group(1).split("|"))
-        self.assertLessEqual(printed, headings)
+        order = re.findall(r"^## (.+)$", form, re.M)
+        self.assertEqual(order[-3:], ["Documents", "Not covered", "For the project memory"], "a command reads from one of them to the end")
+        headings = set(order)
+        self.assertIn(re.search(r"\^## (.+?)\$", self.shell("grep ")).group(1), headings)
         for name, text in self.batched.items():
             line = next(line for line in text.splitlines() if "**From the reports**" in line)
             wanted = set(re.findall(r"`([A-Z][^`]+)`", line))
