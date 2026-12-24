@@ -214,9 +214,24 @@ Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.te
 It works in four steps:
 
 1. **Plan.** It condenses `CLAUDE.md`, the constitution and memory into a project brief of about 50 lines, divides the source into areas that a request would name (at most about 100 files each), and plans one document per area, one per API resource, a guide for each starter or template directory, plus the overview and the architecture. A shared library is an area: a package or folder that other areas import through a public entry has its own document, with one row per export. A few loose helpers stay in the architecture document. Documents that exist are updated in place. For documents in free form (written by hand, or by an older Forge) it asks you: convert them to the structure (advised for those an older Forge wrote), keep their form (advised for those written by hand), or leave them alone. You need not delete old documents for a fresh start: what still holds in them is carried over, and documents deleted from `docs/` within a year are read from the git history.
-2. **Writing.** Under 50 source files, one `tech-writer` agent writes every document. From 50 files on, each area gets its own agent, at most eight at once, which reads the area's code and writes its documents itself; then one more agent writes `docs/architecture.md` and `docs/overview.md` from their reports and the code. Every document is researched as described [below](#how-a-new-document-is-written), also one that is updated or converted. Source files are never touched.
+2. **Writing.** Under 50 source files, one `tech-writer` agent writes every document. From 50 files on, each area gets its own agent, at most eight at once, which reads the area's code and writes its documents itself; then their documents are checked and corrected, and one more agent writes `docs/architecture.md` and `docs/overview.md` from their reports and the code. Right after the launch you see one line per document, the number of agents and of source files, and the model; how such a run works and how to continue it is described [below](#a-run-with-several-agents). Every document is researched as described [below](#how-a-new-document-is-written), also one that is updated or converted. Source files are never touched.
 3. **Check.** `project-docs.py` checks the structure of every document and that the paths and symbols it names exist; a document that fails goes back to its writer once.
 4. **Memory and profile.** Coupling, risky places and departures from the constitution are appended to memory. Then it fills more of the quality profile: an empty "Canonical sources" registry table in `docs/architecture.md`, the search scopes if still empty, the patterns that recognise a new export in each language, and the settings that find "hub files" (files that many recent feature commits touched).
+
+### A run with several agents
+
+From 50 source files on, `/frg:onboard` keeps the run in files, so that the prompts and reports of many agents do not fill your session. The folder is `.docs-run/` at the project root; it ignores itself in git and is deleted when the run is finished.
+
+- `plan.md` holds the whole plan, written once: the project brief, the instructions, and a section for each agent with its documents and the earlier texts about them. An agent's prompt is a few fixed lines that point there.
+- `agent-<n>.md` is the report of one agent, written as its last action. Your session gets two or three lines and reads only two sections of each report: what was not covered, and what belongs in memory and is in none of the documents. The last agent reads the reports itself.
+
+**Compacting.** Once the agents are launched, you can run `/compact` at any time, also while they work, and the command goes on from the files: an agent has finished when its report is there, a running one is left alone, a missing one is launched.
+
+**A new session.** Run the same command again. It finds the unfinished run, says when it started and how many agents have finished, and asks whether to continue it or to start anew. Close the old session first: its agents work only as long as it is open, and two agents must not write the same document.
+
+**Size.** One measured run, in a monorepo of about 2,100 source files: 18 agents, 52 documents, about $50 on Opus. It was made before the run was kept in files. Another measurement, of the main session only: on an invented project of 616 source files, with eight area agents and the last one, its largest context was 163K tokens before the run was kept in files (one run) and 120K to 128K after (three runs). Forge shows no price, because it depends on your plan and model.
+
+`/frg:refresh-docs` works the same way in a batched run: more than 20 files to read.
 
 ### How a new document is written
 
@@ -241,7 +256,7 @@ A document without the header is in free form and stays valid: every command sti
 
 The documents lie in the wrapper repository and describe the client's code. Merge the wrapper's pull request after the client has merged the source branch. Merged earlier, the documents describe code that the client's default branch does not have yet; there `project-docs.py index` shows them as `stale`, and agents check in the code.
 
-Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`
+Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`, `.claude/commands/_docs-run.md`
 
 ---
 

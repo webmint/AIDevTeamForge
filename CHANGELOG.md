@@ -5,6 +5,25 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.1] - 2026-12-24
+
+`/frg:onboard` on a large monorepo filled its main session: it wrote the same long text into the prompt of every agent, copied all their reports into one more, and after a `/compact` took agents that were still running for finished.
+
+### Changed
+- **A documentation run with several agents works through files.** `/frg:onboard` from 50 source files on, and a batched `/frg:refresh-docs` write the plan once, to `.docs-run/plan.md`, with a section for each agent; the prompt of an agent is a few lines that point there. Each agent writes its report to a file there and returns two or three lines. The agent that writes the architecture and the overview reads the reports itself; the main session reads only the sections it needs. `/frg:onboard` under 50 source files and a refresh that is not batched work as before. Measured on an invented project of 616 source files with eight area agents and a last one: the largest context of the main session was 163K tokens before (one run) and 120K to 128K after (three runs).
+- In such a run the writers name for the project memory only what their documents do not say, so the main session need not compare them.
+- Right after the launch such a run shows one line per document, the number of agents and of source files, and the model, and says that `/compact` is safe from then on.
+- The documents of the areas are checked and corrected before the agent for the architecture and the overview starts.
+- The `tech-writer` agent may write the report file its prompt names, besides `docs/`.
+- Template version: 1.78.0 → 1.78.1
+
+### Added
+- `.claude/commands/_docs-run.md`: the steps of such a run, read only by the session that launches a batched run.
+- **Such a run can be continued.** After `/compact`, which is safe from the launch on, the command goes by the files: an agent has finished only when its report is there, a running one is left alone, a missing one is launched. A new session that finds an unfinished run asks whether to continue it or to start anew.
+
+### For existing projects
+- Nothing to do. `.docs-run/` ignores itself in git and is deleted when the run is finished.
+
 ## [1.78.0] - 2026-12-24
 
 A field run of one whole feature showed where money and waiting time went without a result: a prompt cache that ran out during every agent, a task that expected what an earlier task had changed, a plan sent back for a missing name, and a main session that did a browser check itself.
