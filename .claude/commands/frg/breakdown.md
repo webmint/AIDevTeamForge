@@ -43,11 +43,9 @@ For every file in the plan's File Impact, and every file of the spec's Affected 
 
 **Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents (a missing name excepted, below), or add a file, an export, a seam, a registry row or a decision the plan does not have. A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote, the manifest and lockfile of a boundary test's dev dependency, `_test-rules.md` → "The real boundary"), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name. Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
 
-**A missing name.** A thing the plan describes fully (what it holds or does, and where) without naming it, such as a map, a constant or a file-local helper, is no plan gap: name it by the conventions of its file. The test: would the user or another system see the name? A public API name, a contract field, a schema, route or stored name is a plan gap, and so is any open choice of behaviour. Write the name into the plan where it describes the thing (the step's Change, the decision, the Reuse Map row), and into the step's Produces when it is exported. Change nothing else there: the plan stays Approved. Commit it with the breakdown; after Phase 4, `touch` `tasks/README.md` too (Prerequisites, item 5).
+**A missing name.** The plan describes a thing of its own (a map, a helper, a type: what it holds or does, and where) without naming it, and a task or a check must refer to it: no plan gap, name it by the conventions of its file. An import alias, a local or a constant that a task can name itself is left to that task. Still a plan gap: a name that code outside this feature's files will import, a public package API, a contract field, a schema, a route, a stored or configured name, and any open choice of behaviour. Write the name into the plan where it describes the thing (the step's Change, the decision, the Reuse Map row), and into the step's Produces when another file of this feature imports it; change nothing else there: the plan stays Approved. `plan.md` is then committed as the task files are: by a runner, not in a run by hand.
 
 ## PHASE 3: Generate Task Breakdown
-
-Create atomic tasks following these rules:
 
 ### Task Granularity Rules
 - **One task = one logical change** that can be verified independently
@@ -66,20 +64,17 @@ Rate each task Low, Med or High with one reason (High: a change many tasks build
 
 ### Agent Assignment Rules
 
-Two steps: the task's **nature** (design decisions, or mechanical pattern-following?), then the agent by nature and file layer. One agent per task; a task that needs two (the table's "architect first, then frontend-engineer" row included) is two tasks of its step, the first one's Produces the second one's Expects.
+Two steps: the task's **nature**, then the agent by nature and file layer. One agent per task; a task that needs two (the table's "architect first, then frontend-engineer" row included) is two tasks of its step, the first one's Produces the second one's Expects.
 
 #### 1. Classify Task Nature
 
-For each task, determine whether it is **design-decision** or **mechanical**:
-
-- **Design-decision**: The task requires choosing interfaces, data shapes, algorithms, orchestration logic, or contracts that downstream tasks depend on. There is no existing pattern in the codebase to copy — the implementer must make judgment calls.
+- **Design-decision**: The task requires choosing interfaces, data shapes, algorithms, orchestration logic, or contracts that downstream tasks depend on. The codebase has no pattern to copy: the implementer must make judgment calls.
 - **Mechanical**: The task follows an established pattern already present in the codebase (e.g., wrapping a data source with try/catch error mapping, registering dependencies in a DI container, adding a route entry). The implementer follows an existing example's structure and reuses its shared parts — zero design decisions; logic that the example holds is consumed, never copied.
 
 **Signals a task is mechanical**:
 - The plan or the constitution names the example (a `reuse` or `extend` Reuse Map row, the step's Change, the constitution's pattern reference)
 - The task's output is fully determined by its inputs (e.g., repo impl is determined by the repo interface + data source interface)
-- The task file would be <30 lines of boilerplate with no conditional logic
-- The task description could be reduced to "do what feature X did, but for feature Y"
+- The task is <30 lines of boilerplate with no conditional logic, or "do what feature X did, for feature Y"
 
 #### 2. Assign Agent
 
@@ -111,7 +106,7 @@ For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) 
 
 For each task, generate a `## Contracts` section with `### Expects` and `### Produces` subsections:
 
-- **Expects (preconditions)**: What must be true in the codebase after every task that runs before this one: an earlier task's "Produces", or a fact about today's code that no earlier task changes. A fact that one does change ("file B is identical to file A", when an earlier task edits A) is written as the state after that task.
+- **Expects (preconditions)**: What must be true in the codebase after every task that runs before this one (all with a lower number, its wave's too: they run one after another): an earlier task's "Produces", or a fact about today's code that no earlier task changes. A fact that one does change ("file B is identical to file A", when an earlier task edits A) is written as the state after that task.
 - **Produces (postconditions)**: What must be true in the codebase after this task completes. These are independently verified by `/frg:implement` via grep/read.
 
 **Rules**:
@@ -142,7 +137,7 @@ All other tasks get `No`. A checkpoint the user adds or removes at approval chan
 
 After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
-- Every "Expects" item is produced by an upstream task's "Produces", OR is true in a file read in Phase 2 or a Reuse Map row's source and changed by no earlier task (look for its files in the Files tables of all earlier tasks)
+- Every "Expects" item is produced by an upstream task's "Produces", OR is true in a file read in Phase 2 or a Reuse Map row's source and still true after every earlier task. When the Files table of one lists its file, read that task's Change Details: only a change that makes the item false counts
 - Every AC maps to at least one task, and every task to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
 - Fix what fails: an Expects that an earlier task breaks states what that task leaves, with a dependency on it; a task that needs the old state goes first when both are parts of one step, else it is a plan gap; an Expects with no source gets a dependency on the producing task when its step comes earlier; an Expects produced only later or by no task, and an AC with no task, is a plan gap (Phase 2); a task's `### Produces` item that no task expects and no AC needs is kept when its step's Produces lists it, else dropped or kept and listed under "Contract orphans" in the summary
 
@@ -154,7 +149,6 @@ Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency 
 - Start a new wave:
   - at a dependency fan-in (a task that depends on two or more tasks);
   - after a large task (many files, or High in Task Risk);
-  - after 4 tasks;
   - before a task that has a review checkpoint.
 - A task that runs the full end-to-end suite may be a wave on its own.
 - A single-task wave is fine; do not merge unrelated tasks to fill a wave.

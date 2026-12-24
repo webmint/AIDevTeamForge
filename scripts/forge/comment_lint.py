@@ -55,7 +55,7 @@ Advisory (the reviewer judges):
   A8  `§` in a product Markdown file
   A9  a line number of code (`foo.ts:120`, `foo.ts#L120`, `line 45`, `lines 10-20`): the next edit of that code makes it
       false. The text says what to do instead. Not a hit: a URL, a host with a port, a time, a version; a compiler or
-      stack-trace or log line (`a.ts:12: ...`, `a.ts:12:5`, `a.ts:12] ...`); text in double quotes or in a code span that holds more than the
+      stack-trace or log line (`a.ts:12: ...`, `a.ts:12:5`, `a.ts:12] ...`, `INFO a.ts:12 ...`); a line of more than 1,000 characters; text in double quotes or in a code span that holds more than the
       reference; what follows `e.g.`, `example`, `format`, `prints`, `error at` and the like (`_SAMPLE`); `address line 2`
       and other business lines; `line 80 characters`. `line <n>` below 10 counts only beside a source file's name or
       after `see` (`line 1 of the input` is data). In a test file, only after `see`, `as in`, `mirrors` and the like
@@ -175,18 +175,19 @@ LICENCE = re.compile(r"copyright|licen[cs]e|spdx", re.IGNORECASE)
 PY_SECTION = re.compile(r"^(?:Args|Arguments|Parameters|Returns|Return|Yields|Raises|Examples?|Notes?|Attributes|"
                         r"See Also|References)\s*:?\s*$")
 # A9. Source extensions of a cited file (Markdown is no code):
-_CODE_EXT = (r"(?:[cm]?[jt]sx?|vue|svelte|py|rb|go|rs|java|kts?|scala|swift|dart|php|cs|c|h|cc|cpp|hpp|m|css|scss|less|sql|lua|sh|"
+_CODE_EXT = (r"(?i:[cm]?[jt]sx?|vue|svelte|py|rb|go|rs|java|kts?|scala|swift|dart|php|cs|c|h|cc|cpp|hpp|m|css|scss|less|sql|lua|sh|"
              r"bash|zsh|pl|r|ps1|tf|toml|ya?ml|html?|json|graphql|gql|proto)")
 _RANGE = r"\d+(?:\s?[-\u2013]\s?L?\d+)?"
-CODE_LINE = re.compile(r"(?<![\w./@-])(?P<file>[\w@./()\[\]-]*[\w)\]-]\." + _CODE_EXT + r")(?::L?|#L)" + _RANGE + r"(?![\w:\]]|\.\d)")
+CODE_LINE = re.compile(r"(?<![\w./@:-])(?P<file>[\w@./()\[\]-]*[\w)\]-]\." + _CODE_EXT + r")(?::L?|#L)" + _RANGE + r"(?![\w:\]]|\.\d)")
 LINE_WORD = re.compile(r"(?<![\w-])(?P<before>[A-Za-z]+\s+)?lines?\s+(?P<first>\d+)(?:\s?(?:[-\u2013,&]|to|and)\s?\d+)*(?!\d|\.\d|\w|:\d)",
                        re.IGNORECASE)
 CODE_FILE = re.compile(r"[\w)\]-]\." + _CODE_EXT + r"\b")
 # `cache.example.pl:6379` is a host: a dotted name with no path whose last part is also a country domain
-_HOST = re.compile(r"^[\w-]+(?:\.[\w-]+)+\.(?:pl|rs|py|sh)$")
+_HOST = re.compile(r"^[\w-]+(?:\.[\w-]+)+\.(?:pl|rs|py|sh)$", re.IGNORECASE)
 _JS_NAME = re.compile(r"^(?:node|vue|next|nuxt|react|express)\.js$", re.IGNORECASE)  # the image `node.js:20`
 _SAMPLE = re.compile(r"\be\.g\.|\b(?:for example|examples?|samples?|formats?|formatted|prints?|printed|outputs?|emits?|parses?|"
-                     r"yields?|input|fixture|csv)\b|\b(?:errors?|warnings?|exception|failed|failure)(?:\s+(?:at|on|in)\b|:)|[-=]>",
+                     r"yields?|input|fixture|csv)\b|\b(?:errors?|warnings?|exception|failed|failure)(?:\s+(?:at|on|in)\b|:)|[-=]>|"
+                     r"(?-i:\b(?:TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\b)",
                      re.IGNORECASE)
 _POINTS = re.compile(r"\b(?:see|cf\.?|as in|same as|defined (?:in|at)|copied from|mirrors|matches|like)\s+[^.;]{0,20}$",
                      re.IGNORECASE)
@@ -196,6 +197,7 @@ _LINE_UNIT = re.compile(r"^\s*(?:char(?:acter)?s?|col(?:umn)?s?|px|pt|em|bytes?|
                         re.IGNORECASE)
 _QUOTED = re.compile(r'"[^"]*"|\u201c[^\u201d]*\u201d')
 _SPAN = re.compile(r"`([^`]*)`")
+LINE_LIMIT = 1000  # a longer comment line is generated text, and the patterns above take quadratic time on it
 LINE_NUMBER_ADVICE = "is a line number of code: name the symbol instead, and clear every line number in this comment"
 GO_DECL = re.compile(r"^(?:func|type|var|const)\b")
 PY_HEADER = re.compile(r"^(?:async\s+)?(?:def|class)\b")
@@ -900,6 +902,8 @@ def _unsampled(text: str) -> str:
 
 def line_reference(text: str, in_test: bool = False) -> Optional[str]:
     """The first line number of code the comment line refers to (A9), else None."""
+    if len(text) > LINE_LIMIT:
+        return None
     body = _unsampled(text)
 
     def points(at: int) -> bool:

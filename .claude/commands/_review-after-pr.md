@@ -74,6 +74,13 @@ When nothing is fixed, the conductor writes the lines itself: `git add` of that 
 
 Then **Current** goes on: before the push with "Merge", after the pull request `none`: the task run ends.
 
+## A Failed Check
+
+A check of the running app that the user handed over after the closing (`/frg:conduct` → "Runner Outcomes") failed. The user asked for it, so it is fixed without a question:
+1. A review that still runs, and its findings question, end first: the last runner of "Fix" then takes both.
+2. Each failed criterion is a chosen finding of step 3's "Fix": `fix "Critical <AC-N>: <expected; observed>"`, and **Current** says `failed check` in place of the report. When no pull request is open yet, "Before the push" applies, also in a standalone project.
+3. Before the last runner of "Fix", the `verify` runner checks the criterion again, as after the closing. If it fails again, the finding is left by `the fix run` ("Leave").
+
 In an orchestrator's worker session the same steps run inside the worker; the findings question reaches the user the way the worker's role file relays any Forge question.
 
 ## Resume

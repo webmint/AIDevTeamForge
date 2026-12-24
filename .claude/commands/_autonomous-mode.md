@@ -61,7 +61,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |
 | `clarify` | `_specify-checks.md` → "Decision Points"; `_plan-checks.md` → "Open Decisions" | Sources of truth first, else the recommended option |
 | `specify` | `_approval.md` → "Conductor Mode" (`/frg:specify` Phase 5) | Never self-approved: the user answers the items |
-| `plan` | `_approval.md` → "Conductor Mode" (`/frg:plan` Phase 3) | Never self-approved: the user answers the items |
+| `plan` | `_approval.md` → "Conductor Mode" (`/frg:plan` Phase 3) | Never self-approved: the user answers the items. A name that `/frg:breakdown` adds is no new plan; its run report lists it |
 | `pr` | "Pull Requests" below; the closing prompt (`/frg:conduct` → "Reference Prompts") | Always `blocked (user gate pr)`; the conductor asks or, with `PR_APPROVAL` `auto`, opens |
 | `breakdown` | `/frg:breakdown` Phase 5 HARD GATE | Self-approval ("Self-Approval at a HARD GATE") |
 | `task-review` | `_implement-pipeline.md` → "Code Review" | "Address now" for every Critical and Warning |
@@ -141,4 +141,4 @@ Launched by the conductor when its own rebase of the spec branch hit conflicts a
   3. Re-run the checks `/frg:verify` ran (through `gate.sh`); a failure is `blocked`.
   4. `git push -u <PUSH_REMOTE> <branch>-r<n>`; `gh pr create` as above with `--head <branch>-r<n>`; `gh pr close <old> --comment "Superseded by #<new>"`.
 - Branch names start with a prefix of `PUSH_BRANCH_PREFIXES` (space-separated; default `spec/ fix/ refactor/ chore/`).
-- The push guard (`.claude/hooks/forge/push-guard.py`, active in autonomous mode) denies other pushes, force pushes, tags, remote deletions, `gh pr merge`, `gh api` writes, settings and secret writes, and workflow dispatches. It stops accidental actions, not a determined one, and it lets a command through when the guard itself fails: the rules above bind whether or not it fires. A denial is final: no alias, other shell, interpreter, script or config edit around it; report the blocked action instead.
+- The push guard (`.claude/hooks/forge/push-guard.py`, active in autonomous mode) denies other pushes, force pushes, tags, remote deletions, `gh pr merge`, `gh api` writes, settings and secret writes, and workflow dispatches. It lets a command through when it fails itself: the rules above bind whether or not it fires. A denial is final: no alias, other shell, interpreter, script or config edit around it; report the blocked action instead.

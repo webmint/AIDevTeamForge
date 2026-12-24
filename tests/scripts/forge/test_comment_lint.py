@@ -361,7 +361,7 @@ class LineNumbers(Case):
         for text in ("see foo.ts:120", "Trims as in `src/a/foo.ts:120-130`.", "The guard is on line 45.", "lines 10-20 undo this",
                      "(lines 10 to 20 of the store)", "foo.ts#L12 does the trimming", "line 3 of foo.ts", "see line 4",
                      "the error handling in foo.ts:120", "Keep in step with api/x.py, lines 12 and 40",
-                     "copied from pages/[id].vue:12", "foo.test.ts:33 pins this."):
+                     "copied from pages/[id].vue:12", "foo.test.ts:33 pins this.", "see foo.TS:12", "more info in foo.ts:12"):
             self.assertIsNotNone(cl.line_reference(text), text)
 
     def test_what_only_looks_like_one(self):
@@ -370,8 +370,13 @@ class LineNumbers(Case):
                      "src/a.ts:12: error TS2322", "at run (src/a.js:10:5)", "I0926 09:00:00 foo.cc:123] started",
                      'prints "a.ts:12"', "the grep `foo.ts:12 out`", "e.g. a.ts:12", "format: path.py:12", "error on line 45",
                      "Address line 2 is optional", "order line 10", "line 1 of the input", "line 80 characters", "lines 72 px apart",
-                     "within 45 lines", "the timeline 45", "ratio 16:9, foo.ts: 120 items"):
+                     "within 45 lines", "the timeline 45", "ratio 16:9, foo.ts: 120 items", "INFO app.py:99 started",
+                     "hh:mm.sh:12", "CACHE.EXAMPLE.PL:6379"):
             self.assertIsNone(cl.line_reference(text), text)
+
+    def test_a_very_long_line_is_not_searched(self):
+        for length, found in ((cl.LINE_LIMIT, "foo.ts:120"), (cl.LINE_LIMIT + 1, None)):
+            self.assertEqual(cl.line_reference("see foo.ts:120".rjust(length)), found, length)
 
     def test_a_test_file_needs_a_pointing_word(self):
         for text, found in (("a.py:3 is added", None), ("line 45 is in the diff", None), ("see foo.ts:120", "foo.ts:120")):

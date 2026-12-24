@@ -57,9 +57,9 @@ Inform the user: "This appears to be a [new/existing] project. I'll [ask you abo
 
 ## STEP 1: Auto-Detect Project Structure
 
-**All scanning in this step targets SOURCE_ROOT** (STEP 0.3). Resolve all file paths (`package.json`, `tsconfig.json`, etc.) relative to SOURCE_ROOT.
+**All scanning in this step targets SOURCE_ROOT** (STEP 0.3): every file path is relative to it.
 
-Silently scan the project to detect as much as possible before asking questions. For greenfield projects, only scan config files. For existing projects, scan everything. Look for:
+Silently scan the project before asking questions: a greenfield project only its config files, an existing one everything. Look for:
 
 **Package managers & monorepo:**
 - `package.json` → npm/yarn/pnpm, check `workspaces` field
@@ -68,15 +68,15 @@ Silently scan the project to detect as much as possible before asking questions.
 - `nx.json` → Nx
 - `lerna.json` → Lerna
 
-**Frameworks:**
-- `vue` or `nuxt` in dependencies → Vue/Nuxt
-- `react` or `next` in dependencies → React/Next.js
-- `svelte` or `@sveltejs/kit` in dependencies → Svelte/SvelteKit
-- `angular` in dependencies → Angular
-- `astro` in dependencies → Astro
-- `@remix-run/react` in dependencies → Remix
-- `express` or `fastify` or `koa` or `hono` in dependencies → Node.js backend
-- `nestjs` in dependencies → NestJS
+**Frameworks** (dependencies, unless a file is named):
+- `vue` or `nuxt` → Vue/Nuxt
+- `react` or `next` → React/Next.js
+- `svelte` or `@sveltejs/kit` → Svelte/SvelteKit
+- `angular` → Angular
+- `astro` → Astro
+- `@remix-run/react` → Remix
+- `express` or `fastify` or `koa` or `hono` → Node.js backend
+- `nestjs` → NestJS
 - `django` or `flask` in `requirements.txt` / `pyproject.toml` → Python backend
 
 **Mobile frameworks:**
@@ -91,9 +91,9 @@ Silently scan the project to detect as much as possible before asking questions.
 - `tsconfig.json` presence and `strict` setting
 - Check if `strict: true` or individual strict flags
 
-**Testing:**
-- `vitest` in dependencies → Vitest
-- `jest` in dependencies → Jest
+**Testing** (dependencies):
+- `vitest` → Vitest
+- `jest` → Jest
 - `playwright` or `@playwright/test` → Playwright
 - `cypress` → Cypress
 - `pytest` in requirements → Pytest
@@ -103,9 +103,9 @@ Silently scan the project to detect as much as possible before asking questions.
 - `prettier` in dependencies → Prettier
 - `.pylintrc` or `ruff.toml` → Python linting
 
-**Styling:**
-- `tailwindcss` in dependencies → Tailwind
-- `sass` or `scss` in dependencies → SCSS
+**Styling** (dependencies):
+- `tailwindcss` → Tailwind
+- `sass` or `scss` → SCSS
 - `styled-components` or `@emotion` → CSS-in-JS
 
 **State management:**
@@ -214,12 +214,12 @@ The `tech-writer` agent always runs on `sonnet`.
 
 Then ask both in one call (recorded in `settings.json`, step 3.3):
 - "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it: a wrong value stops a 1M session far too early, or warns a 200k session too late.
-- "Keep the main session's prompt cache for one hour instead of five minutes?" — **Yes** when you pay per token (an API key, a cloud provider, usage credits): an agent often runs longer than five minutes, and the main session then pays for its whole context again (a one-hour write costs more; on Bedrock some models lack it). **No** on a subscription within its plan: it has the hour already. Find the default, printing names only, never a value:
+- "Keep the main session's prompt cache for one hour instead of five minutes?" — **Yes** when Claude Code is billed by use: you signed in with an Anthropic Console account, your company gave you a key or a gateway, or you use a cloud provider or usage credits. An agent often runs longer than five minutes, and the main session then pays for its whole context again (a one-hour write costs more; on Bedrock some models lack it). **No** on a Claude subscription (Pro, Max, Team) within its plan: it has the hour already. Find the default, printing names only, never a value:
   ```bash
-  env | sed -nE 's/^(CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY|MANTLE|ANTHROPIC_[A-Z_]+)|ANTHROPIC_(API_KEY|AUTH_TOKEN)|CLAUDE_CODE_PROMPT_CACHE_TTL|ENABLE_PROMPT_CACHING_1H|FORCE_PROMPT_CACHING_5M)=.+/\1/p'
-  grep -ls '"promptCacheTtl"' .claude/settings.json .claude/settings.local.json ~/.claude/settings.json
+  env | grep -viE '=(0|false|no|off)?$' | sed -nE 's/^(CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY|MANTLE|ANTHROPIC_[A-Z_]+)|ANTHROPIC_(API_KEY|AUTH_TOKEN)|CLAUDE_CODE_PROMPT_CACHE_TTL|ENABLE_PROMPT_CACHING_1H|FORCE_PROMPT_CACHING_5M)=.*/\1/p'
+  grep -hosE '"(promptCacheTtl|apiKeyHelper)"' .claude/settings.json .claude/settings.local.json ~/.claude/settings.json
   ```
-  A cache name or a file: the user has chosen; do not ask, change nothing. Another name: Yes. Nothing: No.
+  A cache name: the user has chosen; do not ask, change nothing. Another name: Yes. Nothing: No, and say that a Console sign-in leaves no trace here.
 
 ### Question 8: Acceptance Criteria Verification
 "How should acceptance criteria be verified during `/frg:verify`?"
