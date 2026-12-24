@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **A documentation run with several agents works through files.** `/frg:onboard` from 50 source files on, and a batched `/frg:refresh-docs` write the plan once, to `.docs-run/plan.md`, with a section for each agent; the prompt of an agent is a few lines that point there. Each agent writes its report to a file there and returns two or three lines. The agent that writes the architecture and the overview reads the reports itself; the main session reads only the sections it needs. `/frg:onboard` under 50 source files and a refresh that is not batched work as before. Measured on an invented project of 616 source files with eight area agents and a last one, one run each: the largest context of the main session was 163K tokens before and 120K after.
 - In such a run the writers name for the project memory only what their documents do not say, so the main session need not compare them.
-- With the launch such a run shows one line per document, the number of agents and of source files, and the model, and says that `/compact` is safe from then on.
+- Right after the launch such a run shows one line per document, the number of agents and of source files, and the model, and says that `/compact` is safe from then on.
 - The documents of the areas are checked and corrected before the agent for the architecture and the overview starts.
 - The `tech-writer` agent may write the report file its prompt names, besides `docs/`.
 - Template version: 1.78.0 → 1.78.1

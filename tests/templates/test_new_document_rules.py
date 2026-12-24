@@ -152,15 +152,15 @@ class NewDocumentRulesTest(unittest.TestCase):
     def test_the_launch_shows_the_plan_and_the_last_agent_comes_last(self):
         steps = re.findall(r"^\d+\. .*$", section(self.launch, "## The Launch"), re.M)
         self.assertEqual(len(steps), 5)
-        for step, signs in zip(steps, (("run file",), ("except the last", "this text", "followed by the Agent calls"), ("project-docs.py check", "goes back"),
+        for step, signs in zip(steps, (("run file",), ("except the last", "message that ends the launching turn", "this text"), ("project-docs.py check", "goes back"),
                                        ("no correction runs", "last agent"), ("Only now", "memory"))):
             for sign in signs:
                 self.assertIn(sign, step)
         text = section(self.launch, "## The Launch").split("```")[1]
         for sign in ("[document]", "agents", "source files", "model", "`/compact` is safe"):
             self.assertIn(sign, text)
-        self.assertRegex(read(ONBOARD), r"the response that launches the agents begins with this")
-        self.assertRegex(self.batched["refresh-docs.md"], r"response that launches the first ones begins with the text")
+        self.assertRegex(read(ONBOARD), r"the message that ends the launching turn does this")
+        self.assertRegex(self.batched["refresh-docs.md"], r"message that ends the launching turn is the text")
         for name, text in self.batched.items():
             self.assertIn('"The Launch"', text, name)
 

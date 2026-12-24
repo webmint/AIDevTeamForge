@@ -52,7 +52,7 @@ Never replace a document; only a stub of the setup wizard is written anew. When 
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan, each document with its place, and the number of agents. From 50 source files on, the response that launches the agents begins with this, as the text in `_docs-run.md` → "The Launch". When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan, each document with its place, and the number of agents. From 50 source files on, the message that ends the launching turn does this, with the text in `_docs-run.md` → "The Launch". When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|

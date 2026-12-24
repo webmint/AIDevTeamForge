@@ -36,7 +36,7 @@ Then add the rules for the agents as they stand: `sed -n '/^## For Every Agent o
 ## The Launch
 
 1. Write the run file.
-2. Launch the agents except the last, no more at once than the command allows. The first of these responses is this text, filled in, followed by the Agent calls:
+2. Launch the agents except the last, no more at once than the command allows. The message that ends the launching turn, while the first agents work, is this text, filled in:
    ```
    Plan: [count] documents by [count] agents, [count] source files, model [model]
    - [document]: [new / updated / converted / keeps its form], agent [n]
@@ -51,7 +51,7 @@ Then add the rules for the agents as they stand: `sed -n '/^## For Every Agent o
 The same few lines for every agent, the last one too, and nothing else:
 
 ```
-You are operating in **[the mode the command names]**, as agent [n] of [count]. Read two files whole first: `.claude/commands/_project-docs.md`, which defines the structure of every document you write, and `.docs-run/plan.md`, which is the rest of this prompt: its instructions are yours, and your documents are those under `## Agent [n]`. The others belong to other agents.
+You are operating in **[the mode the command names]**, as agent [n] of [count]. Read two files whole first: `.claude/commands/_project-docs.md`, which defines the structure of every document you write, and `.docs-run/plan.md`, which is the rest of this prompt: its instructions are yours, and your documents are those under `## Agent [n]`. The others belong to other agents: link to them, do not write them.
 Your report goes to `.docs-run/agent-[n].md`. The user's command asks for this file and its next step reads it: write it also when a general instruction tells you to write no report files.
 ```
 
@@ -80,7 +80,7 @@ Before either, the user makes sure that none of its agents still runs, in anothe
 ## For Every Agent of the Run
 
 - Where `_project-docs.md` speaks of your prompt (what the user agreed to, prior notes), it means your section of this file.
-- The sections of the other agents list all other documents of the run and what they cover. Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path.
+- The sections of the other agents list all other documents of the run and what they cover. Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path. Each area that yours uses, and each that uses yours, is linked where your document names it.
 - `docs/overview.md` and `docs/architecture.md` are the last agent's. Every other agent names in its report what belongs in them.
 - The report is your last action, when your documents are stamped: written once and whole, at most 40 lines, because the file says that you have finished. It has these five sections, with `None.` in an empty one:
 

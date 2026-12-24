@@ -175,7 +175,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 ### 3.2: Batched Invocation
 
-By `.claude/commands/_docs-run.md` → "The Launch", step by step: read it now, and again after a compaction, to go on at its "Continuing a Run". Each affected document, new area or guide has a tech-writer agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel. The response that launches the first ones begins with the text of step 2 there.
+By `.claude/commands/_docs-run.md` → "The Launch", step by step: read it now, and again after a compaction, to go on at its "Continuing a Run". Each affected document, new area or guide has a tech-writer agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel. The message that ends the launching turn is the text of step 2 there.
 - **The run file** gets, for all agents, `## Project Context` with the base commit and its date, and `## Instructions` of 3.1 without 7. Two differ:
   - 1: "Read each document and each changed file of your section. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
   - 4 begins with "The last agent:".
