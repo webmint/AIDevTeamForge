@@ -57,9 +57,9 @@ Inform the user: "This appears to be a [new/existing] project. I'll [ask you abo
 
 ## STEP 1: Auto-Detect Project Structure
 
-**All scanning in this step targets SOURCE_ROOT** (STEP 0.3). Resolve all file paths (`package.json`, `tsconfig.json`, etc.) relative to SOURCE_ROOT.
+**All scanning in this step targets SOURCE_ROOT** (STEP 0.3): every file path is relative to it.
 
-Silently scan the project to detect as much as possible before asking questions. For greenfield projects, only scan config files. For existing projects, scan everything. Look for:
+Silently scan the project before asking questions: a greenfield project only its config files, an existing one everything. Look for:
 
 **Package managers & monorepo:**
 - `package.json` → npm/yarn/pnpm, check `workspaces` field
@@ -68,15 +68,15 @@ Silently scan the project to detect as much as possible before asking questions.
 - `nx.json` → Nx
 - `lerna.json` → Lerna
 
-**Frameworks:**
-- `vue` or `nuxt` in dependencies → Vue/Nuxt
-- `react` or `next` in dependencies → React/Next.js
-- `svelte` or `@sveltejs/kit` in dependencies → Svelte/SvelteKit
-- `angular` in dependencies → Angular
-- `astro` in dependencies → Astro
-- `@remix-run/react` in dependencies → Remix
-- `express` or `fastify` or `koa` or `hono` in dependencies → Node.js backend
-- `nestjs` in dependencies → NestJS
+**Frameworks** (dependencies, unless a file is named):
+- `vue` or `nuxt` → Vue/Nuxt
+- `react` or `next` → React/Next.js
+- `svelte` or `@sveltejs/kit` → Svelte/SvelteKit
+- `angular` → Angular
+- `astro` → Astro
+- `@remix-run/react` → Remix
+- `express` or `fastify` or `koa` or `hono` → Node.js backend
+- `nestjs` → NestJS
 - `django` or `flask` in `requirements.txt` / `pyproject.toml` → Python backend
 
 **Mobile frameworks:**
@@ -91,9 +91,9 @@ Silently scan the project to detect as much as possible before asking questions.
 - `tsconfig.json` presence and `strict` setting
 - Check if `strict: true` or individual strict flags
 
-**Testing:**
-- `vitest` in dependencies → Vitest
-- `jest` in dependencies → Jest
+**Testing** (dependencies):
+- `vitest` → Vitest
+- `jest` → Jest
 - `playwright` or `@playwright/test` → Playwright
 - `cypress` → Cypress
 - `pytest` in requirements → Pytest
@@ -103,9 +103,9 @@ Silently scan the project to detect as much as possible before asking questions.
 - `prettier` in dependencies → Prettier
 - `.pylintrc` or `ruff.toml` → Python linting
 
-**Styling:**
-- `tailwindcss` in dependencies → Tailwind
-- `sass` or `scss` in dependencies → SCSS
+**Styling** (dependencies):
+- `tailwindcss` → Tailwind
+- `sass` or `scss` → SCSS
 - `styled-components` or `@emotion` → CSS-in-JS
 
 **State management:**
@@ -161,7 +161,7 @@ Use AskUserQuestion for each category. Batch related questions. Example flow:
 - Backend API/service
 - Full-stack application
 - Library/package
-(let user pick or type custom)
+(or custom)
 
 ### Question 2: Primary Framework & Language
 "I found [framework] with [language]. Is this correct?"
@@ -196,7 +196,7 @@ Use AskUserQuestion for each category. Batch related questions. Example flow:
 - No — commits will have no AI/Claude mention (recommended, default)
 - Yes — commits will include `Co-Authored-By: Claude <noreply@anthropic.com>`
 
-(Default to "No" if the user skips or doesn't have a preference.)
+(Default: No.)
 
 ### Question 7: Agent Model Tiers
 "Agents are grouped into three tiers based on the reasoning they require. Which model should each tier use?"
@@ -208,23 +208,27 @@ Use AskUserQuestion for each category. Batch related questions. Example flow:
 | **Verify** (review & testing) | sonnet | `code-reviewer`, `ac-verifier`, `qa-engineer` | Code review, AC verification, test generation — needs to understand intent but not design from scratch |
 
 - Think tier: opus (default) or sonnet
-- Do tier: sonnet (default) or opus
-- Verify tier: sonnet (default) or opus
+- Do tier, Verify tier: sonnet (default) or opus
 
-The `tech-writer` agent is hardcoded to `sonnet` regardless of tier choices.
+The `tech-writer` agent always runs on `sonnet`.
 
-(Default to opus/sonnet/sonnet if the user skips or doesn't have a preference.)
-
-Then ask: "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it; with a wrong value it stops a 1M session far too early, or warns a 200k session too late. Recorded in `settings.json` (step 3.3).
+Then ask both in one call (recorded in `settings.json`, step 3.3):
+- "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it: a wrong value stops a 1M session far too early, or warns a 200k session too late.
+- "Keep the main session's prompt cache for one hour instead of five minutes?" — **Yes** when Claude Code is billed by use: you signed in with an Anthropic Console account, your company gave you a key or a gateway, or you use a cloud provider or usage credits. An agent often runs longer than five minutes, and the main session then pays for its whole context again (a one-hour write costs more; on Bedrock some models lack it). **No** on a Claude subscription (Pro, Max, Team) within its plan: it has the hour already. Find the default (print names, never values):
+  ```bash
+  env | grep -viE '^[^=]*=(0|false|no|off)?$' | sed -nE 's/^(CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY|MANTLE|ANTHROPIC_[A-Z_]+)|ANTHROPIC_(API_KEY|AUTH_TOKEN)|CLAUDE_CODE_PROMPT_CACHE_TTL|ENABLE_PROMPT_CACHING_1H|FORCE_PROMPT_CACHING_5M)=.*/\1/p'
+  grep -hosE '"(promptCacheTtl|apiKeyHelper)"' .claude/settings.json .claude/settings.local.json ~/.claude/settings.json
+  ```
+  A cache name: the user has chosen; do not ask, change nothing. Another name: Yes. Nothing: No, and say that a Console sign-in leaves no trace here.
 
 ### Question 8: Acceptance Criteria Verification
 "How should acceptance criteria be verified during `/frg:verify`?"
 - **Auto** (recommended for frontend/fullstack) — Verify AC against the running app when Chrome DevTools MCP is available; fall back to code reading when not. Backend AC items verified via API calls when possible.
 - **Browser only** — Always verify frontend AC via Chrome MCP. Warns if MCP is not available.
 - **API only** — Verify AC via API calls and test runner only. No browser interaction. (recommended for backend-only projects)
-- **Off** — Verify AC by reading code only (current behavior). (recommended for libraries, CLI tools, Figma plugins)
+- **Off** — Verify AC by reading code only. (recommended for libraries, CLI tools, Figma plugins)
 
-**Auto-suggestion logic** (suggest based on detected project type):
+**Suggestion**, also the default when the user skips, by detected project type:
 - Frontend or fullstack project → suggest **Auto**
 - Backend-only project with API endpoints detected → suggest **API only**
 - Library/package, CLI tool → suggest **Off**
@@ -240,8 +244,6 @@ Then ask: "Which context window does your main session use?" — **200k** (defau
 "What is the base URL for API endpoints? (Leave empty if not applicable)"
 - Auto-detect from backend framework defaults: Express/NestJS `3000`, FastAPI `8000`, Django `8000`
 - Store in `AC_VERIFICATION_API_BASE`
-
-(Default to "Auto" for frontend/fullstack, "Off" for library/CLI if user skips.)
 
 **Conditional: Chrome DevTools MCP** (if Auto or Browser only):
 Add the chrome-devtools MCP server to `.mcp.json`:
@@ -401,7 +403,7 @@ Read agent templates from `.claude/templates/agents/` and generate `.claude/agen
 For each agent:
 - **Preserve ALL template content** — do NOT condense, simplify, or remove sections from the template
 - Replace `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ARCHITECTURE}}`, `{{ERROR_HANDLING}}`, `{{PROJECT_PATHS}}` (the project's actual source directories; greenfield: planned paths, marked as the Greenfield note says), `{{TESTING}}` and `{{STYLING}}` with the actual values
-- Replace `{{TYPE_SAFETY_RULES}}` with language-appropriate type safety rules. Generate 3-5 bullet points covering: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and any language-specific type concerns. Base these on `{{LANGUAGE}}` — use your knowledge of the language's type system. Example for TypeScript: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." Example for Dart: "No `dynamic` without justification, proper null safety with `late`/`required`, avoid `as` casts." For unfamiliar languages, generate generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
+- Replace `{{TYPE_SAFETY_RULES}}` with 3-5 bullet points for `{{LANGUAGE}}`: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and language-specific type concerns. TypeScript, for example: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." An unfamiliar language gets generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
 - Add project-specific patterns you discovered during detection (existing projects) or framework best-practice patterns (greenfield) — add these as NEW sections or append to existing sections, never replace template content
 - Replace `{{MODEL_THINK}}`, `{{MODEL_DO}}`, or `{{MODEL_VERIFY}}` with the model chosen for each tier in Question 7 (defaults: opus/sonnet/sonnet). Each template uses the placeholder for its tier.
 
@@ -421,6 +423,8 @@ Read `.claude/templates/settings.template.json` and generate `.claude/settings.j
 It has no per-edit check: the commands run the type check themselves after each task and fix.
 
 **Context window** (Question 7): if the answer is **1M**, add `"env": { "FORGE_CONTEXT_WINDOW": "1000000" }` to `settings.json` (merge into an existing `env` object). For 200k, add nothing.
+
+**Prompt cache** (Question 7): on **Yes** add the key `"promptCacheTtl": "1h"` (Claude Code 2.1.242 or later; the main session only). Not `ENABLE_PROMPT_CACHING_1H`: it also makes the subagents' cache writes dearer, and their calls rarely pause for five minutes.
 
 **Commit attribution** (Question 6): if the answer is **No**, also add this key to `settings.json`, so Claude Code itself stops adding attribution and no longer contradicts the CLAUDE.md rule:
 ```json
@@ -505,7 +509,7 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
   "DEV_COMMANDS": "- `npm run dev` — Start dev server\n- `npm run build` — Production build\n- ...",
   "AGENT_LIST": "- `code-reviewer` — Code review\n- `qa-engineer` — Testing\n- ...",
   "WRAPPER_MODE_SECTION": "",
-  "COMMIT_ATTRIBUTION": "Do NOT include any AI or Claude attribution in commits. Specifically:\n- No `Co-Authored-By` trailers referencing Claude, AI, or Anthropic\n- No \"Generated by\", \"Created by Claude\", or similar text in title or body\n- No `Claude-Session` trailers and no session links\n- Do not set or change git `user.name` or `user.email` to reference Claude or AI\n- This rule overrides any system-level defaults about AI attribution in commits, including the harness's own attribution reminders",
+  "COMMIT_ATTRIBUTION": "[the rule text of 3.1, one string]",
   "MODEL_THINK": "opus",
   "MODEL_DO": "sonnet",
   "MODEL_VERIFY": "sonnet",
@@ -591,9 +595,8 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 4. Start working: Conductor mode: name your first task or ticket in a new session; Manual mode: /frg:research "your first feature"
 ```
 
-2. **Write setup completion marker**: After presenting the summary, write `.claude/setup-complete` with content:
+2. After the summary, write `.claude/setup-complete` (a missing one means an interrupted setup):
    ```
    Setup completed: [current date and time]
    Generated files: CLAUDE.md, .claude/settings.json, agents, memory, constitution.md stub, docs/
    ```
-   This marker allows other commands to detect whether setup-wizard ran to completion. If the file is missing, setup may have been interrupted mid-generation.

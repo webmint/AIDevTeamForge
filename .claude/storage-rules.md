@@ -142,7 +142,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 ## Contracts
 
 ### Expects (checked before execution)
-- [precondition: what must be true in the codebase before this task runs]
+- [precondition: what is true in the codebase after the tasks that run before this one]
 
 ### Produces (checked after execution)
 - [postcondition: what must be true in the codebase after this task completes]

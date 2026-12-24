@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /frg:conduct — Autonomous Delivery (Conductor)
 
-Runs the whole spec cycle with one subagent per phase ("Phases"), and keeps this main session small.
+Runs the spec cycle with one subagent per phase ("Phases") and keeps this session small.
 
 ## Usage
 ```
@@ -14,7 +14,7 @@ Runs the whole spec cycle with one subagent per phase ("Phases"), and keeps this
 ```
 
 ## Arguments
-- `$ARGUMENTS` — a task: a description or a ticket key (one spec, start to end), a feature directory to resume, or empty: resume the ledger's **Current** spec, else start the next eligible item of `ROADMAP_FILE` ("Task and Roadmap Runs").
+- `$ARGUMENTS` — a task (a description or a ticket key), a feature directory to resume, or empty: resume the ledger's **Current** spec, else start the next eligible item of `ROADMAP_FILE` ("Task and Roadmap Runs").
 
 ## PHASE 0: Preconditions
 
@@ -22,7 +22,7 @@ Runs the whole spec cycle with one subagent per phase ("Phases"), and keeps this
 2. `constitution.md` must be populated (no `to populate_`), and the five gate checklists should exist with `**Gate**: on`: a breakdown-gate that is off makes its HARD GATE interactive (`_autonomous-mode.md` → "Self-Approval").
 3. `MERGE_MODE` `pr`: `gh auth status` must succeed; otherwise STOP 3.
 4. The push guard and the hand-back guard are active in autonomous mode: `.claude/settings.json` lists `.claude/hooks/forge/push-guard.py` and `.claude/hooks/forge/nested-wait-guard.py` under `PreToolUse`; when either is missing, say so (an older install: run `update.sh`) and continue only after the user confirms.
-5. Read the ledger `.claude/delivery-status.md` (create it from the template under "Status Ledger" when missing). It is local state of this working tree, never committed: add its path once to `$(git rev-parse --git-path info/exclude)`, so it survives branch switches, stays out of squashes and pull requests and keeps the tree clean.
+5. Read the ledger `.claude/delivery-status.md` (missing: create it from "Status Ledger"). It is never committed: add its path once to `$(git rev-parse --git-path info/exclude)`.
 6. A new spec: write the ledger's **Started** and **Open items** lines (`date -u +%FT%TZ`; `python3 .claude/hooks/forge/context-guard.py --report`).
 
 ## The Conductor's Role
@@ -33,9 +33,9 @@ This session runs only the loop:
 3. Accept its result block. Of the run report read only the `## For the register` section, for `fix` its two verdicts, and with a blocker the part that names it.
 4. Update the ledger. Runners commit their own output and run reports.
 
-- It never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages its own commits by explicit path.
-- Its messages to the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
-- Side work (tracker edits, messages to other sessions, ad-hoc investigation) goes to a separate session.
+- It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
+- To the user: one line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
+- Side work (tracker edits, messages, investigations) goes to a separate session.
 
 ## Task and Roadmap Runs
 
@@ -71,10 +71,10 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 | pr-open | no command: `_autonomous-mode.md` → "Pull Requests" ("Merge" says when) | `MODEL_DO` | low |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" | `MODEL_DO` | medium |
 
-- Every runner is a `general-purpose` subagent (it needs the Skill and Agent tools; nested agents work). Specialist agents the commands launch keep their own definitions.
+- Every runner is a `general-purpose` subagent (it needs the Skill and Agent tools).
 - A change spec runs specify, fix, review, verify, closing.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the authoring runner returns the user gate itself (`_approval.md`).
-- `/frg:plan` always gets a fresh runner; it never resumes the `/frg:specify` runner.
+- `/frg:plan` always gets a fresh runner.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
 
 ## Reference Prompts
@@ -83,7 +83,7 @@ Phase runner (fill `<…>` as `CLAUDE.md` → "Prompts for Agents" says; add onl
 ```
 Forge conductor mode, phase runner. Phase: <phase>[ task <NNN> | wave W<n>]. Feature: <specs/<KEY|NNN>-* or "new: <topic>">. Branch: <branch>.
 Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, follow the text at the place the index names. Invoke Skill "<command>" with args "<args>" and run it to completion.
-Inputs: <the roadmap row or description; the previous phase's result block; the feature directory for /frg:specify; the feature directory and the authoring run report path for a gate phase; the "Parked" Reason for a `plan re-run`; the bug file for /frg:fix; the user's answer to another gate, verbatim; each intent question with the user's answer, verbatim, for a resumed /frg:verify>.
+Inputs: <the roadmap row or description; the previous phase's result block; the feature directory for /frg:specify; the feature directory and the authoring run report path for a gate phase; the "Parked" Reason for a `plan re-run`; the bug file for /frg:fix; the user's answer to another gate, or words about a check in the running app, verbatim; each intent question with the user's answer, verbatim, for a resumed /frg:verify>.
 Launch your agents in the foreground (no run_in_background); before you return, no background command of yours still runs.
 Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n> for a fix, the next free number].md. Return only the result block (`_autonomous-mode.md` → "Result block").
 ```
@@ -94,35 +94,36 @@ Write the full report to specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>
 - **closing**: its Inputs hold the ledger's Open items; `MERGE_MODE` `pr` adds: "Stop after /frg:finalize: return `blocked (user gate pr)` with the `## Pull request` section `_autonomous-mode.md` → "Pull Requests" names."
 - **pr-open**: the `Invoke Skill` sentence reads "Push the spec branch and open the pull request as .claude/commands/_autonomous-mode.md → "Pull Requests" says[, title: <the user's title>]." Drop the `Write the full report` sentence.
 - **rebase**: the `Invoke Skill` sentence reads "Rebase <branch> onto <PUSH_REMOTE>/<DEFAULT_BRANCH> as .claude/commands/_autonomous-mode.md → "Rebase Runner" says." Its report: `runs/rebase-<plan|review>.md`.
-- **fix** adds: "The /frg:fix skill's code-review step and its test-assessment step are mandatory, not replaceable by self-review." The conductor checks both verdicts in the run report before it continues.
+- **fix** adds: "The /frg:fix skill's code-review step and its test-assessment step are mandatory, not replaceable by self-review." Check both verdicts before you continue.
 
 ## Pre-Wave Check
 
-Before any runner starts in a tree that a previous runner used:
+Before a runner starts in a tree that another one used:
 1. The previous runner returned its result block with `nested: all completed (<n>)` or `none` (a STOP's `nested: pending <ids>` parks the spec instead), and no agent of it is still running (the harness's agent list, `ListAgents` where the tool exists; a pending completion notification counts as running). `--runner <agent-id>` in step 2 checks it mechanically, nested work included.
 2. `python3 scripts/forge/wave-preflight.py . <expected> --runner <agent-id>` prints `ok`: the tree is clean, there is no `.claude/wip.md`, no git operation is in progress, and HEAD is `<expected>`: the last commit the previous runner reported (after a held PR: the closing sha in the "Parked" row), or the conductor's own last commit when it committed since (a saved refused write, a rebase). No previous runner in this session (a resume, another spec): omit `<expected>` and `--runner`; the other checks run. A `warning: stale wait` line is a leftover `sleep` or `until` loop: stop it once no runner owns it. `unchecked`: check that agent by hand.
 3. When it fails: files that no runner of this session left: ask the user; theirs: `python3 scripts/forge/wip-commits.py claim --user <paths>`, and check again. Otherwise wait for the straggler's notification, or resume the previous runner with `SendMessage` ("finish your nested agents, then commit or report"), or stop it explicitly. Never start a second writer in the tree. A pending item known to be gone (a killed shell, the shells of a stopped agent; confirmed with `ps` or the task's output file) does not block: first run `python3 scripts/forge/nested-pending.py <runner>` and confirm the waived ids are its only `pending:` lines, then rerun step 2 without that `--runner`, and record the ids and the evidence in the ledger. A `.claude/wip.md` left by a runner that cannot be resumed is handled by the fresh runner of the same phase (point `recovery` of `_autonomous-mode.md`); launch it and skip only the marker line of this check. A rebase that a dead **rebase** runner left in progress is continued by its fresh runner, skipping only that line.
 
-- **Hand-back hook**: `.claude/hooks/forge/nested-wait-guard.py` refuses a runner's hand-back while work it launched is pending (autonomous mode). A `fail-open` or `allow-loop-guard` line in `$(git rev-parse --git-common-dir)/forge/nested-wait-guard.log` means a hand-back passed unchecked: treat that runner as unverified (step 1). An `allow-stop` line (a STOP returned with work pending) needs a number from "STOP Conditions" and `nested:` ids equal to the log's `pending=`; otherwise unverified too.
-- **No commit by hand during a task**: while a wave or `/frg:fix` runner is between its checkpoint and its squash, the conductor commits nothing in that tree: the squash would fold that commit into the task. If it happened, `/frg:fix` stops before its squash and names the commit: tell its runner to leave the commits unsquashed and go on.
+- **Hand-back hook**: `.claude/hooks/forge/nested-wait-guard.py` refuses a runner's hand-back while work it launched is pending (autonomous mode). A `fail-open` or `allow-loop-guard` line in `$(git rev-parse --git-common-dir)/forge/nested-wait-guard.log` means a hand-back passed unchecked: treat that runner as unverified (step 1). An `allow-stop` line (a STOP with work pending) needs a number from "STOP Conditions" and `nested:` ids equal to the log's `pending=`; otherwise unverified too.
+- **No commit by hand during a task**: while a wave or `/frg:fix` runner is between its checkpoint and its squash, the conductor commits nothing: the squash would fold it into the task. If it happened, `/frg:fix` stops before its squash and names the commit: tell its runner to leave the commits unsquashed and go on.
 
 ## Resume, Don't Restart
 
-A runner that ends on an API error (timeout, server error) is resumed first via `SendMessage`: "resume where you stopped; check `git status` and your run report first". A fresh runner of the same phase is launched only when the resume fails; it starts from the run report and the git state, and its command's crash recovery takes over a marker the dead runner left (point `recovery`).
+A runner that ends on an API error (timeout, server error) is resumed first via `SendMessage`: "resume where you stopped; check `git status` and your run report first". Only when that fails launch a fresh runner of the same phase; it starts from the run report and the git state, and its command takes over a marker the dead runner left (point `recovery`).
 
 ## Runner Outcomes
 
 - **STOP 6 from breakdown**: park the spec. A plan gap, a changed spec or no Build Order: Phase reached `plan re-run`, Reason its `blockers:`; resumed by a fresh `plan` runner.
-- **`failed`**, or a dead runner that cannot be resumed: a fresh runner of the same phase, at most two; then STOP 6.
+- **`failed`**, or a dead runner that cannot be resumed: a fresh one of the phase, at most two; then STOP 6.
 - **`/frg:review` findings** (Criticals, security Highs and Warnings "fixed before `/frg:verify`", listed under `blockers:` with severity and location): run one `fix` per finding (`fix "<severity> <location>: <one line> — see specs/<KEY|NNN>-*/review.md"`), sequentially, then `/frg:review` again. A Warning's prompt adds: "When the code shows the sentence is true, change nothing and return `done`." Warnings get that one round: a Warning any later review lists, new or not, gets no runner, goes to the spec's Open items, and neither holds the spec nor counts toward STOP 6. Still Critical after 3 rounds: STOP 6.
 - **`blocked (existing spec …)`** from research: resume it. **`blocked (no research report)`**: run **research** first.
-- **`blocked (crash marker …)`**: a marker of another command or task is in the tree; STOP 6 for the spec, with the marker summary in the report.
+- **`blocked (crash marker …)`**: another command's or task's marker is in the tree: STOP 6, the marker in the report.
 - **`blocked (user files: …)`**: ask at once, also in a roadmap run: theirs or the run's? A fresh runner of the phase gets the answer in its Inputs.
-- **`blocked (user gate <point>)`**: `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, takes the answer, and resumes the same runner with it (after a park: a fresh runner, the answer in its Inputs).
+- **`blocked (user gate <point>)`**: `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, takes the answer, and resumes the same runner with it (after a park: a fresh one).
 - **`follow-ups:`**: tell the user each request in one line, to start as its own feature; never queue or start them.
-- **`blocked (intent: <n> questions)`** from verify (STOP 1): asked or parked like a user gate, the questions in the ledger row. Asking: show each surface with its Include/Exclude options, then launch a fresh `/frg:verify` runner whose Inputs carry each question with its answer, verbatim.
+- **`blocked (intent: <n> questions)`** from verify (STOP 1): asked or parked like a user gate, the questions in the ledger row. Asking: show each surface with its Include/Exclude options, then launch a fresh `/frg:verify` runner with the answers.
+- **A check in the running app** that waited for the user (a sign-in, a running server, "you check it" for a criterion left to a person): the `verify` runner does it, resumed with `SendMessage`, else fresh, with the user's words. Once the closing runner has started, the check waits until no other runner works in the tree, changes no file, and its prompt adds "after the closing" and drops the `Write the full report` sentence. Passed: take it off the ledger's Open items, tell the user, and tell the next **pr-open** or **pr-update** to leave its line out of the body. Failed: write that on its Open item, then `_review-after-pr.md` → "A Failed Check".
 - **`blocked (write refused: <path>)`**: save the content the runner returned verbatim to that path, commit it as `[WIP] Docs: <feature> — <file>`, and resume the runner.
-- **`/frg:verify` files bugs**: run one `fix` runner per bug, sequentially (pre-wave check before each), then `/frg:verify` again. A spec still failing after 3 verify cycles is STOP 6.
+- **`/frg:verify` files bugs**: run one `fix` runner per bug, sequentially (pre-wave check before each), then `/frg:verify` again. Still failing after 3 verify cycles: STOP 6.
 - **Open items** (`## For the register` in run reports, review Warnings past their round): add every one to the ledger's **Open items**. The closing's run report has the checked list: it replaces them; `local`: show it to the user.
 
 ## Rebase Points
@@ -131,11 +132,11 @@ Before the `plan` and the `review` runner, after the pre-wave check (wrapper mod
 
 ## Overlapping Specs
 
-When two specs in flight (parallel sessions, git worktrees) overlap in files, sequence them; never fence files ("touch no file of spec X" degrades the design):
+When two specs in flight overlap in files, sequence them; never fence files:
 - The later spec's waves start only after the earlier spec merges; its branch rebases onto the default branch as its first task.
-- The phases before the waves may still run in parallel: they edit no code.
+- The phases before the waves may run in parallel: they edit no code.
 - An overlap only in prose (`docs/`, `specs/`) does not sequence the waves: the later spec makes those edits at its closing, after its rebase.
-- Only one conductor drives a given working tree.
+- One conductor per working tree.
 
 ## Park and Continue
 
@@ -146,7 +147,7 @@ A blocker confined to one spec (STOP 1, 3, 4 or 6, a user gate in a roadmap run,
 
 STOP the run only when no eligible item remains, or for a STOP that is not confined to one spec (2, 5, 7, 8). The STOP report (`_autonomous-mode.md` → "STOP Conditions") also lists every parked spec and open pull request.
 
-**Roadmap** (`ROADMAP_FILE`, optional): a markdown table with at least the columns `ID`, `Title` and `Depends on` (IDs, comma-separated, or `-`), in delivery order.
+**Roadmap** (`ROADMAP_FILE`, optional): a table with at least the columns `ID`, `Title` and `Depends on` (IDs, comma-separated, or `-`), in delivery order.
 
 ## Merge
 
@@ -163,9 +164,9 @@ STOP the run only when no eligible item remains, or for a STOP that is not confi
 ## Context Limit
 
 The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-session size:
-- **Wind-down message**: finish the current phase, start nothing new.
-- **Stop message**: hard stop at the nearest safe point (no half-applied edit; the last runner returned and its output is committed). Update the ledger's **Current** line (spec, phase, run kind, exact next command), then tell the user: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- **Phase boundary**: run `python3 .claude/hooks/forge/context-guard.py --report`; above ~250k tokens, act as on the stop message, even below the guard's own threshold.
+- **Wind-down message**: finish the current phase, start no other.
+- **Stop message**: stop at the nearest safe point (no half-applied edit; the last runner returned and its output is committed). Update the ledger's **Current** line (spec, phase, run kind, exact next command), then tell the user: "Context limit reached — clear the context, then resume with: /frg:conduct".
+- **Phase boundary**: run `python3 .claude/hooks/forge/context-guard.py --report`; above ~250k tokens, act as on the stop message.
 
 ## Status Ledger
 
@@ -191,4 +192,4 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 - **Quality**: the closing runner's `quality:` line (from `escapes.md`).
 - **Timing** and **Cost**: after the merge (`local` mode: at the run's end), `python3 scripts/forge/spec-cost.py --by-phase --all-trees --branch <spec branch> --since <start> --until <end>`; copy its `TIMING` line and the total cost.
 - **Context Δ**: `context-guard.py --report` at the end minus the start.
-- **Usefulness rule**: a gate that catches nothing for 3 consecutive specs is proposed for lightening (a shorter checklist or a cheaper model); a gate whose "should have caught" escapes keep recurring is proposed for strengthening. The conductor proposes; the user decides.
+- **Usefulness rule**: propose to the user a lighter gate (a shorter checklist, a cheaper model) when it caught nothing for 3 specs in a row, a stronger one when its "should have caught" escapes recur.

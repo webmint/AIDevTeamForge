@@ -25,7 +25,7 @@ Takes an approved specification and breaks it into ordered, atomic tasks with de
 
 Read these files in order:
 1. The feature's `spec.md` (the directory resolved under Arguments)
-2. The feature's `plan.md` — technical decisions and file impact
+2. The feature's `plan.md` — decisions and file impact
 3. The feature's supporting docs if they exist: `research.md`, `data-model.md`, `contracts.md`
 4. `constitution.md` — architecture rules and constraints
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:breakdown`."
@@ -38,21 +38,20 @@ Read these files in order:
 
 For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
 1. **A file that exists**: read it completely; find the change points (functions or blocks, never line numbers); estimate the scope (how many lines; a rename or a logic change).
-2. **A file to be created**: its directory per the constitution's scaffolding guide; its pattern reference (the constitution's Section 7.2, or the document Section 7 points to); what must exist before it (types, interfaces, modules).
+2. **A file to be created**: its directory per the constitution's scaffolding guide; its pattern reference (the constitution's Section 7.2, or the document Section 7 points to); what must exist before it.
 3. **Both**: the verifiable semantics (the exports, interfaces, functions and imports that must exist after the change), the basis of the cross-task contracts; and any directory, config or package the plan names.
 
-**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents, or add a file, an export, a seam, a registry row or a decision the plan does not have. A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote, the manifest and lockfile of a boundary test's dev dependency, `_test-rules.md` → "The real boundary"), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name. Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
+**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents (a missing name excepted, below), or add a file, an export, a seam, a registry row or a decision the plan does not have. A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote, the manifest and lockfile of a boundary test's dev dependency, `_test-rules.md` → "The real boundary"), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name. Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
+
+**A missing name.** The plan describes a thing of its own (a map, a helper, a type: what it holds or does, and where) without naming it, and a task or a check must refer to it: no plan gap, name it by the conventions of its file. An import alias, a local or a constant that a task can name itself is left to that task. Still a plan gap: a name that code outside this feature's files will import, a public package API, a contract field, a schema, a route, a stored or configured name, and any open choice of behaviour. Write the names only in Phase 4, just before `tasks/README.md` (one the gate finds: then save the README again), into the plan where it describes the thing (the step's Change, the decision, the Reuse Map row), and into the step's Produces when another file of this feature imports it; change nothing else there: the plan stays Approved. `plan.md` is then committed as the task files are: by a runner, not in a run by hand.
 
 ## PHASE 3: Generate Task Breakdown
-
-Create atomic tasks following these rules:
 
 ### Task Granularity Rules
 - **One task = one logical change** that can be verified independently
 - A task should touch **1-3 files** maximum (exception: rename/replace across many files)
 - Each task must have a clear **done condition**
-- Tasks should take **5-30 minutes** to implement (not hours)
-- If a task would take longer, split its step along its files (Task Ordering Rules)
+- A task takes **5-30 minutes** to implement; a longer one splits its step along its files (Task Ordering Rules)
 
 ### Task Risk
 Rate each task Low, Med or High with one reason (High: a change many tasks build on, possible data loss, security, a public contract). The order, the checkpoints and the waves below use it; the README's Risk Assessment records it.
@@ -65,20 +64,17 @@ Rate each task Low, Med or High with one reason (High: a change many tasks build
 
 ### Agent Assignment Rules
 
-Agent assignment is a two-step decision: first determine the task's **nature** (does it involve design decisions, or is it mechanical pattern-following?), then assign based on both nature and file layer. One agent per task; a task that needs two (the table's "architect first, then frontend-engineer" row included) is two tasks of its step, the first one's Produces the second one's Expects.
+Two steps: the task's **nature**, then the agent by nature and file layer. One agent per task; a task that needs two (the table's "architect first, then frontend-engineer" row included) is two tasks of its step, the first one's Produces the second one's Expects.
 
 #### 1. Classify Task Nature
 
-For each task, determine whether it is **design-decision** or **mechanical**:
-
-- **Design-decision**: The task requires choosing interfaces, data shapes, algorithms, orchestration logic, or contracts that downstream tasks depend on. There is no existing pattern in the codebase to copy — the implementer must make judgment calls.
+- **Design-decision**: The task requires choosing interfaces, data shapes, algorithms, orchestration logic, or contracts that downstream tasks depend on. The codebase has no pattern to copy: the implementer must make judgment calls.
 - **Mechanical**: The task follows an established pattern already present in the codebase (e.g., wrapping a data source with try/catch error mapping, registering dependencies in a DI container, adding a route entry). The implementer follows an existing example's structure and reuses its shared parts — zero design decisions; logic that the example holds is consumed, never copied.
 
 **Signals a task is mechanical**:
 - The plan or the constitution names the example (a `reuse` or `extend` Reuse Map row, the step's Change, the constitution's pattern reference)
 - The task's output is fully determined by its inputs (e.g., repo impl is determined by the repo interface + data source interface)
-- The task file would be <30 lines of boilerplate with no conditional logic
-- The task description could be reduced to "do what feature X did, but for feature Y"
+- The task is <30 lines of boilerplate with no conditional logic, or "do what feature X did, for feature Y"
 
 #### 2. Assign Agent
 
@@ -88,11 +84,11 @@ For **mechanical** tasks, assign to the agent who owns the **nearest dependency*
 
 | Mechanical task type | Assign to | Rationale |
 |----------------------|-----------|-----------|
-| Glue layer between data source and domain (e.g., repository impl that wraps a data source with error mapping) | Same agent as the data source task (typically db-engineer) | The repo impl is tightly coupled to the data source interface; the same agent can produce both |
-| DI/service registration following an existing pattern | Same agent as the primary consumer (typically frontend-engineer if wiring UI, architect if wiring domain services) | Registration is a mechanical step in connecting the consumer to its dependencies |
-| Route/navigation entry for a new page | frontend-engineer (or mobile-engineer for mobile routes) | Route registration is UI wiring, not architectural design |
-| Config/environment additions following existing pattern | devops-engineer | Infrastructure concern regardless of what the config enables |
-| State management boilerplate with no business logic (e.g., simple CRUD store, pass-through BLoC) | frontend-engineer | When the state layer has no orchestration logic, it's UI plumbing |
+| Glue layer between data source and domain (e.g., repository impl that wraps a data source with error mapping) | Same agent as the data source task (typically db-engineer) | It is tightly coupled to the data source interface |
+| DI/service registration following an existing pattern | Same agent as the primary consumer (typically frontend-engineer if wiring UI, architect if wiring domain services) | It connects the consumer to its dependencies |
+| Route/navigation entry for a new page | frontend-engineer (or mobile-engineer for mobile routes) | It is UI wiring |
+| Config/environment additions following existing pattern | devops-engineer | It is infrastructure, whatever it enables |
+| State management boilerplate with no business logic (e.g., simple CRUD store, pass-through BLoC) | frontend-engineer | Without orchestration logic it is UI plumbing |
 
 Every task, design or mechanical, names an agent that has a file in `.claude/agents/`: when the chosen one has none, apply `_agent-assignment.md`'s missing-agent rule (its intro). When that rule ends at `general-purpose`, STOP: "No agent in `.claude/agents/` fits task [N] ([the table row]): add one, then run `/frg:breakdown` again." Autonomous mode: return `blocked` with `blockers: STOP 4 (no agent for task [N])`.
 
@@ -104,32 +100,28 @@ For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) 
 
 - Every row of the plan's Reuse Map lands in the `Reuse` field of at least one task: a `reuse` or `extend` row in every task that writes a consumer of it, a `new` row in the task that creates the shared source (that task also adds the registry row the plan wrote).
 - Every theme the plan's "Open Themes Touched" fixes in place gets a task (or a part of the task that touches its files) whose `Reuse` field says `fixes #n in <paths>` and whose Done When proves the fix.
-- A task creates no exported symbol that neither its step's Produces nor the Reuse Map lists (a test helper's excepted); one it cannot do without is a plan gap (Phase 2).
+- A task creates no exported symbol that neither its step's Produces nor the Reuse Map lists (a test helper's excepted); one it cannot do without: Phase 2, "Plan gaps" and "A missing name".
 
 ### Contract Generation Rules
 
 For each task, generate a `## Contracts` section with `### Expects` and `### Produces` subsections:
 
-- **Expects (preconditions)**: What must be true in the codebase before this task can execute correctly. For the first task in a chain, these describe existing codebase state. For downstream tasks, these should match an upstream task's "Produces".
+- **Expects (preconditions)**: What must be true in the codebase after every task that runs before this one (all with a lower number, its wave's too: they run one after another): an earlier task's "Produces", or a fact about today's code that no earlier task changes. A fact that one does change ("file B is identical to file A", when an earlier task edits A) is written as the state after that task.
 - **Produces (postconditions)**: What must be true in the codebase after this task completes. These are independently verified by `/frg:implement` via grep/read.
 
 **Rules**:
 - 2-5 items per section. Keep them concrete and code-verifiable (verifiable by reading the source file).
-- Reference **semantic identifiers** (function names, export names, interface names, field names) — never line numbers. Line numbers shift as earlier tasks modify files.
+- Reference **identifiers that appear literally in the source** (export, function, interface, field and class names; `get cartTotals()`, not "has a getter"), never line numbers: earlier tasks shift them.
 - Examples of good contracts:
   - `src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`
   - `CartBLoC.ts` has a public getter named `cartTotals` returning `CartTotals`
   - `CartSummary.vue` imports `CartBLoC` from `src/domain/cart/`
-- Contracts must reference **literal strings that appear in source code** — export names, function names, interface names, field names, class names. Avoid referencing abstract concepts (e.g., "has a getter") — reference the literal declaration pattern instead (e.g., "`get cartTotals()`" appears in `CartBLoC.ts`).
-- Examples of bad contracts:
-  - "Cart totals work correctly" (not verifiable)
-  - "Line 45 of CartBLoC.ts returns the right value" (line numbers shift)
-  - "Performance is acceptable" (not code-verifiable)
+- Examples of bad contracts: "Cart totals work correctly", "Performance is acceptable" (not code-verifiable), "Line 45 of CartBLoC.ts returns the right value"
 
 ### Doc Reference Rules
 
-For each task, determine if the agent needs documentation context beyond what's in the task description. Context docs come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>` (one marked `stale` is named with that word: the code wins); a self-contained task (new types, isolated logic) needs none.
-- **Maximum 2 doc references per task**, each with the sections the task needs (`docs/features/auth.md` (Contracts, Rules)) unless it needs the whole document — if more context is needed, name its section (path and heading) in the task description
+Context docs (what the agent needs beyond the task description) come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>` (one marked `stale` is named with that word: the code wins); a self-contained task (new types, isolated logic) needs none.
+- **Maximum 2 doc references per task**, each with the sections the task needs (`docs/features/auth.md` (Contracts, Rules)) unless it needs the whole document; name a further one (path and heading) in the task description
 
 ### Review Checkpoint Placement
 
@@ -145,9 +137,9 @@ All other tasks get `No`. A checkpoint the user adds or removes at approval chan
 
 After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
-- Every "Expects" item must either be true in a file read in Phase 2 or a Reuse Map row's source, OR be produced by an upstream task's "Produces"
+- Every "Expects" item is produced by an upstream task's "Produces", OR is true in a file read in Phase 2 or a Reuse Map row's source and still true after every earlier task. When the Files table of one lists its file, read that task's Change Details: only a change that makes the item false counts
 - Every AC maps to at least one task, and every task to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
-- Fix what fails: an Expects with no source gets a dependency on the producing task when its step comes earlier; an Expects produced only later or by no task, and an AC with no task, is a plan gap (Phase 2); a task's `### Produces` item that no task expects and no AC needs is kept when its step's Produces lists it, else dropped or kept and listed under "Contract orphans" in the summary
+- Fix what fails: an Expects that an earlier task breaks states what that task leaves, with a dependency on it; a task that needs the old state goes first when both are parts of one step, else it is a plan gap; an Expects with no source gets a dependency on the producing task when its step comes earlier; an Expects produced only later or by no task, and an AC with no task, is a plan gap (Phase 2); a task's `### Produces` item that no task expects and no AC needs is kept when its step's Produces lists it, else dropped or kept and listed under "Contract orphans" in the summary
 
 ### Wave Rules
 
@@ -157,18 +149,17 @@ Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency 
 - Start a new wave:
   - at a dependency fan-in (a task that depends on two or more tasks);
   - after a large task (many files, or High in Task Risk);
-  - after 4 tasks;
   - before a task that has a review checkpoint.
 - A task that runs the full end-to-end suite may be a wave on its own.
 - A single-task wave is fine; do not merge unrelated tasks to fill a wave.
 
 ## PHASE 4: Save the Breakdown
 
-Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md` (`.claude/storage-rules.md` → "Task File Format"), and the index `tasks/README.md` (read `.claude/storage-rules.md` → "Task Index Format" now) with `**Status**: Draft`. A new breakdown over an old one (Prerequisites item 5) first deletes the old task files, README and `gates/breakdown-gate.md` (its findings cite the old numbers).
+Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md` (`.claude/storage-rules.md` → "Task File Format"), and the index `tasks/README.md` (its "Task Index Format", read it now) with `**Status**: Draft`. A new breakdown over an old one (Prerequisites item 5) first deletes the old task files, README and `gates/breakdown-gate.md`.
 
 ## PHASE 4.5: Independent Gate (breakdown-gate)
 
-Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `specs/[<KEY|NNN>-feature]/tasks/`. Apply its loop before presenting the breakdown. A Critical, or a Warning its Loop never defers, that needs a change to the plan is a plan gap, not a plan edit: record it under Dispositions as `plan gap — <what>`, set the README `**Status**: Rejected`, then STOP as Phase 2 says.
+Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `specs/[<KEY|NNN>-feature]/tasks/`. Apply its loop before presenting the breakdown. A Critical, or a Warning its Loop never defers, that needs more from the plan than a missing name (Phase 2) is a plan gap: record it under Dispositions as `plan gap — <what>`, set the README `**Status**: Rejected`, then STOP as Phase 2 says.
 
 ## PHASE 5: User Approval
 
@@ -188,14 +179,13 @@ Riskiest tasks: [list high-risk tasks and why]
 
 Review checkpoints: [count] (before tasks [list])
 Contract orphans: [any Produces items not consumed by downstream Expects, or 'none']
+Names I added to the plan: [each name, what it is and its file, or 'none']
 
 [the gate result from `_independent-gate.md` → "At the HARD GATE"]
 
 Please review the task files. You can:
 1. Approve → I record the approval; then run `/frg:implement W1`
 2. Request changes → I'll update the tasks (a change the plan lacks is a plan gap: run `/frg:plan` again)
-3. Reject → I mark it Rejected; run `/frg:plan` again, then `/frg:breakdown`
-
-Tasks should be executed in order (dependencies are marked)."
+3. Reject → I mark it Rejected; run `/frg:plan` again, then `/frg:breakdown`"
 
 On "Approve", set `**Status**: Approved` in `tasks/README.md` and add `Approved by user (<date>)` under its header (with the Edit tool); the task files stay `Pending`. On "Reject", set `**Status**: Rejected`. Requested changes leave it Draft.

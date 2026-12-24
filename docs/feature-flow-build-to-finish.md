@@ -220,6 +220,8 @@ Source: `.claude/commands/frg/review.md`
 | `browser-only` | Browser only; if the Chrome connection is not running, a warning and code reading |
 | `api-only` | API calls against the configured base URL |
 
+A criterion left to you (`MANUAL`) can be handed back: sign in or start the server, tell the session, and the ac-verifier checks it. In a conductor run this also works after `/frg:finalize`: see [autonomous mode](autonomous-mode.md).
+
 The report records how the criteria were actually checked, so a code-reading result is never mistaken for a browser test. A structural spec (one that reorganises code without new behaviour) is checked by commands instead: the search that proves one definition, the ratchet counts against their bounds, and the full test suites passing unchanged. A failed or partial criterion is a Critical issue: the report says what is missing and where. `/frg:verify` does not fix it; the issue goes to `/frg:fix` (see "Issues and bug files" below).
 
 **Intent check.** All other checks compare the code with the spec, so a spec that quietly narrowed your request would pass them all. The intent check closes that gap. Forge keeps your request word for word (the request record, in `history.md` for current specs, or a "Request (verbatim)" section in older ones), together with every question you answered. `/frg:verify` writes the feature's code diff to a file inside the git directory and gives it to a fresh auditor agent, on a different model where possible. The auditor sees only your request and the code, never the spec, plan or tasks. It lists the possible readings of the request, says which one the diff implements, and names the user-facing places the request describes that the change leaves as before:

@@ -8,7 +8,7 @@ Read by `/frg:fix` and `/frg:implement` at their start. Each section runs at the
 
 ## Values From the Caller
 
-Each caller gives these once, in its "Shared Steps" section:
+Each caller gives these in its "Shared Steps" section:
 - `<LABEL>`: the commit label (`Fix: …` / `Task [N]: …`).
 - `<GATE>`: the `gate.sh` name prefix.
 - `<CHECKPOINT>`: the checkpoint commit's description.
@@ -27,7 +27,7 @@ Each caller gives these once, in its "Shared Steps" section:
 1. **Always delegate**: agents write the product code (the implementer, a repair agent); you never edit a source file yourself.
 2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) is a separate agent every time, never a self-review. The report states each verdict.
 3. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. It is gitignored: never force-add it (`git add -f`).
-4. **Fresh agents**: every repair and every re-review is a new agent (review repairs at the effort "Repair effort" sets) with only facts in its prompt, never a SendMessage to one launched earlier.
+4. **Fresh agents**: every repair and every re-review is a new agent with only facts in its prompt, never a SendMessage to an earlier one.
 
 ## Checkpoint
 
@@ -91,7 +91,7 @@ Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rul
 3. Known pitfalls for this area: [from MEMORY.md]
 4. Every file you change must pass the project's type checker and linter (commands: CLAUDE.md)
 5. A comment or annotation that switches a check off (lint, types) is tried before it is kept: take out each one you added, run that check on the file, put one back only for an error it then reports (no such command: none). Report each: `Suppression: <file:line> — without it: <the error line>`. Unless the user's answer in your prompt keeps it, also run `python3 scripts/forge/ratchet.py check`: when a count of suppressions `GREW`, stop and report the line
-6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors; inline comments only for a why, an invariant, a non-obvious decision or a keep-in-step file; never ids (ticket, spec, AC, plan, decision, task, phase), `§`, history, dates, branches, runbooks or dependency internals in a comment; no restating comments or banners; test titles keep AC ids
+6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors; inline comments only for a why, an invariant, a non-obvious decision or a keep-in-step file; never ids (ticket, spec, AC, plan, decision, task, phase), `§`, history, dates, branches, runbooks, dependency internals or line numbers of code (name the symbol; a repair clears every one in the comment); no restating comments or banners; test titles keep AC ids
 7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol that a `Reuse` field in your prompt decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless your prompt keeps it by the user's answer (rule 1)
 8. Tests: follow `.claude/commands/_test-rules.md`
 9. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When your change would spell a shape that an existing type describes, use the existing type and say so in your report; when a `Reuse` field in your prompt decided `new` for that type, stop and report instead
@@ -182,4 +182,4 @@ Wait for the user's response:
 
 ## Memory
 
-Something noteworthy (a gotcha, a root cause likely to recur, a non-obvious technique) goes into `.claude/memory/MEMORY.md`; routine work does not. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md.
+Something noteworthy (a gotcha, a root cause likely to recur, a non-obvious technique), not routine work, goes into `.claude/memory/MEMORY.md`. Follow the **Memory Entry Rules** in `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md.

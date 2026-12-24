@@ -64,29 +64,30 @@ Read `AC_VERIFICATION` from `.claude/project-config.json`.
 
 **Only for `auto` and `browser-only` modes:**
 
-Attempt to call `mcp__chrome-devtools__list_pages` as a lightweight probe.
+Attempt to call `mcp__chrome-devtools__list_pages`.
 
 - **If succeeds** → `CHROME_MCP_AVAILABLE = true`
-- **If fails** (MCP server not running, connection refused, error):
+- **If fails**:
   - `CHROME_MCP_AVAILABLE = false`
   - If mode is `"browser-only"`: warn — "Chrome DevTools MCP is not available. AC verification is set to browser-only but the debugger is not running. Falling back to code reading. Start the WebStorm JS debugger and re-run `/frg:verify` for browser-based verification."
   - If mode is `"auto"`: note — "Chrome MCP not available. Frontend AC items will be verified by code reading."
 
 ### 3.2: Launch ac-verifier Agent
 
-Check if `.claude/agents/ac-verifier.md` exists. If not, fall back to code-reading mode (3.3-fallback).
-
-If it exists, launch the **ac-verifier** agent with:
+No `.claude/agents/ac-verifier.md`: code-reading mode (3.3-fallback). Otherwise launch the **ac-verifier** agent with:
 1. The full acceptance criteria section from the spec
 2. `CHROME_MCP_AVAILABLE` status (`true`/`false`)
 3. `AC_VERIFICATION_URL` from `.claude/project-config.json`
 4. `AC_VERIFICATION_API_BASE` from `.claude/project-config.json`
 5. `AC_VERIFICATION` mode (`auto`/`browser-only`/`api-only`)
 6. The changed files (Phase 1 step 6; for code-reading fallback on items that cannot be browser/API verified)
-7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`), and the criteria the plan's Serves (a change spec: its test decision) proves by hand: they are MANUAL, whatever a screenshot shows
-8. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
+7. The spec's tag as its test titles carry it (`.claude/storage-rules.md` → "Labels": `[spec-007]`), and the criteria the plan's Serves (a change spec: its test decision) proves by hand: they are MANUAL, whatever a screenshot shows, unless the user hands the check to you (item 8)
+8. What the user made ready or handed over (their message; a runner's Inputs), verbatim: a sign-in, an account, a running server, "you check it"
+9. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+
+**A runner launched for item 8**: resumed, it repeats 3.0–3.4 for those criteria and goes on from Phase 5; fresh, it runs this command from Phase 1. When it is told "after the closing", it runs only 3.0–3.3 for those criteria (fresh: Phase 1 first): it writes no file and no run report, files no bug and commits nothing. It returns each result on `gates:` (`AC-3=PASS`), a failed one also on `blockers:` with what was expected and observed.
 
 ### 3.3: Merge Results
 
@@ -103,11 +104,9 @@ Use the agent's structured report to populate the AC verification checklist:
 ...
 ```
 
-For MANUAL items, append a note explaining why automated verification was not possible.
-
 ### 3.3-fallback: Code-Reading Mode
 
-If AC verification is off, the agent doesn't exist, or MCP probe failed in browser-only mode — use the original code-reading approach:
+If AC verification is off, the agent doesn't exist, or MCP probe failed in browser-only mode — read the code. A check handed over (3.2 item 8) is still done in the app, with your own tools:
 
 For EACH acceptance criterion (AC-N) in the spec:
 1. **Identify the task(s)** that addressed this criterion
@@ -118,7 +117,7 @@ Generate the same checklist table (without the Category column), and record why 
 
 ### 3.4: Handle Failures
 
-A criterion that is FAIL or PARTIAL, and a failed type check, lint, build or test (4.2), is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`. This command fixes nothing.
+A criterion that is FAIL or PARTIAL, and a failed type check, lint, build or test (4.2), is a Critical issue: name what is missing and where; Phase 9 files it for `/frg:fix`.
 
 ## PHASE 3.5: Intent Check
 
@@ -126,7 +125,7 @@ The ACs above come from the spec; this phase checks the change against the user'
 
 ## PHASE 4: Integration Check
 
-Individual code quality was reviewed per-task during `/frg:implement` Phase 3.3. This phase checks what only the epic-level view can see: cross-task integration and overall consistency.
+Each task was reviewed in `/frg:implement`; this phase checks what only the whole feature shows.
 
 ### 4.1: Cross-Task Consistency
 
@@ -140,7 +139,7 @@ Flag any inconsistencies as Critical issues.
 
 ### 4.2: Automated Checks
 
-Run these on the changed files (Phase 1 step 6). Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>` and bypass build caches (see `_implement-pipeline.md` → "Verify", "Build caches"):
+Run these on the changed files (Phase 1 step 6). Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", "Build caches"):
 - **Type checker**: Run the Type Check Command from CLAUDE.md and report result
 - **Linter**: Run the Lint Command from CLAUDE.md and report result
 - **Build** (if Build Command is specified in CLAUDE.md): Run the build command and report result. Skip if no Build Command is configured
@@ -236,7 +235,7 @@ Update `.claude/memory/MEMORY.md` with lessons learned from this feature (always
 
 Follow the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). Add entries under the matching section in MEMORY.md (Known Pitfalls, What Worked, What Failed, External API Quirks, etc.).
 
-Keep memory entries concise (1-2 lines each). Link to specific files if relevant.
+An entry has 1-2 lines and links to its files if relevant.
 
 **Commit** what this run wrote so far, by path, so the squash of `/frg:finalize` takes it:
 ```
@@ -253,11 +252,9 @@ Show the user the verification report and recommend next action, in words (`CLAU
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 
-Present the report's Critical and Warning issues to the user with actionable guidance.
-
 ### 9.1: Present Issues
 
-List each Critical and Warning issue from the verification report with a sequential number. For each issue, indicate the type and suggested action:
+Show the user each Critical and Warning issue of the report, numbered, with its suggested action:
 
 ```
 ## Issues Found
@@ -274,27 +271,15 @@ List each Critical and Warning issue from the verification report with a sequent
 
 ### 9.2: Failure-Count Guidance
 
-Based on the number of Critical + Warning issues, add context-aware guidance:
+By the number of Critical and Warning issues:
 
-**1-3 issues:**
-```
-[N] issues found. You can run `/frg:fix` for each in the current session.
-```
-
-**4-6 issues:**
-```
-[N] issues found. Run `/frg:fix` for each, but consider `/compact` after every 2-3 fixes to manage context.
-```
-
-**7+ issues:**
-```
-[N] issues found. This many failures may mean the spec or the plan was wrong:
-check that before fixing them one by one.
-```
+- **1-3**: "[N] issues found. You can run `/frg:fix` for each in the current session."
+- **4-6**: "[N] issues found. Run `/frg:fix` for each, but consider `/compact` after every 2-3 fixes to manage context."
+- **7+**: "[N] issues found. This many failures may mean the spec or the plan was wrong: check that before fixing them one by one."
 
 ### 9.3: Offer Batch Bug Filing
 
-After presenting issues and guidance, offer to create bug files:
+Then offer to create bug files:
 
 ```
 Create bug files for all [N] issues? Each file will contain the AC reference,

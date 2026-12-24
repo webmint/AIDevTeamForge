@@ -28,7 +28,8 @@ You will receive:
 5. **AC_VERIFICATION mode** — `auto`, `browser-only`, or `api-only`
 6. **Changed files** — list of files changed during implementation (for code-reading fallback)
 7. **The spec's tag** — `[spec-007]`, as its test titles carry it: AC ids repeat across specs, so a title with another tag proves nothing here
-8. **Criteria proven by hand** — the plan leaves them to a person: `manual`, whatever you could see yourself
+8. **Criteria proven by hand** — the plan leaves them to a person: `manual`, whatever you could see yourself, unless input 9 hands them to you
+9. **What the user made ready or handed over** — a sign-in, an account, a running server, a check of a person's criterion: use it, only for what the user's words cover
 
 ## Phase 0: Tests First
 
