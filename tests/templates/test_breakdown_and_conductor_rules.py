@@ -71,9 +71,13 @@ class MissingNameIsNoPlanGap(unittest.TestCase):
 
     def test_the_plan_keeps_its_approval(self):
         rule = line(read(BREAKDOWN), "**A missing name.**")
-        self.assertRegex(rule, r"Write the name into the plan")
+        self.assertRegex(rule, r"into the plan where it describes the thing")
         self.assertRegex(rule, r"change nothing else there: the plan stays Approved")
         self.assertRegex(rule, r"into the step's Produces when another file of this feature imports it")
+
+    def test_a_stop_leaves_the_plan_untouched(self):
+        rule = line(read(BREAKDOWN), "**A missing name.**")
+        self.assertRegex(rule, r"Write the names only in Phase 4, just before `tasks/README\.md`")
 
     def test_it_adds_no_commit_of_its_own(self):
         rule = line(read(BREAKDOWN), "**A missing name.**")
@@ -98,8 +102,9 @@ class ConductorDoesNoPhaseWork(unittest.TestCase):
 
     def test_after_the_closing_the_check_leaves_the_tree_alone(self):
         outcome = line(section(CONDUCT, "## Runner Outcomes"), "- **A check in the running app**")
-        self.assertRegex(outcome, r'changes no file, and its prompt adds "after the closing"')
+        self.assertRegex(outcome, r'waits until no other runner works in the tree, changes no file, and its prompt adds "after the closing"')
         self.assertIn('`_review-after-pr.md` → "A Failed Check"', outcome)
+        self.assertRegex(section(AFTER_CLOSING, "## Resume"), r"for a `failed check` the check again, then the runner")
         failed = section(AFTER_CLOSING, "## A Failed Check")
         self.assertRegex(failed, r"chosen finding of step 3's \"Fix\"")
         rule = line(section(VERIFY, "### 3.2: Launch ac-verifier Agent"), "**A runner launched for item 8**")
@@ -133,6 +138,10 @@ class OneHourCache(unittest.TestCase):
     def test_a_variable_switched_off_is_not_set(self):
         for off in ("0", "false", "False"):
             self.assertEqual(self.names(CLAUDE_CODE_USE_BEDROCK=off, ENABLE_PROMPT_CACHING_1H=off), [], off)
+
+    def test_a_value_that_only_ends_like_a_switch_counts(self):
+        for value in ("c2VjcmV0cw==", "abc=0", "key=false"):
+            self.assertEqual(self.names(ANTHROPIC_AUTH_TOKEN=value), ["ANTHROPIC_AUTH_TOKEN"], value)
 
     def test_a_user_billed_without_a_variable_recognises_the_question(self):
         self.assertIn("Anthropic Console account", self.question)

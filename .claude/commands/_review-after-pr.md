@@ -79,7 +79,9 @@ Then **Current** goes on: before the push with "Merge", after the pull request `
 A check of the running app that the user handed over after the closing (`/frg:conduct` → "Runner Outcomes") failed. The user asked for it, so it is fixed without a question:
 1. A review that still runs, and its findings question, end first: the last runner of "Fix" then takes both.
 2. Each failed criterion is a chosen finding of step 3's "Fix": `fix "Critical <AC-N>: <expected; observed>"`, and **Current** says `failed check` in place of the report. When no pull request is open yet, "Before the push" applies, also in a standalone project.
-3. Before the last runner of "Fix", the `verify` runner checks the criterion again, as after the closing. If it fails again, the finding is left by `the fix run` ("Leave").
+3. Before the last runner of "Fix", the `verify` runner checks the criterion again, as after the closing. If it fails again, the finding is left by `the fix run` ("Leave"), also after the pull request: the message that names the new pull request, or that of "Merge", says that it is not fixed.
+
+A review that has not run yet starts after that at its usual point: it is still the first one.
 
 In an orchestrator's worker session the same steps run inside the worker; the findings question reaches the user the way the worker's role file relays any Forge question.
 
@@ -89,4 +91,4 @@ By what **Current** or the "Parked" row says (in wrapper mode the commits of `<c
 - `review-pr running`: `pgrep -f 'frg:review-p[r] <change>"? --'` prints a process: the session outlived the conductor; wait for it. None, the report is whole and its `@` commit is the head of `<branch>` (after the pull request: of the PR's branch): step 3. Otherwise step 1.
 - `awaiting user at review-pr`: the question of step 3, from the report.
 - `awaiting user at pr`: the review is over; "Merge", its next lines.
-- `fixing review-pr findings`: the pre-wave check, then the fixes that are left (one with a `runs/fix-<n>.md` is done), then the runner after them. The reviewed commit is no longer the head: that is no reason for a second review.
+- `fixing review-pr findings`: the pre-wave check, then the fixes that are left (one with a `runs/fix-<n>.md` is done), for a `failed check` the check again, then the runner after them. The reviewed commit is no longer the head: that is no reason for a second review.

@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48115 ;; setup-wizard.md) echo 40203 ;;
-    conduct.md) echo 23968 ;;
+    audit.md) echo 48115 ;; setup-wizard.md) echo 40201 ;;
+    conduct.md) echo 23966 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
