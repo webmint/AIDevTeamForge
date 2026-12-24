@@ -31,6 +31,8 @@ Finds the documents whose source files changed after they were last checked, and
 
 ## Prerequisites
 
+When `.docs-run/plan.md` exists, first follow `.claude/commands/_project-docs.md` → "Continuing a Run". A refresh that is continued skips prerequisite 4 and goes on in Phase 3.
+
 1. `docs/` folder must exist (created by `/frg:setup-wizard` or `/frg:onboard`)
 2. Project must be a git repository
 3. `CLAUDE.md` must exist (for Source Root and project context)
@@ -113,6 +115,7 @@ Present the detected scope to the user:
 
 **Base**: [commit hash] ([date] — last commit that touched docs/)
 **Changed source files**: [count]
+**Agents**: [batched run only: count, files to read, the model (`model:` in `.claude/agents/tech-writer.md`)]
 
 ### Documents:
 - docs/features/auth.md — will be updated ([count] files: auth.service.ts, auth.guard.ts, ...)
@@ -150,20 +153,15 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 ### [document, or "<area>: new at <place>", or "<area>: too small, a line in <document>"]
 - [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is; "add to its Sources" when 1.3 marked it]
 - [file2]: [brief]
-[The last agent of a batched run: only the files of areas too small for a document, or "none"; the reports stand for the others]
 
 ## Documents
 [The `index` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
-[Batched run, the last agent excepted: "`docs/overview.md` and `docs/architecture.md` are another agent's: name in your report what belongs in them."]
 
 ## New Documents of This Run
-[Every one of 1.3 with its place and what it covers, those of the other agents too, marked "yours" or "another agent's". Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path. "none" when there are none]
+[Every one of 1.3 with its place and what it covers, marked "yours". Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path. "none" when there are none]
 
 ## Prior Notes
 [The lines `project-docs.py removed` printed for the areas of your new documents, or "none"]
-
-## Reports of the Other Agents
-[Only for the last agent of a batched run: the reports, whole. Omit otherwise]
 
 ## Instructions
 1. Read `.claude/commands/_project-docs.md` whole, each document in scope, each changed file listed above and the reports, if there are any
@@ -177,7 +175,14 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 ### 3.2: Batched Invocation
 
-For each affected document, new area or guide, launch a separate tech-writer agent with only its files and the prompt of 3.1; a new API document goes to the agent of its area. Run up to 3 in parallel. When all have returned, one last agent writes `docs/architecture.md` and `docs/overview.md`, if either is in scope, a document was created, an area gets only a line, or a report names something for them. It gets the reports in place of the changed files, except those of the areas too small for a document, and opens the code only to confirm what holds across areas.
+Follow `_project-docs.md` → "A Run with Several Agents", after a compaction its "Continuing a Run" first. Each affected document, new area or guide has an agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel.
+- **The run file** gets `## Project Context` with the base commit and its date, and `## Instructions` of 3.1; its table stands for "New Documents of This Run", marks the new ones and names each changed file with its mark. Two instructions differ there:
+  - 1: "Read each document of yours and each changed file in your prompt. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
+  - 7: "Write your report last."
+- **The baseline** taken above goes to `.docs-run/baseline.txt`, one `<hash> <path>` line per file. A continued run uses this one in 4.1 and takes no new one.
+- **Each agent's prompt** names REFRESH MODE and gets `## Changed Files`, `## Documents` and `## Prior Notes` of 3.1, with only what is its own; the last agent's changed files are those of areas too small for a document, or "none".
+- **The last agent** writes `docs/architecture.md` and `docs/overview.md`. It is needed when either is in scope, a document was created or an area gets only a line; otherwise only when the section `For the overview and the architecture` of a report is not `None.`
+- **From the reports** you read `Documents`, `Not covered` and `For the project memory` (Phases 5 and 6).
 
 ## PHASE 4: Verify & Commit
 
@@ -185,7 +190,7 @@ For each affected document, new area or guide, launch a separate tech-writer age
 
 After the tech-writer completes:
 
-1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. Nothing changed: no updates were needed; report this and skip to Phase 5.
+1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. In a batched run, a changed source file that no report names (`grep -lF <path> .docs-run/agent-*.md`) may be the user's: ask before you touch or commit it. Nothing changed: no updates were needed; report this and skip to Phase 5.
 
 2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a baseline file.
 
@@ -240,3 +245,5 @@ If anything noteworthy was discovered during the refresh, update `.claude/memory
 - **New patterns**: If the tech-writer introduced documentation for a pattern not previously documented
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md` (when the file had uncommitted changes before the entry: leave it uncommitted and say so).
+
+Batched run: last of all, also when there was nothing to add, delete the run files: `rm -rf .docs-run`.

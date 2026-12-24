@@ -179,6 +179,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 | `constitution.md` | Stub from `/frg:setup-wizard`, filled by `/frg:constitute` | Yes |
 | `.mcp.json` | `install.sh`; merged by `update.sh` | Yes |
 | `docs/overview.md`, `docs/architecture.md`, `docs/api/`, `docs/guides/`, and one document per area where its code is in the source tree (or in `docs/features/`) | Skeleton from `/frg:setup-wizard`; kept current by the tech-writer during `/frg:finalize`, `/frg:fix`, `/frg:onboard` and `/frg:refresh-docs` | Yes |
+| `.docs-run/` | `/frg:onboard` and `/frg:refresh-docs` when they use several agents: the plan and the agents' reports, deleted at the end. Still there: the run was not finished, and the next one asks whether to continue it | No (ignores itself) |
 
 ### One folder per feature: `specs/<KEY|NNN>-feature-name/`
 

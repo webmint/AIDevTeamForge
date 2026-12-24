@@ -44,7 +44,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
 - `_source-repo` holds the extra steps in wrapper mode.
 - `_specify-checks` holds what every spec asks before it is saved.
-- `_project-docs` is the one structure of every document under `docs/`, where it goes, and how to write in it.
+- `_project-docs` is the one structure of every document under `docs/`, where it goes, how to write in it, and how several agents write them in one run.
 - `_test-rules` states what a test must prove.
 - `_writing` holds the rules for documents a person can read.
 

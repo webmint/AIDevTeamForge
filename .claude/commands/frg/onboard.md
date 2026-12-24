@@ -15,7 +15,7 @@ If any prerequisite is missing, inform the user and suggest running the missing 
 
 ## PHASE 1: Plan the Documents
 
-Read `.claude/commands/_project-docs.md` first: the structure and the kinds of documents.
+Read `.claude/commands/_project-docs.md` first: the structure and the kinds of documents. When `.docs-run/plan.md` exists, go to its "Continuing a Run" before anything else.
 
 ### 1.1: Project Brief
 
@@ -50,12 +50,12 @@ Never replace a document; only a stub of the setup wizard is written anew. When 
 
 ## PHASE 2: Write the Documents
 
-Show the user the document plan, each document with its place, and the number of agents. When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Show the user the document plan, each document with its place, the number of agents and of source files, and the model. When there are documents already, say that none has to be deleted for a fresh start: what still holds in them is carried over. Then launch the **tech-writer** agents (not installed: `general-purpose` agents with the same prompt), each with the Agent tool's `model` set to `MODEL_THINK` of `.claude/project-config.json` (missing: `opus`): the documents are written once and every later command reads them. Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 | Source files | Agents |
 |---|---|
 | **Under 50** | One agent writes every document of the plan |
-| **50 and more** | One agent per area with its documents, at most 8 at the same time; small areas may share one, up to about 100 source files. When all have returned, one more writes `docs/architecture.md`, then `docs/overview.md` |
+| **50 and more** | One agent per area with its documents, at most 8 at the same time; small areas may share one, up to about 100 source files. When all have finished, one more writes `docs/architecture.md`, then `docs/overview.md`. They work through files: "From 50 Source Files On" below |
 
 ```
 You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.md` whole first: it defines the structure of every document you write.
@@ -68,13 +68,9 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 
 ## All Documents of the Plan
 [Every document and what it covers. Link to a neighbour instead of describing it, also when its document is not written yet: it will be, at this path]
-[From 50 source files on, for each area agent: "`docs/overview.md` and `docs/architecture.md` are another agent's: name in your report what belongs in them."]
 
 ## Prior Notes
 [The lines `project-docs.py removed` printed for these areas, or "none"]
-
-## Reports of the Area Agents
-[Only for the architecture and overview agent: the reports, whole. Omit otherwise]
 
 ## Instructions
 1. Research and write each of your documents, also one you update or convert, as `_project-docs.md` → "A New Document" says. The architecture and overview agent reads the reports and the area documents instead of the code of every area (steps 1 and 2 there), and opens the code to confirm what holds across areas.
@@ -82,15 +78,22 @@ You are operating in **ONBOARDING MODE**. Read `.claude/commands/_project-docs.m
 3. Change nothing outside your documents and do not commit. Return at most 30 lines: the documents stamped and those that could not be, with why; the files or directories read; which other areas this one uses and which use it, each with the symbol; shared helpers and patterns that other areas should know, and what else concerns the architecture; and, for the project memory, tight or circular coupling, complex or risky places, and departures from `constitution.md`, each with its file.
 ```
 
+### From 50 Source Files On
+
+Follow `_project-docs.md` → "A Run with Several Agents", after a compaction its "Continuing a Run" first.
+- **The run file** gets `## Project Brief` and `## Instructions` of the prompt above; its table stands for "All Documents of the Plan". Instruction 3 is there: "Change nothing outside your documents and your report, and do not commit. Write the report last."
+- **Each agent's prompt** names ONBOARDING MODE and gets `## Your Documents` and `## Prior Notes` of the prompt above.
+- **From the reports** you read `Not covered` (for the summary) and `For the project memory` (3.2).
+
 ## PHASE 3: Process Results
 
 ### 3.1: Check the Documents
 
-Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines; what remains is named in the summary.
+Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines (a new session cannot reach it: a new agent with the same prompt and these lines); what remains is named in the summary.
 
 ### 3.2: Update Memory
 
-Add the memory findings of the reports to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). What a document already says is not repeated there.
+Add the memory findings of the reports (several agents: printed by the command in `_project-docs.md` → "A Run with Several Agents") to `.claude/memory/MEMORY.md` under "Known Pitfalls", following the **Memory Entry Rules** in `.claude/storage-rules.md` (format with date, search before appending, size budget). What a document already says is not repeated there.
 
 ### 3.3: Fill the Project Binding
 
@@ -107,7 +110,7 @@ Then run `python3 scripts/forge/quality_profile.py validate` and fix every probl
 
 ## PHASE 4: Summary
 
-Present to the user:
+Delete `.docs-run/` if this run made it (`rm -rf .docs-run`), then present to the user:
 
 ```
 ## Onboarding Complete
