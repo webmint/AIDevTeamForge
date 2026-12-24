@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Implementer Pipeline: the Steps /frg:fix and /frg:implement Share
 
-Read by `/frg:fix` and `/frg:implement` at their start. Each section runs at the phase of the caller that names it.
+Read by `/frg:fix` and `/frg:implement` at their start.
 
 ## Values From the Caller
 
@@ -26,7 +26,7 @@ Each caller gives these in its "Shared Steps" section:
 
 1. **Always delegate**: agents write the product code (the implementer, a repair agent); you never edit a source file yourself.
 2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) is a separate agent every time, never a self-review. The report states each verdict.
-3. **Crash safety**: write `.claude/wip.md` before the first change and delete it only after the final commit; when it exists at the start, the command's Phase 0 recovers. It is gitignored: never force-add it (`git add -f`).
+3. **Crash safety**: `.claude/wip.md` is there before any agent changes a file ("Checkpoint" step 3) and is deleted only after the final commit. It is gitignored: never force-add it (`git add -f`).
 4. **Fresh agents**: every repair and every re-review is a new agent with only facts in its prompt, never a SendMessage to an earlier one.
 
 ## Checkpoint
@@ -45,7 +45,7 @@ Then:
 0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
 1. **Snapshot**: keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
 2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`; HEAD already is an empty `[checkpoint]` commit (a run died before its marker): use that one. Wrapper mode: then `_source-repo.md` → "Checkpoint".
-3. Write `.claude/wip.md`:
+3. Write `.claude/wip.md` and read it back. Only in a later response launch the agent. Refused, or not there: say so and stop (autonomous mode: `blocked (permission denied: write .claude/wip.md)`):
    ```markdown
    # Work In Progress
 
@@ -85,7 +85,7 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 ## Implementer Rules
 
-Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's prompt template as written: its fixed text and this block unchanged, the bracketed parts with facts; add no rule, permission or judgement of your own (`CLAUDE.md` → "Prompts for Agents").
+Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's template as `CLAUDE.md` → "Prompts for Agents" says: add no rule, permission or judgement of your own.
 ```
 2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them
 3. Known pitfalls for this area: [from MEMORY.md]

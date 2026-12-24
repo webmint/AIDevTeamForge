@@ -78,6 +78,8 @@ class ValueOnlyTheUserKnows(unittest.TestCase):
         self.assertIn("### Values still to be given", finalize)
         self.assertRegex(line(finalize, "- No open item needs"), r"or a value from the user")
         self.assertRegex(read(COMMANDS, "frg", "verify.md"), r"does not start without it is no bug")
+        for name in ("implement.md", "fix.md"):
+            self.assertRegex(read(COMMANDS, "frg", name), r"\*\*Open findings\*\*: \[a value still to be given, with its setting", name)
 
     def test_an_answer_that_changes_the_spec_has_a_way_back(self):
         rule = line(read(COMMANDS, "_approval.md"), "- **At the plan's HARD GATE**")
@@ -115,7 +117,8 @@ class LayersOwnType(unittest.TestCase):
 
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
-        for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md"):
+        for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md",
+                     "_implement-pipeline.md", "frg/implement.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
             self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
 
 

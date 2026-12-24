@@ -15,10 +15,11 @@ Usage:
   python3 scripts/forge/spec_lint.py scope <feature-dir> [--root <dir>]
   python3 scripts/forge/spec_lint.py hash <feature-dir> [--root <dir>] [--record | --unreviewed "<ids>" | --check]
   python3 scripts/forge/spec_lint.py reuse <feature-dir> [--tasks-only] [--root <dir>]
-  python3 scripts/forge/spec_lint.py reader <feature-dir> spec|plan [--root <dir>]
+  python3 scripts/forge/spec_lint.py reader <feature-dir> spec|plan [--later-round] [--root <dir>]
       --root <dir>   project root; the feature dir (`specs/<KEY|NNN>-name`) or the file is resolved against it, and its
                      `.claude/project-config.json` gives the ticket keys of B5 and A4 (default: the current dir)
   `hash` takes at most one of its three flags; without one it prints `sha256:<hex>` and writes nothing.
+  `reader --later-round`: the items of a round after the first, which need no statement and may be none.
 
 Blocking (B) and advisory (A) checks, all on `<feature-dir>/spec.md` (the `## Request (verbatim)` section, fenced code
 blocks and, where noted, code spans and quoted text are skipped; heading lines are checked):
@@ -1087,7 +1088,7 @@ def _outside_code(text: str) -> str:
     return re.sub(r"`[^`\n]*`", lambda m: " " * len(m.group()), text)
 
 
-def reader_check(root: str, feature: str, artifact: str) -> List[str]:
+def reader_check(root: str, feature: str, artifact: str, later_round: bool = False) -> List[str]:
     """Blocking problems of `gates/<artifact>-reader.md` and `gates/<artifact>-items.md` (empty when both pass)."""
     source = os.path.join(feature, "{}.md".format(artifact))
     reader_path = os.path.join(feature, "gates", "{}-reader.md".format(artifact))
@@ -1154,7 +1155,7 @@ def reader_check(root: str, feature: str, artifact: str) -> List[str]:
             problems.append("R4 items `{}`: two to four options, the default first, marked (Recommended)".format(title))
         if kind == "copy" and not fields.get("axis"):
             problems.append("R4 items `{}`: a copy question names its axis of change (Axis:)".format(title))
-    if statements < 2:
+    if statements < 2 and not later_round:
         problems.append("R5 items: {} statement(s); at least 2 statements for the user to confirm or correct".format(statements))
     return problems
 
@@ -1183,6 +1184,7 @@ def _parser() -> argparse.ArgumentParser:
     reader_p = sub.add_parser("reader", help="check the reader's version of the spec or the plan and its approval items")
     reader_p.add_argument("feature_dir")
     reader_p.add_argument("artifact", choices=("spec", "plan"))
+    reader_p.add_argument("--later-round", action="store_true", help="items of a round after the first: no statement needed")
     for p in (lint_p, labels_p, scope_p, hash_p, reuse_p, reader_p):
         p.add_argument("--root", default=".", help="project root (default: the current directory)")
     return parser
@@ -1222,7 +1224,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return code
     if args.verb == "reader":
         try:
-            problems = reader_check(root, feature, args.artifact)
+            problems = reader_check(root, feature, args.artifact, args.later_round)
         except (SpecError, OSError) as err:
             sys.stderr.write("spec_lint: {}\n".format(err))
             return 2
