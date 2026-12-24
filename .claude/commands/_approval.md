@@ -14,6 +14,7 @@ Write them to `<dir>/gates/<a>-items.md` before the reader's version. They are w
   - a Reuse Map row that passes over a registered definition is a `question`. The default is to reuse or extend that definition, naming the extension; the alternative is to keep the decision, with the plan's reason;
   - a Copies and Hubs row that keeps copies is a `copy` item ("Copy Items" below).
 - **Open at the gate**: an open Critical (default: fix it now), a repeated deferral, and every choice the artifact records as `recommended, not settled (autonomous)` or as the user's to make.
+- **A value only the user knows** (`_specify-checks.md` → "Open, asked"): a `value` item for each Open Question or plan row that waits for one, with that section's two options and no default; the user types the value.
 - **Spec, destructive behaviour**: each behaviour the spec states that deletes, overwrites, unticks or clears what the user entered or saved, or moves money or stock, and that no user answer in `history.md` already decided. The default is the option that loses none of the user's data.
 - **Plan, stored data**: each Build Order step that deletes stored data or changes it with no way back (rows, a column, a table, files), also one the spec asks for, unless a user answer in `history.md` already names it. The context says what is lost and what backup the plan takes. The default is the option that keeps the data (leave the column unused, archive the rows).
 - **2 or 3 statements** about the behaviour, chosen where a wrong reading costs the most: a destructive behaviour, money or stock, a reversal of earlier behaviour. Each is phrased as a fact ending "…: correct?".
@@ -22,11 +23,11 @@ Format, one block per item, keys in English and the text in the user's language:
 
 ```
 ## Item 1
-Kind: question | copy | statement
+Kind: question | copy | value | statement
 Context: <two or three sentences: what happens, to what, and why it is asked; the reader's version section in brackets>
 Axis: <copy items only: the axis of change and its evidence>
 Ask: <the question, or the statement>
-- <the default> (Recommended)
+- <the default> (Recommended; not in a `value` item)
 - <the alternative, with its cost>
 ```
 

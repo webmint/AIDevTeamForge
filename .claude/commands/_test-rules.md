@@ -4,11 +4,15 @@ user-invocable: false
 ---
 # Test Rules: What a Test Must Prove
 
-Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by `/frg:breakdown` for the boundary done condition, and by the agents that write tests. Six rules a test can fail, each reported by its name, then how reviewers apply them.
+Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by `/frg:plan`, its plan-gate QA lens and `/frg:breakdown` for the boundary test, by `_fix-change.md`, and by the agents that write tests. Six rules a test can fail, each reported by its name, then how reviewers apply them.
 
 ## Purpose
 
 A test names, in its title, the criterion it proves (`AC-3 [spec-007]: shows the total after a discount`: the id, then the spec's tag, which is `spec-` and the number or ticket key that starts the name of its `specs/` directory) or, for a test that proves no criterion, the failure it guards against in words. A test that names neither is not written.
+
+## Cannot be tested
+
+That a criterion cannot be tested needs a source: a project rule, the user's answer, or a search that found no test of that kind (for a component: none that mounts it or a similar one). A comment in an old test is no source. With no source the test is planned, and the implementer tries it: when it cannot be made to run, stop and report the error.
 
 ## The real boundary
 
@@ -31,9 +35,9 @@ A stub of the project's own wrapper is not one of them, and neither is a library
 - `- [ ] Boundary test (<form>[, via <dev dependency>]) passes (.claude/commands/_test-rules.md → The real boundary<tail>)`;
 - when the plan or `CLAUDE.md` says the suite needs credentials or a service the session lacks: `- [ ] Boundary test (<form>[, via <dev dependency>]) is written in <suite> and collected by it; the user runs: <command> (.claude/commands/_test-rules.md → The real boundary<tail>)`. Such a test skips itself, with the runner's skip and a reason, when its credentials are missing, so the affected-test run passes; "collected" is checked by the runner listing it, skipped.
 
-`<tail>` is empty when the plan already planned a test at the boundary for that criterion; "; beyond the plan's level" when the test is added; "; replaces the plan's text test (Contract, not text)" when it takes the place of a planned test that matches query or statement text; both, in that order, when both hold; then "; overrides plan <DEC id>" when a plan decision chose a test form this rule excludes (for example "tests stub the module's `send`; a local server is rejected"). This rule wins over such a decision for the boundary test, and for the text-matching test it replaces; the plan's decisions stand for the criterion's other tests. The citation, with the named dev dependency, is the note that says why the task goes beyond the plan, for the test and for the manifest change.
+`<tail>` is empty, or "; replaces the plan's text test (Contract, not text)" when the test takes the place of a planned one that matches query or statement text, then "; overrides plan <DEC id>" when a plan decision chose a test form this rule excludes (for example "tests stub the module's `send`; a local server is rejected"). This rule wins over such a decision for the boundary test, and for the text-matching test it replaces; the plan's decisions stand for the criterion's other tests.
 
-The boundary test is written even when the plan chose only unit tests for the criterion. A dev dependency it needs (a local protocol server, an engine's test client) is part of the task: `/frg:breakdown` lists the package manifest and its lockfile among the task's files, and the boundary done condition is the justification for the install. A repair that replaces the boundary test with a stub does not meet the condition; the task review checks that the test is the form its done condition names.
+The boundary test is written even when the plan chose only unit tests for the criterion. `/frg:plan` names it in the step, and `/frg:breakdown` adds what the plan leaves out. A dev dependency it needs (a local protocol server, an engine's test client) is declared by the package that holds the test: that package's manifest and the lockfile are among the files of the step and of the task, and the boundary done condition is the justification for the install. A repair that replaces the boundary test with a stub does not meet the condition; the task review checks that the test is the form its done condition names.
 
 **Structural specs** are exempt: their tests follow `frg/breakdown.md` → "Structural specs".
 

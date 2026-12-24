@@ -24,7 +24,7 @@ Read by `/frg:fix` when its input is a change (`frg/fix.md` 1.0), and by `_recov
 **After**: [the behaviour after the change, or the spec's criteria by id]
 **File(s)**: [paths]
 **Approach**: [what changes, 1-3 sentences]
-**Test**: [the tests asserting Now that change, and After's test, or "none" with the reason]
+**Test**: [the tests asserting Now that change, and After's test, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says)]
 **Agent**: [selected agent]
 **Risk**: [what could go wrong]
 **Answers**: [each reading with the user's answer, or "the spec"]

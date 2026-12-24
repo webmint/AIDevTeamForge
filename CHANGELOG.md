@@ -5,6 +5,24 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.79.0] - 2026-12-25
+
+The plan, the task list and the gates disagreed about tests: one asked for what another did not mention, so work went back a step or a gap reached the build.
+
+### Changed
+- **The plan names the test at an external boundary.** `/frg:breakdown` asked for a test against a real database, API or service, and the plan never mentioned one. `/frg:plan` now chooses its form with you when no existing suite settles it, and writes it into the Build Order with its dev dependency and the manifest and lockfile of the package that holds the test. The plan-gate checks it (PG-Q14).
+- **What the plan leaves out there, the breakdown adds.** It writes the test, the dependency and the two files into the task and the plan, and lists them in its summary; the plan stays approved. A dev dependency that neither the plan nor that package's manifest has is your decision: the breakdown asks before it writes a task. One declared only in the root of a monorepo counts as new. In a conductor run the question comes back as `blocked (user gate breakdown)`.
+- **A test stays in the task of its code.** A step too large for one task was split "along its files", which put a file and its test into different tasks. It is now split along its code files, and a breakdown-gate finding about a separated test is always fixed, never deferred.
+- **A value only you know gets no default.** An address, an account or the name of a key in each environment could enter a spec as a "working default", even as "empty". `/frg:specify` asks for it without a recommended option; without an answer it stays an Open Question, also in a conductor run, and you are asked again at the approval. `/frg:plan` does the same. `spec_lint.py reader` knows the new item kind `value` and refuses a recommended option in it.
+- **"Cannot be tested" needs a source.** A plan leaves a criterion to a person only with a project rule, your answer, or a search that found no test of that kind. A comment in an old test is none. Otherwise the test is planned, and the implementer tries it and stops with the error when it cannot be made to run. The plan-gate checks it (PG-Q15).
+- **A layer's own type is no copy** where the project keeps its layers apart and one place converts between the two types. An import that the layer rules forbid is no longer asked for. Within one layer the rule on existing types is as strict as before, for generated types and literal unions too.
+- Template version: 1.78.1 → 1.79.0
+
+### For existing projects
+- `update.sh` brings the new PG-Q14 and PG-Q15 into `.claude/checklists/plan-gate.md`, and the new BG-07 and SG-05 when you have not changed those items. When you changed one, it names it: compare it with Forge's version. An old SG-05 still accepts a working default for a value only you know.
+- `update.sh` merges the rule on a layer's own type into the code-reviewer, backend, frontend and mobile agents. A line you changed there may conflict; take Forge's rule into it.
+- A plan or a task list that is already approved stays valid. The next `/frg:breakdown` of an older plan may ask about a dev dependency.
+
 ## [1.78.1] - 2026-12-24
 
 `/frg:onboard` on a large monorepo filled its main session: it wrote the same long text into the prompt of every agent, copied all their reports into one more, and after a `/compact` took agents that were still running for finished.

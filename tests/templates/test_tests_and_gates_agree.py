@@ -1,0 +1,90 @@
+"""The commands and the checklists say the same about boundary tests, split steps, values and a layer's own type.
+
+The writing step and the gate that checks it are different files, and nothing else keeps them in step: a rule
+lost on one side sends every plan or breakdown into a needless finding, or lets the defect pass.
+
+Run: python3 -m unittest discover -s tests/templates -v
+"""
+import os
+import re
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+COMMANDS = os.path.join(REPO, ".claude", "commands")
+CHECKLISTS = os.path.join(REPO, ".claude", "checklists")
+
+
+def read(*parts):
+    with open(os.path.join(*parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def line(text, start):
+    """The one line that starts so."""
+    found = [row for row in text.split("\n") if row.startswith(start)]
+    assert len(found) == 1, f"{len(found)} lines start with {start!r}"
+    return found[0]
+
+
+class BoundaryTest(unittest.TestCase):
+    def test_the_plan_names_it_and_the_gate_asks_for_it(self):
+        self.assertRegex(line(read(COMMANDS, "frg", "plan.md"), "- **A step** is"), r"names its boundary test .*manifest .*lockfile")
+        self.assertIn('"The real boundary"', line(read(CHECKLISTS, "plan-gate.md"), "- **PG-Q14**"))
+
+    def test_the_qa_lens_gets_the_rules_its_items_cite(self):
+        self.assertIn("_test-rules.md", line(read(COMMANDS, "_independent-gate.md"), "| plan-gate |"))
+        self.assertIn("_test-rules.md", line(read(CHECKLISTS, "plan-gate.md"), "**Inputs**"))
+
+    def test_the_breakdown_adds_a_missing_one_without_a_new_plan(self):
+        text = read(COMMANDS, "frg", "breakdown.md")
+        self.assertRegex(line(text, "**A missing boundary test.**"), r"no plan gap\. Add it to the task and, with the missing names, to the plan")
+        self.assertRegex(text, r"a missing name or boundary test \(Phase 2")
+        self.assertRegex(text, r"(?m)^Boundary tests I added to the plan: \[")
+
+    def test_a_new_dependency_is_asked_before_any_file_is_written(self):
+        rule = line(read(COMMANDS, "frg", "breakdown.md"), "**A new dev dependency**")
+        self.assertRegex(rule, r"monorepo root's does not count.*before Phase 4 writes any file, ask")
+        self.assertIn("`blocked (user gate breakdown)`", rule)
+
+
+class TestStaysWithItsCode(unittest.TestCase):
+    def test_a_split_keeps_them_together_and_the_finding_is_fixed(self):
+        text = read(COMMANDS, "frg", "breakdown.md")
+        self.assertNotIn("along its files", text)
+        self.assertRegex(line(text, "- **A test stays with the code it tests**"), r"also when a step is split")
+        self.assertRegex(line(read(COMMANDS, "_independent-gate.md"), "2. **Warning**"), r"a test is not in the task of its code, is never deferred")
+
+
+class ValueOnlyTheUserKnows(unittest.TestCase):
+    def test_it_has_no_default_from_the_question_to_the_gate(self):
+        self.assertRegex(read(COMMANDS, "_specify-checks.md"), r'A value only the user knows .* never gets a default, not even "empty"')
+        self.assertRegex(line(read(CHECKLISTS, "spec-gate.md"), "- **SG-05**"), r"only the user knows .* has no working default")
+        self.assertIn("a `value` item for each Open Question", read(COMMANDS, "_approval.md"))
+
+
+class CannotBeTested(unittest.TestCase):
+    def test_a_manual_proof_needs_a_source(self):
+        rule = read(COMMANDS, "_test-rules.md").split("## Cannot be tested\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("A comment in an old test is no source", rule)
+        for cites in (line(read(COMMANDS, "frg", "plan.md"), "- **Serves**"), line(read(CHECKLISTS, "plan-gate.md"), "- **PG-Q15**")):
+            self.assertIn('"Cannot be tested"', cites)
+
+
+class LayersOwnType(unittest.TestCase):
+    def test_the_exception_is_pasted_and_keeps_its_limits(self):
+        """Without both limits the exception allows every copy of a type."""
+        pasted = read(COMMANDS, "_plan-checks.md").split("## Existing types\n", 1)[1].split("\n## ", 1)[0]
+        for text in (line(pasted, "No copy:"), line(read(REPO, ".claude", "templates", "agents", "code-reviewer.template.md"), "- Test files are code")):
+            self.assertRegex(text, r"a layer's own type")
+            self.assertRegex(text, r"the project (keeps that layer apart|separates the layers)")
+            self.assertRegex(text, r"one place converts between the two types")
+
+
+class PartsFitTheirLimit(unittest.TestCase):
+    def test_the_full_files_stay_under_20000_bytes(self):
+        for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md"):
+            self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -170,7 +170,7 @@ One script with six verbs, each used at a different point of the feature flow ([
 
 **`reuse`** lists the Reuse Map decisions of `plan.md` and the Reuse lines of the task files that are worded as a copy ("following the pattern of X", "like X", "same shape as"). Each one is `undecided`, `stated` (the entry itself gives a copy count or "not a copy") or `decided` (a row in the plan's "Copies and Hubs" table settles it). The plan-gate and the breakdown-gate (with `--tasks-only`) count the copies behind every undecided or stated entry. Exit 1 when anything is undecided.
 
-**`reader`** checks the plain-language version of a spec or plan that the user approves from, and its list of approval items: no codes without words around them, no `file:line` references, every AC and decision mentioned, each item well formed (2 to 4 options with the recommended one first), and at least two statements for the user to confirm. The approval step runs it until it exits 0.
+**`reader`** checks the plain-language version of a spec or plan that the user approves from, and its list of approval items: no codes without words around them, no `file:line` references, every AC and decision mentioned, each item well formed (2 to 4 options with the recommended one first; none recommended for a value only the user knows), and at least two statements for the user to confirm. The approval step runs it until it exits 0.
 
 Source: `scripts/forge/spec_lint.py`; `.claude/commands/_independent-gate.md` ("Spec-gate checks"), `_approval.md`, `_plan-checks.md`, `frg/specify.md`, `frg/plan.md`
 

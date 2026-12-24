@@ -348,6 +348,7 @@ CONSUMERS: dict[str, list[str]] = {
     ],
     "catalogTests": [],
     "layers": [
+        ".claude/commands/_plan-checks.md",
         ".claude/commands/frg/audit.md",
         ".claude/commands/frg/plan.md",
     ],

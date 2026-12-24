@@ -2,7 +2,7 @@
 
 **Gate**: on — set to `off` to skip this gate (the file is project-owned; deleting it does not work, `update.sh` restores missing checklists).
 **Runs**: in `/frg:plan`, after the plan is written and before its HARD GATE · **Reviewer**: three lenses in parallel, each a separate reviewer reading only its own section plus this header: `architect` (Architect lens, PG-A), `security-reviewer` (Security lens, PG-S), `qa-engineer` (QA lens, PG-Q); a fresh context each; models as `_independent-gate.md` → "Model" sets them.
-**Inputs**: `specs/<KEY|NNN>-*/plan.md`; `research.md`, `research-report.md` (or the `research/` report the plan cites), `data-model.md` and `contracts.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md`; the source files the plan's File Impact names; `.claude/quality-profile.json` if present; QA lens: the CI configuration files.
+**Inputs**: `specs/<KEY|NNN>-*/plan.md`; `research.md`, `research-report.md` (or the `research/` report the plan cites), `data-model.md` and `contracts.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md`; the source files the plan's File Impact names; `.claude/quality-profile.json` if present; QA lens: the CI configuration files and `.claude/commands/_test-rules.md`.
 
 **How to use**:
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
@@ -62,3 +62,5 @@
 - **PG-Q11** A plan that adds a generator whose output is committed names how the committed file is re-checked after later changes to its inputs land; a check that fails on the committed result is a Warning. — field
 - **PG-Q12** A plan that places the probe or self-check of an AC in a test suite names the command or script that runs that suite and confirms that the command the AC names executes it; a probe in a suite that command never collects is a Warning. — field
 - **PG-Q13** The tests the plan names as each criterion's proof meet `_plan-checks.md` → "CI-unrun tests" (pasted into this prompt); a failure there is reported under this id. — field
+- **PG-Q14** Every Build Order step that adds or changes behaviour across an external boundary names its boundary test, in a form that `_test-rules.md` → "The real boundary" allows, with its dev dependency; when the package that holds the test does not declare that dependency (being in the monorepo root's manifest does not count), its manifest and the lockfile are in the step's Files. A missing part is a Warning. — field
+- **PG-Q15** Every AC the plan proves `(manual)` names a source that `_test-rules.md` → "Cannot be tested" accepts; the lens repeats a search it rests on. No such source is a Warning whose fix is a planned test. — field

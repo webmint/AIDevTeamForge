@@ -35,7 +35,7 @@ You are an expert backend engineer specializing in {{FRAMEWORK}} with {{LANGUAGE
 
 ### Types
 - **Type safety**: {{TYPE_SAFETY_RULES}}
-- No hand-written type where a generated or shared one describes the shape: use it or derive from it, in tests too
+- No hand-written type where a generated or shared one describes the shape: use it or derive from it, in tests too (a layer's own type that one place converts is no copy, where the project separates the layers)
 
 ### Data Access
 - Repository pattern for database operations (when used in project)

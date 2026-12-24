@@ -6,7 +6,7 @@
 
 **How to use**:
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
-- Severity is Critical, Warning or Note. Critical when the spec breaks a project rule (`CLAUDE.md`, `constitution.md`), leaves an AC untestable, leaves an open question unclosed that an AC depends on, or can be read two ways on an AC. Otherwise Warning or Note.
+- Severity is Critical, Warning or Note. Critical when the spec breaks a project rule (`CLAUDE.md`, `constitution.md`), leaves an AC untestable, leaves an open question unclosed that an AC depends on (SG-05 names the exception), or can be read two ways on an AC. Otherwise Warning or Note.
 - Defects outside the list are reported too, as `new`.
 - Severity floor: a finding whose subject is authorisation, access scope, path or key construction, or personal data is at least Warning and is tagged `[security-floor]`. Every finding carries a `path:line` citation with the verbatim quote (syntax: `.claude/commands/_independent-gate.md` → "Spec-gate checks").
 
@@ -18,7 +18,7 @@
 - **SG-02** No AC or rule can be read two ways: no "should", "may", "appropriate" or "etc.", no undefined term, and no quantity without a unit or bound. Where two readings exist, the spec picks one. — seed
 - **SG-03** Every flow specifies its negative paths with the user-visible result: invalid input, permission denied, not found, conflict or stale version, offline or server error, and the empty state. — seed
 - **SG-04** Nothing contradicts a rule in `CLAUDE.md` or `constitution.md`. A spec decision that relaxes a project rule is a conflict to raise with the user, not a decision. — seed
-- **SG-05** Every question the spec raises is closed, with its answer or working default recorded in the spec (a `**Format**: 2` spec: the answer in `history.md` under `### Q-N`, and in the spec a `DEC` line, an Out of Scope line or an AC; every Phase 2 or HARD GATE answer in `history.md` is reflected in the spec so); an Open Question that an AC depends on is not left open, and no TBD remains in a requirement or AC. — seed
+- **SG-05** Every question the spec raises is closed, with its answer or working default recorded in the spec (a `**Format**: 2` spec: the answer in `history.md` under `### Q-N`, and in the spec a `DEC` line, an Out of Scope line or an AC; every Phase 2 or HARD GATE answer in `history.md` is reflected in the spec so); an Open Question that an AC depends on is not left open, and no TBD remains in a requirement or AC. A value only the user knows (an address, an account, the name of a key in each environment) has no working default, not even "empty": without the user's answer it stays an Open Question for the HARD GATE, and the AC names it by its `Q-N`. — seed
 - **SG-06** When the request, a recorded answer or the research report names a design source for the spec's screens, every field, state and user-visible text of those screens appears in the spec verbatim, and the spec names that source and its version. — seed
 - **SG-07** Every deliverable the feature request names is in scope or deferred explicitly with where it goes; Out of Scope lists what is excluded. — seed
 - **SG-08** When the spec names test anchors (test ids, accessible names), each sits on the element the AC observes (the box that is measured, the container whose contents are asserted), the spec says which element carries it, and each value names exactly one element. — field

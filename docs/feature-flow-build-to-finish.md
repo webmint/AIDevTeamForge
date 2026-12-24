@@ -72,7 +72,7 @@ A failed precondition stops the run with a "contract violation" message. If an e
 - write comments only where they add something: short doc comments on public API whose name and types do not say it all, inline comments only for a reason or an invariant, and never ticket ids, task numbers, dates or history;
 - before adding any new exported symbol, search the project for an existing one and report one "Reuse check" line per symbol (what was searched, what was found, and whether it was reused, extended or why it is new). Before copying a neighbour's pattern, count its copies; the second copy should become a shared helper instead;
 - follow the test rules (see "What a test must prove" below);
-- use existing types instead of spelling the same shape again.
+- use existing types instead of spelling the same shape again (a layer's own type that one place converts is allowed where the project keeps its layers apart).
 
 The search scopes and the project's register of shared definitions (the "canonical sources" in `.claude/quality-profile.json`) are written into the prompt, so the agent does not have to read the configuration. As soon as the agent finishes, its work is saved in a `[WIP] Task N: … — agent execution complete` commit.
 
@@ -87,7 +87,7 @@ The search scopes and the project's register of shared definitions (the "canonic
 7. the tests in the directories of the changed files pass;
 8. in wrapper mode, no Forge files (`.claude/`, `specs/`, `CLAUDE.md` and so on) appeared inside the client's repository.
 
-An agent may also stop with a reason instead of finishing: it would have to write a second copy, delete data nobody approved, or change an agreed contract. Then no check and no repair runs: you see the reason, answer, and the agent goes on with your answer.
+An agent may also stop with a reason instead of finishing: it would have to write a second copy, delete data nobody approved, or change an agreed contract, or a planned test cannot be made to run. Then no check and no repair runs: you see the reason, answer, and the agent goes on with your answer.
 
 Each command check runs through `scripts/forge/gate.sh`, which keeps the full output in a log and shows only the result and the first error lines. When the project uses a build cache (Turborepo, Nx, Gradle and similar) and the task changed code other packages import, the checks bypass the cache, because a cache hit can report green without re-checking the changed code.
 
@@ -159,7 +159,8 @@ Source: `scripts/forge/wip-commits.py`, `.claude/commands/_recovery.md`, `.claud
 The implementing agents and the reviewers follow a short set of test rules. Each rule has a name, and a reviewer reports a broken rule by that name.
 
 - **Purpose.** Every test names in its title the acceptance criterion it proves, or, if it proves none, the failure it guards against. A test that names neither is not written.
-- **The real boundary.** When a criterion's behaviour crosses an external boundary (a database, an HTTP API, a mail or queue service, a file another system reads), at least one test must reach something real: a dry run, a test instance, a dev instance (for reads and dry runs only, never writes to shared data), a local server started by the test, the real client against a recorded real response, or the other system's own parser or schema. A stub of the project's own wrapper does not count. The breakdown writes this as a "Done when" condition, so it is checked in the build phase like any other; if the session lacks the credentials, the condition asks only that the test exists, is collected and skips itself, and tells you the command to run.
+- **Cannot be tested.** That needs a source: a project rule, your answer, or a search that found no test of that kind. A comment in an old test is none. Otherwise the implementer tries, and stops with the error when the test cannot be made to run.
+- **The real boundary.** When a criterion's behaviour crosses an external boundary (a database, an HTTP API, a mail or queue service, a file another system reads), at least one test must reach something real: a dry run, a test instance, a dev instance (for reads and dry runs only, never writes to shared data), a local server started by the test, the real client against a recorded real response, or the other system's own parser or schema. A stub of the project's own wrapper does not count. The plan names the test and its dev dependency, the breakdown adds what the plan left out and writes the test as a "Done when" condition, so it is checked in the build phase like any other; if the session lacks the credentials, the condition asks only that the test exists, is collected and skips itself, and tells you the command to run.
 - **Contract, not text.** A request is checked against the documented contract (limits, required headers, fields). Query or template text is checked by the engine itself, never by matching strings in a unit test.
 - **One per shape, not one per value.** Each case the spec, contract or checklist lists gets a test; more values of the same case do not. A sweep over every route or entry is one looping test. Expected values come from the spec or design, never from repeating the code's own expression.
 - **Not tests.** No copies of constants or tables, no tests of the framework or a library, no assertion only on what a mock received when the test set that up itself, no markup or class assertions where the criterion states no style.
