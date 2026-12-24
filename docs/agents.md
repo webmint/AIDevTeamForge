@@ -232,7 +232,7 @@ Source: `.claude/templates/agents/code-reviewer.template.md`, `.claude/commands/
 Proves the spec's acceptance criteria by observing the running application rather than by reading code. It works in phases:
 
 1. **Tests first.** It looks for tests whose title starts with the AC id and the spec tag (for example `AC-3 [spec-007]:`) and runs them by name. Passing tests make the AC `PASS (tests)`; browser and API checks are only for what tests do not cover, since they cost far more.
-2. **Classify** each remaining AC as frontend (browser), backend (API call) or manual (needs an account nobody gave it, a device, a screen reader, or a write in a production or shared environment). If the browser tools or the API base URL are unavailable, or the mode rules them out, those items become code-reading checks.
+2. **Classify** each remaining AC as frontend (browser), backend (API call) or manual (needs an account nobody gave it, a device, a screen reader, or a write in a production or shared environment). A sign-in, an account or a check that you hand over makes the criterion checkable. If the browser tools or the API base URL are unavailable, or the mode rules them out, those items become code-reading checks.
 3. **Verify** one AC at a time: navigate, set up preconditions through the app itself, act, wait, snapshot, check the console and network; or call the endpoint and confirm side effects with a follow-up read.
 4. **Report** a table with a status and concrete evidence for every AC. Code-reading results are marked `(code)` so you can tell them apart.
 

@@ -5,6 +5,26 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.0] - 2026-12-24
+
+A field run of one whole feature showed where money and waiting time went without a result: a prompt cache that ran out during every agent, a task that expected what an earlier task had changed, a plan sent back for a missing name, and a main session that did a browser check itself.
+
+### Added
+- **A one-hour prompt cache for the main session.** With an API key, a cloud provider or usage credits the cache lives five minutes, less than most agents run, so the main session paid for its whole context again after each one. `/frg:setup-wizard` now asks about it together with the context window and writes `"promptCacheTtl": "1h"` into `.claude/settings.json`. It finds the default by the names of environment variables, never by their values, and does not ask when you have already set a cache time. Subagents stay at five minutes, where one hour would cost more.
+- `comment_lint.py` lists a comment that cites code by its line number (`foo.ts:120`, "lines 10-20") as advisory `A9`, for every line of a comment the change touches. It never blocks and never waits for you. The implementing and repairing agents name the symbol instead, and a repair clears every line number in the comment.
+
+### Changed
+- **What a task expects must still hold after the tasks before it.** `/frg:breakdown` and the breakdown-gate (BG-03) accepted a fact that is true in today's code although an earlier task changes it, and `/frg:implement` then stopped there. Such a fact is now written as the state after that task, or the order is corrected.
+- **A missing name no longer sends the plan back.** When the plan describes a map, a constant or a helper inside one file fully but gives no name, `/frg:breakdown` names it by the project's conventions, writes the name into the plan and lists it in its summary; the plan stays approved. A name that a user or another system sees (a public API, a contract field, a schema, route or stored name) and any open choice of behaviour still go back to `/frg:plan`.
+- **The conductor never checks the running app itself.** When you have signed in, started the server or handed a check to the agent, the `/frg:verify` runner does it and returns the result. `/frg:verify` and the `ac-verifier` agent take such a hand-over also for a criterion the plan left to a person.
+- `docs/autonomous-mode.md` says what `fix=interactive` and `commit=interactive` in `DELIVERY_GATES` cost: every small fix and every commit message then waits for a person.
+- Template version: 1.77.1 → 1.78.0
+
+### For existing projects
+- `update.sh` does not change your cache time. If you pay per token, add `"promptCacheTtl": "1h"` to `.claude/settings.json` (Claude Code 2.1.242 or later). On a subscription within its plan there is nothing to do. On Amazon Bedrock not every model has the one-hour cache; `docs/setup-and-configuration.md` says how to check.
+- `update.sh` brings the new BG-03 into `.claude/checklists/breakdown-gate.md` when you have not changed that item.
+- Look at `DELIVERY_GATES` in `.claude/project-config.json`: remove `fix=interactive` and `commit=interactive` when you do not want a run to wait for each of them.
+
 ## [1.77.1] - 2026-12-23
 
 A document that `/frg:refresh-docs` created for a new area was poorer than one of `/frg:onboard`. Both commands had their own instructions for it, and only onboard's asked for real research.

@@ -66,6 +66,8 @@ You ──► /frg:conduct (conductor, main session)
 
 The target is that the conductor's own context grows by no more than about 40k tokens per feature. When a feature costs more, the conductor records why in its status file.
 
+If you pay per token (an API key or a cloud provider), give the main session a one-hour prompt cache: a runner usually takes longer than the default five minutes, and the conductor then pays for its whole context again after each one. See [settings](setup-and-configuration.md#3-settingsjson-and-environment-variables).
+
 The conductor also does only conducting. Side work such as editing tickets, messaging other sessions or investigating something belongs in a separate session.
 
 Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
@@ -153,6 +155,13 @@ When research finds that an existing spec already covers the topic, the runner r
 
 `DELIVERY_GATES` lets you keep chosen points interactive, for example `"breakdown=interactive fix=interactive"`. At such a point the runner stops exactly as at a user gate, and the conductor brings you the runner's summary. The value `all` keeps every point interactive except the context point (a subagent cannot compact itself), so you still get one runner per phase but approve every step. Pairs for `specify`, `plan` and `pr` are ignored: specs and plans always come to you, and `PR_APPROVAL` decides about the pull request. With `all`, it comes to you too.
 
+**What it costs.** Each kept point stops the whole run until a person answers, whatever the size of the question:
+
+- `fix=interactive`: every fix waits for your yes to its diagnosis, also one that corrects a wrong sentence in a comment. A feature often has several, after `/frg:review`, after `/frg:verify` and after the independent review.
+- `commit=interactive` (wrapper mode): the run waits for your yes to the text of a commit message, at `/frg:finalize` and for every fix.
+
+A run left alone overnight stands still at the first such question. Without the pair the runner confirms a diagnosis only on evidence and stops when it has none, and uses the proposed commit message; the merge stays yours. Keep a point only when you mean to read every one of its questions.
+
 Source: `.claude/commands/_autonomous-mode.md` ("Interactive Points", "Self-Approval at a HARD GATE") and the **Autonomous mode** line at each step it lists
 
 ## What you still approve, and how
@@ -237,6 +246,7 @@ The conductor reads only the result block. It opens a runner's full report only 
 
 - **Review findings.** One `/frg:fix` runner per finding the review lists as fixed before verify (a Critical, a High security finding, or a Warning such as a false comment or doc sentence), one after another, then `/frg:review` again. Warnings get that one round: any Warning a later review lists, new or not, goes to the open items and does not hold the feature (a runner that finds a sentence true changes nothing). Still Critical after three rounds is STOP 6.
 - **Bugs from `/frg:verify`.** One `/frg:fix` runner per bug, then `/frg:verify` again. Still failing after three verify cycles is STOP 6.
+- **A check in the running app** that waited for you (you signed in, started the server, or said that the agent should do a check left to a person): the `/frg:verify` runner does it, resumed or started fresh with your words, and returns the result. The conductor never opens the app itself: such a check fills its context and forces a new session.
 - **A crash marker of another command** in the tree: STOP 6 for that feature.
 - **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
 - **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them on the ledger's "Open items" line. `/frg:finalize` checks each against the final state and drops what was fixed meanwhile; the rest is shown at the end and in the pull request question or the message with its URL, a defect in existing code with its `/frg:report-bug` command.
