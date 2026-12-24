@@ -292,7 +292,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 2. Fill in the **Fixed** date with today's date (YYYY-MM-DD)
 3. Fill in the **Fix Notes** section with:
    - The root cause from Phase 2.4
-   - A 1-2 sentence summary of what was changed
+   - What was changed, in 1-2 sentences
    - The commit reference from Phase 8.1 (wrapper mode: the source commit of 8.1.1, or the source HEAD)
 4. Commit it alone, following the **Commit Convention** in CLAUDE.md: `git add <bug file> && git commit -m "docs: bug — <bug title>"` (the form of the Memory commit, `_implement-pipeline.md` → "Memory")
 
@@ -307,16 +307,16 @@ Delete `.claude/wip.md`.
 
 **Bug**: [user's description]
 **Root cause**: [what was wrong]
-**Fix**: [what was changed, 1-2 sentences]
+**Fix**: [1-2 sentences]
 **Class**: [class — siblings found n, fixed n; the rest: file:line each, and their bug files when filed]
 
 [`_implement-pipeline.md` → "Report Block": Changes and Verification]
 
-**Open findings**: [Warnings continued or reverted, comment-lint false positives, defects in other code (`/frg:report-bug "<what is wrong>" --file <path>`), or "none"]
+**Open findings**: [a value still to be given, with its setting; Warnings continued or reverted, comment-lint false positives, defects in other code (`/frg:report-bug "<what is wrong>" --file <path>`), or "none"]
 
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 
-**Documentation**: [updated [document] / no doc update needed — justification]
+**Documentation**: [updated [document] / none — justification]
 
 **Commit**: `fix([area]): [description]`
 ```

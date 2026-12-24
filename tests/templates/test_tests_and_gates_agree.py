@@ -74,7 +74,18 @@ class ValueOnlyTheUserKnows(unittest.TestCase):
         self.assertIn("No invented or empty value", rule)
         for name in ("_plan-checks.md", "_fix-change.md", "frg/breakdown.md"):
             self.assertIn('"A Value Not Given Yet"', read(COMMANDS, name), name)
-        self.assertIn("### Values still to be given", read(COMMANDS, "frg", "finalize.md"))
+        finalize = read(COMMANDS, "frg", "finalize.md")
+        self.assertIn("### Values still to be given", finalize)
+        self.assertRegex(line(finalize, "- No open item needs"), r"or a value from the user")
+        self.assertRegex(read(COMMANDS, "frg", "verify.md"), r"does not start without it is no bug")
+
+    def test_an_answer_that_changes_the_spec_has_a_way_back(self):
+        rule = line(read(COMMANDS, "_approval.md"), "- **At the plan's HARD GATE**")
+        self.assertRegex(rule, r"is no plan change: the plan stays Draft")
+        for text in (rule, line(read(COMMANDS, "frg", "breakdown.md"), "**A value still open**"),
+                     line(read(COMMANDS, "frg", "conduct.md"), "- **`STOP 6 (spec change")):
+            self.assertIn("STOP 6 (spec change: ", text)
+        self.assertRegex(read(COMMANDS, "_intent-check.md"), r"unless it changes the spec")
 
 
 class CannotBeTested(unittest.TestCase):
@@ -93,6 +104,7 @@ class LayersOwnType(unittest.TestCase):
             self.assertRegex(text, r"a layer's own type")
             self.assertRegex(text, r"the project (keeps that layer apart|separates the layers)")
             self.assertRegex(text, r"one place converts between the two types")
+        self.assertIn("Within one layer nothing changes, for generated types and literal unions too.", pasted)
 
 
     def test_the_engineers_know_it(self):

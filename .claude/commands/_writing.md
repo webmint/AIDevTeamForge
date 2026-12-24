@@ -48,9 +48,9 @@ In a task file (`.claude/storage-rules.md` → "Task File Format"):
 
 ## A Value Not Given Yet
 
-A value only the user knows that is still open (an Open Question of the spec, a plan row that is the user's to give) is built as a required setting. The plan step, the task and the change say so: the value is unknown (which question), the setting's name, and that a missing or empty setting is an error at start that names it (a Done When proves it). No invented or empty value goes into code, config or examples; an example file names the setting in a comment.
+A value only the user knows that is still open (an Open Question of the spec, a plan row that is the user's to give) is built as a required setting. The plan step, the task and the change say so: the value is unknown (which question), the setting's name, and that a missing or empty setting is an error at start that names it (a Done When proves it). No invented or empty value goes into the product's code, config or examples; an example file names the setting in a comment. Tests and end-to-end runs set a test value of their own.
 
-When the code cannot be written without the value itself, the plan asks for it again, and the breakdown treats it as a plan gap.
+When the code cannot be written without the value itself, the plan asks for it again, and the breakdown stops until the user gives it or leaves the part out.
 
 ## Reports
 

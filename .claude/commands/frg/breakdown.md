@@ -25,7 +25,7 @@ Breaks an approved plan into ordered tasks with dependencies and agents.
 
 Read these files in order:
 1. The feature's `spec.md` (the directory resolved under Arguments)
-2. The feature's `plan.md` — decisions and file impact
+2. The feature's `plan.md`
 3. The feature's supporting docs if they exist: `research.md`, `data-model.md`, `contracts.md`
 4. `constitution.md` — architecture rules and constraints
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:breakdown`."
@@ -41,7 +41,9 @@ For every file in the plan's File Impact, and every file of the spec's Affected 
 2. **A file to be created**: its directory per the constitution's scaffolding guide; its pattern reference (the constitution's Section 7.2, or the document Section 7 points to); what must exist before it.
 3. **Both**: the verifiable semantics (the exports, interfaces, functions and imports that must exist after the change), the basis of the cross-task contracts; and any directory, config or package the plan names.
 
-**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents, or add a file, an export, a seam, a registry row or a decision the plan does not have (excepted: a missing name and a missing boundary test, below). A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name, a value still open that the code cannot be written without (any other: `_writing.md` → "A Value Not Given Yet"). Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
+**Plan gaps.** The breakdown divides the plan: it reads the files above and does not search the codebase beyond them, edit `plan.md` or its documents, or add a file, an export, a seam, a registry row or a decision the plan does not have (excepted: a missing name and a missing boundary test, below). A plan gap is what a task cannot be written without: a file the work must change that no Build Order step lists (excepted: the tests of a step's code, the registry row the plan wrote), an export a task needs that no step produces and neither the Reuse Map nor a file read above has, a criterion no step serves, a directory, config or package the plan does not name. Collect every gap found here and in Phase 3, then STOP before Phase 4 writes any file: "The plan misses: [each gap, with the step or criterion it blocks]. Run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan gap: <gaps>)`.
+
+**A value still open** (`_writing.md` → "A Value Not Given Yet") that a task cannot be written without: STOP at the same point: "[value] is needed for [task]. Give it, or leave the part out: `/frg:specify specs/<directory>`." Autonomous mode: return `blocked` with `blockers: STOP 6 (spec change: <value> is needed)`.
 
 **A missing name.** The plan describes a thing of its own (a map, a helper, a type: what it holds or does, and where) without naming it, and a task or a check must refer to it: no plan gap, name it by the conventions of its file. An import alias, a local or a constant that a task can name itself is left to that task. Still a plan gap: a name that code outside this feature's files will import, a public package API, a contract field, a schema, a route, a stored or configured name, and any open choice of behaviour. Write the names only in Phase 4, just before `tasks/README.md` (one the gate finds: then save the README again), into the plan where it describes the thing (the step's Change, the decision, the Reuse Map row), and into the step's Produces when another file of this feature imports it; change nothing else there: the plan stays Approved. `plan.md` is then committed as the task files are: by a runner, not in a run by hand.
 
@@ -63,7 +65,7 @@ Rate each task Low, Med or High with one reason (High: a change many tasks build
 - **Order**: each step of the plan's `## Build Order` becomes a task, in step order, and Depends on names the tasks made from the steps its After lists (the last task of each). A step too large for one task or needing two agents splits along its code files into tasks that depend on each other in order (where neither part uses the other, the higher-risk part first); a step with one code file stays one task; two steps never share a task.
 - **A test stays with the code it tests**: same task, same agent, also when a step is split; a test of several parts goes to the last of them.
 - **Structural specs** (spec **Type** `structural`): every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
-- **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. AC numbers repeat across specs, so the tag (`.claude/storage-rules.md` → "Labels") keeps a grep unique. Except an AC the plan's Serves proves by a command (it is a done condition of its task instead) or by hand (its task's Description says "the user checks at `/frg:verify`: …", never a done condition: no session can meet it). The plan's end-to-end test step becomes the end-to-end task (agent: `qa-engineer`); a feature with UI whose plan has none, in a project with an end-to-end runner, is a plan gap. A task adding or changing behaviour across an external boundary has the done condition of `_test-rules.md` → "The real boundary"
+- **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. The tag: `.claude/storage-rules.md` → "Labels". Except an AC the plan's Serves proves by a command (it is a done condition of its task instead) or by hand (its task's Description says "the user checks at `/frg:verify`: …", never a done condition: no session can meet it). The plan's end-to-end test step becomes the end-to-end task (agent: `qa-engineer`); a feature with UI whose plan has none, in a project with an end-to-end runner, is a plan gap. A task adding or changing behaviour across an external boundary has the done condition of `_test-rules.md` → "The real boundary"
 
 ### Agent Assignment Rules
 
@@ -77,7 +79,7 @@ Two steps: the task's **nature**, then the agent by nature and file layer. One a
 **Signals of a mechanical task**:
 - The plan or the constitution names the example (a `reuse` or `extend` Reuse Map row, the step's Change, the constitution's pattern reference)
 - The task's output is fully determined by its inputs
-- The task is <30 lines of boilerplate with no conditional logic, or "do what feature X did, for feature Y"
+- The task is <30 lines of boilerplate with no conditional logic
 
 #### 2. Assign Agent
 
@@ -114,10 +116,10 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 
 **Rules**:
 - 2-5 items per section, each verifiable by reading the source file.
-- Reference **identifiers that appear literally in the source** (export, function, interface, field and class names; `get cartTotals()`, not "has a getter"), never line numbers: earlier tasks shift them.
+- Reference **identifiers that appear literally in the source** (export, function, interface, field and class names; `get cartTotals()`, not "has a getter"), never line numbers.
 - Good contracts:
   - `src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`
-- Bad: "Cart totals work correctly" (not code-verifiable), "Line 45 of CartBLoC.ts returns the right value"
+- Bad: "Cart totals work correctly" (not code-verifiable)
 
 ### Doc Reference Rules
 
