@@ -142,12 +142,28 @@ class NewDocumentRulesTest(unittest.TestCase):
         self.assertEqual(len(steps), 4)
         for step, signs in zip(steps, (("list `.docs-run/`", "proves nothing"),
                                        ("still runs", "wait for it", "Never launch a second agent", "/tasks"),
-                                       ("No report and it does not run", "launch it"),
-                                       ("Every report", "`/frg:onboard` 3.1", "`/frg:refresh-docs` 4.1"))):
+                                       ("No report and it does not run", "launch it", "only in step 5"),
+                                       ("step 4", "step 5"))):
             for sign in signs:
                 self.assertIn(sign, step)
         self.assertIn("none of its agents still runs", self.launch)
         self.assertIn("leave your report as it is", self.launch)
+
+    def test_the_launch_shows_the_plan_and_the_last_agent_comes_last(self):
+        steps = re.findall(r"^\d+\. .*$", section(self.launch, "## The Launch"), re.M)
+        self.assertEqual(len(steps), 6)
+        for step, signs in zip(steps, (("run file",), ("one line per document", "source files", "model", "`/compact` is safe"),
+                                       ("except the last",), ("project-docs.py check", "goes back"),
+                                       ("no correction runs", "last agent"), ("Only now", "memory"))):
+            for sign in signs:
+                self.assertIn(sign, step)
+        for name, text in self.batched.items():
+            self.assertIn('"The Launch"', text, name)
+
+    def test_no_command_has_a_wildcard_outside_quotes(self):
+        for path in (RUN, ONBOARD, REFRESH):
+            for command in re.findall(r"`((?:awk|sed|grep|rm|cat|ls|git|mkdir|python3) [^`]*)`", read(path)):
+                self.assertNotRegex(re.sub(r"'[^']*'", "", command), r"[*?]", os.path.basename(path))
 
     def test_a_continued_refresh_keeps_its_baseline(self):
         text = read(REFRESH)

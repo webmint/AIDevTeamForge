@@ -175,7 +175,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 ### 3.2: Batched Invocation
 
-By `.claude/commands/_docs-run.md`: read it now, and again after a compaction, to go on at its "Continuing a Run". Each affected document, new area or guide has a tech-writer agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel.
+By `.claude/commands/_docs-run.md` → "The Launch", step by step: read it now, and again after a compaction, to go on at its "Continuing a Run". Each affected document, new area or guide has a tech-writer agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel.
 - **The run file** gets, for all agents, `## Project Context` with the base commit and its date, and `## Instructions` of 3.1 without 7. Two differ:
   - 1: "Read each document and each changed file of your section. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
   - 4 begins with "The last agent:".
@@ -198,7 +198,7 @@ After the tech-writer completes:
    - Every corrected doc comment matches the actual signature, and none was added
    - Only doc comments were changed (no logic modifications)
 
-4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once (batched run: as `_docs-run.md` says); what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
+4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once (batched run: that is done, in "The Launch"; only a new area's missing line goes back now); what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
 
 ### 4.2: Commit
 
@@ -246,4 +246,4 @@ If anything noteworthy was discovered during the refresh (batched run: from the 
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md` (when the file had uncommitted changes before the entry: leave it uncommitted and say so).
 
-Batched run: last of all, also when there was nothing to add, delete the run files: `rm -rf .docs-run`.
+Last of all, when `.docs-run/` exists, delete it (`rm -rf .docs-run`), also after a continued run and when something is left undone.
