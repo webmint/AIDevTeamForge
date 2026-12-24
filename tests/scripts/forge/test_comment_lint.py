@@ -354,6 +354,44 @@ class DocComments(Case):
         self.assertEqual((code, self.codes(out)), (0, []))
 
 
+class LineNumbers(Case):
+    """A9: a comment that cites code by its line number. Advisory: it never blocks."""
+
+    def test_references_to_a_line_of_code(self):
+        for text in ("see foo.ts:120", "Trims as in `src/a/foo.ts:120-130`.", "The guard is on line 45.", "lines 10-20 undo this",
+                     "(lines 10 to 20 of the store)", "foo.ts#L12 does the trimming", "line 3 of foo.ts", "see line 4",
+                     "the error handling in foo.ts:120", "Keep in step with api/x.py, lines 12 and 40",
+                     "copied from pages/[id].vue:12", "foo.test.ts:33 pins this."):
+            self.assertIsNotNone(cl.line_reference(text), text)
+
+    def test_what_only_looks_like_one(self):
+        for text in ("http://localhost:3000/a.js:12", "https://git.example/x/blob/abc/foo.ts#L120", "localhost:8080",
+                     "cache.example.pl:6379", "runs on node.js:20", "opens at 12:30", "v1.2.3:4", "the 1.2 line, line 1.2",
+                     "src/a.ts:12: error TS2322", "at run (src/a.js:10:5)", "I0926 09:00:00 foo.cc:123] started",
+                     'prints "a.ts:12"', "the grep `foo.ts:12 out`", "e.g. a.ts:12", "format: path.py:12", "error on line 45",
+                     "Address line 2 is optional", "order line 10", "line 1 of the input", "line 80 characters", "lines 72 px apart",
+                     "within 45 lines", "the timeline 45", "ratio 16:9, foo.ts: 120 items"):
+            self.assertIsNone(cl.line_reference(text), text)
+
+    def test_a_test_file_needs_a_pointing_word(self):
+        for text, found in (("a.py:3 is added", None), ("line 45 is in the diff", None), ("see foo.ts:120", "foo.ts:120")):
+            self.assertEqual(cl.line_reference(text, in_test=True), found, text)
+
+    def test_the_finding_never_blocks_and_says_what_to_do(self):
+        self.write("src/a.js", "// The rounding of foo.ts:120.\nconst url = 'foo.ts:120';\n")
+        code, out, _e = self.run_lint()
+        self.assertEqual((code, self.codes(out)), (0, [(1, "A9")]))
+        self.assertIn("name the symbol", out[0])
+        self.assertTrue(out[-1].startswith("comment-lint: C0 A1 "))
+
+    def test_a_touched_comment_lists_every_line_number_it_keeps(self):
+        self.write("src/b.js", "/*\n * Trims as foo.ts:120.\n * Rounds as bar.ts:9.\n */\nconst b = 1;\n// See foo.ts:7.\nconst c = 1;\n")
+        self.commit()
+        self.write("src/b.js", "/*\n * Trims as foo.ts:130.\n * Rounds as bar.ts:9.\n */\nconst b = 1;\n// See foo.ts:7.\nconst c = 2;\n")
+        code, out, _e = self.run_lint()
+        self.assertEqual((code, self.codes(out)), (0, [(2, "A9"), (3, "A9")]))  # not the untouched comment
+
+
 class ChangedLinesOnly(Case):
     def test_old_lines_are_not_judged_and_an_edited_old_doc_is_advisory(self):
         self.write("src/g.js", doc(["Old line"] * 8 + ["See AC-9."]) + "export function g() {}\n")

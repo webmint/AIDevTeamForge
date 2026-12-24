@@ -18,7 +18,8 @@ to the source root.
 
 Which lines are judged: only comment blocks that hold at least one added line. C1-C3 judge only the added lines of
 such a block, so an old id in an untouched line is not reported. C4 applies to a doc comment whose lines are all added;
-an edited old doc comment over the limit is A6.
+an edited old doc comment over the limit is A6. A9 judges every line of such a block: a repair that renames one line
+number and leaves the next one shows both.
 
 Blocking (a TR-27 Critical, unless the reviewer marks the line `false positive: <reason>`):
   C1  an id in a comment: a label of `.claude/storage-rules.md` "Labels" (`AC-<n>`, `DEC-<n>`, `Q-<n>`, `RISK-<n>`,
@@ -52,6 +53,12 @@ Advisory (the reviewer judges):
   A6  an edited old doc comment over the C4 limit
   A7  a ticket-like key (`ABC-123`) that is not a known standard name, when no ISSUE_KEY_PATTERN applies
   A8  `§` in a product Markdown file
+  A9  a line number of code (`foo.ts:120`, `foo.ts#L120`, `line 45`, `lines 10-20`): the next edit of that code makes it
+      false. The text says what to do instead. Not a hit: a URL, a host with a port, a time, a version; a compiler or
+      stack-trace or log line (`a.ts:12: ...`, `a.ts:12:5`, `a.ts:12] ...`); text in double quotes or in a code span that holds more than the
+      reference; what follows `e.g.`, `example`, `format`, `prints`, `error at` and the like (`_SAMPLE`); `address line 2`
+      and other business lines; `line 80 characters`. `line <n>` below 10 counts only beside a source file's name or
+      after `see` (`line 1 of the input` is data). In a test file, only after `see`, `as in`, `mirrors` and the like
 Product Markdown (wrapper mode only, where the specs live outside the source repository): every added line of a `.md`
 file is judged for C1 without the project key (a product CHANGELOG or README may name tickets), C2 for a document name
 with a section number, and A8; nothing else (no length checks). Its lines say they are in a product document. In a
@@ -167,6 +174,29 @@ DEPENDENCY = re.compile(r"(?:node_modules|site-packages|vendor)/")
 LICENCE = re.compile(r"copyright|licen[cs]e|spdx", re.IGNORECASE)
 PY_SECTION = re.compile(r"^(?:Args|Arguments|Parameters|Returns|Return|Yields|Raises|Examples?|Notes?|Attributes|"
                         r"See Also|References)\s*:?\s*$")
+# A9. Source extensions of a cited file (Markdown is no code):
+_CODE_EXT = (r"(?:[cm]?[jt]sx?|vue|svelte|py|rb|go|rs|java|kts?|scala|swift|dart|php|cs|c|h|cc|cpp|hpp|m|css|scss|less|sql|lua|sh|"
+             r"bash|zsh|pl|r|ps1|tf|toml|ya?ml|html?|json|graphql|gql|proto)")
+_RANGE = r"\d+(?:\s?[-\u2013]\s?L?\d+)?"
+CODE_LINE = re.compile(r"(?<![\w./@-])(?P<file>[\w@./()\[\]-]*[\w)\]-]\." + _CODE_EXT + r")(?::L?|#L)" + _RANGE + r"(?![\w:\]]|\.\d)")
+LINE_WORD = re.compile(r"(?<![\w-])(?P<before>[A-Za-z]+\s+)?lines?\s+(?P<first>\d+)(?:\s?(?:[-\u2013,&]|to|and)\s?\d+)*(?!\d|\.\d|\w|:\d)",
+                       re.IGNORECASE)
+CODE_FILE = re.compile(r"[\w)\]-]\." + _CODE_EXT + r"\b")
+# `cache.example.pl:6379` is a host: a dotted name with no path whose last part is also a country domain
+_HOST = re.compile(r"^[\w-]+(?:\.[\w-]+)+\.(?:pl|rs|py|sh)$")
+_JS_NAME = re.compile(r"^(?:node|vue|next|nuxt|react|express)\.js$", re.IGNORECASE)  # the image `node.js:20`
+_SAMPLE = re.compile(r"\be\.g\.|\b(?:for example|examples?|samples?|formats?|formatted|prints?|printed|outputs?|emits?|parses?|"
+                     r"yields?|input|fixture|csv)\b|\b(?:errors?|warnings?|exception|failed|failure)(?:\s+(?:at|on|in)\b|:)|[-=]>",
+                     re.IGNORECASE)
+_POINTS = re.compile(r"\b(?:see|cf\.?|as in|same as|defined (?:in|at)|copied from|mirrors|matches|like)\s+[^.;]{0,20}$",
+                     re.IGNORECASE)
+_BUSINESS_LINE = frozenset("address order invoice item cart delivery shipping product credit street phone bus tram metro "
+                           "train railway production assembly receipt quote".split())
+_LINE_UNIT = re.compile(r"^\s*(?:char(?:acter)?s?|col(?:umn)?s?|px|pt|em|bytes?|words?|times|items?|percent|%|long|or\s)",
+                        re.IGNORECASE)
+_QUOTED = re.compile(r'"[^"]*"|\u201c[^\u201d]*\u201d')
+_SPAN = re.compile(r"`([^`]*)`")
+LINE_NUMBER_ADVICE = "is a line number of code: name the symbol instead, and clear every line number in this comment"
 GO_DECL = re.compile(r"^(?:func|type|var|const)\b")
 PY_HEADER = re.compile(r"^(?:async\s+)?(?:def|class)\b")
 # A Python test has no title but its docstring, and a test title carries the criterion (`test-lens.md` TL-05).
@@ -856,6 +886,41 @@ def _forward(text: str) -> Optional[str]:
     return None
 
 
+def _unsampled(text: str) -> str:
+    """The text without URLs, double-quoted samples and code spans that hold more than one reference (same length)."""
+    def blank(found: "re.Match[str]") -> str:
+        return " " * len(found.group(0))
+
+    def span(found: "re.Match[str]") -> str:
+        inner = found.group(1)
+        return f" {inner} " if CODE_FILE.search(inner) and not re.search(r"\s", inner) else blank(found)
+
+    return _SPAN.sub(span, _QUOTED.sub(blank, URL.sub(blank, text)))
+
+
+def line_reference(text: str, in_test: bool = False) -> Optional[str]:
+    """The first line number of code the comment line refers to (A9), else None."""
+    body = _unsampled(text)
+
+    def points(at: int) -> bool:
+        before = body[:at]
+        return not _SAMPLE.search(before) and (not in_test or _POINTS.search(before) is not None)
+
+    for found in CODE_LINE.finditer(body):
+        name = found.group("file")
+        if not (_HOST.match(name) or _JS_NAME.match(name)) and points(found.start()):
+            return found.group(0)
+    for found in LINE_WORD.finditer(body):
+        before = (found.group("before") or "").strip().lower()
+        if before in _BUSINESS_LINE or _LINE_UNIT.match(body[found.end():]):
+            continue
+        near = before == "see" or CODE_FILE.search(body) is not None
+        start = found.end("before") if before else found.start()
+        if (int(found.group("first")) >= 10 or near) and points(start):
+            return body[start:found.end()]
+    return None
+
+
 def line_findings(text: str, key: Optional[re.Pattern], wrapper: bool = False, today: Optional[datetime.date] = None
                   ) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
     """(blocking, advisory) findings of one added comment line: (code, matched text). `wrapper`: the specs live
@@ -918,6 +983,9 @@ def lint_file(path: str, text: str, added: Set[int], key: Optional[re.Pattern], 
         if block.doc:
             measures["doc_blocks"] += 1
         for number, ctext in block.lines:
+            reference = line_reference(ctext, TEST_PATH.search(path) is not None)
+            if reference:
+                findings.append(Finding(path, number, "A9", f"`{reference}` {LINE_NUMBER_ADVICE}"))
             if number not in added:
                 continue
             if path.endswith(".py") and TEST_PATH.search(path) and TEST_TITLE.match(lines[number - 1]):
