@@ -78,7 +78,7 @@ Options:
 
 Wait for user to choose.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description, or findings that are all in this runner's list) and neither 0.2's `files` nor 0.4 stops it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
+**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description, or findings that are all in this runner's list; a report without ids: the marker's `Report:` is that report) and neither 0.2's `files` nor 0.4 stops it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
 
 ## 0.4: Execute Choice
 

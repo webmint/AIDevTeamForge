@@ -59,7 +59,22 @@ class SeveralFindingsOneRun(unittest.TestCase):
 
     def test_different_behaviour_is_fixed_in_the_same_run(self):
         rule = line(command("_fix-findings.md"), "**Different behaviour**")
-        self.assertRegex(rule, r"Read `_fix-change\.md` once.*The user's answer is the approved After")
+        self.assertRegex(rule, r"Read `_fix-change\.md` once.*already settles is not asked")
+
+    def test_an_answer_of_the_user_is_the_after_of_one_bug_file_too(self):
+        rule = line(command("_fix-change.md"), "- **Direct change**: state Now")
+        for sign in ("The user's answer is the approved After", "a bug file's Evidence names the `Q-N`", "Autonomous mode, a single bug file", "`blockers: ask <bug file>:"):
+            self.assertIn(sign, rule)
+
+    def test_a_report_without_ids_still_owns_its_marker(self):
+        self.assertRegex(section("_fix-findings.md", "## Resuming (`_recovery.md` 0.4)"), r"when its `Report:` is that report")
+        self.assertIn("a report without ids: the marker's `Report:` is that report", command("_recovery.md"))
+
+    def test_records_alone_get_a_docs_commit(self):
+        self.assertRegex(command("_fix-findings.md"), r"all taken back squashes too, with `docs\(\[area\]\).*none when nothing changed")
+
+    def test_a_review_without_a_marker_writes_none(self):
+        self.assertIn("no `.claude/wip.md` is made for it", command("_code-review.md"))
 
     def test_a_further_run_takes_the_open_findings(self):
         self.assertRegex(line(command("_fix-findings.md"), "- **The Fix now line**"), r"take off each id that is `fixed` or `not true`, also one that a bug file names")
@@ -261,7 +276,7 @@ class SeriousDefect(unittest.TestCase):
 
     def test_one_place_records_the_answer(self):
         self.assertRegex(command("_serious-defect.md"), r"\*\*Recorded once, before anything else happens\*\*")
-        self.assertIn('`Record first (_serious-defect.md → "The Answer")', command("frg/conduct.md"))
+        self.assertIn('`Record first (_serious-defect.md → "The Answer"): <id>: <question>', command("frg/conduct.md"))
 
     def test_an_answer_alone_opens_no_new_pull_request(self):
         rule = line(command("_serious-defect.md"), "- **With the pull request open and nothing else to update**")

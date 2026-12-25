@@ -5,6 +5,20 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.81.2] - 2026-12-25
+
+Seven defects around a `/frg:fix` run over several findings and around the code review: most showed only after a crash, after a taken-back fix or in a batch.
+
+### Fixed
+- **A crashed run on a report named without ids can be resumed.** The run shortens the **Fix now** line it took the ids from; the marker is now matched by its report.
+- **A single bug file from your Include or "fix now" answer no longer asks for that answer again.**
+- **A recorded answer to a serious defect carries the finding's id**, so the runner can move that id in `review.md`.
+- **An uncommitted `review.md` or `reviews/accepted.md` of the report that a run over several findings names counts as the run's**, not as your file.
+- **A run whose fixes were all taken back has a message for its records**: one `docs(...)` commit, none when nothing changed.
+- **The batch gate's review of its repairs writes nothing into a work-in-progress file**, which it does not have.
+- **The task review's prompt names "item 10's record" only when there is one.**
+- Template version: 1.81.1 → 1.81.2
+
 ## [1.81.1] - 2026-12-25
 
 1.81.0 skipped some checks when the code had not changed since the last report. But a result also depends on the base, `plan.md` and your accepted answers, which the code comparison did not see. The checks that are judged against them now run again on unchanged code; an agent is still not asked for new findings about it.
