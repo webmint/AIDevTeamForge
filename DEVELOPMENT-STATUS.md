@@ -72,7 +72,8 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `.claude/storage-rules.md`: where every file is saved, and the memory entry rules.
 
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
-- `gate.sh` runs a check and keeps its output out of the agent's context; `code-state.py` proves that a check already passed on the same code, and names what changed since a report.
+- `gate.sh` runs a check and keeps its output out of the agent's context.
+- `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
 - Code quality: `ratchet.py`, `count-tools.py`, `hub-files.py`, `new-exports.py`, `check-canonical-sources.py`, `check-enforcement-map.py`, `check-decision-records.py`.

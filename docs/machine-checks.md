@@ -19,7 +19,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
-| `code-state.py` | A check is not repeated on code it already passed on; a second review or verify looks only at what changed | `gate.sh`, `/frg:review`, `/frg:verify` | In any doubt: the check runs, the review is full |
+| `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
@@ -126,21 +126,11 @@ Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode]
 
 ## The check runner: gate.sh
 
-`scripts/forge/gate.sh <name> [-C <dir>] [--reuse] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
+`scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
 
 `/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and the generated `CLAUDE.md` makes it a project rule. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
 Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a timing line to `gate-timing.tsv` in the log directory.
-
-**`--reuse`: no check twice on the same code.** The task checks and the batch gate of `/frg:implement`, `/frg:fix`, `/frg:verify` and the checks before a push pass it. The command is then not run when its last run passed on exactly the same code, and the line says so: `verify-tests=0 (not run: the same command passed on exactly the same code, the run W2-batch-test of …)`. `code-state.py` holds the proof in `gate-trees.jsonl` beside the logs. It needs all of this, and in any doubt the check runs:
-
-- the same command, word for word, in the same directory: a part of the tests proves nothing for all of them;
-- its last run ended with success. A run that failed, was stopped or timed out proves nothing and ends an earlier proof;
-- every file is the same, committed or not, untracked ones included, whoever changed it, in both repositories of a wrapper project. Forge's own records (`specs/`, `bugs/`, project memory) may differ, unless a file of the project names those folders or collects Markdown files by a pattern;
-- the files `.gitignore` covers (installed packages, `.env`, generated code, build output) are untouched, except caches and test reports, and the environment variables are the same;
-- it is no lint or format command: those are never skipped.
-
-It cannot see a service outside the machine's files, such as a shared test database, so Forge does not pass `--reuse` for a check of a running service, nor for a run that has to show a test failing.
 
 | Variable | Effect |
 |---|---|
@@ -151,7 +141,7 @@ It cannot see a service outside the machine's files, such as a shared test datab
 | `FORGE_GATE_MAX_WAIT` | Seconds to wait for a slot before running anyway (default 1800) |
 | `FORGE_GATE_QOS` | macOS priority class: `utility` (default), `background` or `none`; elsewhere `nice -n 10` |
 
-Source: `scripts/forge/gate.sh`, `scripts/forge/code-state.py`
+Source: `scripts/forge/gate.sh`
 
 ## The project binding: quality_profile.py
 

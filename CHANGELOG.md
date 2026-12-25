@@ -7,20 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.81.0] - 2026-12-25
 
-After the build, Forge repeated itself: a run for every single finding, a full review after every small fix, the same tests again on the same code. Measured on 13 runs, this was a large part of the cost and the waiting. This release removes the repeats and keeps the checks.
+After the build, Forge repeated itself: a run for every single finding, a full review after every small fix, long checks started late in a full context. Measured on 13 runs, this was a large part of the cost and the waiting. This release removes the repeats and keeps the checks.
 
 ### Added
 - **`/frg:fix` takes several findings in one run**: `/frg:fix specs/<feature>/review.md` (the findings to fix now, or the ids you name), or several bug files. Each finding keeps its own diagnosis and ends with its own outcome: fixed, not true (with the code that shows it), or not fixed (with the reason). One bad finding does not stop the others, and a crashed run goes on with those that are left. The full checks, the code review and the test assessment run once, over the combined change. A run takes six findings at most; `/frg:fix "<bug>"` works as before.
-- **A check that passed is not run again on the same code.** The type check, build and tests of a task, of a wave's batch gate and of `/frg:verify` are skipped when the same command last passed on exactly the same code; the result line names the run that proves it. Untracked files, installed packages, `.env`, generated files and the environment count too. In any doubt the check runs. A lint, and a test that has to fail, are never skipped (`gate.sh --reuse`, `code-state.py`).
 - **A serious defect that no criterion forbids is asked, not closed.** When data is lost or doubled, a wrong state is shown or the user is stuck, "as the spec asks" no longer closes the finding. You get one question with the consequence in plain words: fix it now, leave it (known, and named in the pull request), or make it its own feature. Nothing smaller is asked, and nothing you already chose.
 - **A script checks the mechanical part of a breakdown** (`check-breakdown.py`): every criterion has a task, dependencies and waves are in order, every agent exists, the index matches the files. The breakdown-gate's reviewer gets the result and judges the rest.
 
 ### Changed
-- **A second `/frg:review` looks at the fixes only**: the diff since the reviewed commit and what it touches, with the security review on it. The structural and comment checks still cover the whole change, and the other findings stay in the report. It is a full review again when a fix changed a public contract, stored data or access, or when a rebase changed the reviewed code. Findings have ids now (`REV-3`).
+- **A second `/frg:review` looks at the fixes only**: the diff since the reviewed commit and what it touches, with the security review on it. The structural and comment checks still cover the whole change, and the other findings stay in the report. It is a full review again when a fix changed a public contract, stored data or access, when a rebase changed the reviewed code, or when the first review saw uncommitted changes. Findings have ids now (`REV-3`).
 - **A second `/frg:verify` is narrow in the same way**: it checks again what failed, the criteria whose code the fixes touched, and the automated checks. The other rows are carried over and say so.
 - **`/frg:verify` runs its long checks first**, before it reads any document, and no longer waits for them with many short polls.
-- **More is fixed before the pull request.** A Warning about behaviour the user sees, about data, or about a criterion no test would fail for, and a Medium security finding, are now fixed with the Criticals. They still get one round and never hold a feature.
-- **Documentation is written once.** A fix on a feature that is not finalized starts no tech-writer; `/frg:finalize` documents the whole change, a change spec's too. A standalone fix, or one after `/frg:finalize`, documents itself as before.
+- **An agent runs only the tests for what it changed**, once, after its last edit; the full suite is the command's to run. A new test is still seen failing first. Within one session a command does not repeat a check that has just passed when nothing has changed since; a new session or phase always runs its checks, and `/frg:verify` always the full set.
+- **More is fixed before the pull request.** A Warning about behaviour the user sees, about data, or about a criterion no test would fail for, and a Medium security finding, are now fixed with the Criticals. They still get one round and never park a feature; one that is left makes the conductor ask before the pull request, also with `PR_APPROVAL` `auto`.
+- **Documentation is written once.** A fix on a feature that is not finalized starts no tech-writer; `/frg:finalize` documents the whole change, a change spec's too. A standalone fix, one on another branch, or one after `/frg:finalize` documents itself as before.
 - `.claude/wip.md` is deleted by a command of its own: Claude Code refused it inside a longer one.
 - The conductor rebases before the plan and the first review only, so that a second review has a commit to compare with.
 - Removed, because nothing read them: the runner's `binding:`, `duration:` and `decisions logged:` lines, `gates/spec-hash.txt`, the completion summary in `tasks/README.md`, and the plan's Documentation Impact section.
@@ -29,6 +29,7 @@ After the build, Forge repeated itself: a run for every single finding, a full r
 ### For existing projects
 - A `review.md` or `verification.md` from an older version has no reviewed commit: the next run is a full one. Its findings have no ids; `/frg:fix` then takes them by severity and location.
 - `.claude/checklists/breakdown-gate.md` is yours and keeps its text: the gate's prompt tells the reviewer what the script has checked.
+- `update.sh` merges the rule on agents' test runs into `CLAUDE.md` ("Checks and Guards").
 - `constitution.md` is yours: where it says that docs follow every fix, a fix before `/frg:finalize` is the exception now.
 
 ## [1.80.0] - 2026-12-25

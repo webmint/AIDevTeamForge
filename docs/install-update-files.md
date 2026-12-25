@@ -229,7 +229,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `session-state.md` | A small, always-overwritten snapshot of the current feature and task, used to resume after a break or compaction; reset by `/frg:finalize` | No (ignored) |
 | `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
 | `delivery-status.md` | The autonomous conductor's ledger | No (local ignore list) |
-| `.gate-logs/<name>.log`, `.gate-logs/gate-timing.tsv`, `.gate-logs/gate-trees.jsonl` | Full output of every check run through `gate.sh`, one timing line per check, and the code each build and test run saw | No (ignored) |
+| `.gate-logs/<name>.log`, `.gate-logs/gate-timing.tsv` | Full output of every check run through `gate.sh`, and one timing line per check | No (ignored) |
 | `.update-backup/<old>-to-<new>-<time>/` | Your edited Forge files, saved by `update.sh` before overwriting | No (ignored) |
 
 Projects that set `decisionRecords` in `quality-profile.json` also keep one decision file per unit of work, in the folder that setting names.
