@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Run a quality check with its output kept out of the agent's context.
 #
-# Usage: scripts/forge/gate.sh <name> [-C <dir>] -- <command> [args...]
+# Usage: scripts/forge/gate.sh <name> [-C <dir>] [--reuse] -- <command> [args...]
 #   e.g. scripts/forge/gate.sh 003-typecheck -- npx tsc --noEmit
 #        scripts/forge/gate.sh 003-lint -C app/packages/web -- npx eslint src
 #
 # -C runs the command inside <dir>: relative to <project> (the directory that holds scripts/forge/), never to
 # the caller's cwd, so a wrapper project runs checks in its source repo whatever directory the session is in.
+#
+# --reuse: when the same command last passed in the same directory on exactly the same code (code-state.py says what counts;
+# in any doubt the command runs), it is not run again: "<name>=0 (not run: ...)" names the run that proves it. Never pass it
+# for a run that has to show a test failing.
 #
 # Full output goes to $FORGE_LOG_DIR/<name>.log (default <project>/.claude/.gate-logs, gitignored;
 # <project> is the directory that holds scripts/forge/, so logs stay out of a wrapped source repo).
@@ -29,7 +33,7 @@
 set -uo pipefail
 
 usage() {
-  echo "usage: scripts/forge/gate.sh <name> [-C <dir>] -- <command> [args...]" >&2
+  echo "usage: scripts/forge/gate.sh <name> [-C <dir>] [--reuse] -- <command> [args...]" >&2
   exit 2
 }
 
@@ -51,6 +55,11 @@ if [[ "${1:-}" == "-C" ]]; then
   run_dir="$(cd "$run_dir" && pwd)"
   shift 2
 fi
+reuse=0
+if [[ "${1:-}" == "--reuse" ]]; then
+  reuse=1
+  shift
+fi
 [[ $# -ge 2 && "$1" == "--" ]] || usage
 shift
 log_dir="${FORGE_LOG_DIR:-$project_root/.claude/.gate-logs}"
@@ -67,6 +76,16 @@ elif [[ "$cmd_text" =~ $heavy_re ]]; then
   heavy=1
 else
   heavy=0
+fi
+
+# --- a pass on the same code -------------------------------------------------------------------
+state="$project_root/scripts/forge/code-state.py"
+[[ -f "$state" ]] && command -v python3 >/dev/null 2>&1 || state=""
+if [[ "$reuse" == "1" && -n "$state" ]]; then
+  if proof="$(python3 "$state" passed --log-dir "$log_dir" --dir "$run_dir" -- "$@" 2>/dev/null)"; then
+    echo "$name=0 (not run: the same command passed on exactly the same code, $proof)"
+    exit 0
+  fi
 fi
 
 # --- machine-wide slot semaphore ---------------------------------------------------------------
@@ -167,6 +186,10 @@ if [[ "$heavy" == "1" && "$qos" != "none" ]]; then
   fi
 fi
 
+tree=""
+if [[ -n "$state" && ( "$heavy" == "1" || "$reuse" == "1" ) ]]; then
+  tree="$(python3 "$state" start --log-dir "$log_dir" --name "$name" --dir "$run_dir" -- "$@" 2>/dev/null)" || tree=""
+fi
 run_start=$(date +%s)
 # In the background and waited for, so a signal is handled at once: bash runs a trap only between commands.
 (cd "$run_dir" && exec "${prefix[@]+"${prefix[@]}"}" "$@") <&0 >"$log" 2>&1 &   # `<&0`: a background command would otherwise read nothing
@@ -180,6 +203,9 @@ wait "$child"
 code=$?
 ran=$(( $(date +%s) - run_start ))
 release_slot
+if [[ -n "$tree" ]]; then
+  python3 "$state" record --log-dir "$log_dir" --name "$name" --dir "$run_dir" --exit "$code" --tree "$tree" -- "$@" >/dev/null 2>&1
+fi
 
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$run_dir" "$name" "$heavy" "$waited" "$ran" "$code" \
   >>"$log_dir/gate-timing.tsv"

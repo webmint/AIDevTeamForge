@@ -107,4 +107,24 @@ sleep 1; kill -TERM "$gate_pid"; wait "$gate_pid" 2>/dev/null; rc=$?
 sleep 0.3; check "a stopped gate leaves no process of its command" '! pgrep -f "sleep 734[12]" >/dev/null'
 check "a stopped gate ends at once and frees its slot" '[ $rc -eq 143 ] && [ -z "$(ls -A "$stale")" ]'
 
+# --reuse skips a run only when code-state.py proves a pass on the same code; its own checks are in test_code_state.py
+P3="$WORK/reuse"; mkdir -p "$P3/scripts/forge"; cp "$REPO/scripts/forge/"{gate.sh,code-state.py,git_read.py,quality_profile.py} "$P3/scripts/forge/"
+printf 'logs/\n__pycache__/\n' > "$P3/.gitignore"; echo 1 > "$P3/a.txt"
+git -C "$P3" init -q && git -C "$P3" add -A && git -C "$P3" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m one
+again() { (cd "$P3" && FORGE_LOG_DIR="$P3/logs" FORGE_GATE_QOS=none scripts/forge/gate.sh again --reuse -- bash -c "$1"); }
+run='echo x >> logs/runs; exit $(cat logs/code) # npm test'
+mkdir -p "$P3/logs"; echo 0 > "$P3/logs/code"
+again "$run" >/dev/null; out="$(again "$run")"; rc=$?
+check "--reuse skips a run that passed on the same code" '[ $rc -eq 0 ] && [ "$(grep -c x "$P3/logs/runs")" = 1 ] && echo "$out" | grep -q "^again=0 (not run: the same command passed on exactly the same code, the run again of 20"'
+echo 2 > "$P3/a.txt"; echo 1 > "$P3/logs/code"
+again "$run" >/dev/null; again "$run" >/dev/null; rc=$?
+check "--reuse runs on changed code, and again after a failure" '[ $rc -eq 1 ] && [ "$(grep -c x "$P3/logs/runs")" = 3 ]'
+again 'echo l >> logs/lint # eslint' >/dev/null; again 'echo l >> logs/lint # eslint' >/dev/null
+check "--reuse never skips a lint" '[ "$(grep -c l "$P3/logs/lint")" = 2 ]'
+echo 0 > "$P3/logs/code"; again "$run" >/dev/null
+again 'sleep 7344 # npm test' >/dev/null 2>&1 & cut=$!; sleep 1.5; pkill -TERM -f 'gate.sh again --reuse -- bash -c sleep 7344'; wait "$cut" 2>/dev/null
+check "a run that was stopped is noted without a result" 'tail -1 "$P3/logs/gate-trees.jsonl" | grep -q "\"exit\": null"'
+rm "$P3/scripts/forge/code-state.py"; again "$run" >/dev/null
+check "--reuse without the script runs" '[ "$(grep -c x "$P3/logs/runs")" = 5 ]'
+
 echo ""; echo "passed: $PASS  failed: $FAIL"; [ "$FAIL" -eq 0 ]
