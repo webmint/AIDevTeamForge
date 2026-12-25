@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.81.1] - 2026-12-25
 
-1.81.0 skipped some checks when the code had not changed since the last report. But they are also judged against the base, `plan.md` and your accepted answers, which the code comparison does not see. Commands and scripts run again in every new session and phase; an agent is still not asked twice about unchanged code.
+1.81.0 skipped some checks when the code had not changed since the last report. But a result also depends on the base, `plan.md` and your accepted answers, which the code comparison did not see. Commands and scripts run again in every new session and phase; an agent is still not asked twice about unchanged code.
 
 ### Fixed
+- **Unchanged code compared with another base is no longer `same`.** `code-state.py since --base` answers `full`, so the second review or verify is a full one.
 - **`/frg:verify` always re-runs the four structural commands** (ratchets, copies, hub files, comment lint), also when nothing changed since the review. Their result now counts, and a finding you accepted after the review is no issue.
-- **A second `/frg:review` on unchanged code runs the structural and comment scripts.** The adoption and comment agents are not launched again, unless the comparison base changed and there are comment blocks to read.
+- **A second `/frg:review` on unchanged code runs the structural and comment scripts.** The adoption and comment agents are not launched again.
+- **A second `/frg:verify` runs the command again for a criterion proven by one** (a search, a count).
 - Template version: 1.81.0 → 1.81.1
 
 ## [1.81.0] - 2026-12-25
