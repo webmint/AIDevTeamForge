@@ -78,7 +78,7 @@ autonomous self-approval add or edit them). A `**Status**:` line in the body cou
                       `gates/spec.reviewed-<first 12 hex of the hash>.md` (kept once per hash; a damaged one is rewritten), which
                       `verify_citations.py report` checks finding citations of the spec against
   --unreviewed "<ids>"  write or replace `**Unreviewed changes**: <ids>` there
-  --check             compare the spec with the recorded hash; print and write `gates/spec-hash.txt`:
+  --check             compare the spec with the recorded hash; print:
                       `spec unchanged since its last review (sha256:...)` (exit 0: hash matches and no Unreviewed
                       line), `spec unchanged since its last review round; unreviewed changes: <ids>` (hash matches,
                       Unreviewed line present) or
@@ -361,6 +361,12 @@ def _check_ac_ids(lines: List[Line]) -> Tuple[List[Finding], set]:
     if missing:
         found.append(("B1", seen[max(seen)], "AC ids are not contiguous: missing AC-{}".format(", AC-".join(missing))))
     return found, {"AC-{}".format(n) for n in seen}
+
+
+def criteria(text: str) -> Tuple[set, List[Finding]]:
+    """({"AC-1", ...}, the lines that do not define a criterion in the expected form or define one twice)."""
+    found, defined = _check_ac_ids(_scan(text)[0])
+    return defined, [finding for finding in found if "not contiguous" not in finding[2]]
 
 
 def _preceding_word(text: str, pos: int) -> str:
@@ -1268,7 +1274,6 @@ def main(argv: Optional[List[str]] = None) -> int:
             code, message = check_hash(spec_path, gate_path)
             if code == 2:
                 raise SpecError(message)
-            _atomic_write(os.path.join(feature, "gates", "spec-hash.txt"), message + "\n")
             print(message)
             return code
         else:
