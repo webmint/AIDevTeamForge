@@ -13,7 +13,7 @@ Seven defects around a `/frg:fix` run over several findings and around the code 
 - **A crashed run on a report named without ids can be resumed.** The run shortens the **Fix now** line it took the ids from; the marker is now matched by its report.
 - **A single bug file from your Include or "fix now" answer no longer asks for that answer again.**
 - **A recorded answer to a serious defect carries the finding's id**, so the runner can move that id in `review.md`.
-- **An uncommitted `review.md` or `reviews/accepted.md` of a run over several findings counts as the run's**, not as your file.
+- **An uncommitted `review.md` or `reviews/accepted.md` of the report that a run over several findings names counts as the run's**, not as your file.
 - **A run whose fixes were all taken back has a message for its records**: one `docs(...)` commit, none when nothing changed.
 - **The batch gate's review of its repairs writes nothing into a work-in-progress file**, which it does not have.
 - **The task review's prompt names "item 10's record" only when there is one.**
