@@ -30,15 +30,15 @@ Recommend one of them, with one sentence of why.
 
 ## The Answer
 
-**Recorded once, before anything else happens**, by the one who got the answer: attended, the command that asked; autonomous, the runner whose Inputs hold a `Record first` line, whatever its phase. Nobody records it again.
+**Recorded once, before anything else happens**, by the one who got the answer: attended, the command that asked; autonomous, the runner whose Inputs hold a `Record first` line, whatever its phase. A relaunched or resumed runner first looks into the request record: the question is there with its answer: do not record it again, go on.
 1. The question and the answer go into the request record, verbatim and dated, with the source `/frg:<command> serious defect`.
 2. `review.md`: the id leaves the **Ask** line; "fix now" puts it on the **Fix now** line, the other two mark the finding `known, left by the user (Q-N)`.
 3. "Fix now" against a criterion or decision of the spec: change that sentence to what the user chose and name the `Q-N`.
 4. Commit these files by path, before a checkpoint: `[WIP] Docs: <feature> — answers`.
 
-**Without a feature** (a typed or standalone fix): the bug file holds question and answer, in its Fix Notes; without one, the body of the fix's commit and the report do. There is no summary: the report names what is left.
+**Without a feature** (a typed or standalone fix): the bug file holds question and answer, in its Fix Notes; without one, the body of the fix's commit and the report do. With no bug file and no commit (nothing was fixed), only the report holds it: say so to the user. There is no summary: the report names what is left.
 
 What each answer means:
 - **Fix now**: a finding to fix like the others of its round; the user's words are the approved After (`_fix-findings.md` → "Different behaviour"), and in scope for `/frg:verify`. Too large for `/frg:fix`: tell the user, and offer b) and c).
-- **Leave it**: not asked and not fixed again; `verification.md` lists it as known too, and `/frg:finalize` puts it into `summary.md` → "Known and left". After `/frg:finalize`, whoever records it writes that line into `summary.md` itself, in the same commit: a PR update or a new closing takes it along. The pull request is open and there is nothing else to update: the **pr-update** runner only records it and runs `gh pr edit <N> --body-file specs/<dir>/summary.md`; it pushes nothing.
+- **Leave it**: not asked and not fixed again; `verification.md` lists it as known too, and `/frg:finalize` puts it into `summary.md` → "Known and left". After `/frg:finalize`, whoever records it writes that line into `summary.md` itself, in the same commit: a new closing or a PR update takes it along. With the pull request open, a **pr-update** runner is launched for it also when nothing else is to be updated, and runs every step of "Update" (`_autonomous-mode.md` → "Pull Requests"): its records are committed before step 1, so the squash holds them and the new pull request's body, `summary.md`, names them.
 - **Its own feature**: the same, and it is named to the user with its command, `/frg:research "<the request in words>"` (a runner: on `follow-ups:`).

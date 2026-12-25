@@ -18,9 +18,9 @@ Read the fix diff. A **full run** too when it changes one of these, and when you
 - what is stored: a schema, a migration, the form of a stored value, what is written or deleted;
 - who has access: a sign-in, permission or role check, an access rule of the database.
 
-A full run is the command as written; from the earlier report it takes only the ids and what "Fixed since an earlier review" collects. The new report's **Scope** line says which it was: `full (<why>)`, or `second pass over <n> files since <commit>`.
+A full run is the command as written; from the earlier report it takes only the ids and what "Fixed since an earlier review" collects. The new report's **Scope** line says which it was: `full (<why>)`, or `second pass over <n> files since <commit>`. When it names uncommitted files, tell the user in one line: while they lie there, every later run is a full one; commit them, delete them, or add them to `.git/info/exclude`.
 
-**What did not run then runs now**, as soon as it can, on the whole change and also with `same`: a phase or script that the earlier report notes as skipped, failed or covered by another agent; a criterion proven only by reading code because the browser, the API or an account was missing. Still not possible: its note is carried over.
+**What did not run then runs now**, as soon as it can, on the whole change and also with `same`: a phase or script that the earlier report notes as skipped or failed; a criterion proven only by reading code because the browser, the API or an account was missing. Still not possible: its note is carried over. A phase that another agent or the session covered is done.
 
 ## Review
 

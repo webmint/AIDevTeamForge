@@ -64,7 +64,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    - [each open question of the spec, or plan row, that is the user's to give: the value, the setting that reads it, what does not work without it]
 
    ### Known and left
-   - [each serious defect the user left or made its own feature (`history.md`, source `serious defect`), in words; the second kind with its `/frg:research` command]
+   - [each serious defect the user left or made its own feature (source `serious defect` in `history.md` or an older spec's Request section); the latter with its `/frg:research`]
 
    ### Structural follow-ups
    - [from `review.md`: the Warning and follow-up items of "Structural Check" and every item of "Follow-ups", seam first]
@@ -135,7 +135,7 @@ Provide the agent with:
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
-The tech-writer may justify that no document is needed; the documents it stamped are still committed.
+It may justify that no document is needed; those it stamped are still committed.
 
 If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
 ```
