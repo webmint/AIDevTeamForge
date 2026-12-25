@@ -57,7 +57,7 @@ For each issue being filed, create a bug file in `bugs/` following the format in
    - **Expected Behavior**: what the AC says should happen (from the spec); for an intent issue, the request's words the surface rests on
    - **Actual Behavior**: what verification observed (from the report evidence)
    - **File(s)**: affected files with area/function references (not line numbers)
-   - **Evidence**: verification method and specific output
+   - **Evidence**: verification method and specific output; for a finding of `review.md`, its id (`REV-N`); for an Include or "fix now" answer, its `Q-N`
    - **Related Issues**: list of other bug files created in this batch
 
 Present the created files:

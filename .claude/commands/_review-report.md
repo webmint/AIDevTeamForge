@@ -18,7 +18,7 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 **Date**: [date]
 **Spec**: [spec file path]
 **Changed files**: [count]
-**Reviewed**: [the line of PHASE 1 step 7: `commit …, base …, code …`]
+**Reviewed**: [the line of PHASE 1 step 7: `commit …, base …, code …`, whole]
 **Scope**: [full | what `_second-pass.md` says]
 **Fix now**: [ids | none]
 **Ask**: [ids | none]

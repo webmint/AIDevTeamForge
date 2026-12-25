@@ -17,10 +17,10 @@ Verifies completed tasks against the original specification's acceptance criteri
 These take the longest and need no document, so they run while your context is small. Resolve the feature (Arguments), then, before you read anything else of it:
 
 1. **Guard**: `grep -L "^\*\*Status\*\*: Complete" specs/<directory>/tasks/[0-9]*.md` names a task: stop: "⛔ Task [N] is [status]. Run `/frg:implement` first."
-2. The commands of CLAUDE.md, one after another in **one** call (in the Source Root, Bash timeout 600000), each as `scripts/forge/gate.sh verify-<check> --reuse -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", which also says when `--reuse` is wrong, and "Build caches"):
+2. The commands of CLAUDE.md, one after another in **one** call (in the Source Root, Bash timeout 600000), each as `scripts/forge/gate.sh verify-<check> -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", "Build caches"). The full set runs every time, whatever passed before this command:
    - **type checker**, **linter** and **build** (no Build Command: skip the build);
    - **tests**: the full suite, as `_multi-task-continuation.md` → "Batch Gate" step 2 finds it: fixes and a rebase came after the last wave's run.
-   A line `not run: …` is a pass. A failed check does not stop you: it is an issue (3.4). Known to take longer than 10 minutes: start the call in the background, go on with Phase 1, and read its lines before Phase 4.2; still running then: wait with `sleep 240`, never with short polls.
+   A failed check does not stop you: it is an issue (3.4). Known to take longer than 10 minutes: start the call in the background, go on with Phase 1, and read its lines before Phase 4.2; still running then: wait with `sleep 170` (Bash `timeout` 200000), never with short polls.
 
 ## PHASE 1: Load Context
 
@@ -137,7 +137,7 @@ A criterion that is FAIL or PARTIAL, and a failed type check, lint, build or tes
 
 The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK; when covering it needs new behaviour or new ACs, the verdict is REJECTED and the surface goes into the rework's request (Phase 8). A surface the user excludes is closed.
 
-**Serious defects**: an issue you found, or a finding on the **Ask** line of review.md that has no answer yet, that you would close or leave open because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md`; a serious one is asked, together with the questions of this phase. "Fix now" makes it a Critical issue.
+**Serious defects**: an issue you found, or a finding on the **Ask** line of review.md that has no answer yet, that you would close or leave open because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md`; a serious one is asked, in one message with the questions of this phase, and handled like them. "Fix now" makes it a Critical issue.
 
 ## PHASE 4: Integration Check
 
@@ -159,8 +159,8 @@ The results of Phase 0: type checker, linter, build, tests. Then, on the changed
 
 ## PHASE 5: Generate Verification Report
 
-**The verdict**:
-- **APPROVED**: every criterion PASS (MANUAL rows listed for the user), no Critical issue, the type check, lint, build and tests pass, and no included intent surface is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
+**The verdict**, once every question of Phase 3.5 is answered (a runner with open ones: `_intent-check.md` → "Handling the Result", **Autonomous mode**: no verdict, and Phases 6, 8 and 9 do not run):
+- **APPROVED**: every criterion PASS (MANUAL rows listed for the user), no Critical issue, the type check, lint, build and tests pass, and no included intent surface or "fix now" answer is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
 - **NEEDS WORK**: a Critical issue (a FAIL or PARTIAL criterion and a failed check are Critical: 3.4).
 - **REJECTED**: the spec itself is wrong (the request cannot be met as specified, or meeting it needs another design), or an included intent surface needs new behaviour or new ACs (Phase 3.5); the rework is a new feature (Phase 8).
 
@@ -173,7 +173,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 **Spec**: [spec file path]
 **Tasks**: [task directory path]
 **Date**: [date/time]
-**Verified**: [the line of Phase 1 step 7: `commit …, base …, code …`]
+**Verified**: [the line of Phase 1 step 7: `commit …, base …, code …`, whole]
 **Scope**: [full | what `_second-pass.md` says]
 
 ### Acceptance Criteria

@@ -13,7 +13,7 @@ Read by `/frg:review`, `/frg:verify`, `/frg:fix` and `/frg:conduct` when a findi
 
 Nothing smaller is asked: it is closed or left open as the step says. A finding that contradicts a criterion is no question either: it is a defect, to be fixed.
 
-**Answered already**: an answer of the user in the request record (`_intent-check.md` → "The Request Record") that chose exactly this consequence. Close the finding with that answer quoted. An answer about the behaviour that never named the consequence, a line of the spec or the plan, or a decision a runner took is no answer.
+**Answered already**: an answer of the user in the request record (`_intent-check.md` → "The Request Record"; without a feature: in the bug file) that chose exactly this consequence. Close the finding with that answer quoted. An answer about the behaviour that never named the consequence, a line of the spec or the plan, or a decision a runner took is no answer.
 
 ## The Question
 
@@ -26,11 +26,19 @@ In words the user knows, without file names. All the questions of a run go into 
 ```
 Recommend one of them, with one sentence of why.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `defect`): never answered from the sources and never closed. The run goes on to its end. Put each question under `## Questions` in the run report and one line per question on `blockers:`, `ask <finding id>: <the consequence>`. `/frg:verify` asks them together with its intent questions and returns `blocked (intent: <n> questions)`. The conductor asks; the next runner gets the answers verbatim in its Inputs and records them first.
+**Autonomous mode** (`_autonomous-mode.md`, point `defect`): never answered from the sources and never closed. The run goes on to its end. Put each question under `## Questions` in the run report and one line per question on `blockers:`, `ask <finding id>: <the consequence>`. The conductor asks. `/frg:verify` treats an open serious question exactly as an intent question: both kinds in one message, no verdict before the last answer (`_intent-check.md` → "Handling the Result").
 
 ## The Answer
 
-Record the question and the answer in the request record (`/frg:<command> serious defect` as the source), verbatim and dated, and take its id off the **Ask** line of `review.md`. Then:
-- **Fix now**: its id goes onto the **Fix now** line, and it is fixed like the others of its round; the user's words are the expected behaviour, and in scope for `/frg:verify`. When a criterion or decision of the spec says otherwise, whoever records the answer changes that sentence of the spec to what the user chose and names the `Q-N`. A fix too large for `/frg:fix`: tell the user, and offer b) and c).
-- **Leave it**: not asked and not fixed again; `review.md` and `verification.md` list it as `known, left by the user (Q-N)`, `/frg:finalize` puts it into `summary.md`.
+**Recorded once, before anything else happens**, by the one who got the answer: attended, the command that asked; autonomous, the runner whose Inputs hold a `Record first` line, whatever its phase. Nobody records it again.
+1. The question and the answer go into the request record, verbatim and dated, with the source `/frg:<command> serious defect`.
+2. `review.md`: the id leaves the **Ask** line; "fix now" puts it on the **Fix now** line, the other two mark the finding `known, left by the user (Q-N)`.
+3. "Fix now" against a criterion or decision of the spec: change that sentence to what the user chose and name the `Q-N`.
+4. Commit these files by path, before a checkpoint: `[WIP] Docs: <feature> — answers`.
+
+**Without a feature** (a typed or standalone fix): the bug file holds question and answer, in its Fix Notes; without one, the body of the fix's commit and the report do. There is no summary: the report names what is left.
+
+What each answer means:
+- **Fix now**: a finding to fix like the others of its round; the user's words are the approved After (`_fix-findings.md` → "Different behaviour"), and in scope for `/frg:verify`. Too large for `/frg:fix`: tell the user, and offer b) and c).
+- **Leave it**: not asked and not fixed again; `verification.md` lists it as known too, and `/frg:finalize` puts it into `summary.md` → "Known and left". After `/frg:finalize`, whoever records it writes that line into `summary.md` itself, in the same commit: a PR update or a new closing takes it along. The pull request is open and there is nothing else to update: the **pr-update** runner only records it and runs `gh pr edit <N> --body-file specs/<dir>/summary.md`; it pushes nothing.
 - **Its own feature**: the same, and it is named to the user with its command, `/frg:research "<the request in words>"` (a runner: on `follow-ups:`).

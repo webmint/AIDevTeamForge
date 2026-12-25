@@ -1,7 +1,7 @@
 """Rules of the 1.81.0 release: work that was repeated after the build runs once, and nothing is checked less for it.
 
-Before it one run per finding, a full review after every small fix, and the same tests again on the same code were a
-large part of a feature's cost. Each test reads the step that carries a rule and fails when the rule is gone.
+Before it one run per finding, a full review after every small fix and long checks started in a full context
+were a large part of a feature's cost. Each test reads the step that carries a rule and fails when the rule is gone.
 
 Run: python3 -m unittest discover -s tests/templates -v
 """
@@ -56,6 +56,13 @@ class SeveralFindingsOneRun(unittest.TestCase):
         self.assertRegex(command("_fix-findings.md"), r"Never because the spec asks for the behaviour or a test expects it")
         self.assertRegex(section("_second-pass.md", "## Review"), r"without what `accepted\.md` says")
 
+    def test_different_behaviour_is_fixed_in_the_same_run(self):
+        rule = line(command("_fix-findings.md"), "**Different behaviour**")
+        self.assertRegex(rule, r"Read `_fix-change\.md` once.*The user's answer is the approved After")
+
+    def test_a_further_run_takes_the_open_findings(self):
+        self.assertRegex(line(command("_fix-findings.md"), "- **The Fix now line**"), r"take off each id that is `fixed` or `not true`, also one that a bug file names")
+
     def test_checks_review_and_test_assessment_run_once(self):
         self.assertRegex(command("_fix-findings.md"), r"Phases 5 \(Verify\), 6 \(Code Review\), 7 \(Test Assessment\) and 7\.5 run once, over the combined change")
 
@@ -66,7 +73,7 @@ class SeveralFindingsOneRun(unittest.TestCase):
 
     def test_every_caller_starts_one_runner(self):
         outcomes = section("frg/conduct.md", "## Runner Outcomes")
-        self.assertRegex(line(outcomes, "- **A fix round**"), r"\*\*one\*\* `fix` runner gets them all.*`not started` go to the next runner of the same round")
+        self.assertRegex(line(outcomes, "- **A fix round**"), r"\*\*one\*\* `fix` runner gets them all.*`not started` ones go to the next runner of the same round")
         self.assertRegex(line(outcomes, "- **`/frg:verify` files bugs**"), r"all its bug files")
         self.assertRegex(command("_review-after-pr.md"), r"\*\*Fix\*\*: one `fix` runner for all the chosen findings")
         for name in parts():
@@ -88,6 +95,12 @@ class SecondPass(unittest.TestCase):
     def test_the_scripts_still_see_the_whole_change(self):
         self.assertRegex(section("_second-pass.md", "## Review"), r"\*\*Phases 4\.5–4\.7\*\* run on the whole change")
 
+    def test_the_test_assessor_judges_only_the_touched_criteria(self):
+        self.assertRegex(section("_second-pass.md", "## Review"), r"judges only the criteria that the fixes touch .*every test file of those criteria")
+
+    def test_what_did_not_run_runs_now(self):
+        self.assertRegex(command("_second-pass.md"), r"\*\*What did not run then runs now\*\*.*also with `same`")
+
     def test_a_carried_row_says_so(self):
         self.assertIn("carried over from <date>", section("_second-pass.md", "## Verify"))
 
@@ -101,12 +114,18 @@ class SeriousWarnings(unittest.TestCase):
         self.assertRegex(rule, r"Warnings and security Mediums get the first round only.*never holds the spec nor counts toward STOP 6")
 
 
-class ChecksOnce(unittest.TestCase):
-    def test_every_repeated_check_asks_for_the_proof(self):
-        for name, sign in (("_implement-pipeline.md", "gate.sh <GATE>-<check> --reuse --"), ("_multi-task-continuation.md", "gate.sh batch-build --reuse --"),
-                           ("_multi-task-continuation.md", "gate.sh batch-test --reuse --"), ("frg/verify.md", "gate.sh verify-<check> --reuse --")):
-            self.assertIn(sign, command(name), name)
-        self.assertRegex(command("_implement-pipeline.md"), r"No `--reuse` where a test has to fail or a check needs a running service")
+class Checks(unittest.TestCase):
+    def test_one_rule_says_when_a_check_is_not_repeated(self):
+        rule = line(command("_implement-pipeline.md"), "**Not twice in a row**")
+        for sign in ("in this session", "no edit, no agent that may write", "In doubt, run it", "A new session, runner or phase always runs its checks", "must be seen failing"):
+            self.assertIn(sign, rule)
+        self.assertIn('"Not twice in a row"', section("_multi-task-continuation.md", "## Batch Gate"))
+        self.assertIn("The full set runs every time", section("frg/verify.md", "## PHASE 0: Long Checks First"))
+
+    def test_agents_leave_the_full_suite_to_the_command(self):
+        rule = line(read(REPO, ".claude", "templates", "CLAUDE.template.md"), "- **An agent** runs the tests")
+        for sign in ("for what it changed, once, after its last edit", "full suite is the command's", "sees a new test fail first", "a repair, a flaky failure"):
+            self.assertIn(sign, rule)
 
     def test_verify_runs_the_long_checks_before_it_reads(self):
         text = command("frg/verify.md")
@@ -116,7 +135,7 @@ class ChecksOnce(unittest.TestCase):
 
 class DocumentationOnce(unittest.TestCase):
     def test_a_fix_before_the_closing_leaves_it_to_finalize(self):
-        self.assertRegex(section("frg/fix.md", "## PHASE 7.5: Documentation Update"), r"Skip this phase when .*not finalized yet.*(?s:.)*`summary\.md`")
+        self.assertRegex(section("frg/fix.md", "## PHASE 7.5: Documentation Update"), r"Skip this phase when a later `/frg:finalize` of this branch documents the fix: .*no `summary\.md`")
         self.assertNotIn("A change spec skips this phase", command("frg/finalize.md"))
 
 
@@ -143,6 +162,14 @@ class SeriousDefect(unittest.TestCase):
         self.assertIn("Nothing smaller is asked", text)
         self.assertRegex(text, r"chose exactly this consequence")
         self.assertRegex(line(text, "**Autonomous mode**"), r"never answered from the sources and never closed")
+
+    def test_one_place_records_the_answer(self):
+        self.assertRegex(command("_serious-defect.md"), r"\*\*Recorded once, before anything else happens\*\*")
+        self.assertIn('`Record first (_serious-defect.md → "The Answer")', command("frg/conduct.md"))
+
+    def test_verify_waits_for_the_answer(self):
+        self.assertIn("once every question of Phase 3.5 is answered", command("frg/verify.md"))
+        self.assertIn("open serious defects", section("_intent-check.md", "## Handling the Result"))
 
     def test_every_step_that_closes_a_finding_reads_it(self):
         for name in ("_review-report.md", "frg/verify.md", "frg/fix.md", "_fix-findings.md", "_implement-pipeline.md"):

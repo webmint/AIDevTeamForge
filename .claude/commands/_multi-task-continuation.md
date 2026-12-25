@@ -61,10 +61,10 @@ After Phase 5.2 completes for the current task:
 
 **Covers**: every task completed since the last passing batch gate, including tasks listed in a `Batch gate pending:` line of session-state.md. A gate that covers no task (one just passed at the wave boundary) is skipped.
 
-**Steps**:
+**Steps** (`_implement-pipeline.md` → "Verify", "Not twice in a row" holds here too):
 
-1. Run the Build Command from CLAUDE.md through `scripts/forge/gate.sh batch-build --reuse -- <command>` (skip if none is configured), with the cache-bypass flag when a build cache is in use (`_implement-pipeline.md` → "Verify", "Build caches").
-2. Run the project's full test suite through `scripts/forge/gate.sh batch-test --reuse -- <command>` (the test command from CLAUDE.md's Development Commands, or the test script detected from package.json / the build file). Skip if the project has no test runner. A check that `--reuse` answers without a run counts as passed.
+1. Run the Build Command from CLAUDE.md through `scripts/forge/gate.sh batch-build -- <command>` (skip if none is configured), with the cache-bypass flag when a build cache is in use (`_implement-pipeline.md` → "Verify", "Build caches").
+2. Run the project's full test suite through `scripts/forge/gate.sh batch-test -- <command>` (the test command from CLAUDE.md's Development Commands, or the test script detected from package.json / the build file). Skip if the project has no test runner.
 3. If either fails, enter the self-repair loop of `_implement-pipeline.md` → "Verify" (max 3 attempts), each repair committed with its "WIP Commit" (`<LABEL>` `Batch gate`, step `repair attempt [M]/3`). In the batch gate: the agent of the last task, the batch's files as scope, the failing output; each attempt re-runs the build and the full suite; after 3 failures, step 4 below. Repaired: these changes came after the tasks' reviews, so run `_implement-pipeline.md` → "Code Review" on the files the repairs changed, inputs 1–5 only (`<checkpoint>`: the commit before the first repair, in wrapper mode the Source Root's; `<ASKED>`: the failing output; `<OPEN>`: the Final Report; `<RECORD>` no; checklist items about a task file do not apply). Still BLOCK after its second review: step 4.
 4. Failed, STOP. Set **Status** back to `In Progress` in the task files of the tasks this gate covers (and in `tasks/README.md`), add `Batch gate failed: [summary]` to their Completion Notes, commit that ("WIP Commit", step `batch gate failed`), and report the failure in the Final Report. Tasks must not stay `Complete` on code that does not build or pass its tests. Running them again runs this gate, not the tasks (`/frg:implement` 1.1.1). **Autonomous mode**: return `blocked` with `blockers: STOP 6 (batch gate: <summary>)`.
 

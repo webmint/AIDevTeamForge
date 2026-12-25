@@ -145,5 +145,5 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 Full report: specs/[feature]/review.md
 
-Next: [when **Fix now** names any: "`/frg:fix specs/[feature]/review.md` fixes the [N] findings to fix now, in one run; then `/frg:review` looks at the fixes; then"] run `/frg:verify` to validate acceptance criteria and render verdict.
+Next: [when **Fix now** names any: "`/frg:fix specs/[feature]/review.md` fixes the [N] findings to fix now, up to six in a run (its report prints the command for the rest); then `/frg:review` looks at the fixes; then"] run `/frg:verify` to validate acceptance criteria and render verdict.
 ```

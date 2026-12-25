@@ -11,7 +11,7 @@ Read by `/frg:review` and `/frg:verify` when their report on this feature is the
 `python3 scripts/forge/code-state.py since specs/<dir>/<review.md | verification.md> --base <base>` prints:
 - `same: …`: the code is what that report saw.
 - `changed since <commit>: …` with the files. `<since>` is that commit, `<fix files>` the list, the fix diff `git diff <since> -- <fix files>` (wrapper mode: in the Source Root) with the untracked files of the list.
-- `full: …` (an older report without the line, a rebase that changed the reviewed code): a full run.
+- `full: …` (an older report without the line, uncommitted changes when it was written, a rebase that changed the reviewed code): a full run.
 
 Read the fix diff. A **full run** too when it changes one of these, and when you are not sure whether it does:
 - a public contract: an endpoint, an event, an export that another package or client uses, anything in `contracts.md`;
@@ -20,12 +20,14 @@ Read the fix diff. A **full run** too when it changes one of these, and when you
 
 A full run is the command as written; from the earlier report it takes only the ids and what "Fixed since an earlier review" collects. The new report's **Scope** line says which it was: `full (<why>)`, or `second pass over <n> files since <commit>`.
 
+**What did not run then runs now**, as soon as it can, on the whole change and also with `same`: a phase or script that the earlier report notes as skipped, failed or covered by another agent; a criterion proven only by reading code because the browser, the API or an account was missing. Still not possible: its note is carried over.
+
 ## Review
 
-1. **Phases 2–4**: the same agents, with `<fix files>` in place of the changed files and the line: "Review the change `git diff <since> -- <these files>` and what it touches: the callers of the changed code and what it calls." With `same`, no agent is launched for new findings.
-2. **Findings of the earlier report** that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` lists as `not true`: give each to the agent of its section, quoted as the report has it and without what `accepted.md` says: "For each: is it there in the code now? Answer `still there`, `gone` or `no defect`, with the file:line that shows it." `still there`: it keeps its id and severity. `gone`, or `no defect`: a line under "Fixed since an earlier review".
+1. **Phases 2–4**: the same agents, with `<fix files>` in place of the changed files and the line: "Review the change `git diff <since> -- <these files>` and what it touches: the callers of the changed code and what it calls." The **qa-engineer** judges only the criteria that the fixes touch ("Verify" step 2 says which) and gets every test file of those criteria, changed by a fix or not; the prompt names these criteria and says that the others were judged before. With `same`, no agent is launched for new findings.
+2. **Findings of the earlier report** that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` lists as `not true`: give each to the agent of its section, quoted as the report has it and without what `accepted.md` says: "For each: is it there in the code now? Answer `still there`, `gone` or `no defect`, with the file:line that shows it." `still there`: it keeps its severity. `gone`, or `no defect`: a line under "Fixed since an earlier review".
 3. **Phases 4.5–4.7** run on the whole change, as in a full run; with `same`, not at all.
-4. Every other finding stays in the report word for word, with its id. A new one takes the next free id.
+4. Every other finding stays in the report word for word, with its id. A finding that an agent reports again (the same defect at the same place, also one under "Fixed since an earlier review") keeps its earlier id; only a new one takes the next free id.
 
 ## Verify
 

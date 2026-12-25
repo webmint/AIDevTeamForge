@@ -24,7 +24,7 @@ From its "Shared Steps" section:
 
 ## Rules for the Whole Run
 
-1. **Always delegate**: agents write the product code; you never edit a source file yourself.
+1. **Always delegate**: you never edit a source file yourself.
 2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) is a separate agent every time, never a self-review. The report states each verdict.
 3. **Crash safety**: `.claude/wip.md` is there before any agent changes a file ("Checkpoint" step 3, with its one exception) and is deleted only after the final commit, by `rm .claude/wip.md`, always a command of its own (Claude Code refuses it inside a longer one); refused: report it and try no other way. Never `git add -f` it.
 4. **Fresh agents**: every repair and every re-review is a new agent with only facts in its prompt, never a SendMessage to an earlier one.
@@ -105,7 +105,9 @@ How you write the prompt's `## Reuse` section (after the task's `Reuse` field, f
 
 **The agent stopped.** Read the report of the implementing or repairing agent first. When it says that it stopped, left a step out or needs an answer (a copy it may not make, a suppression that grows a ratchet, a type decided otherwise, stored data it may not delete, a contract it would have to change), run no check and no repair. Write `Stopped: <reason>` under the marker's `## Started`. Show the reason, ask how to go on, add the answer verbatim to `<ASKED>` and `<OPEN>` (for stored data as `user approved: Q-N — <the answer>`, recorded in `history.md`), take the line out and relaunch the agent. Autonomous mode: keep the marker and return `blocked` with `blockers: STOP 1 (<what needs the user's approval>)`, or `STOP 6 (<agent> stopped: <reason>)` for a gap in the plan or the task.
 
-After the caller lists its own checks, run these. Run each command check through `scripts/forge/gate.sh <GATE>-<check> --reuse -- <command>`: one that passed on exactly the same code is not run again, and its line names the run that proves it. No `--reuse` where a test has to fail or a check needs a running service.
+After the caller's own checks run these, each through `scripts/forge/gate.sh <GATE>-<check> -- <command>`.
+
+**Not twice in a row**: a check that has just passed in this session is not run again while nothing changes: no edit, no agent that may write, no command that changes files, dependencies or git state. In doubt, run it. A new session, runner or phase always runs its checks. A test that must be seen failing always runs.
 
 1. **Files changed match the scope**: the files the run changed, against `<SCOPE>`. Standalone: `git diff --name-only <checkpoint>` and the untracked files (`git status --porcelain --untracked-files=all`), minus every path in `## Changed Before the Run` and the run's own records (the bug file being fixed; this task's task file and `tasks/README.md`; `specs/<feature>/reviews/` and `runs/`; `.claude/wip.md`, `.claude/session-state.md`, `.claude/memory/MEMORY.md`): a file changed or untracked before the run is never judged and never reverted; everything else under `specs/` and `.claude/` is judged. Wrapper mode: the list comes from `_source-repo.md` → "Scope". A rename counts as one file, its new path. A file outside the scope: `/frg:implement` investigates why and says it in the report; `/frg:fix` reverts a file the run changed that is not needed for compilation (`git checkout <checkpoint> -- <path>`, or delete it when the run created it), runs "WIP Commit" (`scope revert`) and says so in the report; a file kept for compilation is accepted.
 2. **Type checker passes**: run the Type Check Command from CLAUDE.md.
@@ -122,11 +124,11 @@ All pass → the caller's next phase. **Any fails** → the self-repair loop (ma
 3. Run "WIP Commit" (`repair attempt [M]/3`).
 4. Re-run ALL the checks.
 
-**After 3 failed attempts** → STOP: report the remaining errors; the WIP marker and commits stay; `/frg:implement` ends its queue. Suggest: "Fix by hand and run `<RERUN>` again, or use the recovery options."
+**After 3 failed attempts** → STOP: report the errors; marker and commits stay; `/frg:implement` ends its queue. Suggest fixing by hand and running `<RERUN>` again.
 
 ## Code Review
 
-Launch the **code-reviewer** agent on all changed files (only facts in the prompt: `CLAUDE.md` → "Prompts for Agents"), with "Report only; edit no file but item 10's record." and:
+Launch the **code-reviewer** agent on all changed files (only facts: `CLAUDE.md` → "Prompts for Agents"), with "Report only; edit no file but item 10's record." and:
 1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits), and the agents' `Suppression:` lines, or "none".
 2. `<ASKED>`.
 3. The path `constitution.md` (read it whole; check the diff against every applicable rule).
@@ -176,4 +178,4 @@ Wait for the user's response:
 
 ## Memory
 
-Something noteworthy (a gotcha, a root cause likely to recur), not routine work, goes into `.claude/memory/MEMORY.md`, by the **Memory Entry Rules** of `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md.
+Something noteworthy (a gotcha, a recurring root cause) goes into `.claude/memory/MEMORY.md`, by the **Memory Entry Rules** of `.claude/storage-rules.md`. Commit the entry alone: `/frg:implement` with "WIP Commit" (`memory`), squashed later by `/frg:finalize`; `/frg:fix`, whose squash already ran, with `git add .claude/memory/MEMORY.md && git commit -m "docs: memory — <entry title>"`, following the **Commit Convention** in CLAUDE.md.
