@@ -359,7 +359,7 @@ class GuardHelpers(unittest.TestCase):
     def test_deny_reason_names_ids_and_the_way_to_wait_but_no_text(self):
         reason = guard.deny_reason([guard.Pending("agent", "AG1", "backend-engineer", "2026-01-02T12:00:01Z"),
                                     guard.Pending("shell", "bsh1", "Bash", "")])
-        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 90", "launched unknown", "TaskStop"):
+        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 240", "launched unknown", "TaskStop"):
             self.assertIn(fragment, reason)
 
     def test_notification_text_and_is_final_directly(self):
@@ -452,7 +452,7 @@ class GuardHook(HookCase):
     def test_pending_agent_is_denied_with_ids_and_the_wait_instructions(self):
         result = self.run_with(self.r.agent("u1", "AG1") + self.r.shell("u2", "bsh1"))
         self.assertEqual(result.returncode, 2, result.stderr)
-        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 90"):
+        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 240"):
             self.assertIn(fragment, result.stderr)
         self.assertNotIn(SECRET, result.stderr + result.stdout)
         self.assertIn("deny", self.log_text())

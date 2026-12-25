@@ -24,6 +24,7 @@ ONBOARD = os.path.join(COMMANDS, "frg", "onboard.md")
 REFRESH = os.path.join(COMMANDS, "frg", "refresh-docs.md")
 FINALIZE = os.path.join(COMMANDS, "frg", "finalize.md")
 FIX = os.path.join(COMMANDS, "frg", "fix.md")
+FIX_DOCS = os.path.join(REPO, ".claude", "commands", "_fix-docs.md")
 TECH_WRITER = os.path.join(REPO, ".claude", "templates", "agents", "tech-writer.template.md")
 
 TITLE = "A New Document"
@@ -77,12 +78,12 @@ class NewDocumentRulesTest(unittest.TestCase):
             self.assertRegex(text, f"[\"']{TITLE}[\"']", name)
 
     def test_the_fix_prompt_lets_the_agent_create_a_document(self):
-        launch = read(FIX).split("### 7.5.1: Launch Tech-Writer", 1)[1].split("```")[1]
+        launch = read(FIX_DOCS).split("## Launch Tech-Writer", 1)[1].split("```")[1]
         self.assertRegex(launch, r"write one for a new area, as `\.claude/commands/_project-docs\.md` says")
 
     def test_nobody_keeps_a_copy(self):
         rules = word_runs(self.rules, REPEAT_WORDS)
-        for path in (ONBOARD, REFRESH, FINALIZE, FIX, TECH_WRITER):
+        for path in (ONBOARD, REFRESH, FINALIZE, FIX, FIX_DOCS, TECH_WRITER):
             self.assertEqual(sorted(word_runs(read(path), REPEAT_WORDS) & rules)[:1], [], os.path.basename(path))
 
     def test_both_prompts_give_the_agent_what_the_section_needs(self):

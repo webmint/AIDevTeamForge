@@ -19,7 +19,7 @@ Read the `## Command` field from wip.md:
 - If the field is **missing** → assume it belongs to the current command. Continue below.
 - If it names `execute-task` (renamed `implement` in 1.64.0) → treat it as `implement`.
 - If it names `refactor` (removed in 1.62.0) → tell the user `/refactor` was removed and continue below as for `fix`, without the retry option.
-- If it names a **different** command → inform the user: "A previous `/frg:[command]` session was interrupted (see .claude/wip.md). Clear it first by running `/frg:[command]` to resume or recover, or delete `.claude/wip.md` manually to discard it." STOP — do not proceed.
+- If it names a **different** command → inform the user: "A previous `/frg:[command]` session was interrupted (see .claude/wip.md). Clear it first by running `/frg:[command]` to resume or recover, or delete `.claude/wip.md` by hand to discard it." STOP — do not proceed.
 
 ## 0.2: Assess State
 
@@ -78,9 +78,11 @@ Options:
 
 Wait for user to choose.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description) and neither 0.2's `files` nor 0.4 stops it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
+**Autonomous mode** (`_autonomous-mode.md`, point `recovery`): "Resume" when the marker names the same command, task and feature as this runner's prompt (`fix`: the same `Bug file:`, `Spec:` or description, or findings that are all in this runner's list) and neither 0.2's `files` nor 0.4 stops it; otherwise return `blocked (crash marker: <marker summary>)` without touching it.
 
 ## 0.4: Execute Choice
+
+**Delete the marker** means `rm .claude/wip.md`, as `_implement-pipeline.md` → "Crash safety" says.
 
 **If Resume:**
 
@@ -92,9 +94,9 @@ A `Stopped: <reason>` line under `## Started`: the agent waits for an answer. Ta
 
 Then check the Phase field in wip.md to determine where execution was interrupted:
 
-For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
+For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first; when it is `findings`, `.claude/commands/_fix-findings.md`: its "Resuming" says which findings are done, and replaces the phases below up to 5. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
-- **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete wip.md and continue to Phase 5 (bookkeeping).
+- **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete the marker (below) and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix`: run 8.1 and 8.1.1 from the start: `wip-commits.py squash` finishes a squash that died, drops a checkpoint commit that is left, and does nothing when all is done. Then 8.1.5.
 
 - **All other phases (3, 4, etc.):**
@@ -107,8 +109,8 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
   - Exit 1: nothing was changed. Show its lines (another branch, commits that are not the run's, a missing checkpoint) with what they say to do, and stop with the marker in place. A `pushed` line alone: ask whether the branch may go back behind its remote; yes: run it again with `--pushed-ok`.
   - Exit 2: git or the marker failed it, perhaps after the first repository was done. Show the message and stop with the marker in place; run again, it goes on where it stopped.
   - Exit 0: tell the user where each branch was, each stash it names, the edits that are only in the stash, and what it left in place; a retry in wrapper mode needs a nested repository deleted first ("Clean Start").
-- **fix**: set wip.md's `Bug file:` back to `Open` when there is one
-- Delete `.claude/wip.md`
+- **fix**: set each `Bug file:` of wip.md back to `Open`
+- Delete the marker
 - Re-run the calling command from PHASE 1:
   - `implement`: re-run the interrupted task, `/frg:implement [Feature]/[N]` (wip.md's `Feature:` and task number); when the arguments were a batch or named another task, then, once it completes, run `/frg:implement` with them
   - `fix`: re-run `/frg:fix [same arguments]`
@@ -116,11 +118,11 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
 **If Rollback and skip/abandon:**
 - The same rollback as above
 - **implement only**: Update the task file — set status back to `Pending`. Inform user the task is pending.
-- **fix**: set the `Bug file:` of wip.md back to `Open` when there is one. Inform user the state is cleared and they can handle it manually.
-- Delete `.claude/wip.md`
+- **fix**: set each `Bug file:` of wip.md back to `Open`. Inform user the state is cleared and they can handle it manually.
+- Delete the marker
 
 **If Keep changes, mark manual / clear marker:**
-- Delete `.claude/wip.md` only
+- Delete the marker only
 - Do nothing else
 - **implement**: Inform user: "WIP marker cleared. Git state untouched. The task is not marked Complete: update its file and `tasks/README.md` when you are done."
 - **fix**: Inform user: "WIP marker cleared. Git state untouched." With a `Bug file:`, add that the bug still says In Progress.

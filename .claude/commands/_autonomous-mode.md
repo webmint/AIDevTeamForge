@@ -18,7 +18,7 @@ When rule 1 or 2 fails, the command keeps its interactive form, even when the us
 ## STOP Conditions
 
 Stop, report, and wait for the user:
-1. A product decision the sources do not answer and that is costly to reverse (scope, money or legal semantics, data loss). DIRECT surfaces the request record does not answer yet are STOP 1: only the user answers them (point `intent`).
+1. A product decision the sources do not answer and that is costly to reverse (scope, money or legal semantics, data loss). DIRECT surfaces the request record does not answer yet and serious defects that no criterion forbids are STOP 1: only the user answers them (points `intent`, `defect`).
 2. An irreconcilable conflict between sources of truth, or a needed change to a constitution rule.
 3. Credentials, accounts, paid or external services: a push other than the routine one under "Pull Requests", any force push, merging a pull request or any merge into a remote branch, a deploy, a change to repository, CI or cloud settings or secrets. A local fast-forward of the default branch to its remote (`git merge --ff-only`) is routine.
 4. A system-level install (a package manager, a runtime, a global tool), or an environment problem the agent cannot fix. Project-local installs justified in `plan.md` or by a boundary done condition are routine.
@@ -69,7 +69,8 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `context` | `_multi-task-continuation.md` context health | Never pauses |
 | `recovery` | `_recovery.md` 0.3 | "Resume" its own marker on its own branch; files nobody claimed: the user is asked; else `blocked` |
 | `intent` | `_intent-check.md` → "Handling the Result" (`/frg:verify` Phase 3.5) | Unanswered DIRECT surfaces: STOP 1, `blocked (intent: …)` |
-| `bugs` | `/frg:verify` 9.3 | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
+| `defect` | `_serious-defect.md` (`/frg:review`, `/frg:verify`, `/frg:fix`) | A serious defect that no criterion forbids: an `ask` line; the user answers |
+| `bugs` | `_verify-issues.md` (`/frg:verify` Phase 9) | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
 | `fix-scope` | `/frg:fix` 1.3 | STOP 1: `blocked`, recommend `/frg:research` |
 | `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` (a change spec) | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
@@ -85,7 +86,7 @@ The breakdown's HARD GATE self-approves only after its independent gate (`_indep
 ## What Every Runner Follows
 
 - **Run the skill**: a phase runner invokes the Forge command its prompt names (Skill tool) and runs it to completion, applying "When It Applies" and, at each interactive point, the text at the place the index names. It launches the command's specialist agents itself.
-- **Nested agents in the foreground**: launch every agent without `run_in_background`, so its report comes back as the tool result; parallel agents are several Agent calls in one message. A check that may outlast the Bash timeout gets a longer `timeout`. Before you hand back, no background command of yours still runs: Claude Code stops it at the hand-back and its result is lost. Wait for one with a short foreground command (`sleep 90`, again until its notification has come), never with a loop or a background timer. `.claude/hooks/forge/nested-wait-guard.py` refuses an agent launched in the background, and a hand-back while something is pending.
+- **Nested agents in the foreground**: launch every agent without `run_in_background`, so its report comes back as the tool result; parallel agents are several Agent calls in one message. A check that may outlast the Bash timeout gets a longer `timeout`. Before you hand back, no background command of yours still runs: Claude Code stops it at the hand-back and its result is lost. Wait for one with a short foreground command (`sleep 240`, again until its notification has come), never with a loop, a background timer or many short polls. `.claude/hooks/forge/nested-wait-guard.py` refuses an agent launched in the background, and a hand-back while something is pending.
 - **Check output stays out of context**: run every check (type check, lint, tests, build) through `scripts/forge/gate.sh <name> -- <command>`; read the log only with a targeted search, to diagnose a failure.
 - **Searches on the light model**: launch read-only codebase searches as `subagent_type: Explore` with the Agent tool's `model` set to `MODEL_LIGHT` of `.claude/project-config.json` (missing = `haiku`). A long file you only need to locate something in: the same. What the command tells you to read, and what you review or change, you read yourself.
 - **Reading budget**: read each file once per run, and only the part you need (`offset`/`limit`, a heading, `grep`) unless you need all of it; re-read it only when it changed since. A Bash command whose output may run past ~50 lines (other than the checks, which go through `gate.sh`) writes to a file that you read with `tail` or `grep`.
@@ -97,23 +98,20 @@ The breakdown's HARD GATE self-approves only after its independent gate (`_indep
 - **Write refused**: when the harness refuses a runner's Write of `summary.md` (or another report), return its full content with `status: blocked (write refused: <path>)`; the conductor saves it verbatim, commits it, and resumes the runner.
 - **Open items**: a finding the unit does not fix (deferred Warning or one whose fix was reverted, a real defect in code outside the change, recorded-only finding, follow-up) goes under `## For the register` in the run report, one line each with its severity. `/frg:finalize` checks them all at the end.
 
-**Run report**: `specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>].md` (`-<n>`: a `fix`, the next free number) (a research runner: the research report itself). It covers what was done, the gate details, the review findings with their dispositions, the self-approval notes, and one line `binding: <keys of .claude/quality-profile.json the phase read; "(unset)" after a key that fell back> | none`.
+**Run report**: `specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>].md` (`-<n>`: a `fix`, the next free number) (a research runner: the research report itself). It covers what was done, the gate details, the review findings with their dispositions, and the self-approval notes.
 
-**Result block** — the runner's entire final message, at most 11 lines:
+**Result block** — the runner's entire final message, at most 9 lines:
 ```
 phase: <phase>[ task NNN | wave W<n>]
 spec: <specs/<KEY|NNN>-slug>
 status: done | blocked (<reason>) | failed
 artifacts: <paths created or changed; the last commit's short sha>
 gates: <name=exit (counts)>, …[; quality: <the line of escapes.md, closing only>]
-decisions logged: <n> in <file> | none
 blockers: <one line each, with its STOP number, finding id, or severity and location; past the line cap, Criticals first, then "+<n> more: <report path>"> | none
-duration: <h:mm>
 nested: all completed (<n>) | none | pending <ids> (a STOP only)
 next: <exact next command>
 follow-ups: "<request>"; … (the other requests of a split, point `scope`) | none
 ```
-- `duration` is the runner's own wall time (`date -u` at its start and before it returns).
 - `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `blocked (user gate …)`, `blocked (write refused …)`) comes after that work has ended.
 - The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
 - `follow-ups` holds only the other requests of a split, each written as the user will start it; open items go under `## For the register`.
@@ -133,10 +131,10 @@ Launched by the conductor when its own rebase of the spec branch hit conflicts a
 - `pr`: the closing runner stops after `/frg:finalize` and returns `blocked (user gate pr)` with a `## Pull request` section in its run report: the branch, the squash commit's subject (the title), the body path `specs/<KEY|NNN>-*/summary.md`, the review and verify outcome in one line each, its **Clean** line and the open items (both `/frg:finalize` Phase 4). After the user's yes, or unasked (`PR_APPROVAL`), a **pr-open** runner pushes the spec branch by name, without force (`git push -u <PUSH_REMOTE> <branch>`, remote default `origin`), and opens a pull request into `DEFAULT_BRANCH` (`gh pr create --base <DEFAULT_BRANCH> --head <branch> --title "<the squash commit's subject, or the user's title>" --body-file specs/<KEY|NNN>-*/summary.md`). Before the push it runs `gh pr list --head <branch> --state all`: when one exists it opens none and returns its URL and state. It writes no run report and commits nothing; the PR URL goes into `artifacts:`. Wrapper mode: this is the wrapper repository's pull request only; the user pushes the source branch (`_source-repo.md` → "Push").
 - **`PR_APPROVAL`** (`ask` | `auto`; anything else = `ask`; no effect with `MERGE_MODE` `local`): with `auto` the conductor opens a clean feature's pull request without asking (`/frg:finalize` Phase 4, "Clean"); `DELIVERY_GATES` `all` wins over it.
 - Only the user merges. An open pull request is never force-pushed and gets no new commit.
-- **Update** (a rebase because the default branch moved, a fix after red CI, or fixes chosen after the pull request's review), run by a PR update runner after any `/frg:fix` runner landed its commits on the spec branch:
+- **Update** (a rebase because the default branch moved, a fix after red CI, or fixes chosen after the pull request's review), run by a PR update runner after the `/frg:fix` runners landed its commits on the spec branch:
   1. `git fetch <PUSH_REMOTE>`; `git switch -c <branch>-r<n>` (the next free `n`); `git rebase -q <PUSH_REMOTE>/<DEFAULT_BRANCH>` when it moved (a conflict that is not mechanical: `blocked`).
   2. Squash to one commit with the original message: `git reset --soft $(git merge-base HEAD <PUSH_REMOTE>/<DEFAULT_BRANCH>)`, then `git commit -q -C <the old pull request's squashed commit>`.
-  3. Re-run the checks `/frg:verify` ran (through `gate.sh`); a failure is `blocked`.
+  3. The checks `/frg:verify` ran, through `gate.sh` with `--reuse`; a failure is `blocked`.
   4. `git push -u <PUSH_REMOTE> <branch>-r<n>`; `gh pr create` as above with `--head <branch>-r<n>`; `gh pr close <old> --comment "Superseded by #<new>"`.
 - Branch names start with a prefix of `PUSH_BRANCH_PREFIXES` (space-separated; default `spec/ fix/ refactor/ chore/`).
 - The push guard (`.claude/hooks/forge/push-guard.py`) denies other pushes, force pushes, tags, remote deletions, `gh pr merge`, `gh api` writes, settings and secret writes, and workflow dispatches. It stops accidents, is no security boundary and passes a command when it fails: the rules above bind whether or not it fires. A denial is final: no alias, other shell, interpreter, script or config edit around it; report the blocked action instead.

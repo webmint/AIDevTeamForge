@@ -1,0 +1,162 @@
+"""Rules of the 1.81.0 release: work that was repeated after the build runs once, and nothing is checked less for it.
+
+Before it one run per finding, a full review after every small fix, and the same tests again on the same code were a
+large part of a feature's cost. Each test reads the step that carries a rule and fails when the rule is gone.
+
+Run: python3 -m unittest discover -s tests/templates -v
+"""
+import os
+import re
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+COMMANDS = os.path.join(REPO, ".claude", "commands")
+
+
+def read(*parts):
+    with open(os.path.join(*parts), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def command(name):
+    return read(COMMANDS, name)
+
+
+def section(name, heading):
+    """The text below a heading, up to the next one of the same or a higher level."""
+    level = len(heading) - len(heading.lstrip("#"))
+    return re.split(r"^#{1,%d} " % level, command(name).split(heading + "\n", 1)[1], maxsplit=1, flags=re.M)[0]
+
+
+def line(text, start):
+    """The one line that starts so."""
+    found = [row for row in text.split("\n") if row.startswith(start)]
+    assert len(found) == 1, f"{len(found)} lines start with {start!r}"
+    return found[0]
+
+
+def parts():
+    names = [name for name in os.listdir(COMMANDS) if name.startswith("_")]
+    return names + ["frg/" + name for name in os.listdir(os.path.join(COMMANDS, "frg"))]
+
+
+class SeveralFindingsOneRun(unittest.TestCase):
+    def test_fix_sends_several_findings_to_the_part(self):
+        self.assertIn("read `.claude/commands/_fix-findings.md` now", line(section("frg/fix.md", "### 1.0: Input Detection"), "**Several findings.**"))
+
+    def test_each_finding_has_a_diagnosis_and_an_outcome(self):
+        text = section("_fix-findings.md", "## Outcomes")
+        for outcome in ("fixed", "not true", "not fixed", "ask", "not started"):
+            self.assertRegex(text, rf"(?m)^- `<id>: {outcome}")
+        self.assertRegex(text, r"one finding never stops the others")
+        self.assertRegex(section("_fix-findings.md", '## Diagnoses (adds to "Load Context", "Scope Check" and Phase 2)'),
+                         r"the evidence rule of 2\.4 holds for each finding by itself")
+
+    def test_a_false_finding_needs_the_code_and_a_second_reader(self):
+        self.assertRegex(command("_fix-findings.md"), r"Never because the spec asks for the behaviour or a test expects it")
+        self.assertRegex(section("_second-pass.md", "## Review"), r"without what `accepted\.md` says")
+
+    def test_checks_review_and_test_assessment_run_once(self):
+        self.assertRegex(command("_fix-findings.md"), r"Phases 5 \(Verify\), 6 \(Code Review\), 7 \(Test Assessment\) and 7\.5 run once, over the combined change")
+
+    def test_a_resumed_run_knows_what_is_done(self):
+        self.assertIn("State: pending", command("_fix-findings.md"))
+        self.assertRegex(section("_fix-findings.md", "## Resuming (`_recovery.md` 0.4)"), r"never launch its agent again")
+        self.assertIn("_fix-findings.md", command("_recovery.md"))
+
+    def test_every_caller_starts_one_runner(self):
+        outcomes = section("frg/conduct.md", "## Runner Outcomes")
+        self.assertRegex(line(outcomes, "- **A fix round**"), r"\*\*one\*\* `fix` runner gets them all.*`not started` go to the next runner of the same round")
+        self.assertRegex(line(outcomes, "- **`/frg:verify` files bugs**"), r"all its bug files")
+        self.assertRegex(command("_review-after-pr.md"), r"\*\*Fix\*\*: one `fix` runner for all the chosen findings")
+        for name in parts():
+            self.assertNotRegex(command(name), r"one `fix` (runner )?per (finding|bug|chosen)", name)
+
+
+class SecondPass(unittest.TestCase):
+    def test_both_commands_read_it_and_note_the_code_they_saw(self):
+        for name, field, report in (("frg/review.md", "Reviewed", "_review-report.md"), ("frg/verify.md", "Verified", "frg/verify.md")):
+            self.assertRegex(command(name), r"exists, read `\.claude/commands/_second-pass\.md` now", name)
+            self.assertIn("code-state.py mark --base <base>", command(name), name)
+            self.assertRegex(command(report), rf"(?m)^\*\*{field}\*\*: \[the line of", name)
+
+    def test_when_everything_is_looked_at_again(self):
+        text = section("_second-pass.md", "## What Changed")
+        for cause in ("a public contract", "what is stored", "who has access", "a rebase that changed the reviewed code", "when you are not sure"):
+            self.assertIn(cause, text)
+
+    def test_the_scripts_still_see_the_whole_change(self):
+        self.assertRegex(section("_second-pass.md", "## Review"), r"\*\*Phases 4\.5–4\.7\*\* run on the whole change")
+
+    def test_a_carried_row_says_so(self):
+        self.assertIn("carried over from <date>", section("_second-pass.md", "## Verify"))
+
+
+class SeriousWarnings(unittest.TestCase):
+    def test_they_are_fixed_in_the_round_and_hold_nothing(self):
+        now = line(command("_review-report.md"), "- **Fix now**")
+        for kind in ("every Critical", "Medium security", "behaviour the user sees", "about data", "no test would fail for", "false sentence"):
+            self.assertIn(kind, now)
+        rule = line(section("frg/conduct.md", "## Runner Outcomes"), "- **`/frg:review` findings**")
+        self.assertRegex(rule, r"Warnings and security Mediums get the first round only.*never holds the spec nor counts toward STOP 6")
+
+
+class ChecksOnce(unittest.TestCase):
+    def test_every_repeated_check_asks_for_the_proof(self):
+        for name, sign in (("_implement-pipeline.md", "gate.sh <GATE>-<check> --reuse --"), ("_multi-task-continuation.md", "gate.sh batch-build --reuse --"),
+                           ("_multi-task-continuation.md", "gate.sh batch-test --reuse --"), ("frg/verify.md", "gate.sh verify-<check> --reuse --")):
+            self.assertIn(sign, command(name), name)
+        self.assertRegex(command("_implement-pipeline.md"), r"No `--reuse` where a test has to fail or a check needs a running service")
+
+    def test_verify_runs_the_long_checks_before_it_reads(self):
+        text = command("frg/verify.md")
+        self.assertLess(text.index("## PHASE 0: Long Checks First"), text.index("## PHASE 1: Load Context"))
+        self.assertRegex(section("frg/verify.md", "## PHASE 0: Long Checks First"), r"before you read anything else.*(?s:.)*in \*\*one\*\* call")
+
+
+class DocumentationOnce(unittest.TestCase):
+    def test_a_fix_before_the_closing_leaves_it_to_finalize(self):
+        self.assertRegex(section("frg/fix.md", "## PHASE 7.5: Documentation Update"), r"Skip this phase when .*not finalized yet.*(?s:.)*`summary\.md`")
+        self.assertNotIn("A change spec skips this phase", command("frg/finalize.md"))
+
+
+class BreakdownScript(unittest.TestCase):
+    def test_the_breakdown_runs_it_and_the_reviewer_gets_it(self):
+        self.assertIn("check-breakdown.py specs/", section("frg/breakdown.md", "## PHASE 4: Save the Breakdown"))
+        self.assertIn("gates/breakdown-check.txt", line(command("_independent-gate.md"), "| breakdown-gate |"))
+        self.assertRegex(command("_independent-gate.md"), r'decide each "cannot tell" line')
+
+
+class UnreadOutputs(unittest.TestCase):
+    def test_nobody_writes_them(self):
+        for name in parts():
+            text = command(name)
+            for sign in ("spec-hash.txt", "decisions logged:", "duration: <", "`binding:", "completion summary", "Documentation Impact"):
+                self.assertNotIn(sign, text, name)
+
+
+class SeriousDefect(unittest.TestCase):
+    def test_it_is_asked_and_only_the_user_closes_it(self):
+        text = command("_serious-defect.md")
+        for kind in ("data is lost", "wrong state", "a dead end"):
+            self.assertIn(kind, text)
+        self.assertIn("Nothing smaller is asked", text)
+        self.assertRegex(text, r"chose exactly this consequence")
+        self.assertRegex(line(text, "**Autonomous mode**"), r"never answered from the sources and never closed")
+
+    def test_every_step_that_closes_a_finding_reads_it(self):
+        for name in ("_review-report.md", "frg/verify.md", "frg/fix.md", "_fix-findings.md", "_implement-pipeline.md"):
+            self.assertIn("_serious-defect.md", command(name), name)
+        self.assertIn("### Known and left", command("frg/finalize.md"))
+
+
+class CrashMarker(unittest.TestCase):
+    def test_it_is_deleted_by_a_command_of_its_own(self):
+        self.assertRegex(line(command("_implement-pipeline.md"), "3. **Crash safety**"), r"`rm \.claude/wip\.md`, always a command of its own")
+        for name in parts():
+            self.assertNotRegex(command(name), r"(rm (-f )?\.claude/wip\.md[^`\n]*(&&|;)|(&&|;) *rm (-f )?\.claude/wip\.md)", name)
+            self.assertNotRegex(command(name), r"(?m)^\W*Delete `\.claude/wip\.md`", name)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,80 @@
+---
+disable-model-invocation: true
+user-invocable: false
+---
+# The Review Report: Ids, What Is Fixed Now, Format
+
+Read by `/frg:review` PHASE 5, before it writes `specs/<feature>/review.md`.
+
+A constitution violation from any agent is Critical, never lowered. A finding that the user chose to leave (`_serious-defect.md`) is listed as `known, left by the user (Q-N)` and stands in neither list below.
+
+Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole report; the lists at its top name them:
+- **Fix now**: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion that no test would fail for. The other Warnings are open items.
+- **Ask**: a finding, or an `ask` line of the Completion Notes, that you would close or leave open because the spec asks for the behaviour or does not mention it, and that is serious: `.claude/commands/_serious-defect.md`, read then. It stays out of **Fix now** until the user has chosen "fix now"; interactive: ask before you write the report.
+
+```markdown
+# Review Report: [<KEY|NNN>-feature-name]
+
+**Date**: [date]
+**Spec**: [spec file path]
+**Changed files**: [count]
+**Reviewed**: [the line of PHASE 1 step 7: `commit …, base …, code …`]
+**Scope**: [full | what `_second-pass.md` says]
+**Fix now**: [ids | none]
+**Ask**: [ids | none]
+
+## Security Review
+
+- Critical: [N] | High: [N] | Medium: [N] | Info: [N]
+
+[For each finding:]
+- **REV-[N] [Severity]** — [file path]: [description]
+  Recommendation: [suggested fix]
+
+## Performance Review
+
+- High: [N] | Medium: [N] | Low: [N]
+
+[For each finding:]
+- **REV-[N] [High/Medium/Low]** — [file path]: [description]
+  Recommendation: [suggested optimization]
+
+## Test Assessment
+
+- AC items with test coverage: [N] of [M]
+- Verdict: ADEQUATE / GAPS FOUND
+
+[For each gap or weak test:]
+- **REV-[N] [Severity]** — [AC-N or file:line]: [what is missing or what the test would not notice]
+
+## Adoption Check
+
+- Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
+- Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
+- Project checklist items failed: [each: **[severity]** — [id] [file:line]: [what fails]; "none"; "no project items"]
+
+[For each bypass:]
+- **REV-[N] [Critical / follow-up]** — [file:line]: [concept] derived outside `[single definition]`
+
+## Structural Check
+
+- Ratchets grown: [N] (Critical) | lowered: [names] | Copies added: [N] (Critical unless decided) | Hub edits: [N decided / M undecided]
+
+[For each finding:]
+- **REV-[N] [Critical / Warning / follow-up]** — [ratchet name, copy group regions, or hub path]: [what grew or was copied] — plan decision: [row or "none"]
+
+## Comment and Document Truth
+
+- Blocks listed: [N] | False sentences: [N] (Warning)
+
+[For each false sentence:]
+- **REV-[N] Warning** — [file:line]: "[the claim]" — the code: [what it does, file]
+
+## Follow-ups
+
+[Seam-first items for a later spec: bypasses in older code (one per concept) and undecided `new-hub` files. "None" when empty.]
+
+## Fixed since an earlier review
+
+[A rerun only: one line each, `[id] [severity] — [file]: [what it was]`, or `[id] [severity] — no defect: [file:line that shows it]`. Omit when empty.]
+```

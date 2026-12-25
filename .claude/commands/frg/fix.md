@@ -7,12 +7,13 @@ Lightweight workflow for diagnosing and fixing small bugs, and for building smal
 /frg:fix "description of the bug"
 /frg:fix "description" --file path/to/suspected/file.ts
 /frg:fix bugs/NNN-short-description.md
+/frg:fix specs/<KEY|NNN>-*/review.md [REV-1 REV-4]     (several findings; also several bug files)
 /frg:fix specs/<KEY|NNN>-*          (a change spec)
 /frg:fix "a small change"
 ```
 
 ## Arguments
-- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
+- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, a report with the ids of its findings (none: those of its **Fix now** line), several bug files, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
 
 ## When to Use /frg:fix, and When a Spec
 
@@ -43,7 +44,9 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 ### 1.0: Input Detection
 
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's input is a bug (a file, a finding or a CI failure) or a change spec.
+**Several findings.** The input names a report or more than one finding: read `.claude/commands/_fix-findings.md` now. Its sections replace or add to the steps they name by heading; every other step runs once, for the whole run.
+
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's input is a bug (a finding or a CI failure), several findings, or a change spec.
 
 **Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
 
@@ -140,6 +143,8 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 
 When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope check again first.
 
+A finding you would close because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md` first; a serious one is asked.
+
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
@@ -235,37 +240,11 @@ If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pip
 
 **Change:** it also checks that the tests asserting Now were updated and that After's test names the criterion it proves (change spec) or the After behaviour (direct change).
 
-## PHASE 7.5: Documentation Update (MANDATORY)
+## PHASE 7.5: Documentation Update
 
-Update `.claude/wip.md` — change Phase to `7.5 (Documentation)`.
+Skip this phase when the fix belongs to a feature that is not finalized yet: `/frg:finalize` documents the whole feature, its fixes included. That is so when `specs/<directory>/` has no `summary.md`, `<directory>` being that of the branch `spec/<directory>`, of the report, of the bug's **Feature** or of the change spec.
 
-### 7.5.1: Launch Tech-Writer
-
-Launch the **tech-writer** agent (not installed: a `general-purpose` agent) with this prompt:
-
-```
-A bug fix changed these files. Evaluate whether documentation needs updating.
-
-## Bug Context
-[Bug description and root cause from Phase 2.4]
-
-## Files Changed
-[List of changed files]
-
-## Existing Docs
-[Output of `project-docs.py index --for <changed files>`]
-
-## Instructions
-1. Read each changed file and determine if any public API signatures, documented behavior, or user-facing output changed
-2. If so: fix doc comments it made wrong (add none) and the document, or write one for a new area, as `.claude/commands/_project-docs.md` says (read it first; stamp the document last)
-3. If the fix only restores previously-documented behavior or is purely internal: report "No doc update needed" with justification, and stamp the documents above that still hold
-
-Use the document-when/skip-when criteria from the tech-writer workflow.
-```
-
-### 7.5.2: Commit
-
-If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`). If it changed a source file (a doc comment), run the type check and lint of "Verify" (checks 2 and 3) on it first; a failure goes to its self-repair loop.
+Otherwise (a standalone fix, a fix after the closing): change Phase in `.claude/wip.md` to `7.5 (Documentation)`, read `.claude/commands/_fix-docs.md` and run it.
 
 ## PHASE 8: Report & Clean Up
 
@@ -298,7 +277,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 
 ### 8.2: Delete WIP Marker
 
-Delete `.claude/wip.md`.
+`rm .claude/wip.md`, as `_implement-pipeline.md` → "Crash safety" says.
 
 ### 8.3: Present Report
 
@@ -316,7 +295,7 @@ Delete `.claude/wip.md`.
 
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 
-**Documentation**: [updated [document] / none — justification]
+**Documentation**: [updated [document] / none — justification / at `/frg:finalize`]
 
 **Commit**: `fix([area]): [description]`
 ```

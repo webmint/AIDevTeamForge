@@ -244,7 +244,7 @@ Update `.claude/wip.md` — change Phase to `4 (Complete)`.
 
 Commit the task files and the review record, with the run's files still uncommitted: run `_implement-pipeline.md` → "WIP Commit" (`complete`). The task-review guard hook refuses it unless the review record covers this code.
 
-Delete `.claude/wip.md`.
+`rm .claude/wip.md`, as `_implement-pipeline.md` → "Crash safety" says.
 
 ### 4.3: Report
 

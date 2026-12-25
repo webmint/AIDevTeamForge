@@ -63,6 +63,9 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    ### Values still to be given
    - [each open question of the spec, or plan row, that is the user's to give: the value, the setting that reads it, what does not work without it]
 
+   ### Known and left
+   - [each serious defect the user left or made its own feature (`history.md`, source `serious defect`), in words; the second kind with its `/frg:research` command]
+
    ### Structural follow-ups
    - [from `review.md`: the Warning and follow-up items of "Structural Check" and every item of "Follow-ups", seam first]
 
@@ -84,7 +87,7 @@ Records where each defect of this feature came from and which gate should have s
 1. **Collect** every defect found during this feature:
    - gate findings that required a fix (`specs/<KEY|NNN>-*/gates/*.md`, Dispositions `fixed`);
    - code-review Critical findings in the task Completion Notes;
-   - `review.md` findings that required a fix, those under its `## Fixed since an earlier review` too;
+   - `review.md` findings that required a fix, those under its `## Fixed since an earlier review` too (not `no defect`);
    - bug files in `bugs/` whose `**Feature**:` points at this spec (the `/frg:verify` triage);
    - any defect the user reported in this session.
 2. **Record** each one in `specs/<KEY|NNN>-*/escapes.md`:
@@ -119,27 +122,25 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 ## PHASE 2: Feature Documentation
 
-A change spec skips this phase: `/frg:fix` documented the change.
-
-Launch the **tech-writer** agent to generate or update feature-level documentation in `docs/`.
+Launch the **tech-writer** agent to bring `docs/` in line with the feature.
 
 Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
 
 Provide the agent with:
 1. The feature spec (what was built and why)
-2. The feature's `plan.md` (architecture decisions and data flow)
+2. The feature's `plan.md` (architecture decisions and data flow; a change spec has none)
 3. The changed files (Phase 1 step 4)
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
 5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none, as its section 'A New Document' says. Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
 
 Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
-If the tech-writer determines no feature-level docs are needed (internal refactoring, no public-facing changes), accept the justification; the covering documents it stamped are still committed.
+The tech-writer may justify that no document is needed; the documents it stamped are still committed.
 
 If the tech-writer agent fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
 ```
 ⚠️ Tech-writer failed: [error]. Feature docs may be incomplete.
-Proceeding with squash — you may need to manually write/update docs after PR creation.
+Going on with the squash: check the docs by hand after the PR.
 ```
 
 If documentation was created or updated, a document only stamped included, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
@@ -149,7 +150,7 @@ git add docs/ [corrected source files] && git commit -m "[WIP] Feature docs: [fe
 
 ## PHASE 2.5: Pre-Scaffolding Notes
 
-Greenfield projects only. Search for the token `<!-- default, update after scaffolding -->` in `CLAUDE.md`, `.claude/project-config.json` and `.claude/agents/*.md`. If there are no hits, skip this phase.
+Greenfield projects only. Search `CLAUDE.md`, `.claude/project-config.json` and `.claude/agents/*.md` for the token `<!-- default, update after scaffolding -->`. No hits: skip this phase.
 
 For each hit, check whether this feature created what the text describes (the command now exists, the planned path now exists):
 - **Created**: replace the default text with the real value (the real command from `package.json` or the build file, the real path) and remove the token. Update `project-config.json` with the same value, so the next `update.sh` substitutes it into the agents and `CLAUDE.md` too.
@@ -169,7 +170,7 @@ Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single cl
 python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat([feature-name]): [spec title — 1-2 sentences from spec overview]"
 ```
 The message follows the **Commit Convention** section in CLAUDE.md (format and attribution rules). With the options of Phase 1, if any.
-- `pushed`: some of the commits are on a remote, as last fetched; they stay as they are. Warn the user: "WIP commits have already been pushed. Squash skipped to avoid rewriting shared history. Consider an interactive rebase before creating a PR."
+- `pushed`: some of the commits are on a remote, as last fetched; they stay as they are. Warn the user: "WIP commits are pushed already: no squash, to keep shared history. Consider an interactive rebase before the PR."
 - Exit 1: nothing was changed; show its lines (a hook's refusal among them) and stop. Exit 2: git failed; show its message and stop. Run again, `/frg:finalize` goes on from here.
 
 **Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with `--feature specs/<directory>` and the first 1–2 sentences of the spec overview (Phase 1 step 1) as the description.
@@ -212,7 +213,7 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 **Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in code outside the change ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
 
 **Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
-- `verification.md` says APPROVED, and `review.md` exists and lists nothing that `/frg:review` wants fixed before `/frg:verify` (a Critical, a High security finding, a false sentence).
+- `verification.md` says APPROVED, and `review.md` exists and its **Fix now** line is `none` (a report without the line: no Critical, no High security finding, no false sentence), and so is its **Ask** line.
 - This command finished: the work commits of every repository are squashed, the documentation is written or not needed.
 - Every check of `/frg:review`, `/frg:verify` and this command that the project has set up ran to its end. An agent that failed, a denied command, tests skipped or criteria only read in code because something was not reachable: not clean. A check the project has not set up, or switched off, is no obstacle.
 - No open item needs the user's decision or a value from the user. The others (Warnings, Info, a check by hand, a defect in existing code) are no obstacle.

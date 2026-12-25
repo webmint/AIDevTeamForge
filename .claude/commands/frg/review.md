@@ -20,11 +20,15 @@ Launches specialist review agents (security, performance, test assessment) and r
 2. Read the feature's `plan.md` (architecture decisions and "Runtime" for PHASE 3, the Reuse Map for 4.5, "Copies and Hubs" for 4.6)
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/` — extract:
    - Task titles and completion status
-   - Completion Notes (files changed, deviations)
+   - Completion Notes (files changed, deviations, findings marked `ask`)
 4. Read `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review`."
 5. Read `.claude/memory/MEMORY.md` (for known pitfalls, security patterns, and performance anti-patterns from prior work)
 6. `<base>` is `git merge-base HEAD <ref>` (wrapper mode: run in the Source Root, `git -C <Source Root>`, as is the ref check), `<ref>` the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]` (from `.claude/project-config.json`). Wrapper mode with `sourceIntegrationRef` unset: first `_source-repo.md` → "Base Branch". The changed files: `git diff --name-only <base> -- . ':(exclude)specs' ':(exclude)bugs' ':(exclude)research' ':(exclude)audits' ':(exclude)decompositions' ':(exclude).claude' ':(exclude)CLAUDE.md' ':(exclude)constitution.md'` (wrapper mode: in the Source Root and without the exclusions: Forge's records are not there, and a folder with such a name is the client's code)
+
+7. `python3 scripts/forge/code-state.py mark --base <base>` prints the code this review sees: the report's **Reviewed** line.
+
+**A second review**: when `specs/[feature]/review.md` exists, read `.claude/commands/_second-pass.md` now: it says which of the phases below run, and on what.
 
 **Completeness warning**: Read `specs/[feature]/tasks/README.md`. If any Task Index row has Status other than `Complete`:
 ```
@@ -48,9 +52,6 @@ Provide the agent with:
 
 Instruct the agent: "If any finding involves a constitution rule violation, mark it Critical regardless of other severity factors."
 
-
-Collect the agent's findings with severity levels (Critical, High, Medium, Info).
-
 If the agent doesn't exist, skip this phase and note in the report: _Skipped — no security-reviewer agent configured._
 
 ## PHASE 3: Performance Review
@@ -63,9 +64,6 @@ Provide the agent with:
 3. The plan's architecture decisions and its "Runtime" section (from `plan.md`, for context on expected data flow; a plan with no "Runtime" section (older plans): say so)
 4. Relevant entries from MEMORY.md (known performance anti-patterns)
 5. The scale questions: "For each entry point and write path the changed files add or change: N+1 queries; independent remote calls made one after another; a write path or entry point with no Runtime row. Check the code against each Runtime row: every layer that can run a write twice, what a second attempt returns after the first took effect (committed or sent, also past a deadline the caller saw fail), what delivers a failed delivery again, who learns of a failure without polling, and the worst case against the platform limit at the row's scale. Without a Runtime section, answer the same questions from the code for each such path; a missing row is then not a finding. Rate each finding High, Medium or Low."
-
-
-Collect the agent's findings with impact levels (High, Medium, Low).
 
 If the agent doesn't exist, launch the **code-reviewer** agent instead, with the same five items and "Answer only the scale questions"; its `### Performance` findings fill the report's "Performance Review", which notes: _Covered by the code reviewer; no performance-analyst agent configured._ If neither agent exists, skip this phase and note in the report: _Skipped — no performance-analyst or code-reviewer agent configured._
 
@@ -80,7 +78,6 @@ Provide the agent with:
 4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
 5. How each criterion is proven: the levels in the Serves column of the plan's Build Order (`AC-7 (manual)`); a change spec: the test decision in its criteria or its Decisions
 
-
 The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). Instruct it: "Rate each gap and weak test Critical, Warning, Suggestion or Info, on this scale: a test that cannot fail for a plausible break is a Warning, and Critical when it is a criterion's only proof; a criterion that no test proves is Critical too, unless input 5 verifies it another way (a command, a manual check), or gives no level and no automated test could observe it: then Info."
 
 If the agent doesn't exist, skip this phase and note in the report: _Skipped — no qa-engineer agent configured._
@@ -94,7 +91,6 @@ Launch the **code-reviewer** agent (or, when it does not exist, do it yourself a
 2. The spec's new exports: `python3 scripts/forge/new-exports.py --base <base>`, and the registry's forbidden forms in the files the spec changes: `python3 scripts/forge/check-canonical-sources.py --forbidden --base <base>` (an `added` line is a bypass in this spec, and so is a `kept` line inside code the spec changed or wraps; another `kept` line is older code; any line may be shown not to be that concept).
 3. The project's own items of `.claude/checklists/task-review.md`, pasted whole (those whose origin is neither `seed` nor `field`), unless its `**Gate**:` line says `off` or there are none: "Check the spec's diff against each item too; report each failed one by its id, with the severity it names, else by the effect of the defect."
 4. Instruction: "Read the spec's diff (`git diff <base>` over the search scopes). For every registry concept that the diff's added or changed lines compute, decide, enumerate, bound or format, in exported and file-local code alike, read its row (`python3 scripts/forge/check-canonical-sources.py --rows '<concept>'`) and confirm that code goes through the row's single definition; another derivation, a redeclared constant or literal, or a copy of its rule is a bypass. A line the diff adds or changes is this spec's code, also when it extends, generalizes or keeps using older code: a changed line that calls a local copy of a registered helper, or reads a local copy of a registered constant, is a bypass in this spec, not in older code. List the concepts you matched to the diff. For every registry row the spec added or changed, also search the scopes by name, signature and meaning for other derivations of the same concept, outside its single definition. For every `reuse` or `extend` row of the Reuse Map, confirm the code consumes the named source. Where the per-task code reviews already searched a new export (their new-exports check), reuse that result; search the rest. Report each hit with file:line and whether the hit is in this spec's changed files or in older code."
-
 
 Findings:
 - A bypass in this spec's code (a derivation outside the single definition, a Reuse Map `reuse` row the code does not follow, a new export that duplicates an older source): **Critical**, fixed before `/frg:verify`.
@@ -120,82 +116,18 @@ A comment that names other code (its readers, callers, targets, the rule it foll
 
 Launch the **code-reviewer** agent separately from PHASE 4.5 (or, when it does not exist, do it yourself and note in the report: _Covered by the main session; no code-reviewer agent configured._), with only the list (over about 20 KB: the command that prints it, which the agent runs and reads in parts), "Report only: change no file." and this instruction: "The code in this checkout is the final code. For each listed block, read the definitions it names in their final form (the current definition, not an old migration) and decide whether every sentence about them is true now: reader, caller or target lists, counts, rules, conditions, orders, what a figure includes. Do not judge style, length or ids. Report each false sentence as `<path>:<line>: FALSE: <the claim, quoted briefly> | TRUE: <what the code does, with the file that shows it>`, then `checked <n> blocks, <k> false sentences`."
 
-
 Each false sentence is a **Warning**, fixed before `/frg:verify` (the fix is the true statement). Record the counts: blocks listed, false sentences.
 
 ## PHASE 5: Write Review Report
 
-Read `.claude/commands/_writing.md` → "Reports", then save the structured review report to `specs/[feature]/review.md` (a rerun overwrites it, but first moves each Critical, High and Warning of the old report that is gone now, and the lines of its last section, into the new one's last section: the escape analysis reads them); in it, a constitution violation from any agent is Critical, never lowered:
-
-```markdown
-# Review Report: [<KEY|NNN>-feature-name]
-
-**Date**: [date]
-**Spec**: [spec file path]
-**Changed files**: [count]
-
-## Security Review
-
-- Critical: [N] | High: [N] | Medium: [N] | Info: [N]
-
-[For each finding:]
-- **[Severity]** — [file path]: [description]
-  Recommendation: [suggested fix]
-
-## Performance Review
-
-- High: [N] | Medium: [N] | Low: [N]
-
-[For each finding:]
-- **[High/Medium/Low]** — [file path]: [description]
-  Recommendation: [suggested optimization]
-
-## Test Assessment
-
-- AC items with test coverage: [N] of [M]
-- Verdict: ADEQUATE / GAPS FOUND
-
-[For each gap or weak test:]
-- **[Severity]** — [AC-N or file:line]: [what is missing or what the test would not notice]
-
-## Adoption Check
-
-- Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
-- Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
-- Project checklist items failed: [each: **[severity]** — [id] [file:line]: [what fails]; "none"; "no project items"]
-
-[For each bypass:]
-- **[Critical / follow-up]** — [file:line]: [concept] derived outside `[single definition]`
-
-## Structural Check
-
-- Ratchets grown: [N] (Critical) | lowered: [names] | Copies added: [N] (Critical unless decided) | Hub edits: [N decided / M undecided]
-
-[For each finding:]
-- **[Critical / Warning / follow-up]** — [ratchet name, copy group regions, or hub path]: [what grew or was copied] — plan decision: [row or "none"]
-
-## Comment and Document Truth
-
-- Blocks listed: [N] | False sentences: [N] (Warning)
-
-[For each false sentence:]
-- **Warning** — [file:line]: "[the claim]" — the code: [what it does, file]
-
-## Follow-ups
-
-[Seam-first items for a later spec: bypasses in older code (one per concept) and undecided `new-hub` files. "None" when empty.]
-
-## Fixed since an earlier review
-
-[A rerun only: one line each, `[severity] — [file]: [what it was]`. Omit when empty.]
-```
+Read `.claude/commands/_review-report.md` and `.claude/commands/_writing.md` → "Reports", then save the report to `specs/[feature]/review.md` in that form (a rerun overwrites it, but first moves each Critical, High and Warning of the old report that is gone now, and the lines of its last section, into the new one's last section: the escape analysis reads them).
 
 Commit the review report:
 ```
 git add specs/[feature]/review.md && git diff --cached --quiet || git commit -m "[WIP] Review report: [feature-name]"
 ```
 
-**Autonomous mode**: a conductor runner lists every Critical, every High security finding (`/frg:verify` counts it Critical) and every Warning "fixed before `/frg:verify`" (PHASE 4.7) under `blockers:`, each with its severity and location (status `done`) and fixes nothing; the conductor runs one `/frg:fix` per listed finding (`/frg:conduct` → "Runner Outcomes").
+**Autonomous mode**: a conductor runner lists every finding of **Fix now** under `blockers:`, with its id, severity and location (status `done`), and each of **Ask** as `_serious-defect.md` says; it fixes nothing.
 
 ## PHASE 6: Present Summary
 
@@ -213,5 +145,5 @@ Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the
 
 Full report: specs/[feature]/review.md
 
-Next: [when there are Criticals (test gaps included), High security findings or Warnings "fixed before `/frg:verify`": "Fix each with `/frg:fix`, then"] run `/frg:verify` to validate acceptance criteria and render verdict.
+Next: [when **Fix now** names any: "`/frg:fix specs/[feature]/review.md` fixes the [N] findings to fix now, in one run; then `/frg:review` looks at the fixes; then"] run `/frg:verify` to validate acceptance criteria and render verdict.
 ```

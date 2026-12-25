@@ -1,0 +1,36 @@
+---
+disable-model-invocation: true
+user-invocable: false
+---
+# A Second Review or Verify: Only What Changed
+
+Read by `/frg:review` and `/frg:verify` when their report on this feature is there already. The rules here say how much of the command runs again; what does not run again is carried over from the earlier report, and the new report says so.
+
+## What Changed
+
+`python3 scripts/forge/code-state.py since specs/<dir>/<review.md | verification.md> --base <base>` prints:
+- `same: …`: the code is what that report saw.
+- `changed since <commit>: …` with the files. `<since>` is that commit, `<fix files>` the list, the fix diff `git diff <since> -- <fix files>` (wrapper mode: in the Source Root) with the untracked files of the list.
+- `full: …` (an older report without the line, a rebase that changed the reviewed code): a full run.
+
+Read the fix diff. A **full run** too when it changes one of these, and when you are not sure whether it does:
+- a public contract: an endpoint, an event, an export that another package or client uses, anything in `contracts.md`;
+- what is stored: a schema, a migration, the form of a stored value, what is written or deleted;
+- who has access: a sign-in, permission or role check, an access rule of the database.
+
+A full run is the command as written; from the earlier report it takes only the ids and what "Fixed since an earlier review" collects. The new report's **Scope** line says which it was: `full (<why>)`, or `second pass over <n> files since <commit>`.
+
+## Review
+
+1. **Phases 2–4**: the same agents, with `<fix files>` in place of the changed files and the line: "Review the change `git diff <since> -- <these files>` and what it touches: the callers of the changed code and what it calls." With `same`, no agent is launched for new findings.
+2. **Findings of the earlier report** that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` lists as `not true`: give each to the agent of its section, quoted as the report has it and without what `accepted.md` says: "For each: is it there in the code now? Answer `still there`, `gone` or `no defect`, with the file:line that shows it." `still there`: it keeps its id and severity. `gone`, or `no defect`: a line under "Fixed since an earlier review".
+3. **Phases 4.5–4.7** run on the whole change, as in a full run; with `same`, not at all.
+4. Every other finding stays in the report word for word, with its id. A new one takes the next free id.
+
+## Verify
+
+1. The commands of Phase 0 and Phase 4.2 always run.
+2. **Criteria** (Phase 3): check again those that did not PASS, those the user handed over, those whose text in the spec changed since, and those whose code the fixes touched: a file of its tasks, of its earlier evidence or of its tests is in `<fix files>`; not sure: check it. Every other row keeps its status, and its evidence reads `carried over from <date>: <the earlier evidence>`.
+3. **Intent check** (Phase 3.5): again when the earlier one did not finish, when an answer came since, or when an included surface was to be covered; otherwise its subsection is carried over.
+4. **Phase 4.1**: the joints that `<fix files>` take part in. Scope creep and leftovers: `<fix files>`.
+5. The review findings (Phase 2), the issues and the verdict are worked out anew, over all rows, the carried ones too.
