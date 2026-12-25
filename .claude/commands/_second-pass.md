@@ -25,7 +25,7 @@ A full run is the command as written; from the earlier report it takes only the 
 ## Review
 
 1. **Phases 2–4**: the same agents, with `<fix files>` in place of the changed files and the line: "Review the change `git diff <since> -- <these files>` and what it touches: the callers of the changed code and what it calls." The **qa-engineer** judges only the criteria that the fixes touch ("Verify" step 2 says which) and gets every test file of those criteria, changed by a fix or not; the prompt names these criteria and says that the others were judged before. With `same`, no agent is launched for new findings.
-2. **Findings of the earlier report** that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` lists as `not true`: give each to the agent of its section, quoted as the report has it and without what `accepted.md` says: "For each: is it there in the code now? Answer `still there`, `gone` or `no defect`, with the file:line that shows it." `still there`: it keeps its severity. `gone`, or `no defect`: a line under "Fixed since an earlier review".
+2. **Open claims** (`frg/review.md`): the findings of the earlier report that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` names. An agent that has claims is launched also when it has nothing else to review, and with `same`.
 3. **Phases 4.5–4.7** run on the whole change, as in a full run; with `same`, not at all.
 4. Every other finding stays in the report word for word, with its id. A finding that an agent reports again (the same defect at the same place, also one under "Fixed since an earlier review") keeps its earlier id; only a new one takes the next free id.
 

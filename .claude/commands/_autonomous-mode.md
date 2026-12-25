@@ -41,7 +41,7 @@ When sources conflict, earlier entries win:
 ## Decisions
 
 - Record every autonomous decision where it is made: the spec's Decisions or Open Questions closure, the plan's architecture decisions, the fix report.
-- When the binding sets `decisionRecords`, also add one row to the unit's own fragment file (`<fragments>/<unit id>.md`: the spec directory name, `fix-<slug>`, `chore-<slug>`); a unit writes only its own fragment. Look up earlier decisions with `python3 scripts/forge/check-decision-records.py --list --grep '<regex>'`.
+- When the binding sets `decisionRecords`, also add one row to the unit's own fragment file (`<fragments>/<unit id>.md`: the spec directory name, `fix-<slug>`, `chore-<slug>`); a unit writes only its own fragment. Earlier decisions: `python3 scripts/forge/check-decision-records.py --list --grep '<regex>'`.
 - A decision never contradicts a constitution rule. A change to one is STOP 2.
 
 ## Interactive Points
@@ -96,7 +96,7 @@ The breakdown's HARD GATE self-approves only after its independent gate (`_indep
 - **Session state**: a runner skips the commands' steps that write or reset `.claude/session-state.md` (reading it is fine): parallel runners would overwrite each other's snapshot. The conductor's ledger is the resume source.
 - **Commits**: where you stage yourself, stage by explicit path, never `git add -A` or `.` (`_source-repo.md`'s `stage` excepted): another runner may be writing in the same tree. Commit your run report before you return (with the phase's own commit, or alone as `[WIP] Docs: <feature> — <phase> run report`), so the tree is clean. The closing runner, when HEAD is `/frg:finalize`'s squash and `git branch -r --contains HEAD` is empty, folds it into the squash commit instead (`git commit --amend --no-edit`; wrapper mode: the wrapper repo's commit, the one holding `specs/`), so the branch stays one commit, and puts the sha after the amend in `artifacts:`. Otherwise it commits the report as `[WIP]`, says so in the run report, and gives finalize's intended squash subject as the title. Commit every `specs/<KEY|NNN>-*/gates/*` file you wrote (the `scripts/forge/` checks write them too), and `specs/<KEY|NNN>-*/history.md` when you wrote to it, with your phase's commit. A research runner commits only its `research-report.md`, alone, on the spec branch it created.
 - **Write refused**: when the harness refuses a runner's Write of `summary.md` (or another report), return its full content with `status: blocked (write refused: <path>)`; the conductor saves it verbatim, commits it, and resumes the runner.
-- **Open items**: a finding the unit does not fix (deferred Warning or one whose fix was reverted, a real defect in code outside the change, recorded-only finding, follow-up) goes under `## For the register` in the run report, one line each with its severity. `/frg:finalize` checks them all at the end.
+- **Open items**: a finding the unit does not fix (deferred Warning or one whose fix was reverted, a defect in older code, recorded-only finding, follow-up) goes under `## For the register` in the run report, one line each with its severity. `/frg:finalize` checks them all at the end.
 
 **Run report**: `specs/<KEY|NNN>-*/runs/<phase>[-task-NNN | -W<n> | -<n>].md` (`-<n>`: a `fix`, the next free number) (a research runner: the research report itself). It covers what was done, the gate details, the review findings with their dispositions, and the self-approval notes.
 
@@ -110,12 +110,12 @@ gates: <name=exit (counts)>, …[; quality: <the line of escapes.md, closing onl
 blockers: <one line each, with its STOP number, finding id, or severity and location; past the line cap, Criticals first, then "+<n> more: <report path>"> | none
 nested: all completed (<n>) | none | pending <ids> (a STOP only)
 next: <exact next command>
-follow-ups: "<request>"; … (the other requests of a split, point `scope`) | none
+follow-ups: "<request>"; … (point `scope`; older defects) | none
 ```
 - `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `blocked (user gate …)`, `blocked (write refused …)`) comes after that work has ended.
 - The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
-- `follow-ups` holds only the other requests of a split, each written as the user will start it; open items go under `## For the register`.
-- What reaches the user (a user-gate summary, a `blockers:` line, a STOP report) is in words: `CLAUDE.md` → "Talking to the User".
+- `follow-ups` holds the other requests of a split and defects in older code (`_review-report.md`), each as the user will start it; open items go under `## For the register`.
+- What reaches the user (a gate summary, a `blockers:` line) is in words: `CLAUDE.md` → "Talking to the User".
 
 ## Rebase Runner
 

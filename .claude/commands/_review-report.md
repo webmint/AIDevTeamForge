@@ -8,8 +8,16 @@ Read by `/frg:review` PHASE 5, before it writes `specs/<feature>/review.md`.
 
 A constitution violation from any agent is Critical, never lowered. A finding that the user chose to leave (`_serious-defect.md`) is listed as `known, left by the user (Q-N)` and stands in neither list below.
 
+## Whose Code
+
+**The feature's code** is what it added or changed (`<base>`: `frg/review.md` PHASE 1; a fix without a feature: its checkpoint): `git blame -s -L <from>,<to> <base>..HEAD -- <file>` on the finding's lines (wrapper mode: in the Source Root) prints a commit without a leading `^`. All lines with `^`: **older code**. For something that is missing, blame the lines where it belongs. In doubt it is the feature's.
+
+A defect in older code counts as the feature's only when the feature makes it reachable, makes it worse, or relies on it for a criterion; the finding says which, with the file:line of the feature. Every other one stands under "In older code" with its severity and id: never on **Fix now** or **Ask**, no issue for `/frg:verify`, and in a fix round only when the user names it. It is named to the user in the closing message, security and data first; a runner puts it under `## For the register`, a Critical, High or data defect also on `follow-ups:`.
+
+## Ids and Lists
+
 Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole report; the lists at its top name them:
-- **Fix now**: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion that no test would fail for. The other Warnings are open items.
+- **Fix now**, of the feature's code: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion that no test would fail for; never repetition in test files. The other Warnings are open items.
 - **Ask**: a finding, or an `ask` line of the Completion Notes, that you would close or leave open because the spec asks for the behaviour or does not mention it, and that is serious: `.claude/commands/_serious-defect.md`, read then. It stays out of **Fix now** until the user has chosen "fix now"; interactive: ask before you write the report.
 
 ```markdown
@@ -69,6 +77,10 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 
 [For each false sentence:]
 - **REV-[N] Warning** — [file:line]: "[the claim]" — the code: [what it does, file]
+
+## In older code
+
+[Each as "Whose Code" says, security and data first: `REV-[N] [severity] — [file:line]: [what is wrong]`. "None" when empty.]
 
 ## Follow-ups
 

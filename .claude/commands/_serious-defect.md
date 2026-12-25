@@ -11,7 +11,7 @@ Read by `/frg:review`, `/frg:verify`, `/frg:fix` and `/frg:conduct` when a findi
 - the product shows a wrong state (it says "failed" and it was saved, or the reverse);
 - a dead end: the user cannot go on or back without help.
 
-Nothing smaller is asked: it is closed or left open as the step says. A finding that contradicts a criterion is no question either: it is a defect, to be fixed.
+Only a defect of the feature's code is asked (`_review-report.md` → "Whose Code"); one in older code is listed there. Nothing smaller is asked: it is closed or left open as the step says. A finding that contradicts a criterion is no question either: it is a defect, to be fixed.
 
 **Answered already**: an answer of the user in the request record (`_intent-check.md` → "The Request Record"; without a feature: in the bug file) that chose exactly this consequence. Close the finding with that answer quoted. An answer about the behaviour that never named the consequence, a line of the spec or the plan, or a decision a runner took is no answer.
 

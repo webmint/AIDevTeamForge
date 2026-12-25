@@ -333,7 +333,7 @@ CONSUMERS: dict[str, list[str]] = {
         "scripts/forge/ratchet.py",
         "scripts/forge/count-tools.py",
         "scripts/forge/check-enforcement-map.py",
-        ".claude/commands/_implement-pipeline.md",
+        ".claude/commands/_code-review.md",
         ".claude/commands/frg/audit.md",
         ".claude/commands/frg/finalize.md",
         ".claude/commands/frg/fix.md",
@@ -366,7 +366,7 @@ CONSUMERS: dict[str, list[str]] = {
     ],
     "newExports": [
         "scripts/forge/new-exports.py",
-        ".claude/commands/_implement-pipeline.md",
+        ".claude/commands/_code-review.md",
         ".claude/commands/frg/review.md",
     ],
     "decisionRecords": [

@@ -44,7 +44,7 @@ These take the longest and need no document, so they run while your context is s
 Check if `specs/[feature]/review.md` exists.
 
 - **If found**: read the review report and extract:
-  `python3 scripts/forge/code-state.py since specs/[feature]/review.md --base <base>`: `same`: its findings hold as written. Otherwise fixes came after it: read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history. A finding that `reviews/accepted.md` calls not true: read the code and decide yourself. One `known, left by the user` is no issue.
+  `python3 scripts/forge/code-state.py since specs/[feature]/review.md --base <base>`: `same`: its findings hold as written. Otherwise fixes came after it: read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history. A finding that `reviews/accepted.md` calls not true and that still stands in the report was checked by nobody yet: give it to the **code-reviewer** as an open claim (`frg/review.md` → "Open claims"; `confirmed` stays an issue); never decide it yourself. One `known, left by the user` is no issue, nor is what stands under "In older code".
   1. **Security findings**: Critical or High → a Critical issue in Phase 5's "Issues Found"; Medium → Warning, Info → Info.
   2. **Performance findings**: in the report's "Review Findings". High → a Warning issue.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. Keep each gap's severity (Suggestion as Info; none given: Warning), after reading the test as it is now: a gap that is closed (the criterion has a test that would fail) is fixed after review.
@@ -136,6 +136,8 @@ A criterion that is FAIL or PARTIAL, and a failed type check, lint, build or tes
 ## PHASE 3.5: Intent Check
 
 The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK; when covering it needs new behaviour or new ACs, the verdict is REJECTED and the surface goes into the rework's request (Phase 8). A surface the user excludes is closed.
+
+**Older code**: a defect you find yourself is an issue only when it is the feature's (`_review-report.md` → "Whose Code"); any other goes into the report's Info as `in older code`, with its severity, and never changes the verdict.
 
 **Serious defects**: an issue you found, or a finding on the **Ask** line of review.md that has no answer yet, that you would close or leave open because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md`; a serious one is asked, in one message with the questions of this phase, and handled like them. "Fix now" makes it a Critical issue.
 
@@ -255,7 +257,7 @@ git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
 
-- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
+- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each defect in older code (security and data first), each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
 - If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:research` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 

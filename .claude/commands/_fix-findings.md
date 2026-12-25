@@ -81,7 +81,7 @@ One fix after another, in the order of the list:
 
 **Taking a fix back**: `git revert --no-edit` its `[WIP]` commits, newest first (wrapper mode: also those with the same label in the Source Root repository); `State: not fixed: <reason>`. A conflict: `git revert --abort`, then STOP with the marker in place; a runner returns `blocked`, `blockers: STOP 6 (revert conflict: <files>)`.
 
-After the last one, Phases 5 (Verify), 6 (Code Review), 7 (Test Assessment) and 7.5 run once, over the combined change. When Phase 5 still fails after its 3 attempts, or the review is still BLOCK after its re-review, take back the fix that the error or the Critical is about, run the checks again, and go on when they pass; you cannot tell which fix it is, or they still fail: STOP as that step says; a runner returns `blocked` (STOP 6) with the failure. At any of these STOPs the outcomes known so far are in the run report.
+After the last one, Phases 5 (Verify), 6 (Code Review), 7 (Test Assessment) and 7.5 run once, over the combined change, with the one re-review of `_code-review.md` at most. When Phase 5 still fails after its 3 attempts, or the review is still BLOCK after its re-review, take back the fix that the error or the Critical is about, run the checks again, and go on when they pass (repetition in test files never takes a fix back); you cannot tell which fix it is, or they still fail: STOP as that step says; a runner returns `blocked` (STOP 6) with the failure. At any of these STOPs the outcomes known so far are in the run report.
 
 ## Commit and Records (adds to Phase 8)
 

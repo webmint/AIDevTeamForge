@@ -97,7 +97,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 - a list of the new exports in the diff. The reviewer is told not to trust the implementer's "Reuse check" lines and to search for duplicates itself; a duplicate of existing code is Critical;
 - the "Existing types" rules, so it checks every type the diff adds, inline ones included;
-- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it;
+- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it, or a Warning when all the copies lie in test files;
 - one line for each suppression (a lint disable, a type ignore) the task keeps, with the error the check gives without it. A suppression with no such line is a Warning ([machine checks](machine-checks.md#ratchetpy-and-count-toolspy));
 - the comment lint output. Each blocking line is Critical unless the reviewer marks it a false positive with a reason, which goes into the Completion Notes.
 
@@ -111,7 +111,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 **Bookkeeping.** If something unexpected happened (a gotcha, a near-mistake), a dated entry goes into `.claude/memory/MEMORY.md`, following the memory rules in `storage-rules.md`: search first, rewrite a superseded entry instead of adding a correction, no standing rules, and a 25 KB budget. Then `.claude/session-state.md` is fully overwritten (never appended, at most about 40 lines) with the current feature, the task count of this conversation, the last and next task, the last three decisions and recent files. After a single task it recommends a `/compact` with ready-made "preserve" instructions when the context guard has warned (without the guard: after six tasks in this conversation). It is only advice.
 
-Source: `.claude/commands/frg/implement.md`, `.claude/commands/_implement-pipeline.md`, `.claude/commands/_context-maintenance.md`
+Source: `.claude/commands/frg/implement.md`, `.claude/commands/_implement-pipeline.md`, `.claude/commands/_code-review.md`, `.claude/commands/_context-maintenance.md`
 
 ### Several tasks in one run
 
@@ -201,6 +201,10 @@ The agent reviews run in parallel, and the command runs the mechanical structura
 | Comment and document truth | code-reviewer agent, separately | Comments and Markdown in changed files that describe code another task later changed, read against the final code | Each false sentence is a Warning |
 
 The report goes to `specs/<feature>/review.md` and is committed as a `[WIP]` commit. Its header names the findings to **fix now**: every Critical, every High and Medium security finding, every false sentence in comments and docs, and every Warning about behaviour the user sees, about data, or about a criterion no test would fail for. The summary's next step fixes them in one run: `/frg:fix specs/<feature>/review.md`. The other Warnings are open items. What the review of a fix accepted (a false positive of the comment check, a copy you keep) is not reported again. In autonomous mode the conductor starts that run; Warnings get one round.
+
+**Older code.** A defect in code that the feature neither added nor changed (git decides, not a guess) stands under "In older code" with its severity. It blocks nothing and is named to you in the closing message, unless the feature makes it reachable or worse, or needs that code for a criterion: then it counts as the feature's.
+
+**An earlier finding is never settled by the session itself.** On a rerun the agent of its area gets it as an open claim and confirms or refutes it from the code, without being told whether a fix refused it.
 
 **A serious defect that no criterion forbids** (data lost or doubled, a wrong state shown, a dead end) is not closed because "the spec asks for it". You are asked once, with the consequence in plain words: fix it now, leave it (known, and named in the feature summary and the pull request), or make it its own feature. `/frg:verify` and `/frg:fix` do the same. Nothing smaller is asked, and nothing you already decided.
 

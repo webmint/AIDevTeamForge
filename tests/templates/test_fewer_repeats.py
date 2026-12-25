@@ -54,7 +54,8 @@ class SeveralFindingsOneRun(unittest.TestCase):
 
     def test_a_false_finding_needs_the_code_and_a_second_reader(self):
         self.assertRegex(command("_fix-findings.md"), r"Never because the spec asks for the behaviour or a test expects it")
-        self.assertRegex(section("_second-pass.md", "## Review"), r"without what `accepted\.md` says")
+        self.assertRegex(line(command("_fix-findings.md"), "- A `not true` finding"), r"has it checked by an agent that did not work on it")
+        self.assertRegex(command("frg/verify.md"), r"as an open claim .*never decide it yourself")
 
     def test_different_behaviour_is_fixed_in_the_same_run(self):
         rule = line(command("_fix-findings.md"), "**Different behaviour**")
@@ -103,6 +104,72 @@ class SecondPass(unittest.TestCase):
 
     def test_a_carried_row_says_so(self):
         self.assertIn("carried over from <date>", section("_second-pass.md", "## Verify"))
+
+
+class OpenClaims(unittest.TestCase):
+    def test_an_agent_decides_them_in_both_kinds_of_pass_and_is_told_nothing(self):
+        rule = line(command("frg/review.md"), "**Open claims**")
+        for sign in ("never by you", "a full review: every Critical, High, Medium and Warning", "a second pass: `_second-pass.md` names them",
+                     "`<id>: confirmed`", "not that a claim was fixed, refused or disputed, nor by whom", "a claim without an answer stays open"):
+            self.assertIn(sign, rule)
+        self.assertIn("and its **open claims**", command("frg/review.md"))
+        self.assertRegex(line(command("_second-pass.md"), "2. **Open claims**"), r"those that `reviews/accepted\.md` names.*also when it has nothing else")
+
+
+class WhoRunsWhichTests(unittest.TestCase):
+    def test_every_writing_agents_prompt_names_the_command(self):
+        rule = line(command("_implement-pipeline.md"), "8. Tests:")
+        for sign in ("Run only this command: `[the test command of", "once, after your last edit", "to see a new test fail first", "Never the full suite"):
+            self.assertIn(sign, rule)
+        for name in ("frg/fix.md", "frg/implement.md"):
+            self.assertIn("rules 2–9, pasted verbatim", command(name), name)
+        self.assertRegex(command("_implement-pipeline.md"), r'repair agent\*\*: .*"Implementer Rules" 5 and 8')
+        self.assertRegex(command("_code-review.md"), r'"Implementer Rules" 2–9')
+        self.assertRegex(section("frg/fix.md", "## PHASE 7: Test Assessment"), r'"Implementer Rules" 8 with its command')
+
+    def test_reviewers_run_no_suite(self):
+        self.assertRegex(command("_code-review.md"), r"Run no tests, type check, lint or build: they passed on this code: \[the result lines")
+        self.assertRegex(command("frg/review.md"), r"Run no test suite, type check, lint or build")
+        self.assertRegex(section("frg/review.md", "## PHASE 4: Test Assessment"), r"run that one test file with .*never the full suite, never a coverage run")
+
+
+class RepetitionInTests(unittest.TestCase):
+    def test_every_place_that_rates_a_copy_says_warning(self):
+        for name, sign in (("commands/_code-review.md", "at most a Warning"), ("commands/frg/review.md", "test files are a **Warning**"),
+                           ("checklists/test-lens.md", "a Warning, never more, when the new test adds its second occurrence"),
+                           ("checklists/task-review.md", "all the copies lie in test files (a Warning)"), ("commands/_plan-checks.md", "a Warning when all the copies lie in test files"),
+                           ("commands/_independent-gate.md", "all copies in test files: a Warning"), ("templates/constitution.template.md", "Inside test files a copy that is left is a Warning"),
+                           ("templates/agents/code-reviewer.template.md", "is a **warning**, never more")):
+            self.assertIn(sign, read(REPO, ".claude", name), name)
+
+    def test_it_starts_no_repair_and_takes_no_fix_back(self):
+        self.assertIn("never starts a repair on its own", line(command("_code-review.md"), "**Repetition in test files**"))
+        self.assertIn("repetition in test files never takes a fix back", command("_fix-findings.md"))
+
+    def test_there_is_one_re_review_and_the_strict_rules_stay(self):
+        rule = line(command("_code-review.md"), "  - **Critical**: after the fix")
+        for sign in ("There is no second one", "every test file added or changed since the first review", "about behaviour or security", "a copy in product code",
+                     "a hand-written type", "only test that cannot fail"):
+            self.assertIn(sign, rule)
+        self.assertIn("this phase ran before its one re-review", section("frg/fix.md", "## PHASE 7: Test Assessment"))
+
+
+class OlderCode(unittest.TestCase):
+    def test_git_decides_whose_code_it_is(self):
+        text = section("_review-report.md", "## Whose Code")
+        for sign in ("git blame -s -L", "In doubt it is the feature's", "makes it reachable, makes it worse, or relies on it for a criterion",
+                     "never on **Fix now** or **Ask**", "security and data first", "only when the user names it"):
+            self.assertIn(sign, text)
+        self.assertIn("\n## In older code\n", command("_review-report.md"))
+
+    def test_it_changes_no_verdict_and_reaches_the_user(self):
+        self.assertIn("never changes the verdict", line(command("frg/verify.md"), "**Older code**"))
+        self.assertIn('"Whose Code"', command("_serious-defect.md"))
+        self.assertIn("**In older code** (blocks nothing)", command("frg/review.md"))
+        for name in parts():
+            self.assertNotIn("code outside the change", command(name), name)
+        self.assertIn("defects in older code first, security and data", command("frg/finalize.md"))
+        self.assertRegex(command("_autonomous-mode.md"), r"`follow-ups` holds .*defects in older code")
 
 
 class SeriousWarnings(unittest.TestCase):
@@ -178,7 +245,7 @@ class SeriousDefect(unittest.TestCase):
         self.assertIn("open serious defects", section("_intent-check.md", "## Handling the Result"))
 
     def test_every_step_that_closes_a_finding_reads_it(self):
-        for name in ("_review-report.md", "frg/verify.md", "frg/fix.md", "_fix-findings.md", "_implement-pipeline.md"):
+        for name in ("_review-report.md", "frg/verify.md", "frg/fix.md", "_fix-findings.md", "_code-review.md"):
             self.assertIn("_serious-defect.md", command(name), name)
         self.assertIn("### Known and left", command("frg/finalize.md"))
 

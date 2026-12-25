@@ -24,6 +24,7 @@
       ".claude/commands/frg/finalize.md",
       ".claude/commands/_recovery.md",
       ".claude/commands/_agent-assignment.md",
+      ".claude/commands/_code-review.md",
       ".claude/commands/_context-maintenance.md",
       ".claude/commands/_multi-task-continuation.md",
       ".claude/commands/_review-after-pr.md",

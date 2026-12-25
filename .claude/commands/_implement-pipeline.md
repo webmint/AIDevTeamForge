@@ -93,7 +93,7 @@ Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rul
 5. A comment or annotation that switches a check off (lint, types) is tried before it is kept: take out each one you added, run that check on the file, put one back only for an error it then reports (no such command: none). Report each: `Suppression: <file:line> — without it: <the error line>`. Unless the user's answer in your prompt keeps it, also run `python3 scripts/forge/ratchet.py check`: when a count of suppressions `GREW`, stop and report the line
 6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors; inline comments only for a why, an invariant, a non-obvious decision or a keep-in-step file; never ids (ticket, spec, AC, plan, decision, task, phase), `§`, history, dates, branches, runbooks, dependency internals or line numbers of code (name the symbol; a repair clears every one in the comment); no restating comments or banners; test titles keep AC ids
 7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol that a `Reuse` field in your prompt decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless your prompt keeps it by the user's answer (rule 1)
-8. Tests: follow `.claude/commands/_test-rules.md`
+8. Tests: follow `.claude/commands/_test-rules.md`. Run only this command: `[the test command of "Verify" item 5, written out for the test files of the files listed for this change]`, extended by a test file you add; once, after your last edit. Before that only to see a new test fail first; after it only when you edited again or it fails or is flaky. Never the full suite: the command that launched you runs it (only a Done When that names the full suite is an exception)
 9. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When your change would spell a shape that an existing type describes, use the existing type and say so in your report; when a `Reuse` field in your prompt decided `new` for that type, stop and report instead
 ```
 
@@ -120,7 +120,7 @@ After the caller's own checks run these, each through `scripts/forge/gate.sh <GA
 
 All pass → the caller's next phase. **Any fails** → the self-repair loop (max 3 attempts). For each attempt:
 1. Collect the error output of every failed check.
-2. Launch a **repair agent**: `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; "Implementer Rules" 5; the caller's repair inputs; and: **"Fix ONLY these errors. Add no feature, no refactoring. Stay within the files listed. Do not commit."**
+2. Launch a **repair agent**: `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; "Implementer Rules" 5 and 8; the caller's repair inputs; and: **"Fix ONLY these errors. Add no feature, no refactoring. Stay within the files listed. Do not commit."**
 3. Run "WIP Commit" (`repair attempt [M]/3`).
 4. Re-run ALL the checks.
 
@@ -128,39 +128,7 @@ All pass → the caller's next phase. **Any fails** → the self-repair loop (ma
 
 ## Code Review
 
-Launch the **code-reviewer** agent on all changed files (only facts: `CLAUDE.md` → "Prompts for Agents"), with "Report only; edit no file but item 10's record." and:
-1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits), and the agents' `Suppression:` lines, or "none".
-2. `<ASKED>`.
-3. The path `constitution.md` (read it whole; check the diff against every applicable rule).
-4. Relevant entries from `.claude/memory/MEMORY.md`.
-5. The checklists `.claude/checklists/task-review.md` and `.claude/checklists/test-lens.md`, each when it exists and its `**Gate**:` line does not say `off`, and, when `test-lens.md` is on, `.claude/commands/_test-rules.md`. Instruction: "Report every failed item by its id and every failed rule by its name. For `/frg:fix`, checklist items about a task file, its contracts or its Completion Notes do not apply. For `/frg:implement`, the task's Status, Done When ticks, Completion Notes and final commit come after this review: do not report them missing."
-6. **New exports**: the output of `python3 scripts/forge/new-exports.py --base <checkpoint>`, which reads `.claude/quality-profile.json` → `newExports` (when unset, list the new exported symbols of the diff by hand), together with the implementer's `Reuse check:` lines and the `## Reuse` section of the implementer's prompt (search scopes, registry lookup). Instruction: "Do not trust the Reuse check lines. For each new export, search the scopes yourself by name, signature and meaning. A semantic duplicate of existing code, or another derivation of a registered concept, is Critical. A new shared export without a registry row, or without a Reuse check line saying why it is new, is a Warning."
-7. **Types**: the generated type files from the implementer's `## Reuse` section, and the "Existing types" section, pasted whole as in Implementer Rule 9, never a pointer. Instruction: "Check every type the diff adds against that section, inline included (a field, a parameter, a union), not only new exports."
-8. **Copies** (only when `ratchets` sets `groupsCommand`; else skip this item and rely on item 6's search): the output of `python3 scripts/forge/ratchet.py copies --files <changed files> --min-copies 2 --added-since <checkpoint>`; for `/frg:fix`, with the copies listed in a diagnosis, change spec or change Gate that the user approved (none from a `self-confirmed (autonomous)` diagnosis or from the implementer's report). Instruction: "Each listed group is logic with two or more copies that this change added to or changed. It is Critical unless the task file or the plan's 'Copies and Hubs' decides it (a seam task, `not a copy: <reason>` that the code bears out, or the user's answer), or the copies listed with this input."
-9. **Comments**: the output of `python3 scripts/forge/comment_lint.py --base <checkpoint>`; each `C` line is a Critical (TR-27) unless the reviewer marks it `false positive: <reason>`; record each in `<OPEN>`. `not checked`: the reviewer reads the added comments itself.
-10. **Record** (only when `<RECORD>` is yes): "End the review with `python3 scripts/forge/task-review.py record --verdict <the verdict your findings give: any Critical → BLOCK, else any Warning → WARNINGS, else APPROVE>`." It writes `reviews/task-<NNN>.md` with a hash of the reviewed code.
-
-By its findings, not its verdict word: any Critical → **BLOCK**; else any Warning → **WARNINGS**; else **APPROVE** → the next phase. Suggestion and Info never change it.
-**WARNINGS**, **BLOCK** → show the findings and the options below; the user chooses. Autonomous mode: "Address now".
-
-```
-⚠️ Code review found issues:
-Critical (blocks completion): [file:line] — [description]
-Warning (should fix): [file:line] — [description]
-Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the Warnings go to <OPEN>) · 3. Stop (keep WIP state)
-```
-
-**Autonomous mode** (`_autonomous-mode.md`, point `task-review`): "Address now" for every Critical and every Warning, also one you think is wrong. The only exception: a Warning that contradicts a decision recorded with its source (the user's answer, the spec, `history.md`, or the copies list of a diagnosis the user approved) goes to `<OPEN>`, quoting the decision and its source; when that is only the spec and the defect is serious (`_serious-defect.md`), with the word `ask` and the consequence. Nothing else is deferred ("Instruction and config files" below excepted). Still BLOCK after the one re-review is STOP 6. One repair run covers all the Warnings and starts after any Critical repair has passed its re-review. When the "Verify" checks fail after the Warning repair run, return to the commit that run started from (`git revert` its commits, restore its uncommitted changes, delete the files it created; wrapper mode: in the Source Root repository too) and record those Warnings in `<OPEN>`; this is not a STOP, and the 3-attempt loop does not apply.
-
-Wait for the user's response:
-- **Address now**: launch a repair agent (`<AGENT>`) with the findings verbatim, `<ASKED>`, `<SCOPE>`, the implementer prompt's `## Reuse` section and the "Implementer Rules" 2–9, and: "Fix these findings and nothing else. A finding that names a copy is fixed by extracting the shared definition, also in its direct consumers outside the listed files (they join `<SCOPE>`). Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
-  - **Critical**: after the fix, re-run the "Verify" checks, then the code-reviewer once. Still BLOCK: STOP and report: "Code review issues persist after repair. Address manually and re-run `<RERUN>`."
-  - **Warning** (no Critical left): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
-  - **Suggestion / Info**: record in the report; do not fix. A real defect in code outside the change, whatever its severity, goes to `<OPEN>`.
-  - **Repair effort**: the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
-  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed.
-- **Continue**: only with no Critical. The Warnings go to `<OPEN>`.
-- **Stop**: keep the WIP marker and commits; report the state.
+Read `.claude/commands/_code-review.md` now and follow it: the inputs of the **code-reviewer**, what its verdict means and how findings are repaired.
 
 ## Report Block
 

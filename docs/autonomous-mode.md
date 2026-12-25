@@ -186,7 +186,7 @@ The same pattern applies to `/frg:verify`'s intent questions: the conductor show
 - the last review names nothing to fix now and no open question to you, and the verification says APPROVED;
 - `/frg:finalize` finished: the work commits are squashed and the documentation is written or not needed;
 - every check of these three commands that your project has set up ran to its end. An agent that failed, skipped tests, or criteria only read in code because the browser or the API was not reachable make it not clean; a check you have not set up or switched off does not;
-- no open item needs your decision. Other open items (warnings, notes, a criterion to check by hand, a defect in existing code) do not stop it.
+- no open item needs your decision. Other open items (warnings, notes, a criterion to check by hand, a defect in older code) do not stop it.
 
 Then the pull request opens with the squashed commit's subject as its title, and the message with its URL shows the open items, each with its command. They are not written into the pull request. In any other case you are asked as before, and told why. A run that was interrupted before or while the pull request opened opens it on resume, and never a second one.
 
@@ -252,7 +252,7 @@ The conductor reads only the result block. It opens a runner's full report only 
 - **A check in the running app** that waited for you (you signed in, started the server, or said that the agent should do a check left to a person): the `/frg:verify` runner does it, resumed or started fresh with your words, and returns the result. The conductor never opens the app itself: such a check fills its context and forces a new session. After `/frg:finalize` the runner changes no file and commits nothing, so the finished commit stays as it is. A passed check leaves the open items, and a pull request opened after it no longer lists it; the feature's committed report still does. A failed one is fixed without asking, on the same path as the findings of the independent review: `/frg:fix`, the check once more, then one clean commit again or, when the pull request is open, one PR update. If it fails again, the message at the end or with the new pull request says so.
 - **A crash marker of another command** in the tree: STOP 6 for that feature.
 - **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
-- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them on the ledger's "Open items" line. `/frg:finalize` checks each against the final state and drops what was fixed meanwhile; the rest is shown at the end and in the pull request question or the message with its URL, a defect in existing code with its `/frg:report-bug` command.
+- **Open items** that a phase did not fix (deferred warnings, follow-ups) are listed in the runner's report under "For the register"; the conductor lists them on the ledger's "Open items" line. `/frg:finalize` checks each against the final state and drops what was fixed meanwhile; the rest is shown at the end and in the pull request question or the message with its URL, a defect in older code with its `/frg:report-bug` command.
 
 Source: `.claude/commands/frg/conduct.md` ("Runner Outcomes")
 

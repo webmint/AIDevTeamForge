@@ -51,10 +51,9 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 **Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
-1. Read the bug file
-2. The bug description is its **Description**, with **Expected Behavior** (what correct means), **Actual Behavior** and **Evidence** when it has them; the files of its **File(s)** table are the `--file` targets (none when "(not specified)")
-3. Status `Fixed`: say so and ask whether the bug came back; go on only on yes (autonomous: change nothing, return `done`)
-4. Its **Status** becomes "In Progress" in Phase 3, not before: a fix stopped at the scope check or the diagnosis leaves it `Open`
+1. The bug description is its **Description**, with **Expected Behavior** (what correct means), **Actual Behavior** and **Evidence** when it has them; the files of its **File(s)** table are the `--file` targets (none when "(not specified)")
+2. Status `Fixed`: ask whether the bug came back; go on only on yes (autonomous: change nothing, return `done`)
+3. Its **Status** becomes "In Progress" in Phase 3, not before
 
 **A `bugs/` path that does not exist**: stop: "Bug file not found: [path]", with the open bugs in `bugs/`. (Autonomous: this stop and the next are `blocked (wrong input: <path>)`.)
 
@@ -230,13 +229,11 @@ Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:*
 
 Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
-Launch the **qa-engineer** agent as an independent check of the fix's tests, every time: never a self-review.
-
-Provide the agent with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code (find them via Grep/Glob), and `.claude/commands/_test-rules.md`.
+Launch the **qa-engineer** agent as an independent check of the fix's tests, every time, with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code, `.claude/commands/_test-rules.md`, and "Implementer Rules" 8 with its command (it reads tests to judge them, and runs only one it wrote).
 
 The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
 
-If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks, then "Code Review" with inputs 1, 2, 3 and 5 only (items 6–10 skipped), input 1 being those files: Instruction: "Review only these test files, added by the test assessment after the fix's review."
+If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks. Phase 6 repaired a Critical: this phase ran before its one re-review, which covers these files. Otherwise that re-review runs now, over these files alone, with inputs 1, 2, 3 and 5 of `_code-review.md`; a finding in them is repaired once and confirmed by the checks.
 
 **Change:** it also checks that the tests asserting Now were updated and that After's test names the criterion it proves (change spec) or the After behaviour (direct change).
 

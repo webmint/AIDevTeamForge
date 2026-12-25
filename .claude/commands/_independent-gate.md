@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Independent Gate: Fresh-Context Review Before a HARD GATE
 
-Referenced by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown` (breakdown-gate), right before their HARD GATE. A fresh agent, not the author, reads the primary sources and works adversarially to a checklist.
+Used by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown` (breakdown-gate), before their HARD GATE. A fresh agent, not the author, reads the primary sources and works adversarially to a checklist.
 
 ## When It Runs
 
@@ -36,7 +36,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents"): fill `<…>
 - breakdown-gate: the "Reuse wording" and "Existing types" sections of `.claude/commands/_plan-checks.md`.
 - breakdown-gate: `A script checked the mechanical part; its result is gates/breakdown-check.txt. Do not repeat what it calls ok; decide each "cannot tell" line.`
 - breakdown-gate: `A task's Done When that restates a rule of constitution.md or contracts.md cites it (file and section). One narrower than the rule it restates is a Warning.`
-- breakdown-gate: `A task that tells the implementer to repeat a block of logic from a neighbour file (its shape, pattern or structure) is checked by counting that block's copies: python3 scripts/forge/ratchet.py copies --min-copies 2 --files followed by the neighbour file, or a search for the block's most distinctive line when that command lists no group for it (no groupsCommand in ratchets, no quality profile, or no group for that block). When the task's code would be the second copy or later and no shared definition exists, that is Critical unless the user's answer to its copy item decides it. The fix is a "Copies and Hubs" row in the plan (seam task before the copying task), a Reuse Map row for the shared definition, File Impact rows for the copies the seam moves, and the seam task ordered before the copying task. A one-entry registration (a route, a DI binding, an export line) and a pointer for naming or file layout pass.`
+- breakdown-gate: `A task that tells the implementer to repeat a block of logic from a neighbour file (its shape, pattern or structure) is checked by counting that block's copies: python3 scripts/forge/ratchet.py copies --min-copies 2 --files followed by the neighbour file, or a search for the block's most distinctive line when that command lists no group for it (no groupsCommand in ratchets, no quality profile, or no group for that block). When the task's code would be the second copy or later and no shared definition exists, that is Critical (all copies in test files: a Warning) unless the user's answer to its copy item decides it. The fix is a "Copies and Hubs" row in the plan (seam task before the copying task), a Reuse Map row for the shared definition, File Impact rows for the copies the seam moves, and the seam task ordered before the copying task. A one-entry registration (a route, a DI binding, an export line) and a pointer for naming or file layout pass.`
 
 ```
 Independent gate reviewer. Gate: <gate>[, lens <architect|security|qa>]. Feature: specs/<KEY|NNN>-*.[ Your report's first line: (general-purpose; no <agent> agent configured).]
@@ -99,4 +99,4 @@ The summary presented to the user says that line in words, never raw (`CLAUDE.md
 ## Rules
 
 - The gate reports are inputs of `/frg:finalize`'s escape analysis: a finding that required a fix is an escape record.
-- Open a reviewer's report only to apply or dispute a finding.
+- Open a report only to apply or dispute a finding.
