@@ -46,7 +46,7 @@ Source: `.claude/hooks/forge/conductor-start.py`, `.claude/commands/frg/conduct.
 A whole feature does not fit in one Claude session. Specs, plans, task files, source code and review reports would fill the context long before the feature is done. `/frg:conduct` solves this by splitting the work:
 
 - **The conductor** is your main session. It only runs a loop: pick the next phase, launch a subagent for it, read the short result the subagent returns, update a status file, repeat. It never reads source code, specs, plans or task files, and it writes no specs, plans, code or reports itself.
-- **A phase runner** is a fresh general-purpose subagent for one phase. It invokes the normal Forge command for that phase (the same `/frg:specify`, `/frg:plan`, `/frg:implement` you would run by hand), runs it to the end, launches the command's specialist agents as usual, commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 11 lines.
+- **A phase runner** is a fresh general-purpose subagent for one phase. It invokes the normal Forge command for that phase (the same `/frg:specify`, `/frg:plan`, `/frg:implement` you would run by hand), runs it to the end, launches the command's specialist agents as usual, commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 9 lines.
 
 ```
 You ──► /frg:conduct (conductor, main session)
@@ -85,7 +85,7 @@ Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
 | wave | Runs `/frg:implement W<n>`: one runner per wave of tasks, in order | `MODEL_LIGHT` | medium |
 | review | Runs `/frg:review` | `MODEL_DO` | medium |
 | verify | Runs `/frg:verify` | `MODEL_THINK` | high |
-| fix | Runs `/frg:fix` on one bug file, one review finding, one CI failure or one change spec | `MODEL_DO` when the cause is already known or for a change spec, otherwise `MODEL_THINK` | medium / high |
+| fix | Runs `/frg:fix` on all findings of a round (of a review, a verification or the independent review), one CI failure or one change spec | `MODEL_DO` when each cause is already known or for a change spec, otherwise `MODEL_THINK` | medium / high |
 | closing | Runs `/frg:finalize`; in `pr` mode it then stops for your yes to the pull request | `MODEL_DO` | medium |
 | pr-open | Pushes the branch and opens the pull request (`pr` mode, after your yes or with `PR_APPROVAL` `auto`; in wrapper mode for the wrapper repository only); writes no run report and commits nothing | `MODEL_DO` | low |
 | rebase | Repeats a rebase that hit conflicts and resolves them (see "Rebases and overlapping features") | `MODEL_DO` | medium |
@@ -128,7 +128,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 - Saving the research report: always yes; this creates the feature folder and its spec branch. A folder of the same ticket with no spec yet is reused without asking when its report is committed and unchanged; an uncommitted or changed report there comes back to you.
 - Code review findings during a task: every Critical and every Warning is fixed, also one the runner thinks is wrong; only a Warning that contradicts a decision recorded with its source is deferred. A Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes (for `/frg:fix`, the fix report) instead. Suggestions are only recorded.
 - The `/frg:fix` diagnosis gate: the runner confirms the root cause itself once the evidence shows it (a reproduction, a failing test or a quoted code path). Without such evidence, three attempts and then a STOP. The prompts after it call the approach `self-confirmed (autonomous)`, never approved, and a Warning cannot be deferred on the strength of that diagnosis, and it decides no kept copies.
-- `/frg:verify` bug filing: every Critical issue is filed as a bug; Warnings do not block and go to the feature's open items. The runner never fixes product code itself. The conductor then runs one `/frg:fix` per bug.
+- `/frg:verify` bug filing: every Critical issue is filed as a bug; Warnings do not block and go to the feature's open items. The runner never fixes product code itself. The conductor then runs one `/frg:fix` for all of them.
 - Review checkpoints (before a task, also the first of a run): continue. A crash marker left by the same command, task and feature: resume, when the run's branch is checked out and no commit of others came after it; otherwise stop. The wrapper-mode source commit message: the proposed one.
 - Context: a runner never pauses for it. The context guard watches the main session only, and Claude Code compacts a subagent by itself.
 
@@ -145,12 +145,13 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 | The small-change path applies | `blocked (user gate small-change)` | Whether to take the short path is your call |
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
 | Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
+| A serious defect that no criterion forbids: data lost or doubled, a wrong state shown, a dead end | `ask` lines among the blockers (from `/frg:verify`: with the intent questions) | The spec asks for the behaviour or does not mention it, so nobody but you can say whether to fix it now, leave it, or make it its own feature |
 | A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to run `/frg:research` | The conductor parks it; a spec is the better path |
 | An audit is due | `blocked (audit due)` (STOP 8) | An audit and its triage need you |
 
 When research finds that an existing spec already covers the topic, the runner returns that spec and the conductor resumes it instead of starting a duplicate.
 
-**Not part of autonomous mode at all.** A command that no conductor runner runs, or that you run by hand, stays interactive ("When It Applies"). `/frg:review` has no interactive point; its runner fixes nothing and lists every Critical finding, every High security finding and every false sentence in comments and docs as a blocker.
+**Not part of autonomous mode at all.** A command that no conductor runner runs, or that you run by hand, stays interactive ("When It Applies"). `/frg:review` has no interactive point; its runner fixes nothing and lists the findings to fix now as blockers.
 
 ### Keeping points interactive
 
@@ -182,7 +183,7 @@ The same pattern applies to `/frg:verify`'s intent questions: the conductor show
 
 `"PR_APPROVAL": "auto"` in `.claude/project-config.json` skips that question when the feature is clean. The closing runner decides it and writes `Clean: yes`, or `Clean: no` with the reasons, into its report. Clean means:
 
-- the last review has no Critical, no High security finding and no false comment or document sentence left, and the verification says APPROVED;
+- the last review names nothing to fix now and no open question to you, and the verification says APPROVED;
 - `/frg:finalize` finished: the work commits are squashed and the documentation is written or not needed;
 - every check of these three commands that your project has set up ran to its end. An agent that failed, skipped tests, or criteria only read in code because the browser or the API was not reachable make it not clean; a check you have not set up or switched off does not;
 - no open item needs your decision. Other open items (warnings, notes, a criterion to check by hand, a defect in existing code) do not stop it.
@@ -245,8 +246,9 @@ Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes
 
 The conductor reads only the result block. It opens a runner's full report only when the status is not "done" or a blocker is listed, and then only the part that names the blocker. Common outcomes:
 
-- **Review findings.** One `/frg:fix` runner per finding the review lists as fixed before verify (a Critical, a High security finding, or a Warning such as a false comment or doc sentence), one after another, then `/frg:review` again. Warnings get that one round: any Warning a later review lists, new or not, goes to the open items and does not hold the feature (a runner that finds a sentence true changes nothing). Still Critical after three rounds is STOP 6.
-- **Bugs from `/frg:verify`.** One `/frg:fix` runner per bug, then `/frg:verify` again. Still failing after three verify cycles is STOP 6.
+- **Review findings.** One `/frg:fix` runner takes all findings the review lists under "Fix now" (more than six go on to a further runner of the same round), then `/frg:review` looks at the fixes. Every finding comes back with an outcome: fixed, not true (with the code that shows it), or not fixed (with the reason). Warnings and Medium security findings get that one round: any a later review lists, new or not, goes to the open items and does not hold the feature. A Critical or High finding that could not be fixed parks the feature. Still Critical after three rounds is STOP 6.
+- **Bugs from `/frg:verify`.** One `/frg:fix` runner for all of them, then `/frg:verify` again, which checks what failed and what the fixes touched. Still failing after three verify cycles is STOP 6.
+- **Serious defects that no criterion forbids.** You are asked about all of them in one message, each with its consequence in plain words: fix now, leave it (known, and named in the pull request), or its own feature. You are not asked again about a consequence you already chose.
 - **A check in the running app** that waited for you (you signed in, started the server, or said that the agent should do a check left to a person): the `/frg:verify` runner does it, resumed or started fresh with your words, and returns the result. The conductor never opens the app itself: such a check fills its context and forces a new session. After `/frg:finalize` the runner changes no file and commits nothing, so the finished commit stays as it is. A passed check leaves the open items, and a pull request opened after it no longer lists it; the feature's committed report still does. A failed one is fixed without asking, on the same path as the findings of the independent review: `/frg:fix`, the check once more, then one clean commit again or, when the pull request is open, one PR update. If it fails again, the message at the end or with the new pull request says so.
 - **A crash marker of another command** in the tree: STOP 6 for that feature.
 - **A refused write.** If the harness refuses a runner's write of a report, the runner returns the full text; the conductor saves it verbatim, commits it, and resumes the runner.
@@ -272,7 +274,7 @@ Source: `.claude/commands/frg/conduct.md` ("Pre-Wave Check"), `.claude/hooks/for
 
 ## Rebases and overlapping features
 
-A spec branch only sees other merged work after a rebase. Before the plan runner and before the review runner, the conductor fetches the remote and, when the default branch has moved and the spec branch has not been pushed, rebases onto it. A conflict goes to a **rebase** runner, which repeats the rebase, resolves each conflict so that both sides keep their intent, and re-runs the checks. When the two sides exclude each other it undoes the rebase and the feature is parked with both sides named. It never goes through `/frg:fix`, whose final squash would undo the rebase.
+A spec branch only sees other merged work after a rebase. Before the plan runner and before the first review runner, the conductor fetches the remote and, when the default branch has moved and the spec branch has not been pushed, rebases onto it. A conflict goes to a **rebase** runner, which repeats the rebase, resolves each conflict so that both sides keep their intent, and re-runs the checks. When the two sides exclude each other it undoes the rebase and the feature is parked with both sides named. It never goes through `/frg:fix`, whose final squash would undo the rebase.
 
 In wrapper mode the source repository is brought up to date at the same two points, against `sourceIntegrationRef` (you are asked for that branch once when it is unset and the default does not fit): fast-forwarded while the feature has no commit there, rebased while its branch is not pushed, and left alone with a note to you once it is. Before the plan the baselines of the ratchets are then taken again (`ratchet.py rebase`), because other people's merges move the counts.
 
@@ -290,7 +292,7 @@ Forge never merges. Only you do.
   - Green CI: one line, "PR #n ready to merge".
   - After you merge, it fetches and fast-forwards the local default branch. Nobody commits on it.
 
-An open pull request is never force-pushed and never gets a new commit. Instead, the **PR update** runner creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
+An open pull request is never force-pushed and never gets a new commit. Instead, the **PR update** runner creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran (not when they already passed on exactly this code), pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
 
 **The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode: pushes go only to `PUSH_REMOTE` and to branches with an allowed prefix, never to the default branch, and merges and other repository writes are refused. A denial is final: the agent must report the blocked action, not find a way around it. Every rule is in [machine checks](machine-checks.md#push-guard-autonomous-mode).
 
@@ -312,8 +314,8 @@ It cannot ask for permissions, so it runs in auto mode, where Claude Code's clas
 
 **Then you choose.** You see the findings by severity, one line each, and choose: fix all, fix the ones you name, or leave them.
 
-- After a pull request, fixes go through `/frg:fix` runners and one PR update.
-- Before the push, fixes go through `/frg:fix` runners. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes stops the runner, and you choose. It stays with its id: the fixes before it stay commits of their own, and those after it become one. Or it becomes part of the feature's one commit; that is not offered when commits are on a remote or a merge is among them.
+- After a pull request, one `/frg:fix` run fixes the chosen findings, then one PR update follows.
+- Before the push, one `/frg:fix` run fixes the chosen findings. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes stops the runner, and you choose. It stays with its id: the fixes before it stay commits of their own, and those after it become one. Or it becomes part of the feature's one commit; that is not offered when commits are on a remote or a merge is among them.
 - What is left is recorded in the feature's `reviews/accepted.md`, with who left it (you, a fix run or the conductor) and why. A finding you wanted fixed and that was not is also named in the closing message.
 - In wrapper mode that message has a line that says what to do next with the source branch: the command that pushes it, or the branch to merge it into when the repository has no remote.
 
@@ -360,7 +362,7 @@ Source: `.claude/commands/frg/conduct.md` ("Resume, Don't Restart", "Context Lim
 
 ## What each runner leaves behind
 
-Each runner writes a full report to `specs/<KEY|NNN>-…/runs/<phase>.md` (with `-task-NNN` or `-W<n>` for task and wave runners, and `-<n>` for each fix; the research runner's report is the research report itself). The report covers what was done, the gate details, the review findings and what was done with each, any self-approval notes, and which quality-profile keys the phase used. Runners stage files by explicit path, never with `git add -A` (except the source repository's commits in wrapper mode, which start from a clean repository and stage nothing while a new nested repository is there), and commit their run report before handing back, so the tree is always clean between phases. All checks (type check, lint, tests, build) run through `scripts/forge/gate.sh`, which keeps the full output in a log file instead of the runner's context.
+Each runner writes a full report to `specs/<KEY|NNN>-…/runs/<phase>.md` (with `-task-NNN` or `-W<n>` for task and wave runners, and `-<n>` for each fix run; the research runner's report is the research report itself). The report covers what was done, the gate details, the review findings and what was done with each and any self-approval notes. Runners stage files by explicit path, never with `git add -A` (except the source repository's commits in wrapper mode, which start from a clean repository and stage nothing while a new nested repository is there), and commit their run report before handing back, so the tree is always clean between phases. All checks (type check, lint, tests, build) run through `scripts/forge/gate.sh`, which keeps the full output in a log file instead of the runner's context.
 
 Where all these files live: [install, update and files](install-update-files.md).
 

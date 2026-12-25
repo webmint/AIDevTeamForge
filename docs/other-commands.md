@@ -18,7 +18,7 @@ The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/
 | A request too large for one feature, to be split into tracker tickets | `/frg:decompose "the intent"` |
 | `docs/` has fallen behind the code | `/frg:refresh-docs` |
 
-`/frg:fix` diagnoses first, waits for your approval, hands the code change to an agent, verifies, runs a separate code review and a separate test assessment, asks the tech-writer about docs, and squashes everything into one commit.
+`/frg:fix` diagnoses first, waits for your approval, hands the code change to an agent, verifies, runs a separate code review and a separate test assessment, asks the tech-writer about docs (not on a feature still being built), and squashes everything into one commit.
 
 ---
 
@@ -32,7 +32,7 @@ The 5-file limit is checked twice. Early on, `/frg:fix` estimates how many files
 
 Before it looks for the bug, `/frg:fix` stops if `constitution.md` has not been filled in yet (run `/frg:constitute` first).
 
-### The four kinds of input
+### The five kinds of input
 
 `/frg:fix` first decides whether it has a **bug** (restore the behaviour that was intended) or a **change** (ask for different behaviour).
 
@@ -40,6 +40,7 @@ Before it looks for the bug, `/frg:fix` stops if `constitution.md` has not been 
 |---|---|
 | `/frg:fix "the cart total is null when..."` (optionally `--file path`) | A bug described in words |
 | `/frg:fix bugs/003-null-cart-total.md` | A bug file (from `/frg:report-bug` or from `/frg:verify`). Its description, expected and actual behaviour, evidence and files are read. Its status goes from Open to In Progress when the fix starts, so a fix you stop at the diagnosis leaves it Open. If the path does not exist, `/frg:fix` stops and lists the open bugs; if the bug is already Fixed, it asks whether it came back |
+| `/frg:fix specs/PROJ-123-page-size/review.md` (optionally with ids: `REV-1 REV-4`), or `/frg:fix bugs/003-….md bugs/004-….md` | Several findings in one run: those the review lists under "Fix now", or the ones you name (next section) |
 | `/frg:fix "make the default page size 50"` | A direct change, because it asks for different behaviour. A bug file that asks for different behaviour is a direct change too |
 | `/frg:fix specs/PROJ-123-page-size` | A change spec: a spec whose header says `Type: change`, written by `/frg:specify` and approved by you. Any other spec directory stops the command: its tasks belong to `/frg:implement` |
 
@@ -57,13 +58,21 @@ Before it looks for the bug, `/frg:fix` stops if `constitution.md` has not been 
 10. **Verify, with self-repair.** The same checks as `/frg:implement`: the changed files against the diagnosis's files (an out-of-scope file the fix changed is reverted unless compilation needs it), type check, lint, build (when a build command is configured) and the tests next to the changed files, all through `scripts/forge/gate.sh`, which keeps only the result and the first errors in the conversation. It also checks that the root cause is really addressed and the happy path still works. If something fails, a repair agent (the same agent that made the fix) gets up to 3 attempts; after the third failure it stops and keeps the work-in-progress for you to inspect.
 11. **Code review.** The code-reviewer agent reviews every changed file, the fix's test included, with the same inputs as `/frg:implement`'s task review: the review checklists, the new exports, the existing types, copies of logic and the comment check. The verdict follows the findings: any Critical is BLOCK, any Warning is WARNINGS, otherwise APPROVE. On BLOCK or WARNINGS you choose: address now, continue (WARNINGS only; the Warnings go to the report's open findings), or stop. A Critical fix gets one more review; a Warning fix is confirmed by re-running the checks. In autonomous mode every finding is addressed, except a Warning that contradicts a decision recorded with its source (your answer, the spec, an approved diagnosis), which goes to the open findings with that source quoted. Findings whose fix would reword `CLAUDE.md`, an agent file or the project config are reported to you, not changed.
 12. **Test assessment.** The qa-engineer agent checks the fix's tests independently: would the regression test fail without the fix, does an old test still assert the changed behaviour, does a "no test" decision leave the cause unguarded. It writes a test only for a gap it names (by the project's test rules, `_test-rules.md`), and such a test gets the checks and a review of its own.
-13. **Documentation.** The tech-writer agent decides whether docs or doc comments are now wrong. Restoring behaviour that was already documented is a valid "no update needed". When it corrects a doc comment in a source file, the type check and lint run again.
-14. **Commit and clean up.** All the work-in-progress commits, and the empty checkpoint, are squashed into one commit `fix(<area>): <description>`, unless they were already pushed, in which case they are left as they are. A commit among them that the fix did not make stops the squash and is shown to you. A bug file gets status Fixed, the date and fix notes (root cause, what changed, the commit), committed on its own; a bug that belongs to a feature ends with the next step, `/frg:verify`. `wip.md` is deleted and a report is printed, with an open-findings line for Warnings you chose to continue past.
+13. **Documentation.** Only for a standalone fix or one after `/frg:finalize`: a fix on a feature still being built leaves the docs to `/frg:finalize`. The tech-writer agent decides whether docs or doc comments are now wrong. Restoring behaviour that was already documented is a valid "no update needed". When it corrects a doc comment in a source file, the type check and lint run again.
+14. **Commit and clean up.** All the work-in-progress commits, and the empty checkpoint, are squashed into one commit `fix(<area>): <description>`, unless they were already pushed, in which case they are left as they are. A commit among them that the fix did not make stops the squash and is shown to you. A bug file gets status Fixed, the date and fix notes (root cause, what changed, the commit), committed on its own; a bug that belongs to a feature ends with the next step, `/frg:verify`. `wip.md` is deleted by a command of its own (Claude Code refuses it inside a longer one) and a report is printed, with an open-findings line for Warnings you chose to continue past.
 15. **Memory and session state.** A pattern likely to recur goes into project memory; routine fixes do not. If `.claude/session-state.md` exists it is updated.
 
 The code review (step 11) and the test assessment (step 12) always run as separate agents, even when the change looks trivial.
 
 **Copied logic.** When the faulty logic is copied elsewhere in the codebase (found with `scripts/forge/ratchet.py copies` or by search), fixing only one copy leaves the bug in the others. The fix either extracts one shared definition and fixes it once, within the 5-file limit, or fixes every copy the diagnosis you approved (for a change, the spec or your answers) lists (their files count as the fix's files) and lists them in the report. A copy the diagnosis does not list is extracted or reported, never kept by the fix on its own; a self-confirmed diagnosis (autonomous mode) decides none.
+
+### Several findings in one run
+
+One run takes up to six findings, the most severe first; more go to a further run. You see all diagnoses in one message and answer once. Findings with one cause become one fix. Each fix gets its own agent, its own failing-first test and a quick check; then the whole change gets **one** full check, **one** code review, **one** test assessment and one commit.
+
+One bad finding does not stop the others. Each ends with an outcome of its own: **fixed**; **not true**, with the code that shows it (its bug file closes as "not a defect"); **not fixed**, with the reason: too large for `/frg:fix`, it excludes another fix, your uncommitted edit is in its file, or it still failed after three attempts and was taken back; or **not started**. After a crash the run goes on with the findings that have no outcome yet.
+
+A serious defect that the spec asks for or does not mention (data lost or doubled, a wrong state shown, a dead end) is put to you as a question instead of being closed.
 
 ### What changes for a change
 
@@ -87,7 +96,7 @@ The gate then shows Now, After, files, approach, agent, risk and your answers; *
 
 In wrapper mode (Forge in its own folder next to the real repository; see [install and files](install-update-files.md)), `/frg:fix` needs the source repository clean at the start, records its current commit as the checkpoint (no extra commit), commits there with every work-in-progress commit, and at the end proposes a source commit message in the form `[PROJ-123] - Description` (the key comes from the source branch name) and asks you to confirm it. Source commits carry no AI attribution, no conventional prefixes and no Forge ids.
 
-Source: `.claude/commands/frg/fix.md`, `.claude/commands/_fix-change.md`, `.claude/commands/_implement-pipeline.md`, `.claude/commands/_source-repo.md`
+Source: `.claude/commands/frg/fix.md`, `.claude/commands/_fix-findings.md`, `.claude/commands/_fix-docs.md`, `.claude/commands/_fix-change.md`, `.claude/commands/_serious-defect.md`, `.claude/commands/_implement-pipeline.md`, `.claude/commands/_source-repo.md`
 
 ---
 
