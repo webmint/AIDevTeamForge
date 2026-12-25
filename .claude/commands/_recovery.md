@@ -96,7 +96,7 @@ Then check the Phase field in wip.md to determine where execution was interrupte
 
 For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its Copies line says so; a change: the Gate): use it wherever a later phase names 2.4, and its `Bug file:` in 8.1.5. A marker without those lines (written before 1.71.2) in a new session: show the user what the `[WIP]` commits changed and ask for the root cause and the bug file. When wip.md's `Type` is `change`, read `.claude/commands/_fix-change.md` first; when it is `findings`, `.claude/commands/_fix-findings.md`: its "Resuming" says which findings are done, and replaces the phases below up to 5. A change with a `Spec:` path is never squashed by `/frg:fix`: in Phase 8 it commits as that file's "Commit and Close" says.
 
-- **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete the marker (below) and continue to Phase 5 (bookkeeping).
+- **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete the marker and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix`: run 8.1 and 8.1.1 from the start: `wip-commits.py squash` finishes a squash that died, drops a checkpoint commit that is left, and does nothing when all is done. Then 8.1.5.
 
 - **All other phases (3, 4, etc.):**

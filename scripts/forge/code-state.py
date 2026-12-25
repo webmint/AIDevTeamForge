@@ -181,7 +181,7 @@ def environment() -> str:
 def base_commit(project: str, repo: str, ref: Optional[str]) -> Optional[str]:
     """The commit the feature starts from; None when no ref is given and none resolves."""
     if ref is None:
-        profile_path = os.path.join(project, ".claude", "quality-profile.json")
+        profile_path = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
         profile = quality_profile.load(profile_path) if os.path.isfile(profile_path) else {}
         for name in (quality_profile.source_ref(profile, project), quality_profile.default_ref({}, project)):
             if name and git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}") is not None:
