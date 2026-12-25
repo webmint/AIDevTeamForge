@@ -172,6 +172,11 @@ class GuardParser(unittest.TestCase):
         self.assertEqual(self.pending(shell), ["bsh1"])
         self.assertEqual(self.pending(shell, self.r.notify("bsh1", summary='Background command "x" completed')), [])
 
+    def test_the_wait_the_guard_asks_for_is_not_pending_itself(self):
+        wait = [self.r.use("w1", "Bash", {"command": "sleep 170", "timeout": 200000}), self.r.result("w1", {"stdout": "", "interrupted": False})]
+        self.assertEqual(self.pending(wait), [])
+        self.assertEqual(self.pending(self.r.shell("u1", "bsh1"), wait), ["bsh1"])
+
     def test_run_in_background_shell_is_pending_with_its_tool_name_as_label(self):
         result = guard.scan(self.r.shell("u1", "bsh1"))
         self.assertEqual([(i.kind, i.id, i.label) for i in result.pending], [("shell", "bsh1", "Bash")])
@@ -359,7 +364,7 @@ class GuardHelpers(unittest.TestCase):
     def test_deny_reason_names_ids_and_the_way_to_wait_but_no_text(self):
         reason = guard.deny_reason([guard.Pending("agent", "AG1", "backend-engineer", "2026-01-02T12:00:01Z"),
                                     guard.Pending("shell", "bsh1", "Bash", "")])
-        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 240", "launched unknown", "TaskStop"):
+        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 170`, Bash timeout 200000", "launched unknown", "TaskStop"):
             self.assertIn(fragment, reason)
 
     def test_notification_text_and_is_final_directly(self):
@@ -452,7 +457,7 @@ class GuardHook(HookCase):
     def test_pending_agent_is_denied_with_ids_and_the_wait_instructions(self):
         result = self.run_with(self.r.agent("u1", "AG1") + self.r.shell("u2", "bsh1"))
         self.assertEqual(result.returncode, 2, result.stderr)
-        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 240"):
+        for fragment in ("AG1", "bsh1", "Do not end your turn", "sleep 170`, Bash timeout 200000"):
             self.assertIn(fragment, result.stderr)
         self.assertNotIn(SECRET, result.stderr + result.stdout)
         self.assertIn("deny", self.log_text())

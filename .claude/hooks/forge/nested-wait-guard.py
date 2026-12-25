@@ -416,7 +416,7 @@ def deny_reason(pending: list[Pending]) -> str:
     return (f"[nested-wait-guard] Hand-back refused: work you launched has no final completion notification yet: "
             f"{listing}. Its notification reaches you with your next tool results. Do not end your turn: after a "
             f"refused hand-back that can end your run without a report. Wait with a short foreground command "
-            f"(`sleep 240`), again until the notification has come, or stop work you no longer need with TaskStop; read the "
+            f"(`sleep 170`, Bash timeout 200000), again until the notification has come, or stop work you no longer need with TaskStop; read the "
             f"result, then hand back.")
 
 
