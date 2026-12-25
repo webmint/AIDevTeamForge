@@ -116,13 +116,20 @@ class SinceAReport(Project):
         path = self.report()
         self.assertTrue(self.since(path)[0].startswith("same: "))
         self.git("checkout", "-q", "--", "src/a.ts")
-        self.assertTrue(self.since(path)[0].startswith("full: the report saw uncommitted changes"))
+        self.assertRegex(self.since(path)[0], r"^full: the report saw uncommitted changes in src/a\.ts on top of")
 
     def test_an_untracked_file_that_is_gone_is_full(self):
         self.write("src/draft.ts", "x\n")
         path = self.report()
         os.remove(os.path.join(self.repo, "src/draft.ts"))
-        self.assertTrue(self.since(path)[0].startswith("full: "))
+        self.assertIn("uncommitted changes in src/draft.ts", self.since(path)[0])
+
+    def test_the_report_names_the_files_that_stand_in_the_way(self):
+        for name in ("my notes, old.txt", "b.txt", "c.txt", "d.txt", "e.txt"):
+            self.write(name, "x")
+        path = self.report()
+        self.write("src/a.ts", "fixed\n")
+        self.assertIn("uncommitted changes in b.txt; c.txt; d.txt; and 2 more on top of", self.since(path)[0])
 
     def test_uncommitted_records_do_not_count(self):
         self.write("specs/900-x/notes.md", "x")

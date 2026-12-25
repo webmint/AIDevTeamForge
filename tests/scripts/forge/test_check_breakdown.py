@@ -171,6 +171,18 @@ class Breakdown(unittest.TestCase):
             self.tasks({1: {}, 2: dict(criteria="AC-2", files=(other,)), 3: dict(criteria="AC-3", files=("src/c.ts",))})
             self.assert_only(1, "FAIL BG-04 task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
 
+    def test_brackets_inside_a_path_are_part_of_it(self):
+        for one, other in (("app/(auth)/page.tsx", "app/(marketing)/page.tsx"), ("app/(tabs)/index.tsx", "app/index.tsx"), ("app/(auth)/page.tsx", "app/page.tsx"),
+                           ("app/[id]/page.tsx", "app/[...slug]/page.tsx"), ("app/@slot/page.tsx", "app/page.tsx"), ("app/[id](.)x/a.ts", "app/id/a.ts")):
+            self.tasks({1: dict(files=(one,)), 2: dict(criteria="AC-2", files=(other,)), 3: dict(criteria="AC-3", files=("src/c.ts",))})
+            self.assert_only(0)
+
+    def test_a_remark_or_a_link_around_a_path_is_not_part_of_it(self):
+        read = checker.file_path
+        for text in ("`app/(auth)/page.tsx`", "`app/(auth)/page.tsx` (new)", "app/(auth)/page.tsx (the sign-in page)", "[app/(auth)/page.tsx](../x.md)",
+                     "**app/(auth)/page.tsx**", "./app/(auth)/page.tsx:12"):
+            self.assertEqual(read(text), "app/(auth)/page.tsx", text)
+
     def test_an_error_leaves_no_earlier_result(self):
         self.tasks(self.sound())
         self.run_cli()

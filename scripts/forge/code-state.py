@@ -6,10 +6,10 @@ looks only at what changed.
 
 Usage:
   python3 scripts/forge/code-state.py mark [--base <ref>]
-      Prints `commit <hash>, base <hash>, code <hash>[, uncommitted changes]` for the repository that holds the product code
-      (in a wrapper project the source repository). `--base`: the commit the feature is compared with (default: the merge
-      base with the binding's ref or the default branch); `none` when there is none. `uncommitted changes`: the code differs
-      from the commit, so a later `since` cannot tell what changed.
+      Prints `commit <hash>, base <hash>, code <hash>[, uncommitted changes in <files>]` for the repository that holds the
+      product code (in a wrapper project the source repository). `--base`: the commit the feature is compared with (default: the merge
+      base with the binding's ref or the default branch); `none` when there is none. `uncommitted changes`: these files
+      differ from the commit, untracked ones included, so a later `since` cannot tell what changed; it names them.
   python3 scripts/forge/code-state.py since <report> [--base <ref>]
       Reads the first `**Reviewed**:` or `**Verified**:` line of the report. Prints one of:
         `same: ...`                          the code is byte for byte what the report saw;
@@ -48,8 +48,9 @@ import quality_profile  # noqa: E402
 RECORDS = ("specs/", "bugs/", ".claude/memory/", ".claude/session-state.md", ".claude/wip.md", ".claude/delivery-status.md")
 # As `/frg:review` PHASE 1 step 6 leaves them out of a standalone project's changed files.
 NOT_CODE = ("specs", "bugs", "research", "audits", "decompositions", ".claude", "CLAUDE.md", "constitution.md")
-LINE = re.compile(r"(?m)^\*\*(?:Reviewed|Verified)\*\*:.*?commit ([0-9a-f]{7,64}), base ([0-9a-f]{7,64}|none), code ([0-9a-f]{16})\b(, uncommitted changes)?")
+LINE = re.compile(r"(?m)^\*\*(?:Reviewed|Verified)\*\*:.*?commit ([0-9a-f]{7,64}), base ([0-9a-f]{7,64}|none), code ([0-9a-f]{16})\b(?:, uncommitted changes in (.+))?")
 MAX_COMMITS = 200
+SHOWN = 3  # names of uncommitted files in the line
 
 
 class Unknown(Exception):
@@ -101,12 +102,12 @@ def repositories(project: str) -> List[Tuple[str, Tuple[str, ...]]]:
     return found if source == top else [*found, (source, ())]
 
 
-def state(project: str) -> Tuple[str, bool]:
-    """The hash of the code (everything but Forge's records), and whether it differs from the commits."""
-    digest, dirty = hashlib.sha256(), False
+def state(project: str) -> Tuple[str, List[str]]:
+    """The hash of the code (everything but Forge's records), and the files that differ from the commits."""
+    digest, dirty = hashlib.sha256(), []
     for top, records in repositories(project):
         head, now = ({name: value for name, value in files.items() if not (records and name.startswith(records))} for files in entries(top))
-        dirty = dirty or head != now
+        dirty += sorted(name for name in {*head, *now} if head.get(name) != now.get(name))
         for name, value in sorted(now.items()):
             digest.update(f"{value} {name}\n".encode("utf-8", "surrogateescape"))
         digest.update(b"--\n")
@@ -163,7 +164,7 @@ def since(project: str, report: str, ref: Optional[str]) -> List[str]:
     except Unknown as exc:
         return [f"full: {exc}"]
     if dirty:
-        return [f"full: the report saw uncommitted changes on top of {commit}"]
+        return [f"full: the report saw uncommitted changes in {dirty} on top of {commit}"]
     repo = quality_profile.source_root(project)
     known = [git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}") for name in (commit, old_base)]
     if known[0] is None:
@@ -197,7 +198,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             base = base_commit(project, repo, args.base)
             head = git_read.text(repo, "rev-parse", "HEAD").strip()
             code, dirty = state(project)
-            print(f"commit {head[:12]}, base {base[:12] if base else 'none'}, code {code}{', uncommitted changes' if dirty else ''}")
+            shown = [" ".join(name.split()) for name in dirty[:SHOWN]] + ([f"and {len(dirty) - SHOWN} more"] if len(dirty) > SHOWN else [])
+            print(f"commit {head[:12]}, base {base[:12] if base else 'none'}, code {code}{', uncommitted changes in ' + '; '.join(shown) if dirty else ''}")
         else:
             print("\n".join(since(project, args.report, args.base)))
         return 0
