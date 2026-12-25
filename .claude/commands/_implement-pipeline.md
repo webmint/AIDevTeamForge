@@ -45,7 +45,7 @@ Then:
 0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
 1. **Snapshot**: keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
 2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`; HEAD already is an empty `[checkpoint]` commit (a run died before its marker): use that one. Wrapper mode: then `_source-repo.md` → "Checkpoint".
-3. Write `.claude/wip.md` and read it back. Only in a later response launch the agent. Refused, or not there: say so and stop (autonomous mode: `blocked (permission denied: write .claude/wip.md)`):
+3. Write `.claude/wip.md` and read it back. Only in a later response launch the agent. Refused, or not there: `_recovery.md` → "No Marker" says how to go on. The file:
    ```markdown
    # Work In Progress
 

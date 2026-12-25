@@ -71,7 +71,7 @@ Map what you find:
 - **Repeated blocks**: several statements, in the same order and doing the same logic, repeated inside the functions of a file whose functions the new feature's code would sit beside or copy (see **Patterns in use**), with no shared definition of the whole block (a shared helper it calls for one step, such as an error mapper, does not count). Count its copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files <that file>`, or a search for the block's most distinctive line when that command lists no group for it or exits with an error (no `groupsCommand` in `ratchets`, no quality profile, or no group for that block). Give the block a "Definitions and Copies" row: its files and the count. A one-line idiom (one guard clause, one log call) and a one-entry registration (a route, a DI binding, an export line) are not blocks.
 - **Package checks**, always, for each package the request touches (the nearest directory with a manifest), by search, without an agent: its test runner, or none; whether a CI job runs its tests (file and command); the lint rules already switched off there (in the lint config, and a count per rule for comments). Manifests, CI files and lint configs do not join the Scoped paths.
 - **Page, session, build**, only what the request concerns: what leaving or reloading the page does to the state it touches; what the end of the session or a sign-out does; which variables it uses are fixed at build time. A topic it does not concern gets one line with the reason.
-- **Facts in the documents**: what a project document says about a touched file goes into the report once the code confirms it. Where they differ, report the code and name the document.
+- **Facts in the documents**: what a project document says about a touched file goes into the report once the code confirms it. Where they differ, report the code and name the document. The document joins the Scoped paths (not in wrapper mode: they are paths of the Source Root).
 
 ### Step 3: Constitution Check
 
@@ -124,7 +124,7 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 
 **Date**: [YYYY-MM-DD]
 **Investigated at**: [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
-**Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
+**Scoped paths**: [the paths Phase 2 searched and the documents whose facts it uses, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
 **Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
 **This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]

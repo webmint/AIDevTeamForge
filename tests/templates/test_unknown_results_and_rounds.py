@@ -34,6 +34,7 @@ class WriteWithAnUnknownResult(unittest.TestCase):
         self.assertRegex(rule, r"One question per kind of write .* not per button")
         self.assertRegex(rule, r'only says "error" .* not this case')
         self.assertRegex(rule, r"Recommended: a neutral state .* never a blind rollback")
+        self.assertRegex(rule, r"reloads or leaves the page.*Out of Scope line .* names that risk")
         self.assertRegex(line(read(REPO, ".claude", "checklists", "spec-gate.md"), "- **SG-03**"), r"result is unknown .* leaves it open")
 
     def test_the_plan_decides_the_new_read_and_the_gate_reads_the_rule(self):
@@ -52,7 +53,7 @@ class ResearchFacts(unittest.TestCase):
         search = section(text, "### Step 2: Codebase Search")
         self.assertRegex(line(search, "- **Package checks**, always"), r"without an agent: its test runner.*CI job.*switched off")
         self.assertRegex(line(search, "- **Page, session, build**, only"), r"gets one line with the reason")
-        self.assertRegex(line(search, "- **Facts in the documents**"), r"once the code confirms it")
+        self.assertRegex(line(search, "- **Facts in the documents**"), r"once the code confirms it.*joins the Scoped paths")
         self.assertIn("the last three points of the list below also read outside them", search)
         self.assertEqual([row[4:].split("**")[0] for row in search.split("\n") if row.startswith("- **")][-3:],
                          ["Package checks", "Page, session, build", "Facts in the documents"])
@@ -66,19 +67,33 @@ class LaterRounds(unittest.TestCase):
         rule = section(text, "### Later Rounds")
         self.assertRegex(rule, r"changed part is the sentence or table cell .* never the whole criterion")
         self.assertRegex(line(rule, "- **The kinds of section 1**"), r"without its 2 or 3 statements.*comes again only when.*An open Critical always comes back")
-        self.assertIn("No item left: write `No items.` into the file and approve.", rule)
-        self.assertRegex(line(text, "- **When every item is answered**"), r"an open Critical the user has not accepted is not approved")
+        self.assertIn("No item left: write `No items.` into the file and approve", rule)
+        self.assertRegex(line(text, "- **When every item is answered or dropped**"), r"an open Critical the user has not accepted is not approved")
         self.assertRegex(line(rule, "- **An applied answer**"), r"only when it can be read two ways, or contradicts")
         self.assertRegex(line(rule, "- **A fix that no review has covered**"), r"is no item")
         self.assertIn("`--later-round`", section(text, "## 2. The Reader's Version"))
         self.assertIn("the fixes no review has covered", line(read(COMMANDS, "_independent-gate.md"), "- When the user's change requests"))
 
+    def test_every_addition_is_compared_and_gets_a_source(self):
+        text = read(COMMANDS, "_approval.md")
+        rule = section(text, "### What Was Added")
+        self.assertIn("In every round", rule)
+        self.assertRegex(line(rule, "1. **Compare**"), r"git diff --no-index .*`<dir>/gates/<a>\.asked\.md`.*oldest `gates/spec\.reviewed-")
+        self.assertRegex(line(rule, "2. **Name the source**"), r"`gates/<a>-sources\.md`.*recommendation is no source")
+        self.assertIn("cp <dir>/<a>.md <dir>/gates/<a>.asked.md", section(text, "## 2. The Reader's Version"))  # by the runner: a file the conductor left would stop the pre-wave check
+
+    def test_a_round_is_answered_whole_before_anything_changes(self):
+        text = read(COMMANDS, "_approval.md")
+        self.assertRegex(line(text, "Change nothing in the artifact"), r"before the round's last answer.*drops that item")
+        self.assertIn("After the round's last answer apply them all", line(text, "- **A change request**"))
+
     def test_a_fix_that_changes_what_the_user_approved_is_asked_and_the_rest_is_named(self):
         text = read(COMMANDS, "_approval.md")
-        rule = line(text, "- **What a fix of a gate finding changes, or applying an answer adds beyond the answer's words,**")
+        rule = line(text, "3. **An addition without a source**")
         self.assertRegex(rule, r"changes what the user answered or confirmed.*observes.*stored data, money or stock")
-        self.assertRegex(rule, r"name it with its alternative in the next message")
-        self.assertIn("`Taken without asking: …`", line(text, "- **That runner**"))
+        self.assertRegex(rule, r"the next message to the user names both")
+        self.assertRegex(line(text, "- **Nothing more**"), r"no behaviour, order or limit that the artifact does not state")
+        self.assertIn("`Taken without asking: <the option>; instead of: <the alternative>`", line(text, "- **Options taken without asking**"))
         self.assertRegex(line(read(COMMANDS, "frg", "conduct.md"), "3. Accept its result block."), r"`Taken without asking:` lines \(tell the user each one\)")
 
 
@@ -86,7 +101,10 @@ class CrashMarker(unittest.TestCase):
     def test_it_is_there_before_the_agent(self):
         rule = line(read(COMMANDS, "_implement-pipeline.md"), "3. Write `.claude/wip.md`")
         self.assertRegex(rule, r"read it back\. Only in a later response launch the agent")
-        self.assertRegex(rule, r"Refused, or not there: say so and stop .*`blocked \(permission denied: ")
+        self.assertRegex(rule, r'Refused, or not there: `_recovery\.md` → "No Marker"')
+        way = read(COMMANDS, "_recovery.md").split("## No Marker\n", 1)[1].split("\n## ", 1)[0]
+        self.assertRegex(line(way, "- **implement**"), r"stop before the agent is launched.*`blocked \(permission denied: ")
+        self.assertRegex(line(way, "- **fix**"), r"go on.*cannot be resumed after a crash.*checkpoint commit.*Skip the squash")
 
 
 class UsersMachine(unittest.TestCase):
