@@ -82,7 +82,7 @@ class LaterRounds(unittest.TestCase):
         self.assertRegex(line(rule, "2. **Find the additions**"), r"name the user's words that say it.*recommendation is not the user's words")
         self.assertIn("cp <dir>/<a>.md <dir>/gates/<a>.asked.md", section(text, "## 4. The Answers Are the Approval"))
         self.assertNotIn(".asked.md", section(text, "## 2. The Reader's Version"))  # copied before the answers, it hides an interrupted round
-        self.assertRegex(rule, r"unanswered items .* is asked again from its items file, never rebuilt")
+        self.assertRegex(rule, r"unanswered items .* is asked again from its items file while the artifact is the one they were written for.*are rebuilt")
 
     def test_a_round_is_answered_whole_before_anything_changes(self):
         text = read(COMMANDS, "_approval.md")
@@ -92,11 +92,12 @@ class LaterRounds(unittest.TestCase):
     def test_a_fix_that_changes_what_the_user_approved_is_asked_and_the_rest_is_named(self):
         text = read(COMMANDS, "_approval.md")
         rule = line(text, "3. **Ask or name**")
-        self.assertRegex(rule, r"only when it contradicts or changes what the user answered or confirmed.*stored data.*money or stock, or opens access")
+        self.assertRegex(rule, r"only when it contradicts or changes what the user answered or confirmed.*changes what is stored.*stored data.*money or stock, or changes who has access")
         self.assertRegex(rule, r"merely sees, is \*\*named\*\*.*In the first round a choice recorded as `recommended, not settled \(autonomous\)`, a gate fix's too, stays an item.*from the second round on")
         self.assertIn("every choice the artifact records as `recommended, not settled (autonomous)`", line(text, "- **Open at the gate**"))
         self.assertRegex(line(text, "- **Chosen without asking you**"), r"one numbered list.*change any of them by its number, and need not answer")
-        self.assertRegex(line(text, "- **When every item is answered or dropped**"), r"show the list .*without waiting for a reply.*change request")
+        self.assertRegex(line(text, "- **When every item is answered or dropped**"), r"show the list .*without waiting for a reply.*change request.*`\*\*Status\*\*: Rejected` in `tasks/README\.md`.*with a task started, change nothing, stop")
+        self.assertIn("`Rejected`: STOP", read(COMMANDS, "frg", "implement.md"))
         self.assertRegex(line(text, "- **Nothing more**"), r"no behaviour, order or limit that the artifact does not state")
         self.assertRegex(line(text, "- **Chosen without asking**"), r"under `Taken without asking:`.*in one message")
         self.assertRegex(line(read(COMMANDS, "frg", "conduct.md"), "3. Accept its result block."), r"`Taken without asking:` list \(show it whole\)")
