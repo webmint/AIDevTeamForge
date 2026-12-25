@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for scripts/forge/code-state.py (stdlib unittest; Python 3.9+): a pass counts again only on the same code and
-command, and `since` names what changed after a report, also after a rebase and in a wrapper project.
+"""Tests for scripts/forge/code-state.py (stdlib unittest; Python 3.9+): `since` names what changed after a report, also
+after a rebase and in a wrapper project, and says `full` whenever it cannot tell.
 
 Each test has a throwaway repository. All names are invented.
 
@@ -14,14 +14,11 @@ import os
 import subprocess
 import tempfile
 import unittest
-import unittest.mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 _spec = importlib.util.spec_from_file_location("code_state", os.path.join(REPO, "scripts", "forge", "code-state.py"))
 state = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(state)
-
-TEST = ["npm", "test"]
 
 
 class Project(unittest.TestCase):
@@ -64,137 +61,6 @@ class Project(unittest.TestCase):
 
     def since(self, path):
         return state.since(self.repo, path, "main")
-
-
-class PassOnTheSameCode(Project):
-    def run_once(self, code=0, command=TEST, run_dir=None):
-        run_dir = run_dir or self.repo
-        tree = state.start(self.repo, self.logs, "tests", run_dir, command)
-        return state.record(self.repo, self.logs, "tests", run_dir, code, tree, command)
-
-    def passed(self, command=TEST, run_dir=None):
-        return state.passed(self.repo, self.logs, run_dir or self.repo, command)[0]
-
-    def test_the_same_code_and_command(self):
-        self.assertFalse(self.passed())
-        self.assertEqual(self.run_once(), "recorded")
-        self.assertTrue(self.passed())
-        self.assertFalse(self.passed(["npm", "test", "--", "--force"]))
-        self.assertFalse(self.passed(run_dir=os.path.join(self.repo, "src")))
-
-    def test_any_change_of_the_code_ends_it(self):
-        self.write("tool.sh", "x\n")
-        self.commit("tool")
-        self.run_once()
-        for change in (lambda: self.write("src/a.ts", "changed\n"), lambda: self.write("src/new.ts", ""), lambda: os.remove(os.path.join(self.repo, "src/b.ts")),
-                       lambda: os.chmod(os.path.join(self.repo, "tool.sh"), 0o755), lambda: self.write("package-lock.json", "{}"),
-                       lambda: self.write("CLAUDE.md", "x"), lambda: self.write(".claude/quality-profile.json", "{}")):
-            change()
-            self.assertFalse(self.passed())
-            self.git("reset", "-q", "--hard")
-            self.git("clean", "-qfd")
-            self.assertTrue(self.passed())
-
-    def test_committing_what_was_tested_changes_nothing(self):
-        self.write("src/ünï cödé.ts", "c\n")
-        os.symlink("b.ts", os.path.join(self.repo, "src", "link.ts"))
-        self.run_once()
-        self.commit("the same files")
-        self.assertTrue(self.passed())
-
-    def test_the_last_run_counts(self):
-        self.run_once()
-        self.run_once(code=1)
-        self.assertFalse(self.passed())
-        self.run_once()
-        self.assertTrue(self.passed())
-
-    def test_records_do_not_count_unless_the_project_may_read_them(self):
-        self.run_once()
-        self.write("specs/900-x/review.md", "x")
-        self.write(".claude/memory/MEMORY.md", "x")
-        self.commit("[WIP] report")
-        self.assertTrue(self.passed())
-        for name, text in (("tests/all.ts", "readdir('specs')\n"), ("tests/docs.ts", "glob('**/*.md')\n")):
-            self.write(name, text)
-            self.run_once()
-            self.assertTrue(self.passed(), "nothing at all changed")
-            self.write("specs/900-x/review.md", name)
-            self.assertFalse(self.passed(), name)
-            os.remove(os.path.join(self.repo, name))
-
-    def test_files_that_change_during_the_run_prove_nothing(self):
-        self.run_once()
-        before = state.start(self.repo, self.logs, "tests", self.repo, TEST)
-        self.write("src/a.ts", "written by the test\n")
-        self.assertIn("files changed", state.record(self.repo, self.logs, "tests", self.repo, 0, before, TEST))
-        self.assertFalse(self.passed())
-        self.git("checkout", "-q", "--", "src/a.ts")
-        self.assertFalse(self.passed(), "the last run on the earlier code has no result")
-
-    def test_lint_and_runs_elsewhere_are_not_recorded(self):
-        with self.assertRaises(state.Unknown):
-            self.run_once(command=["npm", "run", "build:lint"])
-        with tempfile.TemporaryDirectory() as other, self.assertRaises(state.Unknown):
-            self.run_once(run_dir=other)
-
-    def test_a_run_that_was_stopped_ends_the_earlier_proof(self):
-        self.run_once()
-        state.start(self.repo, self.logs, "tests", self.repo, TEST)
-        self.assertFalse(self.passed())
-
-    def test_a_part_of_the_tests_proves_nothing_for_all(self):
-        self.run_once(command=["npx", "vitest", "run", "src/a.test.ts"])
-        self.assertFalse(self.passed(["npx", "vitest", "run"]))
-
-    def test_ignored_files_count_but_for_caches(self):
-        self.write(".gitignore", ".logs/\n.env\nnode_modules/\ndist/\nsrc/generated/\ncoverage/\n.turbo/\n")
-        self.commit("ignore")
-        for name in (".env", "node_modules/lib/index.js", "dist/main.js", "src/generated/api.ts"):
-            self.write(name, "1")
-        self.run_once()
-        self.write("coverage/index.html", "x")
-        self.write(".turbo/run.json", "x")
-        self.write("node_modules/.cache/x", "x")
-        self.assertTrue(self.passed())
-        for name in (".env", "node_modules/lib/index.js", "dist/main.js", "src/generated/api.ts"):
-            self.write(name, "22")
-            self.assertFalse(self.passed(), name)
-            self.run_once()
-            self.assertTrue(self.passed())
-        os.remove(os.path.join(self.repo, "dist/main.js"))
-        self.assertFalse(self.passed())
-
-    def test_another_environment_is_another_run(self):
-        self.run_once()
-        with unittest.mock.patch.dict(os.environ, {"PATH": "/other/node/bin", "CLAUDE_X": "1"}):
-            self.assertNotEqual(state.environment(), json.loads(open(os.path.join(self.logs, state.RUNS), encoding="utf-8").read().splitlines()[-1])["env"])
-        with unittest.mock.patch.dict(os.environ, {"CLAUDE_X": "1", "SHLVL": "9"}):
-            self.assertTrue(self.passed())
-
-    def test_changes_through_git_count(self):
-        self.run_once()
-        self.git("switch", "-q", "main")
-        self.assertFalse(self.passed())
-        self.git("switch", "-q", "spec/900-x")
-        self.assertTrue(self.passed())
-
-    def test_a_damaged_line_is_skipped(self):
-        self.run_once()
-        with open(os.path.join(self.logs, state.RUNS), "a", encoding="utf-8") as handle:
-            handle.write('{"time": "2026')
-        self.assertTrue(self.passed())
-
-    def test_what_git_does_not_see_is_unknown(self):
-        self.git("update-index", "--assume-unchanged", "src/a.ts")
-        with self.assertRaises(state.Unknown):
-            state.hashes(self.repo)
-        self.git("update-index", "--no-assume-unchanged", "src/a.ts")
-        self.write("nested/x.ts", "x")
-        self.git("init", "-q", repo=os.path.join(self.repo, "nested"))
-        self.commit("inside", repo=os.path.join(self.repo, "nested"))
-        with self.assertRaises(state.Unknown):
-            state.hashes(self.repo)
 
 
 class SinceAReport(Project):
@@ -245,6 +111,59 @@ class SinceAReport(Project):
                 handle.write(text)
             self.assertTrue(self.since(path)[0].startswith("full: "), text)
 
+    def test_uncommitted_code_at_the_report_is_full(self):
+        self.write("src/a.ts", "not committed\n")
+        path = self.report()
+        self.assertTrue(self.since(path)[0].startswith("same: "))
+        self.git("checkout", "-q", "--", "src/a.ts")
+        self.assertTrue(self.since(path)[0].startswith("full: the report saw uncommitted changes"))
+
+    def test_an_untracked_file_that_is_gone_is_full(self):
+        self.write("src/draft.ts", "x\n")
+        path = self.report()
+        os.remove(os.path.join(self.repo, "src/draft.ts"))
+        self.assertTrue(self.since(path)[0].startswith("full: "))
+
+    def test_uncommitted_records_do_not_count(self):
+        self.write("specs/900-x/notes.md", "x")
+        path = self.report()
+        self.write("src/a.ts", "fixed\n")
+        self.commit("fix")
+        self.assertRegex(self.since(path)[0], r"^changed since \w+: 1 files$")
+
+    def test_a_change_outside_the_listed_files_is_full(self):
+        path = self.report()
+        self.write("CLAUDE.md", "a new rule\n")
+        self.assertIn("none of the files compared", self.since(path)[0])
+
+    def test_a_submodule_with_changes_is_full_whatever_the_config_ignores(self):
+        library = os.path.join(self.repo, ".logs", "library")
+        self.write("lib.ts", "1\n", repo=library)
+        self.git("init", "-q", "-b", "main", repo=library)
+        self.commit("library", repo=library)
+        self.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library, "lib")
+        self.git("config", "-f", ".gitmodules", "submodule.lib.ignore", "all")
+        self.git("config", "submodule.lib.ignore", "all")
+        self.git("config", "diff.ignoreSubmodules", "all")
+        self.commit("add the library")
+        path = self.report()
+        self.write("lib/lib.ts", "2\n")
+        self.assertIn("full: the submodule lib has changes", self.since(path)[0])
+
+    def test_what_git_is_told_to_ignore_is_full(self):
+        path = self.report()
+        self.git("update-index", "--assume-unchanged", "src/a.ts")
+        self.assertTrue(self.since(path)[0].startswith("full: git is told to ignore"))
+
+    def test_a_worktree_or_repository_inside_is_left_out(self):
+        self.git("worktree", "add", "-q", ".claude/worktrees/one", "-b", "one")
+        path = self.report()
+        self.assertTrue(self.since(path)[0].startswith("same: "))
+        self.write(".claude/worktrees/one/src/a.ts", "work of another session\n")
+        self.assertTrue(self.since(path)[0].startswith("same: "))
+        self.write("src/a.ts", "fixed\n")
+        self.assertEqual(self.since(path)[1:], ["src/a.ts"])
+
 
 class Wrapper(Project):
     def setUp(self):
@@ -267,12 +186,13 @@ class Wrapper(Project):
         self.commit("fix", repo=self.source)
         self.assertEqual(self.since(path), [f"changed since {reviewed[:12]}: 1 files", "specs/rates.ts"])
 
-    def test_a_pass_covers_both_repositories(self):
-        tree = state.start(self.repo, self.logs, "tests", self.source, TEST)
-        self.assertEqual(state.record(self.repo, self.logs, "tests", self.source, 0, tree, TEST), "recorded")
-        self.assertTrue(state.passed(self.repo, self.logs, self.source, TEST)[0])
-        self.write("src/app.ts", "changed\n", repo=self.source)
-        self.assertFalse(state.passed(self.repo, self.logs, self.source, TEST)[0])
+    def test_a_source_repository_missing_from_gitignore_is_judged_by_its_own_state(self):
+        self.write(".gitignore", ".logs/\n")
+        self.git("commit", "-q", "-m", "forgot the source", ".gitignore")
+        path = self.report()
+        self.assertTrue(self.since(path)[0].startswith("same: "))
+        self.write("src/app.ts", "fixed\n", repo=self.source)
+        self.assertEqual(self.since(path)[1:], ["src/app.ts"])
 
 
 if __name__ == "__main__":
