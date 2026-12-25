@@ -19,6 +19,8 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
+| `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
+| `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
 | `spec_paths.py` | Gives the spec-gate reviewer the files the spec cites | Spec-gate, before the reviewer | Informational |

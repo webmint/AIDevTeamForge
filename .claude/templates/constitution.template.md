@@ -93,7 +93,7 @@ function process(input) {
 
 **DRY (Don't Repeat Yourself)** — the extraction threshold (one definition for the whole project):
 - **A business rule or derived figure** (a value computed from data, a policy, a closed-set mapping) gets one definition from its **second consumer**: the second consumer moves it to the shared layer instead of copying it.
-- **Repeated structure with the same purpose** (a setup pattern, a UI pattern, boilerplate) is extracted at its **second copy**.
+- **Repeated structure with the same purpose** (a setup pattern, a UI pattern, boilerplate) is extracted at its **second copy**. Inside test files a copy that is left is a Warning, never Critical.
 - **Nothing is extracted "for the future"**: no abstraction without a consumer that needs it now (KISS below).
 - DRY applies to logic, not to code that looks similar but serves different purposes. Two functions that happen to look alike but handle different domain concepts stay separate at any count.
 
@@ -196,7 +196,7 @@ Skipping this step is the #1 cause of wrong implementations.
 
 ### 6.4 Documentation [universal]
 - **Read docs before starting**: the docs your task names (its Context docs); work without a task file: the docs of the area you're changing
-- **Write docs after completing**: when a feature or a fix is finished, the tech-writer agent updates `docs/` (`/frg:finalize`, `/frg:fix`); a single task of a feature does not
+- **Write docs after completing**: when a feature or a standalone fix is finished, the tech-writer agent updates `docs/` (`/frg:finalize`, `/frg:fix`); a single task of a feature, or a fix before its `/frg:finalize`, does not
 - Doc comments: 1–2 lines on an exported function, type or component, only when its name and types do not say everything (up to about 6 lines only for a contract or invariant a caller must know). In JavaScript without a compiler, `@param`/`@returns` with types stay; in TypeScript, JSDoc carries no types
 - No doc comment on private helpers, constants, fields or constructors; no ticket, spec, AC or plan ids, `§`, history, dates or branch names in any comment
 - Do NOT add documentation to code you didn't write or change

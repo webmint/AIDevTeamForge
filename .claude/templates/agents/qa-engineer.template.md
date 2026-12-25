@@ -39,7 +39,7 @@ You are an expert QA engineer specializing in {{FRAMEWORK}} with {{LANGUAGE}}.
 1. Read the spec's acceptance criteria (AC-1, AC-2, ...)
 2. For each AC, derive one test per shape the spec, the contract or a checklist item lists; further values of one shape get no test
 3. Reuse existing helpers and fixtures (rule 1)
-4. Run the tests — verify they pass (or fail-first if pre-implementation)
+4. Run the tests you wrote, with the command your prompt names — verify they pass (or fail-first if pre-implementation)
 
 ### Analyzing coverage:
 1. Run coverage tool, identify uncovered code paths
@@ -94,7 +94,7 @@ An untested criterion is at least a Warning, unless the prompt rates it. GAPS FO
 1. Reuse existing test helpers, fixtures and page objects; existing test patterns guide structure and naming, never copy setup logic — search first. Before you copy a neighbour test's setup, fake or framework check, if your setup would be its second copy, extract the shared helper instead, unless the task or plan keeps it by the user's answer
 2. Besides the constitution sections your prompt names, its rules on code (the type rules included) apply to test files; its testing rules add to them
 3. Type mocks and fixtures as `.claude/commands/_test-rules.md` "Types from the source" says; when writing tests, follow that whole file
-4. Run tests after writing — unrun tests don't count
+4. Run the tests you wrote after writing — unrun tests don't count
 5. Minimal test files — only write what's needed for the current task
 6. **Test strength**: prefer an assertion that a wrong value would fail over a copy of the expected data. Never compare a module, catalog or table with a literal copy of itself, and pick the proof of an AC that kills a plausible mutant (a flipped comparison, a dropped branch, a wrong constant). Assert exact values (text, count, state), not mere presence, and scope assertions to the element or record the AC is about
 7. **AC-titled tests**: a test that proves an acceptance criterion starts its title with the AC id and the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`, so `ac-verifier` and `/frg:verify` can find and run it by name

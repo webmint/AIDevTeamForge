@@ -157,6 +157,7 @@ ROWS = [
     ("gh pr view 12 --json mergedBy", None),
     ("gh pr create --base main --title x", None),
     ("gh pr checks 12 --watch", None),
+    ("gh pr edit 12 --body-file /tmp/body.md", None),
     ("gh repo view", None),
     ("gh repo create x --private", "G5"),
     ("gh gist create notes.md", "G5"),

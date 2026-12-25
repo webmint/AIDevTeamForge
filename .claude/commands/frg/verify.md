@@ -12,6 +12,16 @@ Verifies completed tasks against the original specification's acceptance criteri
   - on a branch `spec/<directory>` (`git branch --show-current`) whose directory exists in `specs/`: that directory;
   - otherwise the one feature whose spec is not `Complete` and whose tasks are all `Complete` (a change spec, which has none, once `/frg:fix` has built it). With several, STOP: "Several features are ready to verify: [directories]. Name one: `/frg:verify specs/<directory>`." With none, STOP: "No built feature to verify: name it: `/frg:verify specs/<directory>`."
 
+## PHASE 0: Long Checks First
+
+These take the longest and need no document, so they run while your context is small. Resolve the feature (Arguments), then, before you read anything else of it:
+
+1. **Guard**: `grep -L "^\*\*Status\*\*: Complete" specs/<directory>/tasks/[0-9]*.md` names a task: stop: "⛔ Task [N] is [status]. Run `/frg:implement` first."
+2. The commands of CLAUDE.md, one after another in **one** call (in the Source Root, Bash timeout 600000), each as `scripts/forge/gate.sh verify-<check> -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", "Build caches"). The full set runs every time, whatever passed before this command:
+   - **type checker**, **linter** and **build** (no Build Command: skip the build);
+   - **tests**: the full suite, as `_multi-task-continuation.md` → "Batch Gate" step 2 finds it: fixes and a rebase came after the last wave's run.
+   A failed check does not stop you: it is an issue (3.4). Known to take longer than 10 minutes: start the call in the background, go on with Phase 1, and read its lines before Phase 4.2; still running then: wait with `sleep 170` (Bash `timeout` 200000), never with short polls.
+
 ## PHASE 1: Load Context
 
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, run the type check, lint, build and test commands inside that directory.
@@ -19,24 +29,26 @@ Verifies completed tasks against the original specification's acceptance criteri
 1. Read the spec file of the feature resolved under Arguments
 2. Read the feature's `plan.md`
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/`
-   - **Guard**: If a task file (excluding README.md) is not `Status: Complete`, stop: "⛔ Task [N] is [status]. Run `/frg:implement` first."
 4. Read `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:verify`."
 5. Read `.claude/memory/MEMORY.md`
 6. The changed files: `/frg:review` Phase 1 step 6 (its `<base>` and exclusions; in the Source Root in wrapper mode)
+7. `python3 scripts/forge/code-state.py mark --base <base>`: the code this run sees, the report's **Verified** line
 
-**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task README, 9.5's task files: its issues are filed as bugs in Phase 9).
+**A second verify**: when `specs/[feature]/verification.md` exists, read `.claude/commands/_second-pass.md` now: it says what is checked again and what is carried over.
+
+**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` and no `tasks/`. Skip the guard of Phase 0, steps 2–3, Phase 4.1 (one change, nothing to cross-check), and every task step below (3.3-fallback's "Identify the task(s)", Phase 6's task README, Phase 9's task files: its issues are filed as bugs).
 
 ## PHASE 2: Read Review Report
 
 Check if `specs/[feature]/review.md` exists.
 
 - **If found**: read the review report and extract:
-  The report was written before the fixes: read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history.
+  `python3 scripts/forge/code-state.py since specs/[feature]/review.md --base <base>`: `same`: its findings hold as written. Otherwise fixes came after it: read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history. A finding that `reviews/accepted.md` calls not true and that still stands in the report was checked by nobody yet: give it to the **code-reviewer** as an open claim (`frg/review.md` → "Open claims"; `confirmed` stays an issue); never decide it yourself. One `known, left by the user` is no issue, nor is what stands under "In older code".
   1. **Security findings**: Critical or High → a Critical issue in Phase 5's "Issues Found"; Medium → Warning, Info → Info.
   2. **Performance findings**: in the report's "Review Findings". High → a Warning issue.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. Keep each gap's severity (Suggestion as Info; none given: Warning), after reading the test as it is now: a gap that is closed (the criterion has a test that would fail) is fixed after review.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with the `<base>` of `/frg:review` Phase 1 step 6; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found (none for what the report lists as accepted or kept by the user's answer); gone: fixed after review. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7): unless it is `same`, re-run the four commands of 4.6 (steps 1, 2, 3, 5) with its `<base>`; for each Critical or Warning listed under Adoption Check or Comment and Document Truth, read its file:line. Still there: the same severity under Issues Found (none for what the report lists as accepted or kept by the user's answer); gone: fixed after review. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
   ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
@@ -89,7 +101,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
 
 **A value still to be given** (an open question of the spec, or a plan row, that is the user's to give): a criterion that needs the value itself is MANUAL, its reason the value and its setting. An app that does not start without it is no bug: start it with a test value, for the check only, and check the other criteria so.
 
-**A runner launched for item 8**: resumed, it repeats 3.0–3.4 for those criteria and goes on from Phase 5; fresh, it runs this command from Phase 1. When it is told "after the closing", it runs only 3.0–3.3 for those criteria (fresh: Phase 1 first): it writes no file and no run report, files no bug and commits nothing. It returns each result on `gates:` (`AC-3=PASS`), a failed one also on `blockers:` with what was expected and observed.
+**A runner launched for item 8**: resumed, it repeats 3.0–3.4 for those criteria and goes on from Phase 5; fresh, it runs this command from Phase 0. When it is told "after the closing", it runs only 3.0–3.3 for those criteria (fresh: Phase 1 first): it writes no file and no run report, files no bug and commits nothing. It returns each result on `gates:` (`AC-3=PASS`), a failed one also on `blockers:` with what was expected and observed.
 
 ### 3.3: Merge Results
 
@@ -125,6 +137,10 @@ A criterion that is FAIL or PARTIAL, and a failed type check, lint, build or tes
 
 The ACs above come from the spec; this phase checks the change against the user's own request, which the spec may have narrowed. Read `.claude/commands/_intent-check.md` and follow its "Running the Check" and "Handling the Result". An included DIRECT surface is a Critical issue in "Issues Found" and makes the verdict NEEDS WORK; when covering it needs new behaviour or new ACs, the verdict is REJECTED and the surface goes into the rework's request (Phase 8). A surface the user excludes is closed.
 
+**Older code**: a defect you find yourself is an issue only when it is the feature's (`_review-report.md` → "Whose Code"); any other goes into the report's Info as `in older code`, with its severity, and never changes the verdict.
+
+**Serious defects**: an issue you found, or a finding on the **Ask** line of review.md that has no answer yet, that you would close or leave open because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md`; a serious one is asked, in one message with the questions of this phase, and handled like them. "Fix now" makes it a Critical issue.
+
 ## PHASE 4: Integration Check
 
 ### 4.1: Cross-Task Consistency
@@ -139,16 +155,14 @@ Flag any inconsistencies as Critical issues.
 
 ### 4.2: Automated Checks
 
-Run these on the changed files (Phase 1 step 6). Run each command check through `scripts/forge/gate.sh verify-<check> -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", "Build caches"):
-- **Type checker**, **linter** and **build**: the commands of CLAUDE.md (no Build Command: skip the build)
-- **Tests**: the full test suite, as `_multi-task-continuation.md` → "Batch Gate" step 2 finds it: fixes and a rebase came after the last wave's run
+The results of Phase 0: type checker, linter, build, tests. Then, on the changed files (Phase 1 step 6):
 - **Scope creep**: Compare changed files against the spec's scope boundaries — flag files outside scope. Files changed to cover a surface the user included (an Include answer in the request record, `_intent-check.md` → "The Request Record") are in scope. Behaviour that neither the spec nor an Include answer asked for, even useful, is scope creep too
 - **Leftover artifacts**: Check for debug logs, bare TODOs, commented-out code
 
 ## PHASE 5: Generate Verification Report
 
-**The verdict**:
-- **APPROVED**: every criterion PASS (MANUAL rows listed for the user), no Critical issue, the type check, lint, build and tests pass, and no included intent surface is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
+**The verdict**, once every question of Phase 3.5 is answered (a runner with open ones: `_intent-check.md` → "Handling the Result", **Autonomous mode**: no verdict, and Phases 6, 8 and 9 do not run):
+- **APPROVED**: every criterion PASS (MANUAL rows listed for the user), no Critical issue, the type check, lint, build and tests pass, and no included intent surface or "fix now" answer is open. Warnings do not change it: they stay in the report as open items (Phase 8 names them; `/frg:finalize` lists them).
 - **NEEDS WORK**: a Critical issue (a FAIL or PARTIAL criterion and a failed check are Critical: 3.4).
 - **REJECTED**: the spec itself is wrong (the request cannot be met as specified, or meeting it needs another design), or an included intent surface needs new behaviour or new ACs (Phase 3.5); the rework is a new feature (Phase 8).
 
@@ -161,6 +175,8 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 **Spec**: [spec file path]
 **Tasks**: [task directory path]
 **Date**: [date/time]
+**Verified**: [the line of Phase 1 step 7: `commit …, base …, code …`, whole]
+**Scope**: [full | what `_second-pass.md` says]
 
 ### Acceptance Criteria
 [The table of 3.3 (or 3.3-fallback), with its evidence and notes; for a structural spec, one row per AC with its command result: hits or count]
@@ -214,13 +230,10 @@ Phase 7 commits it.
 ## PHASE 6: Update Spec Status
 
 If the verdict is APPROVED (Warnings left open do not hold the spec):
-1. Update the spec file status to "Complete"
-   - In the spec, change `- [ ]` to `- [x]` for every AC that passed verification
-2. Update the task index README.md with a completion summary
+- Set the spec's status to "Complete", and in the spec change `- [ ]` to `- [x]` for every AC that passed.
 
 If the verdict is NEEDS WORK or REJECTED:
-1. Leave the spec's status as it is
-2. Suggest next steps (Phase 8); Phase 9.5 adds the issues it files no bug for to their task files
+- Leave the spec's status as it is, and suggest next steps (Phase 8).
 
 ## PHASE 7: Memory Update
 
@@ -237,91 +250,17 @@ An entry has 1-2 lines and links to its files if relevant.
 
 **Commit** what this run wrote so far, by path, so the squash of `/frg:finalize` takes it:
 ```
-git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]/tasks/README.md] [specs/[feature]/history.md] .claude/memory/MEMORY.md && git diff --cached --quiet || git commit -m "[WIP] Verification: [feature-name]"
+git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]/history.md] .claude/memory/MEMORY.md && git diff --cached --quiet || git commit -m "[WIP] Verification: [feature-name]"
 ```
 
 ## PHASE 8: Present Results
 
 Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
 
-- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
+- If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each defect in older code (security and data first), each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
 - If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:research` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 
-### 9.1: Present Issues
-
-Show the user each Critical and Warning issue of the report, numbered, with its suggested action:
-
-```
-## Issues Found
-
-### Code Issues
-1. [Critical] [file path] — [issue description]
-   → Run `/frg:fix "[description]"` to address
-2. [Warning] [file path] — [issue description]
-   → Run `/frg:fix "[description]"` to address
-
-### Info (no action needed)
-- [observation]
-```
-
-### 9.2: Failure-Count Guidance
-
-By the number of Critical and Warning issues:
-
-- **1-3**: "[N] issues found. You can run `/frg:fix` for each in the current session."
-- **4-6**: "[N] issues found. Run `/frg:fix` for each, but consider `/compact` after every 2-3 fixes to manage context."
-- **7+**: "[N] issues found. This many failures may mean the spec or the plan was wrong: check that before fixing them one by one."
-
-### 9.3: Offer Batch Bug Filing
-
-Then offer to create bug files:
-
-```
-Create bug files for all [N] issues? Each file will contain the AC reference,
-expected/actual behavior, and affected files — enough context for a fresh
-`/frg:fix` session.
-  1. Yes — create bug files for all issues
-  2. Select — create bug files for specific issues (provide numbers)
-  3. No — I'll handle these manually
-```
-
-Wait for user response.
-
-**Autonomous mode** (`_autonomous-mode.md`, point `bugs`): "Yes" for every Critical issue; this run never fixes product code. Warnings are not filed: they go under `## For the register` in the run report.
-
-### 9.4: Create Bug Files (if requested)
-
-**Determine next bug number**: Scan `bugs/` for existing `.md` files in this tree and in every other worktree (`git worktree list`), find the highest NNN prefix across all of them, and assign numbers sequentially from there. Do this ONCE before creating any files.
-
-For each issue being filed, create a bug file in `bugs/` following the format in `.claude/storage-rules.md`:
-1. Write `bugs/NNN-short-description.md`
-2. Populate all fields:
-   - **Status**: Open
-   - **Source**: verify
-   - **Severity**: from the verification report
-   - **Feature**: path to the feature's spec.md
-   - **AC**: the acceptance criterion that failed (e.g., AC-2), or N/A
-   - **Expected Behavior**: what the AC says should happen (from the spec); for an intent issue, the request's words the surface rests on
-   - **Actual Behavior**: what verification observed (from the report evidence)
-   - **File(s)**: affected files with area/function references (not line numbers)
-   - **Evidence**: verification method and specific output
-   - **Related Issues**: list of other bug files created in this batch
-
-Present the created files:
-
-```
-Bug files created:
-- bugs/NNN-xxx.md — [short title]
-- bugs/NNN-yyy.md — [short title]
-- bugs/NNN-zzz.md — [short title]
-
-To fix: run `/frg:fix bugs/NNN-xxx.md` for each issue.
-After fixes, run `/frg:verify` to confirm.
-```
-
-### 9.5: Task Files
-
-After 9.3's answer (and 9.4 when it ran), add each issue not filed as a bug to the task file whose code it concerns, as a note under its Completion Notes; the task's `Status` stays Complete. Commit the bug files and the notes by path (`[WIP] Verification: [feature-name] — issues`).
+Read `.claude/commands/_verify-issues.md` and follow it: it shows the issues and files the bugs.

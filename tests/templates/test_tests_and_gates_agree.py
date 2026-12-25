@@ -118,7 +118,7 @@ class LayersOwnType(unittest.TestCase):
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
         for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md",
-                     "_implement-pipeline.md", "frg/implement.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
+                     "_implement-pipeline.md", "frg/implement.md", "frg/review.md", "frg/verify.md", "_fix-findings.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
             self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
 
 

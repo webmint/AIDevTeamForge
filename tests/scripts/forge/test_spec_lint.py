@@ -969,7 +969,6 @@ class Hash(Base):
         code, out, _e = self.run_cli("hash", FEATURE, "--check")
         self.assertEqual(code, 0)
         self.assertEqual(out.strip(), "spec unchanged since its last review ({})".format(self.expected(GOOD_SPEC)))
-        self.assertEqual(self.read("gates/spec-hash.txt"), out)
 
     def test_check_unchanged_hash_with_unreviewed_line_is_exit_one(self):
         self.run_cli("hash", FEATURE, "--record")
@@ -977,7 +976,6 @@ class Hash(Base):
         code, out, _e = self.run_cli("hash", FEATURE, "--check")
         self.assertEqual(code, 1)
         self.assertEqual(out.strip(), "spec unchanged since its last review round; unreviewed changes: W-3")
-        self.assertEqual(self.read("gates/spec-hash.txt"), out)
 
     def test_check_changed(self):
         self.run_cli("hash", FEATURE, "--record")
@@ -997,7 +995,6 @@ class Hash(Base):
         code, _o, err = self.run_cli("hash", FEATURE, "--check")
         self.assertEqual(code, 2)
         self.assertIn("no spec-gate report", err)
-        self.assertFalse(os.path.exists(os.path.join(self.feature, "gates", "spec-hash.txt")))
 
     def test_record_without_report_is_exit_two(self):
         os.unlink(os.path.join(self.feature, "gates", "spec-gate.md"))

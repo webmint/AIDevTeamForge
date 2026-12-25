@@ -27,13 +27,15 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (21 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (28 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
+- `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
 - `_context-maintenance` writes the session state after a task.
 - `_decompose-parts` splits one intent across several repositories.
 - `_fix-change` holds the steps `fix` uses for a change instead of a bug.
+- `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.
 - `_implement-pipeline` holds the steps `fix` and `implement` share.
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.
@@ -42,11 +44,15 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
+- `_review-report` is the form of `review.md` and says which findings are fixed at once.
+- `_second-pass` says what a second `review` or `verify` looks at again.
+- `_serious-defect` says when a defect that no criterion forbids is asked, and how.
 - `_source-repo` holds the extra steps in wrapper mode.
 - `_specify-checks` holds what every spec asks before it is saved.
 - `_project-docs` is the one structure of every document under `docs/`, where it goes, and how to write in it.
 - `_docs-run` is how several agents write documents in one run, and how such a run is continued.
 - `_test-rules` states what a test must prove.
+- `_verify-issues` presents the issues of a failed `verify` and files the bugs.
 - `_writing` holds the rules for documents a person can read.
 
 `release.md` in `.claude/commands/` is for this repository only.
@@ -68,8 +74,9 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
+- `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
-- Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`.
+- Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
 - Code quality: `ratchet.py`, `count-tools.py`, `hub-files.py`, `new-exports.py`, `check-canonical-sources.py`, `check-enforcement-map.py`, `check-decision-records.py`.
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
@@ -120,7 +127,7 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 17. **Autonomy is earned per gate.** `conduct` self-approves a breakdown only after its independent gate ran clean; spec, plan and pull request stay with the user (a project may let a clean feature's pull request open unasked: `PR_APPROVAL`).
 18. **A thin conductor.** The main session reads no sources; one subagent per phase, result blocks only, a local ledger that is never committed.
 19. **A rule that fails as text becomes a hook.** The guards check from the transcript or the tree what an instruction could not make certain.
-20. **Pipeline commands defer, standalone commands finish.** `implement` leaves squash and feature docs to `finalize`; `fix` does its own.
+20. **Pipeline commands defer, standalone commands finish.** `implement` leaves squash and feature docs to `finalize`; `fix` does its own, but on a feature still being built it leaves the docs to `finalize`.
 
 ## Open list
 

@@ -192,10 +192,10 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 | `research.md`, `data-model.md`, `contracts.md` | `/frg:plan`, when needed | Plan supplements |
 | `tasks/README.md`, `tasks/NNN-title.md` | `/frg:breakdown`; updated by `/frg:implement` | The task index (status, dependencies, waves) and one file per task |
 | `reviews/task-NNN.md` | The code reviewer through `scripts/forge/task-review.py` | Proof that the reviewer saw the task's final code |
-| `gates/` | The independent gates and the approval step | `spec-gate.md`, `plan-gate-<lens>.md`, `breakdown-gate.md`; for approval, `spec-reader.md` / `plan-reader.md` (the reader's version) and `spec-items.md` / `plan-items.md` (the questions you answer) and `.asked.md` (the version you were last asked about); some check scripts write here too |
-| `review.md` | `/frg:review` | The review report; a rerun overwrites it and lists what was fixed since |
-| `reviews/accepted.md` | `/frg:fix`, `/frg:conduct` | What a fix's review accepted (false positives of the comment check, copies and suppressions you keep), so `/frg:review` does not report it again; and the findings of the independent review that were not fixed, with who left them and why |
-| `verification.md` | `/frg:verify` | The verification report; a rerun overwrites it |
+| `gates/` | The independent gates and the approval step | `spec-gate.md`, `plan-gate-<lens>.md`, `breakdown-gate.md`, `breakdown-check.txt` (what the script found); for approval, `spec-reader.md` / `plan-reader.md` (the reader's version) and `spec-items.md` / `plan-items.md` (the questions you answer) and `.asked.md` (the version you were last asked about); some check scripts write here too |
+| `review.md` | `/frg:review` | The review report with the reviewed commit, the findings to fix now and an id for each; a rerun looks at the fixes, keeps the rest and lists what was fixed since |
+| `reviews/accepted.md` | `/frg:fix`, `/frg:conduct` | What a fix's review accepted (false positives of the comment check, copies and suppressions you keep), so `/frg:review` does not report it again; which findings a fix found not true, for the next review to check; and the findings of the independent review that were not fixed, with who left them and why |
+| `verification.md` | `/frg:verify` | The verification report with the verified commit; a rerun checks what failed and what the fixes touched, and carries the rest over |
 | `summary.md` | `/frg:finalize` | The pull-request-ready summary; the audit gate counts finished features by this file |
 | `escapes.md` | `/frg:finalize` | Every defect found late and the gate that should have caught it |
 | `runs/<phase>.md` | Autonomous runners only | One run report per phase, with `-task-NNN` or `-W<n>` for task and wave runners and `-<n>` for each fix |

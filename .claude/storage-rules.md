@@ -37,12 +37,13 @@ specs/
       002-short-task-title.md
       003-short-task-title.md
     reviews/                       # task-<NNN>.md: code review record per task (scripts/forge/task-review.py);
-                                   # accepted.md: what /frg:fix's review accepted (comment-lint false positives, kept copies and suppressions)
+                                   # accepted.md: what /frg:fix's review accepted (comment-lint false positives, kept copies and suppressions) and which findings it found not true
                                    # and the independent review's findings the user left, with the reason
     review.md                      # Review findings: security, performance, tests (/frg:review)
     verification.md                # Verify report (/frg:verify)
     summary.md                     # Feature summary (/frg:finalize)
     gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md;
+                                   # breakdown-check.txt (scripts/forge/check-breakdown.py);
                                    # approval: <spec|plan>-reader.md, -items.md and .asked.md (`_approval.md`)
     escapes.md                     # Escape analysis (/frg:finalize): every defect, the gate that should have caught it
     runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n> | -<n>].md
@@ -224,13 +225,13 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:research  → displays report in console; when saved (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
-/frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-gate.md)
+/frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-check.txt, breakdown-gate.md)
 /frg:implement → updates the task file (status, completion notes) and its row in tasks/README.md; writes reviews/task-<NNN>.md
 /frg:review   → creates specs/<KEY|NNN>-name/review.md (security, performance, test findings)
-/frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates and commits spec.md's status, the task index and MEMORY.md; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
+/frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates and commits spec.md's status and MEMORY.md; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
 /frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
 /frg:report-bug   → creates bugs/NNN-description.md
-/frg:fix      → updates bugs/NNN-description.md status to Fixed (when given a bug file); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
+/frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
 /frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
 /frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
 /frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
@@ -268,6 +269,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 | `DEC-2` | decision | one sequence per feature: the spec's Decisions section starts it; the rows of the plan's "Key Design Decisions" table continue it; tasks cite it |
 | `Q-1` | question for the user, open or answered | one sequence per feature |
 | `RISK-1` | risk | the spec's Risks table; the plan continues it when it adds one |
+| `REV-1` | finding of `/frg:review` | one sequence in the feature's `review.md`; a finding keeps its id over the reruns |
 | `CRIT-1`, `WARN-1`, `NOTE-1` | gate finding: critical, warning, note | in each gate file |
 | `[spec-007]`, `[spec-PROJ-123]` | spec tag in a test title, `AC-3 [spec-007]: …` | the number or ticket key that starts the feature's directory name |
 
@@ -291,7 +293,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - **Structure**: every document has the same header and sections, defined in `.claude/commands/_project-docs.md` with the rules for writing one. A document without that header is in free form (written by hand or by an older Forge); it stays valid, and `/frg:refresh-docs --convert` rewrites it after asking.
 - **Finding one**: `python3 scripts/forge/project-docs.py index` prints what each document covers; with `--for <paths>`, only the documents of those files.
 - **Placing one**: the document of an area mirrors the place of its code; `python3 scripts/forge/project-docs.py place <source paths>` prints it. With `DOCS_LAYOUT` in `.claude/project-config.json`, every Forge text that names `docs/architecture.md`, `docs/overview.md`, `docs/api/` or `docs/guides/` means the place that `project-docs.py places` prints.
-- **When docs are updated**: at `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of `/frg:fix`, on `/frg:onboard` and on `/frg:refresh-docs`. Internal refactoring, a fix that restores the described behaviour and test-only changes are skipped.
+- **When docs are updated**: at `/frg:finalize`, for the whole feature, from its spec, plan and changed files; also at the end of a `/frg:fix` that belongs to no feature still being built, on `/frg:onboard` and on `/frg:refresh-docs`. Internal refactoring, a fix that restores the described behaviour and test-only changes are skipped.
 - **Run files**: `.docs-run/` at the project root holds the plan and the reports of an unfinished batched run of `/frg:onboard` or `/frg:refresh-docs` (`.claude/commands/_docs-run.md`). It is never committed, and only that run deletes it or a user who starts anew.
 - **Update before create**: a new file only for an area no document covers, never one per task. A document is moved only when the user agreed.
 
@@ -310,7 +312,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 ### Status Lifecycle
 - `Open` — reported, not yet being fixed
 - `In Progress` — currently being fixed via `/frg:fix`
-- `Fixed` — fix applied and verified
+- `Fixed` — fix applied and verified, or found not to be a defect (the Fix Notes say so)
 
 ### Bug File Format
 
@@ -368,7 +370,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - `/frg:report-bug` — standalone manual bug reporting
 
 ### How Bug Files Are Resolved
-- `/frg:fix bugs/NNN-xxx.md` — reads the bug file, fixes the issue, updates status to Fixed
+- `/frg:fix bugs/NNN-xxx.md` — reads the bug file, fixes the issue, updates status to Fixed; several bug files in one run too
 - Manual: user can edit the status directly if fixing outside the workflow
 
 ## Memory Entry Rules

@@ -54,10 +54,6 @@ Agent: …
 
 Open with "You are making an approved change." Give `## Now`, `## After` (the criteria verbatim for a change spec) and `## Approved Approach`. Rule 1's first sentence: "Make the smallest change that delivers After: no behaviour beyond After, no refactoring of surrounding code, no "while I'm here" improvements." The Do NOT line: "Add behaviour beyond After". The consolidation sentence of rule 1 is replaced by "Copies" above. `## Test` carries the Gate's **Test** line; a test's title starts with the criterion it proves and the spec's tag, `AC-3 [spec-007]: …` (change spec), or names the After behaviour (direct change).
 
-## Documentation (replaces "Documentation Update")
-
-Both kinds run it; `/frg:finalize` does not document a change spec again. In the tech-writer prompt: "A change of behaviour changed these files", `## Change Context` with Now and After (a change spec adds its criteria) instead of Bug Context, and step 3 reads: "If the change touches no documented behaviour or public API: report "No doc update needed" with justification." Documented Now is updated to After.
-
 ## Commit and Close (replaces "Final Commit", "Source Repo Squash", "Update Bug File")
 
 - **Change spec**: no squash: the WIP commits stay for `/frg:finalize` Phase 3, as `/frg:implement` leaves them. Set the spec's **Status** to `In Progress`, run `_implement-pipeline.md` → "WIP Commit" (`complete`, with the label `Fix: <feature>`), and delete the WIP marker (8.2).

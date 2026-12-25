@@ -61,7 +61,7 @@ After Phase 5.2 completes for the current task:
 
 **Covers**: every task completed since the last passing batch gate, including tasks listed in a `Batch gate pending:` line of session-state.md. A gate that covers no task (one just passed at the wave boundary) is skipped.
 
-**Steps**:
+**Steps** (`_implement-pipeline.md` → "Verify", "Not twice in a row" holds here too):
 
 1. Run the Build Command from CLAUDE.md through `scripts/forge/gate.sh batch-build -- <command>` (skip if none is configured), with the cache-bypass flag when a build cache is in use (`_implement-pipeline.md` → "Verify", "Build caches").
 2. Run the project's full test suite through `scripts/forge/gate.sh batch-test -- <command>` (the test command from CLAUDE.md's Development Commands, or the test script detected from package.json / the build file). Skip if the project has no test runner.

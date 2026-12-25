@@ -95,21 +95,22 @@ class MissingNameIsNoPlanGap(unittest.TestCase):
 class ConductorDoesNoPhaseWork(unittest.TestCase):
     def test_role_and_outcome(self):
         self.assertRegex(section(CONDUCT, "## The Conductor's Role"), r"never checks the running app")
-        outcome = line(section(CONDUCT, "## Runner Outcomes"), "- **A check in the running app**")
-        self.assertRegex(outcome, r"the `verify` runner does it")
+        pointer = line(section(CONDUCT, "## Runner Outcomes"), "- **A check in the running app**")
+        self.assertIn('`_review-after-pr.md` → "A Check in the Running App"', pointer)
+        outcome = section(AFTER_CLOSING, "## A Check in the Running App")
+        self.assertRegex(outcome, r"The `verify` runner does the check")
         self.assertIn("with the user's words", outcome)
         self.assertRegex(section(CONDUCT, "## Reference Prompts"), r"Inputs: <.*words about a check in the running app, verbatim")
 
     def test_after_the_closing_the_check_leaves_the_tree_alone(self):
-        outcome = line(section(CONDUCT, "## Runner Outcomes"), "- **A check in the running app**")
+        outcome = section(AFTER_CLOSING, "## A Check in the Running App")
         self.assertRegex(outcome, r'waits until no other runner works in the tree, changes no file, and its prompt adds "after the closing"')
-        self.assertIn('`_review-after-pr.md` → "A Failed Check"', outcome)
         self.assertRegex(section(AFTER_CLOSING, "## Resume"), r"for a `failed check` the check again, then the runner")
         failed = section(AFTER_CLOSING, "## A Failed Check")
         self.assertRegex(failed, r"chosen finding of step 3's \"Fix\"")
         rule = line(section(VERIFY, "### 3.2: Launch ac-verifier Agent"), "**A runner launched for item 8**")
         self.assertRegex(rule, r'"after the closing".* writes no file and no run report, files no bug and commits nothing')
-        self.assertRegex(rule, r"resumed, .* goes on from Phase 5; fresh, .* from Phase 1")
+        self.assertRegex(rule, r"resumed, .* goes on from Phase 5; fresh, .* from Phase 0")
 
     def test_verify_and_its_agent_take_the_hand_over(self):
         launch = section(VERIFY, "### 3.2: Launch ac-verifier Agent")
