@@ -167,6 +167,12 @@ class SeriousDefect(unittest.TestCase):
         self.assertRegex(command("_serious-defect.md"), r"\*\*Recorded once, before anything else happens\*\*")
         self.assertIn('`Record first (_serious-defect.md → "The Answer")', command("frg/conduct.md"))
 
+    def test_an_answer_alone_opens_no_new_pull_request(self):
+        rule = line(command("_serious-defect.md"), "- **With the pull request open and nothing else to update**")
+        for sign in ("no push, no new pull request", "gh pr edit <N> --body-file", "The body is then the lasting record", "goes along with the next update"):
+            self.assertIn(sign, rule)
+        self.assertIn("updates nothing", command("_review-after-pr.md"))
+
     def test_verify_waits_for_the_answer(self):
         self.assertIn("once every question of Phase 3.5 is answered", command("frg/verify.md"))
         self.assertIn("open serious defects", section("_intent-check.md", "## Handling the Result"))
