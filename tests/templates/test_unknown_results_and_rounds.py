@@ -79,7 +79,7 @@ class LaterRounds(unittest.TestCase):
         rule = section(text, "### What Was Added")
         self.assertIn("In every round", rule)
         self.assertRegex(line(rule, "1. **Compare**"), r"git diff --no-index .*`<dir>/gates/<a>\.asked\.md`.*ls -tr <dir>/gates/spec\.reviewed-.*earlier additions were not checked")
-        self.assertRegex(line(rule, "2. **Name the source**"), r"`gates/<a>-sources\.md`.*recommendation is no source")
+        self.assertRegex(line(rule, "2. **Find the additions**"), r"name the user's words that say it.*recommendation is not the user's words")
         self.assertIn("cp <dir>/<a>.md <dir>/gates/<a>.asked.md", section(text, "## 4. The Answers Are the Approval"))
         self.assertNotIn(".asked.md", section(text, "## 2. The Reader's Version"))  # copied before the answers, it hides an interrupted round
         self.assertRegex(rule, r"unanswered items .* is asked again from its items file, never rebuilt")
@@ -91,12 +91,14 @@ class LaterRounds(unittest.TestCase):
 
     def test_a_fix_that_changes_what_the_user_approved_is_asked_and_the_rest_is_named(self):
         text = read(COMMANDS, "_approval.md")
-        rule = line(text, "3. **An addition without a source**")
-        self.assertRegex(rule, r"changes what the user answered or confirmed.*observes.*stored data, money or stock")
-        self.assertRegex(rule, r"the next message to the user names both")
+        rule = line(text, "3. **Ask or name**")
+        self.assertRegex(rule, r"only when it contradicts or changes what the user answered or confirmed.*stored data.*money or stock, or opens access")
+        self.assertRegex(rule, r"merely sees, is \*\*named\*\*.*A named option is no item, in this round or a later one")
+        self.assertRegex(line(text, "- **Chosen without asking you**"), r"one numbered list.*change any of them by its number, and need not answer")
+        self.assertRegex(line(text, "- **When every item is answered or dropped**"), r"show the list .*without waiting for a reply.*change request")
         self.assertRegex(line(text, "- **Nothing more**"), r"no behaviour, order or limit that the artifact does not state")
-        self.assertIn("`Taken without asking: <the option>; instead of: <the alternative>`", line(text, "- **Options taken without asking**"))
-        self.assertRegex(line(read(COMMANDS, "frg", "conduct.md"), "3. Accept its result block."), r"`Taken without asking:` lines \(tell the user each one\)")
+        self.assertRegex(line(text, "- **Chosen without asking**"), r"under `Taken without asking:`.*in one message")
+        self.assertRegex(line(read(COMMANDS, "frg", "conduct.md"), "3. Accept its result block."), r"`Taken without asking:` list \(show it whole\)")
 
 
 class CrashMarker(unittest.TestCase):
@@ -106,7 +108,7 @@ class CrashMarker(unittest.TestCase):
         self.assertRegex(rule, r'Refused, or not there: `_recovery\.md` → "No Marker"')
         way = read(COMMANDS, "_recovery.md").split("## No Marker\n", 1)[1].split("\n## ", 1)[0]
         self.assertRegex(line(way, "- **implement**"), r"stop before the agent is launched.*`blocked \(permission denied: ")
-        self.assertRegex(line(way, "- **fix**"), r"go on.*cannot be resumed after a crash.*checkpoint commit.*Skip the squash.*nothing squashes them later")
+        self.assertRegex(line(way, "- **fix**"), r"go on.*at the end of the turn that launches the agent.*closing report.*cannot be resumed after a crash.*checkpoint commit.*Skip the squash.*nothing squashes them later")
         self.assertRegex(line(way, "- **fix**"), r"wrapper mode stop, as above, when `python3 scripts/forge/wip-commits\.py clean` lists a file")
         self.assertIn('Exception: `_recovery.md` → "No Marker"', line(read(COMMANDS, "_autonomous-mode.md"), "- **Permission denied**"))
 
