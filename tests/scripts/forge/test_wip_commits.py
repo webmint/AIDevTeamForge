@@ -387,6 +387,46 @@ class Foreign(Case):
         self.assertEqual(self.ok("check"), "ok\n")
 
 
+class FindingsForeign(Case):
+    """The marker of a run over several findings: the report it names and that report's accepted.md are the run's."""
+    report = f"specs/{FEATURE}/review.md"
+    accepted = f"specs/{FEATURE}/reviews/accepted.md"
+
+    def start_findings(self, report):
+        self.start(command="fix")
+        marker = self.read(".claude/wip.md").replace("Bug: total", f"Type: findings\nReport: {report}\nSettled: none")
+        self.write(".claude/wip.md", marker, self.root)
+
+    def edit(self, *paths):
+        for path in paths:
+            self.write(path, "changed\n", self.root)
+
+    def test_the_report_and_its_accepted_file_are_the_runs(self):
+        self.write(self.report, "**Fix now**: REV-1\n", self.root)
+        self.commit("report", self.root)
+        self.start_findings(self.report)
+        self.edit(self.report, self.accepted)
+        self.assertEqual(self.ok("check"), "ok\n")
+
+    def test_nothing_else_becomes_the_runs(self):
+        others = [f"specs/{FEATURE}/review.md.bak", f"specs/{FEATURE}/reviews/other.md", f"specs/{FEATURE}/verification.md",
+                  "specs/PROJ-8-other/review.md", "specs/PROJ-8-other/reviews/accepted.md"]
+        self.start_findings(self.report)
+        self.edit(*others)
+        self.assertEqual(self.files(), sorted(others))
+
+    def outside(self, report):
+        self.start_findings(report)
+        self.edit("pr-review.md", "reviews/accepted.md")
+        self.assertEqual(self.files(), ["pr-review.md", "reviews/accepted.md"])
+
+    def test_no_report_adds_nothing(self):
+        self.outside("none")
+
+    def test_a_report_outside_specs_adds_nothing(self):
+        self.outside("pr-review.md")
+
+
 class WrapperForeign(Foreign):
     source = "apps/my shop"
 
@@ -642,6 +682,24 @@ class FixSquash(Case):
         self.commit("docs: bug — total", self.root)
         for name in ("workspace", "source"):  # run again after a crash
             self.assertIn("nothing to squash", self.ok("squash", name, "--wip", "-m", "x"))
+
+    def take_back(self):
+        self.fix()
+        self.git("revert", "--no-edit", "HEAD")
+
+    def test_fixes_that_were_all_taken_back_leave_no_commit(self):
+        self.take_back()
+        for name in ("workspace", "source"):
+            self.ok("squash", name, "--wip", "-m", "docs(shop): records")
+        self.assertEqual((self.subjects(self.root), self.subjects()), (["base"], ["client base"]))
+
+    def test_records_alone_become_one_commit_with_the_message_given(self):
+        self.take_back()
+        self.write(f"specs/{FEATURE}/reviews/accepted.md", "- REV-1 not true\n", self.root)
+        self.commit("[WIP] Fix: total — outcomes", self.root)
+        for name in ("workspace", "source"):
+            self.ok("squash", name, "--wip", "-m", "docs(shop): records")
+        self.assertEqual((self.subjects(self.root), self.subjects()), (["docs(shop): records", "base"], ["client base"]))
 
     def test_a_commit_of_someone_else_is_taken_only_after_a_yes(self):
         self.fix()

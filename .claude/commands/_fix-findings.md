@@ -32,7 +32,7 @@ Every finding ends with exactly one line, and one finding never stops the others
 
 Diagnose every finding before any code changes, each with 1.2, 1.3 and 2.1–2.3 of its own and a 2.4 block of its own, headed by its id.
 
-**Different behaviour**: a finding or bug file that asks for behaviour the spec or the code does not intend today (an Include answer of the intent check, "fix now" on a defect the spec asks for, a request) is a fix of this run as well. Read `_fix-change.md` once; for this finding its sections and the **Change:** lines of `fix.md` replace the bug steps: the diagnosis block is its Gate, the marker entry gets `Kind: change`, `Now:`, `After:` and `Answers:`, the agent its prompt, the review its **Change:** line. The user's answer is the approved After. No answer: attended, ask as "Direct change" says; autonomous, `ask`, with Now, After and the readings as the question.
+**Different behaviour**: a finding or bug file that asks for behaviour the spec or the code does not intend today (an Include answer of the intent check, "fix now" on a defect the spec asks for, a request) is a fix of this run as well. Read `_fix-change.md` once; for this finding its sections and the **Change:** lines of `fix.md` replace the bug steps: the diagnosis block is its Gate, the marker entry gets `Kind: change`, `Now:`, `After:` and `Answers:`, the agent its prompt, the review its **Change:** line. What a user's answer already settles is not asked (`_fix-change.md` → "Direct change"). A reading that no answer settles: attended, ask as "Direct change" says; autonomous, `ask`, with Now, After and the readings as the question.
 
 What ends at the diagnosis:
 - The code shows that it is not true: `not true`. Never because the spec asks for the behaviour or a test expects it: that is `ask` when it is serious, else `not fixed`, quoting the spec.
@@ -85,7 +85,7 @@ After the last one, Phases 5 (Verify), 6 (Code Review), 7 (Test Assessment) and 
 
 ## Commit and Records (adds to Phase 8)
 
-- One squash for the run: `fix([area]): <n> findings of <the review of <feature> | the verification of <feature> | …>`, with one body line per fixed finding, in words (`feat([area]):` when every fix is a change). A run whose fixes were all taken back leaves no commit.
+- One squash for the run: `fix([area]): <n> findings of <the review of <feature> | the verification of <feature> | …>`, with one body line per fixed finding, in words (`feat([area]):` when every fix is a change). A run whose fixes were all taken back squashes too, with `docs([area]): records of <n> findings of <the same>`: the script makes one commit of the records that changed, and none when nothing changed (8.1.1 then has no changed source file).
 - **Bug files** (8.1.5): each finding's own. `fixed`: as written there. `not true`: `Fixed` too, its Fix Notes open with "Not a defect:" and the code that shows it. Any other outcome: back to `Open`. Commit them together.
 
 ### Outcomes in the Records
@@ -97,7 +97,7 @@ After the last one, Phases 5 (Verify), 6 (Code Review), 7 (Test Assessment) and 
 
 ## Resuming (`_recovery.md` 0.4)
 
-The marker is this run's when every id in it is in this run's input; the ids the marker does not have stay `not started`.
+The marker is this run's when every id in it is in this run's input; the ids the marker does not have stay `not started`. Input a report without ids: the marker is this run's when its `Report:` is that report, whatever the **Fix now** line holds by now; the run's ids are then the marker's (its entries and `Settled:`), and those still on that line and not in the marker stay `not started`.
 - An entry with `Kind: change`: read `_fix-change.md` too.
 - `applied`, or an outcome line: done; never launch its agent again.
 - `in work`: the commit `[WIP] Fix: <its ids> … — fix applied` exists: `applied`, go on at its quick check. It does not: commit what the agent left as `_recovery.md` says, and run the quick check; its repair loop finishes the fix.

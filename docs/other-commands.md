@@ -70,9 +70,9 @@ The code review (step 11) and the test assessment (step 12) always run as separa
 
 One run takes up to six findings, the most severe first; for more, the report prints the command that takes the rest. You see all diagnoses in one message and answer once. Findings with one cause become one fix. Each fix gets its own agent, its own failing-first test and a quick check; then the whole change, not each fix, gets the full check, the code review, the test assessment and one commit. A repaired Critical or a test added late gets one more review, never a third.
 
-One bad finding does not stop the others. Each ends with an outcome of its own: **fixed**; **not true**, with the code that shows it (its bug file closes as "not a defect"); **not fixed**, with the reason: too large for `/frg:fix`, it excludes another fix, your uncommitted edit is in its file, or it still failed after three attempts and was taken back; or **not started**. After a crash the run goes on with the findings that have no outcome yet.
+One bad finding does not stop the others. Each ends with an outcome of its own: **fixed**; **not true**, with the code that shows it (its bug file closes as "not a defect"); **not fixed**, with the reason: too large for `/frg:fix`, it excludes another fix, your uncommitted edit is in its file, or it still failed after three attempts and was taken back; or **not started**. After a crash the run goes on with the findings that have no outcome yet; for a report named without ids these are the ones the run had started with. When every fix was taken back but the records changed, they become one `docs(...)` commit.
 
-A serious defect that the spec asks for or does not mention (data lost or doubled, a wrong state shown, a dead end) is put to you as a question instead of being closed. A finding that needs different behaviour is fixed in the same run once you have said what it should do.
+A serious defect that the spec asks for or does not mention (data lost or doubled, a wrong state shown, a dead end) is put to you as a question instead of being closed. A finding that needs different behaviour is fixed in the same run once you have said what it should do. What you already answered (an Include or "fix now" answer) is not asked again, also for a single bug file.
 
 ### What changes for a change
 

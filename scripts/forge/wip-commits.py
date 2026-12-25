@@ -11,7 +11,8 @@ Usage:
       `branch` (another branch is checked out, or it is not known which one is the run's), `moved` (the checkpoint is not in the branch's
       history), `commits` (commits after the checkpoint that are not the run's), `pushed` (commits of the run are on a
       remote), `busy` (a git operation is open), `files` (uncommitted files that the run may not have changed, one per line:
-      neither the marker, the task's `## Files`, the run's commits nor Forge's own records name them).
+      neither the marker, the task's `## Files`, the run's commits nor Forge's own records name them; a run over
+      several findings writes the report its `Report:` names under `specs/<dir>/`, and that `reviews/accepted.md`).
   python3 scripts/forge/wip-commits.py claim --user|--run [<path> ...]
       The user's answer about the `files` of `check`: all of them, or these. `--user`: the marker lists them under `## Changed
       Before the Run`, so the run leaves them alone, and later tasks and `wave-preflight.py` know them until they are
@@ -173,6 +174,7 @@ class Marker(NamedTuple):
     before: Optional[Dict[str, str]]  # path -> status, `## Changed Before the Run`; None without that section
     points: Dict[str, Point]
     records: Tuple[str, ...]  # files and folders of the workspace that Forge itself writes
+    written: Tuple[str, ...]  # exact files of the workspace that a run over several findings writes
 
 
 def in_scope(marker: Marker, repo: Repo, path: str, prefix: str) -> bool:
@@ -216,6 +218,8 @@ def read_marker(path: str) -> Marker:
     name = feature.group(1).strip().removeprefix("specs/").strip("/") if feature else ""
     scope = [section("Files Being Modified") or "", *re.findall(r"(?m)^(?:Bug file|Test):.*$", section("Fix") or "")]
     spec = name or "".join(re.findall(r"(?m)^Spec:.*?\bspecs/([^/\s\]]+)", text)[:1])
+    report = re.search(r"(?m)^Report:[ \t]*[\[`]*(specs/[^/\s]+/)([^\s\]`]+)", section("Fix") or "")
+    written = (report.group(1) + report.group(2), report.group(1) + "reviews/accepted.md") if report else ()
     folder = os.path.join(os.path.dirname(os.path.dirname(path)), "specs", glob.escape(name), "tasks")
     for task_file in glob.glob(os.path.join(folder, f"{int(task.group(1)):03d}*.md")) if task and name else []:
         with open(task_file, encoding="utf-8") as handle:
@@ -223,7 +227,7 @@ def read_marker(path: str) -> Marker:
     return Marker(command in ("fix", "refactor"), task.group(1) if task else "",
                   name, "\n".join(scope), before,
                   {repo: point(title[len("## "):]) for repo, title in SECTIONS.items()},
-                  tuple(FORGE_RECORDS) + ((f"specs/{spec}/",) if spec else ()))
+                  tuple(FORGE_RECORDS) + ((f"specs/{spec}/",) if spec else ()), written)
 
 
 def is_own(subject: str, marker: Marker) -> bool:
@@ -325,7 +329,8 @@ def foreign_files(project: str, repo: Repo, marker: Marker) -> List[str]:
     users, base = users_files(repo, marker.before), base_of(repo, marker.points[repo.name])
     committed = set(git_read.changed_paths(repo.path, base, saved_head(repo) or "HEAD"))
     records = () if repo.inside else tuple(prefix + name for name in marker.records)
-    return sorted(path for path in uncommitted(repo) if path not in users and path not in committed
+    written = set() if repo.inside else {prefix + name for name in marker.written}
+    return sorted(path for path in uncommitted(repo) if path not in users and path not in committed and path not in written
                   and not path.startswith(records or "\0") and not in_scope(marker, repo, path, prefix))
 
 
