@@ -12,14 +12,15 @@ Usage:
       differ from the commit, untracked ones included, so a later `since` cannot tell what changed; it names them.
   python3 scripts/forge/code-state.py since <report> [--base <ref>]
       Reads the first `**Reviewed**:` or `**Verified**:` line of the report. Prints one of:
-        `same: ...`                          the code is byte for byte what the report saw;
+        `same: ...`                          the code is byte for byte what the report saw, and with `--base` it is compared
+                                             with the same commit as then;
         `changed since <commit>: <n> files`  then one path per line, relative to the repository of the product code, without
                                              Forge's own folders; `git diff <commit>` there is the change. After a rebase
                                              <commit> is the one that holds the same changes as the reviewed one;
         `full: <reason>`                     nothing can be said for certain: look at everything (an older report without the
                                              line, uncommitted changes when it was written, a commit that is gone, a rebase
                                              that changed the reviewed changes, a state that cannot be read, a change
-                                             outside the listed files).
+                                             outside the listed files, unchanged code with another `--base` commit).
 
 The code hash covers every file of the workspace and, in a wrapper project, of the source repository: path, mode and
 content, committed or not, untracked files included, whoever changed them. It leaves out what Forge itself writes between two
@@ -159,10 +160,17 @@ def since(project: str, report: str, ref: Optional[str]) -> List[str]:
         return ["full: the report does not say which code it saw"]
     commit, old_base, code, dirty = found.groups()
     try:
-        if state(project)[0] == code:
-            return [f"same: the code is what the report saw ({commit})"]
+        unchanged = state(project)[0] == code
     except Unknown as exc:
         return [f"full: {exc}"]
+    if unchanged:
+        # Without --base the default ref may not be the one `mark` was given, so the bases are not compared.
+        if ref is not None:
+            repo = quality_profile.source_root(project)
+            before = git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{old_base}^{{commit}}")
+            if before is None or before.strip() != base_commit(project, repo, ref):
+                return ["full: the code is what the report saw, but it is compared with another base now"]
+        return [f"same: the code is what the report saw ({commit})"]
     if dirty:
         return [f"full: the report saw uncommitted changes in {dirty} on top of {commit}"]
     repo = quality_profile.source_root(project)

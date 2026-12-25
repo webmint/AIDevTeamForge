@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -69,6 +70,22 @@ class SinceAReport(Project):
         self.write("specs/900-x/review.md", "x")
         self.commit("[WIP] report")
         self.assertTrue(self.since(path)[0].startswith("same: "))
+
+    def test_unchanged_code_against_another_base_is_full(self):
+        path, base = self.report(), self.git("rev-parse", "main")
+        self.assertTrue(state.since(self.repo, path, base)[0].startswith("same: "))
+        self.git("branch", "-f", "main", "HEAD")
+        self.assertRegex(self.since(path)[0], r"^full: .*another base")
+        self.assertTrue(state.since(self.repo, path, None)[0].startswith("same: "))
+
+    def test_a_report_whose_base_is_none_or_gone_is_full(self):
+        path = self.report()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        for base in ("none", "0" * 12):
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(re.sub(r"base \w+", f"base {base}", text))
+            self.assertRegex(self.since(path)[0], r"^full: .*another base", base)
 
     def test_a_fix_names_its_files(self):
         path, reviewed = self.report(), self.git("rev-parse", "HEAD")
@@ -192,6 +209,14 @@ class Wrapper(Project):
         self.write("specs/rates.ts", "the client's own folder\n", repo=self.source)
         self.commit("fix", repo=self.source)
         self.assertEqual(self.since(path), [f"changed since {reviewed[:12]}: 1 files", "specs/rates.ts"])
+
+    def test_the_base_is_the_source_repositorys(self):
+        self.write("src/more.ts", "x\n", repo=self.source)
+        self.commit("feature", repo=self.source)
+        path = self.report()
+        self.assertTrue(self.since(path)[0].startswith("same: "))
+        self.git("branch", "-f", "main", "HEAD", repo=self.source)
+        self.assertRegex(self.since(path)[0], r"^full: .*another base")
 
     def test_a_source_repository_missing_from_gitignore_is_judged_by_its_own_state(self):
         self.write(".gitignore", ".logs/\n")
