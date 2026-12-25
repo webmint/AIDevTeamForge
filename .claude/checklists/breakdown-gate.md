@@ -2,9 +2,10 @@
 
 **Gate**: on — set to `off` to skip this gate (the file is project-owned; deleting it does not work, `update.sh` restores missing checklists).
 **Runs**: in `/frg:breakdown`, after the task files are written and before its HARD GATE · **Reviewer**: `general-purpose` on `sonnet` (`_independent-gate.md` → "Model"); a fresh context.
-**Inputs**: `specs/<KEY|NNN>-*/tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at.
+**Inputs**: `specs/<KEY|NNN>-*/gates/breakdown-check.txt`; `specs/<KEY|NNN>-*/tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at.
 
 **How to use**:
+- `scripts/forge/check-breakdown.py` has checked the mechanical part of BG-01 (every AC in a task's Spec criteria), BG-03 (existing, earlier, acyclic dependencies), BG-04 (waves) and BG-06 (the agent's file), and its FAIL lines are fixed. Decide its `cannot tell` lines, and judge the rest of these items: whether the Done When proves the AC, whether a dependency is missing, whether the agent fits.
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
 - Severity is Critical, Warning or Note. Critical when an AC has no task, a dependency or wave order would break a build, or a task contradicts a contract. A task that omits or contradicts an AC's literal wording or a contract behaviour, or a test outside the task of its code (the end-to-end test task excepted), is at least a Warning and is fixed, never deferred (`_independent-gate.md` → "Loop").
 - Defects outside the list are reported too, as `new`.

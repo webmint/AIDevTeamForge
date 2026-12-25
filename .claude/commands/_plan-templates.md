@@ -94,16 +94,6 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 [Or: "No open theme touches this plan's files."]
 
-## Documentation Impact
-
-| Doc File | Action | What Changes |
-|----------|--------|-------------|
-| [the area's document: `project-docs.py index --for <files>`; none: where `place <files>` puts it] | Update/Create | [what needs documenting] |
-| docs/api/[name].md | Update | [new endpoints or changed contracts] |
-| docs/architecture.md | Update | [if architecture patterns change] |
-
-[If no documentation impact: "No documentation changes expected — internal implementation only."]
-
 ## Build Order
 
 | Step | Change | Files | Produces | Serves | After |

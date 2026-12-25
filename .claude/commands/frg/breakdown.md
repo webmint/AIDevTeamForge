@@ -112,11 +112,11 @@ For each task, generate (read `.claude/commands/_writing.md` → "Tasks" first) 
 For each task, generate a `## Contracts` section with `### Expects` and `### Produces` subsections:
 
 - **Expects (preconditions)**: What must be true in the codebase after every task that runs before this one (all with a lower number, its wave's too: they run one after another): an earlier task's "Produces", or a fact about today's code that no earlier task changes. A fact that one does change ("file B is identical to file A", when an earlier task edits A) is written as the state after that task.
-- **Produces (postconditions)**: What must be true in the codebase after this task completes. These are independently verified by `/frg:implement` via grep/read.
+- **Produces (postconditions)**: What must be true in the codebase after this task completes. `/frg:implement` checks them.
 
 **Rules**:
 - 2-5 items per section, each verifiable by reading the source file.
-- Reference **identifiers that appear literally in the source** (export, function, interface, field and class names; `get cartTotals()`, not "has a getter"), never line numbers.
+- Reference **identifiers that appear literally in the source** (`get cartTotals()`, not "has a getter"), never line numbers.
 - Good contracts:
   - `src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`
 - Bad: "Cart totals work correctly" (not code-verifiable)
@@ -134,31 +134,32 @@ Set each task's `**Review checkpoint**:` header to `Yes` at:
 2. **Layer boundary crossings** — first presentation-layer task after domain/data-layer tasks
 3. **High-risk tasks** — any task rated High (Task Risk)
 
-All other tasks get `No`. A checkpoint the user adds or removes at approval changes the task's header, the README's Review Checkpoints table and the wave split (a wave starts at a checkpoint task).
+All other tasks get `No`. A checkpoint the user adds or removes at approval changes the task's header, the README's table and the wave split.
 
 ### Contract Consistency Check
 
 After generating all tasks, verify contract chain integrity:
 - Every "Produces" item must be consumed by at least one downstream task's "Expects" OR directly map to a spec acceptance criterion
 - Every "Expects" item is produced by an upstream task's "Produces", OR is true in a file read in Phase 2 or a Reuse Map row's source and still true after every earlier task. When the Files table of one lists its file, read that task's Change Details: only a change that makes the item false counts
-- Every AC maps to at least one task, and every task to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
+- Every task maps to an AC or, in `**Spec criteria**`, to the plan item it serves: `none (<plan item>)` (a seam from Copies and Hubs, a theme fix, a structural spec's machine check)
 - Fix what fails: an Expects that an earlier task breaks states what that task leaves, with a dependency on it; a task that needs the old state goes first when both are parts of one step, else it is a plan gap; an Expects with no source gets a dependency on the producing task when its step comes earlier; an Expects produced only later or by no task, and an AC with no task, is a plan gap (Phase 2); a task's `### Produces` item that no task expects and no AC needs is kept when its step's Produces lists it, else dropped or kept and listed under "Contract orphans" in the summary
 
 ### Wave Rules
 
-Group the tasks into **waves**: runs of up to 4 consecutive tasks in dependency order, executed together with `/frg:implement W<n>`; the full build and test suite run once at the wave's end.
+Group the tasks into **waves** of up to 4 consecutive, related tasks, executed together with `/frg:implement W<n>`; the full build and test suite run once at the wave's end.
 
-- A wave contains only tasks whose dependencies are completed by earlier waves or by earlier tasks of the same wave. Tasks in one wave do not edit the same file unless one depends on the other.
+- Tasks in one wave do not edit the same file unless one depends on the other.
 - Start a new wave:
-  - at a dependency fan-in (a task that depends on two or more tasks);
+  - at a dependency fan-in (a task that depends on two or more tasks, none of which depends on another);
   - after a large task (many files, or High in Task Risk);
   - before a task that has a review checkpoint.
 - A task that runs the full end-to-end suite may be a wave on its own.
-- Do not merge unrelated tasks to fill a wave.
 
 ## PHASE 4: Save the Breakdown
 
 Save each task as its own file `specs/<KEY|NNN>-feature/tasks/NNN-short-title.md` (`.claude/storage-rules.md` → "Task File Format"), and the index `tasks/README.md` (its "Task Index Format", read it now) with `**Status**: Draft`. A new breakdown over an old one (Prerequisites item 5) first deletes the old task files, README and `gates/breakdown-gate.md`.
+
+**Mechanical check** (also without a gate): `python3 scripts/forge/check-breakdown.py specs/<KEY|NNN>-feature` writes `gates/breakdown-check.txt`. Fix each `FAIL` and run it again after every change of the tasks; one that needs the plan changed is a plan gap (Phase 2). `cannot tell` lines are the gate reviewer's; without a gate, yours.
 
 ## PHASE 4.5: Independent Gate (breakdown-gate)
 

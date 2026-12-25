@@ -4,12 +4,12 @@ user-invocable: false
 ---
 # Independent Gate: Fresh-Context Review Before a HARD GATE
 
-Referenced by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown` (breakdown-gate), right before their HARD GATE. An artifact that the next command consumes is reviewed by someone other than its author: a fresh agent that reads the primary sources and works adversarially to a checklist.
+Referenced by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown` (breakdown-gate), right before their HARD GATE. A fresh agent, not the author, reads the primary sources and works adversarially to a checklist.
 
 ## When It Runs
 
 - The gate runs when `.claude/checklists/<gate>.md` exists and its `**Gate**:` line does not say `off`.
-- Otherwise skip it and write `Gate <gate>: off` in the HARD GATE summary. The checklists are project-owned: a project switches a gate off on that line (deleting the file does not work: `update.sh` restores missing checklists).
+- Otherwise skip it and write `Gate <gate>: off` in the HARD GATE summary. A project switches a gate off on that line of its checklist (`update.sh` restores a deleted one).
 - A structural spec (`**Type**: structural` in its header; see `/frg:specify` → "Spec type") runs the spec-gate as usual, the plan-gate with the architect lens only (plus the security lens when it touches access control, privileged code, permissions or authentication), and no breakdown-gate: write `Gate breakdown-gate: skipped (structural spec)`, and `Gate plan-gate: <lens> lens skipped (structural spec)` for each lens not run, in the HARD GATE summary.
 - A change spec (`**Type**: change`) runs no gate: write `Gate spec-gate: skipped (change spec)` in the HARD GATE summary.
 - **Conductor mode** (a `/frg:conduct` phase runner; the prompt's `Phase:` field decides). The breakdown-gate stays inside `/frg:breakdown`. For the spec-gate and the plan-gate:
@@ -23,7 +23,7 @@ Referenced by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:brea
 |------|----------|--------------------------------------------------|
 | spec-gate | `general-purpose` | `specs/<KEY|NNN>-*/spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md` and the area documents the spec touches; the `/frg:research` report the spec cites, if any; a `**Format**: 2` spec: `specs/<KEY|NNN>-*/research-report.md` and `history.md`, if present; the source files the spec's Affected Areas name; `specs/<KEY|NNN>-*/gates/reviewer-inputs.txt` and `specs/<KEY|NNN>-*/gates/spec.citations.txt` ("Spec-gate checks" step 1) |
 | plan-gate | three lenses in parallel, in one message: `architect` (Architect lens), `security-reviewer` (Security lens), `qa-engineer` (QA lens) | `plan.md`; `research.md`, `research-report.md` (or the `research/` report the plan cites), `data-model.md`, `contracts.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md`; the source files the plan's File Impact names; `.claude/quality-profile.json` if present; QA lens: also the CI configuration files and `.claude/commands/_test-rules.md` |
-| breakdown-gate | `general-purpose` | `tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at |
+| breakdown-gate | `general-purpose` | `gates/breakdown-check.txt` (what `check-breakdown.py` found); `tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at |
 
 - **Model**: run `general-purpose` reviewers on a different model from this session where possible (the Agent tool's `model`: `sonnet` when this session runs Opus, `opus` when it runs Sonnet). Two exceptions: the breakdown-gate reviewer always runs on `sonnet`; the plan-gate Architect lens, whichever agent runs it, gets the Agent tool's `model` from `MODEL_ARCHITECT_LENS` from `.claude/project-config.json` (missing = the `MODEL_DO` value). Other specialist agents keep their own model.
 - **Missing agent**: a plan-gate lens whose agent is not in `.claude/agents/` runs as `general-purpose` with the same lens, and its prompt says so.
@@ -34,6 +34,7 @@ Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents"): fill `<…>
 - spec-gate: the lines of "Spec-gate checks" step 2.
 - plan-gate: from `.claude/commands/_plan-checks.md`, the "Runtime", "Reuse wording" and "Existing types" sections into the architect lens's prompt and "CI-unrun tests" into the QA lens's.
 - breakdown-gate: the "Reuse wording" and "Existing types" sections of `.claude/commands/_plan-checks.md`.
+- breakdown-gate: `A script checked the mechanical part; its result is gates/breakdown-check.txt. Do not repeat what it calls ok; decide each "cannot tell" line.`
 - breakdown-gate: `A task's Done When that restates a rule of constitution.md or contracts.md cites it (file and section). One narrower than the rule it restates is a Warning.`
 - breakdown-gate: `A task that tells the implementer to repeat a block of logic from a neighbour file (its shape, pattern or structure) is checked by counting that block's copies: python3 scripts/forge/ratchet.py copies --min-copies 2 --files followed by the neighbour file, or a search for the block's most distinctive line when that command lists no group for it (no groupsCommand in ratchets, no quality profile, or no group for that block). When the task's code would be the second copy or later and no shared definition exists, that is Critical unless the user's answer to its copy item decides it. The fix is a "Copies and Hubs" row in the plan (seam task before the copying task), a Reuse Map row for the shared definition, File Impact rows for the copies the seam moves, and the seam task ordered before the copying task. A one-entry registration (a route, a DI binding, an export line) and a pointer for naming or file layout pass.`
 
@@ -81,7 +82,7 @@ Spec-gate only; the other gates skip it. Each script writes its file under `spec
 5. **Security floor**: a `[security-floor]` finding may be `recorded`, `deferred` or `rejected` only with a disposition that opens and quotes the cited code (step 2's citation form); the script checks it. When it fails, fix the finding, or it goes to the HARD GATE as open.
 6. **Unreviewed changes**: `python3 scripts/forge/spec_lint.py hash specs/<KEY|NNN>-* --unreviewed "<ids>"` replaces the `**Unreviewed changes**:` line. Run it after a re-check round's `--record`, with the preceding fix round's fixes the re-check did not cover (Warning fixes, lint fixes), and after a fix round no review round follows, with the ids already on the line plus every fix since the last `--record` (`"WARN-2 B3-9"`).
 7. **Disposition lines**: one line each, `- <id>: <disposition> — <text> [<mechanism>]`, ending with the mechanism that produced or blocked it: `[reviewer]` (a review-round finding), `[re-check]` (a disposition after a re-check), `[spec-lint]` (a lint finding), `[verify-citations]` (an `unverified` finding, or a security-floor disposition the script failed).
-8. **Traces**: `gates/spec.reviewed-*.md`, `gates/reviewer-inputs.txt`, `gates/spec.citations.txt`, `gates/spec-gate.citations.txt`, `gates/spec-lint.txt`, `gates/spec-hash.txt`, and the report's `**Spec hash**:` and `**Unreviewed changes**:` lines. A conductor-mode runner commits them with the `gates/` reports.
+8. **Traces**: `gates/spec.reviewed-*.md`, `gates/reviewer-inputs.txt`, `gates/spec.citations.txt`, `gates/spec-gate.citations.txt`, `gates/spec-lint.txt`, and the report's `**Spec hash**:` and `**Unreviewed changes**:` lines. A conductor-mode runner commits them with the `gates/` reports.
 9. **At the HARD GATE**: run `python3 scripts/forge/spec_lint.py hash specs/<KEY|NNN>-* --check` and append to the spec-gate `**Gate**:` line `; spec hash: <unchanged | unchanged, unreviewed: <ids> | changed after review, unreviewed: <ids>>; lint: B<n> A<n> (gates/spec-lint.txt); unverified: <ids | none>`.
 
 ## At the HARD GATE
@@ -97,5 +98,5 @@ The summary presented to the user says that line in words, never raw (`CLAUDE.md
 
 ## Rules
 
-- The gate reports are inputs of `/frg:finalize`'s escape analysis: every gate finding that required a fix is an escape record there.
-- Keep this session's context small: open a reviewer's report only to apply or dispute a finding.
+- The gate reports are inputs of `/frg:finalize`'s escape analysis: a finding that required a fix is an escape record.
+- Open a reviewer's report only to apply or dispute a finding.
