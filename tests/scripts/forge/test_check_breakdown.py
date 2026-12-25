@@ -127,7 +127,8 @@ class Breakdown(unittest.TestCase):
         many[1]["depends"] = "None"
         many[2]["depends"] = "001"
         self.tasks(many, waves="| W1 | 002–006 | x |\n| W2 | 001 | x |\n")
-        self.assert_only(1, "FAIL BG-04 W1 holds 5 tasks, more than 4", "FAIL BG-04 task 002 runs in an earlier wave than task 001, on which it depends")
+        self.assert_only(1, "FAIL BG-04 W1 holds 5 tasks, more than 4", "FAIL BG-04 W2 holds task 001, which comes before task 006 of an earlier wave",
+                         "FAIL BG-04 task 002 runs in an earlier wave than task 001, on which it depends")
         self.tasks(many, waves="| W1 | 001, 003 | x |\n| W2 | 003, 004 | x |\n| W3 | 006 | x |\n")
         self.assert_only(1, "FAIL BG-04 W1: its tasks are not consecutive (`001, 003`)", "FAIL BG-04 task 003 is in two waves",
                          "FAIL BG-04 task 002 is in no wave", "FAIL BG-04 task 005 is in no wave")
@@ -145,6 +146,37 @@ class Breakdown(unittest.TestCase):
         self.assert_only(1, "FAIL BG-04 task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
         self.tasks({**tasks, 2: dict(criteria="AC-2", depends="001", files=("src/a.ts",))})
         self.assert_only(0)
+
+    def test_risk_and_checkpoint_cells_with_more_words(self):
+        for task_cell, risk in (("002", "High — data loss"), ("002", "High: data"), ("002", "**High** (data)"), ("002 types", "High"), ("Task 002: types", "high")):
+            tasks = {1: {}, 2: dict(criteria="AC-2", files=("src/b.ts",)), 3: dict(criteria="AC-3", files=("src/c.ts",))}
+            self.tasks(tasks, waves="| W1 | 001–003 | end |\n", risks=f"| {task_cell} | {risk} | why |\n")
+            self.assert_only(1, "FAIL BG-04 task 002 has a High risk and does not end W1")
+        self.tasks({**tasks, 2: dict(criteria="AC-2", files=("src/b.ts",), checkpoint="Yes — high risk")}, waves="| W1 | 001–003 | end |\n")
+        self.assert_only(1, "FAIL BG-04 task 002 has a review checkpoint and does not start W1")
+
+    def test_risk_and_checkpoint_cells_that_cannot_be_read(self):
+        self.tasks({**self.sound(), 1: dict(checkpoint="when needed")}, risks="| 001, 002 types | High | why |\n| 002 | severe | why |\n| none | - | - |\n")
+        self.assert_only(0, "cannot tell BG-04 the Risk Assessment row `001, 002 types` | `High` could not be read",
+                         "cannot tell BG-04 the Risk Assessment row `002` | `severe` could not be read",
+                         "cannot tell BG-04 task 001: `**Review checkpoint**` reads `when needed`")
+
+    def test_waves_out_of_task_order(self):
+        self.tasks({1: {}, 2: dict(criteria="AC-2", files=("src/b.ts",)), 3: dict(criteria="AC-3", files=("src/c.ts",))},
+                   waves="| W1 | 002–003 | x |\n| W2 | 001 | x |\n")
+        self.assert_only(1, "FAIL BG-04 W2 holds task 001, which comes before task 003 of an earlier wave")
+
+    def test_one_file_written_in_three_ways(self):
+        for other in ("./src/a.ts", "src/a.ts:10", "src/a.ts:10-20"):
+            self.tasks({1: {}, 2: dict(criteria="AC-2", files=(other,)), 3: dict(criteria="AC-3", files=("src/c.ts",))})
+            self.assert_only(1, "FAIL BG-04 task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
+
+    def test_an_error_leaves_no_earlier_result(self):
+        self.tasks(self.sound())
+        self.run_cli()
+        os.remove(os.path.join(self.tmp.name, FEATURE, "tasks", "README.md"))
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, FEATURE, "gates", "breakdown-check.txt")))
 
     def test_an_agent_without_a_file(self):
         self.tasks({**self.sound(), 2: dict(criteria="AC-2", files=("src/b.ts",), agent="db-engineer")})

@@ -9,15 +9,16 @@ each `cannot tell`. Results are named after the items of `.claude/checklists/bre
   index  the Task Index and the task files name the same tasks, agents and dependencies; no number is used twice
   BG-01  every criterion of the spec is in some task's `**Spec criteria**`, and no task names one the spec lacks
   BG-03  every dependency exists and has a lower number than its task, so the order has no cycle
-  BG-04  every task is in one wave; a wave holds up to 4 consecutive tasks; no dependency runs in a later wave; a task with
-         a review checkpoint starts its wave, and so does one that depends on two or more tasks of which none depends on
+  BG-04  every task is in one wave; a wave holds up to 4 consecutive tasks, and the waves follow the numbers; no
+         dependency runs in a later wave; a task with a review checkpoint starts its wave, and so does one that depends on two or more tasks of which none depends on
          another; a High risk task ends its wave; two tasks of a wave name the same file only when one depends on the other
   BG-06  every task's agent has a file in `.claude/agents/`
 It judges no text: whether a Done When proves a criterion, whether Expects and Produces fit, or whether the agent is the
 right one stays with the reviewer. What it cannot read for certain (a criterion of which the tasks name only parts, a field in
 another form, a task with many files that does not end its wave) is a `cannot tell` line, never a guess.
 
-Exit codes: 0 no FAIL; 1 at least one FAIL; 2 no such feature, or a file cannot be read or written.
+Exit codes: 0 no FAIL; 1 at least one FAIL; 2 no such feature, or a file cannot be read or written; an earlier result is
+removed then too.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -25,9 +26,10 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import posixpath
 import re
 import sys
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import quality_profile  # noqa: E402  (sibling module; path set above)
@@ -91,6 +93,18 @@ class Named(NamedTuple):
     whole: Set[int]
     parts: Dict[int, Set[str]]  # criterion -> what the field says of it: a letter, a remark in brackets, words
     unread: List[str]
+
+
+def first_word(text: str, words: Sequence[str]) -> Optional[str]:
+    """`high` for `High`, `High — data loss`, `High: data`; None when the text does not begin with one of the words."""
+    found = re.match(r"\W*([A-Za-z]+)", plain(text))
+    word = found.group(1).lower() if found else ""
+    return word if word in words else None
+
+
+def file_path(text: str) -> str:
+    """`src/a.ts` for `./src/a.ts` and `src/a.ts:10`."""
+    return posixpath.normpath(re.sub(r"(:\d+(-\d+)?)+$", "", plain(text)))
 
 
 def named_criteria(text: str) -> Named:
@@ -171,7 +185,7 @@ def read_task(path: str) -> Task:
     found = re.findall(r"(?m)^\*\*([^*]+)\*\*:[ \t]*(.*(?:\n(?!\*\*|#|[ \t]*$).*)*)", head)  # a long value goes on in the next line
     fields = {name.strip().lower(): " ".join(value.split()) for name, value in found}
     rows = table(section(text, "Files"))
-    files = {plain(row["file"]) for row in rows if row.get("file")} if rows else None
+    files = {file_path(row["file"]) for row in rows if row.get("file")} if rows else None
     return Task(int(os.path.basename(path).split("-")[0]), os.path.basename(path), fields, files)
 
 
@@ -279,9 +293,23 @@ def check_waves(report: Report, tasks: Dict[int, Task], direct: Dict[int, Set[in
     if not rows or "tasks" not in rows[0]:
         report.fail("BG-04", "tasks/README.md has no Waves table with a `Tasks` column")
         return
-    risks = {(numbers(row.get("task", "")) or [0])[0]: plain(row.get("risk", "")).lower() for row in table(section(readme, "Risk Assessment"))}
+    risks: Dict[int, str] = {}
+    for row in table(section(readme, "Risk Assessment")):
+        cell = row.get("task", "")
+        if numbers(cell) == []:  # `none`
+            continue
+        titled = re.match(r"(?i)\W*(?:tasks?\s+)?T?(\d+)\b(?!\s*(?:,|;|&|\+|-|–|—|\.\.|and\b|to\b)\s*T?\d)", plain(cell))  # `001 types`
+        listed = numbers(cell) or ([int(titled.group(1))] if titled else [])
+        risk = first_word(row.get("risk", ""), ("high", "medium", "med", "low"))
+        if not listed or risk is None:
+            report.unsure("BG-04", f"the Risk Assessment row `{cell}` | `{row.get('risk', '')}` could not be read")
+        for number in listed if risk else ():
+            risks[number] = "high" if "high" in (risk, risks.get(number)) else risk
+    for number, task in sorted(tasks.items()):
+        if first_word(task.fields.get("review checkpoint", ""), ("yes", "no")) is None:
+            report.unsure("BG-04", f"{label(number)}: `**Review checkpoint**` reads `{task.fields.get('review checkpoint', '(missing)')}`")
     place: Dict[int, int] = {}
-    unread = False
+    unread, before = False, 0
     for index, row in enumerate(rows):
         name, wave = plain(row.get("wave", "")) or f"wave {index + 1}", numbers(row["tasks"])
         if not wave:
@@ -294,13 +322,16 @@ def check_waves(report: Report, tasks: Dict[int, Task], direct: Dict[int, Set[in
             elif number in place:
                 report.fail("BG-04", f"{label(number)} is in two waves")
             place.setdefault(number, index)
+        if min(wave) < before:
+            report.fail("BG-04", f"{name} holds {label(min(wave))}, which comes before {label(before)} of an earlier wave")
+        before = max(before, *wave)
         if len(wave) > WAVE_SIZE:
             report.fail("BG-04", f"{name} holds {len(wave)} tasks, more than {WAVE_SIZE}")
         if wave != list(range(wave[0], wave[0] + len(wave))):
             report.fail("BG-04", f"{name}: its tasks are not consecutive (`{row['tasks']}`)")
         for number in wave[1:]:
             task = tasks.get(number)
-            if task and plain(task.fields.get("review checkpoint", "")).lower() == "yes":
+            if task and first_word(task.fields.get("review checkpoint", ""), ("yes", "no")) == "yes":
                 report.fail("BG-04", f"{label(number)} has a review checkpoint and does not start {name}")
             own = {one for one in direct.get(number, ()) if not any(one != two and reaches(direct, two, one) for two in direct[number])}
             if len(own) > 1:
@@ -377,11 +408,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     project = os.path.abspath(args.project)
     feature = os.path.join(project, args.feature)
+    kept = os.path.join(feature, "gates", "breakdown-check.txt")
     try:
+        if os.path.exists(kept):  # the reviewer must not read the result of an earlier breakdown
+            os.remove(kept)
         report = check(project, feature)
         text = render(report)
-        spec_lint._atomic_write(os.path.join(feature, "gates", "breakdown-check.txt"), text)
-    except spec_lint.SpecError as err:
+        spec_lint._atomic_write(kept, text)
+    except (spec_lint.SpecError, OSError) as err:
         print(f"check-breakdown: {err}", file=sys.stderr)
         return 2
     sys.stdout.write(text)
