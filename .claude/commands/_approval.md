@@ -10,8 +10,8 @@ Referenced by `/frg:specify` Phase 5, `/frg:plan` Phase 3, `_autonomous-mode.md`
 
 ### What Was Added
 
-In every round, after the gate and its fixes and before the items are written:
-1. **Compare**: `git diff --no-index <before> <dir>/<a>.md`. `<before>` in a later round, and for a revised spec, is `<dir>/gates/<a>.asked.md`, the copy made for the last round (section 2; a spec approved before 1.80.0 has none: its last commit before the revision). In the first round of a new spec it is the oldest `gates/spec.reviewed-*.md` (no gate: nothing to compare); of a plan, the authoring runner's commit, or without one read the `fixed` lines of the gate reports.
+In every round this runs after the gate and its fixes, before the items are written. A round with unanswered items (no entry in `history.md`, not dropped) is asked again from its items file, never rebuilt; what a new gate run raises is added to it.
+1. **Compare**: `git diff --no-index <before> <dir>/<a>.md`. `<before>` in a later round, and for a revised spec, is `<dir>/gates/<a>.asked.md`, the copy of the version the last answered round asked about (section 4; a spec approved before 1.80.0 has none: its last commit before the revision). In the first round of a new spec it is the first file `ls -tr <dir>/gates/spec.reviewed-*.md` prints (a change spec: nothing to compare); of a plan, the authoring runner's commit, or without one read the `fixed` lines of the gate reports. None of these (a plan without gate and commit, a gate that is off, a round begun under 1.79.0): start from the present text, and tell the user that earlier additions were not checked.
 2. **Name the source** of each behaviour, limit, order or condition the diff adds or changes, one line each in `gates/<a>-sources.md` (written anew each round): `- "<the added words>": <the words of the request, or of the answer Q-N, that say it>`. Words of the artifact that go further than the answer ("in the order of the list" for the answer "one after another") are an addition of their own. A gate finding or a recommendation is no source.
 3. **An addition without a source** is a `question` when it changes what the user answered or confirmed, what the product's user observes, or what happens to stored data, money or stock: its line names the item. For any other, take the recommended option; its line says `taken: <the option>; instead of: <the alternative>`, and the next message to the user names both.
 
@@ -60,7 +60,7 @@ Write `<dir>/gates/<a>-reader.md`, in the language the user writes in. It is wha
 - **Nothing more**: it states no behaviour, order or limit that the artifact does not state.
 - **No list of questions**: the items are asked in the dialog (section 3). The last line says how many items follow.
 
-Run `python3 scripts/forge/spec_lint.py reader <dir> <a>` (a later round: with `--later-round`) and fix the reader's version and the items until it exits 0 (exit 2: note the message in the HARD GATE summary and go on). Then keep the version this round asks about: `cp <dir>/<a>.md <dir>/gates/<a>.asked.md`.
+Run `python3 scripts/forge/spec_lint.py reader <dir> <a>` (a later round: with `--later-round`) and fix the reader's version and the items until it exits 0 (exit 2: note the message in the HARD GATE summary and go on).
 
 ## 3. Asking
 
@@ -71,6 +71,8 @@ Change nothing in the artifact and ask nothing new before the round's last answe
 Record each answer verbatim in `history.md`, in the request record's form (`_intent-check.md` → "`history.md` entries"): `### Q-N <Ask> (/frg:specify HARD GATE, <date>)` or `(/frg:plan HARD GATE, <date>)`, then `A: <answer>`. Append entries with the Edit tool after reading the file, never with a shell command (`cat >>`, a heredoc, a script): a shell write asks for permission, and under the conductor it is denied. A confirmation, or an answer that keeps the artifact's choice, adds the id of the line it confirms (`A: Correct — AC-9`): that line is its reflection in the artifact.
 
 ## 4. The Answers Are the Approval
+
+With the round's last answer, before any change, keep the version it asked about: `cp <dir>/<a>.md <dir>/gates/<a>.asked.md`.
 
 - **A change request** is a correction to a statement, an answer that is not the artifact's current choice, or a default that changes the design (reuse or extend a definition, one definition instead of copies). After the round's last answer apply them all. Then re-run the gate (none for a change spec) on the changed parts as `_independent-gate.md` → "At the HARD GATE" says, and ask the next round ("Later Rounds").
 - **At the plan's HARD GATE**, an answer that changes what the spec says (a value for a criterion that names the question, or "Leave it out" for one) is no plan change: the plan stays Draft, and `_plan-checks.md` → "Open Decisions", **Answers**, applies (`/frg:specify` revises the spec, then `/frg:plan` runs again). A runner records the answers and returns `blocked` with `blockers: STOP 6 (spec change: <the answers>)`; the conductor starts `/frg:specify` with them.
@@ -91,7 +93,7 @@ No item left: write `No items.` into the file and approve; the message that says
 ## 5. Conductor Mode
 
 In a `/frg:conduct` run (`_autonomous-mode.md`), the user is asked by the conductor, not by a runner (point `specify`; point `plan`):
-- **The spec-gate or plan-gate runner**, after the Loop, writes the items and the reader's version, runs the check, commits the artifact, the gate reports, the items, the sources, the copy, the reader's version and its run report, and returns `status: blocked (user gate <specify|plan>)` with both paths. It never sets `**Status**: Approved`. When the gate is off, the authoring runner does the same at its HARD GATE.
+- **The spec-gate or plan-gate runner**, after the Loop, writes the items and the reader's version, runs the check, commits the artifact, the gate reports, the items, the sources, the reader's version and its run report, and returns `status: blocked (user gate <specify|plan>)` with both paths. It never sets `**Status**: Approved`. When the gate is off, the authoring runner does the same at its HARD GATE.
 - **Options taken without asking**: each runner of this section writes one line per option, `Taken without asking: <the option>; instead of: <the alternative>`, under `## HARD GATE notes` of its run report; the conductor tells the user those lines.
 - **The conductor** asks at once in a task run and parks the spec in a roadmap run (`/frg:conduct` → "Task and Roadmap Runs"). When it asks (at once or on resume), it tells the user the reader's version's path, reads `gates/<a>-items.md`, asks the items as section 3 says, and launches a fresh `spec-gate` or `plan-gate` runner (also when the gate is off) whose Inputs carry `User answers at the HARD GATE:` and each item number with its Ask and answer, verbatim (a dropped one: `dropped`, with the item that made it pointless).
-- **That runner** does not run the gate first. It records the answers in `history.md` and applies section 4, re-gating only what the answers change (nothing when the gate is off). It then approves and commits, or commits and returns `blocked (user gate <specify|plan>)` again with the next round's items (an answer that changes the spec: as section 4 says). A change spec has no gate: as when the gate is off.
+- **That runner** does not run the gate first. It records the answers in `history.md` and applies section 4, re-gating only what the answers change (nothing when the gate is off). It then approves and commits (the copy too), or commits and returns `blocked (user gate <specify|plan>)` again with the next round's items (an answer that changes the spec: as section 4 says). A change spec has no gate: as when the gate is off.

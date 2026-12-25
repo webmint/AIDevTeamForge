@@ -18,9 +18,9 @@ A save that times out may still have been stored, and no step asked what the use
 
 ### Changed
 - **Later approval rounds ask only what is new.** A changed part is the sentence or table cell that changed, not the whole criterion. What you answered or confirmed does not come again unless something else changed its text, and an applied answer comes back only when it is ambiguous or contradicts the code or another answer. The statements to confirm belong to the first round. An open Critical comes back until it is closed or you accept it. The first round asks the same kinds of items as before.
-- **A round is answered whole.** Nothing is changed and nothing new is asked before its last answer; an item that an earlier answer makes pointless is dropped.
+- **A round is answered whole.** Nothing is changed and nothing new is asked before its last answer; an item that an earlier answer makes pointless is dropped. An interrupted round is asked again with its unanswered items.
 - A gate that re-runs after your answers also reviews the fixes no review has covered yet.
-- **The crash marker is there before the agent starts.** `/frg:implement` and `/frg:fix` read `.claude/wip.md` back before they launch the agent that changes code. Claude Code protects `.claude/` and refuses the write in a session that cannot ask you. `/frg:implement` then stops, because its review record and final commit need the marker; `/frg:fix` goes on, says that it cannot be resumed after a crash, names the checkpoint commit and leaves its `[WIP]` commits unsquashed.
+- **The crash marker is there before the agent starts.** `/frg:implement` and `/frg:fix` read `.claude/wip.md` back before they launch the agent that changes code. Claude Code protects `.claude/` and refuses the write in a session that cannot ask you. `/frg:implement` then stops, because its review record and final commit need the marker; `/frg:fix` goes on, says that it cannot be resumed after a crash, names the checkpoint commit and leaves its commits unsquashed (in wrapper mode it stops when the source repository holds uncommitted files of yours).
 - `/frg:implement` names a value still to be given in its closing message.
 - Template version: 1.79.0 → 1.80.0
 

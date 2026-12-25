@@ -78,9 +78,11 @@ class LaterRounds(unittest.TestCase):
         text = read(COMMANDS, "_approval.md")
         rule = section(text, "### What Was Added")
         self.assertIn("In every round", rule)
-        self.assertRegex(line(rule, "1. **Compare**"), r"git diff --no-index .*`<dir>/gates/<a>\.asked\.md`.*oldest `gates/spec\.reviewed-")
+        self.assertRegex(line(rule, "1. **Compare**"), r"git diff --no-index .*`<dir>/gates/<a>\.asked\.md`.*ls -tr <dir>/gates/spec\.reviewed-.*earlier additions were not checked")
         self.assertRegex(line(rule, "2. **Name the source**"), r"`gates/<a>-sources\.md`.*recommendation is no source")
-        self.assertIn("cp <dir>/<a>.md <dir>/gates/<a>.asked.md", section(text, "## 2. The Reader's Version"))  # by the runner: a file the conductor left would stop the pre-wave check
+        self.assertIn("cp <dir>/<a>.md <dir>/gates/<a>.asked.md", section(text, "## 4. The Answers Are the Approval"))
+        self.assertNotIn(".asked.md", section(text, "## 2. The Reader's Version"))  # copied before the answers, it hides an interrupted round
+        self.assertRegex(rule, r"unanswered items .* is asked again from its items file, never rebuilt")
 
     def test_a_round_is_answered_whole_before_anything_changes(self):
         text = read(COMMANDS, "_approval.md")
@@ -104,7 +106,9 @@ class CrashMarker(unittest.TestCase):
         self.assertRegex(rule, r'Refused, or not there: `_recovery\.md` → "No Marker"')
         way = read(COMMANDS, "_recovery.md").split("## No Marker\n", 1)[1].split("\n## ", 1)[0]
         self.assertRegex(line(way, "- **implement**"), r"stop before the agent is launched.*`blocked \(permission denied: ")
-        self.assertRegex(line(way, "- **fix**"), r"go on.*cannot be resumed after a crash.*checkpoint commit.*Skip the squash")
+        self.assertRegex(line(way, "- **fix**"), r"go on.*cannot be resumed after a crash.*checkpoint commit.*Skip the squash.*nothing squashes them later")
+        self.assertRegex(line(way, "- **fix**"), r"wrapper mode stop, as above, when `python3 scripts/forge/wip-commits\.py clean` lists a file")
+        self.assertIn('Exception: `_recovery.md` → "No Marker"', line(read(COMMANDS, "_autonomous-mode.md"), "- **Permission denied**"))
 
 
 class UsersMachine(unittest.TestCase):

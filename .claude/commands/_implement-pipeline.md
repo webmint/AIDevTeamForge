@@ -26,7 +26,7 @@ Each caller gives these in its "Shared Steps" section:
 
 1. **Always delegate**: agents write the product code (the implementer, a repair agent); you never edit a source file yourself.
 2. **Review agents are not optional**: the code review (and `/frg:fix`'s test assessment) is a separate agent every time, never a self-review. The report states each verdict.
-3. **Crash safety**: `.claude/wip.md` is there before any agent changes a file ("Checkpoint" step 3) and is deleted only after the final commit. It is gitignored: never force-add it (`git add -f`).
+3. **Crash safety**: `.claude/wip.md` is there before any agent changes a file ("Checkpoint" step 3, with its one exception) and is deleted only after the final commit. It is gitignored: never force-add it (`git add -f`).
 4. **Fresh agents**: every repair and every re-review is a new agent with only facts in its prompt, never a SendMessage to an earlier one.
 
 ## Checkpoint
