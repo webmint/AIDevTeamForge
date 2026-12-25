@@ -19,7 +19,7 @@ bd6c778720cc5cb62a772098b8e8be31892dc907b747edfecd01e9f27c354bfa  .claude/comman
 69f9a083188cc30589352ffca4ceec6e4d14a123ff39008e35cd368d17c41b6c  .claude/commands/_review-after-pr.md
 8bb8ae1b9d455c433a603fbb13e389aedf59e20d1ca092b7e1f26012cd051112  .claude/commands/_review-pr-config.md
 14e9557224f6419129fd79922193abde78823c3a9fbd6a8739e88dedf77a03f7  .claude/commands/_review-report.md
-e1e6d42b101271315faa24c1281c35db4ce58d8a6bcd44c8f8128b128e751ba0  .claude/commands/_second-pass.md
+fd57d26db1c2522e262f140f35203b774153ac30b16f6f41fcba5def803e3234  .claude/commands/_second-pass.md
 a4e8b9d75defcb66c8d9a66160ab07c0e698864b7416749a17e21d201661c95f  .claude/commands/_serious-defect.md
 20bb6269ef7798491d1af448cb51c61ec53d6a49fad67e23e707769c2adfa888  .claude/commands/_source-repo.md
 ec577ffa9ad0e18acd58984053657b5efca03aab1ab2a36db4b58133bebf21d0  .claude/commands/_specify-checks.md
@@ -44,7 +44,7 @@ c942f941cafa86d9136a007a03d491f27617243e40800efa5d46dc9339089d74  .claude/comman
 ccfdfcd7dfeb89fd6c6add88c6e961772b560815d1a6f95aca1993d395126ada  .claude/commands/frg/security.md
 48a54b28f92c7cccb3dd0e54cb89e5570612d417c1354709955f5dccec4f1b25  .claude/commands/frg/setup-wizard.md
 ef231a7480c6e7c4a486b299f5cd66cd3a0bbdc96155dc0b069394680b55b198  .claude/commands/frg/specify.md
-ad5cdbcf3e2817b9489a08c7cc0611ef9ef6aa1f65bd008ceb37a4a6820bb8c0  .claude/commands/frg/verify.md
+37f1f794760337ddcc03b24634a1af6e634287cd3c33ec79fc77b9787c8ac4cf  .claude/commands/frg/verify.md
 0dba6cfcef780e9d46d77f9ecdf0d541a8969a0a60997d1d89c9d55fffae6e0e  .claude/hooks/forge/conductor-start.py
 2eb2ad09a11f0915bc13f4a5b29481389ce37c256e4d88db4d477dc1284dd7ce  .claude/hooks/forge/context-guard.py
 e0183ef7bfa3903ae8d697805a2acbfb711a9bc86ec5e9e927e8be0d34bf14e9  .claude/hooks/forge/forge_config.py

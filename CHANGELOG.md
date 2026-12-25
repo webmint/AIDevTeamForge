@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.81.1] - 2026-12-25
 
-1.81.0 skipped some checks when the code had not changed since the last report. But a result also depends on the base, `plan.md` and your accepted answers, which the code comparison did not see. Commands and scripts run again in every new session and phase; an agent is still not asked twice about unchanged code.
+1.81.0 skipped some checks when the code had not changed since the last report. But a result also depends on the base, `plan.md` and your accepted answers, which the code comparison did not see. The checks that are judged against them now run again on unchanged code; an agent is still not asked for new findings about it.
 
 ### Fixed
 - **Unchanged code compared with another base is no longer `same`.** `code-state.py since --base` answers `full`, so the second review or verify is a full one.

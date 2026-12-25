@@ -98,10 +98,11 @@ class SecondPass(unittest.TestCase):
 
     def test_unchanged_code_still_gets_the_scripts_and_no_second_judgement(self):
         rule = line(section("_second-pass.md", "## Review"), "3. **Phases 4.5–4.7**")
-        self.assertRegex(rule, r"With `same`, the scripts of 4\.6 and `comment-claims\.py` run, and the agents of 4\.5 and 4\.7 are not launched again")
+        self.assertRegex(rule, r"With `same`, the scripts of 4\.6 and `comment-claims\.py` run, and the agents of 4\.5 and 4\.7 are not launched again, except for their open claims \(step 2\) and for what did not run then")
         rule = line(command("frg/verify.md"), "  4. **Adoption, Structural Check")
         self.assertRegex(rule, r"re-run the four commands of 4\.6 .*also with `same`.*Their result now counts")
         self.assertNotIn("unless it is `same`", rule)
+        self.assertRegex(rule, r"key is unset or `not checked` decides nothing: the report's findings of that step stand")
 
     def test_a_criterion_proven_by_a_command_is_checked_again(self):
         self.assertIn("those whose evidence is a command (a search, a count: it runs again)", line(section("_second-pass.md", "## Verify"), "2. **Criteria**"))
