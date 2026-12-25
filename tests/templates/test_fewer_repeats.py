@@ -119,7 +119,7 @@ class OpenClaims(unittest.TestCase):
 class WhoRunsWhichTests(unittest.TestCase):
     def test_every_writing_agents_prompt_names_the_command(self):
         rule = line(command("_implement-pipeline.md"), "8. Tests:")
-        for sign in ("Run only this command: `[the test command of", "once, after your last edit", "to see a new test fail first", "Never the full suite"):
+        for sign in ("Run only this command: `[the test command of", "once, after your last edit", "to see a new test fail first", "Never the full suite", 'or no test runner: "none"', "the failing test files that its error output names"):
             self.assertIn(sign, rule)
         for name in ("frg/fix.md", "frg/implement.md"):
             self.assertIn("rules 2–9, pasted verbatim", command(name), name)
@@ -146,18 +146,36 @@ class RepetitionInTests(unittest.TestCase):
         self.assertIn("never starts a repair on its own", line(command("_code-review.md"), "**Repetition in test files**"))
         self.assertIn("repetition in test files never takes a fix back", command("_fix-findings.md"))
 
-    def test_there_is_one_re_review_and_the_strict_rules_stay(self):
-        rule = line(command("_code-review.md"), "  - **Critical**: after the fix")
-        for sign in ("There is no second one", "every test file added or changed since the first review", "about behaviour or security", "a copy in product code",
-                     "a hand-written type", "only test that cannot fail"):
+    def test_the_re_review_records_what_it_may_block_on(self):
+        text = command("_code-review.md")
+        rule = line(text, "**The verdict** comes from")
+        for sign in ("In the first review every Critical blocks", "about behaviour or security", "a constitution violation", "a copy in product code", "a hand-written type",
+                     "only test that cannot fail", "In neither does a Critical that a script decides"):
             self.assertIn(sign, rule)
-        self.assertIn("this phase ran before its one re-review", section("frg/fix.md", "## PHASE 7: Test Assessment"))
+        self.assertIn('the verdict by the rule: [the paragraph "The verdict" below', line(text, "10. **Record**"))
+        self.assertNotIn("any Critical → BLOCK", text)
+        self.assertRegex(text, r"\*\*script's Critical\*\* is always repaired.*confirmed by running the script again")
+
+    def test_there_is_one_re_review_and_a_person_decides_after_it(self):
+        text = command("_code-review.md")
+        for sign in ("There is no second one", "every test file added or changed since that commit", '"The verdict" in its prompt'):
+            self.assertIn(sign, line(text, "  - **Critical**: when the repair agent is done"))
+        self.assertRegex(line(text, "  - **Still open**"), r"a person's to decide: STOP.*autonomous mode: STOP 6")
+
+    def test_a_crash_before_the_re_review_does_not_skip_it(self):
+        self.assertIn("write `Re-review pending: since", command("_code-review.md"))
+        self.assertIn("write `Re-review pending: since", section("frg/fix.md", "## PHASE 7: Test Assessment"))
+        self.assertRegex(line(command("_recovery.md"), "- **A `Re-review pending:"), r"whatever the phase.*nothing later runs before it")
+
+    def test_the_part_is_read_again_after_a_compaction(self):
+        for name in ("frg/fix.md", "frg/implement.md"):
+            self.assertRegex(command(name), r"After a compaction, read again before the next step: `_implement-pipeline\.md`, `_code-review\.md`", name)
 
 
 class OlderCode(unittest.TestCase):
     def test_git_decides_whose_code_it_is(self):
         text = section("_review-report.md", "## Whose Code")
-        for sign in ("git blame -s -L", "In doubt it is the feature's", "makes it reachable, makes it worse, or relies on it for a criterion",
+        for sign in ("git blame -s -L <from>,<to> ^<base> -- <file>", "`00000000` is an uncommitted line", "shows as removed causes the finding", "In doubt it is the feature's", "makes it reachable, makes it worse, or relies on it for a criterion",
                      "never on **Fix now** or **Ask**", "security and data first", "only when the user names it"):
             self.assertIn(sign, text)
         self.assertIn("\n## In older code\n", command("_review-report.md"))

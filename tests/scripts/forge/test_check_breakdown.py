@@ -180,7 +180,7 @@ class Breakdown(unittest.TestCase):
     def test_a_remark_or_a_link_around_a_path_is_not_part_of_it(self):
         read = checker.file_path
         for text in ("`app/(auth)/page.tsx`", "`app/(auth)/page.tsx` (new)", "app/(auth)/page.tsx (the sign-in page)", "[app/(auth)/page.tsx](../x.md)",
-                     "**app/(auth)/page.tsx**", "./app/(auth)/page.tsx:12"):
+                     "**app/(auth)/page.tsx**", "**app/(auth)/page.tsx** (new)", "**app/(auth)/page.tsx (new)**", "[app/(auth)/page.tsx](../x.md) (new)", "./app/(auth)/page.tsx:12"):
             self.assertEqual(read(text), "app/(auth)/page.tsx", text)
 
     def test_an_error_leaves_no_earlier_result(self):

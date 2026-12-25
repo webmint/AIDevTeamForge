@@ -10,7 +10,7 @@ A constitution violation from any agent is Critical, never lowered. A finding th
 
 ## Whose Code
 
-**The feature's code** is what it added or changed (`<base>`: `frg/review.md` PHASE 1; a fix without a feature: its checkpoint): `git blame -s -L <from>,<to> <base>..HEAD -- <file>` on the finding's lines (wrapper mode: in the Source Root) prints a commit without a leading `^`. All lines with `^`: **older code**. For something that is missing, blame the lines where it belongs. In doubt it is the feature's.
+**The feature's code** is what it added or changed (`<base>`: `frg/review.md` PHASE 1; a fix without a feature: its checkpoint): `git blame -s -L <from>,<to> ^<base> -- <file>` on the finding's lines (wrapper mode: in the Source Root) prints a commit without a leading `^`; `00000000` is an uncommitted line, the feature's too, and so is a file git does not know. All lines with `^`: **older code**, unless a line that `git diff <base> -- <file>` shows as removed causes the finding: then it is the feature's. For something that is missing, blame the lines where it belongs. In doubt it is the feature's.
 
 A defect in older code counts as the feature's only when the feature makes it reachable, makes it worse, or relies on it for a criterion; the finding says which, with the file:line of the feature. Every other one stands under "In older code" with its severity and id: never on **Fix now** or **Ask**, no issue for `/frg:verify`, and in a fix round only when the user names it. It is named to the user in the closing message, security and data first; a runner puts it under `## For the register`, a Critical, High or data defect also on `follow-ups:`.
 

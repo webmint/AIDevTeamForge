@@ -99,6 +99,7 @@ For `fix`, the `## Fix` block is the approved diagnosis (self-confirmed when its
 - **Phase 4 (Complete)** — for `implement`: verification and review passed; Phase 4 is recorded when it starts, so 4.1 or the 4.2 commit may be missing. Finish 4.1 where the task file lacks it, run 4.2 unless the status lists nothing beyond `## Changed Before the Run` (the commit ran), then delete the marker and continue to Phase 5 (bookkeeping).
 - **Phase 8 (squash-related)** — for `fix`: run 8.1 and 8.1.1 from the start: `wip-commits.py squash` finishes a squash that died, drops a checkpoint commit that is left, and does nothing when all is done. Then 8.1.5.
 
+- **A `Re-review pending: since <commit>` line under `## Started`**, whatever the phase: a repair or a late test was not reviewed yet. After the commands below pass, finish what comes before it (`fix`: Phase 7), then run that re-review (`_code-review.md`, "Critical"), over everything changed since the commit, also by hand. It takes the place of a new first review; nothing later runs before it.
 - **All other phases (3, 4, etc.):**
   - Run the Type Check Command from CLAUDE.md, the Lint Command, and the build command (if specified) on all files in `## Files Being Modified`
   - If they pass, resume AT the recorded phase: it is recorded when it starts, so it may not have finished (a `/frg:fix` stopped in Code Review is reviewed again). For the implementing phase (`implement` 3, `fix` 4), resume at the next phase, whose checks and review read what the agent left

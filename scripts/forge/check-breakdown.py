@@ -106,6 +106,7 @@ def file_path(text: str) -> str:
     """`app/(auth)/a.ts` for `./app/(auth)/a.ts`, `app/(auth)/a.ts:10` and `app/(auth)/a.ts (new)`. Brackets inside a path
     are part of it."""
     text = text.strip().replace("`", "")
+    text = re.sub(r"\s+\((?:[^()]|\([^()]*\))*\)$", "", text)  # a remark behind the marks: `**a.ts** (new)`
     text = re.sub(r"^\*\*(.*)\*\*$", r"\1", re.sub(r"^\[(.*)\]\([^()]*\)$", r"\1", text))
     text = re.sub(r"\s+\(.*\)$", "", text)
     return posixpath.normpath(re.sub(r"(:\d+(-\d+)?)+$", "", text))

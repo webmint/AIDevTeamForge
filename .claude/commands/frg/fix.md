@@ -32,7 +32,7 @@ Start a spec with `/frg:research` when:
 
 Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
 
-Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read again before the next step: `_implement-pipeline.md`, `_source-repo.md` (wrapper mode), `_fix-findings.md` (several findings), `_fix-change.md` (a change).
+Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read again before the next step: `_implement-pipeline.md`, `_code-review.md`, `_source-repo.md` (wrapper mode), `_fix-findings.md` (several findings), `_fix-change.md` (a change).
 
 ## PHASE 0: Recovery Check
 
@@ -229,11 +229,13 @@ Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:*
 
 Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
-Launch the **qa-engineer** agent as an independent check of the fix's tests, every time, with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the existing test files related to the changed code, `.claude/commands/_test-rules.md`, and "Implementer Rules" 8 with its command (it reads tests to judge them, and runs only one it wrote).
+Every time, launch the **qa-engineer** agent as an independent check, with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the related test files, `.claude/commands/_test-rules.md`, and "Implementer Rules" 8 with its command (it judges by reading and runs only a test it wrote).
 
 The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
 
-If it added or changed a test: add those files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks. Phase 6 repaired a Critical: this phase ran before its one re-review, which covers these files. Otherwise that re-review runs now, over these files alone, with inputs 1, 2, 3 and 5 of `_code-review.md`; a finding in them is repaired once and confirmed by the checks.
+If it added or changed a test: write `Re-review pending: since <HEAD>` into the marker unless the line is there, add the files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks.
+
+With that line there, the one re-review (`_code-review.md`) runs now. Phase 6 repaired no Critical: over these tests alone, inputs 1, 2, 3 and 5; a finding is repaired once and confirmed by the checks. Then take the line out.
 
 **Change:** it also checks that the tests asserting Now were updated and that After's test names the criterion it proves (change spec) or the After behaviour (direct change).
 

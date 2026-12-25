@@ -35,7 +35,7 @@ Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run
 
 WIP commits accumulate for `/frg:finalize`; never run `git reset --soft` during `/frg:implement`.
 
-Wrapper mode: read `.claude/commands/_source-repo.md` now as well; its source `[WIP]` commits are squashed by `/frg:finalize` too. After a compaction, read both parts again (`_source-repo.md` in wrapper mode only) before the next step.
+Wrapper mode: read `.claude/commands/_source-repo.md` now as well; its source `[WIP]` commits are squashed by `/frg:finalize` too. After a compaction, read again before the next step: `_implement-pipeline.md`, `_code-review.md`, `_source-repo.md` (wrapper mode).
 
 ## PHASE 0: Recovery Check
 
