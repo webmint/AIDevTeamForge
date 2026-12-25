@@ -16,7 +16,7 @@ Read in Phase 0, before Step 1.
    - Step 1 starts from its Codebase Findings and Definitions and Copies rows (a report older than 1.56.0: its Reuse or Extend rows, whose advice settles nothing). Where they and the spec's "Prior art" disagree, Prior art wins (1.3 step 0).
    - Each Definitions and Copies row whose concept the plan's code uses, changes or copies gets a Reuse Map row (1.3), and its copies a "Copies and Hubs" row decided by 1.3 step 5: the report lists them and decides nothing.
    - A signal it answers (its External Research) is not researched again: the Key Design Decisions row cites the report and quotes the finding it uses, in a line or two.
-   - A version, API or limit it states is checked again (Context7 first), because the report may predate a release; a difference goes into `research.md`.
+   - A version, API or limit it states is checked again (Context7 first), and so are its Package Checks (a search), because the report may predate a change; a difference goes into `research.md`.
    - `research.md` holds only the signals the report does not answer and those differences. With none, there is no `research.md`, and Supporting Documents lists the report.
 
 ## Open Decisions
@@ -36,7 +36,7 @@ Run in 1.5, after 1.4 and before Phase 2. A design choice that two runs of `/frg
 **Open, asked.** Scan each category. A choice in it that no source settles, with two or more valid options, is asked:
 1. **Placement**: which module or layer holds new behaviour, when two existing ones could.
 2. **Timing**: in the request, after the response, or in a background or scheduled job.
-3. **Failure**: whether a failed attempt is retried, and whether it is given up after a count, a deadline or never; what a crash mid-way, a repeat or a second instance does. The pause between attempts and the count or deadline are values (below), kept within the outside service's stated limits (a rate limit, a charge per call), which the reason names.
+3. **Failure**: whether a failed attempt is retried, and whether it is given up after a count, a deadline or never; what a crash mid-way, a repeat or a second instance does; for a client's write whose result is unknown ("Runtime"), how the state is read again, and what the user sees, when the spec leaves it open (one that only says "error" does). The pause between attempts and the count or deadline are values (below), kept within the outside service's stated limits (a rate limit, a charge per call), which the reason names.
 4. **Sharing**: a shared helper or local code, where the extraction threshold does not decide.
 5. **Data**: the storage model (a field on an existing record, or a new collection or table) and what happens to existing records.
 6. **Contracts**: a choice that changes compatibility or errors: a breaking change or a new version, the error contract of a new endpoint or message. Names and types of fields, and the text a user sees in a new error or notice, follow the existing ones and are not asked; with none to follow, the plan words it and the reader's version shows it.
@@ -62,7 +62,7 @@ Every new plan writes a `## Runtime` section, whatever the spec's format. It app
 
 What the section holds follows what the feature does, not the project type:
 - **Server-side work** (a handler, a job, a queue consumer, background or scheduled work): both tables below, under `### Write paths` and `### Time budget`.
-- **A client feature that calls a write**: one line per write call, with two answers: can the user trigger it twice, and what the user sees when it fails or hangs. No time-budget table: the limit belongs to the server.
+- **A client feature that calls a write**: one line per write call, with three answers: can the user trigger it twice; what the user sees when it fails, or hangs with no time limit; and, when its result is unknown (a network error, or a time limit after the server may have accepted it), what the user sees until the state is read again, which read that is and what starts it. An answer that rolls back or sends the write again before that read is a Warning, unless the spec or the user's answer chose it for this case. No time-budget table: the limit belongs to the server.
 - **A client feature with no writes**: "No runtime paths."
 
 ### Write paths
@@ -92,7 +92,7 @@ One row per entry point the feature adds or changes, reads included:
 
 - A worst case at or above half the limit is a Warning; one over the limit is Critical.
 - A row whose scale is an estimate is a Warning until a figure exists. It is never a stop.
-- A missing table, row or column for a path this section covers is a Warning. The reviewer repeats the "Runs it twice" search; a layer the plan missed is a Warning.
+- A missing table, row, column or answer for a path this section covers is a Warning. The reviewer repeats the "Runs it twice" search; a layer the plan missed is a Warning.
 
 ## What the Gate Also Asks
 

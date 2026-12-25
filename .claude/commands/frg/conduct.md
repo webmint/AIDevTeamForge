@@ -23,7 +23,7 @@ disable-model-invocation: true
 This session runs only the loop:
 1. Pick the next phase of the current spec, or the next eligible spec.
 2. Launch the phase runner with the reference prompt.
-3. Accept its result block. Of the run report read only the `## For the register` section, for `fix` its two verdicts, and with a blocker the part that names it.
+3. Accept its result block. Of the run report read only the `## For the register` section, the `Taken without asking:` list (show it whole), for `fix` its two verdicts, and with a blocker the part that names it.
 4. Update the ledger. Runners commit their own output and run reports.
 
 - It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
@@ -66,7 +66,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 
 - Every runner is a `general-purpose` subagent.
 - A change spec runs specify, fix, review, verify, closing.
-- A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`. When the gate is off, the authoring runner returns the user gate itself (`_approval.md`).
+- A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
 
 ## Reference Prompts

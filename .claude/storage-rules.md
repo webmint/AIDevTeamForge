@@ -43,7 +43,7 @@ specs/
     verification.md                # Verify report (/frg:verify)
     summary.md                     # Feature summary (/frg:finalize)
     gates/                         # Independent gate reports: spec-gate.md, plan-gate-<lens>.md, breakdown-gate.md;
-                                   # approval: <spec|plan>-reader.md and <spec|plan>-items.md (`_approval.md`)
+                                   # approval: <spec|plan>-reader.md, -items.md and .asked.md (`_approval.md`)
     escapes.md                     # Escape analysis (/frg:finalize): every defect, the gate that should have caught it
     runs/                          # Run reports of conductor runners (autonomous mode only): <phase>[-task-NNN | -W<n> | -<n>].md
 

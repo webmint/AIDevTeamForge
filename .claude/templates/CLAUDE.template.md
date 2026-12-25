@@ -101,6 +101,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 4. **Never modify outside scope** — do not "fix" unrelated code you happen to see; report it (a copy your task touches: Always 3)
 5. **Never guess** — if unsure how code works, read it; if unsure what the user wants, ask. A subagent cannot ask: it stops and reports the question (a conductor runner: `.claude/commands/_autonomous-mode.md` says what it decides itself)
 6. **Never touch a change you cannot attribute** — an uncommitted change that is neither yours nor your run's is the user's: do not discard, revert, commit or leave it in a stash; stop and ask, or hand the list to your caller
+7. **Never strain the user's machine** — no random fuzzing, load test or stress test unless the user asked for it. A probe of your own with damaged or foreign input is a few chosen cases, one after another, each with a time limit and stopped when its memory passes 2 GB (check it from outside: macOS enforces no memory limit). Propose more than that in your report. The project's own test suite is no probe
 
 ## Commit Convention
 

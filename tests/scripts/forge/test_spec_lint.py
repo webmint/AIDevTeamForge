@@ -1177,6 +1177,25 @@ class Reader(Base):
         self.assertIn("R4 items `Q1`: a copy question names its axis", out)
         self.assertIn("R5 items: 1 statement(s)", out)
 
+    def test_a_later_round_needs_no_statement_and_may_have_no_item(self):
+        self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
+        for items in (READER_ITEMS.split("## Q1")[1].join(("## Q1", "")), "No items.\n"):
+            self.write("gates/plan-items.md", items)
+            code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
+            self.assertEqual(code, 0, out)
+            code, out, _err = self.run_cli("reader", FEATURE, "plan")
+            self.assertEqual(code, 1)
+            self.assertIn("R5 items: 0 statement(s)", out)
+        for unreadable in ("", "Nothing is left to ask.\n", "### Q1\nKind: question\nAsk: a\n"):
+            self.write("gates/plan-items.md", unreadable)
+            code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
+            self.assertEqual(code, 1, unreadable)
+            self.assertIn("R5 items: no item found", out)
+        self.write("gates/plan-items.md", "## Q1\nKind: question\nContext: c\nAsk: a\n- one\n- two\n")
+        code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
+        self.assertEqual(code, 1)
+        self.assertIn("R4 items `Q1`: two to four options, the default first", out)
+
     def test_a_value_only_the_user_knows_has_no_recommended_option(self):
         self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
         item = "\n## V1\nKind: value\nContext: c\nAsk: Which address gets the mail?\n- Not known yet: no mail is sent{}\n- Leave it out: no mail\n"

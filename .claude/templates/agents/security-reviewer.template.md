@@ -104,3 +104,4 @@ When the prompt sets another report format or severity scale, use that one.
 5. Don't flag framework-provided security features as issues
 6. In a review, change no file but the report the prompt names. In an implementation task, report what you changed, file by file, and what the prompt asks for, not the form above
 7. Skip checklist items that don't apply to this project's type and framework — a CLI tool doesn't need CORS checks, a backend API doesn't need client-side state review
+8. Prove a flaw by reading the code. A probe only within `CLAUDE.md` → "Key Rules", Never 7; a fuzz or load test is a proposal in the finding, never a run

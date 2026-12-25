@@ -53,14 +53,14 @@ From the request (with the issue folded into it), extract 3-7 search terms to st
 
 ### Step 2: Codebase Search
 
-When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`).
+When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); the last three points of the list below also read outside them.
 
 For each keyword:
 - Use Grep to find occurrences in source files and documentation (`docs/`)
 - Use Glob to find files with related names
 - Read each file only as far as needed to say what it does
 
-**Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop); the code a new piece would sit beside or copy (**Patterns in use**); and, for each concept found (a rule, calculation, check, query or repeated block), its registered definition and every copy of it. It stops when each concept of the request has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.
+**Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop); the code a new piece would sit beside or copy (**Patterns in use**); for each concept found (a rule, calculation, check, query or repeated block), its registered definition and every copy of it; and the last three points of the list below. It stops when each concept of the request has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.
 
 Map what you find:
 - **Existing infrastructure**: What code already relates to this idea?
@@ -69,6 +69,9 @@ Map what you find:
 - **Related dependencies**: What packages/services are already in use that relate?
 - **Near duplicates**: code that already implements the same rule, calculation, check or query under another name or in another layer. Name each one: a new spec that re-implements it is the defect this phase exists to prevent.
 - **Repeated blocks**: several statements, in the same order and doing the same logic, repeated inside the functions of a file whose functions the new feature's code would sit beside or copy (see **Patterns in use**), with no shared definition of the whole block (a shared helper it calls for one step, such as an error mapper, does not count). Count its copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files <that file>`, or a search for the block's most distinctive line when that command lists no group for it or exits with an error (no `groupsCommand` in `ratchets`, no quality profile, or no group for that block). Give the block a "Definitions and Copies" row: its files and the count. A one-line idiom (one guard clause, one log call) and a one-entry registration (a route, a DI binding, an export line) are not blocks.
+- **Package checks**, always, for each package the request touches (the nearest directory with a manifest), by search, without an agent: its test runner, or none; whether a CI job runs its tests (file and command); the lint rules already switched off there (in the lint config, and a count per rule for comments). Manifests, CI files and lint configs do not join the Scoped paths.
+- **Page, session, build**, only what the request concerns: what leaving or reloading the page does to the state it touches; what the end of the session or a sign-out does; which variables it uses are fixed at build time. A topic it does not concern gets one line with the reason.
+- **Facts in the documents**: what a project document says about a touched file goes into the report once the code confirms it. Where they differ, report the code and name the document. The document joins the Scoped paths (not in wrapper mode: they are paths of the Source Root).
 
 ### Step 3: Constitution Check
 
@@ -121,7 +124,7 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 
 **Date**: [YYYY-MM-DD]
 **Investigated at**: [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
-**Scoped paths**: [the paths Phase 2 searched, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
+**Scoped paths**: [the paths Phase 2 searched and the documents whose facts it uses, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
 **Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
 **This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]
@@ -146,7 +149,7 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 ### Existing Related Code
 | Area | Files | Relevance |
 |------|-------|-----------|
-| [module/area] | [file paths] | [how it relates] |
+| [module/area] | [file paths] | [how it relates; a documented fact with its document] |
 
 ### Patterns Available
 - [Pattern]: [where it is used, file paths]
@@ -157,6 +160,16 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 | [concept] | [symbol, path; registry row] | [N: paths, or "none"] | [behaviour] |
 
 "None found" is valid only with the searches that found nothing (scopes and terms).
+
+### Package Checks
+| Package | Test runner | CI runs its tests | Lint rules switched off |
+|---------|-------------|-------------------|-------------------------|
+| [path] | [runner, or "none"] | [yes: file and command, or "no"] | [rule: where or count, or "none"] |
+
+### Page, Session, Build
+- Leaving or reloading the page: [what happens today, file paths; or "not concerned: <reason>"]
+- Session and sign-out: [the same]
+- Build-time variables: [the same]
 
 ### Gaps
 - [What infrastructure or patterns are missing]

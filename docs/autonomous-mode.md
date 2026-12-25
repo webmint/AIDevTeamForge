@@ -172,7 +172,7 @@ You approve every spec and every plan, in autonomous mode as in manual mode, and
 1. The spec-gate (or plan-gate) runner runs the independent gate and its review loop, writes the approval items and a short reader's version of the artifact, commits them, and returns "blocked, waiting for the user". It never marks the artifact Approved. If the gate is switched off, the authoring runner does the same at its approval step.
 2. In a task run the conductor asks you right away, in the same session. In a roadmap run it parks the feature and moves on to the next item (see "Parking"), and asks when you resume it.
 3. Asking: the conductor tells you where the reader's version is and asks you the approval items one at a time, each with its default first. Before it asks, it writes the question into the ledger's "Current" line, so a session that closes meanwhile loses nothing. Answer "later" and the feature is parked.
-4. A fresh gate runner receives your answers word for word. It records them in the feature's `history.md`, applies any changes, re-runs the gate only on what changed, and then either approves or comes back with the rebuilt items.
+4. A fresh gate runner receives your answers word for word. It records them in the feature's `history.md`, applies any changes, re-runs the gate only on what changed, and then either approves or comes back with a further, shorter round. After the approval the conductor shows you one numbered list of the options chosen without asking you; you can change any by its number.
 
 The same pattern applies to `/frg:verify`'s intent questions: the conductor shows you each question with its include and exclude options, takes your answers verbatim, and a fresh `/frg:verify` runner continues with them.
 

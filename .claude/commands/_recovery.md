@@ -4,7 +4,13 @@ user-invocable: false
 ---
 # Recovery: Interrupted Command Session
 
-This file is read by `/frg:implement` and `/frg:fix` when `.claude/wip.md` exists at the start of execution. The calling command provides `CALLING_COMMAND` (one of: `implement`, `fix`).
+This file is read by `/frg:implement` and `/frg:fix` when `.claude/wip.md` exists at the start of execution. The calling command provides `CALLING_COMMAND` (one of: `implement`, `fix`). "No Marker" is read when that file cannot be written.
+
+## No Marker
+
+Claude Code protects `.claude/`: it asks before a write there, and refuses where it cannot ask. An allow rule does not change that. Write the file no other way.
+- **implement**: stop before the agent is launched: the review record and the task's final commit need the marker, so the task could not be finished. Tell the user: "Claude Code refused to write `.claude/wip.md`. Run `/frg:implement` again in a session that can ask you, and allow edits in this project's `.claude` folder." Autonomous mode: return `blocked (permission denied: write .claude/wip.md)`.
+- **fix**: in wrapper mode stop, as above, when `python3 scripts/forge/wip-commits.py clean` lists a file: without the marker the run would commit it. Otherwise go on, also in autonomous mode. Tell the user at the end of the turn that launches the agent (text before a launch does not reach them), and in the closing report: this run cannot be resumed after a crash, and the checkpoint commit is <hash> (wrapper mode: the source repository's too). Keep in this session what the marker would hold, and skip each step that changes or deletes it. Skip the squash of 8.1 and 8.1.1, whose script reads the marker: the report's **Commit** line names the `[WIP]` commits and the empty `[checkpoint]` commit that stay, and says that nothing squashes them later except `/frg:finalize` on a feature's branch, and 8.1.5 cites the last one.
 
 ## 0.1: Route by Command Field
 

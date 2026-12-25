@@ -5,6 +5,30 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.80.0] - 2026-12-25
+
+A save that times out may still have been stored, and no step asked what the user then sees. This release asks it, tells research what it must look at, shortens the later approval rounds, and keeps agents from overloading your machine.
+
+### Added
+- **What the user sees when a write's result is unknown.** `/frg:specify` asks it for a client that saves, deletes, sends or pays and gets a network error or a time limit after the server may have accepted it: once per kind of write. Recommended is a neutral state, with the state read again, instead of a blind rollback. The question also covers a reload or leaving the page, where a second try could store the same thing twice. "On an error, roll back" no longer counts as an answer to it (SG-03). `/frg:plan` decides how the state is read again, and the plan-gate checks it with the plan's Runtime section.
+- **Facts every research report has.** For each package the request touches: its test runner, whether CI runs its tests, and the lint rules already switched off there. When the request concerns them: leaving or reloading the page, session and sign-out, build-time variables; a topic that does not matter gets one line with the reason. What a document says about a touched file is reported once the code confirms it, and a later change of that document marks the report as stale. These are searches, no new agent.
+- **No probes that strain your machine.** `CLAUDE.md` now tells every agent: no random fuzzing, load or stress test unless you asked for it; a probe with damaged or foreign input is a few chosen cases, one after another, with a time limit and a memory limit. A reviewer had fuzzed a parser and used up the memory of the whole computer. The `security-reviewer` proposes such a test in the finding instead of running it.
+- **What gate fixes and applied answers add is found, and mostly named instead of asked.** Before each approval round the spec or plan is compared with the version you were last asked about (`gates/<spec|plan>.asked.md`), in the first round with the version the gate first reviewed; what the first draft itself added is not checked this way. What your words do not say is asked only when it contradicts or changes what you answered or confirmed, changes what is stored, deletes or overwrites stored data or what someone entered, moves money or stock, or changes who has access. Everything else comes with the message that reports the approval, in one numbered list, "Chosen without asking you", with the alternative for each; you need not answer and can change any by its number. After a breakdown such a change also withdraws the approval of the task list; when a task has already started, it stops and tells you.
+- `spec_lint.py reader --later-round` checks the items of a round after the first, which need no statement; a round with nothing to ask says `No items.`
+
+### Changed
+- **Later approval rounds ask only what is new.** A changed part is the sentence or table cell that changed, not the whole criterion. What you answered or confirmed does not come again unless something else changed its text, and an applied answer comes back only when it is ambiguous or contradicts the code or another answer. The statements to confirm belong to the first round. An open Critical comes back until it is closed or you accept it. The first round asks the same kinds of items as before, every choice recorded as "recommended, not settled" included.
+- **A round is answered whole.** Nothing is changed and nothing new is asked before its last answer; an item that an earlier answer makes pointless is dropped. An interrupted round is asked again with its unanswered items.
+- A gate that re-runs after your answers also reviews the fixes no review has covered yet.
+- **The crash marker is there before the agent starts.** `/frg:implement` and `/frg:fix` read `.claude/wip.md` back before they launch the agent that changes code. Claude Code protects `.claude/` and refuses the write in a session that cannot ask you. `/frg:implement` then stops, because its review record and final commit need the marker; `/frg:fix` goes on, says that it cannot be resumed after a crash, names the checkpoint commit and leaves its commits unsquashed (in wrapper mode it stops when the source repository holds uncommitted files of yours).
+- `/frg:implement` names a value still to be given in its closing message.
+- Template version: 1.79.0 → 1.80.0
+
+### For existing projects
+- `update.sh` brings the new SG-03 into `.claude/checklists/spec-gate.md` when you have not changed that item. When you changed it, it names it: compare it with Forge's version.
+- `update.sh` merges the rule on probes into `CLAUDE.md` (Key Rules, Never 7) and the `security-reviewer`. With rules of your own at the end of the Never list there may be a conflict; keep both. Until it is in `CLAUDE.md`, no agent knows it.
+- Saved research reports, approved specs and approved plans stay valid. When a spec only says what happens on an "error", the next `/frg:plan` asks what the user sees when the result of a write is unknown.
+
 ## [1.79.0] - 2026-12-25
 
 The plan, the task list and the gates disagreed about tests: one asked for what another did not mention, so work went back a step or a gap reached the build.
