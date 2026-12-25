@@ -92,7 +92,7 @@ The gate's result line (a conductor-mode runner puts it in its run report, `_aut
 
 The summary presented to the user says that line in words, never raw (`CLAUDE.md` → "Talking to the User"): "spec-gate: 1 critical, 7 warnings, 2 notes; 6 fixed; left for later: the export's date format is not named (WARN-4), because …; still open: archived rows are not exported (CRIT-1); report: <path>". Each deferred or rejected finding is named with its reason. Step 9's additions likewise: "the spec is unchanged since the review" (or what changed after it, and which fixes are not yet reviewed, each in words), "lint: no blocking findings, 3 advisory", "citations that could not be verified: none".
 
-- An open Critical is the user's decision: fix it now, accept it (record `accepted by user — <reason>` in the report's Dispositions), or stop.
+- An open Critical is the user's decision: fix it now (then `Re-check only: <id>`), accept it (record `accepted by user — <reason>` in the report's Dispositions), or stop.
 - When the user's change requests at the HARD GATE change the artifact's substance (a new or changed AC, design decision, contract or task), run the gate again, when it ran before, with `Changed parts only: <the changed sentences or cells, and the fixes no review has covered>` (plan-gate: the lenses they concern) before asking for approval again.
 
 ## Rules

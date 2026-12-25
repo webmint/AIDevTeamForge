@@ -1186,6 +1186,11 @@ class Reader(Base):
             code, out, _err = self.run_cli("reader", FEATURE, "plan")
             self.assertEqual(code, 1)
             self.assertIn("R5 items: 0 statement(s)", out)
+        for unreadable in ("", "Nothing is left to ask.\n", "### Q1\nKind: question\nAsk: a\n"):
+            self.write("gates/plan-items.md", unreadable)
+            code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
+            self.assertEqual(code, 1, unreadable)
+            self.assertIn("R5 items: no item found", out)
         self.write("gates/plan-items.md", "## Q1\nKind: question\nContext: c\nAsk: a\n- one\n- two\n")
         code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
         self.assertEqual(code, 1)

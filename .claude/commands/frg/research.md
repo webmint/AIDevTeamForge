@@ -53,7 +53,7 @@ From the request (with the issue folded into it), extract 3-7 search terms to st
 
 ### Step 2: Codebase Search
 
-When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); **Package checks** also read outside them.
+When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); the last three points of the list below also read outside them.
 
 For each keyword:
 - Use Grep to find occurrences in source files and documentation (`docs/`)

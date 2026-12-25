@@ -41,7 +41,7 @@ class WriteWithAnUnknownResult(unittest.TestCase):
         self.assertRegex(line(text, "3. **Failure**"), r"result is unknown .* how the state is read again")
         runtime = text.split("## Runtime\n", 1)[1].split("\n## ", 1)[0]  # the part pasted into the architect lens
         rule = line(runtime, "- **A client feature that calls a write**")
-        self.assertRegex(rule, r"three answers: .* which read that is and what starts it")
+        self.assertRegex(rule, r"three answers: .*what the user sees when it fails, or hangs with no time limit; .* which read that is and what starts it")
         self.assertRegex(rule, r"rolls back or sends the write again before that read is a Warning")
         self.assertIn("column or answer for a path", runtime)
 
@@ -53,7 +53,9 @@ class ResearchFacts(unittest.TestCase):
         self.assertRegex(line(search, "- **Package checks**, always"), r"without an agent: its test runner.*CI job.*switched off")
         self.assertRegex(line(search, "- **Page, session, build**, only"), r"gets one line with the reason")
         self.assertRegex(line(search, "- **Facts in the documents**"), r"once the code confirms it")
-        self.assertIn("**Package checks** also read outside them", search)
+        self.assertIn("the last three points of the list below also read outside them", search)
+        self.assertEqual([row[4:].split("**")[0] for row in search.split("\n") if row.startswith("- **")][-3:],
+                         ["Package checks", "Page, session, build", "Facts in the documents"])
         for heading in ("### Package Checks", "### Page, Session, Build"):
             self.assertIn("\n" + heading + "\n", text)
 
@@ -63,7 +65,9 @@ class LaterRounds(unittest.TestCase):
         text = read(COMMANDS, "_approval.md")
         rule = section(text, "### Later Rounds")
         self.assertRegex(rule, r"changed part is the sentence or table cell .* never the whole criterion")
-        self.assertRegex(line(rule, "- **The kinds of section 1**"), r"without its 2 or 3 statements.*comes again only when")
+        self.assertRegex(line(rule, "- **The kinds of section 1**"), r"without its 2 or 3 statements.*comes again only when.*An open Critical always comes back")
+        self.assertIn("No item left: write `No items.` into the file and approve.", rule)
+        self.assertRegex(line(text, "- **When every item is answered**"), r"an open Critical the user has not accepted is not approved")
         self.assertRegex(line(rule, "- **An applied answer**"), r"only when it can be read two ways, or contradicts")
         self.assertRegex(line(rule, "- **A fix that no review has covered**"), r"is no item")
         self.assertIn("`--later-round`", section(text, "## 2. The Reader's Version"))
@@ -71,10 +75,11 @@ class LaterRounds(unittest.TestCase):
 
     def test_a_fix_that_changes_what_the_user_approved_is_asked_and_the_rest_is_named(self):
         text = read(COMMANDS, "_approval.md")
-        rule = line(text, "- **A fix of a gate finding**")
+        rule = line(text, "- **What a fix of a gate finding changes, or applying an answer adds beyond the answer's words,**")
         self.assertRegex(rule, r"changes what the user answered or confirmed.*observes.*stored data, money or stock")
         self.assertRegex(rule, r"name it with its alternative in the next message")
         self.assertIn("`Taken without asking: …`", line(text, "- **That runner**"))
+        self.assertRegex(line(read(COMMANDS, "frg", "conduct.md"), "3. Accept its result block."), r"`Taken without asking:` lines \(tell the user each one\)")
 
 
 class CrashMarker(unittest.TestCase):
@@ -87,7 +92,7 @@ class CrashMarker(unittest.TestCase):
 class UsersMachine(unittest.TestCase):
     def test_every_agent_reads_the_limit_and_the_security_reviewer_is_told(self):
         rule = line(read(TEMPLATES, "CLAUDE.template.md"), "7. **Never strain the user's machine**")
-        self.assertRegex(rule, r"no random fuzzing, load test or stress test unless the user asked.*one after another.*time limit.*memory")
+        self.assertRegex(rule, r"no random fuzzing, load test or stress test unless the user asked.*one after another.*time limit.*memory passes 2 GB")
         self.assertRegex(line(read(TEMPLATES, "agents", "security-reviewer.template.md"), "8. "), r"Never 7; a fuzz or load test is a proposal")
 
 

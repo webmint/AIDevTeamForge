@@ -62,7 +62,7 @@ Every new plan writes a `## Runtime` section, whatever the spec's format. It app
 
 What the section holds follows what the feature does, not the project type:
 - **Server-side work** (a handler, a job, a queue consumer, background or scheduled work): both tables below, under `### Write paths` and `### Time budget`.
-- **A client feature that calls a write**: one line per write call, with three answers: can the user trigger it twice; what the user sees when it fails; and, when its result is unknown (a network error, or a time limit after the server may have accepted it), what the user sees until the state is read again, which read that is and what starts it. An answer that rolls back or sends the write again before that read is a Warning, unless the spec or the user's answer chose it for this case. No time-budget table: the limit belongs to the server.
+- **A client feature that calls a write**: one line per write call, with three answers: can the user trigger it twice; what the user sees when it fails, or hangs with no time limit; and, when its result is unknown (a network error, or a time limit after the server may have accepted it), what the user sees until the state is read again, which read that is and what starts it. An answer that rolls back or sends the write again before that read is a Warning, unless the spec or the user's answer chose it for this case. No time-budget table: the limit belongs to the server.
 - **A client feature with no writes**: "No runtime paths."
 
 ### Write paths

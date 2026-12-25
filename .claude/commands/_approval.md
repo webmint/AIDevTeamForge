@@ -64,14 +64,14 @@ Record each answer verbatim in `history.md`, in the request record's form (`_int
 - **At the plan's HARD GATE**, an answer that changes what the spec says (a value for a criterion that names the question, or "Leave it out" for one) is no plan change: the plan stays Draft, and `_plan-checks.md` → "Open Decisions", **Answers**, applies (`/frg:specify` revises the spec, then `/frg:plan` runs again). A runner records the answers and returns `blocked` with `blockers: STOP 6 (spec change: <the answers>)`; the conductor starts `/frg:specify` with them.
 - **A step that deletes stored data** gets `user approved: Q-N` in its Change cell; the agent that runs it deletes nothing without that note.
 - **A plan row the user answered** gets `user: <answer> (<date>)` in its Decision cell, so `--plan` no longer lists it (it honours the marker only once `history.md` holds a `/frg:plan HARD GATE` answer). Only this step writes the marker; an author or a fix never does.
-- **When every item is answered** and no change is pending, set `**Status**: Approved` and add `Approved by user (<date>): <n> answers in history.md` under the header. Never before: an artifact with an unanswered item is not approved.
+- **When every item is answered** and no change is pending, set `**Status**: Approved` and add `Approved by user (<date>): <n> answers in history.md` under the header. Never before: an artifact with an unanswered item or an open Critical the user has not accepted is not approved.
 
 ### Later Rounds
 
 A changed part is the sentence or table cell that an answer or a fix changed, never the whole criterion, row or section around it. Bring the reader's version up to date and write the items file anew, with everything the changed parts raise in one round:
-- **The kinds of section 1**, without its 2 or 3 statements. An answered item or a confirmed statement comes again only when something other than that answer changed the text it was about.
+- **The kinds of section 1**, without its 2 or 3 statements. An answered item or a confirmed statement comes again only when something other than that answer changed the text it was about. An open Critical always comes back, also after "fix it now", until a re-check closes it or the user accepts it.
 - **An applied answer** is no item. It comes back as a statement only when it can be read two ways, or contradicts the code or another answer; the context names both sides.
-- **A fix of a gate finding** is a `question` when it changes what the user answered or confirmed, what the product's user observes, or what happens to stored data, money or stock. Any other choice in a fix is no item, also when it is recorded as `recommended, not settled (autonomous)`: take the recommended option, and name it with its alternative in the next message to the user, at the latest with the approval.
+- **What a fix of a gate finding changes, or applying an answer adds beyond the answer's words,** is a `question` when it changes what the user answered or confirmed, what the product's user observes, or what happens to stored data, money or stock. Any other such choice is no item, also when it is recorded as `recommended, not settled (autonomous)`: take the recommended option, and name it with its alternative in the next message to the user, at the latest with the approval.
 - **A fix that no review has covered** is no item for that reason; the gate result names it.
 
 No item left: write `No items.` into the file and approve.

@@ -19,7 +19,7 @@ Usage:
       --root <dir>   project root; the feature dir (`specs/<KEY|NNN>-name`) or the file is resolved against it, and its
                      `.claude/project-config.json` gives the ticket keys of B5 and A4 (default: the current dir)
   `hash` takes at most one of its three flags; without one it prints `sha256:<hex>` and writes nothing.
-  `reader --later-round`: the items of a round after the first, which need no statement and may be none.
+  `reader --later-round`: the items of a round after the first, which need no statement: at least one item, or exactly `No items.`.
 
 Blocking (B) and advisory (A) checks, all on `<feature-dir>/spec.md` (the `## Request (verbatim)` section, fenced code
 blocks and, where noted, code spans and quoted text are skipped; heading lines are checked):
@@ -1155,7 +1155,10 @@ def reader_check(root: str, feature: str, artifact: str, later_round: bool = Fal
             problems.append("R4 items `{}`: two to four options, the default first, marked (Recommended)".format(title))
         if kind == "copy" and not fields.get("axis"):
             problems.append("R4 items `{}`: a copy question names its axis of change (Axis:)".format(title))
-    if statements < 2 and not later_round:
+    if later_round:
+        if not blocks and _read_text(items_path).strip() != "No items.":
+            problems.append("R5 items: no item found (`## Item N`); a round with nothing to ask holds exactly `No items.`")
+    elif statements < 2:
         problems.append("R5 items: {} statement(s); at least 2 statements for the user to confirm or correct".format(statements))
     return problems
 
