@@ -84,7 +84,13 @@ class ResearchFacts(unittest.TestCase):
         rule = read(COMMANDS, "_specify-checks.md").split("**The report's Open Points.**", 1)[1].split("**Stop by coverage.**", 1)[0]
         for end in ("Asked", "Assumed", "Out of scope", "No line in the spec"):
             line(rule, f"- **{end}**")
-        self.assertIn("An `unverified` row is never assumed", rule)
+        assumed = line(rule, "- **Assumed**")
+        for never in ("after a lost answer, a repeat or a half-finished action", "data stored twice",
+                      "only the user can know or arrange", "an `unverified` row"):
+            self.assertIn(never, assumed.split("Never assumed but asked:", 1)[1])
+        self.assertNotIn("is assumed too", rule)
+        self.assertIn("`assumed, not asked`", line(read(COMMANDS, "_specify-checks.md"), "**Stop by coverage.**"))
+        self.assertIn("its mark `from code, not confirmed`", read(COMMANDS, "_research-report.md"))
         self.assertIn("Open Points settle nothing", read(COMMANDS, "frg", "plan.md"))
 
 
