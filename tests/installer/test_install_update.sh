@@ -437,6 +437,14 @@ cp "$TG/.claude/templates/CLAUDE.template.md" "$P14/.claude/.baseline/CLAUDE.md"
 "$TG/update.sh" --dry-run "$P14" > "$WORK/newbase.txt" 2>&1
 check "a current baseline is not named" '! grep -q "OLD BASELINE" "$WORK/newbase.txt"'
 
+echo "== every part of the rules delivery is registered once after an update"
+P15="$WORK/parts"; mkdir -p "$P15"; "$TPL/install.sh" "$P15" > /dev/null
+jq '{hooks: (.hooks | .SubagentStart[0].hooks |= .[:12] | .SubagentStart += [{hooks: [{type: "command", command: "own.sh"}]}])}' \
+  "$TPL/.claude/hooks/forge/settings-hooks.json" > "$P15/.claude/settings.json"
+"$TPL/update.sh" --force "$P15" < /dev/null > "$WORK/parts.txt" 2>&1
+check "twelve registered parts become fifteen, in order, and the project's own hook stays" \
+  '[ "$(jq -r "[.hooks.SubagentStart[].hooks[].command | select(contains(\"rules-inject.py\")) | capture(\"part (?<n>[0-9]+) \").n] | join(\" \")" "$P15/.claude/settings.json")" = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15" ] && [ "$(jq "[.hooks.SubagentStart[].hooks[] | select(.command == \"own.sh\")] | length" "$P15/.claude/settings.json")" = 1 ]'
+
 echo "== Forge's rules move out of CLAUDE.md"
 RULES_REF="${RULES_REF:-6718c21}"   # v1.81.2: CLAUDE.md still held them
 TH="$WORK/history"; git clone -q "$REPO" "$TH"; cp -R "$TPL/." "$TH/"; cp "$REPO/.claude/hooks/forge/settings-hooks.json" "$TH/.claude/hooks/forge/"

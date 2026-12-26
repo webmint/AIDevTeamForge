@@ -84,6 +84,21 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 12 || exit 0",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 13 || exit 0",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 14 || exit 0",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 15 || exit 0",
+            "timeout": 15
           }
         ]
       }

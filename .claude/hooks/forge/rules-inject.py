@@ -7,7 +7,7 @@ decision: the user's permission rules and auto mode judge every launch as before
 
     rules-inject.py record   PreToolUse: notes the files an agent's prompt names (SubagentStart gets no prompt)
     rules-inject.py part N   SubagentStart: part N of the agent's rules as additionalContext (one hook may add 10,000
-                             characters, so settings register parts 1 to 12)
+                             characters, so settings register parts 1 to 15)
     rules-inject.py done     PostToolUse marks a background launch; PostToolBatch forgets the notes of every finished
                              or refused call of the batch
 
@@ -32,7 +32,7 @@ import sys
 import tempfile
 import time
 
-PARTS = 12
+PARTS = 15
 NEVER = ("tech-writer",)
 LENSES = ("architect", "qa-engineer")  # they review plans, with or without a write tool
 GATE = re.compile(r"^Independent gate reviewer\.", re.MULTILINE)  # the first line of _independent-gate.md's prompt

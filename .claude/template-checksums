@@ -53,8 +53,8 @@ e0183ef7bfa3903ae8d697805a2acbfb711a9bc86ec5e9e927e8be0d34bf14e9  .claude/hooks/
 95a4a3eccf4d2867ba5dc5734928d84670da01da5506386bec56f8dbf601c0c6  .claude/hooks/forge/nested-wait-guard.py
 17ee24696d6287ad1186e5e2284e8b5685c4941c427e081eb97ed410223bcc2b  .claude/hooks/forge/push-guard.py
 5aa5430a329cfff33dd9d7dbde5a95451b582e757e1b6386be4f8e4380c1cf90  .claude/hooks/forge/rules-check.py
-882433c0cbfff3ede82f09c45ce96c09ad5245adc668bee6c83a81e8f1109514  .claude/hooks/forge/rules-inject.py
-114b05498e01401b5098c9e9720a205b90a5eabe78aadc304c45f7c7d2777f5c  .claude/hooks/forge/settings-hooks.json
+2e28cdf91f4318e4c4f6a909536d26d443562c5e9079b6a482b046ae46267ceb  .claude/hooks/forge/rules-inject.py
+e9d5cfa99c4a4b6e6e2169c5348823c1fb2496d5568c4231c3dbaaa9161a130b  .claude/hooks/forge/settings-hooks.json
 fe4a36d6f7e5e993d5fb878a66443de47a5f06657baad04044db639707cd624a  .claude/hooks/forge/task-review-guard.py
 ea5baeefd44850dd053a92091eb34e1e16aca0851cc885ec667825a031ad2380  .claude/rules/forge.md
 16511e842b3cf88b8c6246c73003e58d5f3dffac57d2a728c5bf0a5fc6e9847a  .claude/storage-rules.md

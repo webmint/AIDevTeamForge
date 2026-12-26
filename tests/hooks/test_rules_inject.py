@@ -73,7 +73,7 @@ class RulesInjectTest(unittest.TestCase):
         return answer and answer["hookSpecificOutput"]["additionalContext"]
 
     def all_parts(self, **kw):
-        return "\n".join(filter(None, (self.start(part=n, **kw) for n in range(1, 13))))
+        return "\n".join(filter(None, (self.start(part=n, **kw) for n in range(1, 16))))
 
     def test_writer_and_reviewer_start_with_the_rules(self):
         for agent in ("backend-engineer", "code-reviewer"):
@@ -116,6 +116,19 @@ class RulesInjectTest(unittest.TestCase):
         for i in range(150):
             self.assertIn(f"WEB-{i} ", whole)
         self.assertIn("continued)", whole)
+
+    def test_a_block_of_33000_tokens_arrives_whole(self):
+        self.areas(825)
+        self.launch()
+        limit = {"FORGE_RULES_TOKENS": "34000"}
+        parts = [p for p in (self.start(part=n, env_extra=limit) for n in range(1, 16)) if p]
+        self.assertGreater(len("".join(parts)) // 4, 33000)
+        self.assertGreater(len(parts), 12)
+        self.assertEqual(len(parts), int(parts[0].split("part 1 of ")[1].split("\n")[0]))
+        self.assertLessEqual(max(map(len, parts)), 10000)
+        whole = "\n".join(parts)
+        self.assertEqual([i for i in range(825) if f"API-{i} " not in whole], [])
+        self.assertNotIn("Left out for size", whole)
 
     def test_a_refused_launch_does_not_steer_the_next_agent(self):
         self.areas()
@@ -253,7 +266,7 @@ class RulesInjectTest(unittest.TestCase):
         modes = {event: [h["command"].split("rules-inject.py\" ")[1].split(" ||")[0] for g in groups for h in g["hooks"]
                          if "rules-inject.py" in h["command"]] for event, groups in hooks.items()}
         self.assertEqual(modes["PreToolUse"], ["record"])
-        self.assertEqual(modes["SubagentStart"], [f"part {n}" for n in range(1, 13)])
+        self.assertEqual(modes["SubagentStart"], [f"part {n}" for n in range(1, 16)])
         self.assertEqual(modes["PostToolUse"], ["done"])
         self.assertEqual(modes["PostToolBatch"], ["done"])
 
