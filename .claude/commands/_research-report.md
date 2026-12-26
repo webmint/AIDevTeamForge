@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # The Research Report: Its Form
 
-Read by `/frg:research` Phase 4. "Phase" and "step" mean those of that command.
+Read by `/frg:research` Phase 4. "Phase" and "step" mean those of that command, "the binding" is `.claude/quality-profile.json`.
 
 ```markdown
 # Research: [Topic Name]
