@@ -69,7 +69,7 @@ class TheCommand(unittest.TestCase):
             subprocess.run(["bash", "-c", shell], cwd=root, check=True, capture_output=True)
             with open(os.path.join(root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
                 rules = handle.read()
-        for sign in ("RULES OF THE PROJECT", "What gets a test", "## Implementer Rules", "11. Add no option", "## Existing types"):
+        for sign in ("RULES OF THE PROJECT", "# Test Rules: What a Test Must Prove", "## Implementer Rules", "11. Add no option", "## Existing types"):
             self.assertIn(sign, rules)
         self.assertNotIn("## Reuse Section", rules)
         self.assertIn("_source-repo.md", command)
