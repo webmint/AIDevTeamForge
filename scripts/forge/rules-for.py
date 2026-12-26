@@ -47,7 +47,7 @@ CODE_EXT = (
 OWN_FILES = (".claude/", "specs/", "docs/", "bugs/", "research/", "audits/", "scripts/forge/", "node_modules/")
 NAME = r"[\w@.+$\-\[\]()]+"
 PATH_TOKEN = re.compile(rf"(?<![\w./$-])((?:\.{{0,2}}/)?[(<]?{NAME}(?:/{NAME})*/?)")
-FILE_SECTION = re.compile(r"^##+\s+(?:Files(?: to Change)?|Changed [Ff]iles|Scope)\b.*$", re.MULTILINE)
+FILE_SECTION = re.compile(r"^##+\s+(?:\d+[a-z]?\.\s+)?(?:Files(?: to Change)?|File Impact|Affected Areas|Changed [Ff]iles|Scope)\b.*$", re.MULTILINE)
 
 
 class Section:
@@ -223,7 +223,8 @@ def code_files(prompt, root):
     files = []
     for text, in_list in ([("\n".join(listed), True)] if listed else []) + [(prompt, False)]:
         spaced = [s for s in re.findall(r"`([^`\n]+/[^`\n]+)`", text)
-                  if " " in s and (in_list or os.path.isfile(os.path.join(root, s)))]
+                  if " " in s and (os.path.isfile(os.path.join(root, s))
+                                   or in_list and os.path.isdir(os.path.join(root, os.path.dirname(s))))]
         for token in spaced + PATH_TOKEN.findall(text):
             path = as_file(token, in_list, root)
             if path:
@@ -232,6 +233,20 @@ def code_files(prompt, root):
         if any("/" in f or os.path.isfile(os.path.join(root, f)) for f in files):
             break
     return files
+
+
+def spec_files(prompt, root):
+    """The code files named by the documents of the spec folders the prompt names."""
+    text = ""
+    for folder in dict.fromkeys(re.findall(r"\bspecs/[\w-]+(?:\.[\w-]+)*", prompt)):
+        base = os.path.join(root, folder)
+        tasks = os.path.join(base, "tasks")
+        names = sorted(os.listdir(tasks)) if os.path.isdir(tasks) else []
+        for path in [os.path.join(base, n) for n in ("spec.md", "plan.md")] + [os.path.join(tasks, n) for n in names]:
+            if path.endswith(".md") and os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    text += handle.read() + "\n## -\n"
+    return code_files(text, root)
 
 
 def priority(section):

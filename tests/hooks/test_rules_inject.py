@@ -213,6 +213,40 @@ class RulesInjectTest(unittest.TestCase):
         self.assertIn("WEB-0", text)
         self.assertNotIn("API-0", text)
 
+    def spec_folder(self):
+        folder = os.path.join(self.proj, "specs", "007-x")
+        write(os.path.join(folder, "spec.md"), "## 4. Affected Areas\n\n| API | `apps/api/a.ts` |\n")
+        write(os.path.join(folder, "plan.md"), "### File Impact\n\n| T1 | `apps/api/b.ts` |\n")
+        write(os.path.join(folder, "runs", "plan.md"), "## Files\n\n- apps/web/run.ts\n")
+
+    def test_a_reviewer_of_a_spec_folder_gets_the_rules_of_the_files_its_documents_name(self):
+        self.areas()
+        self.spec_folder()
+        self.agent("architect.md", "name: architect\ntools: Read")
+        for agent in ("code-reviewer", "architect"):
+            self.launch(agent, "Gate: plan-gate. Feature: specs/007-x. Read specs/007-x/plan.md.", call=agent)
+            text = self.start(agent, agent_id=agent)
+            self.assertIn("API-0", text, agent)
+            self.assertNotIn("WEB-0", text, agent)
+
+    def test_a_writer_naming_a_spec_folder_and_a_re_check(self):
+        self.areas()
+        self.spec_folder()
+        self.launch(prompt="Task in specs/007-x/plan.md", call="w")
+        self.assertNotIn("API-0", self.start(agent_id="w"))
+        for n, line in enumerate(("Re-check only: CRIT-1", "Correct citations only: WARN-2")):
+            self.launch("code-reviewer", f"Feature: specs/007-x.\n{line}", call=f"r{n}")
+            self.assertIsNone(self.start("code-reviewer", agent_id=f"r{n}"), line)
+
+    def test_a_gate_prompt_takes_the_spec_folder_over_the_example_paths_it_pastes(self):
+        self.areas()
+        self.spec_folder()
+        prompt = "Independent gate reviewer. Gate: spec-gate. Feature: specs/007-x.\ne.g. `apps/web/dates.js:144`"
+        self.launch("code-reviewer", prompt)
+        text = self.start("code-reviewer")
+        self.assertIn("API-0", text)
+        self.assertNotIn("WEB-0", text)
+
     def test_registered_on_the_four_events(self):
         with open(FRAGMENT) as handle:
             hooks = json.load(handle)["hooks"]

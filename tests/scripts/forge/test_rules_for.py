@@ -211,8 +211,17 @@ class DeliveredTest(unittest.TestCase):
         self.assertIn("apps/web/next.config.ts", found)
 
     def test_a_new_file_with_spaces_in_the_file_list(self):
-        found = rules_for.code_files("## Files to Change\n- `My App/V M.swift`\n", "/nowhere")
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "My App"))
+            found = rules_for.code_files("## Files to Change\n- `My App/V M.swift`\n- `node tools/x.ts`\n"
+                                         "- `a/b.ts, c/d.ts`\n", root)
         self.assertIn("My App/V M.swift", found)
+        self.assertEqual([f for f in found if " " in f], ["My App/V M.swift"])
+
+    def test_the_impact_and_area_sections_of_a_spec_are_file_lists(self):
+        found = rules_for.code_files("## 4. Affected Areas\n| x | `apps/api/a.ts` |\n\n### File Impact\n"
+                                     "| T | `apps/web/b.ts` |\n\n## Notes\nsrc/other.ts\n", "/nowhere")
+        self.assertEqual(sorted(found), ["apps/api/a.ts", "apps/web/b.ts"])
 
 
 class FilesTest(unittest.TestCase):

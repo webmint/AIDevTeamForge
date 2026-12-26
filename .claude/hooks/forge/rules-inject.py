@@ -34,6 +34,9 @@ import time
 
 PARTS = 12
 NEVER = ("tech-writer",)
+LENSES = ("architect", "qa-engineer")  # they review plans, with or without a write tool
+GATE = re.compile(r"^Independent gate reviewer\.", re.MULTILINE)  # the first line of _independent-gate.md's prompt
+REPEAT = re.compile(r"^(Re-check only|Correct citations only):", re.MULTILINE)
 NOTE_SECONDS = 6 * 3600  # a note left behind by an interrupted session
 BACKGROUND_SECONDS = 60  # a background agent can start after its launch call has returned
 SESSION_SECONDS = 7 * 86400  # stored parts are kept this long for resumed agents
@@ -83,7 +86,7 @@ def takes_rules(project, name):
                 continue
             if not front or (field(front.group(1), "name") or "").strip(" \"'") != name:
                 continue
-            if name.endswith("-reviewer"):
+            if name in LENSES or name.endswith("-reviewer"):
                 return True
             tools, denied = field(front.group(1), "tools"), field(front.group(1), "disallowedTools") or ""
             return any(re.search(rf"\b{tool}\b", tools if tools is not None else tool)
@@ -136,6 +139,9 @@ def record(data, env, project):
     call = data.get("tool_input")
     if not isinstance(call, dict) or not takes_rules(project, call.get("subagent_type")):
         return
+    prompt, agent = str(call.get("prompt", "")), call["subagent_type"]
+    if REPEAT.search(prompt):  # single findings are looked at again: no rules
+        return
     root = state_root(env)
     os.makedirs(root, mode=0o700, exist_ok=True)
     os.chmod(root, 0o700)  # fails when another user owns the folder
@@ -148,7 +154,12 @@ def record(data, env, project):
             with contextlib.suppress(FileNotFoundError):  # another launch removed it
                 os.remove(os.path.join(folder, name))
     path = note_path(data, env, data.get("tool_use_id"))
-    note = {"type": call["subagent_type"], "files": rules_for().code_files(str(call.get("prompt", "")), project),
+    module = rules_for()
+    reviews = agent in LENSES or agent.endswith("-reviewer")
+    # a gate prompt pastes example paths, so its spec folder goes first; any other prompt's own files do
+    gate = reviews and GATE.search(prompt) and module.spec_files(prompt, project)
+    files = gate or module.code_files(prompt, project) or (module.spec_files(prompt, project) if reviews else [])
+    note = {"type": agent, "files": files,
             "until": time.time() + NOTE_SECONDS, "prompt": data.get("prompt_id")}
     os.replace(save(path, note), path)
 
