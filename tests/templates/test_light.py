@@ -106,6 +106,13 @@ class TheCommand(unittest.TestCase):
         self.assertIn("You search the code no more: a gap goes back to the scout", research)
         self.assertIn("by `.claude/commands/_research-report.md`: the parts it marks as yours", SCOUT)
 
+    def test_the_scout_keeps_every_duty_that_found_defects(self):
+        for duty in ("**What is missing**, and what would have to know it", "**Registered definitions**", "**Near duplicates**", "**Repeated blocks**", "**Package checks**, always"):
+            self.assertIn(f"\n- {duty}", SCOUT)
+        self.assertRegex(SCOUT, r"Read what `constitution\.md` rules for this area")
+        self.assertRegex(section(SCOUT, "4. Report"), r"also when a general instruction tells you to write no report files.*A refused write: give the whole report as your answer")
+        self.assertRegex(read(".claude", "commands", "frg", "research.md"), r"\*\*Constitution check\*\*: the report's Constitution Constraints names")
+
     def test_the_scout_is_forges_changes_nothing_and_runs_on_the_sessions_model(self):
         _, head, body = read(".claude", "agents", "scout.md").split("---\n", 2)
         self.assertRegex(head, r"^# Forge-owned: update\.sh replaces this file\nname: scout\n")
@@ -192,6 +199,16 @@ class TheCommand(unittest.TestCase):
 
 
 class TheDoor(unittest.TestCase):
+    def test_the_hand_over_to_the_full_path_starts_with_research(self):
+        full = section(DOOR, "3. The Full Path")
+        self.assertRegex(full, r"no report with a filled `\*\*Request \(verbatim\)\*\*` block \(a light task's has none\): `/frg:research`\. A report: `/frg:specify`")
+        research = read(".claude", "commands", "frg", "research.md")
+        self.assertRegex(research, r"its \*\*Way\*\*, when the user chose there not to divide, is the Size Check's answer")
+        self.assertRegex(research, r"\*\*Commit\*\* the report, with a `light-plan\.md` that step 7 changed")
+
+    def test_other_work_on_the_branch_of_an_unapproved_plan_gets_its_own(self):
+        self.assertRegex(section(DOOR, "2. New Work"), r"light plan without the user's yes, and this is other work: it goes on a branch of its own")
+
     def test_everything_that_no_earlier_line_takes_is_light(self):
         lines = re.findall(r"(?m)^(\d)\. (.+)$", DOOR)
         self.assertEqual([n for n, _ in lines], list("1234"))

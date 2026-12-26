@@ -192,7 +192,7 @@ class ContextGuardTest(unittest.TestCase):
         return done.stdout
 
     def test_a_light_task_is_told_to_update_its_page_and_never_to_stop(self):
-        for status in ("Open", "Approved by user (2026-01-01)", "Complete"):
+        for status in ("Open", "Approved by user (2026-01-01)"):
             root = self.light(status)
             self.assertEqual(self.said(root, 190_000), "")
             told = self.said(root, 215_000)
@@ -207,6 +207,27 @@ class ContextGuardTest(unittest.TestCase):
         self.assertIn("STOP", self.said(self.light("Full path (2026-01-01)"), 215_000))
         for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"):
             self.assertIn("STOP", self.said(self.light("Open"), 215_000, **{name: "1"}))
+
+    def test_compaction_switched_off_in_a_settings_file(self):
+        root, home = self.light("Open"), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        os.makedirs(os.path.join(root, ".claude"))
+
+        def write(folder, name, value):
+            with open(os.path.join(folder, name), "w") as f:
+                f.write(value)
+        env = {"CLAUDE_CONFIG_DIR": home}
+        write(home, "settings.json", '{"autoCompactEnabled": false}')
+        self.assertIn("STOP", self.said(root, 215_000, **env))
+        write(os.path.join(root, ".claude"), "settings.json", '{"autoCompactEnabled": true}')  # the project wins over the user
+        self.assertNotIn("STOP", self.said(root, 215_000, **env))
+        write(os.path.join(root, ".claude"), "settings.local.json", '{"autoCompactEnabled": false}')  # and the local file over both
+        self.assertIn("STOP", self.said(root, 215_000, **env))
+        write(os.path.join(root, ".claude"), "settings.local.json", "broken")
+        self.assertNotIn("STOP", self.said(root, 215_000, **env))
+
+    def test_a_closed_light_task_is_told_nothing(self):
+        self.assertEqual(self.said(self.light("Complete"), 215_000), "")
 
     def test_window_env(self):
         code, out = self.run_hook(self.transcript([assistant(300_000)]), FORGE_CONTEXT_WINDOW=1_000_000)

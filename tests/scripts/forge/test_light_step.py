@@ -95,6 +95,29 @@ class LightStep(unittest.TestCase):
         self.assertEqual(self.check(), (1, ["src/other.ts"]))
         self.assertEqual(self.check(departures="- app/src/other.ts: needed"), (0, []))
 
+    def test_a_path_with_brackets_and_two_files_in_one_line_can_be_explained(self):
+        for rel in ("app/(shop)/[id]/page.tsx", "src/x.ts", "src/y.ts"):
+            self.write(rel, "x\n")
+        self.assertEqual(self.check(departures="- app/(shop)/[id]/page.tsx: needed\n- `src/x.ts` and (src/y.ts), both for the reader"), (0, []))
+
+    def test_a_files_heading_in_the_ticket_is_not_the_plan(self):
+        self.write("src/orders.ts", "two\n")
+        page = PAGE
+        try:
+            globals()["PAGE"] = page.replace("## Files", "## Ticket\nwords\n\n## Files\n- src/theirs.ts\n\n## Files", 1)
+            self.assertEqual(self.check(), (0, []))
+        finally:
+            globals()["PAGE"] = page
+
+    def test_a_changed_file_beside_a_project_in_a_larger_repository_is_named(self):
+        project = os.path.join(self.root, "app")
+        self.write("app/src/orders.ts", "x\n")
+        self.write("app/.claude/x", "x")
+        self.write("app/specs/001-a/light-plan.md", PAGE.format(base=self.base, mine="none", departures="none"))
+        self.write("src/other.ts", "two\n")
+        done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), "check", "specs/001-a", "--project", project], capture_output=True, text=True)
+        self.assertEqual((done.returncode, [line for line in done.stdout.splitlines() if line.startswith("outside")]), (1, ["outside the plan: ../src/other.ts"]), done.stderr)
+
     def test_bad_input_is_said(self):
         done = self.run_it("check", "specs/001-a", base="nothing")
         self.assertEqual((done.returncode, "**Base**" in done.stderr), (2, True))

@@ -43,6 +43,7 @@ if __name__ == "__main__":
     if b'"runner"' not in RAW and not missing_yes(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()):
         sys.exit(0)
 
+import functools  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
@@ -76,6 +77,11 @@ def repository(path: str) -> Optional[Repository]:
     """The repository that holds `path`, which need not exist yet."""
     while not os.path.isdir(path):
         path = os.path.dirname(path)
+    return repository_of(path)
+
+
+@functools.lru_cache(maxsize=None)  # the commit check asks for many files of a few folders
+def repository_of(path: str) -> Optional[Repository]:
     found = git(path, "rev-parse", "--show-toplevel", "--git-common-dir")
     lines = found.stdout.splitlines()
     if found.returncode or len(lines) != 2:

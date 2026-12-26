@@ -10,7 +10,7 @@ size would be the main session's, and Claude Code compacts a subagent by itself.
 
 A light task (`/frg:light`, light_task.py) is not stopped: its state stands in files. From the stop threshold on it is told to
 bring its page up to date and to go on; Claude Code compacts by itself. Not told while the page was written in the last ten
-minutes, or where Claude Code's own compaction is switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT): there it stops.
+minutes, or where Claude Code's own compaction is switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT, `autoCompactEnabled`): there it stops.
 
 Thresholds, as a share of the window:
 - >= warn (default 75 %): tell Claude to wind down: finish the current task or
@@ -136,12 +136,28 @@ def report() -> int:
 
 
 def compacts_by_itself() -> bool:
+    """Whether Claude Code compacts on its own: neither variable switches it off, nor `autoCompactEnabled` in the highest
+    settings file that sets it (local, project, user; managed settings and `--settings` are not seen)."""
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    user = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    for path in (os.path.join(project, ".claude", "settings.local.json"), os.path.join(project, ".claude", "settings.json"),
+                 os.path.join(user, "settings.json")):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                value = json.load(handle).get("autoCompactEnabled")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(value, bool):
+            if not value:
+                return False
+            break
     return not any(os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on") for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"))
 
 
 def light_message(k: int, page: Tuple[str, str, str]) -> Optional[dict]:
     """What a light task is told in place of the stop."""
-    if time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS:
+    closed = "\n**Status**: Complete" in page[2]  # everything is committed
+    if closed or time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS:
         return None
     text = ("CONTEXT GUARD: main-session context ~%dk tokens now (void after a compaction); Claude Code compacts it by itself soon. Bring specs/%s/light-plan.md up to "
             "date now (**Next** with what is half done, Answers, Departures, Findings), commit, and work on. Do not stop, and do not "

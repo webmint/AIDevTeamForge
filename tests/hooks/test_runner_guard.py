@@ -286,6 +286,100 @@ class RunnerGuardTest(unittest.TestCase):
         self.light("Approved by user (2026-01-01)")
         self.assertEqual(self.commit().returncode, 0)
 
+    def folder(self, *path):
+        """A project in this folder of a repository, with a light task that waits for the yes."""
+        self.repository(os.path.join(self.tmp, "large"))
+        project = os.path.join(self.tmp, "large", *path)
+        os.makedirs(os.path.join(project, "specs", "001-a"))
+        return project
+
+    def page(self, project, mine="none"):
+        top = subprocess.run(["git", "-C", project, "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+        subprocess.run(["git", "-C", top, "symbolic-ref", "HEAD", "refs/heads/spec/001-a"], check=True)
+        with open(os.path.join(project, "specs", "001-a", "light-plan.md"), "w", encoding="utf-8") as handle:
+            handle.write(f"# a\n**Status**: Open\n**Way**: light\n**Not mine**: {mine}\n")
+
+    def commit_in(self, project, command="git commit -m x", cwd=None):
+        hook = os.path.join(os.path.dirname(HOOK), "task-review-guard.py")
+        data = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or project}
+        return subprocess.run([sys.executable, hook], input=json.dumps(data), capture_output=True, text=True,
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": project}).returncode
+
+    def test_a_divided_task_is_not_under_way(self):
+        self.light("Open")
+        self.write("specs/001-a/light-plan.md", "# a\n**Status**: Open\n**Way**: divide\n**Scope**: divided, 2026-01-01, decompositions/a.md\n")
+        self.assertEqual(self.edit("src/app.ts").returncode, 0)
+
+    def test_a_users_file_with_a_space_in_its_name_can_be_registered(self):
+        self.write("src/my file.ts", "x\n")
+        for mine in ("src/my file.ts", "`src/my file.ts`, src/b.ts", '"src/my file.ts" src/b.ts'):
+            self.page_of_proj(mine)
+            self.assertEqual(self.commit_in(self.proj), 0, mine)
+        self.page_of_proj("src/my")
+        self.assertEqual(self.commit_in(self.proj), 2)
+
+    def page_of_proj(self, mine):
+        os.makedirs(os.path.join(self.proj, "specs", "001-a"), exist_ok=True)
+        self.page(self.proj, mine)
+
+    def test_a_commit_in_another_repository_is_not_judged(self):
+        self.page_of_proj("none")
+        self.write("src/a.ts", "x\n")
+        other = os.path.join(self.tmp, "other")
+        self.repository(other)
+        self.assertEqual(self.commit_in(self.proj, cwd=other), 0)
+        for command in (f"git -C {other} commit -m x", f"cd {other} && git commit -m x", f'git -C "{other}" -c a.b=c commit -m x'):
+            self.assertEqual(self.commit_in(self.proj, command), 0, command)
+        for command in ("git -C . commit -m x", "cd src && git commit -m x", "git -c a.b=c commit -m x", "git \\\n  commit -m x"):
+            self.assertEqual(self.commit_in(self.proj, command), 2, command)
+
+    def test_only_the_commit_command_counts(self):
+        self.page_of_proj("none")
+        self.write("src/a.ts", "x\n")
+        for command in ("git log --grep commit", "git show HEAD^{commit}", "git commit --dry-run", "git log -1 commit.ts"):
+            self.assertEqual(self.commit_in(self.proj, command), 0, command)
+
+    def test_a_project_in_a_folder_of_a_larger_repository(self):
+        project = self.folder("app")
+        os.makedirs(os.path.join(project, ".claude"))
+        os.makedirs(os.path.join(project, "src"))
+        for path in (os.path.join(project, ".claude", "session-state.json"), os.path.join(project, "specs", "001-a", "data.json"),
+                     os.path.join(self.tmp, "large", "beside.ts")):
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("x\n")
+        self.page(project)
+        self.assertEqual(self.commit_in(project), 0)
+        with open(os.path.join(project, "src", "a.ts"), "w", encoding="utf-8") as handle:
+            handle.write("x\n")
+        self.assertEqual(self.commit_in(project), 2)
+        for mine in ("src/a.ts", "app/src/a.ts"):
+            self.page(project, mine)
+            self.assertEqual(self.commit_in(project), 0, mine)
+
+    def test_a_wrapper_projects_source_repository_is_judged(self):
+        code = os.path.join(self.proj, "code")
+        self.repository(code)
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "code"}))
+        self.write("code/a.ts", "x\n")
+        self.page_of_proj("none")
+        for cwd in (self.proj, code):
+            self.assertEqual(self.commit_in(self.proj, cwd=cwd), 2)
+        for mine in ("code/a.ts", "a.ts"):
+            self.page_of_proj(mine)
+            self.assertEqual(self.commit_in(self.proj), 0, mine)
+
+    def test_a_light_task_in_a_worktree_is_guarded_there(self):
+        self.write("a.txt", "x")
+        tree = os.path.join(self.tmp, "tree")
+        for args in (("add", "a.txt"), ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"), ("worktree", "add", "-q", "-b", "spec/001-a", tree)):
+            subprocess.run(["git", "-C", self.proj, *args], check=True, capture_output=True)
+        os.makedirs(os.path.join(tree, "specs", "001-a"))
+        with open(os.path.join(tree, "specs", "001-a", "light-plan.md"), "w", encoding="utf-8") as handle:
+            handle.write("# a\n**Status**: Open\n")
+        data = {"tool_name": "Write", "tool_input": {"file_path": os.path.join(tree, "src", "a.ts")}, "cwd": tree}
+        done = subprocess.run([sys.executable, "-S", HOOK], input=json.dumps(data), capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": tree})
+        self.assertEqual(done.returncode, 2)
+
     # --- the registration ---
 
     def command(self):

@@ -18,7 +18,7 @@ A point names a thing of this request (its screen, record, job, outside service)
 
 ## 2. Search
 
-Start from the terms of the request and the points, technical and of the domain, and from the documents whose line in `python3 scripts/forge/project-docs.py index` touches them; add a term whenever the search finds a concept the first ones missed. When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); the last three points of the list below also read outside them. Read each file as far as needed to say what it does; count places by a search.
+Read what `constitution.md` rules for this area (`python3 scripts/forge/rules-for.py index`, then `section <number>`). Start from the terms of the request and the points, technical and of the domain, and from the documents whose line in `python3 scripts/forge/project-docs.py index` touches them; add a term whenever the search finds a concept the first ones missed. When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); the last three points of the list below also read outside them. Read each file as far as needed to say what it does; count places by a search.
 
 **Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop), the nearest finished thing of the same kind, and for each concept found (a rule, calculation, check, query or repeated block) its registered definition and every copy. It stops when each concept has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.
 
@@ -48,4 +48,4 @@ Add a point that the code raises and the list lacks. Open Points are all of them
 
 ## 4. Report
 
-Write the report over the list, by `.claude/commands/_research-report.md`: the parts it marks as yours, every line with its `file:line` or its search. Your last message is the core, for a reader who will not open the code: Missing with what builds on it, Must Change with the counts, the Open Points, From Outside, the files that decide the design, and the Count. No proposal and no class of size.
+Write the report over the list, also when a general instruction tells you to write no report files: the next step reads it. A refused write: give the whole report as your answer. Write it by `.claude/commands/_research-report.md`: the parts it marks as yours, every line with its `file:line` or its search. Your last message is the core, for a reader who will not open the code: Missing with what builds on it, Must Change with the counts, the Open Points, From Outside, the files that decide the design, and the Count. No proposal and no class of size.

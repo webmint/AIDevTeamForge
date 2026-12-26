@@ -26,7 +26,7 @@ Look at the ticket's directories in `specs/`, and at that of the branch `spec/<d
 
 ## 2. New Work
 
-The first line that fits decides.
+The first line that fits decides. The branch holds a light plan without the user's yes, and this is other work: it goes on a branch of its own, from the default branch; a hook refuses code here.
 
 1. **The full path**, when the user asks for it or nobody is there to answer (a roadmap): section 3.
 2. **Only text, colour or spacing**, with no logic, stored data, contract or permission: change it here, run the type check, the lint and the tests that read it, and report. In doubt it is line 4.
@@ -38,7 +38,7 @@ Start a command with the Skill tool, not by reading its file: only an invoked co
 ## 3. The Full Path
 
 - `DELIVERY_MODE` in `.claude/project-config.json` is `autonomous`: read `.claude/commands/frg/conduct.md` and follow it with the request and the directory.
-- Otherwise the command after the last one that left its file. Nothing, or only a light plan: `/frg:research`. A report: `/frg:specify`. An approved spec: `/frg:plan`. An approved plan: `/frg:breakdown`. Open tasks: `/frg:implement`. All tasks `Complete`, or a built change spec (`In Progress`): `/frg:review`, then `/frg:verify`, then `/frg:finalize`.
+- Otherwise the command after the last one that left its file. Nothing, or no report with a filled `**Request (verbatim)**` block (a light task's has none): `/frg:research`. A report: `/frg:specify`. An approved spec: `/frg:plan`. An approved plan: `/frg:breakdown`. Open tasks: `/frg:implement`. All tasks `Complete`, or a built change spec (`In Progress`): `/frg:review`, then `/frg:verify`, then `/frg:finalize`.
 
 ## 4. The Scale
 

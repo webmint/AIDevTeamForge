@@ -35,7 +35,8 @@ def field(text, name):
 
 def open_page(project, states=("Open", "Approved")):
     """(name of the directory, path of the page, its text) of the light task under way, None when there is none.
-    With "Complete" in `states` also of the one just closed, whose report or pull request may still be due."""
+    With "Complete" in `states` also of the one just closed, whose report or pull request may still be due. A divided
+    task is finished: its parts are the work."""
     ref = head(project)
     if not ref.startswith(BRANCH):
         return None
@@ -46,7 +47,8 @@ def open_page(project, states=("Open", "Approved")):
             text = handle.read()
     except OSError:
         return None
-    return (name, path, text) if field(text, "Status").startswith(states) else None
+    under_way = field(text, "Status").startswith(states) and not field(text, "Scope").startswith("divided")
+    return (name, path, text) if under_way else None
 
 
 def missing_yes(project):

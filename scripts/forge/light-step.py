@@ -55,7 +55,9 @@ def read(path: str) -> str:
 
 def section(text: str, title: str, level: str = "##") -> str:
     """The section with this heading (a prefix is enough: `Step 2`), without the heading's own line; "" when missing."""
-    found = re.search(rf"(?m)^{level} {re.escape(title)}(?!\w).*$", text)
+    found = None  # the last one: the ticket's own words stand above the plan and may hold the same heading
+    for found in re.finditer(rf"(?m)^{level} {re.escape(title)}(?!\w).*$", text):
+        pass
     if not found:
         return ""
     rest = text[found.end():]
@@ -92,6 +94,12 @@ def covers(entry: str, name: str) -> bool:
         return name == entry
     pattern = re.escape(entry).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
     return re.fullmatch(pattern, name) is not None
+
+
+def is_named(text: str, name: str, root: str) -> bool:
+    """Whether the text names this file as a whole; in a wrapper project from the workspace or from the source."""
+    names = [name] if root == "." else [name, f"{root}/{name}"]
+    return any(re.search(rf"(?:^|[\s,;`\"'(]){re.escape(each)}(?=[.:)]*(?:[\s,;`\"']|$))", text) for each in names)
 
 
 def selected(project: str, files: List[str]) -> str:
@@ -139,12 +147,13 @@ def check(project: str, page: str) -> int:
         paths += [":(exclude)docs", ":(exclude)scripts/forge"]
     names = {*git_read.changed_paths(repo, base, "--", *paths), *git_read.untracked(repo, *paths)}
     changed = {in_source(name, root) for name in names}
-    users = [in_source(name, root) for name in re.split(r"[\s,;`]+", field(page, "Not mine")) if name]
-    changed = {name for name in changed if not any(covers(entry, name) for entry in users)}
+    theirs = field(page, "Not mine")
+    folders = [in_source(entry, root) for entry in re.split(r"[\s,;`\"']+", theirs) if entry.endswith("/")]
+    changed = {name for name in changed if not is_named(theirs, name, root) and not any(name.startswith(entry) for entry in folders)}
     plan = [in_source(path, root) for path in planned(page)]
-    told = re.split(r"[\s,;`()]+", section(page, "Departures"))
-    explained = {in_source(word.rstrip(".:"), root) for word in told}
-    outside = sorted(name for name in changed if name not in explained and not any(covers(entry, name) for entry in plan))
+    told = section(page, "Departures")
+    changed |= beside(repo, base) if repo == project else set()
+    outside = sorted(name for name in changed if not is_named(told, name, root) and not any(covers(entry, name) for entry in plan))
     binding = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
     generated = (quality_profile.load(binding) if os.path.isfile(binding) else {}).get("generatedDirs") or []
     product = sum(delivered.is_product(name, generated) and not BESIDES.search(name) for name in changed)
@@ -152,6 +161,16 @@ def check(project: str, page: str) -> int:
     for name in outside:
         print(f"outside the plan: {name}")
     return 1 if outside else 0
+
+
+def beside(project: str, base: str) -> "set[str]":
+    """Changed files of a larger repository beside the folder that holds the project."""
+    inside = git_read.text(project, "rev-parse", "--show-prefix").strip()
+    if not inside:
+        return set()
+    top = os.path.normpath(os.path.join(project, *[".."] * inside.rstrip("/").count("/"), ".."))
+    names = {*git_read.changed_paths(top, base), *git_read.untracked(top)}
+    return {os.path.relpath(os.path.join(top, name), project).replace(os.sep, "/") for name in names if not name.startswith(inside)}
 
 
 def added_lines(repo: str, base: str, names: "set[str]", root: str) -> int:
