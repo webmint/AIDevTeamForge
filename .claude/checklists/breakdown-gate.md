@@ -5,12 +5,12 @@
 **Inputs**: `specs/<KEY|NNN>-*/gates/breakdown-check.txt`; `specs/<KEY|NNN>-*/tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at.
 
 **How to use**:
-- `scripts/forge/check-breakdown.py` has checked the mechanical part of BG-01 (every AC in a task's Spec criteria), BG-03 (existing, earlier, acyclic dependencies), BG-04 (waves) and BG-06 (the agent's file), and its FAIL lines are fixed. Decide its `cannot tell` lines, and judge the rest of these items: whether the Done When proves the AC, whether a dependency is missing, whether the agent fits.
+- `scripts/forge/check-breakdown.py` has checked the mechanical part of four items (criteria: every AC in a task's Spec criteria; dependencies: existing, earlier, acyclic; waves; agents: the agent's file), and its FAIL lines are fixed. Decide its `cannot tell` lines, and judge the rest of these items: whether the Done When proves the AC, whether a dependency is missing, whether the agent fits.
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
 - Severity is Critical, Warning or Note. Critical when an AC has no task, a dependency or wave order would break a build, or a task contradicts a contract. A task that omits or contradicts an AC's literal wording or a contract behaviour, or a test outside the task of its code (the end-to-end test task excepted), is at least a Warning and is fixed, never deferred (`_independent-gate.md` → "Loop").
 - Defects outside the list are reported too, as `new`.
 
-**Origin**: `seed` = shipped with Forge; `field` = generalized from defects that escaped earlier gates in field use; `escape <KEY|NNN>/E<n>` = added by this project's /frg:finalize learning step; `audit <date>/<theme>` = added by /frg:audit. New items take the next free id; ids are never reused. An escape that an existing item already covers adds its origin to that item instead of a new item.
+**Origin**: `seed` = shipped with Forge; `field` = generalized from defects that escaped earlier gates in field use; `escape <KEY|NNN>/E<n>` = added by this project's /frg:finalize learning step; `audit <date>/<theme>` = added by /frg:audit. New items take the next free id below 900 (from 900 on: Forge items whose number this project had given to its own); ids are never reused. An escape that an existing item already covers adds its origin to that item instead of a new item.
 
 ## Items
 
@@ -26,5 +26,5 @@
 - **BG-10** Every reuse decision in the plan (reuse, extend or new) lands in the task that writes the consumer or creates the new definition. A task that creates an exported symbol that neither the Reuse Map nor its step's Produces lists (a test helper's excepted) is Critical. — seed
 - **BG-11** A task's Done When meets the restatement rule pasted into this prompt; a failure there is reported under this id. — field
 - **BG-12** A task that points the implementer at a neighbour's block meets the copy rule pasted into this prompt; a failure there is reported under this id. — field
-- **BG-13** Every reuse, extend or new decision of a task's `Reuse` field meets `_plan-checks.md` → "Reuse wording" (pasted into this prompt); a failure there is reported under this id, once with BG-12 for the same block. — field
+- **BG-13** Every reuse, extend or new decision of a task's `Reuse` field meets `_plan-checks.md` → "Reuse wording" (pasted into this prompt); a failure there is reported under this id, once with the item on the copy rule for the same block. — field
 - **BG-14** A task that deletes stored data carries `user approved: Q-N — <the answer>` in its Change Details, and `history.md` holds that answer to that deletion; a task without it is Critical. — seed

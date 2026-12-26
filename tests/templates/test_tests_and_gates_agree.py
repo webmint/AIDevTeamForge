@@ -174,7 +174,7 @@ class BetterAlternative(unittest.TestCase):
         for name, item in (("plan-gate.md", "PG-A20"), ("task-review.md", "TR-31")):
             rule = line(read(CHECKLISTS, name), f"- **{item}**")
             for sign in ("names the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands",
-                         "only different is no finding", f"`{item}: none`"):
+                         "only different is no finding", "says `none` under this id"):
                 self.assertIn(sign, rule, item)
 
     def test_the_final_review_asks_it_without_a_new_agent(self):
@@ -183,11 +183,6 @@ class BetterAlternative(unittest.TestCase):
         rule = read(COMMANDS, "_review-report.md").split("## A Better Alternative\n", 1)[1].split("\n## ", 1)[0]
         for sign in ("the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands", "only different is no finding"):
             self.assertIn(sign, rule)
-
-    def test_no_command_cites_an_item_a_project_may_have_numbered_itself(self):
-        for folder, _dirs, names in os.walk(COMMANDS):
-            for name in names:
-                self.assertNotRegex(read(folder, name), r"TR-31|PG-A20|PG-A19", name)
 
 
 class RulesFromTheCode(unittest.TestCase):

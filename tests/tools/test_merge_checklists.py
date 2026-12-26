@@ -90,19 +90,83 @@ class MergeChecklistsTest(unittest.TestCase):
         text, _ = self.run_tool(OLD.replace("First rule. — seed", "First rule. — seed; escape PROJ-1/E1"))
         self.assertIn("- **TR-01** First rule, reworded. — seed; escape PROJ-1/E1", text)
 
-    def test_a_project_item_under_a_new_template_id_is_not_replaced(self):
-        text, report = self.run_tool(OLD + "- **TR-05** Our own rule. — escape PROJ-1/E3\n")
-        self.assertIn("- **TR-05** Our own rule.", text)
-        self.assertNotIn("Fifth rule", text)
-        self.assertIn("- **TR-06** Sixth rule.", text)
-        self.assertIn("differs: TR-05", report)
+    OWN = "- **TR-05** Our own check of the ledger totals. — escape PROJ-1/E3\n"
 
-    def test_the_template_item_comes_once_the_project_frees_its_id(self):
-        _text, report = self.run_tool(OLD + "- **TR-05** Our own rule. — escape PROJ-1/E3\n")
-        self.assertIn("give yours another id to get the template's: TR-05", report)
-        text, _report = self.run_tool(OLD + "- **TR-95** Our own rule. — escape PROJ-1/E3\n")
-        self.assertIn("Fifth rule", text)
-        self.assertIn("- **TR-95** Our own rule.", text)
+    def record(self, text=None):
+        path = os.path.join(self.project, os.path.dirname(NAME), ".delivered")
+        if text is not None:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(text)
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+
+    def release(self, text):
+        write(self.template, text)
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "next")
+
+    def test_an_item_whose_id_the_project_took_comes_under_a_free_one(self):
+        text, report = self.run_tool(OLD + self.OWN)
+        self.assertIn(self.OWN, text)
+        self.assertIn("- **TR-905** Fifth rule. — field\n", text)
+        self.assertIn("- **TR-06** Sixth rule.", text)
+        self.assertIn("added TR-05 as TR-905, TR-06", report)
+        self.assertIn("TR-05 TR-905\nTR-06\n", self.record())
+        self.assertEqual(self.run_tool(text), (text, ""))
+
+    def test_the_next_update_finds_it_by_the_record(self):
+        text, _ = self.run_tool(OLD + self.OWN)
+        text += "- **TR-906** Learned after the update. — escape PROJ-2/E1\n"
+        self.release(NEW.replace("Fifth rule.", "Fifth rule, reworded."))
+        after, report = self.run_tool(text)
+        self.assertEqual(after, text.replace("Fifth rule.", "Fifth rule, reworded."))
+        self.assertIn("updated TR-05 as TR-905", report)
+        changed = after.replace("Fifth rule, reworded.", "Fifth rule, our way.")
+        self.release(NEW.replace("Fifth rule.", "Fifth rule, a third time."))
+        self.assertEqual(self.run_tool(changed)[0], changed)
+        deleted = "\n".join(l for l in after.split("\n") if "TR-905" not in l)
+        self.assertEqual(self.run_tool(deleted)[0], deleted)
+
+    def test_a_taken_free_id_moves_on(self):
+        text, _ = self.run_tool(OLD + self.OWN + "- **TR-905** Another of ours. — escape PROJ-1/E4\n")
+        self.assertIn("- **TR-905** Another of ours.", text)
+        self.assertIn("- **TR-906** Fifth rule.", text)
+
+    def test_the_record_of_an_older_version_is_read(self):
+        self.record("TR-01\nTR-02\nTR-04\nTR-06\n")
+        text, _ = self.run_tool(OLD + self.OWN)
+        self.assertIn("- **TR-905** Fifth rule.", text)
+        self.assertNotIn("Sixth rule", text)
+        self.assertEqual(self.record(), "TR-01\nTR-02\nTR-04\nTR-05 TR-905\nTR-06\n")
+
+    def test_an_item_the_project_holds_under_another_id_is_not_added_again(self):
+        mine = OLD + self.OWN + "- **TR-40** Fifth rule. — escape PROJ-1/E9\n"
+        text, report = self.run_tool(mine)
+        self.assertEqual(text.count("Fifth rule."), 1)
+        self.assertIn("you already have, under another id: TR-05 as TR-40", report)
+        self.assertEqual(self.run_tool(text), (text, ""))
+        self.release(NEW.replace("Fifth rule.", "Fifth rule, reworded."))
+        self.assertIn("- **TR-40** Fifth rule, reworded. — escape PROJ-1/E9", self.run_tool(text)[0])
+
+    def test_an_item_that_says_something_close_is_named_not_merged(self):
+        self.release(NEW.replace("Fifth rule.", "Every lock is given back when the job ends, fails or is stopped."))
+        ours = "- **TR-05** Every lock is given back when the import ends. — escape PROJ-1/E3\n- **TR-40** Every lock is given back when the nightly export of the ledger ends. — escape PROJ-1/E3\n"
+        text, report = self.run_tool(OLD + "- **TR-05** Our own check of the ledger totals. — escape PROJ-1/E3\n" + ours.split("\n")[1] + "\n")
+        self.assertIn(ours.split("\n")[1], text)
+        self.assertIn("- **TR-905** Every lock is given back when the job ends, fails or is stopped.", text)
+        self.assertIn("may say the same (delete one; it does not come back): TR-905 and your TR-40", report)
+
+    def test_an_item_of_a_lens_goes_to_its_lens(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("merge_checklists", TOOL)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        plan = "## A\n- **PG-A01** Alpha one. — seed\n## Q\n- **PG-Q01** Quebec one. — seed\n"
+        new = plan.replace("## Q", "## S\n- **PG-S01** Sierra. — seed\n## Q")
+        mine = "## A\n- **PG-A07** Something of ours entirely. — escape P/E1\n## Q\n- **PG-Q01** Quebec one. — seed\n"
+        shipped = ({k: {b} for k, (b, _o) in tool.items(new).items()}, {k: {o} for k, (_b, o) in tool.items(new).items()}, set())
+        text = tool.merge(mine, new, shipped, {})[0]
+        self.assertLess(text.index("PG-A01"), text.index("## Q"))
 
     def test_dry_run_writes_nothing_and_a_second_run_changes_nothing(self):
         self.assertEqual(self.run_tool(OLD, "--dry-run")[0], OLD)
@@ -179,7 +243,7 @@ class ReleasedChecklists(unittest.TestCase):
                 self.skipTest("no full git history")
             old, new = done.stdout, tool.read(os.path.join(folder, name))
             shipped = ({k: {b} for k, (b, _o) in tool.items(old).items()}, {k: {o} for k, (_b, o) in tool.items(old).items()}, set(tool.headers(old).values()))
-            merged = tool.merge(old, new, shipped, set())[0]
+            merged = tool.merge(old, new, shipped, {})[0]
             self.assertEqual(set(tool.headers(new).values()) - set(tool.headers(merged).values()), set(), name)
 
 

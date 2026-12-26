@@ -45,6 +45,23 @@ class ChecklistIdsTest(unittest.TestCase):
                 missing += [f"{os.path.relpath(path, REPO)}: {i}" for i in CITED.findall(read(path)) if i not in ids]
         self.assertEqual(missing, [])
 
+    def test_nothing_sends_a_reader_to_an_item_by_its_number(self):
+        """A project may hold a template item under another id (tools/merge_checklists.py); cite it by what it says."""
+        example = re.compile(r"checklist ids \(?`SG-26`")
+        found = []
+        for pattern in (*CITING, ".claude/hooks/**/*.py", "README.md"):
+            for path in glob.glob(os.path.join(REPO, pattern), recursive=True):
+                for row in read(path).split("\n"):
+                    row = example.sub("", DEFINED.sub("", row) if "checklists" in path else row)
+                    found += [f"{os.path.relpath(path, REPO)}: {i}" for i in CITED.findall(row)]
+        self.assertEqual(found, [])
+
+    def test_own_items_stay_below_the_range_of_moved_ones(self):
+        for name in ("spec-gate", "plan-gate", "breakdown-gate", "task-review", "test-lens"):
+            self.assertRegex(read(os.path.join(CHECKLISTS, f"{name}.md")), r"next free id (in their lens )?below 900", name)
+        for name in ("finalize", "audit"):
+            self.assertIn("next free id below 900", read(os.path.join(REPO, ".claude", "commands", "frg", f"{name}.md")), name)
+
     def test_a_gate_reviewer_is_given_every_file_its_checklist_reads(self):
         """The prompt is built from the "Reviewers" table; the checklist's Inputs line promises the same files."""
         table = read(os.path.join(REPO, ".claude", "commands", "_independent-gate.md"))

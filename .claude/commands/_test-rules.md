@@ -55,21 +55,21 @@ The boundary test is written even when the plan chose only unit tests for the cr
 
 ## Contract, not text
 
-The request a unit builds is checked against a documented contract: the API's documented limits and required headers (TL-21), and the fields the contract names. Query, statement or template text that only the engine can judge is checked by the engine ("The real boundary"), never by matching the text in a unit test.
+The request a unit builds is checked against a documented contract: the API's documented limits and required headers, and the fields the contract names. Query, statement or template text that only the engine can judge is checked by the engine ("The real boundary"), never by matching the text in a unit test.
 
 ## One per shape, not one per value
 
-A shape is a case the spec, the contract or a checklist item lists (each failure TL-06 names, each variant TL-07 names, each entry path TL-16 names, each case a criterion enumerates, TL-20), or a branch of the code. "What gets a test" decides how a listed shape is covered: by a test of its own, by one it shares, by a guard, or, when it is no part of a criterion, by a `Not tested:` line; a branch defines a distinct shape but does not by itself require a test. Further values of the same shape get no test. A sweep that checks every entry of a document or catalog (each route, each definition of an API description) is one shape: one test that loops over the entries, not one test case per entry. An expected value comes from the spec, the contract or the design, never from repeating the code's expression (TL-22).
+A shape is a case the spec, the contract or a checklist item lists (each failure a caller can see, each boundary or edge input, each way to reach a state, each case a criterion enumerates), or a branch of the code. "What gets a test" decides how a listed shape is covered: by a test of its own, by one it shares, by a guard, or, when it is no part of a criterion, by a `Not tested:` line; a branch defines a distinct shape but does not by itself require a test. Further values of the same shape get no test. A sweep that checks every entry of a document or catalog (each route, each definition of an API description) is one shape: one test that loops over the entries, not one test case per entry. An expected value comes from the spec, the contract or the design, never from repeating the code's expression.
 
 ## Not tests
 
 Not written:
 - a copy of a constant, label or table;
 - a test of the framework or a library (decorator settings, generated routes);
-- an assertion only on what a mock received, as the test itself set it up (TL-24);
+- an assertion only on what a mock received, as the test itself set it up;
 - a markup or class assertion where the criterion states no style.
 
-A guard the task or a checklist names (a catalog test, a lint rule, a ratchet, PG-Q07's permanent guard) is not a copy, and neither is an expected value taken from the spec, the contract or the design, even when it equals a constant in the code (TL-19's pinned defaults and messages).
+A guard the task or a checklist names (a catalog test, a lint rule, a ratchet, the permanent guard a plan names for a criterion proved by a one-off command) is not a copy, and neither is an expected value taken from the spec, the contract or the design, even when it equals a constant in the code (a pinned default or message).
 
 ## Types from the source
 
@@ -79,6 +79,6 @@ A test types its mocks, fixtures and factory parameters from the generated or sh
 
 **An unguarded behaviour.** For each behaviour of "What gets a test" that the change adds or alters, name one realistic wrong change to the code and the test or guard that fails on it. None does, and "Enough" finds no reason for it either: a Warning that names the behaviour and the wrong change, never a Suggestion (a criterion's only proof: the scale of the test lens). A reason that the code does not bear out, or that gives up data, money, access or a contract without the user's answer, is a Warning too. A review with no plan, task or implementer's report has no lines: there only a behaviour whose break loses something counts. A checklist item that asks for a test of a case is met by any cover that section allows.
 
-A failed rule is reported by its name, on the review's own scale and in its own sections (the test-lens scale in the task review). A test that fails both a rule and a checklist item (for example "Not tests" and TL-24) is reported once. A type that fails "Types from the source" is Critical on every scale and is reported once, with the code-reviewer's finding on the same type. The boundary test is enforced by its done condition, which `/frg:implement` checks in Phase 3.2 before the review, not by a severity of its own; `/frg:fix` has no done condition, so there the reviewer reports a missing one as a Warning.
+A failed rule is reported by its name, on the review's own scale and in its own sections (the test-lens scale in the task review). A test that fails both a rule and a checklist item (for example "Not tests" and the item on change detectors) is reported once. A type that fails "Types from the source" is Critical on every scale and is reported once, with the code-reviewer's finding on the same type. The boundary test is enforced by its done condition, which `/frg:implement` checks in Phase 3.2 before the review, not by a severity of its own; `/frg:fix` has no done condition, so there the reviewer reports a missing one as a Warning.
 
 Like every Forge text, this partial yields to the project's constitution: where a constitution rule conflicts with a rule here, the constitution's rule is followed and the rule here is not reported as failed. A rule that mocks external calls in unit tests does not conflict with "The real boundary". A rule that bans the real service in tests conflicts only with the forms that send the request to the remote service; the forms that stay on the machine are used instead. A rule that allows only unit tests does conflict.

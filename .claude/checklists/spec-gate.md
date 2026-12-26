@@ -6,11 +6,11 @@
 
 **How to use**:
 - Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
-- Severity is Critical, Warning or Note. Critical when the spec breaks a project rule (`CLAUDE.md`, `constitution.md`), leaves an AC untestable, leaves an open question unclosed that an AC depends on (SG-05 names the exception), or can be read two ways on an AC. Otherwise Warning or Note.
+- Severity is Critical, Warning or Note. Critical when the spec breaks a project rule (`CLAUDE.md`, `constitution.md`), leaves an AC untestable, leaves an open question unclosed that an AC depends on (the item on open questions names the exception), or can be read two ways on an AC. Otherwise Warning or Note.
 - Defects outside the list are reported too, as `new`.
 - Severity floor: a finding whose subject is authorisation, access scope, path or key construction, or personal data is at least Warning and is tagged `[security-floor]`. Every finding carries a `path:line` citation with the verbatim quote (syntax: `.claude/commands/_independent-gate.md` → "Spec-gate checks").
 
-**Origin**: `seed` = shipped with Forge; `field` = generalized from defects that escaped earlier gates in field use; `escape <KEY|NNN>/E<n>` = added by this project's /frg:finalize learning step; `audit <date>/<theme>` = added by /frg:audit. New items take the next free id; ids are never reused. An escape that an existing item already covers adds its origin to that item instead of a new item.
+**Origin**: `seed` = shipped with Forge; `field` = generalized from defects that escaped earlier gates in field use; `escape <KEY|NNN>/E<n>` = added by this project's /frg:finalize learning step; `audit <date>/<theme>` = added by /frg:audit. New items take the next free id below 900 (from 900 on: Forge items whose number this project had given to its own); ids are never reused. An escape that an existing item already covers adds its origin to that item instead of a new item.
 
 ## Items
 

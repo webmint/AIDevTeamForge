@@ -408,7 +408,7 @@ A triage view over the validated findings; it never merges findings or changes t
 2. Write the report (format below). Describe the code, never the people; no hostile language.
 3. **Audit learning step** (broad mode; skip when `.claude/checklists/` does not exist and list the proposed items in the report only): for every root cause in "Root causes and gate learning", name the earliest gate that should have caught it (spec-gate, plan-gate, breakdown-gate, task-review, test-lens, or a machine check) and append at most ONE generic, reusable item to that gate's checklist `.claude/checklists/<gate>.md` (item format per `.claude/storage-rules.md` → "Checklist Rules", the same checklists `/frg:finalize`'s learning step writes):
    - worded as a check, never as this code base's instance (no file, concept or domain noun of this project);
-   - with the next free id and the origin `audit YYYY-MM-DD/<theme>` (the report date);
+   - with the next free id below 900 and the origin `audit YYYY-MM-DD/<theme>` (the report date);
    - deduplicated: when an existing item covers it, add the origin to that item instead.
    List the items in the report.
 4. **Do NOT commit. Do NOT stage.** The user decides whether to keep the audit and its checklist items in git history ("Audit Gate" when `auditGate` is set).

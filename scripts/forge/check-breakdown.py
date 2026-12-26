@@ -5,14 +5,14 @@ Usage: python3 scripts/forge/check-breakdown.py specs/<feature>
 
 Reads `spec.md`, `tasks/README.md` and `tasks/NNN-*.md`, prints one line per result and writes the same text to
 `gates/breakdown-check.txt`. `/frg:breakdown` corrects each `FAIL`; the breakdown-gate's reviewer gets the file and decides
-each `cannot tell`. Results are named after the items of `.claude/checklists/breakdown-gate.md`:
-  index  the Task Index and the task files name the same tasks, agents and dependencies; no number is used twice
-  BG-01  every criterion of the spec is in some task's `**Spec criteria**`, and no task names one the spec lacks
-  BG-03  every dependency exists and has a lower number than its task, so the order has no cycle
-  BG-04  every task is in one wave; a wave holds up to 4 consecutive tasks, and the waves follow the numbers; no
-         dependency runs in a later wave; a task with a review checkpoint starts its wave, and so does one that depends on two or more tasks of which none depends on
-         another; a High risk task ends its wave; two tasks of a wave name the same file only when one depends on the other
-  BG-06  every task's agent has a file in `.claude/agents/`
+each `cannot tell`. Results are named by what they check, items of `.claude/checklists/breakdown-gate.md`:
+  index         the Task Index and the task files name the same tasks, agents and dependencies; no number is used twice
+  criteria      every criterion of the spec is in some task's `**Spec criteria**`, and no task names one the spec lacks
+  dependencies  every dependency exists and has a lower number than its task, so the order has no cycle
+  waves         every task is in one wave; a wave holds up to 4 consecutive tasks, and the waves follow the numbers; no
+                dependency runs in a later wave; a task with a review checkpoint starts its wave, and so does one that depends on two or more tasks of which none depends on
+                another; a High risk task ends its wave; two tasks of a wave name the same file only when one depends on the other
+  agents        every task's agent has a file in `.claude/agents/`
 It judges no text: whether a Done When proves a criterion, whether Expects and Produces fit, or whether the agent is the
 right one stays with the reviewer. What it cannot read for certain (a criterion of which the tasks name only parts, a field in
 another form, a task with many files that does not end its wave) is a `cannot tell` line, never a guess.
@@ -232,36 +232,36 @@ def check_index(report: Report, tasks: Dict[int, Task], readme: str) -> None:
 def check_criteria(report: Report, tasks: Dict[int, Task], spec: str) -> None:
     defined, malformed = spec_lint.criteria(spec)
     for _, line, text in malformed:
-        report.unsure("BG-01", f"spec.md:{line} {text}")
+        report.unsure("criteria", f"spec.md:{line} {text}")
     known = {int(name.split("-")[1]) for name in defined}
     whole: Set[int] = set()
     parts: Dict[int, Set[str]] = {}
     unread = False
     for number, task in sorted(tasks.items()):
         if not task.fields.get("spec criteria"):
-            report.fail("BG-01", f"{label(number)} has no `**Spec criteria**`")
+            report.fail("criteria", f"{label(number)} has no `**Spec criteria**`")
             unread = True
             continue
         named = named_criteria(task.fields["spec criteria"])
         for text in named.unread:
-            report.unsure("BG-01", f"{label(number)}: `**Spec criteria**` also says `{text}`")
+            report.unsure("criteria", f"{label(number)}: `**Spec criteria**` also says `{text}`")
             unread = True
         whole |= named.whole
         for criterion, texts in named.parts.items():
             parts.setdefault(criterion, set()).update(f"{text} in {label(number)}" for text in texts)
         for criterion in sorted((named.whole | set(named.parts)) - known):
             if not malformed:
-                report.fail("BG-01", f"{label(number)} names AC-{criterion}, which spec.md does not define")
+                report.fail("criteria", f"{label(number)} names AC-{criterion}, which spec.md does not define")
     lost = []
     for criterion in sorted(known - whole):
         if criterion in parts:
-            report.unsure("BG-01", f"AC-{criterion}: the tasks name only parts of it: {', '.join(sorted(parts[criterion]))}")
+            report.unsure("criteria", f"AC-{criterion}: the tasks name only parts of it: {', '.join(sorted(parts[criterion]))}")
         elif unread:
             lost.append(f"AC-{criterion}")
         else:
-            report.fail("BG-01", f"AC-{criterion} is in no task's `**Spec criteria**`")
+            report.fail("criteria", f"AC-{criterion} is in no task's `**Spec criteria**`")
     if lost:
-        report.unsure("BG-01", f"{', '.join(lost)}: in no `**Spec criteria**` that could be read whole")
+        report.unsure("criteria", f"{', '.join(lost)}: in no `**Spec criteria**` that could be read whole")
 
 
 def check_dependencies(report: Report, tasks: Dict[int, Task]) -> Dict[int, Set[int]]:
@@ -270,14 +270,14 @@ def check_dependencies(report: Report, tasks: Dict[int, Task]) -> Dict[int, Set[
     for number, task in sorted(tasks.items()):
         listed = numbers(task.fields.get("depends on", ""))
         if listed is None:
-            report.unsure("BG-03", f"{label(number)}: `**Depends on**` reads `{task.fields.get('depends on', '(missing)')}`")
+            report.unsure("dependencies", f"{label(number)}: `**Depends on**` reads `{task.fields.get('depends on', '(missing)')}`")
             continue
         direct[number] = set(listed)
         for other in sorted(direct[number]):
             if other not in tasks:
-                report.fail("BG-03", f"{label(number)} depends on {label(other)}, which does not exist")
+                report.fail("dependencies", f"{label(number)} depends on {label(other)}, which does not exist")
             elif other >= number:
-                report.fail("BG-03", f"{label(number)} depends on {label(other)}, which does not come before it")
+                report.fail("dependencies", f"{label(number)} depends on {label(other)}, which does not come before it")
     return direct
 
 
@@ -296,7 +296,7 @@ def reaches(direct: Dict[int, Set[int]], start: int, goal: int) -> bool:
 def check_waves(report: Report, tasks: Dict[int, Task], direct: Dict[int, Set[int]], readme: str) -> None:
     rows = table(section(readme, "Waves"))
     if not rows or "tasks" not in rows[0]:
-        report.fail("BG-04", "tasks/README.md has no Waves table with a `Tasks` column")
+        report.fail("waves", "tasks/README.md has no Waves table with a `Tasks` column")
         return
     risks: Dict[int, str] = {}
     for row in table(section(readme, "Risk Assessment")):
@@ -307,74 +307,74 @@ def check_waves(report: Report, tasks: Dict[int, Task], direct: Dict[int, Set[in
         listed = numbers(cell) or ([int(titled.group(1))] if titled else [])
         risk = first_word(row.get("risk", ""), ("high", "medium", "med", "low"))
         if not listed or risk is None:
-            report.unsure("BG-04", f"the Risk Assessment row `{cell}` | `{row.get('risk', '')}` could not be read")
+            report.unsure("waves", f"the Risk Assessment row `{cell}` | `{row.get('risk', '')}` could not be read")
         for number in listed if risk else ():
             risks[number] = "high" if "high" in (risk, risks.get(number)) else risk
     for number, task in sorted(tasks.items()):
         if first_word(task.fields.get("review checkpoint", ""), ("yes", "no")) is None:
-            report.unsure("BG-04", f"{label(number)}: `**Review checkpoint**` reads `{task.fields.get('review checkpoint', '(missing)')}`")
+            report.unsure("waves", f"{label(number)}: `**Review checkpoint**` reads `{task.fields.get('review checkpoint', '(missing)')}`")
     place: Dict[int, int] = {}
     unread, before = False, 0
     for index, row in enumerate(rows):
         name, wave = plain(row.get("wave", "")) or f"wave {index + 1}", numbers(row["tasks"])
         if not wave:
-            report.unsure("BG-04", f"{name}: the Tasks cell reads `{row['tasks']}`")
+            report.unsure("waves", f"{name}: the Tasks cell reads `{row['tasks']}`")
             unread = True
             continue
         for number in wave:
             if number not in tasks:
-                report.fail("BG-04", f"{name} holds {label(number)}, which does not exist")
+                report.fail("waves", f"{name} holds {label(number)}, which does not exist")
             elif number in place:
-                report.fail("BG-04", f"{label(number)} is in two waves")
+                report.fail("waves", f"{label(number)} is in two waves")
             place.setdefault(number, index)
         if min(wave) < before:
-            report.fail("BG-04", f"{name} holds {label(min(wave))}, which comes before {label(before)} of an earlier wave")
+            report.fail("waves", f"{name} holds {label(min(wave))}, which comes before {label(before)} of an earlier wave")
         before = max(before, *wave)
         if len(wave) > WAVE_SIZE:
-            report.fail("BG-04", f"{name} holds {len(wave)} tasks, more than {WAVE_SIZE}")
+            report.fail("waves", f"{name} holds {len(wave)} tasks, more than {WAVE_SIZE}")
         if wave != list(range(wave[0], wave[0] + len(wave))):
-            report.fail("BG-04", f"{name}: its tasks are not consecutive (`{row['tasks']}`)")
+            report.fail("waves", f"{name}: its tasks are not consecutive (`{row['tasks']}`)")
         for number in wave[1:]:
             task = tasks.get(number)
             if task and first_word(task.fields.get("review checkpoint", ""), ("yes", "no")) == "yes":
-                report.fail("BG-04", f"{label(number)} has a review checkpoint and does not start {name}")
+                report.fail("waves", f"{label(number)} has a review checkpoint and does not start {name}")
             own = {one for one in direct.get(number, ()) if not any(one != two and reaches(direct, two, one) for two in direct[number])}
             if len(own) > 1:
-                report.fail("BG-04", f"{label(number)} brings {' and '.join(label(one) for one in sorted(own))} together and does not start {name}")
+                report.fail("waves", f"{label(number)} brings {' and '.join(label(one) for one in sorted(own))} together and does not start {name}")
         for number in wave[:-1]:
             many = {path for path in (tasks[number].files or ()) if not TEST_FILE.search(path)} if number in tasks else ()
             if risks.get(number) == "high":
-                report.fail("BG-04", f"{label(number)} has a High risk and does not end {name}")
+                report.fail("waves", f"{label(number)} has a High risk and does not end {name}")
             elif len(many) > TASK_FILES:
-                report.unsure("BG-04", f"{label(number)} names {len(many)} files and does not end {name}: is it a large task?")
+                report.unsure("waves", f"{label(number)} names {len(many)} files and does not end {name}: is it a large task?")
         for at, number in enumerate(wave):
             for other in wave[at + 1:]:
                 one, two = tasks.get(number), tasks.get(other)
                 if one and two and one.files is not None and two.files is not None:
                     shared = sorted(one.files & two.files)
                     if shared and not reaches(direct, other, number) and not reaches(direct, number, other):
-                        report.fail("BG-04", f"{label(number)} and {label(other)} both edit {shared[0]} in {name}, and neither depends on the other")
+                        report.fail("waves", f"{label(number)} and {label(other)} both edit {shared[0]} in {name}, and neither depends on the other")
     for number, task in sorted(tasks.items()):
         if task.files is None:
-            report.unsure("BG-04", f"{label(number)} has no readable Files table: its files were not compared")
+            report.unsure("waves", f"{label(number)} has no readable Files table: its files were not compared")
         if number not in place:
-            (report.unsure if unread else report.fail)("BG-04", f"{label(number)} is in no wave")
+            (report.unsure if unread else report.fail)("waves", f"{label(number)} is in no wave")
         for other in sorted(direct.get(number, ())):
             if number in place and other in place and place[other] > place[number]:
-                report.fail("BG-04", f"{label(number)} runs in an earlier wave than {label(other)}, on which it depends")
+                report.fail("waves", f"{label(number)} runs in an earlier wave than {label(other)}, on which it depends")
 
 
 def check_agents(report: Report, tasks: Dict[int, Task], project: str) -> None:
     folder = os.path.join(project, ".claude", "agents")
     if not os.path.isdir(folder):
-        report.unsure("BG-06", "there is no .claude/agents/ folder")
+        report.unsure("agents", "there is no .claude/agents/ folder")
         return
     for number, task in sorted(tasks.items()):
         agent = plain(task.fields.get("agent", ""))
         if not agent:
-            report.fail("BG-06", f"{label(number)} names no agent")
+            report.fail("agents", f"{label(number)} names no agent")
         elif not os.path.isfile(os.path.join(folder, f"{agent}.md")):
-            report.fail("BG-06", f"{label(number)} names the agent `{agent}`, which has no file in .claude/agents/")
+            report.fail("agents", f"{label(number)} names the agent `{agent}`, which has no file in .claude/agents/")
 
 
 def check(project: str, feature: str) -> Report:
@@ -400,7 +400,7 @@ def check(project: str, feature: str) -> Report:
 
 def render(report: Report) -> str:
     lines = report.failed + report.open
-    clean = [item for item in ("index", "BG-01", "BG-03", "BG-04", "BG-06") if not any(f" {item} " in line for line in lines)]
+    clean = [item for item in ("index", "criteria", "dependencies", "waves", "agents") if not any(f" {item} " in line for line in lines)]
     if clean:
         lines = lines + [f"ok {' '.join(clean)}"]
     return "\n".join([*lines, f"breakdown-check: {len(report.failed)} failed, {len(report.open)} cannot tell"]) + "\n"
