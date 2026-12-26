@@ -1,6 +1,6 @@
 """The agent `runner`: its definition, and the texts that launch it (stdlib unittest; Python 3.9+).
 
-Every conductor runner is a `runner`. The gate reviewers, the auditor and the substitute for a missing specialist stay
+Every conductor runner is a `runner`. The auditor and the substitute for a missing specialist stay
 `general-purpose`: they get no such guard and need none of its role.
 
 Run: python3 -m unittest discover -s tests/templates -v
@@ -43,7 +43,6 @@ class RunnerAgentTest(unittest.TestCase):
         self.assertRegex(line, r"`general-purpose`.*restart")
 
     def test_reviewers_and_substitutes_stay_general_purpose(self):
-        self.assertIn("| spec-gate | `general-purpose` |", command("_independent-gate.md"))
         self.assertIn("one fresh `general-purpose` agent", command("_intent-check.md"))
         self.assertIn("launch `general-purpose` with the selected row's role", command("_agent-assignment.md"))
 

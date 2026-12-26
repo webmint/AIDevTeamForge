@@ -65,6 +65,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 
 Forge's own agents (`.claude/agents/`, replaced by an update, not tailored by the wizard):
 - `runner` runs a whole command for `/frg:conduct`.
+- `spec-reviewer` reviews the spec and the breakdown at their gates.
 
 Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
