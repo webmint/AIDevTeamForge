@@ -36,7 +36,7 @@ add CSV export to the reports page
 
 ## How a task goes
 
-A task you name runs in one session (`/frg:light`; you need not type it): it reads the code, judges the size, asks you one question at a time, shows a one-page plan that two other agents have checked, builds after your yes, has the whole change reviewed and reports what was and was not checked. Work too large for one session is offered to be divided. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
+A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, you see how far the work reaches and the way Forge recommends, it asks you one question at a time, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. When much is missing first, it recommends dividing the work. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
 
 ## The full path
 
@@ -96,7 +96,7 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 - **Test rules**: every test must fail if the feature were broken.
 - **Constitution**: project rules checked before every task.
 - **Comment truth**: comments and docs that the change made false are reported.
-- **Context guard**: long batches pause safely before Claude's context fills up.
+- **Context guard**: long batches pause safely before Claude's context fills up; a light task goes on by itself.
 
 ## Where things are saved
 

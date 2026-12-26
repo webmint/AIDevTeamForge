@@ -9,7 +9,7 @@ Turns a request too large for one piece of work into a tree of tickets. A **leaf
 
 It runs in the main session, where the user can be asked: typed by the user, or started by the session at the door or after a Size Check (`.claude/storage-rules.md` → "Feature Size"). A phase runner never runs it.
 
-**When to divide**: the work does not fit into one session (`frg/light.md` → "The Size" gives "offer to divide"), or its parts wait for different things outside (an access, a decision, another team). Recommend by these two and name the one that holds; when neither does, say so and recommend keeping it whole. The user decides, and "keep it whole" is a normal answer.
+**When to divide**: much is missing in the code and other work builds on it (`frg/light.md` → "The Way"), or its parts wait for different things outside (an access, a decision, another team). Recommend by these two and name the one that holds; when neither does, say so and recommend keeping it whole. The user decides, and "keep it whole" is a normal answer.
 
 **`<start>`**, here and in `_decompose-parts.md`, begins a leaf in a new session: its key, or its request in quotes when it has none. The door (`.claude/commands/_door.md`) then chooses its path.
 
@@ -25,7 +25,7 @@ It runs in the main session, where the user can be asked: typed by the user, or 
 `$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/_review-pr-config.md` defines them, defaults included):
 1. Empty: ask for the intent (`AskUserQuestion`), unless the session starts this command for a request it already has.
 2. A path to an existing `decompositions/*.md` file: resume it (PHASE 7). When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first.
-3. A feature directory of `specs/`: `## Ticket` of its `light-plan.md` or the Request block of its `research-report.md` is the intent; the plan's Facts and Answers, the report, `history.md` and a `spec.md` there hold what was found and answered; the ticket of the report's `**Issue**` line, or of the light plan's directory, is the parent, as in item 4. Already divided: go to PHASE 1 step 5.
+3. A feature directory of `specs/`: `## Ticket` of its `light-plan.md` or the Request block of its `research-report.md` is the intent; `scout.md`, the plan's Facts and Answers, the report, `history.md` and a `spec.md` there hold what was found and answered; the ticket of the report's `**Issue**` line, or of the light plan's directory, is the parent, as in item 4. Already divided: go to PHASE 1 step 5.
 4. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `jira` or `github`: that issue is the parent (PHASE 1).
 5. Anything else is an intent. Keys inside an intent are never read: to build under a parent, pass the key alone. With `ISSUE_TRACKER` `none`, a key-shaped argument is an intent.
 
@@ -71,7 +71,7 @@ No deeper search and no web research: that is done when a leaf is started.
   - non-code work that someone with access must do: accounts, settings in an outside console, credentials and secrets in each environment, access granted by another team.
 - **Waiting apart.** What waits for different things outside goes into different leaves, so that one can start while the other waits.
 - **Thinnest path first.** The first leaf is the thinnest path that works end to end; later leaves widen it or build on it. When nothing exists (PHASE 2), the first leaf carries the minimal foundation its path needs and no more; there is no foundation-only leaf.
-- **A size of its own.** Each leaf, its foundation included, is one piece by `frg/light.md` → "The Size", the first leaf above all. One that would not is cut thinner along the path, each piece still end to end.
+- **A size of its own.** Each leaf, its foundation included, would be "light" by `frg/light.md` → "The Way", the first leaf above all. One that would not is cut thinner along the path, each piece still end to end.
 - **Order.** Each leaf names the leaves it depends on, with no cycles.
 - **What is left out.** Each leaf says what it leaves to which other leaf.
 - **Answers travel.** An answer or a settled fact is written into every leaf it concerns: a leaf is read alone. What the readers of the tracker need not or must not know (about a person, a customer, money, a contract, a weakness still open) stays in the file's **Answers**, with the leaf it binds; the leaf says in general words that it is decided and whom to ask.

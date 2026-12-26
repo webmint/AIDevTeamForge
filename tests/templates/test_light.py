@@ -6,8 +6,6 @@ import glob
 import importlib.util
 import os
 import re
-import shutil
-import subprocess
 import tempfile
 import unittest
 
@@ -28,6 +26,7 @@ LIGHT = read(".claude", "commands", "frg", "light.md")
 PLAN = read(".claude", "commands", "_light-plan.md")
 DOOR = read(".claude", "commands", "_door.md")
 CLOSE = read(".claude", "commands", "_light-close.md")
+SCOUT = read(".claude", "commands", "_light-scout.md")
 
 
 def row(state):
@@ -46,42 +45,38 @@ class TheCommand(unittest.TestCase):
         self.assertIn("**HARD GATE**: no code before the user's yes", plan)
         self.assertIn("every assumption as a numbered list", plan)
         self.assertRegex(plan, r"Yes: \*\*Status\*\* `Approved by user \(<date>\)`, commit\. No: \*\*Status\*\* `Declined")
-        self.assertRegex(build, r"^\n1\. \*\*Status\*\* is `Approved by user`\. Write the code")
+        self.assertRegex(build, r"^\nFor each step of the plan, one after the other; \*\*Status\*\* is `Approved by user`:\n")
         self.assertIn("findings you rejected, with the reason; a check that did not happen", plan)
+        self.assertIn("what stays as it is today although the request touches it", plan)
+        self.assertRegex(plan, r"when it alters what is built, the two readers check that part .* shown again before a yes counts")
 
     def test_a_request_changed_after_the_yes_needs_a_yes_to_the_difference(self):
         rule = next(line for line in LIGHT.splitlines() if "**The user changes the request**" in line)
         self.assertRegex(rule, r"have the two readers check the changed part.*`Open` again until the user has said yes to the difference")
 
-    def test_the_rules_are_read_before_code_in_every_session(self):
+    def test_the_rules_are_read_before_code_in_every_session_and_step(self):
         """What must hold while building stands once, in the plan page; the start, a new session and a compaction pass there."""
-        said, command = next(pair for pair in zip(PLAN.splitlines(), PLAN.splitlines()[1:]) if pair[0].startswith("**Before code**"))
-        self.assertRegex(said, r"in every session and after every compaction, run this and read the file it writes to its end")
-        with tempfile.TemporaryDirectory() as root:
-            for folder in ("commands", "gate"):
-                os.makedirs(os.path.join(root, ".claude", folder))
-            for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-checks.md"):
-                shutil.copy(os.path.join(COMMANDS, name), os.path.join(root, ".claude", "commands"))
-            os.makedirs(os.path.join(root, "scripts", "forge"))
-            with open(os.path.join(root, "scripts", "forge", "rules-for.py"), "w", encoding="utf-8") as handle:
-                handle.write("print('RULES OF THE PROJECT')\n")
-            shell = command.strip("`").replace("< .claude/commands/_source-repo.md in wrapper mode>", "").replace("<files>", "a.ts").replace("<directory>", "001-a")
-            subprocess.run(["bash", "-c", shell], cwd=root, check=True, capture_output=True)
-            with open(os.path.join(root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
-                rules = handle.read()
-        for sign in ("RULES OF THE PROJECT", "# Test Rules: What a Test Must Prove", "## Implementer Rules", "11. Add no option", "## Existing types"):
-            self.assertIn(sign, rules)
-        self.assertNotIn("## Reuse Section", rules)
-        self.assertIn("_source-repo.md", command)
+        said = next(line for line in PLAN.splitlines() if line.startswith("**Before code**"))
+        self.assertRegex(said, r"in every session, after every compaction and at every step: `python3 scripts/forge/light-step\.py rules specs/<directory> <step>`, then read the file it names to its end")
         going_on = next(line for line in LIGHT.splitlines() if line.startswith("- **Going on**"))
         self.assertRegex(going_on, r"do what its \*\*Before code\*\* line says before anything else")
-        self.assertRegex(section(LIGHT, "Step 3: Plan"), r"^\n1\. Write the plan's \*\*Before code\*\* line.* and do what it says")
+        self.assertRegex(section(LIGHT, "Step 3: Plan"), r"^\n1\. Write \*\*Files\*\*, by steps, and do what the \*\*Before code\*\* line says")
+
+    def test_each_step_ends_checked_inside_its_borders_and_committed(self):
+        build = section(LIGHT, "Step 4: Build")
+        self.assertRegex(build, r"(?s)^\nFor each step of the plan.*\n1\. Do what \*\*Before code\*\* says, with the number of the step.*\n4\. \*\*The borders\*\*: `python3 scripts/forge/light-step\.py check .*\n5\. Commit")
+        self.assertRegex(build, r"changes behaviour that nobody agreed to: ask, or take it back")
+        self.assertIn("\n### Step 1: ", PLAN)
+
+    def test_the_page_never_asks_the_user_for_a_compaction(self):
+        self.assertIn("ever ask the user for a compaction or a new session", section(LIGHT, "What Holds to the End"))
+        self.assertNotIn("/compact", LIGHT + PLAN + CLOSE)
 
     def test_the_users_own_work_stays_out(self):
         rule = next(line for line in LIGHT.splitlines() if line.startswith("- **Commits**"))
         self.assertRegex(rule, r"never `git add -A`: `git commit -m \"[^\"]+\" -- <your files>`")
-        self.assertIn("Something is staged", section(LIGHT, "Step 1: Read and Count"))
-        self.assertIn("`.claude/wip.md`", section(LIGHT, "Step 1: Read and Count"))
+        self.assertIn("Something is staged", section(LIGHT, "Step 1: Look"))
+        self.assertIn("`.claude/wip.md`", section(LIGHT, "Step 1: Look"))
         self.assertIn("\n**Not mine**: ", PLAN)
 
     def test_each_write_is_taken_through_its_bad_cases(self):
@@ -93,26 +88,36 @@ class TheCommand(unittest.TestCase):
         rule = next(line for line in LIGHT.splitlines() if line.startswith("- **`constitution.md`, `CLAUDE.md`"))
         self.assertRegex(rule, r"only after the user's yes to the exact new words.*approval of the plan is not that yes")
 
-    def test_the_size_is_counted_before_the_first_question_and_again(self):
-        self.assertIn('"Offer to divide": how to divide is the first question', section(LIGHT, "Step 1: Read and Count"))
-        self.assertLess(LIGHT.index("## The Size"), LIGHT.index("## Step 2: Ask"))
-        plan = section(LIGHT, "Step 3: Plan")
-        self.assertLess(plan.index('Judge the size again ("The Size")'), plan.index("HARD GATE"))
-        size = section(LIGHT, "The Size")
-        self.assertRegex(size, r"the first one is one piece by the same questions")
-        self.assertRegex(size, r"\*\*Scope\*\* with the reason and is not asked again")
-        self.assertIn("The full path is no answer to size", size)
+    def test_the_scout_reads_the_code_before_anything_is_asked(self):
+        look = section(LIGHT, "Step 1: Look")
+        self.assertRegex(look, r"The scout reads the code, not you and not the built-in `Explore`\. Launch `scout` \(not installed or the project's own: `general-purpose`\)")
+        self.assertRegex(look, r"read yourself only the files that the decision hangs on")
+        self.assertLess(look.index("write the plan file down to Ticket"), look.index("Launch `scout`"))
+        for heading in ("Exists", "Missing", "Must change", "The request does not say", "From outside", "Searched and not found"):
+            self.assertIn(f"\n## {heading}\n", SCOUT)
+        self.assertIn("No proposal and no size", SCOUT)
+        self.assertRegex(SCOUT, r"the same change everywhere \| each its own judgement")
 
-    def test_the_size_is_answered_with_evidence_that_the_reviewers_check(self):
-        size = section(LIGHT, "The Size")
-        self.assertRegex(size, r"questions with yes or no and the evidence each names\. A yes without evidence counts as no")
-        questions = size.split("### The Questions\n", 1)[1].split("\n### The Rule\n", 1)
-        self.assertEqual(re.findall(r"(?m)^(\d)\. .+ Evidence: ", questions[0]), list("123"))
-        for conclusion in ("**offer to divide**", "**one piece**"):
-            self.assertIn(conclusion, questions[1].split("\n### ", 1)[0])
-        self.assertRegex(questions[1], r"1 and 2 both yes: \*\*offer to divide\*\*; otherwise it is \*\*one piece\*\*\. Question 3 decides nothing by itself")
-        self.assertRegex(PLAN, r"<yes \| no> \u2014 <the evidence")
-        self.assertRegex(section(PLAN, "The Check"), r"(?m)^10\. The size: .*its evidence is true.*the conclusion follows from \"The Rule\"")
+    def test_the_scout_is_forges_changes_nothing_and_runs_on_the_sessions_model(self):
+        _, head, body = read(".claude", "agents", "scout.md").split("---\n", 2)
+        self.assertRegex(head, r"^# Forge-owned: update\.sh replaces this file\nname: scout\n")
+        self.assertRegex(head, r"(?m)^model: inherit$")
+        self.assertRegex(head, r"(?m)^disallowedTools: Edit, NotebookEdit, Agent$")
+        self.assertNotIn("effort:", head)
+        self.assertIn("no solution, no way of working, no estimate of size", body)
+
+    def test_the_user_sees_the_reach_and_one_recommended_way_first(self):
+        self.assertLess(LIGHT.index("## The Way"), LIGHT.index("## Step 2: Ask"))
+        way = section(LIGHT, "The Way")
+        self.assertRegex(way, r"Before any other question show the user.*what is missing, what changes and in how many places, what depends on it, what is left alone\. Then ONE recommended way, its reason first")
+        self.assertRegex(way, r"(?s)\*\*divide\*\*.*\*\*the full path\*\*.*Otherwise \*\*light\*\*: say so in one sentence and go on without asking")
+        self.assertRegex(way, r"another way than the recommended one, ask for the reason")
+        self.assertIn("\n**Way**: <", PLAN)
+        self.assertRegex(section(CLOSE, "1. Close"), r"another way than the recommended one: that line, with the reason, is the first of `summary\.md`")
+
+    def test_nobody_asks_the_questions_about_size(self):
+        for path in glob.glob(os.path.join(COMMANDS, "**", "*.md"), recursive=True) + [os.path.join(REPO, ".claude", "storage-rules.md")]:
+            self.assertNotRegex(read(path), r'"The Size"|[Oo]ffer to divide|size questions', os.path.basename(path))
 
     def test_two_readers_check_the_plan_and_both_are_asked_what_no_run_shows(self):
         self.assertRegex(section(LIGHT, "Step 3: Plan"), r"Launch `spec-reviewer` .* and `security-reviewer` in one message")
@@ -132,7 +137,7 @@ class TheCommand(unittest.TestCase):
     def test_the_report_leaves_nothing_out(self):
         self.assertIn("Read `.claude/commands/_light-close.md` and do what it says", section(LIGHT, "Step 6: Close and Report"))
         report = section(CLOSE, "2. Report")
-        for sign in ("every finding of the final review and what became of it", "every departure", "one session or more, the number of compactions", "**Not checked**", "not from memory"):
+        for sign in ("every finding of the final review and what became of it", "every departure", "**Not checked**", "not from memory"):
             self.assertIn(sign, report)
 
     def test_the_pull_request_is_asked_and_the_review_after_it_follows_the_settings(self):
@@ -156,7 +161,6 @@ class TheCommand(unittest.TestCase):
         self.assertGreaterEqual(len(asked), 6)
         self.assertEqual({h for h in asked if f"\n## {h}\n" not in PLAN}, set())
         self.assertIn("**Base**: ", PLAN)
-        self.assertIn("\n**Sessions**: ", PLAN)
 
     def test_a_reviewer_gets_the_rules_for_the_files_of_the_plan(self):
         spec = importlib.util.spec_from_file_location("rules_for", os.path.join(REPO, "scripts", "forge", "rules-for.py"))
@@ -190,7 +194,7 @@ class TheDoor(unittest.TestCase):
                             ("Change spec, not built", "/frg:light specs/<directory>"), ("Full path begun", "Section 3")):
             self.assertIn(step, row(state), state)
         self.assertRegex(DOOR, r"\*\*History\*\* is never written over\. .*a directory of its own beside the old one")
-        self.assertIn("`.claude/commands/_door.md` section 1 says its state", section(LIGHT, "Step 1: Read and Count"))
+        self.assertIn("`.claude/commands/_door.md` section 1 says its state", section(LIGHT, "Step 1: Look"))
 
     def test_the_full_path_takes_over_the_answers(self):
         research = read(".claude", "commands", "frg", "research.md")

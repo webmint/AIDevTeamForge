@@ -29,12 +29,12 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (34 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (35 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
-- `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
+- `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-scout` says what the scout reports; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
 - `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub.
 - `_final-review` holds the phases of the final review for `review` and the light path.
@@ -70,6 +70,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 Forge's own agents (`.claude/agents/`, replaced by an update, not tailored by the wizard):
 - `runner` runs a whole command for `/frg:conduct`.
 - `spec-reviewer` reviews the spec and the breakdown at their gates.
+- `scout` reads the code for `/frg:light` before anything is planned.
 
 Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
@@ -83,6 +84,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
+- `light-step.py` writes the rules for the files of a light task's step and compares the changed files with its plan.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
@@ -100,14 +102,14 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `tools/move_forge_rules.py` is called by `update.sh` to take Forge's rules out of an older project's `CLAUDE.md`.
 
 ### Hooks (`.claude/hooks/forge/`)
-- `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window).
-- `task-review-guard.py` refuses a task's completing commit without a review of its final code.
+- `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window); a light task is told to update its page instead.
+- `task-review-guard.py` refuses a task's completing commit without a review of its final code, and a light task's commit of code before the user's yes.
 - `push-guard.py` limits pushes in autonomous mode.
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
-- `runner-guard.py` refuses a runner's edits of source files.
+- `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
 - `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty.
-- `forge_config.py` reads the project config for the others, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
+- `forge_config.py` reads the project config for the others, `light_task.py` the page of the light task under way, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
 
 ### Checklists (`.claude/checklists/`, project-owned)

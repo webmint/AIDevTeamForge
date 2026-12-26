@@ -21,6 +21,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before every file edit; judges only those of a `runner` agent | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
+| `light-step.py` | A light task touches only the files its plan names | `/frg:light`, after each step | Lists the files outside; each is explained in the plan or asked about |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
@@ -73,9 +74,11 @@ After every tool call, the context guard reads the session transcript, finds the
 - At 187k tokens (75 % of the window) it adds a "wind down" note: finish the current task or command, start nothing new.
 - At 212k (85 %) it adds a "stop" note: finish only the current atomic step, leave the tree consistent (a WIP commit or checkpoint), update `.claude/session-state.md`, then stop and tell the user to run `/compact` or `/clear`.
 
+**A light task is not stopped.** `/frg:light` keeps its state in files, so while its branch is checked out and its page is `Open` or `Approved`, there is no wind-down note, and from 212k on the note says: bring `light-plan.md` up to date, commit, work on. You are not asked for anything: "Claude Code compacts automatically as you approach the auto-compact window, so a long conversation doesn't end your session" ([context window](https://code.claude.com/docs/en/context-window)). Without `autoCompactWindow` this happens later on a model with a larger window. The note is left out while the page is younger than ten minutes. Where you switched compaction off (`DISABLE_COMPACT`, `DISABLE_AUTO_COMPACT`), the stop stays.
+
 `/frg:implement` reacts to these notes in its continuation step: on wind-down it runs the batch gate over the finished tasks and pauses with a compaction prompt; on stop it skips the batch gate and records it as pending. Subagents never get these notes: the size would be the main session's, and Claude Code compacts a subagent by itself.
 
-The window is 250,000 tokens, also for a model that could hold more, and it never grows by itself: above the limit every tool call repeats the stop. The stop comes first, so that the work is committed and the state written before the context is summarized.
+The window is 250,000 tokens, also for a model that could hold more, and it never grows by itself: above the limit every tool call repeats the stop. Outside a light task the stop comes first, so that the work is committed and the state written before the context is summarized.
 
 Claude Code's own compaction is only the backstop above it. New installs set `"autoCompactWindow": 285000` in `settings.json`. Compaction runs before that window is full: the Claude Code documentation says "On `auto` at 400K, compaction runs at about 367K tokens", and at 1M "compaction runs at about 967K tokens" ([model configuration](https://code.claude.com/docs/en/model-config)). That is about 33k below, so 285,000 − 33,000 ≈ 252,000 tokens (calculated, not measured). The key also covers subagents: "Compaction triggers as the subagent's own context approaches the auto-compact window" ([subagents](https://code.claude.com/docs/en/sub-agents)).
 
@@ -196,7 +199,9 @@ A runner (the agent `runner`, which runs a whole command for the conductor) does
 - A file written by a shell command is not seen; the agent's instructions forbid it, nothing checks it.
 - A session that uses a `general-purpose` agent in place of the runner (see [agents](agents.md#forges-own-agents)) has no guard.
 
-An error of the hook lets the edit through with a visible line; a missing script lets it through without one. `FORGE_RUNNER_GUARD=0` in the environment turns it off.
+**A light task without your yes.** The same hook refuses every edit of a source file, also by the main session, while the branch is `spec/<directory>` and the `light-plan.md` there is `Open` or has no **Way**. What you or the session want to change besides belongs on another branch. A file written by a shell command is caught at the commit: `task-review-guard.py` refuses a `git commit` while such a task has changed source files that **Not mine** does not name. Neither hook can tell who wrote `Approved` into the page.
+
+An error of the hook lets the edit through with a visible line; a missing script lets it through without one. `FORGE_RUNNER_GUARD=0` in the environment turns it off, the light task's commit check included.
 
 Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/settings-hooks.json`
 
@@ -460,7 +465,7 @@ Source: `scripts/chrome-devtools-mcp.sh`, `.claude/commands/frg/setup-wizard.md`
 | `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`, `DEFAULT_BRANCH`, `SOURCE_REPO_PUSH` | `.claude/project-config.json` | Where the push guard lets agents push |
 | `SOURCE_ROOT` | `.claude/project-config.json` | Wrapper mode: where code-inspecting scripts run git |
 | `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` | Environment | `1` forces the guard on, `0` off |
-| `FORGE_RUNNER_GUARD` | Environment | `0` turns off the runner guard (it is on otherwise) |
+| `FORGE_RUNNER_GUARD` | Environment | `0` turns off the runner guard and the check of a light task without your yes (they are on otherwise) |
 | `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard (it is on otherwise) |
 | `FORGE_RULES_INJECT`, `FORGE_RULES_TOKENS` | Environment | `0` turns off the rules delivery; the most tokens of rules one agent gets (16000) |
 | `FORGE_CONDUCTOR` | Environment | `0` turns off the conductor start note for one session; the only switch for it |

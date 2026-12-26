@@ -27,6 +27,8 @@ An agent file marked `# Forge-owned` in its frontmatter belongs to Forge. `insta
 
 - **`spec-reviewer`** is the independent reviewer of the spec-gate, the breakdown-gate and the light plan. It checks the document against the project's rules and the gate's checklist, and changes no file but its report (by instruction; no hook checks it). The gate chooses its model.
 
+- **`scout`** reads the code for a request at the start of [`/frg:light`](light-path.md): what exists, what is missing and what builds on it, what must change with counted places, what the request leaves open, what is needed from outside. It proposes nothing, writes only `specs/<directory>/scout.md`, and runs with the session's model and effort (its file says `model: inherit`), in a context of its own, so the session stays small.
+
 **Your project has an agent of that name.** Only one agent can have a name, so yours stays and Forge's is not installed; the installer and the updater say so. When you add yours later, the next update backs Forge's file up and removes it; until then Claude Code may take either. The commands use a `general-purpose` agent in its place. Rename yours and run `update.sh` to get Forge's.
 
 **A session that was open during the update** may not find the new agent. Claude Code picks up new agent files by itself in most sessions, but not in all (`claude -p` did not in our check). A session that does not find it uses `general-purpose` and tells you; restart it.

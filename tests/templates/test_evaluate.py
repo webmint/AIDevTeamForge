@@ -58,7 +58,7 @@ class EvaluateTest(unittest.TestCase):
 
     def test_the_size_does_not_choose_the_path(self):
         rule = self.sizing.split("**The likely path**")[1].split("\n\n")[0]
-        self.assertIn("decides after the questions", rule)
+        self.assertIn("decides once its scout has read the code", rule)
         self.assertIn("`.claude/commands/_door.md` (read it)", rule)
         self.assertIn("neither lines nor files choose the path", rule)
         self.assertNotRegex(rule, r"\b(S|M|L)\b|\d")

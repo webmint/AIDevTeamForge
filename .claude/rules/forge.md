@@ -73,7 +73,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 
 ## Artifact Storage
 
-Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; the light path: `light-plan.md`, `review.md`, `summary.md`; the full path: `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs in `docs/` (`overview.md`, `architecture.md`, `api/`, `guides/`, and one document per area where its code lies in the source tree, see `.claude/commands/_project-docs.md`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside the Source Root that `CLAUDE.md` names.
+Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; the light path: `light-plan.md`, `scout.md`, `review.md`, `summary.md`; the full path: `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs in `docs/` (`overview.md`, `architecture.md`, `api/`, `guides/`, and one document per area where its code lies in the source tree, see `.claude/commands/_project-docs.md`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside the Source Root that `CLAUDE.md` names.
 
 ## Session Continuity
 
@@ -91,7 +91,7 @@ This applies while a Forge command is still running; a command that stopped and 
 
 ### Context Guard
 
-For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures its context and stays silent in subagents. At 187k tokens it asks you to wind down (finish the current task, start nothing new); at 212k it asks you to stop at the nearest safe point and have the user run `/compact` (the conductor: `/clear`, then resume from its ledger). A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
+For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures its context and stays silent in subagents. At 187k tokens it asks you to wind down (finish the current task, start nothing new); at 212k it asks you to stop at the nearest safe point and have the user run `/compact` (the conductor: `/clear`, then resume from its ledger). A light task is never stopped: its page holds the state and Claude Code compacts by itself; the hook then says to bring the page up to date. A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
 
 ### Crash Recovery
 

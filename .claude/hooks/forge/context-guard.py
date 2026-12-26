@@ -8,6 +8,10 @@ its usage (input + cache creation + cache read + output tokens).
 Main session only: a call made inside a subagent (the payload has an `agent_id`) is ignored. Its
 size would be the main session's, and Claude Code compacts a subagent by itself.
 
+A light task (`/frg:light`, light_task.py) is not stopped: its state stands in files. From the stop threshold on it is told to
+bring its page up to date and to go on; Claude Code compacts by itself. Not told while the page was written in the last ten
+minutes, or where Claude Code's own compaction is switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT): there it stops.
+
 Thresholds, as a share of the window:
 - >= warn (default 75 %): tell Claude to wind down: finish the current task or
   command, start nothing new (see .claude/commands/_multi-task-continuation.md,
@@ -34,13 +38,18 @@ import json
 import os
 import re
 import sys
+import time
 from typing import Optional, Tuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from light_task import open_page  # noqa: E402  (sibling module; path set above)
 
 TAIL_BYTES = 8 * 1024 * 1024
 DEFAULT_WINDOW = 250_000
 PHASE_BOUNDARY = 250_000
 WARN_SHARE = 0.75
 STOP_SHARE = 0.85
+PAGE_FRESH_SECONDS = 600
 
 
 def _env_int(name: str) -> Optional[int]:
@@ -126,12 +135,28 @@ def report() -> int:
     return 0
 
 
-def message_for(tokens: int) -> Optional[dict]:
-    """Return the hook output for this context size, or None below the warn threshold."""
+def compacts_by_itself() -> bool:
+    return not any(os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on") for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"))
+
+
+def light_message(k: int, page: Tuple[str, str, str]) -> Optional[dict]:
+    """What a light task is told in place of the stop."""
+    if time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS:
+        return None
+    text = ("CONTEXT GUARD: main-session context ~%dk tokens now (void after a compaction); Claude Code compacts it by itself soon. Bring specs/%s/light-plan.md up to "
+            "date now (**Next** with what is half done, Answers, Departures, Findings), commit, and work on. Do not stop, and do not "
+            "ask the user for /compact or a new session." % (k, page[0]))
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+
+
+def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None) -> Optional[dict]:
+    """Return the hook output for this context size, or None below the warn threshold; `page`: the light task under way."""
     warn, stop = thresholds()
     if tokens < min(warn, stop):
         return None
     k = round(tokens / 1000)
+    if page and compacts_by_itself():
+        return light_message(k, page) if tokens >= stop else None
     if tokens >= stop:
         text = ("CONTEXT GUARD: main-session context ~%dk tokens (stop at %dk). "
                 "STOP at the nearest safe point: finish only the current atomic step, leave the tree "
@@ -154,7 +179,7 @@ def main() -> None:
     path = payload.get("transcript_path")
     if not path or not os.path.isfile(path):
         return
-    out = message_for(context_tokens(path))
+    out = message_for(context_tokens(path), open_page(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()))
     if out:
         print(json.dumps(out, ensure_ascii=False))
 

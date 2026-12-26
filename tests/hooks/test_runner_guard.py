@@ -229,6 +229,63 @@ class RunnerGuardTest(unittest.TestCase):
             self.assertIn("runner-guard", said["systemMessage"])
             self.assertIn("not checked", said["hookSpecificOutput"]["additionalContext"])
 
+    # --- a light task without the user's yes ---
+
+    def light(self, status, way="light, the foundation is there; recommended"):
+        subprocess.run(["git", "-C", self.proj, "symbolic-ref", "HEAD", "refs/heads/spec/001-a"], check=True)
+        self.write("specs/001-a/light-plan.md", f"# a\n**Status**: {status}\n**Way**: {way}\n**Not mine**: src/theirs.ts\n")
+
+    def edit(self, rel, agent=None):
+        data = {"tool_name": "Write", "tool_input": {"file_path": os.path.join(self.proj, rel)}, "cwd": self.proj}
+        data.update({"agent_id": "A1", "agent_type": agent} if agent else {})
+        return self.run_hook("", raw=json.dumps(data))
+
+    def test_nobody_edits_source_in_a_light_task_without_the_yes(self):
+        self.light("Open")
+        for agent in (None, "backend-engineer", "general-purpose"):
+            done = self.edit("src/app.ts", agent)
+            self.assertEqual((done.returncode, "lacks the user's yes" in done.stderr), (2, True), agent)
+        for rel in ("specs/001-a/light-plan.md", "specs/001-a/scout.md", "docs/a.md", ".claude/memory/MEMORY.md"):
+            self.assertEqual(self.edit(rel).returncode, 0, rel)
+
+    def test_the_way_must_stand_on_the_page_too(self):
+        for way in ("", "<the way taken>"):
+            self.light("Approved by user (2026-01-01)", way)
+            done = self.edit("src/app.ts")
+            self.assertEqual((done.returncode, "**Way**" in done.stderr), (2, True))
+
+    def test_other_states_and_branches_are_left_alone(self):
+        for status in ("Approved by user (2026-01-01)", "Complete", "Declined (2026-01-01): no", "Full path (2026-01-01)"):
+            self.light(status)
+            self.assertEqual(self.edit("src/app.ts").returncode, 0, status)
+        self.light("Open")
+        subprocess.run(["git", "-C", self.proj, "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+        self.assertEqual(self.edit("src/app.ts").returncode, 0)
+
+    def test_another_worktree_has_its_own_branch(self):
+        self.write("a.txt", "x")
+        for args in (("add", "a.txt"), ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"), ("worktree", "add", "-q", "-b", "other", os.path.join(self.tmp, "wt"))):
+            subprocess.run(["git", "-C", self.proj, *args], check=True, capture_output=True)
+        self.light("Open")
+        self.assertEqual(self.edit(os.path.join(self.tmp, "wt", "src", "app.ts")).returncode, 0)
+
+    def commit(self, command="git commit -m x"):
+        hook = os.path.join(os.path.dirname(HOOK), "task-review-guard.py")
+        data = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": self.proj}
+        return subprocess.run([sys.executable, hook], input=json.dumps(data), capture_output=True, text=True,
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": self.proj})
+
+    def test_a_commit_is_refused_when_the_shell_wrote_source_without_the_yes(self):
+        self.light("Open")
+        self.write("src/theirs.ts", "x\n")  # the user's own, named under **Not mine**
+        self.assertEqual(self.commit().returncode, 0)
+        self.write("src/by-shell.ts", "x\n")
+        done = self.commit()
+        self.assertEqual((done.returncode, "src/by-shell.ts was changed" in done.stderr), (2, True), done.stderr)
+        self.assertEqual(self.commit("git status").returncode, 0)
+        self.light("Approved by user (2026-01-01)")
+        self.assertEqual(self.commit().returncode, 0)
+
     # --- the registration ---
 
     def command(self):

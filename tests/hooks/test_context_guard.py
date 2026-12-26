@@ -5,9 +5,11 @@ Run: python3 -m unittest discover -s tests/hooks -v
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -169,6 +171,42 @@ class ContextGuardTest(unittest.TestCase):
             for session, wanted in (("mine", "mine"), ("gone", "other"), (None, "other")):
                 with Env(CLAUDE_CONFIG_DIR=config, CLAUDE_PROJECT_DIR="/p", CLAUDE_CODE_SESSION_ID=session):
                     self.assertEqual(os.path.basename(guard.newest_transcript()), wanted + ".jsonl")
+
+    def light(self, status, age=3600):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, ".git"))
+        os.makedirs(os.path.join(root, "specs", "001-a"))
+        with open(os.path.join(root, ".git", "HEAD"), "w") as f:
+            f.write("ref: refs/heads/spec/001-a\n")
+        page = os.path.join(root, "specs", "001-a", "light-plan.md")
+        with open(page, "w") as f:
+            f.write(f"# a\n**Status**: {status}\n")
+        os.utime(page, (time.time() - age,) * 2)
+        return root
+
+    def said(self, root, tokens, **env):
+        path = self.transcript([assistant(tokens)])
+        done = subprocess.run([sys.executable, HOOK], input=json.dumps({"transcript_path": path, "cwd": root}), capture_output=True,
+                              text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "DISABLE_"))}, "CLAUDE_PROJECT_DIR": root, **env})
+        return done.stdout
+
+    def test_a_light_task_is_told_to_update_its_page_and_never_to_stop(self):
+        for status in ("Open", "Approved by user (2026-01-01)"):
+            root = self.light(status)
+            self.assertEqual(self.said(root, 190_000), "")
+            told = self.said(root, 215_000)
+            self.assertIn("Bring specs/001-a/light-plan.md up to date", told)
+            self.assertIn("Do not stop, and do not ask the user for /compact", told)
+            self.assertNotIn("STOP", told)
+
+    def test_a_page_just_written_gets_no_note(self):
+        self.assertEqual(self.said(self.light("Open", age=5), 215_000), "")
+
+    def test_the_stop_stays_where_state_would_be_lost(self):
+        self.assertIn("STOP", self.said(self.light("Complete"), 215_000))
+        for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"):
+            self.assertIn("STOP", self.said(self.light("Open"), 215_000, **{name: "1"}))
 
     def test_window_env(self):
         code, out = self.run_hook(self.transcript([assistant(300_000)]), FORGE_CONTEXT_WINDOW=1_000_000)

@@ -9,8 +9,9 @@ Read by `/frg:light` Step 6, once every finding has its outcome. Nothing is left
 ## 1. Close
 
 Read `.claude/commands/frg/finalize.md` PHASE 1 steps 3–4 (the changed files), 1.4, 1.6, 2, 2.5, 3 and 3.5 and run them in this order, with the plan file in the place of the spec, the plan and the tasks. Between 2.5 and 3:
-1. Something the next task must know: `_implement-pipeline.md` → "Memory", as a `[WIP] Light:` commit.
-2. **Status** `Complete`, **Next** `the report and the pull request`; a change spec that this task built: its `**Status**` `Complete` too. Commit both: the squash takes only what is committed.
+1. **Way** says that the user took another way than the recommended one: that line, with the reason, is the first of `summary.md`'s "Key decisions" (the pull request shows it).
+2. Something the next task must know: `_implement-pipeline.md` → "Memory", as a `[WIP] Light:` commit.
+3. **Status** `Complete`, **Next** `the report and the pull request`; a change spec that this task built: its `**Status**` `Complete` too. Commit both: the squash takes only what is committed.
 
 ## 2. Report
 
@@ -19,7 +20,7 @@ From the plan file, `review.md` and the last checks, not from memory:
 - **Look at first**: what is hardest to undo if it is wrong, where it is, and how it was checked.
 - **Findings**: every finding of the final review and what became of it.
 - **Different from the plan**: every departure and why.
-- **Size**, one line: one session or more, the number of compactions (**Sessions** in the plan file), the actual files and added product lines against the expected ones. The size questions are corrected by it.
+- **Size**, one line: what `python3 scripts/forge/light-step.py check specs/<directory>` prints.
 - **Not checked**: each criterion, case, script and "Not tested" line, with the reason; a check of the plan that did not happen; what changed after the last review; what has to be checked at delivery.
 - **Try by hand**: the steps, and what should be seen.
 - **Open**: values still to be given, defects in older code, suggestions.

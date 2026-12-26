@@ -10,20 +10,57 @@ passes its reason on. It stops a skipped or stale review, not a hostile agent.
 A command is guarded when it runs `git ... commit` and its text holds `[WIP] Task <N>:` followed on the same
 line by `— complete` (a dash of its own right before `complete`: not `auto-complete`, nor the earlier `— agent execution
 complete` commit). The marker is looked up in the git top level of the command's working directory, then in CLAUDE_PROJECT_DIR. When neither holds `.claude/wip.md`, it refuses (the review cannot be checked: `/frg:implement` 4.2 commits before it deletes the marker). With FORGE_REVIEW_GUARD=0 in the hook's environment, or without `scripts/forge/task-review.py`, the hook allows; when `git` cannot run, it allows (as for any internal error).
+A second case, light tasks: while the page of the task lacks the user's yes (light_task.py), a `git commit` is refused when
+source files differ from the last commit that the page does not list under **Not mine**: they were written by a shell command,
+which runner-guard.py does not see. FORGE_RUNNER_GUARD=0 switches this case off.
 Exit 0 allows; exit 2 refuses with one line on stderr. Any internal error of this hook allows.
 """
+import importlib
 import json
 import os
 import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forge_config import project_config  # noqa: E402  (sibling modules; path set above)
+from light_task import field, missing_yes, open_page  # noqa: E402
+
 COMMIT = re.compile(r"\bgit\b[^\n;&|]*\bcommit\b")
 COMPLETE = re.compile(r"\[WIP\]\s+Task\s+\d+:[^\n]*\s[—–-]\s*complete\b")
 
 
+def code_without_a_yes(cwd, env):
+    """The refusal when a light task without the user's yes has changed source files, else ""."""
+    project = os.path.realpath(env.get("CLAUDE_PROJECT_DIR") or cwd)
+    lacks = missing_yes(project)
+    if not lacks or env.get("FORGE_RUNNER_GUARD", "").strip() == "0":
+        return ""
+    is_source = importlib.import_module("runner-guard").is_source
+    config = project_config(env, cwd)
+    users = re.split(r"[\s,;`]+", field(open_page(project)[2], "Not mine"))
+    root = config.get("SOURCE_ROOT")
+    tops = [project] + ([os.path.realpath(os.path.join(project, root))] if isinstance(root, str) and root.strip() not in ("", ".") else [])
+    for top in tops:
+        listed = subprocess.run(["git", "-C", top, "-c", "core.quotepath=off", "status", "--porcelain", "--no-renames", "-uall"], capture_output=True, text=True, timeout=10)
+        for name in (line[3:].strip('"') for line in listed.stdout.splitlines()):
+            theirs = any(name == entry or entry.endswith("/") and name.startswith(entry) for entry in users)
+            if not theirs and is_source(os.path.join(top, name), project, config):
+                return (f"light-guard: commit refused, {name} was changed, and {lacks}. Take your change back; a change of the "
+                        "user's goes on the page's **Not mine** line")
+    return ""
+
+
 def decide(raw, env):
     """(exit code, stderr line) for one PreToolUse payload."""
+    try:
+        data = json.loads(raw)
+        command = data["tool_input"]["command"] if data["tool_name"] == "Bash" else ""
+        refusal = code_without_a_yes(data.get("cwd") or os.getcwd(), env) if COMMIT.search(command) else ""
+    except Exception:  # noqa: BLE001 - the other case is still judged
+        refusal = ""
+    if refusal:
+        return 2, refusal
     if env.get("FORGE_REVIEW_GUARD") == "0":
         return 0, ""
     try:

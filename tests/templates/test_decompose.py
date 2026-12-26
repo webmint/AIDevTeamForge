@@ -39,11 +39,11 @@ class StartedByTheFlow(unittest.TestCase):
 
     def test_it_takes_over_what_was_asked_and_found(self):
         self.assertRegex(line(TEXT, "3. **What the session already has**"), r"ask none of it again")
-        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; the plan's Facts and Answers.*`history\.md`")
+        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; `scout\.md`, the plan's Facts and Answers.*`history\.md`")
         self.assertRegex(line(TEXT, "7. **Questions**"), r"One at a time .*until no answer would change the tree")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
-        self.assertRegex(line(TEXT, "**When to divide**"), r"one session \(`frg/light\.md` → \"The Size\" gives \"offer to divide\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
+        self.assertRegex(line(TEXT, "**When to divide**"), r"much is missing in the code and other work builds on it \(`frg/light\.md` → \"The Way\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
         self.assertIn("**keep it whole**", section(TEXT, "## PHASE 5"))
 
 

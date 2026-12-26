@@ -109,7 +109,7 @@ For each ticket:
 
 **No size.** An estimate made on an open text comes out too small, because it holds only what the text names. So with low confidence write `none` as the size: give what you counted under "Why", and ask what decides the size, the most decisive question first, each with what its answers would make of it. One exception: what is counted already reaches L; then the size is L, and the questions stay.
 
-**The likely path** is a forecast of what `.claude/commands/_door.md` (read it) will say; the light path then decides after the questions whether to divide. What the door changes on the spot, a question and an investigation: `directly`. Something broken: `/frg:fix`. Everything else: `/frg:light`, or `/frg:decompose` when `.claude/commands/frg/light.md` → "The Size" gives "offer to divide": neither lines nor files choose the path. No size: `open`.
+**The likely path** is a forecast of what `.claude/commands/_door.md` (read it) will say; the light path decides once its scout has read the code. What the door changes on the spot, a question and an investigation: `directly`. Something broken: `/frg:fix`. Everything else: `/frg:light`, or `/frg:decompose` when what you counted shows that much is missing and other work builds on it (`.claude/commands/frg/light.md` → "The Way"): neither lines nor files choose the path. No size: `open`.
 
 The block for each ticket, every line present:
 

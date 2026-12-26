@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Runner guard (PreToolUse hook, matcher Edit|Write|NotebookEdit, Forge-owned).
 
-It runs before every edit of every agent and leaves at once unless Forge's own agent `runner` makes the edit. A runner
+It runs before every edit of every agent and leaves at once unless one of its two cases holds.
+
+A light task without the user's yes: the branch is `spec/<directory>` and the page `light-plan.md` of that directory is
+`Open` or names no way (light_task.py). Nobody, the main session included, edits a source file then.
+
+Forge's own agent `runner` makes the edit. A runner
 runs a whole Forge command and has every change of source code made by the specialist of its layer: the project's rules
 for code are not in its context. This hook refuses its edits of source files and names the specialist as the way to go.
 
@@ -16,30 +21,34 @@ In a wrapper project (`SOURCE_ROOT` of `.claude/project-config.json` other than 
 that git does not ignore is source, and the workspace around it holds none. A project that is a folder of a larger
 repository: the files beside it are judged too. Files of other repositories outside the project are not.
 
-Exit 0 allows; exit 2 refuses, with the reason on stderr. Only a subagent of the type `runner` is judged, and only when
+Exit 0 allows; exit 2 refuses, with the reason on stderr. A subagent of the type `runner` is judged only when
 Forge's is the only agent of that name: a project's own is left alone. It stands in settings.json and
 not in the agent's file: Claude Code skips the hooks of an agent file in a folder whose trust dialog nobody accepted.
 FORGE_RUNNER_GUARD=0 in the hook's environment switches it off. An error of the hook allows the edit and says so to the
-user and the runner. A file written by a shell command is not seen. Python 3.9+, standard library only.
+user and the agent. A file written by a shell command is not seen; for a light task task-review-guard.py refuses the
+commit that would hold it. Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from light_task import missing_yes  # noqa: E402  (sibling module; path set above; imports only os)
 
 RAW = b""
 if __name__ == "__main__":
     RAW = sys.stdin.buffer.read()
-    if b'"runner"' not in RAW:  # nearly every call: nothing more is imported for it
+    # nearly every call: nothing more is imported for it
+    if b'"runner"' not in RAW and not missing_yes(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()):
         sys.exit(0)
 
 import json  # noqa: E402
-import os  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
 from typing import NamedTuple, Optional  # noqa: E402
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from forge_config import project_config  # noqa: E402  (sibling modules; path set above)
+from forge_config import project_config  # noqa: E402
 from own_agent import own_agent  # noqa: E402
 
 PATH_FIELDS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
@@ -49,6 +58,9 @@ REFUSED = ("[runner-guard] Refused: {path} is a source file, and a runner change
            "rules for code are not in its context. Launch the specialist of the file's layer "
            "(`.claude/commands/_agent-assignment.md`; a document: `tech-writer`) with this change in its prompt. "
            "Do not write the file by a shell command.")
+NOT_YET = ("[light-guard] Refused: {path} is a source file, and {lacks}. In a light task no code is written before the user has "
+           "seen the plan and said yes: go on with `/frg:light` at the page's **Next**. Do not write the file by a shell "
+           "command. Work that is not this task belongs on another branch.")
 
 
 class Repository(NamedTuple):
@@ -149,6 +161,13 @@ def is_source(path: str, project: str, config: dict) -> bool:
     return repo is None or owner is None or repo.common == owner.common or not is_ignored(path, owner)
 
 
+def in_own_checkout(path: str, project: str, config: dict) -> bool:
+    """Whether the file lies in the checkout whose branch was read, not in another worktree with a branch of its own."""
+    root = config.get("SOURCE_ROOT")
+    places = [project, os.path.join(project, root) if isinstance(root, str) else project]
+    return repository(path) in [repository(place) for place in places]
+
+
 def is_forges(project: str) -> bool:
     """Whether Forge's `runner` is the only agent of that name here: the input does not say which one Claude Code took."""
     agents = os.path.join(project, ".claude", "agents")
@@ -160,15 +179,18 @@ def decide(raw: bytes, env: dict) -> str:
     if env.get("FORGE_RUNNER_GUARD", "").strip() == "0":
         return ""
     data = json.loads(raw)
-    if data.get("agent_type") != "runner" or not data.get("agent_id") or data.get("tool_name") not in PATH_FIELDS:
-        return ""
     cwd = data.get("cwd") or os.getcwd()
+    lacks = missing_yes(env.get("CLAUDE_PROJECT_DIR") or cwd)
+    runner = data.get("agent_type") == "runner" and data.get("agent_id")
+    if not (runner or lacks) or data.get("tool_name") not in PATH_FIELDS:
+        return ""
     given = data["tool_input"][PATH_FIELDS[data["tool_name"]]]
     project = os.path.realpath(env.get("CLAUDE_PROJECT_DIR") or cwd)
-    if not is_forges(project):
+    path, config = os.path.realpath(os.path.join(cwd, given)), project_config(env, cwd)
+    lacks = lacks if lacks and in_own_checkout(path, project, config) else ""
+    if not lacks and not (runner and is_forges(project)) or not is_source(path, project, config):
         return ""
-    path = os.path.realpath(os.path.join(cwd, given))
-    return REFUSED.format(path=given) if is_source(path, project, project_config(env, cwd)) else ""
+    return NOT_YET.format(path=given, lacks=lacks) if lacks else REFUSED.format(path=given)
 
 
 def main() -> int:
