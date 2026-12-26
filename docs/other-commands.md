@@ -1,6 +1,6 @@
 # Other commands
 
-The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` → `/frg:review` → `/frg:verify` → `/frg:finalize`) is for work the size of a feature. Everything on this page runs on its own, outside that chain. One of these commands changes code (`/frg:fix`), some only read and report (`/frg:security`, `/frg:audit`, `/frg:review-pr`), and some only write a file for later (`/frg:report-bug`, `/frg:decompose`, `/frg:refresh-docs`).
+The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` → `/frg:review` → `/frg:verify` → `/frg:finalize`) is for work the size of a feature. Everything on this page runs on its own, outside that chain. One of these commands changes code (`/frg:fix`), some only read and report (`/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:evaluate`), and some only write a file for later (`/frg:report-bug`, `/frg:decompose`, `/frg:refresh-docs`).
 
 ## Which command for which situation
 
@@ -16,6 +16,7 @@ The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/
 | A periodic second opinion on the whole codebase, or the audit gate says an audit is due | `/frg:audit` or `/frg:audit --since-last` |
 | A pull request that was written without Forge (no spec), or local commits before you push them | `/frg:review-pr <number>`, `/frg:review-pr <base>...<branch>` |
 | A request too large for one feature, to be split into tracker tickets | `/frg:decompose "the intent"` |
+| A list of tickets, and you want to know how big each one is before anyone starts | `/frg:evaluate <keys, a filter, a file or a list>` |
 | `docs/` has fallen behind the code | `/frg:refresh-docs` |
 
 `/frg:fix` diagnoses first, waits for your approval, hands the code change to an agent, verifies, runs a separate code review and a separate test assessment, asks the tech-writer about docs (not on a feature still being built), and squashes everything into one commit.
@@ -281,6 +282,28 @@ When `RELATED_WORKSPACES` in the project config lists two or more parts (for exa
 Under an existing ticket the list of parts is ignored (a subtask has no workspace across repositories).
 
 Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.md`
+
+---
+
+## /frg:evaluate: size a backlog before anyone starts
+
+`/frg:evaluate` takes tickets (issue keys, a filter such as "open issues with the label next", a file, or a typed list) and says for each one how much work is left, why, which path it will likely take, what is unclear and what it depends on. It changes no code and writes nothing to the tracker. The result is an estimate: the path is settled when the ticket is started, after its questions.
+
+1. **The tickets.** The session collects keys and titles only. Over 30 tickets it asks which ones to size. It also asks `delivered-sizes.py` how many finished tickets there are; with none, the report says that the sizes have nothing to compare with.
+2. **The agents.** Groups of up to 8 tickets go to agents that change nothing, up to 4 at the same time; tickets about the same part of the product stay together. Each agent reads the ticket and the records it refers to, counts the places in the code, leaves out what is already done, makes a first estimate and corrects it by the finished tickets of the same kind.
+3. **The whole list.** The session puts the tickets in order by their dependencies and names those that change the same files, duplicates, and large tickets worth a `/frg:decompose`.
+4. **The result.** You see a table and the questions, and `decompositions/YYYY-MM-DD-evaluation.md` holds everything. The file is not committed; commit it when you want to compare the sizes later with what was delivered. Questions you answer at once are written into it, and a ticket that had no size is then sized.
+
+| Size | Product code, tests and documents apart | Likely path |
+|---|---|---|
+| S | below 300 added lines | `/frg:fix` for a bug with one cause, `/frg:light` for new or changed behaviour, directly for text, colour or spacing |
+| M | 300 to 799 | as S |
+| L | from 800 lines or 25 files | `/frg:conduct` |
+| none | the text leaves the size open | open, until its questions are answered |
+
+**How far to trust it.** About half of the sizes lie within a factor of two of what is delivered later, and large tickets are missed more often than small ones are called large. A short text hides work: an estimate made on it comes out too small. That is why a ticket whose text leaves open what belongs to it gets questions and no size.
+
+Source: `.claude/commands/frg/evaluate.md`, `scripts/forge/delivered-sizes.py`
 
 ---
 

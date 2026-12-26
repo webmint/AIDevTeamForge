@@ -39,7 +39,7 @@ It shows what it found, then asks the following. Your answers mostly become valu
 | 7 | Agent model tiers | Think: opus; Do: sonnet; Verify: sonnet | `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY` in every agent's `model:` line. A follow-up, unless you have set it already, concerns the main session: a one-hour prompt cache for who pays per token (`promptCacheTtl`, see [settings](#3-settingsjson-and-environment-variables)) |
 | 8 | How acceptance criteria are verified in `/frg:verify` | Auto, Browser only, API only, Off | `AC_VERIFICATION`; whether the `ac-verifier` agent is created and whether the Chrome DevTools server is added. Follow-ups ask for the dev-server URL and the API base URL |
 | 9 | Delivery mode | **Conductor** (default) or Manual | `DELIVERY_MODE` (`autonomous` or `interactive`). Conductor asks which points stay interactive, how a finished feature reaches the default branch (pull request, the default on github.com with `gh` logged in, or local squash), whether each finished feature gets an independent review, and whether there is a roadmap file |
-| 10 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/frg:review-pr`, `/frg:research` and `/frg:decompose` |
+| 10 | Pull requests and issue tracker | Proposes the GitHub (`gh`) or GitLab (`glab`) preset from your remote; tracker None (default), Jira, GitHub Issues | The `PR_*`, `ISSUE_*` and `JIRA_*` keys used by `/frg:review-pr`, `/frg:research`, `/frg:decompose` and `/frg:evaluate` |
 | 11 | Other repositories | **No** (default) or Yes | `RELATED_WORKSPACES`, used by `/frg:decompose` to split work across a front end and a back end |
 
 A few details worth knowing:
@@ -138,9 +138,9 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `PR_CHECK_COMMAND` | Runs the project's tests on a pull request under review, in a temporary checkout. Executes the author's code | empty: nothing of the PR is executed | `/frg:review-pr` |
 | `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/frg:review-pr` |
 | `PR_REMOTE` | The remote that holds pull requests (fork workflows) | `PUSH_REMOTE`, else `origin` | `/frg:review-pr` |
-| `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/frg:research`, `/frg:review-pr`, `/frg:decompose` |
+| `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/frg:research`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate` |
 | `ISSUE_KEY_PATTERN` | Regex of an issue key | `[A-Z][A-Z0-9]+-[0-9]+` (Jira), `#[0-9]+` (GitHub) | The same commands, plus the spec and comment lint scripts, which use it to tell a real ticket key from a stray id |
-| `JIRA_MCP_SERVER`, `JIRA_SITE` | The Jira MCP server's name in its tool names, and the site when the account has several | `atlassian`, empty | `/frg:research`, `/frg:review-pr`, `/frg:decompose` |
+| `JIRA_MCP_SERVER`, `JIRA_SITE` | The Jira MCP server's name in its tool names, and the site when the account has several | `atlassian`, empty | `/frg:research`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate` |
 | `RELATED_WORKSPACES` | `role=path` pairs separated by `;`, this workspace at `.` | empty (off) | `/frg:decompose` |
 
 Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/frg/conduct.md`, `.claude/commands/_independent-gate.md`
@@ -319,7 +319,7 @@ Source: `.claude/templates/memory.template.md`, `.claude/storage-rules.md` ("Mem
 |--------|-----------|----------|
 | **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; most agents have its tools |
 | **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 8 Auto or Browser only) | `/frg:verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
-| **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/frg:research`, `/frg:review-pr`, `/frg:decompose` read and create issues through it when `ISSUE_TRACKER` is `jira` |
+| **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/frg:research`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate` read issues, `/frg:decompose` also creates them, through it when `ISSUE_TRACKER` is `jira` |
 
 The Chrome DevTools server starts through `scripts/chrome-devtools-mcp.sh`, which looks for a Chrome or Chromium debugging port (including browsers started by JetBrains IDEs and VS Code) on macOS, Linux and WSL. Set `CHROME_DEBUG_PORT` to point it at a specific port.
 

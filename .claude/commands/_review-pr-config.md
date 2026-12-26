@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Pull Request and Issue Settings
 
-Read by `/frg:review-pr` at its start, and by `/frg:decompose`, `/frg:research` and `/frg:setup-wizard` for the keys they use.
+Read by `/frg:review-pr` at its start, and by `/frg:decompose`, `/frg:evaluate`, `/frg:research` and `/frg:setup-wizard` for the keys they use.
 
 All keys live in `.claude/project-config.json` and are set by `/frg:setup-wizard` (Question 10) or by hand. A missing key, `""` and `"N/A"` all mean the default.
 

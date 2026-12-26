@@ -278,6 +278,7 @@ CONSUMERS: dict[str, list[str]] = {
         ".claude/commands/_implement-pipeline.md",
         ".claude/commands/frg/audit.md",
         ".claude/commands/frg/decompose.md",
+        ".claude/commands/frg/evaluate.md",
         ".claude/commands/frg/fix.md",
         ".claude/commands/frg/plan.md",
         ".claude/commands/frg/research.md",
@@ -287,6 +288,7 @@ CONSUMERS: dict[str, list[str]] = {
     ],
     "generatedDirs": [
         "scripts/forge/quality_profile.py",
+        "scripts/forge/delivered-sizes.py",
         ".claude/commands/_decompose-parts.md",
         ".claude/commands/_plan-checks.md",
         ".claude/commands/_implement-pipeline.md",
@@ -302,6 +304,7 @@ CONSUMERS: dict[str, list[str]] = {
         "scripts/forge/audit-gate.py",
         "scripts/forge/check-decision-records.py",
         "scripts/forge/check-task-evidence.py",
+        "scripts/forge/delivered-sizes.py",
         "scripts/forge/hub-files.py",
         "scripts/forge/new-exports.py",
         ".claude/commands/_decompose-parts.md",
@@ -312,6 +315,7 @@ CONSUMERS: dict[str, list[str]] = {
     ],
     "sourceIntegrationRef": [
         "scripts/forge/quality_profile.py",
+        "scripts/forge/delivered-sizes.py",
         ".claude/commands/_decompose-parts.md",
         ".claude/commands/_plan-checks.md",
         ".claude/commands/frg/research.md",

@@ -35,6 +35,7 @@ ALLOWED = {
         ("commands/_context-maintenance.md", "over 40 lines"),
         ("commands/_context-maintenance.md", "until under 40 lines"),
         ("commands/_context-maintenance.md", "Keep the file under 40 lines"),
+        ("commands/frg/evaluate.md", "groups of at most 8"),
         ("commands/frg/finalize.md", "Max ~40 lines"),
         ("commands/frg/specify.md", "Max ~40 lines"),
         ("templates/CLAUDE.template.md", "at most ~40 lines and always overwritten whole"),
@@ -64,6 +65,7 @@ ALLOWED = {
     "agents that run at the same time": [
         ("commands/frg/audit.md", "up to three in parallel"),
         ("commands/frg/audit.md", "up to three `architect` passes in parallel"),
+        ("commands/frg/evaluate.md", "up to 4 at the same time"),
         ("commands/frg/onboard.md", "at most 8 at the same time"),
         ("commands/frg/refresh-docs.md", "Run up to 3 in parallel"),
         ("commands/frg/security.md", "Up to 4 agents run at once"),

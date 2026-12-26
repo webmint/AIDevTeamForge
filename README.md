@@ -67,6 +67,7 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 | `/frg:security [path \| --full]` | Security review. Read-only. |
 | `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. In `advisory` mode (`auditGate.mode`) the reasons are printed and no spec is refused. |
 | `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
+| `/frg:evaluate PROJ-1 PROJ-2` | Sizes a backlog before anyone starts: size, reason, likely path, open questions, dependencies. Changes nothing. |
 | `/frg:report-bug "description"` | Saves a bug to `bugs/` for later. |
 | `/frg:refresh-docs` | Updates docs that went stale. |
 
@@ -102,7 +103,7 @@ specs/<KEY|NNN>-feature-name/   # everything for one feature
   verification.md  summary.md  escapes.md  runs/
 bugs/                           # bug reports
 audits/                         # /frg:audit reports and the open-findings register
-decompositions/                 # /frg:decompose ticket trees
+decompositions/                 # /frg:decompose ticket trees, /frg:evaluate sizes
 ```
 
 A feature directory uses the ticket key when there is one (`PROJ-1305-user-report`, `GH-123-user-report`), otherwise a number (`001-user-report`). Full rules: `.claude/storage-rules.md`.

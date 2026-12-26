@@ -50,7 +50,7 @@ for f in "$TPL/.claude/commands/"*.md "$TPL/.claude/commands/frg/"*.md; do
   [ "$size" -gt "$cap" ] && over="$over $n($size>$cap)"
   [ "$cap" -gt "$CMD_BUDGET" ] && [ "$size" -le "$CMD_BUDGET" ] && stale="$stale $n"
 done
-check "the size check measured the 19 commands in frg/ (found $measured)" '[ "$measured" = 19 ]'
+check "the size check measured the 20 commands in frg/ (found $measured)" '[ "$measured" = 20 ]'
 check "no command file over its size ceiling:${over:- none}" '[ -z "$over" ]'
 check "no ceiling kept for a file back within the budget:${stale:- none}" '[ -z "$stale" ]'
 
@@ -87,7 +87,8 @@ check "binding consumers hold" '(cd "$P2" && python3 scripts/forge/quality_profi
 check "release.md not installed" '[ ! -f "$P2/.claude/commands/release.md" ]'
 check "review-pr command installed" '[ -f "$P2/.claude/commands/frg/review-pr.md" ]'
 check "decompose command installed" '[ -f "$P2/.claude/commands/frg/decompose.md" ]'
-check "19 commands installed under frg/" '[ "$(ls "$P2/.claude/commands/frg/"*.md | wc -l | tr -d " ")" = 19 ]'
+check "evaluate command and its script installed" '[ -f "$P2/.claude/commands/frg/evaluate.md" ] && [ -x "$P2/scripts/forge/delivered-sizes.py" ]'
+check "20 commands installed under frg/" '[ "$(ls "$P2/.claude/commands/frg/"*.md | wc -l | tr -d " ")" = 20 ]'
 check "no file the manifest lists as removed is installed" '! jq -r ".removed.files[].path" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -e "$P2/$f" ] && echo "$f"; done | grep -q .'
 check "templateOwned lists exactly the commands in frg/" '[ "$(jq -r ".templateOwned.patterns[]" "$TPL/.claude/template-manifest.json" | grep "^\.claude/commands/frg/" | sort)" = "$(cd "$TPL" && ls .claude/commands/frg/*.md | sort)" ]'
 check "every removed command with a new home names a file Forge ships" 'jq -r ".removed.files[] | .movedTo // empty" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -f "$TPL/$f" ] || exit 1; done'

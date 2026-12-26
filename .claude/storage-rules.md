@@ -21,6 +21,7 @@ audits/
 
 decompositions/
   YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed
+  YYYY-MM-DD-evaluation.md             # Sizes and likely paths of a backlog (/frg:evaluate) — dated, not auto-committed
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
@@ -234,6 +235,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
 /frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
 /frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
+/frg:evaluate     → creates decompositions/YYYY-MM-DD-evaluation.md (not committed; standalone, not in workflow chain); changes nothing in the tracker
 /frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
 ```
 

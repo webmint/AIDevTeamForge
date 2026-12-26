@@ -21,6 +21,7 @@
       ".claude/commands/frg/review-pr.md",
       ".claude/commands/frg/audit.md",
       ".claude/commands/frg/decompose.md",
+      ".claude/commands/frg/evaluate.md",
       ".claude/commands/frg/finalize.md",
       ".claude/commands/_recovery.md",
       ".claude/commands/_agent-assignment.md",
