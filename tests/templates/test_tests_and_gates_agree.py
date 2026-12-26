@@ -157,6 +157,24 @@ class BetterAlternative(unittest.TestCase):
         self.assertIn("TR-31", read(COMMANDS, "_review-report.md"))
 
 
+class RulesFromTheCode(unittest.TestCase):
+    MARK = "`from code, not confirmed"
+
+    def test_specify_uses_them_marked_and_asks_on_a_contradiction(self):
+        text = read(COMMANDS, "_specify-checks.md")
+        rule = text.split("**Rules from the code.**", 1)[1].split("**Revision.**", 1)[0]
+        self.assertIn(self.MARK, rule)
+        for case in ("- the code contradicts itself", "- a document, an answer, a rule of the constitution or an Open Point", "- the request changes it"):
+            line(rule, case)
+        self.assertIn('a business rule as "Rules from the code" says', text)
+        self.assertIn("or a business rule in the code decides it", line(text, "2. **Existing behaviour**"))
+
+    def test_the_mark_is_the_same_where_a_rule_is_written_and_shown(self):
+        for path in ((COMMANDS, "frg", "constitute.md"), (COMMANDS, "_approval.md"), (REPO, ".claude", "templates", "constitution.template.md")):
+            self.assertIn(self.MARK, read(*path), path[-1])
+        self.assertIn("approving the draft as a whole confirms none", read(COMMANDS, "frg", "constitute.md"))
+
+
 class LayersOwnType(unittest.TestCase):
     def test_the_exception_is_pasted_and_keeps_its_limits(self):
         """Without both limits the exception allows every copy of a type."""

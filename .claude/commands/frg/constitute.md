@@ -251,7 +251,7 @@ Read representative source files across different parts of the codebase, until a
 Identify domain-specific concepts:
 - **Key entities**: What are the core business objects?
 - **Workflows**: What are the main user/system workflows?
-- **Business rules**: Any validation rules, calculations, or constraints visible in code?
+- **Business rules**: Any validation rules, calculations, or constraints visible in code? Two places that decide the same case in two ways, or a document that says otherwise: ask the user which holds, with both sources
 - **External integrations**: Third-party services, APIs, SDKs
 - **Authentication/Authorization**: How is auth handled?
 
@@ -296,7 +296,7 @@ Write principles, not inventories: a rule tells the reader what to do with code 
 | 3.1–3.3 | Type strictness and its rules; how errors are created, propagated and shown; every naming rule |
 | 3.4 | What must be tested, where tests live, the patterns |
 | 4.1.1, 4.2.1, 4.3.1 | The project's own ALWAYS, NEVER and PREFER rules |
-| 5 | `### 5.1 Key Entities` (the terms of the domain and what always holds between them; no list of tables or types), `### 5.2 Business Rules` (logic, validation and calculations that hold beyond one feature; one read only from the code is `[extracted]`, and the user confirms it in the review), `### 5.3 External Contracts` (what every change must respect: third-party constraints, auth; no list of endpoints) |
+| 5 | `### 5.1 Key Entities` (the terms of the domain and what always holds between them; no list of tables or types), `### 5.2 Business Rules` (logic, validation and calculations that hold beyond one feature; one read only from the code is `[extracted]` with its file and the mark `from code, not confirmed`, until the user confirms that rule in the review; approving the draft as a whole confirms none), `### 5.3 External Contracts` (what every change must respect: third-party constraints, auth; no list of endpoints) |
 | 6.5, 6.6 | How deprecated code is marked, what new code uses instead and when it is removed, not a list of every deprecated item; the project's own workflow rules |
 
 A section with nothing to say reads "None found." No `to populate_` line may remain: the other commands refuse to run while one does.
@@ -308,7 +308,7 @@ Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existin
 "I've drafted the project constitution (`constitution.md`; on a re-run: the changes to it, below). Please review it, especially:
 - **Section 2**: NON-NEGOTIABLE architecture rules
 - **Section 4.2.1**: the project's own NEVER DO list
-- **Section 5.2**: the business rules, above all those read only from the code: are they rules, or how it happens to work today?
+- **Section 5.2**: the business rules, above all those read only from the code: are they rules, or how it happens to work today? Name the ones you confirm; the others stay marked `from code, not confirmed`
 - **[Re-run only]**: the rules added, changed and removed, listed below
 - **[Greenfield only] Section 7**: Scaffolding guide and directory structure
 

@@ -159,6 +159,7 @@ Rules use these tags to indicate their origin:
 - `[universal]` — Applies to all projects. Pre-populated in template.
 - `[convention]` — Team convention discovered or decided during `/frg:constitute`.
 - `[extracted]` — Pattern extracted from existing codebase during `/frg:constitute`.
+- `from code, not confirmed` — A business rule read from the code that nobody has confirmed: used as it stands, asked about when something contradicts it.
 - `[enforced]` — Hard rule with automated checking (linting, type checking, hooks).
 - `[recommended]` — Best practice suggestion. Can be overridden with good reason.
 - `[greenfield-only]` — Only applies during initial project scaffolding.
