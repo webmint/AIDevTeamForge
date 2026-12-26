@@ -82,6 +82,11 @@ class AgentSharedRulesTest(unittest.TestCase):
         own = re.search(r"rules 2–\d+, pasted verbatim\]\n(\d+)\. ", read(os.path.join(commands, "frg", "fix.md"))).group(1)
         self.assertEqual(int(own), numbers[-1] + 1)
 
+    def test_nothing_is_added_that_nobody_needs(self):
+        rule = next(row for row in implementer_rules().split("\n") if row.startswith("11. "))
+        self.assertIn("no criterion, Done When or existing caller needs", rule)
+        self.assertIn("protection against data loss and the tests asked for stay", rule)
+
     def test_the_documentation_line_has_the_form_of_the_plan(self):
         mark = "`Docs: <feature> @ <version> - <source> - <what it settles>`"
         self.assertIn(mark, implementer_rules())

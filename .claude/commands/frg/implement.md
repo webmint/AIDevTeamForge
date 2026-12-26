@@ -182,7 +182,7 @@ You are executing Task [N] from an approved task breakdown.
 
 ## Rules
 1. Make ONLY the changes described above — nothing more, except consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (the seam task the plan's "Copies and Hubs" names, or, for a copy the plan missed, the extraction inside this task when it stays within this task's files and their direct consumers); otherwise stop and report the copy
-[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–10, pasted verbatim]
+[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–11, pasted verbatim]
 
 ## Reuse
 [The task's `Reuse` field: the plan's Reuse Map rows to use and the themes to fix; then as `_implement-pipeline.md` → "Reuse Section" says]

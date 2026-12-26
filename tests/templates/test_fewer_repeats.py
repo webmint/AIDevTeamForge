@@ -148,9 +148,9 @@ class WhoRunsWhichTests(unittest.TestCase):
         for sign in ("Run only this command: `[the test command of", "once, after your last edit", "to see a new test fail first", "Never the full suite", 'or no test runner: "none"', "the failing test files that its error output names"):
             self.assertIn(sign, rule)
         for name in ("frg/fix.md", "frg/implement.md"):
-            self.assertIn("rules 2–10, pasted verbatim", command(name), name)
+            self.assertIn("rules 2–11, pasted verbatim", command(name), name)
         self.assertRegex(command("_implement-pipeline.md"), r'repair agent\*\*: .*"Implementer Rules" 5 and 8')
-        self.assertRegex(command("_code-review.md"), r'"Implementer Rules" 2–10')
+        self.assertRegex(command("_code-review.md"), r'"Implementer Rules" 2–11')
         self.assertRegex(section("frg/fix.md", "## PHASE 7: Test Assessment"), r'"Implementer Rules" 8 with its command')
 
     def test_reviewers_run_no_suite(self):

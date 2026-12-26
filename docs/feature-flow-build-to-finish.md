@@ -73,6 +73,7 @@ A failed precondition stops the run with a "contract violation" message. If an e
 - before adding any new exported symbol, search the project for an existing one and report one "Reuse check" line per symbol (what was searched, what was found, and whether it was reused, extended or why it is new). Before copying a neighbour's pattern, count its copies; the second copy should become a shared helper instead;
 - follow the test rules (see "What a test must prove" below);
 - read the documentation of each library feature the change uses, once per task and for the installed version, also when the types compile: types confirm names, the documentation settles what happens at run time. The report has one line per feature, `Docs: <feature> @ <version> - <source> - <what it settles>`; when nothing was found the source is `unverified`, and you see what goes wrong if the assumption is wrong;
+- add no option, parameter, wrapper or helper that no criterion, done condition or existing caller needs; input checks, protection against data loss and the tests asked for stay;
 - use existing types instead of spelling the same shape again (a layer's own type that one place converts is allowed where the project keeps its layers apart).
 
 The search scopes and the project's register of shared definitions (the "canonical sources" in `.claude/quality-profile.json`) are written into the prompt, so the agent does not have to read the configuration. As soon as the agent finishes, its work is saved in a `[WIP] Task N: … — agent execution complete` commit.
