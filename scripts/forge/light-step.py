@@ -147,12 +147,15 @@ def check(project: str, page: str) -> int:
         paths += [":(exclude)docs", ":(exclude)scripts/forge"]
     names = {*git_read.changed_paths(repo, base, "--", *paths), *git_read.untracked(repo, *paths)}
     changed = {in_source(name, root) for name in names}
-    theirs = field(page, "Not mine")
-    folders = [in_source(entry, root) for entry in re.split(r"[\s,;`\"']+", theirs) if entry.endswith("/")]
-    changed = {name for name in changed if not is_named(theirs, name, root) and not any(name.startswith(entry) for entry in folders)}
+    changed |= beside(repo, base) if repo == project else set()
+    theirs, inside = field(page, "Not mine"), git_read.text(project, "rev-parse", "--show-prefix").strip()
+    folders = [in_source(quoted or plain, root) for quoted, plain in re.findall(r"[\"`]([^\"`]+/)[\"`]|([^\s,;`\"']+/)(?=[\s,;`\"']|$)", theirs)]
+    for name in sorted(changed):  # the user's: named from the project, or from the top of the repository as `git status` does
+        names = {name, os.path.normpath(os.path.join(inside, name)).replace(os.sep, "/")} if inside else {name}
+        if any(is_named(theirs, each, root) or each.startswith(tuple(folders)) for each in names):
+            changed.discard(name)
     plan = [in_source(path, root) for path in planned(page)]
     told = section(page, "Departures")
-    changed |= beside(repo, base) if repo == project else set()
     outside = sorted(name for name in changed if not is_named(told, name, root) and not any(covers(entry, name) for entry in plan))
     binding = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
     generated = (quality_profile.load(binding) if os.path.isfile(binding) else {}).get("generatedDirs") or []

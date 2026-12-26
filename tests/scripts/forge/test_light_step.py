@@ -117,6 +117,10 @@ class LightStep(unittest.TestCase):
         self.write("src/other.ts", "two\n")
         done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), "check", "specs/001-a", "--project", project], capture_output=True, text=True)
         self.assertEqual((done.returncode, [line for line in done.stdout.splitlines() if line.startswith("outside")]), (1, ["outside the plan: ../src/other.ts"]), done.stderr)
+        for mine in ("../src/other.ts", "`src/other.ts`", "../src/", '"../src/"'):  # from the project, or as git names it
+            self.write("app/specs/001-a/light-plan.md", PAGE.format(base=self.base, mine=mine, departures="none"))
+            done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), "check", "specs/001-a", "--project", project], capture_output=True, text=True)
+            self.assertNotIn("outside", done.stdout, mine)
 
     def test_bad_input_is_said(self):
         done = self.run_it("check", "specs/001-a", base="nothing")

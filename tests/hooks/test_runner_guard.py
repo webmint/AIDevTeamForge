@@ -315,6 +315,9 @@ class RunnerGuardTest(unittest.TestCase):
         for mine in ("src/my file.ts", "`src/my file.ts`, src/b.ts", '"src/my file.ts" src/b.ts'):
             self.page_of_proj(mine)
             self.assertEqual(self.commit_in(self.proj), 0, mine)
+        self.write("src/new dir/a.ts", "x\n")
+        self.page_of_proj('src/my file.ts, "src/new dir/"')
+        self.assertEqual(self.commit_in(self.proj), 0)
         self.page_of_proj("src/my")
         self.assertEqual(self.commit_in(self.proj), 2)
 
@@ -330,6 +333,10 @@ class RunnerGuardTest(unittest.TestCase):
         self.assertEqual(self.commit_in(self.proj, cwd=other), 0)
         for command in (f"git -C {other} commit -m x", f"cd {other} && git commit -m x", f'git -C "{other}" -c a.b=c commit -m x'):
             self.assertEqual(self.commit_in(self.proj, command), 0, command)
+        for command in ('cd "$ROOT" && git commit -m x', f"P={other}; cd $P && git commit -m x", f"cd {other} && git status; cd - && git commit -m x",
+                        f"(cd {other} && git log -1); git commit -m x"):  # not known where, or back in the project
+            self.assertEqual(self.commit_in(self.proj, command), 2, command)
+        self.assertEqual(self.commit_in(self.proj, f"(cd {other} && git commit -m x)"), 0)
         for command in ("git -C . commit -m x", "cd src && git commit -m x", "git -c a.b=c commit -m x", "git \\\n  commit -m x"):
             self.assertEqual(self.commit_in(self.proj, command), 2, command)
 

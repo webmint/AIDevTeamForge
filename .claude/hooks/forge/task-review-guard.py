@@ -39,8 +39,10 @@ def committed_in(command, cwd):
     for found in GIT_COMMIT.finditer(command):
         if "--dry-run" in found.group(2):
             continue
-        folder = cwd
-        moves = re.findall(rf"(?:^|[;&|(\n])\s*cd\s+({VALUE})", command[:found.start()]) + re.findall(rf"\s-C\s+({VALUE})", found.group(1))
+        folder, before = cwd, command[:found.start()]
+        while before != (before := re.sub(r"\([^()]*\)", " ", before)):  # a closed subshell moved nobody
+            pass
+        moves = re.findall(rf"(?:^|[;&|(\n])\s*cd\s+({VALUE})", before) + re.findall(rf"\s-C\s+({VALUE})", found.group(1))
         for move in moves:
             folder = os.path.join(folder, os.path.expanduser(move.strip("\"'")))
         folders.append(folder)
@@ -56,12 +58,14 @@ def is_listed(line, name):
     """Whether the page's line names this file as a whole, or a folder (`src/x/`) that holds it."""
     if re.search(rf"(?:^|[\s,;`\"']){re.escape(name)}(?=[\s,;`\"']|$)", line):
         return True
-    return any(entry.endswith("/") and name.startswith(entry) for entry in re.split(r"[\s,;`\"']+", line) if entry)
+    entries = re.findall(r"[\"`]([^\"`]+/)[\"`]|([^\s,;`\"']+/)(?=[\s,;`\"']|$)", line)
+    return any(name.startswith(quoted or plain) for quoted, plain in entries)
 
 
 def code_without_a_yes(folders, env, cwd):
     """The refusal when a light task without the user's yes has changed source files, else "". `folders`: where the
-    command commits; another repository, or another worktree with a branch of its own, is not judged."""
+    command commits; another repository, or another worktree with a branch of its own, is not judged; a folder nobody can name here
+    (a variable, `cd -`) counts as the project."""
     project = os.path.realpath(env.get("CLAUDE_PROJECT_DIR") or cwd)
     lacks = missing_yes(project)
     if not lacks or env.get("FORGE_RUNNER_GUARD", "").strip() == "0":
@@ -71,7 +75,7 @@ def code_without_a_yes(folders, env, cwd):
     users, root = field(open_page(project)[2], "Not mine"), config.get("SOURCE_ROOT")
     places = [project] + ([os.path.realpath(os.path.join(project, root))] if isinstance(root, str) and root.strip() not in ("", ".") else [])
     tops = {place: "".join(git_lines(place, "rev-parse", "--show-toplevel")) for place in places}
-    if not any("".join(git_lines(folder, "rev-parse", "--show-toplevel")) in tops.values() for folder in folders):
+    if not any("".join(git_lines(folder, "rev-parse", "--show-toplevel")) in ("", *tops.values()) for folder in folders):
         return ""
     for place in places:
         for line in git_lines(place, "status", "--porcelain", "--no-renames", "-uall", "--", "."):
