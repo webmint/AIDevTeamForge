@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Take Forge's rules out of a project's CLAUDE.md; they are in `.claude/rules/forge.md` now.
 
-    move_forge_rules.py <template dir> <project dir> [--dry-run] [--backup <dir>] [--choices <jsonl file>]
+    move_forge_rules.py <template dir> <project dir> [--backup <dir>] [--choices <jsonl file>]
 
 The sections that moved are the `##` headings of the template's `forge.md`. CLAUDE.md is judged part by part: the text
 under a `##` heading, and each `###` part. One line is printed for each part that is Forge's:
@@ -15,8 +15,8 @@ although forge.md has a rule on the same thing (Claude would read both), and a r
 deleted. A line of the project's own that forge.md says nothing about is no question.
 
 A section of the project's own that only shares a name with Forge's is passed over. "Once shipped" is read from the git
-history of CLAUDE.template.md; without a full one, the project's baseline stands in for it. The parts leave the baseline
-in any case, so the merge that follows takes what stays for the project's own text, and nothing is named twice.
+history of CLAUDE.template.md; without a full one nothing is changed, for the project's baseline may hold its own words
+too. The baseline stays: the merge that follows leaves these parts out of it.
 
 Runs from `update.sh`; not installed into projects. Exit 1 on an error; run it again then.
 """
@@ -184,7 +184,6 @@ def point(text, line, after):
 
 
 def main(argv):
-    dry = "--dry-run" in argv
     backup = argv[argv.index("--backup") + 1] if "--backup" in argv else None
     choices = argv[argv.index("--choices") + 1] if "--choices" in argv else None
     template, project = [a for a in argv if not a.startswith("--") and a not in (backup, choices)][:2]
@@ -192,7 +191,7 @@ def main(argv):
     base_path = os.path.join(project, ".claude", ".baseline", "CLAUDE.md")
     if not os.path.isfile(path):
         return 0
-    if not dry and not (os.path.isfile(os.path.join(project, RULES)) and read(os.path.join(project, RULES)).strip()):
+    if not (os.path.isfile(os.path.join(project, RULES)) and read(os.path.join(project, RULES)).strip()):
         print(f"{RULES} is not in the project")
         return 1
     forge_md = parts(read(os.path.join(template, RULES)))
@@ -201,26 +200,26 @@ def main(argv):
     fresh = [line for line in read(os.path.join(template, TEMPLATE)).split("\n") if line.strip()]
     at = next(i for i, line in enumerate(fresh) if RULES in line)
     text, base = read(path), read(base_path) if os.path.isfile(base_path) else ""
-    new, gone, kept, back = judge(text, base, moved, shipped(template) or [base], now)
+    texts = shipped(template)
+    if not texts:
+        print("this copy of Forge has no full git history (an archive or a shallow clone): use a full clone")
+        return 1
+    new, gone, kept, back = judge(text, base, moved, texts, now)
     if base or gone:
         new = point(new, fresh[at], fresh[at - 1])
-    if not dry:
-        if new != text:
-            if backup:
-                os.makedirs(backup, exist_ok=True)
-                shutil.copy2(path, os.path.join(backup, "CLAUDE.md"))
-            write(path, new)
-        stripped = point(without(base, moved), fresh[at], fresh[at - 1])
-        if base and stripped != base:
-            write(base_path, stripped)
-        if choices:
-            with open(choices, "a", encoding="utf-8", errors="surrogateescape") as out:
-                records = [{"kind": "rule", "file": "CLAUDE.md", "part": part, "yours": line, "forges": rule}
-                           for part, pairs in kept.items() for line, rule in pairs if rule]
-                records += [{"kind": "back", "part": part, "forges": rule} for part, rules in back.items() for rule in rules]
-                sections = {name for part in [*gone, *kept] for name in part.split(" → ")}
-                records += [{"kind": "moved", "name": name} for name in sorted(sections)]
-                out.writelines(json.dumps(one) + "\n" for one in records)
+    if choices:   # before the files change: a stop in between loses no question
+        with open(choices, "a", encoding="utf-8", errors="surrogateescape") as out:
+            records = [{"kind": "rule", "file": "CLAUDE.md", "part": part, "yours": line, "forges": rule}
+                       for part, pairs in kept.items() for line, rule in pairs if rule]
+            records += [{"kind": "back", "part": part, "forges": rule} for part, rules in back.items() for rule in rules]
+            sections = {name for part in [*gone, *kept] for name in part.split(" → ")}
+            records += [{"kind": "moved", "name": name} for name in sorted(sections)]
+            out.writelines(json.dumps(one) + "\n" for one in records)
+    if new != text:
+        if backup:
+            os.makedirs(backup, exist_ok=True)
+            shutil.copy2(path, os.path.join(backup, "CLAUDE.md"))
+        write(path, new)
     for label, names in (("MOVED", gone), ("KEPT", kept), ("BACK", back)):
         for name in names:
             print(f"{label}|{name}")

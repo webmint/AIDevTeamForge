@@ -99,7 +99,7 @@ class MoveForgeRulesTest(unittest.TestCase):
         self.given(filled(OLD), filled(OLD))
         self.assertEqual(self.move("--backup", self.backup), ["MOVED|Key Rules → Always", "MOVED|Key Rules → Never", "MOVED|Storage"])
         self.assertEqual(self.claude(), filled(NEW))
-        self.assertEqual(self.read(self.project, BASELINE), filled(NEW))
+        self.assertEqual(self.read(self.project, BASELINE), filled(OLD), "the merge that follows needs it")
         self.assertEqual(self.read(self.backup, "CLAUDE.md"), filled(OLD))
 
     def test_an_older_shipped_text_and_no_baseline(self):
@@ -126,8 +126,8 @@ class MoveForgeRulesTest(unittest.TestCase):
         ours = "1. **Never guess** — if unsure how code works, read it, OUR WORDS"
         self.assertIn(f"## Key Rules\n\n### Never\n{ours}\n2. **No merge on Friday** says the team\n\n## Commit", self.claude())
         self.assertNotIn("### Always", self.claude())
-        self.assertEqual(self.read(self.project, BASELINE), filled(NEW), "what stays is the project's own text for the merge")
         self.assertEqual((pairs, back), ([(ours, "1. **Never guess**")], []), "only a rule that forge.md has too is a question")
+        self.write(self.project, BASELINE, filled(NEW))   # as the merge leaves it
         self.assertEqual(self.moved(), ([], [], []), "nothing is named twice")
 
     def test_a_rule_added_under_forges_heading_stays_alone(self):
@@ -163,6 +163,7 @@ class MoveForgeRulesTest(unittest.TestCase):
         said, _, back = self.moved()
         self.assertEqual([line for line in said if line.startswith("BACK")], ["BACK|Key Rules → Never"])
         self.assertEqual(back, ["1. **Never guess**"])
+        self.write(self.project, BASELINE, filled(NEW))
         self.assertEqual(self.moved(), ([], [], []))
 
     def test_a_section_of_the_project_that_shares_a_name_is_passed_over(self):
@@ -202,17 +203,34 @@ class MoveForgeRulesTest(unittest.TestCase):
         self.assertEqual(len(self.move()), 3)
         self.assertEqual(self.claude().replace("\r\n", "\n"), filled(NEW))
 
-    def test_the_baseline_is_enough_without_a_git_history(self):
-        subprocess.run(["rm", "-rf", os.path.join(self.template, ".git")], check=True)
+    def test_without_a_git_history_nothing_is_moved(self):
+        os.rename(os.path.join(self.template, ".git"), os.path.join(self.template, "gone"))
         self.given(filled(OLD), filled(OLD))
-        self.assertEqual(len(self.move()), 3)
-        self.assertEqual(self.claude(), filled(NEW))
+        self.assertIn("no full git history", self.move(code=1)[0])
+        self.assertEqual((self.claude(), self.read(self.project, BASELINE)), (filled(OLD), filled(OLD)))
 
-    def test_a_text_no_source_knows_stays(self):
-        subprocess.run(["rm", "-rf", os.path.join(self.template, ".git")], check=True)
-        self.given(filled(OLD), filled(OLD).replace("**Never", "**An older never"))
-        self.assertIn("KEPT|Key Rules → Never", self.move())
-        self.assertIn("1. **Never guess** — if unsure how code works", self.claude())
+    def test_a_code_block_of_ours_in_a_moved_section_stays_whole(self):
+        """Forge's part has a block too, so a fence alone does not tell whose it is."""
+        forges = "\n```\n{\n  make lint\n}\n```\n"
+        old = OLD.replace("is complete\n", "is complete\n" + forges)
+        for text in (old, NEW):
+            self.write(self.template, TEMPLATE, text)
+            self.git("commit", "-qam", "c")
+        block = "\n```\n{\n  make deploy\n}\n```\n"
+        self.given(filled(old).replace(forges, forges + block), filled(old))
+        self.move()
+        self.assertIn("### Always\n" + block, self.claude())
+        self.assertNotIn("make lint", self.claude())
+
+    def test_a_part_in_our_own_words_is_put_to_the_user(self):
+        """The heading is ours too, so neither the baseline nor Forge's old texts have this part."""
+        ours = "1. **Never guess** here"
+        self.given(filled(OLD).replace("### Never\n1. **Never guess** — if unsure how code works, read it", "### Forbidden\n" + ours), filled(OLD))
+        choices = self.backup + "-choices"
+        self.move("--choices", choices)
+        self.assertIn(ours, self.claude())
+        with open(choices, encoding="utf-8") as handle:
+            self.assertIn(ours, [json.loads(line).get("yours") for line in handle])
 
     def test_left_alone(self):
         for text in ("# Demo\n\nMine.\n", filled(NEW)):
@@ -221,11 +239,6 @@ class MoveForgeRulesTest(unittest.TestCase):
             self.assertEqual(self.claude(), text)
         os.remove(os.path.join(self.project, "CLAUDE.md"))
         self.assertEqual(self.move(), [])
-
-    def test_a_dry_run_writes_nothing(self):
-        self.given(filled(OLD), filled(OLD))
-        self.assertEqual(len(self.move("--dry-run")), 3)
-        self.assertEqual((self.claude(), self.read(self.project, BASELINE)), (filled(OLD), filled(OLD)))
 
     def test_nothing_leaves_before_the_rules_file_is_there(self):
         self.given(filled(OLD), filled(OLD))

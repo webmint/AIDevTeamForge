@@ -82,6 +82,8 @@ class MergeDerivedTest(unittest.TestCase):
         config = {**CONFIG, **(config or {})}
         self.write(self.project, TARGET, mine)
         self.write(self.root, "base", filled(OLD) if baseline is None else baseline)
+        if baseline == "":
+            os.remove(os.path.join(self.root, "base"))
         self.write(self.root, "new", filled(self.read(self.template, SOURCE) if new is None else new, **config))
         self.write(self.root, "config", json.dumps(config))
         choices = os.path.join(self.root, "choices")
@@ -89,7 +91,7 @@ class MergeDerivedTest(unittest.TestCase):
             os.remove(choices)
         at = lambda name: os.path.join(self.root, name)
         done = subprocess.run([sys.executable, TOOL, self.template, self.project, SOURCE, TARGET, "--config", at("config"), "--baseline",
-                               at("base"), "--new", at("new"), "--choices", choices], capture_output=True, text=True)
+                               at("base"), "--new", at("new"), "--choices", choices, "--backup", at("backup")], capture_output=True, text=True)
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
         pairs = [json.loads(line) for line in self.read(self.root, "choices").splitlines()] if os.path.exists(choices) else []
         text = self.read(self.project, TARGET)
@@ -110,7 +112,8 @@ class MergeDerivedTest(unittest.TestCase):
     def test_a_project_line_in_the_baseline_that_the_template_never_touched_stays(self):
         ours = "1. Read the runbook of the house first"
         mine = filled(OLD).replace("1. Read the existing pipelines before you change one", ours)
-        self.assertEqual(self.merge(mine, baseline=mine)[:2], (filled(NEW).replace("1. Read the existing pipelines before you change one", ours), []))
+        self.assertEqual(self.merge(mine, baseline=mine)[:2], (filled(NEW).replace("1. Read the existing pipelines before you change one", ours),
+                                                              [(ours, "1. Read the existing pipelines before you change one")]))
 
     def test_added_lines_and_forges_changes_beside_them_need_nobody(self):
         mine = filled(OLD).replace("- The pipeline runs", "5. Deploys go through the release job\n6. Friday is no release day\n\n- The pipeline runs")
@@ -121,8 +124,8 @@ class MergeDerivedTest(unittest.TestCase):
 
     def test_tools_take_both_changes(self):
         text, pairs, _ = self.merge(filled(OLD).replace("tools: Read, Edit, Write", "tools: Read, Edit, Write, mcp__figma__*"))
-        self.assertIn("tools: Read, Bash, mcp__figma__*\n", text)
-        self.assertEqual(pairs, [])
+        self.assertIn("tools: Read, mcp__figma__*, Bash\n", text)
+        self.assertEqual(pairs, [("tools: Read, Edit, Write, mcp__figma__*", "tools: Read, mcp__figma__*, Bash")], "a composed line is shown")
 
     def test_a_new_last_item_of_forge_comes_before_a_section_of_ours(self):
         self.ship(NEW + "- A failed run tells the team\n")
@@ -132,18 +135,14 @@ class MergeDerivedTest(unittest.TestCase):
 
     def test_a_field_written_anew_is_still_that_field(self):
         text, _, _ = self.merge(filled(OLD).replace("tools: Read, Edit, Write", "tools: Read, mcp__figma__*, mcp__tracker__*, mcp__browser__*"))
-        self.assertIn("tools: Read, Bash, mcp__figma__*, mcp__tracker__*, mcp__browser__*\n", text)
+        self.assertIn("tools: Read, mcp__figma__*, mcp__tracker__*, mcp__browser__*, Bash\n", text)
         self.assertEqual(text.count("tools:"), 1)
 
-    def test_an_older_wording_of_forge_goes_where_the_template_is_back_at_the_text_before(self):
-        self.ship(OLD)
-        text, _, _ = self.merge(filled(OLD).replace("4. Keep each pipeline short, for the developer who waits", "4. Never print a secret"))
-        self.assertEqual(text, filled(OLD))
-
-    def test_two_changes_in_different_places_of_a_line(self):
-        text, pairs, _ = self.merge(filled(OLD).replace("3. Pin the versions", "3. Pin and list the versions"))
-        self.assertIn("3. Pin and list the versions of every dependency in the pipeline by digest, never by tag\n", text)
-        self.assertEqual(pairs, [])
+    def test_no_line_is_composed_of_both_sides(self):
+        ours = "3. Pin and list the versions of every dependency in the pipeline"
+        text, pairs, _ = self.merge(filled(OLD).replace("3. Pin the versions of every dependency in the pipeline", ours))
+        self.assertIn(ours + "\n", text)
+        self.assertEqual(pairs, [(ours, "3. Pin the versions of every dependency in the pipeline by digest, never by tag")])
 
     def test_a_line_both_changed_in_one_place_keeps_ours_and_is_named(self):
         ours = "3. Pin the versions of every dependency in the pipeline by its tag"
@@ -156,12 +155,12 @@ class MergeDerivedTest(unittest.TestCase):
         self.assertNotIn("Pin the versions", text)
         self.assertIn("2. Test every change in a branch before merging to main\n4. Never print a secret\n", text, "its numbers are the project's")
 
-    def test_a_newer_text_of_forge_carried_over_by_hand_is_forges(self):
+    def test_a_newer_text_of_forge_carried_over_by_hand_is_asked_about(self):
         """The baseline is two releases old, and the project already took a line of the release between."""
         self.ship(NEW.replace("4. Never print a secret", "4. Never print or store a secret in the pipeline"))
-        mine = filled(OLD).replace("4. Keep each pipeline short, for the developer who waits", "4. Never print a secret") + "\n## Ours\n\n- Deploys by hand\n"
-        text, pairs, _ = self.merge(mine)
-        self.assertEqual((text, pairs), (filled(self.read(self.template, SOURCE)) + "\n## Ours\n\n- Deploys by hand\n", []))
+        text, pairs, _ = self.merge(filled(OLD).replace("4. Keep each pipeline short, for the developer who waits", "4. Never print a secret"))
+        self.assertIn("4. Never print a secret\n", text)
+        self.assertEqual(pairs, [("4. Never print a secret", "4. Never print or store a secret in the pipeline")])
 
     def test_values_come_from_the_config_and_a_replaced_one_is_named(self):
         text, _, said = self.merge(filled(OLD), config={"BRANCH": "dev", "PATHS": "- `app/`"})
@@ -202,11 +201,140 @@ class MergeDerivedTest(unittest.TestCase):
         first = self.merge(filled(OLD).replace("3. Pin the versions of every dependency in the pipeline", ours) + "\n## Ours\n\n- Deploys by hand\n")[0]
         self.assertEqual(self.merge(first, baseline=filled(NEW))[:2], (first, []))
 
-    def test_without_a_git_history_the_baseline_is_the_start(self):
-        subprocess.run(["rm", "-rf", os.path.join(self.template, ".git")], check=True)
-        text, pairs, _ = self.merge(filled(OLD).replace("3. Pin the versions of every", "3. Pin all versions of every") + "\n- Ours\n")
-        self.assertIn("4. Never print a secret", text)
-        self.assertTrue(text.endswith("\n- Ours\n"))
+    def test_without_the_full_history_nothing_is_written(self):
+        mine = filled(OLD) + "\n- Ours\n"
+        full = self.template
+        self.template = os.path.join(self.root, "shallow")
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "file://" + full, self.template], check=True, capture_output=True)
+        text, pairs, said = self.merge(mine, code=1)
+        self.assertEqual((text, pairs), (mine, []))
+        self.assertIn("no full git history", said)
+        self.template = full
+        os.rename(os.path.join(full, ".git"), os.path.join(self.root, "gone"))
+        self.assertEqual(self.merge(mine, code=1)[0], mine)
+
+    def unchanged(self, added):
+        """The template did not change: the file stays byte for byte. Then Forge adds a last line: ours stay whole."""
+        for old, new in ((filled(NEW), NEW), (filled(NEW), NEW + "- A failed run tells the team\n")):
+            self.ship(new + "\n")   # a last blank line is no difference
+            mine = old + added
+            text, _, _ = self.merge(mine, baseline=old)
+            self.assertTrue(text.endswith(added), text)
+            if new == NEW:
+                self.assertEqual(text, mine)
+
+    def test_fences_braces_and_rules_of_ours_stay(self):
+        for block in ('\n## Deploy config\n\n```json\n{\n  "region": "eu"\n}\n```\n', "\n## Go\n\n```sh\ngo() {\n  make\n}\n```\n",
+                      "\n---\n\n***\n\n[\n  1\n]\n", "\n## Twice\n\n- a\n- a\n\n\n- a\n"):
+            with self.subTest(block):
+                self.unchanged(block)
+
+    def test_words_that_forge_once_shipped_stay_where_the_project_put_them(self):
+        rule, other = "1. Read the existing pipelines before you change one\n", "2. Test every change in a branch before merging to main\n"
+        text = filled(NEW)
+        for name, mine in {
+            "moved under a heading of ours": text.replace(rule, "").replace("## Rules\n", "## First of all\n\n" + rule + "\n## Rules\n"),
+            "repeated in a section of ours": text + "\n## Ours\n\n" + rule,
+            "in another order": text.replace(rule + other, other + rule),
+            "put back": text.replace("4. Never print a secret\n", "4. Never print a secret\n5. Keep each pipeline short, for the developer who waits\n"),
+            "put back word for word": text.replace("4. Never print a secret\n", "4. Keep each pipeline short, for the developer who waits\n"),
+            "a section with a title of Forge's": text + "\n## Rules\n\n- Ours\n",
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.merge(mine, baseline=text)[:2], (mine, []))
+
+    def test_a_line_of_ours_never_goes_under_another_heading_or_item(self):
+        style = "## Style\n\n- Name every job after what it does\n- Short lines\n\n"
+        old = OLD.replace("## Rules\n", style + "## Rules\n").replace("3. Pin the versions of every dependency in the pipeline\n", "3. Pin the versions of every dependency in the pipeline\n   - and of every image\n")
+        self.ship(old)
+        self.ship(OLD.replace("3. Pin the versions of every dependency in the pipeline\n", ""))
+        ours = "- Jobs of the billing team start with `bil-`"
+        for ours, mine, stays in ((ours, filled(old).replace("- Short lines\n", "- Short lines\n" + ours + "\n"), "## Style"),
+                                  ("   - except in the sandbox", filled(old).replace("   - and of every image\n", "   - and of every image\n   - except in the sandbox\n"), "3. Pin the versions")):
+            with self.subTest(ours):
+                text, pairs, _ = self.merge(mine, baseline=filled(old))
+                self.assertIn(ours + "\n", text)
+                self.assertIn(stays, text)
+                self.assertTrue(pairs)
+
+    def test_a_line_rewritten_beyond_likeness_is_still_asked_about(self):
+        text, pairs, _ = self.merge(filled(OLD).replace("4. Keep each pipeline short, for the developer who waits", "4. Ten minutes at most"))
+        self.assertIn("4. Ten minutes at most\n", text)
+        self.assertEqual(pairs, [("4. Ten minutes at most", "4. Never print a secret")])
+
+    def test_a_new_rule_arrives_when_the_project_had_deleted_what_forge_deletes_too(self):
+        """The new template is then the text most like the file; that is no sign that the project took it over."""
+        gone = "3. Pin the versions of every dependency in the pipeline\n4. Keep each pipeline short, for the developer who waits\n"
+        self.ship(OLD.replace(gone, "3. Never print a secret\n"))
+        text, pairs, _ = self.merge(filled(OLD).replace(gone, ""))
+        self.assertTrue("Never print a secret" in text or any("Never print a secret" in one[1] for one in pairs), text)
+
+    def test_a_rule_that_may_never_have_arrived_is_asked_about(self):
+        """The file took lines of a later version by hand, but not its new rule: nobody said whether on purpose."""
+        rule = "- A failed run tells the team\n"
+        self.ship(NEW + "- Cache what is slow\n" + rule + "- Sign every image\n")
+        text, pairs, _ = self.merge(filled(NEW) + "- Cache what is slow\n- Sign every image\n")
+        self.assertNotIn(rule, text)
+        self.assertEqual(pairs, [("", rule.strip())])
+
+    def test_a_value_is_not_replaced_when_the_baseline_was_edited(self):
+        mine = filled(OLD).replace("1. Read the existing pipelines", "1. Read all pipelines")
+        text, pairs, said = self.merge(mine, baseline=mine, config={"BRANCH": "dev"})
+        self.assertIn("before merging to main", text)
+        self.assertIn(("2. Test every change in a branch before merging to main", "2. Test every change in a branch before merging to dev"), pairs)
+        self.assertNotIn("VALUE|", said)
+
+    def test_a_new_section_of_forge_comes_after_our_last_items(self):
+        self.ship(NEW + "\n## Reports\n\n- One line each\n")
+        self.assertEqual(self.merge(filled(OLD) + "- Ours\n")[:2], (filled(NEW) + "- Ours\n\n## Reports\n\n- One line each\n", []))
+
+    def test_a_file_without_a_saved_baseline_starts_from_the_nearest_shipped_text(self):
+        mine = filled(OLD).replace("4. Keep each pipeline short, for the developer who waits\n", "").rstrip("\n") + "\n- Ours\n"
+        text, pairs, _ = self.merge(mine, baseline="")
+        self.assertIn("- The pipeline runs on every pull request\n- Ours\n", text)
+        self.assertIn("by digest, never by tag\n", text)
+        self.assertTrue(any("4. Never print a secret" in one[1] for one in pairs), "whether the project deleted it is not known")
+        self.assertEqual(self.read(self.root, "base"), filled(NEW))
+        own = "---\nname: ops\n---\n\nOur own agent of that name.\n"
+        self.assertEqual(self.merge(own, baseline="", code=1)[0], own)
+
+    def test_a_change_of_forge_in_claude_md_arrives_when_the_rules_move_out(self):
+        """The saved baseline still has the rules; without them it is a text Forge shipped, and the start is known."""
+        source, old = ".claude/templates/CLAUDE.template.md", "# C\n\nIntro.\n\n## Rules\n\n- Never guess\n\n## Links\n\n- [Memory](/memory.md)\n"
+        new = "# C\n\nIntro.\n\nThe rules: `.claude/rules/forge.md`.\n\n## Links\n\n- [Memory](memory.md)\n"
+        self.write(self.template, ".claude/rules/forge.md", "# Forge\n\n## Rules\n\n- Never guess\n")
+        for text in (old, new):
+            self.write(self.template, source, text)
+            self.git("add", "-A")
+            self.git("commit", "-qm", "c")
+        sys.path.insert(0, os.path.join(REPO, "tools"))
+        import merge_derived as tool
+        mine = new.replace("](memory", "](/memory") + "- Ours\n"
+        text, records, _ = tool.merge(self.template, source, "CLAUDE.md", mine, old, new, {})
+        self.assertEqual((text, records), (new + "- Ours\n", []))
+
+    def test_what_changes_is_saved_before(self):
+        mine = filled(OLD) + "\n- Ours\n"
+        self.merge(mine)
+        self.assertEqual(self.read(self.root, "backup/" + TARGET), mine)
+        self.assertEqual(self.read(self.root, "base"), filled(NEW))
+
+    def test_the_last_check_refuses_a_merge_that_loses_or_moves_a_line(self):
+        sys.path.insert(0, os.path.join(REPO, "tools"))
+        import merge_derived as tool
+        base, mine = ["# A", "", "- a", "", "# B", "", "- b"], ["# A", "", "- a", "- ours", "```", "x", "```", "", "", "# B", "", "- b", "- b"]
+        self.assertEqual(tool.merge_lines(mine, base, base)[0], mine)
+        spoil = {"a word": lambda out: [one for one in out if one != "- ours"], "a fence": lambda out: out[:4] + out[5:], "a blank line": lambda out: out[:7] + out[8:],
+                 "a repeated line": lambda out: out[:-1], "the order": lambda out: out[:3] + ["```", "x", "```", "- ours"] + out[7:],
+                 "the heading": lambda out: [one for one in out if one != "- ours"] + ["- ours"]}
+        self.assertEqual(tool.lost(["```", "a", "ours", "```"], ["```", "a", "```"], [tool.Change(0, 1, []), tool.Change(2, 3, [])], ["a", "ours"]), "ours")
+        join = tool.join
+        self.addCleanup(setattr, tool, "join", join)
+        for name, change in spoil.items():
+            with self.subTest(name):
+                tool.join = lambda *args, change=change: change(join(*args))
+                with self.assertRaisesRegex(ValueError, "lost or moved"):
+                    tool.merge_lines(mine, base, base)
 
     def test_the_nearest_shipped_text_of_an_edited_copy(self):
         self.write(self.root, "copy", OLD.replace("{{BRANCH}}", "dev"))

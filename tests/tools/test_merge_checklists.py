@@ -203,12 +203,6 @@ class MergeChecklistsTest(unittest.TestCase):
         text, _ = self.run_tool(NEW.replace("- **TR-05** Fifth rule. — field\n", ""))
         self.assertIn("- **TR-05** Sixth rule for the other half.", text)
 
-    def test_a_dry_run_leaves_no_pairs(self):
-        self.release(NEW.replace("Fifth rule.", self.FORGES))
-        _, report = self.run_tool(OLD + self.OWN + self.CLOSE, "--dry-run", "--choices", self.choices())
-        self.assertIn("not added, resemble yours: 1", report)
-        self.assertEqual(self.pairs(), [])
-
     def test_an_item_of_a_lens_goes_to_its_lens(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("merge_checklists", TOOL)
@@ -255,9 +249,9 @@ class MergeChecklistsTest(unittest.TestCase):
     def test_a_file_that_cannot_be_written_is_reported_and_unchanged(self):
         write(self.project, OLD)
         os.chmod(os.path.join(self.project, NAME), 0o444)
-        done = subprocess.run([sys.executable, TOOL, self.template, self.project], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, TOOL, self.template, self.project, "--choices", self.choices()], capture_output=True, text=True)
         self.assertEqual(done.returncode, 1)
-        self.assertIn("task-review.md: not updated", done.stdout)
+        self.assertIn("task-review.md: ", self.pairs()[0]["text"])
         self.assertEqual(read_bytes(self.project), OLD.encode("utf-8"))
         self.assertEqual([n for n in os.listdir(os.path.dirname(os.path.join(self.project, NAME))) if n.startswith("tmp")], [])
 
@@ -265,18 +259,18 @@ class MergeChecklistsTest(unittest.TestCase):
         shallow = os.path.join(os.path.dirname(self.project), "shallow")
         subprocess.run(["git", "clone", "-q", "--depth", "1", "file://" + self.template, shallow], check=True)
         self.template = shallow
-        text, report = self.run_tool(OLD)
+        text, _ = self.run_tool(OLD, "--choices", self.choices())
         self.assertEqual(text, OLD)
-        self.assertIn("not compared", report)
+        self.assertEqual([one["kind"] for one in self.pairs()], ["undone"])
 
     def test_without_history_nothing_changes(self):
         archive = tempfile.TemporaryDirectory()
         self.addCleanup(archive.cleanup)
         write(archive.name, NEW)
         self.template = archive.name
-        text, report = self.run_tool(OLD)
+        text, _ = self.run_tool(OLD, "--choices", self.choices())
         self.assertEqual(text, OLD)
-        self.assertIn("not compared", report)
+        self.assertEqual([one["kind"] for one in self.pairs()], ["undone"])
 
 
 class ReleasedChecklists(unittest.TestCase):

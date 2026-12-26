@@ -61,7 +61,7 @@ class FinishUpdateTest(unittest.TestCase):
         for name in ("specs/001-a/plan.md", "docs/decisions/1.md", "CHANGELOG.md", "scripts/forge/x.py", ".claude/rules/forge.md"):
             self.write(self.project, name, "/run-task .claude/commands/plan.md\n")
         said, text = self.finish(*NAMES)
-        self.assertEqual(said, "0|2|.claude/.update-backup/x/to-finish.md")
+        self.assertEqual(said, "LEFT|0|2|.claude/.update-backup/x/to-finish.md|")
         self.assertIn("- `docs/guide.md`: `/run-task` → `/frg:implement` (line 1); `/tidy` → gone (line 3); `.claude/commands/plan.md` → "
                       "`.claude/commands/frg/plan.md` (line 3); `CLAUDE.md → Key Rules` → `.claude/rules/forge.md → Key Rules` (line 5)", text)
         self.assertIn("write them so:\n`CLAUDE.md`. Other", text)
@@ -70,17 +70,38 @@ class FinishUpdateTest(unittest.TestCase):
         with open(os.path.join(self.project, "docs/guide.md"), encoding="utf-8") as handle:
             self.assertEqual(handle.read(), guide)
 
+    def test_every_file_is_searched_or_named(self):
+        subprocess.run(["git", "init", "-q", self.project], check=True)
+        for name in ("docs/довідка.md", "docs/exchange-rates.md", "docs/closed.md"):
+            self.write(self.project, name, "Start with /run-task.\n")
+        os.chmod(os.path.join(self.project, "docs/closed.md"), 0)
+        said, text = self.finish(*NAMES)
+        self.assertIn("`docs/довідка.md`", text)
+        self.assertIn("`docs/exchange-rates.md`", text)
+        if os.geteuid():
+            self.assertIn("UNREAD|docs/closed.md: Permission denied", said)
+
+    def test_a_client_folder_with_its_own_repository_is_not_searched(self):
+        for name in ("docs/a.md", "client/docs/a.md", "client/.git/HEAD"):
+            self.write(self.project, name, "Start with /run-task.\n")
+        text = self.finish(*NAMES)[1]
+        self.assertIn("`docs/a.md`", text)
+        self.assertNotIn("client/", text)
+
     def test_all_pairs_stand_under_one_question(self):
         said, text = self.finish(
             {"kind": "rule", "file": "CLAUDE.md", "part": "P", "yours": "- The plan approves itself", "forges": "- The user approves the plan"},
             {"kind": "line", "file": ".claude/agents/a.md", "yours": "ours a", "forges": "theirs a"},
             {"kind": "item", "file": ".claude/checklists/c.md", "key": "TR-05", "at": "TR-40", "new_id": "TR-905", "yours": "- ours i", "forges": "- theirs i"},
-            {"kind": "back", "part": "P", "forges": "2. Lint"}, {"kind": "setting", "text": "S1"})
-        self.assertEqual(said.split("|")[:2], ["5", "0"])
+            {"kind": "back", "part": "P", "forges": "2. Lint"}, {"kind": "setting", "text": "S1"}, {"kind": "setting", "text": "S1"},
+            {"kind": "value", "file": "CLAUDE.md", "yours": "pnpm e2e", "forges": "npm e2e"},
+            {"kind": "combined", "file": ".claude/agents/a.md", "yours": "tools: A", "forges": "tools: A, B"})
+        self.assertEqual(said.split("|")[1:3], ["7", "0"])
+        self.assertTrue(said.endswith("|CLAUDE.md, .claude/agents/a.md, .claude/checklists/c.md"), said)
         self.assertEqual(text.count("One question"), 1)
         self.assertIn("no answer means none", text)
         for sign in ("- ours: - The plan approves itself\n- Forge's: - The user approves the plan", "- ours: ours a\n- Forge's: theirs a",
-                     "```\nTR-05 TR-40\n```", "Beside ours: `TR-05 TR-905`", "- 2. Lint", "- S1"):
+                     "```\nTR-05 TR-40\n```", "Beside ours: `TR-05 TR-905`", "- 2. Lint", "- S1", "- ours: pnpm e2e\n- the config's: npm e2e", "ours was `tools: A`, now `tools: A, B`"):
             self.assertIn(sign, text)
 
     def test_a_replaced_file_counts_only_when_somebody_had_edited_it(self):
@@ -95,7 +116,7 @@ class FinishUpdateTest(unittest.TestCase):
                    "print('enforcement-map: Q-1: gate text `### 1.6: Open Themes Touched` is not in any gate file that is on')\nprint('enforcement-map: old')\nraise SystemExit(1)\n")
         self.write(self.project, ".claude/commands/frg/plan.md", "### 1.4: Open Themes Touched\n### 1.5: Other\n")
         said, text = self.finish({"kind": "map", "text": "enforcement-map: old"})
-        self.assertEqual(said.split("|")[:2], ["0", "1"])
+        self.assertEqual(said.split("|")[1:3], ["0", "1"])
         self.assertIn("is on; the heading is now `### 1.4: Open Themes Touched`", text)
         self.assertNotIn("- old", text)
 

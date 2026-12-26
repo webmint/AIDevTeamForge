@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Bring a project's gate checklists up to the template without touching what the project wrote.
 
-    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>] [--choices <jsonl file>]
+    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>] [--choices <jsonl file>] [--short]
+
+`--short` prints how many items instead of their ids.
 
 Checklists are project-owned: `/frg:finalize` and `/frg:audit` add items to them and people edit them. So only an item
 (or a header line) whose text is still one that the template itself once shipped is brought to the template's current
@@ -241,15 +243,15 @@ def main(argv):
         return 0
     path_of_record = os.path.join(folder, DELIVERED)
     old_text = read(path_of_record) if os.path.exists(path_of_record) else ""
-    record, open_pairs = read_record(old_text), {}
+    record, open_pairs, undone = read_record(old_text), {}, []
     for name in sorted(os.listdir(os.path.join(template, FOLDER))):
         path = os.path.join(folder, name)
         if not name.endswith(".md") or not os.path.exists(path):
             continue
         shipped = history(template, name)
         if shipped is None:
-            print("not compared: this copy of Forge has no full git history; see CHANGELOG.md for items to copy")
-            return 0
+            undone.append("this copy of Forge has no full git history (an archive or a shallow clone): use a full clone")
+            break
         try:
             current, new = read(path), read(os.path.join(template, FOLDER, name))
             text, now, done, pairs = merge(current, new, shipped, record)
@@ -259,13 +261,13 @@ def main(argv):
                     shutil.copy2(path, os.path.join(backup, FOLDER, name))
                 write(path, text)
         except (OSError, UnicodeError) as error:
-            print(f"{name}: not updated ({error})")
+            undone.append(f"{name}: {error}")
             failed = True
             continue
         record = now
         if pairs:
             open_pairs[name] = pairs
-        facts = [f"{label} {', '.join(done[what])}" for label, what in
+        facts = [f"{label} {len(done[what]) if '--short' in argv else ', '.join(done[what])}" for label, what in
                  (("updated", "updated"), ("added", "added"), ("removed", "removed"),
                   ("yours kept, the template's text differs:", "kept"),
                   ("you already have, under another id:", "elsewhere")) if done[what]]
@@ -278,10 +280,11 @@ def main(argv):
         try:
             write(path_of_record, new_text)
         except OSError as error:
-            print(f"{DELIVERED}: not written ({error})")
+            undone.append(f"{DELIVERED}: {error}")
             failed = True
-    if choices and not dry:
+    if choices:
         with open(choices, "a", encoding="utf-8", errors="surrogateescape") as out:
+            out.writelines(json.dumps({"kind": "undone", "file": FOLDER, "text": one}) + "\n" for one in undone)
             for name, pairs in open_pairs.items():
                 for key, at, new_id, yours, forges in pairs:
                     out.write(json.dumps({"kind": "item", "file": f"{FOLDER}/{name}", "key": key, "at": at, "new_id": new_id,

@@ -250,7 +250,7 @@ check "update 2 exits 0" '[ $rc -eq 0 ]'
 B2="$(ls -d "$P1"/.claude/.update-backup/*/ | sort | tail -1)"
 check "second backup dir is new" '[ "$B1" != "$B2" ]'
 check "locally edited verify.md backed up" 'grep -q "second local edit" "$B2/.claude/commands/frg/verify.md"'
-check "template-changed breakdown.md not backed up" '[ ! -f "$B2/.claude/commands/frg/breakdown.md" ]'
+check "every file that changes is backed up, edited or not" '[ -f "$B2/.claude/commands/frg/breakdown.md" ]'
 check "breakdown.md updated" 'grep -q "template change" "$P1/.claude/commands/frg/breakdown.md"'
 check "unchanged fix.md not backed up again" '[ ! -f "$B2/.claude/commands/frg/fix.md" ] && [ ! -e "$P1/.claude/commands/fix.md" ]'
 check "forge hook entry still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | select((.command? // \"\") | contains(\"fake-guard\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
@@ -291,13 +291,13 @@ check "install keeps a project's own runner and says so" '[ ! -e "$P9/.claude/ag
 printf -- '---\nname: x\ndescription: y\n---\nMine.\n' > "$P9/.claude/agents/runner.md"; rm -r "$P9/.claude/agents/team"
 cp "$P9/.claude/agents/runner.md" "$P9/.claude/agents/a.md"; sed -i.bak 's/^name: x/name: runner/' "$P9/.claude/agents/a.md"; rm -f "$P9/.claude/agents/a.md.bak"
 "$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update.txt" 2>&1; rc=$?
-check "update keeps it, backs nothing up and says so" '[ $rc -eq 0 ] && grep -q "^Mine" "$P9/.claude/agents/runner.md" && grep -q "NOT INSTALLED.*runner.md" "$WORK/own-update.txt" && ! grep -q "own agents changed" "$WORK/own-update.txt"'
+check "update keeps it, backs nothing up and says so" '[ $rc -eq 0 ] && grep -q "^Mine" "$P9/.claude/agents/runner.md" && grep -q "NOT INSTALLED.*runner.md" "$WORK/own-update.txt" && ! grep -q "NOT INSTALLED.*spec-reviewer.md" "$WORK/own-update.txt"'
 rm "$P9/.claude/agents/runner.md" "$P9/.claude/agents/a.md"
 "$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update2.txt" 2>&1; rc=$?
-check "once it is gone the update adds Forge's and asks for a restart" '[ $rc -eq 0 ] && cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -q "own agents changed" "$WORK/own-update2.txt"'
+check "once it is gone the update adds Forge's and asks for a restart" '[ $rc -eq 0 ] && cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -q "agents changed, and only" "$WORK/own-update2.txt"'
 printf -- '---\nname: runner\ndescription: Runs the tests.\n---\nMine.\n' > "$P9/.claude/agents/tests.md"
 "$TPL/update.sh" --dry-run "$P9" < /dev/null > "$WORK/own-dry.txt" 2>&1
-check "the dry run says that Forge's file will go, and it stays until then" 'grep -q "REMOVE.*runner.md.*tests.md" "$WORK/own-dry.txt" && grep -q "1 file(s) will be backed up" "$WORK/own-dry.txt" && [ -f "$P9/.claude/agents/runner.md" ]'
+check "the dry run says that Forge's file will go, and it stays until then" 'grep -q "REMOVE.*runner.md.*tests.md" "$WORK/own-dry.txt" && [ -f "$P9/.claude/agents/runner.md" ]'
 "$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-both.txt" 2>&1; rc=$?
 check "a project's runner added later takes the name: Forge's file is backed up and removed" '[ $rc -eq 0 ] && [ ! -e "$P9/.claude/agents/runner.md" ] && [ -f "$P9/.claude/agents/tests.md" ] && [ -n "$(find "$P9/.claude/.update-backup" -path "*agents/runner.md")" ] && [ -f "$P9/.claude/agents/spec-reviewer.md" ]'
 rm "$P9/.claude/agents/tests.md"; "$TPL/update.sh" --force "$P9" < /dev/null >/dev/null 2>&1
@@ -311,32 +311,34 @@ printf '\nEdited.\n' >> "$P9/.claude/agents/runner.md"
 check "an edited Forge agent is backed up and replaced" 'cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -rq "^Edited" "$P9/.claude/.update-backup/"'
 
 echo "== agents: project notes after the template's last line, and one line changed by both"
+TA="$WORK/agents-template"; cp -R "$TPL" "$TA"   # agents are compared with the template's git history
+(cd "$TA" && git init -q && git add -A && git -c user.name=t -c user.email=t@t commit -qm old)
 P5="$WORK/agents"; mkdir -p "$P5"
-"$TPL/install.sh" "$P5" >/dev/null
+"$TA/install.sh" "$P5" >/dev/null
 AG="$P5/.claude/agents"; mkdir -p "$AG/.baseline"
 echo '{"PROJECT_PATHS": "src/", "MODEL_DO": "sonnet", "MODEL_VERIFY": "sonnet", "DEFAULT_BRANCH": "main"}' > "$P5/.claude/project-config.json"
 fill() { sed -e 's/{{PROJECT_PATHS}}/src\//g; s/{{MODEL_DO}}/sonnet/g; s/{{MODEL_VERIFY}}/sonnet/g; s/{{DEFAULT_BRANCH}}/main/g' "$1"; }
 for a in devops-engineer migration-engineer design-auditor; do
-  fill "$TPL/.claude/templates/agents/$a.template.md" > "$AG/.baseline/$a.md"
+  fill "$TA/.claude/templates/agents/$a.template.md" > "$AG/.baseline/$a.md"
   awk 1 "$AG/.baseline/$a.md" > "$AG/$a.md"
 done
 printf '\n## Project notes\n\n- Deploys go through the release job.\n' >> "$AG/devops-engineer.md"
 sed -i.bak 's/^tools: .*/tools: Read, ProjectTool/' "$AG/design-auditor.md" && rm -f "$AG/design-auditor.md.bak"
 for a in devops-engineer migration-engineer; do
-  t="$TPL/.claude/templates/agents/$a.template.md"
+  t="$TA/.claude/templates/agents/$a.template.md"
   awk 1 "$t" | sed '$ s/$/ CHANGED-LAST-LINE/' > "$t.new" && mv "$t.new" "$t"
 done
-sed -i.bak 's/^tools: .*/tools: Read, TemplateTool/' "$TPL/.claude/templates/agents/design-auditor.template.md" && rm -f "$TPL/.claude/templates/agents/design-auditor.template.md.bak"
-(cd "$TPL" && ./update.sh --write-checksums >/dev/null)
-"$TPL/update.sh" --force "$P5" < /dev/null > "$WORK/agents.txt" 2>&1; rc=$?
+sed -i.bak 's/^tools: .*/tools: Read, TemplateTool/' "$TA/.claude/templates/agents/design-auditor.template.md" && rm -f "$TA/.claude/templates/agents/design-auditor.template.md.bak"
+(cd "$TA" && ./update.sh --write-checksums >/dev/null)
+"$TA/update.sh" --force "$P5" < /dev/null > "$WORK/agents.txt" 2>&1; rc=$?
 check "agents: update exits 0" '[ $rc -eq 0 ]'
 check "agents: a changed last line arrives under project notes" 'grep -q "CHANGED-LAST-LINE" "$AG/devops-engineer.md" && [ "$(tail -1 "$AG/devops-engineer.md")" = "- Deploys go through the release job." ]'
 check "agents: a changed last line arrives without notes" 'grep -q "CHANGED-LAST-LINE" "$AG/migration-engineer.md"'
 check "agents: no conflict marker in an installed agent" '! grep -lE "^(<<<<<<<|>>>>>>>)" "$AG"/*.md | grep -q .'
-check "agents: a tools line that both changed takes both, and the baseline moves on" 'grep -q "^tools: Read, TemplateTool, ProjectTool$" "$AG/design-auditor.md" && grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
+check "agents: a tools line that both changed takes both, and the baseline moves on" 'grep -q "^tools: Read, ProjectTool, TemplateTool$" "$AG/design-auditor.md" && grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
 check "agents: no attempt with conflict marks is left behind" '[ -z "$(find "$P5/.claude/.update-backup" -name conflicts 2>/dev/null)" ]'
-sed -n '/^merge_derived() {/,/^}/p' "$TPL/update.sh" > "$WORK/merge.sh"
-merge_case() { printf "$1" > "$WORK/c"; printf "$2" > "$WORK/b"; printf "$3" > "$WORK/n"; rm -f "$WORK/x"; rc=0; (. "$WORK/merge.sh"; merge_derived "$WORK/c" "$WORK/b" "$WORK/n" "$WORK/x") || rc=$?; }
+sed -n '/^merge_kept() {/,/^}/p' "$TPL/update.sh" > "$WORK/merge.sh"
+merge_case() { printf "$1" > "$WORK/c"; printf "$2" > "$WORK/b"; printf "$3" > "$WORK/n"; rm -f "$WORK/x"; rc=0; (. "$WORK/merge.sh"; merge_kept "$WORK/c" "$WORK/b" "$WORK/n" "$WORK/x") || rc=$?; }
 merge_case 'a\nend\nnote\nend\nmore\n' 'a\nend\n' 'a\nEND\n'
 check "merge: notes that repeat the last line are kept in order" '[ $rc = 0 ] && [ "$(tr "\n" , < "$WORK/c")" = "a,END,note,end,more," ]'
 merge_case 'a\n```\nb\nc\nEDITED\n' 'a\n```\nb\nc\n```\n' 'a\n```\nB2\nc\n```\n'
@@ -366,6 +368,39 @@ if [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" = false ]
   "$TW/update.sh" --force "$PW" < /dev/null > "$WORK/words2.txt" 2>&1
   check "a trusted folder is not named" '! grep -q "whether you trust" "$WORK/words2.txt"'
   rm "$HOME/.claude.json"
+  PS="$WORK/stop-project"; cp -R "$P5" "$PS"; echo 1.72.0 > "$PS/.claude/template-version"
+  cp "$AW/.baseline/architect.md" "$PS/.claude/agents/.baseline/" 2>/dev/null || true
+  # the template of this agent does not change; code blocks and rule lines are easily lost
+  OWNB="$(printf '\n## Deploy config\n\n```json\n{\n  "region": "eu"\n}\n```\n\n---\n\ngo() {\n  make\n}\n')"
+  for a in architect api-designer; do
+    fill "$TW/.claude/templates/agents/$a.template.md" | sed 's/{{[A-Z_]*}}/x/g' > "$PS/.claude/agents/.baseline/$a.md"
+    { cat "$PS/.claude/agents/.baseline/$a.md"; printf '%s\n' "$OWNB"; } > "$PS/.claude/agents/$a.md"
+  done
+  jq 'reduce ("MODEL_THINK", "API_LAYER", "ARCHITECTURE", "ERROR_HANDLING", "FRAMEWORK", "LANGUAGE", "TESTING", "TYPE_SAFETY_RULES") as $k (.; .[$k] = "x")' "$PS/.claude/project-config.json" > "$WORK/cfg" && cp "$WORK/cfg" "$PS/.claude/project-config.json"
+  sed -i.bak '$ s/$/ OUR WORDS/' "$PS/.claude/agents/migration-engineer.md"; rm "$PS/.claude/agents/migration-engineer.md.bak"
+  sed -i.bak '$ s/.*/An older last line of Forge/' "$PS/.claude/agents/.baseline/migration-engineer.md"; rm "$PS/.claude/agents/.baseline/migration-engineer.md.bak"
+  # and one agent has the text of an earlier release: it changes
+  T_DB=.claude/templates/agents/db-engineer.template.md
+  git -C "$TW" show "$(git -C "$TW" log --format=%H --skip=1 -1 -- "$T_DB"):$T_DB" | fill /dev/stdin | sed 's/{{[A-Z_]*}}/x/g' | tee "$PS/.claude/agents/.baseline/db-engineer.md" > "$PS/.claude/agents/db-engineer.md"
+  echo "- a fact of ours" >> "$PS/.claude/rules/forge.md"
+  sum="$(sha "$PS/.claude/agents/architect.md")"; before="$(tree_sum "$PS")"
+  "$TW/update.sh" --dry-run "$PS" < /dev/null > "$WORK/stop-dry.txt" 2>&1
+  check "the dry run merges the agents too, and changes nothing" '[ "$(tree_sum "$PS")" = "$before" ] && grep -q "you will be asked: .claude/agents/migration-engineer.md" "$WORK/stop-dry.txt"'
+  grep -v "wip.md" "$PS/.gitignore" > "$WORK/no-wip"; cp "$WORK/no-wip" "$PS/.gitignore"; chmod 444 "$PS/.gitignore"
+  "$TW/update.sh" --force "$PS" < /dev/null > "$WORK/stop1.txt" 2>&1; rc=$?
+  check "an update that cannot write a file stops, and what is open is kept" '[ $rc -ne 0 ] && [ "$(cat "$PS/.claude/template-version")" = 1.72.0 ] && [ -s "$PS/.claude/.update-backup/open.jsonl" ]'
+  chmod 644 "$PS/.gitignore"; printf '{"kind": "cut' >> "$PS/.claude/.update-backup/open.jsonl"; echo "/run" > "$PS/closed.md"; chmod 000 "$PS/closed.md"; sleep 1
+  "$TW/update.sh" --force "$PS" < /dev/null > "$WORK/stop2.txt" 2>&1; rc=$?; chmod 644 "$PS/closed.md"
+  NOTE_S="$PS/$(sed -n 's/.*Follow \(.*to-finish.md\)$/\1/p' "$WORK/stop2.txt")"
+  check "the second run asks what the first one had found" '[ $rc -eq 0 ] && grep -q "OUR WORDS" "$NOTE_S" && grep -q "rules/forge.md., our copy" "$NOTE_S" && grep -q "Close every Claude Code session" "$WORK/stop2.txt" && [ ! -e "$PS/.claude/.update-backup/open.jsonl" ]'
+  [ "$(id -u)" = 0 ] || check "a file that cannot be read is named and hides nothing" 'grep -q "closed.md: Permission denied" "$WORK/stop2.txt"'
+  check "an agent whose template did not change stays byte for byte" '[ "$(sha "$PS/.claude/agents/architect.md")" = "$sum" ] && grep -qxF "$(printf "\140\140\140json")" "$PS/.claude/agents/architect.md"'
+  check "a changed agent is backed up" 'ls "$PS"/.claude/.update-backup/*/.claude/agents/db-engineer.md > /dev/null 2>&1 && ! cmp -s "$PS"/.claude/.update-backup/*/.claude/agents/db-engineer.md "$PS/.claude/agents/db-engineer.md"'
+  # Forge from an archive: nothing to compare with
+  PA="$WORK/archive-project"; cp -R "$P5" "$PA"; echo 1.72.0 > "$PA/.claude/template-version"; sumA="$(cat "$PA"/.claude/agents/*.md | sha /dev/stdin)"
+  "$TPL/update.sh" --force "$PA" < /dev/null > "$WORK/archive.txt" 2>&1; rc=$?
+  check "without Forge's history the agents and checklists stay, and the list at the end names them" \
+    '[ $rc -eq 0 ] && sed -n "/What is left/,\$p" "$WORK/archive.txt" | grep -q "agents/devops-engineer.md.*: .*no full git history" && sed -n "/What is left/,\$p" "$WORK/archive.txt" | grep -q "checklists: .*no full git history"'
 fi
 
 echo "== attribution off in settings.json when CLAUDE.md forbids AI attribution"
@@ -428,7 +463,7 @@ for body in '{}' '{"mcpServers":null}' 'not json'; do
   "$TPL/update.sh" --force "$P11" < /dev/null > "$WORK/mcp.txt" 2>&1; rc=$?
   check "update finishes with .mcp.json = $body" '[ $rc -eq 0 ] && [ "$(cat "$P11/.claude/template-version")" = "$(cat "$TPL/.claude/template-version")" ]'
 done
-check "an unreadable .mcp.json is left and named by update" '[ "$(cat "$P11/.mcp.json")" = "not json" ] && grep -q "Could not merge .mcp.json" "$WORK/mcp.txt"'
+check "an unreadable .mcp.json is left and named by update" '[ "$(cat "$P11/.mcp.json")" = "not json" ] && [ "$(grep -c ".mcp.json: invalid JSON" "$WORK/mcp.txt")" = 2 ]'
 echo "99.0.0" > "$P11/.claude/template-version"; before11="$(tree_sum "$P11")"
 "$TPL/update.sh" "$P11" < /dev/null > "$WORK/back.txt" 2>&1; rc=$?
 check "an older checkout does not take a newer project back" '[ $rc -eq 1 ] && [ "$(tree_sum "$P11")" = "$before11" ] && grep -q "git pull" "$WORK/back.txt"'
@@ -633,14 +668,14 @@ check "dry run lists an unedited removed file" 'grep -qF "REMOVE  .claude/comman
 check "dry run lists an edited removed file for backup" 'grep -qF "REMOVE (local edit → backup)  .claude/commands/old-b.md" "$WORK/rm-dry.txt"'
 check "dry run lists a removed file with no recorded checksum for backup" 'grep -qF "REMOVE (local edit → backup)  .claude/commands/old-c.md" "$WORK/rm-dry.txt"'
 check "dry run never lists a file the project is new enough to keep, or an unlisted one" '! grep -qE "REMOVE.*(keep-me|my-cmd)" "$WORK/rm-dry.txt"'
-check "dry run lists the quality-profile migration" 'grep -qF "MIGRATE (moved command paths → backup)  .claude/quality-profile.json" "$WORK/rm-dry.txt"'
+check "dry run lists the quality-profile migration" 'grep -qF "MIGRATE (moved command paths)  .claude/quality-profile.json" "$WORK/rm-dry.txt"'
 "$TPL3/update.sh" --force "$P8" < /dev/null > "$WORK/rm-up.txt" 2>&1; rc=$?
 check "update with removals exits 0" '[ $rc -eq 0 ]'
 check "listed files removed" '[ ! -e "$C/old-a.md" ] && [ ! -e "$C/old-b.md" ] && [ ! -e "$C/old-c.md" ]'
 check "moved files in place" '[ -f "$C/frg/a.md" ] && [ -f "$C/frg/b.md" ]'
 check "a project command and a file the project is new enough to keep stay" '[ -f "$C/my-cmd.md" ] && [ -f "$C/keep-me.md" ]'
 B8="$(ls -d "$P8"/.claude/.update-backup/*/ 2>/dev/null | head -1)"
-check "edited and unrecorded removed files backed up, the unedited one not" '[ -n "$B8" ] && grep -q "old b" "$B8/.claude/commands/old-b.md" && grep -q "old c" "$B8/.claude/commands/old-c.md" && [ ! -e "$B8/.claude/commands/old-a.md" ]'
+check "every removed file is backed up" '[ -n "$B8" ] && grep -q "old b" "$B8/.claude/commands/old-b.md" && grep -q "old c" "$B8/.claude/commands/old-c.md" && [ -e "$B8/.claude/commands/old-a.md" ]'
 check "the file for the user names an edited removed file with its new home" 'grep -q "frg/b.md., our copy: .*old-b.md" "$B8/to-finish.md"'
 check "quality-profile: a moved gate path gets its new path, an unmoved one stays" '[ "$(jq -c .enforcementMap.gateFiles "$P8/.claude/quality-profile.json")" = "[\".claude/checklists/*.md\",\".claude/commands/frg/a.md\",\".claude/commands/old-c.md\"]" ]'
 check "quality-profile: every other value unchanged" '[ "$(qp_rest "$P8/.claude/quality-profile.json")" = "$qp_rest_before" ]'
