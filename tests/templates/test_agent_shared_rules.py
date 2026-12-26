@@ -69,6 +69,25 @@ class AgentSharedRulesTest(unittest.TestCase):
                      "about 6 for a contract or invariant", "a non-obvious decision", "line numbers of code"):
             self.assertIn(part, rules)
 
+    def test_the_numbers_agree_wherever_the_rules_are_cited(self):
+        """A caller that pastes one rule too few loses it without a trace, and /frg:fix adds its own after the last."""
+        numbers = [int(n) for n in re.findall(r"^(\d+)\. ", implementer_rules(), re.M)]
+        self.assertEqual(numbers, list(range(2, numbers[-1] + 1)))
+        commands = os.path.dirname(PIPELINE)
+        for name, form in (("frg/implement.md", "rules 2–%d, pasted verbatim"), ("frg/fix.md", "rules 2–%d, pasted verbatim"),
+                           ("_code-review.md", '"Implementer Rules" 2–%d')):
+            text = read(os.path.join(commands, name))
+            self.assertIn(form % numbers[-1], text, name)
+            self.assertEqual(len(re.findall(r"(?i)rules\"? 2–\d+", text)), 1, name)
+        own = re.search(r"rules 2–\d+, pasted verbatim\]\n(\d+)\. ", read(os.path.join(commands, "frg", "fix.md"))).group(1)
+        self.assertEqual(int(own), numbers[-1] + 1)
+
+    def test_the_documentation_line_has_the_form_of_the_plan(self):
+        mark = "`Docs: <feature> @ <version> - <source> - <what it settles>`"
+        self.assertIn(mark, implementer_rules())
+        self.assertIn(mark, read(os.path.join(os.path.dirname(PIPELINE), "_plan-templates.md")))
+        self.assertIn("**Docs**: ", read(PIPELINE).split("## Report Block", 1)[1])
+
     def test_no_template_repeats_the_prompt(self):
         prompt = word_runs(implementer_rules(), REPEAT_WORDS)
         for name in COMMENT_AGENTS:

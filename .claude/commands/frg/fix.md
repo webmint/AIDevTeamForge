@@ -200,8 +200,8 @@ You are fixing a diagnosed bug.
 
 ## Rules
 1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (when that stays within the files above and their direct consumers) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
-[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
-10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
+[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–10, pasted verbatim]
+11. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
 ## Do NOT
 - Change files not listed above, except a shared definition rule 1 extracts or a file compilation needs

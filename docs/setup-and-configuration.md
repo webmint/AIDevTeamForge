@@ -317,7 +317,7 @@ Source: `.claude/templates/memory.template.md`, `.claude/storage-rules.md` ("Mem
 
 | Server | Installed | Used for |
 |--------|-----------|----------|
-| **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; most agents have its tools |
+| **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; implementing agents use it once per task for the library features they touch |
 | **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 8 Auto or Browser only) | `/frg:verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
 | **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/frg:research`, `/frg:review-pr`, `/frg:decompose` read and create issues through it when `ISSUE_TRACKER` is `jira` |
 

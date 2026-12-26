@@ -166,6 +166,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Reuse checks**: [the agent's `Reuse check:` lines, one per new exported symbol, or "none"]
 **Suppressions**: [the agents' `Suppression:` lines, or "none"]
 **Not tested**: [the task's and the agents' `Not tested:` lines, or "none"]
+**Docs**: [the agents' `Docs:` lines]
 **Notes**: [as `.claude/commands/_writing.md` → "Tasks" says]
 ```
 

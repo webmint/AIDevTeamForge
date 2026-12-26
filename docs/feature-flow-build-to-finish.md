@@ -72,6 +72,7 @@ A failed precondition stops the run with a "contract violation" message. If an e
 - write comments only where they add something: short doc comments on public API whose name and types do not say it all, inline comments only for a reason or an invariant, and never ticket ids, task numbers, dates or history;
 - before adding any new exported symbol, search the project for an existing one and report one "Reuse check" line per symbol (what was searched, what was found, and whether it was reused, extended or why it is new). Before copying a neighbour's pattern, count its copies; the second copy should become a shared helper instead;
 - follow the test rules (see "What a test must prove" below);
+- read the documentation of each library feature the change uses, once per task and for the installed version, also when the types compile: types confirm names, the documentation settles what happens at run time. The report has one line per feature, `Docs: <feature> @ <version> - <source> - <what it settles>`; when nothing was found the source is `unverified`, and you see what goes wrong if the assumption is wrong;
 - use existing types instead of spelling the same shape again (a layer's own type that one place converts is allowed where the project keeps its layers apart).
 
 The search scopes and the project's register of shared definitions (the "canonical sources" in `.claude/quality-profile.json`) are written into the prompt, so the agent does not have to read the configuration. As soon as the agent finishes, its work is saved in a `[WIP] Task N: … — agent execution complete` commit.
@@ -93,7 +94,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 **The repair loop.** If any check fails, a repair agent (the task's own agent) gets the exact errors (for a contract failure, what was expected and what was found) and is told to fix only those, inside the same files. Each attempt is committed and every check runs again. After three failed attempts the command stops completely, including any tasks still queued, keeps the commits and the marker for you to inspect, and suggests re-running the task after a manual fix.
 
-**Code review.** When the checks pass, the code-reviewer agent reviews every file the task changed. It receives the task, its criteria and decisions, the whole constitution, memory entries, and the two review checklists (`task-review.md` and `test-lens.md`, each unless switched off) together with the test rules. Several machine outputs go with it so it does not rely on the implementer's word:
+**Code review.** When the checks pass, the code-reviewer agent reviews every file the task changed. It receives the task, its criteria and decisions, the implementer's `Docs:` lines, the whole constitution, memory entries, and the two review checklists (`task-review.md` and `test-lens.md`, each unless switched off) together with the test rules. Several machine outputs go with it so it does not rely on the implementer's word:
 
 - a list of the new exports in the diff. The reviewer is told not to trust the implementer's "Reuse check" lines and to search for duplicates itself; a duplicate of existing code is Critical;
 - the "Existing types" rules, so it checks every type the diff adds, inline ones included;
