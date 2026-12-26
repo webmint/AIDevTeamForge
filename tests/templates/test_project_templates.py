@@ -39,6 +39,30 @@ class ProjectTemplates(unittest.TestCase):
         self.assertTrue(examples)
         self.assertEqual([e for e in examples if TICKET_ID.search(e)], [])
 
+    def test_the_general_rules_are_all_there_and_none_is_told_twice(self):
+        """The short general part keeps every rule and heading; what the Key Rules tell in full is only named."""
+        text = read(TEMPLATES, "constitution.template.md")
+        headings = ["3.5 Universal Code Quality", "3.6 Design Principles", "3.7 Check Before You Build", "4.1 ALWAYS Do", "4.2 NEVER Do",
+                    "4.3 PREFER", "6.1 Minimal Changes", "6.2 Semantic Understanding", "6.3 Read-First Principle", "6.4 Documentation"]
+        for heading in headings:
+            self.assertIn("\n### %s [universal]\n" % heading, text)
+        for rule in ("No dead code", "No debug artifacts", "No magic values", "One function, one job", "Early returns", "Short functions",
+                     "One style per file", "Single Responsibility", "Open/Closed", "Liskov Substitution", "Interface Segregation",
+                     "Dependency Inversion", "second consumer", "second copy", 'Nothing is extracted "for the future"', "KISS",
+                     "Handle both paths", "Validate at boundaries", "Name what things ARE", "Never leave a TODO without context",
+                     "Never swallow errors, never commit secrets, never guess", "Explicit over implicit", "Composition over inheritance",
+                     "Flat over nested", "Boring over clever", "Existing patterns over new ones", "Small PRs over large ones"):
+            self.assertIn("**" + rule, text)
+        for kept in ("Extending a shared definition for a second consumer is not a breach", "The one exception is consolidation",
+                     "Doc comments: 1–2 lines", "`§`, history, dates or branch names in any comment", "Trust internal code"):
+            self.assertIn(kept, text)
+        key_rules = read(TEMPLATES, "CLAUDE.template.md").split("## Key Rules", 1)[1].split("\n## ", 1)[0]
+        for full in ("log it with the reason it is suppressed", "private key or credential in code, comments or tests",
+                     'a change relies on "X should already be Y"', "the files that import or use what you change",
+                     "nor add types to functions you did not change"):
+            self.assertIn(full, key_rules)
+            self.assertNotIn(full, text)
+
     def test_no_link_in_the_claude_template_is_absolute(self):
         self.assertEqual(re.findall(r"\]\((/[^)]*)\)", read(TEMPLATES, "CLAUDE.template.md")), [])
 
