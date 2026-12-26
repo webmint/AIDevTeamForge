@@ -89,7 +89,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `tools/merge_checklists.py` is called by `update.sh` to bring gate checklists up to the template.
 
 ### Hooks (`.claude/hooks/forge/`)
-- `context-guard.py` warns at 75 % and stops at 85 % of the context window.
+- `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window).
 - `task-review-guard.py` refuses a task's completing commit without a review of its final code.
 - `push-guard.py` limits pushes in autonomous mode.
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.

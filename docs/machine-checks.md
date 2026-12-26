@@ -67,16 +67,18 @@ Source: `.claude/templates/settings.template.json`, `update.sh`
 
 After every tool call, the context guard reads the session transcript, finds the latest main-session reply and adds up its token usage to estimate how full the context is. Subagent turns are ignored.
 
-- At 75 % of the context window it adds a "wind down" note: finish the current task or command, start nothing new.
-- At 85 % it adds a "stop" note: finish only the current atomic step, leave the tree consistent (a WIP commit or checkpoint), update `.claude/session-state.md`, then stop and tell the user to run `/compact` or `/clear`.
+- At 187k tokens (75 % of the window) it adds a "wind down" note: finish the current task or command, start nothing new.
+- At 212k (85 %) it adds a "stop" note: finish only the current atomic step, leave the tree consistent (a WIP commit or checkpoint), update `.claude/session-state.md`, then stop and tell the user to run `/compact` or `/clear`.
 
 `/frg:implement` reacts to these notes in its continuation step: on wind-down it runs the batch gate over the finished tasks and pauses with a compaction prompt; on stop it skips the batch gate and records it as pending. Subagents never get these notes: the size would be the main session's, and Claude Code compacts a subagent by itself.
 
-The default window is 200,000 tokens. If the measured context is already larger, the guard assumes a 1M window. `/frg:setup-wizard` asks which window your session uses and, for 1M, sets `FORGE_CONTEXT_WINDOW` in `settings.json`. Without that setting, every guard message also says the 200k window was assumed.
+The window is 250,000 tokens, also for a model that could hold more, and it never grows by itself: above the limit every tool call repeats the stop. New installs also set `"autoCompactWindow": 250000` in `settings.json`, so Claude Code compacts by itself a little above the guard's stop. In an existing project `update.sh` only suggests the key.
+
+A model with a 200k window compacts before the guard speaks. To have the guard warn there too, set `FORGE_CONTEXT_WINDOW` to `200000`. To work above 250k, raise `FORGE_CONTEXT_WINDOW` and `autoCompactWindow` together: the lower one acts first.
 
 | Variable | Effect |
 |---|---|
-| `FORGE_CONTEXT_WINDOW` | Context window in tokens (default 200000) |
+| `FORGE_CONTEXT_WINDOW` | Window in tokens (default 250000) |
 | `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Absolute token thresholds that replace the 75 % / 85 % shares |
 
 `python3 .claude/hooks/forge/context-guard.py --report` prints the context size of the current session (from a terminal: of the project's newest session).

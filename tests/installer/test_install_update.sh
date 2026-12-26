@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48115 ;; setup-wizard.md) echo 40201 ;;
-    conduct.md) echo 23966 ;;
+    audit.md) echo 48115 ;; setup-wizard.md) echo 39979 ;;
+    conduct.md) echo 23940 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -104,6 +104,13 @@ check "update dry run with only Forge hooks completes" '[ $rc -eq 0 ] && grep -q
 echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-no-hooks.txt" 2>&1; rc=$?
 check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/dup-no-hooks.txt"'
+check "autoCompactWindow is suggested, not written" 'grep -q "SUGGESTION.*autoCompactWindow" "$WORK/dup-no-hooks.txt"'
+check "new installs get the 250k compaction window" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 250000 ]'
+for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000"}}'; do
+  echo "$s" > "$P2/.claude/settings.json"
+  "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
+  check "no suggestion beside an own limit: $s" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
+done
 rm -f "$P2/.claude/settings.json"
 check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/frg/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
 check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/push-guard.py" ] && [ -x "$P2/scripts/forge/wave-preflight.py" ]'

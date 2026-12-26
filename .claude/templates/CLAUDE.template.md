@@ -145,7 +145,7 @@ This applies while a Forge command is still running; a command that stopped and 
 
 ### Context Guard
 
-For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures its context and stays silent in subagents. At 75 % of the window it asks you to wind down (finish the current task, start nothing new); at 85 % it asks you to stop at the nearest safe point and have the user run `/compact` (the conductor: `/clear`, then resume from its ledger). The window defaults to 200k tokens; set `FORGE_CONTEXT_WINDOW` (or absolute `FORGE_CONTEXT_WARN` / `FORGE_CONTEXT_STOP`) in the `env` block of `.claude/settings.json` to change it. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
+For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures its context and stays silent in subagents. At 187k tokens it asks you to wind down (finish the current task, start nothing new); at 212k it asks you to stop at the nearest safe point and have the user run `/compact` (the conductor: `/clear`, then resume from its ledger). A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
 
 ### Crash Recovery
 

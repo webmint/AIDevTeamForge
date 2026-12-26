@@ -846,6 +846,12 @@ if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
       | .command? // empty | select(test("\\btsc\\b|lint|\\bmypy\\b|py_compile|go vet|dart analyze|\\bmvn\\b|check(?!out)"; "i")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
+# The backstop of the context guard: suggested only, and not beside the project's own guard limits
+if jq -e 'type == "object" and (has("autoCompactWindow") | not)
+      and ([(.env // {}) | keys[] | select(startswith("FORGE_CONTEXT_"))] == [])' \
+    "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
+  info "SUGGESTION  add \"autoCompactWindow\": 250000 to .claude/settings.json, so Claude Code compacts by itself soon after the context guard's stop at 212k tokens"
+fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
   for local_script in "$TARGET_DIR"/scripts/*; do
     [ -f "$local_script" ] || continue

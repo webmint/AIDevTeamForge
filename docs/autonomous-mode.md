@@ -331,7 +331,7 @@ The conductor session can still fill up over several features. The context guard
 
 - At the **wind-down** message (see [machine checks](machine-checks.md#context-guard) for the thresholds), the conductor finishes the current phase and starts nothing new.
 - At the **stop** message, it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- At every phase boundary it also measures the size itself, and above about 250k tokens acts as on the stop message, even when the guard's own threshold is higher (for example in a 1M-token session).
+- At every phase boundary it also measures the size itself, and at the guard's wind-down number or above acts as on the stop message.
 
 After a compaction, the conductor re-reads the phase table before launching the next runner. The `CLAUDE.md` rule "After a Compaction" has the conductor re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
 

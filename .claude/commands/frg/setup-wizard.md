@@ -212,8 +212,7 @@ Use AskUserQuestion for each category. Batch related questions. Example flow:
 
 The `tech-writer` agent always runs on `sonnet`.
 
-Then ask both in one call (recorded in `settings.json`, step 3.3):
-- "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it: a wrong value stops a 1M session far too early, or warns a 200k session too late.
+Then ask (recorded in `settings.json`, step 3.3):
 - "Keep the main session's prompt cache for one hour instead of five minutes?" — **Yes** when Claude Code is billed by use: you signed in with an Anthropic Console account, your company gave you a key or a gateway, or you use a cloud provider or usage credits. An agent often runs longer than five minutes, and the main session then pays for its whole context again (a one-hour write costs more; on Bedrock some models lack it). **No** on a Claude subscription (Pro, Max, Team) within its plan: it has the hour already. Find the default (print names, never values):
   ```bash
   env | grep -viE '^[^=]*=(0|false|no|off)?$' | sed -nE 's/^(CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY|MANTLE|ANTHROPIC_[A-Z_]+)|ANTHROPIC_(API_KEY|AUTH_TOKEN)|CLAUDE_CODE_PROMPT_CACHE_TTL|ENABLE_PROMPT_CACHING_1H|FORCE_PROMPT_CACHING_5M)=.*/\1/p'
@@ -422,7 +421,7 @@ Read `.claude/templates/settings.template.json` and generate `.claude/settings.j
 
 It has no per-edit check: the commands run the type check themselves after each task and fix.
 
-**Context window** (Question 7): if the answer is **1M**, add `"env": { "FORGE_CONTEXT_WINDOW": "1000000" }` to `settings.json` (merge into an existing `env` object). For 200k, add nothing.
+**Context limit**: not asked. The template's `autoCompactWindow` (250,000 tokens) backs up the context guard, which asks for a stop at 212k. On a re-run an `autoCompactWindow` already there stays, and where `env` holds a `FORGE_CONTEXT_*` value the key is not added.
 
 **Prompt cache** (Question 7): on **Yes** add the key `"promptCacheTtl": "1h"` (Claude Code 2.1.242 or later; the main session only). Not `ENABLE_PROMPT_CACHING_1H`: it also makes the subagents' cache writes dearer, and their calls rarely pause for five minutes.
 

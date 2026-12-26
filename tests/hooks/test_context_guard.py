@@ -75,29 +75,48 @@ class ContextGuardTest(unittest.TestCase):
 
     def test_default_window_thresholds(self):
         with Env(**CLEAN):
-            self.assertEqual(guard.thresholds(10_000), (150_000, 170_000))
+            self.assertEqual(guard.thresholds(), (187_500, 212_500))
 
-    def test_larger_context_than_window_assumes_large_window(self):
+    def test_messages_below_at_and_above_each_limit(self):
+        """One limit: it never jumps, and no size above it is silent."""
+        cases = [(187_499, None), (187_500, "Wind down"), (187_501, "Wind down"),
+                 (212_499, "Wind down"), (212_500, "STOP"), (212_501, "STOP"),
+                 (249_999, "STOP"), (250_001, "STOP"), (400_000, "STOP"), (1_000_001, "STOP"), (3_000_000, "STOP")]
         with Env(**CLEAN):
-            self.assertEqual(guard.thresholds(300_000), (750_000, 850_000))
+            for tokens, wanted in cases:
+                with self.subTest(tokens=tokens):
+                    out = guard.message_for(tokens)
+                    if wanted is None:
+                        self.assertIsNone(out)
+                        continue
+                    text = out["hookSpecificOutput"]["additionalContext"]
+                    self.assertIn(wanted, text)
+                    self.assertIn("(stop at 212k)", text)
+                    self.assertNotIn("FORGE_CONTEXT", text)
+
+    def test_a_context_above_an_own_window_still_stops(self):
+        with Env(**dict(CLEAN, FORGE_CONTEXT_WINDOW=400_000)):
+            self.assertIsNone(guard.message_for(299_999))
+            for tokens in (340_000, 400_001, 2_000_000):
+                self.assertIn("(stop at 340k)", guard.message_for(tokens)["hookSpecificOutput"]["additionalContext"])
 
     def test_absolute_overrides(self):
         with Env(FORGE_CONTEXT_WINDOW=None, FORGE_CONTEXT_WARN=100, FORGE_CONTEXT_STOP=200):
-            self.assertEqual(guard.thresholds(50), (100, 200))
+            self.assertEqual(guard.thresholds(), (100, 200))
 
     def test_silent_below_warn(self):
         code, out = self.run_hook(self.transcript([assistant(10_000)]))
         self.assertEqual((code, out), (0, ""))
 
     def test_wind_down_message(self):
-        code, out = self.run_hook(self.transcript([assistant(160_000)]))
+        code, out = self.run_hook(self.transcript([assistant(200_000)]))
         self.assertEqual(code, 0)
         data = json.loads(out)
         self.assertNotIn("systemMessage", data)
         self.assertIn("Wind down", data["hookSpecificOutput"]["additionalContext"])
 
     def test_stop_message(self):
-        code, out = self.run_hook(self.transcript([assistant(180_000)]))
+        code, out = self.run_hook(self.transcript([assistant(300_000)]))
         data = json.loads(out)
         self.assertIn("STOP at the nearest safe point", data["hookSpecificOutput"]["additionalContext"])
         self.assertIn("systemMessage", data)
@@ -107,7 +126,7 @@ class ContextGuardTest(unittest.TestCase):
         self.assertIn("STOP at the nearest safe point", json.loads(out)["hookSpecificOutput"]["additionalContext"])
 
     def test_silent_inside_a_subagent(self):
-        payload = json.dumps({"transcript_path": self.transcript([assistant(180_000)]), "agent_id": "A1"})
+        payload = json.dumps({"transcript_path": self.transcript([assistant(300_000)]), "agent_id": "A1"})
         proc = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True)
         self.assertEqual((proc.returncode, proc.stdout), (0, ""))
 
@@ -124,7 +143,7 @@ class ContextGuardTest(unittest.TestCase):
                     self.assertEqual(os.path.basename(guard.newest_transcript()), wanted + ".jsonl")
 
     def test_window_env(self):
-        code, out = self.run_hook(self.transcript([assistant(160_000)]), FORGE_CONTEXT_WINDOW=1_000_000)
+        code, out = self.run_hook(self.transcript([assistant(300_000)]), FORGE_CONTEXT_WINDOW=1_000_000)
         self.assertEqual(out, "")
 
     def test_never_fails_on_garbage(self):
