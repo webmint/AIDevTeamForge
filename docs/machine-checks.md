@@ -124,6 +124,47 @@ The hand-back is allowed anyway when it is a real stop (the result block says `s
 
 Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode](autonomous-mode.md)
 
+### Rules delivery
+
+`rules-inject.py` gives every agent that may write code, or reviews it, the constitution's rules for the files its prompt names, in its context before its first turn, under `## Project rules`. The rules then reach the agent whether or not it opens `constitution.md`. `constitution.md` stays the only source: `scripts/forge/rules-for.py` copies its sections word for word at every launch.
+
+**How.** A `PreToolUse` hook on `Agent` notes the files the prompt names. A `SubagentStart` hook adds the rules to the new agent; it changes no tool input and takes no permission decision, so your `ask` and `deny` rules and auto mode judge every launch as before. One hook may add 10,000 characters (above that Claude Code saves the text to a file and shows only a preview), so twelve parts are registered and the text is split between rules. The parts are built once per agent and stored, so a resumed agent gets its own rules again. `PostToolBatch` forgets the note of every launch that finished or was refused. The notes (file paths and the rule text, never the prompt) are in your temporary folder, readable by you only. The hook runs the `rules-for.py` of its own installation, never one from a worktree.
+
+**Which agents.** Agents in `.claude/agents/` (found by `name`) whose tools include `Edit` or `Write`, and agents whose name ends in `-reviewer`. Not `tech-writer`, and not built-in types: `general-purpose`, `Explore` and `Plan` get no rules.
+
+**Which sections.** Every section with rules, numbered or not. Only named, not copied: chapter 1, the scaffolding chapter, open questions, pending decisions, sections about the workflow only (commits, branches, releases, deployment) without an `Applies to:` line, and appendices. The text above the first chapter is never copied.
+
+**Area sections.** A section can be bound to paths with one line directly under its heading:
+
+```markdown
+#### 3.2.1 API errors
+
+Applies to: `apps/api/**`, `packages/db/**`
+```
+
+Subsections inherit the line. A section without it goes to every writer. Patterns start at the project root (wrapper mode: the source repository's root); `**` spans folders, `*` stays inside one name, `{ts,vue}` lists choices, and a pattern without them also names everything under that folder.
+
+**A prompt that names no code file** gets the sections without `Applies to:` and the list of area sections with their patterns.
+
+**Size.** At most 16,000 tokens (characters / 4), changed with `FORGE_RULES_TOKENS` (the twelve parts carry about 28,000 at most). Over it, whole sections are taken in this order: chapter 2 and the NEVER lists, then area sections of these files, then the rest, `[universal]` sections last; among area sections, those more of the files match go first. Every section left out for size is named with the command that prints it:
+
+```bash
+python3 scripts/forge/rules-for.py section 3.4
+python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what is over the limit
+```
+
+**Failure.** The hooks never block and decide nothing. When the constitution cannot be read or parsed, the agent is told the rules were not added and you see a line starting `rules-inject:`. When the hook itself fails, you see that line. When `constitution.md` or the agent's file is missing, nothing is added. `FORGE_RULES_INJECT=0` turns the delivery off.
+
+**Limits.** Agents of one type started at the same time each get the rules for the files of all of them. Built-in agents get none.
+
+**Checking arrival.** `scripts/forge/rules-arrived.py` reads an agent's transcript and reports which sections were in its context before its first write, and whether all parts came:
+
+```bash
+python3 scripts/forge/rules-arrived.py ~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl --section 2.0
+```
+
+**Cost.** The added text stays in the agent's context and is re-read from the cache on every turn: up to about 16,000 tokens per writer or reviewer.
+
 ## The check runner: gate.sh
 
 `scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
@@ -379,6 +420,7 @@ Source: `scripts/chrome-devtools-mcp.sh`, `.claude/commands/frg/setup-wizard.md`
 | `SOURCE_ROOT` | `.claude/project-config.json` | Wrapper mode: where code-inspecting scripts run git |
 | `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` | Environment | `1` forces the guard on, `0` off |
 | `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard (it is on otherwise) |
+| `FORGE_RULES_INJECT`, `FORGE_RULES_TOKENS` | Environment | `0` turns off the rules delivery; the most tokens of rules one agent gets (16000) |
 | `FORGE_CONDUCTOR` | Environment | `0` turns off the conductor start note for one session; the only switch for it |
 | `FORGE_CONTEXT_WINDOW`, `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Environment (`env` in `settings.json`) | Context guard thresholds |
 | `FORGE_LOG_DIR`, `FORGE_HEAVY_SLOTS`, `FORGE_GATE_*` | Environment | `gate.sh` logs, slots and priority |

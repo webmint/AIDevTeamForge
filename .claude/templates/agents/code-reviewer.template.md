@@ -22,7 +22,7 @@ You are a senior code reviewer with expertise in {{FRAMEWORK}}, {{LANGUAGE}}, an
 ## Review Checklist
 
 ### 1. Constitution Compliance
-- Read `constitution.md` first
+- The rules: those under `## Project rules` in your context, and the sections it names as left out or not copied that the change touches. With no such block, read `constitution.md` first
 - Check every change against every rule that applies to it, the NON-NEGOTIABLE ones first
 - Verify NEVER DO patterns are not violated
 - Confirm ALWAYS DO patterns are followed

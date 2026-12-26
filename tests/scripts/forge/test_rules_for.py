@@ -1,0 +1,295 @@
+"""Tests for scripts/forge/rules-for.py and rules-arrived.py (stdlib unittest; Python 3.9+).
+
+Run: python3 -m unittest discover -s tests/scripts/forge -p 'test_rules_*.py' -v
+"""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SCRIPT = os.path.join(REPO, "scripts", "forge", "rules-for.py")
+ARRIVED = os.path.join(REPO, "scripts", "forge", "rules-arrived.py")
+spec = importlib.util.spec_from_file_location("rules_for", SCRIPT)
+rules_for = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rules_for)
+
+TEXT = """# Constitution
+
+> Amendment 2026-01-01: HISTORY-LINE
+
+## 1. Project Identity
+
+IDENTITY-LINE
+
+## 2. Architecture Rules
+
+### 2.0 System Invariants
+
+- INVARIANT-LINE
+
+## 3. Code Quality Standards
+
+### 3.1 Type Safety
+
+- TYPES-LINE
+
+#### 3.1.1 API
+
+Applies to: `apps/api/**`
+
+- API-LINE
+
+#### 3.1.2 Web
+
+Applies to: `apps/web/**/*.{ts,vue}`, `packages/ui/**`
+
+- WEB-LINE
+
+```
+# a comment in a fence, not a heading
+```
+
+### 3.6 Design Principles [universal]
+
+- UNIVERSAL-LINE
+
+## 4. Patterns
+
+### 4.2.1 NEVER Do
+
+- NEVER-LINE
+
+## 5. Domain Rules
+
+### 5.4 Open Questions
+
+- OPEN-LINE
+
+## 6. Workflow Rules
+
+### 6.1 Minimal Changes
+
+- WORKFLOW-LINE
+
+## Appendix A
+
+APPENDIX-LINE
+"""
+
+
+def numbers(sections):
+    return [s.number for s in sections]
+
+
+class SelectTest(unittest.TestCase):
+    def setUp(self):
+        self.sections = rules_for.parse(TEXT)
+
+    def block(self, paths, limit=10000):
+        return rules_for.render(self.sections, paths, limit, "/p")
+
+    def test_documentation_is_copied_and_pending_decisions_are_only_named(self):
+        sections = rules_for.parse(TEXT + "\n## 6. W\n\n### 6.4 Documentation\n\n- DOC-LINE\n\n"
+                                          "## 5. D\n\n### 5.5 Pending Design Decisions\n\n- PENDING-LINE\n")
+        out = rules_for.render(sections, ["apps/api/a.ts"], 10000, "/p")
+        self.assertIn("DOC-LINE", out)
+        self.assertNotIn("PENDING-LINE", out)
+        self.assertIn("§ 5.5 Pending Design Decisions (not copied)", out)
+
+    def test_path_picks_area_and_untagged_sections(self):
+        out = self.block(["apps/api/src/a.ts"])
+        for line in ("INVARIANT-LINE", "TYPES-LINE", "API-LINE", "UNIVERSAL-LINE", "NEVER-LINE"):
+            self.assertIn(line, out)
+        self.assertNotIn("WEB-LINE", out)
+        self.assertIn("no file above matches them: § 3.1.2", out)
+
+    def test_history_and_appendices_are_never_copied_and_what_is_not_copied_is_named(self):
+        out = self.block(["apps/api/src/a.ts", "apps/web/src/b.vue"])
+        for line in ("HISTORY-LINE", "IDENTITY-LINE", "OPEN-LINE", "APPENDIX-LINE"):
+            self.assertNotIn(line, out)
+        self.assertIn("WORKFLOW-LINE", out, "a chapter 6 rule about code is copied")
+        for named in ("§ 1 Project Identity", "§ 5.4 Open Questions", '"Appendix A"'):
+            self.assertIn(named, out.split("Not copied")[1].split("\n")[0])
+
+    def test_workflow_only_and_further_chapters(self):
+        text = TEXT + "\n## 6. W\n\n### 6.7 Commit Messages\n\n- COMMIT-LINE\n\n## 8. Security\n\n- SEC-LINE\n"
+        out = rules_for.render(rules_for.parse(text), ["apps/api/a.ts"], 10000, "/p")
+        self.assertIn("SEC-LINE", out)
+        self.assertNotIn("COMMIT-LINE", out)
+        self.assertIn("§ 6.7 Commit Messages", out)
+
+    def test_unnumbered_headings_lose_nothing(self):
+        text = ("## 3. Q\n\n### 3.1 Types\n\n- A-LINE\n\n#### Detail\n\n- B-LINE\n\n### Naming\n\n- C-LINE\n\n"
+                "## Security\n\n- D-LINE\n")
+        out = rules_for.render(rules_for.parse(text), ["a/b.py"], 10000, "/p")
+        for line in ("A-LINE", "B-LINE", "C-LINE", "D-LINE"):
+            self.assertIn(line, out)
+
+    def test_an_inline_triple_backtick_does_not_swallow_the_headings(self):
+        text = "## 2. A\n\n### 2.0 I\n\n```npm test```\n\n### 2.1 Api\n\nApplies to: `apps/api/**`\n\n- API-LINE\n"
+        self.assertEqual([x.number for x in rules_for.parse(text)], ["2", "2.0", "2.1"])
+
+    def test_applies_to_lines_as_people_write_them(self):
+        for written, path in (("`apps/api/**` (REST only)", "apps/api/a.ts"),
+                              ("`apps/api/**` and `packages/db/**`", "packages/db/a.sql"),
+                              ("`.github/workflows/**`", ".github/workflows/ci.yml"),
+                              ("`src/{*.ts,*.vue}`", "src/a.vue"), ("apps/web/*.{ts,vue}", "apps/web/a.vue"),
+                              ("`apps/api`", "apps/api/src/a.ts"), ("apps/api/** and apps/web/**", "apps/web/a.ts"),
+                              ("`./src/**`", "src/a.ts")):
+            section = rules_for.parse(f"## 2. A\n\n### 2.1 X\n\nApplies to: {written}\n\n- R\n")[1]
+            self.assertTrue(rules_for.matches(section.tags, [path]), (written, section.tags))
+        section = rules_for.parse("## 2. A\n\n### 2.1 X\n\nApplies to: the backend\n\n- R\n")[1]
+        self.assertEqual(section.tags, [], "no usable pattern: for every file")
+
+    def test_a_task_that_names_no_code_file_gets_the_general_rules_and_the_area_list(self):
+        out = self.block([])
+        self.assertIn("INVARIANT-LINE", out)
+        self.assertNotIn("API-LINE", out)
+        self.assertIn("- § 3.1.1 API: apps/api/**", out)
+        self.assertIn('rules-for.py" section <number>', out)
+
+    def test_sizes_name_the_patterns_over_the_limit(self):
+        lines = rules_for.sizes(self.sections, [], 20)
+        self.assertTrue(any(x.startswith("apps/api/**:") and "over by" in x and "left out" in x for x in lines), lines)
+
+    def test_brace_glob_and_double_star(self):
+        self.assertIn("WEB-LINE", self.block(["apps/web/x.vue"]))
+        self.assertIn("WEB-LINE", self.block(["packages/ui/src/deep/x.ts"]))
+        self.assertNotIn("WEB-LINE", self.block(["apps/web/src/x.css"]))
+
+    def test_over_the_limit_whole_sections_by_priority_and_the_rest_named_with_a_command(self):
+        invariant = next(s for s in self.sections if s.number == "2.0")
+        never = next(s for s in self.sections if s.number == "4.2.1")
+        out = self.block(["apps/api/src/a.ts"], limit=invariant.tokens() + never.tokens())
+        self.assertIn("INVARIANT-LINE", out)
+        self.assertIn("NEVER-LINE", out)
+        self.assertNotIn("UNIVERSAL-LINE", out)
+        self.assertIn('§ 3.6 Design Principles [universal] (about', out)
+        self.assertIn('python3 "/p/scripts/forge/rules-for.py" section <number>', out)
+
+    def test_untagged_constitution_stays_within_the_limit(self):
+        sections = rules_for.parse(TEXT.replace("Applies to:", "Scope:"))
+        included, left, other = rules_for.select(sections, ["x/y.py"], 20)
+        self.assertEqual(numbers(other), [])
+        self.assertLessEqual(sum(s.tokens() for s in included), 20)
+        self.assertTrue(left)
+
+    def test_no_files_in_a_text_without_code(self):
+        self.assertEqual(rules_for.code_files("Think about the plan in specs/001/plan.md", "/p"), [])
+
+
+class FilesTest(unittest.TestCase):
+    def test_the_file_list_section_wins_over_the_rest_of_the_prompt(self):
+        prompt = ("## Task\nsee apps/web/other.ts\n## Files to Change\n- `apps/api/src/new.service.ts` (new)\n"
+                  "- apps/api/src/old.ts:12\n## Rules\nread .claude/commands/_test-rules.md and scripts/forge/x.py\n")
+        self.assertEqual(rules_for.code_files(prompt, "/p"), ["apps/api/src/new.service.ts", "apps/api/src/old.ts"])
+
+    def test_without_a_list_every_code_path_and_no_forge_file(self):
+        prompt = "Review `apps/api/a.ts` and docs/x.md; checklist .claude/checklists/a.md; run scripts/forge/y.py"
+        self.assertEqual(rules_for.code_files(prompt, "/p"), ["apps/api/a.ts"])
+
+    def test_wrapper_mode_matches_from_the_source_repository_root(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, "client", ".git"))
+        found = rules_for.code_files(f"## Files\n- {root}/client/apps/api/a.ts\n", root)
+        self.assertEqual(found, ["client/apps/api/a.ts", "apps/api/a.ts"])
+
+
+    def test_names_in_the_forms_prompts_use(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        open(os.path.join(root, "main.py"), "w").close()
+        for prompt, found in (("fix main.py please", "main.py"), ("## Files\n- setup.py\n", "setup.py"),
+                              ("## Files\n- app/routes/$id.tsx\n", "app/routes/$id.tsx"),
+                              ("see (apps/api/a.ts) now", "apps/api/a.ts"), ("<apps/api/a.ts>", "apps/api/a.ts"),
+                              ("[apps/api/a.ts](apps/api/a.ts)", "apps/api/a.ts"),
+                              ("apps/api/a.ts(12,5): error TS1", "apps/api/a.ts"), ("-src/a.ts", "src/a.ts"),
+                              ("lib/b.mts", "lib/b.mts"), ("app/(shop)/page.tsx", "app/(shop)/page.tsx"),
+                              (f"{root}/.claude/worktrees/w/apps/api/a.ts", "apps/api/a.ts")):
+            self.assertEqual(rules_for.code_files(prompt, root), [found], prompt)
+        self.assertEqual(rules_for.code_files("Use Node.js and read https://x.dev/a.js", root), [])
+
+
+class CliTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.constitution = os.path.join(self.root, "constitution.md")
+        with open(self.constitution, "w") as handle:
+            handle.write(TEXT)
+
+    def run_script(self, *args, script=SCRIPT, stdin=""):
+        return subprocess.run([sys.executable, script, *args, "--root", self.root], input=stdin, capture_output=True,
+                              text=True)
+
+    def test_section_prints_subsections(self):
+        done = self.run_script("section", "3.1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("API-LINE", done.stdout)
+        self.assertIn("WEB-LINE", done.stdout)
+
+    def test_missing_constitution_is_an_error_line(self):
+        os.remove(self.constitution)
+        done = self.run_script("prompt", stdin="apps/api/a.ts")
+        self.assertEqual(done.returncode, 2)
+        self.assertEqual(len(done.stderr.strip().splitlines()), 1)
+
+    def transcript(self, *entries):
+        path = os.path.join(self.root, "t.jsonl")
+        with open(path, "w") as handle:
+            handle.write("\n".join(json.dumps(e) for e in entries))
+        return path
+
+    @staticmethod
+    def user(text):
+        return {"type": "user", "message": {"content": text}}
+
+    @staticmethod
+    def tool(name, **given):
+        return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": given}]}}
+
+    def test_arrived_before_the_first_write(self):
+        block = rules_for.render(rules_for.parse(TEXT), ["apps/api/a.ts"], 10000, self.root)
+        path = self.transcript(self.user("task\n" + block), self.tool("Write", file_path="a.ts"))
+        done = self.run_script(path, "--section", "3.1.1", script=ARRIVED)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_not_arrived_when_read_only_after_a_shell_write(self):
+        path = self.transcript(self.user("task"), self.tool("Bash", command="cat > a.ts <<'E'\nx\nE"), self.user(TEXT))
+        done = self.run_script(path, script=ARRIVED)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("0 of", done.stdout)
+
+    def test_a_hook_record_of_a_call_the_agent_made_does_not_count(self):
+        record = {"type": "attachment", "attachment": {"type": "hook_success", "stdout": TEXT}}
+        done = self.run_script(self.transcript(self.user("task"), record), script=ARRIVED)
+        self.assertEqual(done.returncode, 1, done.stdout)
+
+    def test_a_lost_part_is_not_arrived(self):
+        rules = "".join(f"- RULE-{i} " + "word " * 40 + "\n" for i in range(150))
+        with open(self.constitution, "w") as handle:
+            handle.write("## 2. A\n\n### 2.0 I\n\n" + rules)
+        with open(self.constitution) as handle:
+            parts = rules_for.split_parts(rules_for.render(rules_for.parse(handle.read()), ["a/b.py"], 16000, self.root))
+        self.assertGreater(len(parts), 2)
+        whole = self.run_script(self.transcript(*[self.user(p) for p in parts]), script=ARRIVED)
+        self.assertEqual(whole.returncode, 0, whole.stdout)
+        lost = self.run_script(self.transcript(*[self.user(p) for p in parts[:-1]]), script=ARRIVED)
+        self.assertEqual(lost.returncode, 1, lost.stdout)
+        self.assertIn("is missing", lost.stdout)
+
+    def test_a_section_read_by_the_agent_counts(self):
+        path = self.transcript(self.tool("Bash", command="grep x f 2>/dev/null"), self.user("7\t- NEVER-LINE"),
+                               self.tool("Edit", file_path="a.ts"))
+        done = self.run_script(path, "--section", "4.2.1", script=ARRIVED)
+        self.assertEqual(done.returncode, 0, done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

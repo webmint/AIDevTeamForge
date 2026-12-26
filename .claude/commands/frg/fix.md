@@ -175,7 +175,7 @@ Fix agent: …
 
 Use the Agent tool to launch the agent selected in Phase 2.3. You are the orchestrator — delegate the fix, do not write implementation code yourself.
 
-Provide the agent with all context (it reads only `constitution.md` itself; everything else comes from this prompt):
+Provide the agent with all context (its code rules come under `## Project rules`; the rest is all from this prompt):
 
 ```
 You are fixing a diagnosed bug.
