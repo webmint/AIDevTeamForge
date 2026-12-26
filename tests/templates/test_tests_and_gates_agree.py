@@ -143,6 +143,20 @@ class OutsideFacts(unittest.TestCase):
         self.assertIn("each outside fact marked `unverified`", read(COMMANDS, "_approval.md"))
 
 
+class BetterAlternative(unittest.TestCase):
+    def test_a_finding_needs_a_consequence_and_its_evidence(self):
+        """Without them the item asks for the reviewer's taste."""
+        for name, item in (("plan-gate.md", "PG-A20"), ("task-review.md", "TR-31")):
+            rule = line(read(CHECKLISTS, name), f"- **{item}**")
+            for sign in ("names the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands",
+                         "only different is no finding", f"`{item}: none`"):
+                self.assertIn(sign, rule, item)
+
+    def test_the_final_review_asks_it_without_a_new_agent(self):
+        self.assertIn("TR-31", line(read(COMMANDS, "frg", "review.md"), "3. TR-31 and the project's own items"))
+        self.assertIn("TR-31", read(COMMANDS, "_review-report.md"))
+
+
 class LayersOwnType(unittest.TestCase):
     def test_the_exception_is_pasted_and_keeps_its_limits(self):
         """Without both limits the exception allows every copy of a type."""

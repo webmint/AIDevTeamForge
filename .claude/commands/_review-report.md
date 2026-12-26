@@ -60,7 +60,7 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 
 - Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
 - Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
-- Project checklist items failed: [each: **[severity]** — [id] [file:line]: [what fails]; "none"; "no project items"]
+- Checklist items failed (TR-31, a better alternative, and the project's own): [each: **REV-[N] [severity]** — [checklist id] [file:line]: [what fails, or the alternative and the consequence it avoids]; "none"]
 
 [For each bypass:]
 - **REV-[N] [Critical / follow-up]** — [file:line]: [concept] derived outside `[single definition]`

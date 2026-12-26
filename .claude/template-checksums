@@ -19,7 +19,7 @@ d2241b6ba89a5fe98ad12f4f8840fda24b17cb7c582f21fb28bf5bc2fbd19b8a  .claude/comman
 f1c4b13ca3c9f7f297ed9948ad8451b3a6313dee43607000e7591fb7ce95381a  .claude/commands/_research-report.md
 69f9a083188cc30589352ffca4ceec6e4d14a123ff39008e35cd368d17c41b6c  .claude/commands/_review-after-pr.md
 8bb8ae1b9d455c433a603fbb13e389aedf59e20d1ca092b7e1f26012cd051112  .claude/commands/_review-pr-config.md
-7fce2a5ce3d7c5d8cd8eedd7e546ee507720833f00612eac3c95a289f7aa56db  .claude/commands/_review-report.md
+b471fa0fd3f65a24993b2111a603fac3f6b79989f44b8d17ae98f5504744f180  .claude/commands/_review-report.md
 fd57d26db1c2522e262f140f35203b774153ac30b16f6f41fcba5def803e3234  .claude/commands/_second-pass.md
 550b0181e4a779e82fe38c5d9061ab7b90b67f3b2e18a56543e6e7c0c28f05c7  .claude/commands/_serious-defect.md
 20bb6269ef7798491d1af448cb51c61ec53d6a49fad67e23e707769c2adfa888  .claude/commands/_source-repo.md
@@ -41,7 +41,7 @@ a9ba89f277e3efe82c0a169cbe858446a0a65b35b062dd306a441a65e93dce9a  .claude/comman
 09f7b154b25f2d512d05bb4779e8ab798001ccc70b45eefb02feee5b63c5ddc6  .claude/commands/frg/report-bug.md
 41e2dde09171ff0f987f545fd580474eb1da0d543213fc203f625b89766fd25c  .claude/commands/frg/research.md
 411e55a5fa1ba3f7df83f6b84ad728fd629e101db49bca46f13dfb3d075fc6f5  .claude/commands/frg/review-pr.md
-54d5db59a6705b65d90569809368bcfce22a4a7fd28b938237bdd1fe850a1a01  .claude/commands/frg/review.md
+f54dce9abf95027c9ed158f5f37a5e0243bf8eb899de89e2e3ef0cb4ea814812  .claude/commands/frg/review.md
 5041e384b2816c908f8e46557929ad1a5580e66e86a8c904872081d3824a14d2  .claude/commands/frg/security.md
 cca6ea6976cbde2d26b1654d3ffaa225f530e517a388d3aedc62fa6b07d806d3  .claude/commands/frg/setup-wizard.md
 3d0fcb08921e25d58cfb558d877272690dcef0b9100e497430b26301f58bdb6a  .claude/commands/frg/specify.md
