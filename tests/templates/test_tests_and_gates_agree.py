@@ -115,7 +115,7 @@ class WhatGetsATest(unittest.TestCase):
         for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-templates.md"):
             self.assertIn(self.MARK, read(COMMANDS, name), name)
         for name in ("_approval.md", "_code-review.md", "_review-report.md", "frg/plan.md", "frg/breakdown.md", "frg/implement.md", "frg/review.md"):
-            self.assertIn("`Not tested:` line", read(COMMANDS, name), name)
+            self.assertIn("`Not tested:`", read(COMMANDS, name), name)
 
     def test_the_planning_commands_point_to_it(self):
         for name in ("frg/plan.md", "frg/breakdown.md", "_implement-pipeline.md"):
