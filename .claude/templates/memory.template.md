@@ -1,6 +1,6 @@
 # Project Memory — {{PROJECT_NAME}}
 
-Entry format, search-before-append and the size budget: `.claude/storage-rules.md`, "Memory Entry Rules". Memory holds lessons, pitfalls and quirks. A rule that every run must follow goes in `CLAUDE.md` or `constitution.md`.
+Entry format, search-before-append and the size budget: `.claude/storage-rules.md`, "Memory Entry Rules". Memory holds lessons, pitfalls and quirks. A rule that every run must follow is proposed to the user ("Constitution and CLAUDE.md" there).
 
 ## Project Structure
 {{PROJECT_STRUCTURE_SUMMARY}}
@@ -18,7 +18,7 @@ Entry format, search-before-append and the size budget: `.claude/storage-rules.m
 <!-- Format: - **[AREA]**: [observation] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## Naming Conventions
-<!-- Lessons about naming that went wrong or surprised someone, not rules. A naming rule belongs in the constitution. Filled by hand or by commands that find a lesson. -->
+<!-- Lessons about naming that went wrong or surprised someone, not rules. Filled by hand or by commands that find a lesson. -->
 <!-- Format: - **[AREA]**: [observation] _(Feature <KEY|NNN> / Task N, YYYY-MM-DD)_ -->
 
 ## Known Pitfalls

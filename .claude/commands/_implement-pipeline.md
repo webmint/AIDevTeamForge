@@ -87,7 +87,7 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's template as `CLAUDE.md` → "Prompts for Agents" says: add no rule, permission or judgement of your own.
 ```
-2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them
+2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them; never change that file, except to the wording your prompt quotes as approved by the user
 3. Known pitfalls for this area: [from MEMORY.md]
 4. Every file you change must pass the project's type checker and linter (commands: CLAUDE.md)
 5. A comment or annotation that switches a check off (lint, types) is tried before it is kept: take out each one you added, run that check on the file, put one back only for an error it then reports (no such command: none). Report each: `Suppression: <file:line> — without it: <the error line>`. Unless the user's answer in your prompt keeps it, also run `python3 scripts/forge/ratchet.py check`: when a count of suppressions `GREW`, stop and report the line

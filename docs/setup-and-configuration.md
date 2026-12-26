@@ -179,31 +179,43 @@ The stub from the wizard already contains the **universal rules**, the same for 
 | Universal code quality (3.5) | No dead code, no debug output, no magic values, one job per function, early returns, short functions, consistent style within a file |
 | Design principles (3.6) | SOLID; DRY with a fixed threshold (a business rule gets one definition at its second consumer, repeated structure is extracted at its second copy, nothing is extracted "for the future"); KISS |
 | Check before you build (3.7) | Search for an existing utility, component or type before writing a new one |
-| Always (4.1) | Read before write, handle success and failure, validate at boundaries, name things by what they are, test your assumptions |
-| Never (4.2) | No silently swallowed errors, no secrets, no TODO that does not say what is missing and what it waits for (and no ticket id in it), no changes outside the task except consolidating a copy it touches, no guessing |
+| Always (4.1) | Handle success and failure, validate at boundaries, name things by what they are |
+| Never (4.2) | No silently swallowed errors, no secrets, no TODO that does not say what is missing and what it waits for (and no ticket id in it), no guessing |
 | Prefer (4.3) | Explicit, composition, flat, boring, existing patterns, small changes |
-| Workflow (6.1 to 6.4) | Minimal changes, except consolidating a copy the change touches; check meaning and every caller before renaming; read first; read the docs a task names, the tech-writer updates `docs/` when a feature or a fix is finished, and doc comments only where name and types do not say enough |
+| Workflow (6.1 to 6.4) | Minimal changes and none outside the task, except consolidating a copy the change touches; check meaning and every caller before renaming; read first; read the docs a task names, the tech-writer updates `docs/` when a feature or a fix is finished, and doc comments only where name and types do not say enough |
 
 Everything else is **project-specific** and filled by `/frg:constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, domain entities and business rules, deprecation handling and project workflow.
 
 ### 4.2 How it works
 
-`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, a universal section that differs from the current template is offered in its new form, and the review lists every rule added, changed and removed. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
+`/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, a universal section that differs from the current template is offered in its new form, and the review lists every rule added, changed and removed. A re-run also offers to take amendment history out of the file and to replace a list of files, functions, tables or types by the principle behind it; each is a question, and a no keeps the text. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
 
 - **Existing codebase**: it maps the architecture, reads 10 to 15 representative files to extract naming, imports, error handling, state, API and test patterns, notes domain entities and integrations, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
-- **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a major decision, a changed convention, or three months).
+- **Greenfield**: it interviews you in two or three rounds (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a replaced layer or technology, or a changed convention).
+
+The project sections hold principles for code not yet written, not lists of what exists. A business rule read only from the code is shown to you for confirmation.
 
 Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 
 After approval it links the constitution from memory, tells you what to commit, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/frg:onboard` next.
 
-### 4.3 How the rest of Forge uses it
+### 4.3 When the constitution and CLAUDE.md change
+
+Rarely. Most sessions and agents read one or both, so every line is paid for again and again, and a rulebook that grows with every feature stops being read.
+
+`constitution.md` changes only with your yes to the exact wording, when you decide on a rule, when a direction you approved contradicts one, when a business rule that holds beyond one feature is confirmed, when a layer or technology is replaced, or when the same defect escaped in two features and no tool can catch it. A permission for one file, a list of files or a record of what a feature did never goes in: when a feature seems to need one, either the rule is too detailed or the plan breaks it, and `/frg:plan` asks you. `CLAUDE.md` changes only when a project fact changed (a command, the stack, the structure), a scaffolding placeholder is filled, the wizard or `update.sh` runs, or you ask.
+
+A list in the constitution that only describes what exists is an example: a new module that follows the principle behind it is no violation, and no reviewer asks for an amendment. A list that limits ("only", "never", who may write or import) binds as written. A repair after a review never rewords the constitution; such a finding comes to you.
+
+The plan-gate stops a plan that changes either file outside these cases. The full rules are in `.claude/storage-rules.md` → "Constitution and CLAUDE.md".
+
+### 4.4 How the rest of Forge uses it
 
 - **Guard.** `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
 - **Implementation.** `/frg:implement` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
 - **Review.** In `/frg:review` and `/frg:review-pr`, a finding from any agent that breaks a constitution rule is Critical.
 
-Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.template.md`
+Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.template.md`, `.claude/storage-rules.md` ("Constitution and CLAUDE.md")
 
 ---
 
@@ -292,7 +304,7 @@ Source: `scripts/forge/quality_profile.py`, `.claude/commands/frg/setup-wizard.m
 
 `.claude/memory/MEMORY.md` is where lessons survive between sessions. `CLAUDE.md` tells every session to check it. The wizard seeds it with the structure, key paths and workspace mode; the remaining sections fill up over time: architecture decisions and naming conventions (from `/frg:constitute`), known pitfalls, what worked, what failed, external API quirks and performance notes.
 
-Commands that append to it follow fixed rules: one dated line per entry in the form "area: observation (feature and task, date)", a search first so a correction rewrites the old entry instead of sitting next to it, entries about a tool carry its version, and no standing rules (those belong in `CLAUDE.md` or the constitution). The budget is 25 KB; when it is exceeded the command says so in its report but does not consolidate on its own.
+Commands that append to it follow fixed rules: one dated line per entry in the form "area: observation (feature and task, date)", a search first so a correction rewrites the old entry instead of sitting next to it, entries about a tool carry its version, and no standing rules (those are proposed to you, see [4.3](#43-when-the-constitution-and-claudemd-change)). The budget is 25 KB; when it is exceeded the command says so in its report but does not consolidate on its own.
 
 Separate from memory, `.claude/session-state.md` is a small snapshot of the current feature that `/frg:implement` overwrites after each task, so a new session can pick up where the last one stopped (see [build to finish](feature-flow-build-to-finish.md)).
 
@@ -338,7 +350,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 | Acceptance-criteria verification, URLs | `AC_VERIFICATION*` in `project-config.json`; add or remove the `chrome-devtools` entry in `.mcp.json` to match |
 | Interactive or autonomous delivery | `DELIVERY_MODE` and the other delivery keys in `project-config.json` |
 | Pull-request commands, tracker, related repositories | The `PR_*`, `ISSUE_*`, `JIRA_*`, `RELATED_WORKSPACES` keys |
-| A project rule | `constitution.md` directly, or run `/frg:constitute` again |
+| A project rule | `constitution.md` directly, or run `/frg:constitute` again (see [4.3](#43-when-the-constitution-and-claudemd-change)) |
 | An independent gate or its items | `.claude/checklists/<gate>.md`; its `**Gate**: on/off` line switches it. These files are project-owned and never overwritten by updates |
 | Context window | `env` in `settings.json` |
 | Quality mechanisms | `.claude/quality-profile.json`, then run the validator |

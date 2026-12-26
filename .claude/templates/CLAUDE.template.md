@@ -83,7 +83,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 ## Key Rules
 
 ### Always
-1. **Constitution is law** — `constitution.md` rules override everything except user instructions. It holds the code rules in full (sections 2, 3, 4 and 6): read the ones that govern a change before you write or judge code; what follows is the short form
+1. **Constitution is law** — `constitution.md` rules override everything except user instructions. It holds the rules in full (sections 2–6): read the ones that govern a change before you write or judge code; what follows is the short form. A list in it that only describes what exists is an example: a new file, module or consumer that follows the principle behind it is no violation and needs no amendment. A list that limits ("only", "never", "exactly one", who may write or import) binds as written
 2. **Read and search first** — read a file before you change it; before writing anything reusable, search the codebase for a helper, component or type that already does it. `python3 scripts/forge/project-docs.py index --for <path>` names the documents about a file or folder
 3. **Minimal changes, except consolidation** — every change should impact as little code as possible, and a copy is never the minimal change. When a task touches or adds a copy of logic that already exists elsewhere, it reuses or extracts the shared definition when that stays within the task's files and their direct consumers; otherwise it reports the copy so the plan gets a consolidation task
 4. **Handle both paths, validate at boundaries** — every fallible operation handles success and error; external input (user input, API responses, env vars) is validated, internal code is trusted
@@ -103,6 +103,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 5. **Never guess** — if unsure how code works, read it; if unsure what the user wants, ask. A subagent cannot ask: it stops and reports the question (a conductor runner: `.claude/commands/_autonomous-mode.md` says what it decides itself)
 6. **Never touch a change you cannot attribute** — an uncommitted change that is neither yours nor your run's is the user's: do not discard, revert, commit or leave it in a stash; stop and ask, or hand the list to your caller
 7. **Never strain the user's machine** — no random fuzzing, load test or stress test unless the user asked for it. A probe of your own with damaged or foreign input is a few chosen cases, one after another, each with a time limit and stopped when its memory passes 2 GB (check it from outside: macOS enforces no memory limit). Propose more than that in your report. The project's own test suite is no probe
+8. **Never change `constitution.md` or this file on your own** — both change rarely, and only in the cases of `.claude/storage-rules.md` → "Constitution and CLAUDE.md". A review finding is no such case: repair the code, the plan or the spec, or report it
 
 ## Commit Convention
 
@@ -154,4 +155,4 @@ When `/frg:implement` or `/frg:fix` is interrupted (power loss, terminal crash, 
 
 - [Constitution](constitution.md) — Project rules and patterns
 - [Specs](specs/) — Feature specifications, plans, and tasks
-- [Memory](/.claude/memory/MEMORY.md) — Persistent learnings
+- [Memory](.claude/memory/MEMORY.md) — Persistent learnings

@@ -31,6 +31,7 @@
 - **PG-A16** The Build Order covers every File Impact row, each step is one logical change verifiable alone, no step uses what a later step produces, and every name a step produces that is a new concept has its Reuse Map row. — field
 - **PG-A17** (Structural plan only.) The plan has its "Migration" section: every copy of the concept (the reviewer repeats the search), the owner, the order (the machine check, the single definition, the consumers, the baselines) and the existing tests that pin the behaviour. No such section, or a step that changes behaviour, is Critical. — seed
 - **PG-A18** A Build Order step that deletes stored data, or changes it with no way back, says so, with what is lost and which backup is taken first; a deletion the plan does not name as one is Critical. The user's answer comes at the HARD GATE, after this review: its absence is no finding. — seed
+- **PG-A19** The plan changes `constitution.md` or `CLAUDE.md` only in a case that `.claude/storage-rules.md` → "Constitution and CLAUDE.md" allows, and names the case. For `constitution.md` a Key Design Decisions row also holds the user's yes to the exact wording; without it, or when the change is a permission for one file, a list of what exists or a record of what this feature did, it is Critical. In `CLAUDE.md` anything but a changed project fact (stack, command, source root, top-level structure) or the user's own request is a Warning. The fix for a plan that breaks a rule is another design or the user's decision, never an amendment added by the plan. — field
 
 ## Security lens
 

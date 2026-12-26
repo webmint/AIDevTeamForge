@@ -43,6 +43,6 @@ Wait for the user's response:
   - **Warning** (no Critical left that blocks): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix. A defect in code this run did not touch (older code, `_review-report.md` → "Whose Code", or another task's), whatever its severity, goes to `<OPEN>` and gets no repair.
   - **Repair effort**: the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
-  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed.
+  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed. So is one whose fix would change `constitution.md`, whatever the criterion; a repair only restores the wording the user approved.
 - **Continue**: only with no BLOCK. The Warnings go to `<OPEN>`.
 - **Stop**: keep the WIP marker and commits; report the state.

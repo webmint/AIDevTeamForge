@@ -29,7 +29,7 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 ## Constitution Compliance
 
-[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules; a plan that would violate one is redesigned, or the rule is flagged here]
+[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules; a plan that would violate one is redesigned, unless the user changed the rule (`_plan-checks.md` → "Open Decisions")]
 - Rule X: [compliant / requires attention]
 - Rule Y: [compliant / requires attention]
 

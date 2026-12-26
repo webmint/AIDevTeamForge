@@ -373,6 +373,30 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - `/frg:fix bugs/NNN-xxx.md` — reads the bug file, fixes the issue, updates status to Fixed; several bug files in one run too
 - Manual: user can edit the status directly if fixing outside the workflow
 
+## Constitution and CLAUDE.md
+
+Every run pays for both files, so they change rarely; an ordinary feature changes neither.
+
+**`constitution.md`** holds principles a reader applies to code not yet written, never an inventory of what exists. It changes only when:
+1. the user decides that a rule is added, changed or dropped (also on `/frg:constitute`);
+2. an approved direction contradicts a rule: the user chooses between changing the rule and changing the plan (autonomous mode: STOP 2);
+3. a business rule is confirmed by the user or by a binding source (law, contract), and it holds beyond the feature at hand;
+4. a layer, a technology or a structural decision of the project is replaced;
+5. the same defect has escaped in two or more features and no lint rule, type, test or script can catch it: propose the rule to the user.
+
+- **Wording**: always with the user's yes to the exact text. Reword the existing rule instead of adding one beside it; its id stays, and its Enforcement Map row follows.
+- **Never for**: a permission for one file; a list of files, functions, tables or types; a record of what a feature did; history, dates, ticket or spec ids; what a tool already checks (the Enforcement Map names the tool); general advice.
+- **An ordinary feature seems to need an amendment**: either the rule is too detailed (propose the principle behind it) or the plan breaks it (the user decides).
+- **Reason and date** go into the feature's `history.md`, when it has one, and the commit message, not into the constitution.
+
+**`CLAUDE.md`** holds the facts of the project that every session needs. It changes only when:
+1. such a fact changed: the name, the stack, a build, test, lint or type-check command, the source root, the top-level structure (`.claude/project-config.json` gets the same value where it has the key);
+2. a placeholder left for "after scaffolding" can be filled (`/frg:finalize`);
+3. `/frg:setup-wizard` runs again, or `update.sh` does its part;
+4. the user asks for it.
+
+Never for: a lesson (`MEMORY.md`), a code rule (`constitution.md`), how Forge works (`.claude/`), a feature's result or history (`specs/`, `docs/`).
+
 ## Memory Entry Rules
 
 `.claude/memory/MEMORY.md` is read by most commands and many agents, so every byte in it is paid on every read. Commands that append to it follow these rules.
@@ -382,8 +406,8 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - **Search before appending**: look for an entry on the same area and subject.
   - If the new observation corrects or supersedes it, rewrite that entry in place, with a new date. Never append a separate "Correction:" entry next to the old one.
   - If it repeats it, do not add it.
-- **No standing rules**: a rule that every run must follow belongs in `CLAUDE.md` or `constitution.md`, not in memory. Memory holds lessons, pitfalls and quirks.
-- **Size budget**: 25 KB. If the file is over budget after the append, say so in the command's final report: `MEMORY.md is N KB (budget 25 KB) — consolidate: merge duplicates, fold corrections, move standing rules out`. Do not consolidate it unasked.
+- **No standing rules**: memory holds lessons, pitfalls and quirks. A rule that every run must follow is proposed to the user, when "Constitution and CLAUDE.md" allows it.
+- **Size budget**: 25 KB. If the file is over budget after the append, say so in the command's final report: `MEMORY.md is N KB (budget 25 KB) — consolidate: merge duplicates, fold corrections, take standing rules to the user`. Do not consolidate it unasked.
 
 ## Checklist Rules
 

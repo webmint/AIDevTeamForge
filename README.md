@@ -154,7 +154,7 @@ After `/frg:setup-wizard` you can edit:
 - `constitution.md` — your project's rules
 - `.claude/agents/*.md` — what each agent knows about your project
 - `.claude/checklists/*.md` — what the gates check (each can be turned off)
-- `CLAUDE.md` — workflow settings; put your own rule on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
+- `CLAUDE.md` — the facts every session needs, and workflow settings; put your own text on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
 
 ## More
 

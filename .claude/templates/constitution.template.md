@@ -1,10 +1,8 @@
 # Project Constitution — {{PROJECT_NAME}}
 
 Generated: {{DATE}}
-Last updated: {{DATE}}
 
-> Sections marked `[universal]` are pre-populated with rules that apply to ALL projects.
-> Sections marked `[project-specific]` are populated by `/frg:constitute` based on your codebase or interview answers.
+> Principles for code not yet written: no inventory of what exists, no history. When a rule may change: `.claude/storage-rules.md` → "Constitution and CLAUDE.md". The tags are explained under "Rule Tags" at the end.
 
 ---
 
@@ -85,7 +83,7 @@ function process(input) {
 ### 3.6 Design Principles [universal]
 
 **SOLID:**
-- **Single Responsibility** — a class/module/function has one reason to change. If you can't describe what it does without "and," split it.
+- **Single Responsibility** — a class/module/function has one reason to change.
 - **Open/Closed** — where the code has an extension point, add behavior there instead of adding another branch to code that works. Extending a shared definition for a second consumer is not a breach.
 - **Liskov Substitution** — subtypes must be usable wherever their parent type is expected without breaking behavior.
 - **Interface Segregation** — don't force consumers to depend on methods they don't use. Prefer small, focused interfaces over large ones.
@@ -118,11 +116,9 @@ Search for it by name, signature and meaning before creating a new one. Duplicat
 
 ### 4.1 ALWAYS Do [universal]
 
-- **Read before write.** Always read a file before modifying it. Understand what exists before changing it.
 - **Handle both paths.** Every operation that can fail must handle the success case AND the error case. No unhandled promise rejections. No ignored return values from fallible operations.
 - **Validate at boundaries.** Validate all external input: user input, API responses, file content, environment variables. Trust internal code. Do not validate data that your own code just created.
 - **Name what things ARE, not what they DO temporarily.** Variable names describe the data. Function names describe the action. `userData` not `tempVar`. `calculateTotal` not `doStuff`.
-- **Test your assumptions.** If a change depends on "X should already be Y," verify it. Read the code. Don't assume.
 
 ### 4.1.1 ALWAYS Do [project-specific]
 _Run `/frg:constitute` to populate with concrete examples from your codebase_
@@ -147,8 +143,7 @@ try { doThing(); } catch (e) {
 
 - **Never commit secrets.** No API keys, passwords, tokens, private keys, or credentials in code. Not in variables, not in comments, not in test files, not "temporarily." Use environment variables or secret management.
 - **Never leave a TODO without context.** `// TODO` alone is useless. Say what is missing and what it waits for, without a ticket or feature id (6.4: no ids in comments). Example: `// TODO: add pagination once the backend supports cursor-based queries`. Name the TODO in your report, where the ticket belongs.
-- **Never modify code outside your task scope.** Do not "fix" unrelated code you happen to see. Do not refactor surrounding code. Do not add type annotations to functions you didn't change. If you see a real problem, note it — don't fix it unless asked. A copy of the logic your task adds or changes is inside its scope within the limit 6.1 sets.
-- **Never guess at behavior.** If you are unsure how existing code works, read it. If you are unsure what the user wants, ask, or stop and report the question when you cannot. Guessing leads to wrong implementations that waste time.
+- **Never guess at behavior.** If you are unsure how existing code works, or a change depends on "X should already be Y," read the code. If you are unsure what the user wants, ask, or stop and report the question when you cannot. Guessing leads to wrong implementations that waste time.
 
 ### 4.2.1 NEVER Do [project-specific]
 _Run `/frg:constitute` to populate with project-specific anti-patterns_
@@ -157,7 +152,7 @@ _Run `/frg:constitute` to populate with project-specific anti-patterns_
 
 - **Explicit over implicit.** Named parameters over positional. Explicit types over inferred when the inference is non-obvious. Explicit imports over wildcards.
 - **Composition over inheritance.** Build behavior by combining small pieces, not by extending base classes. Deep inheritance hierarchies are fragile.
-- **Flat over nested.** Flat directory structures over deeply nested ones. Flat conditionals (early returns) over nested if/else chains. Flat data over deeply nested objects when possible.
+- **Flat over nested.** Flat directory structures over deeply nested ones. Flat data over deeply nested objects when possible.
 - **Boring over clever.** Readable, obvious code over clever one-liners. The person reading your code (including future you and other AI agents) should understand it without pausing.
 - **Existing patterns over new ones.** When the codebase already has a pattern for something, use it. Do not introduce a second way to do the same thing unless the existing way is clearly broken.
 - **Small PRs over large ones.** One concern per change. A task normally touches 1–3 files; one that touches more is a sign that it can be split (a rename across many files is one change).
@@ -176,7 +171,7 @@ _Run `/frg:constitute` to populate with business domain terms, rules, and constr
 ## 6. Workflow Rules
 
 ### 6.1 Minimal Changes [universal]
-Every code change MUST impact as little code as possible. Do not refactor, improve, or "clean up" code outside the scope of the current task. A bug fix changes the bug. A feature adds the feature. Nothing more, except consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (3.6) when that stays within the task's files and their direct consumers; otherwise report the copy.
+Every code change MUST impact as little code as possible. A bug fix changes the bug. A feature adds the feature. Never refactor, improve, "clean up" or "fix" code outside the scope of the current task, and never add type annotations to functions you didn't change. If you see a real problem there, note it — don't fix it unless asked. The one exception is consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (3.6) when that stays within the task's files and their direct consumers; otherwise report the copy.
 
 ### 6.2 Semantic Understanding [universal]
 Before renaming or replacing any identifier, VERIFY:
@@ -201,7 +196,7 @@ Skipping this step is the #1 cause of wrong implementations.
 - No doc comment on private helpers, constants, fields or constructors; no ticket, spec, AC or plan ids, `§`, history, dates or branch names in any comment
 - Do NOT add documentation to code you didn't write or change
 - Update existing documentation when you change the behavior it describes
-- `docs/` is the source of truth for project documentation — organized by topic, not by task
+- `docs/` is the source of truth for project documentation — organized by area, not by task
 
 ### 6.5 Deprecation Handling [project-specific]
 _Run `/frg:constitute` to populate_

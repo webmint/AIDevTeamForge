@@ -20,7 +20,7 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: Phase 1 che
 
 1. Read the spec file of the feature resolved under Arguments. Its overview (for Phase 1.4 and the squash messages) is `## 1. Overview`, or `## 1. Summary` in a `**Format**: 2` spec
    - **Guard**: If the spec's status is not "Complete", stop: "⛔ Spec is not marked Complete. Run `/frg:verify` first." Finalize does not verify the code again.
-2. Read the feature's `plan.md` (architecture context for tech-writer)
+2. Read the feature's `plan.md` (for the tech-writer)
 3. **What is there to squash**: `python3 scripts/forge/wip-commits.py status --feature specs/<directory>` prints for the workspace, and in wrapper mode for the source, a state, the squash base (`<feature base>`, `<source base>`) and the commits.
    - Exit 1: show its `problem:` or `busy:` lines and stop: they say what is wrong (staged changes, another branch, a base it cannot determine, commits that belong to other work) and what to do. When they ask for a base, ask the user and run it again with `--base <ref>` or `--source-base <ref>` (`HEAD`: the source is left unsquashed). When they ask whether commits belong to the feature, the same with the option they name. Phase 3 gets the same options. Autonomous mode: STOP 5 with the line.
    - The workspace says `squash` or `pushed`: go on. This is also where a run that stopped before its squash starts again: the phases below overwrite what it wrote.
@@ -108,7 +108,7 @@ Records where each defect of this feature came from and which gate should have s
 3. **Learning step**: for every record with Escaped `yes`, append ONE generic, reusable check to that gate's checklist (`.claude/checklists/<gate>.md`; the test-lens record goes to `test-lens.md`):
    - worded as a check, not as the specific bug;
    - with the next free id and the origin `escape <KEY|NNN>/E<n>`;
-   - deduplicated: when an existing item already covers the failure mode, add the origin to that item instead.
+   - deduplicated: when an existing item already covers the failure mode, add the origin to that item instead. Escapes of two features: a rule may be due, an open item (`storage-rules.md` → "Constitution and CLAUDE.md").
 4. Commit by path:
    ```
    git add specs/[<KEY|NNN>-feature]/escapes.md .claude/checklists/ && git commit -m "[WIP] Escape analysis: [feature-name]"
@@ -127,7 +127,7 @@ Launch the **tech-writer** agent to bring `docs/` in line with the feature.
 Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
 
 Provide the agent with:
-1. The feature spec (what was built and why)
+1. The feature spec
 2. The feature's `plan.md` (architecture decisions and data flow; a change spec has none)
 3. The changed files (Phase 1 step 4)
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
@@ -163,8 +163,6 @@ git add CLAUDE.md .claude/project-config.json [edited agent files] && git commit
 List the remaining hits in the Phase 4 summary under "Pre-scaffolding notes left".
 
 ## PHASE 3: Feature Squash
-
-Squash all `[WIP]` and `[checkpoint]` commits from this feature into a single clean commit.
 
 ```
 python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat([feature-name]): [spec title — 1-2 sentences from spec overview]"
@@ -210,13 +208,13 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 
 ## PHASE 4: Present Results
 
-**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
+**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phase 1.5, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
 
 **Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
 - `verification.md` says APPROVED, and `review.md` exists and its **Fix now** line is `none` (a report without the line: no Critical, no High security finding, no false sentence), and so is its **Ask** line.
 - This command finished: the work commits of every repository are squashed, the documentation is written or not needed.
 - Every check of `/frg:review`, `/frg:verify` and this command that the project has set up ran to its end. An agent that failed, a denied command, tests skipped or criteria only read in code because something was not reachable: not clean. A check the project has not set up, or switched off, is no obstacle.
-- No open item needs the user's decision or a value from the user. The others (Warnings, Info, a check by hand, a defect in older code) are no obstacle.
+- No open item needs the user's decision or a value from the user. The others (Warnings, Info, a check by hand, a defect in older code, a rule that may be due) are no obstacle.
 
 In words (`CLAUDE.md` → "Talking to the User"):
 

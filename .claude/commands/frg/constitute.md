@@ -10,7 +10,13 @@ You are generating the project's constitution — a persistent document that cap
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
-**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]` (one it does not show stays `[convention]`), a rule the code contradicts is a question to the user, not a silent change, and so is a `[universal]` section that differs from `.claude/templates/constitution.template.md`: show the difference and ask whether to take the template's text. The review (PHASE 3) lists every rule added, changed and removed.
+**A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]` (one it does not show stays `[convention]`), a rule the code contradicts is a question to the user, not a silent change, and so is a `[universal]` section that differs from `.claude/templates/constitution.template.md`: show the difference and ask whether to take the template's text. Sections between which the new template moved or merged a rule are one question, so that no answer loses the rule. The review (PHASE 3) lists every rule added, changed and removed.
+
+On a re-run also look for what the constitution should not hold (`.claude/storage-rules.md` → "Constitution and CLAUDE.md") and propose, one question per section, never done silently:
+- **Amendment history** (dated notes, "amended by", a change log) leaves the file. A rule or a limit that stands only in such a note moves into its section first. An exception that stands only there ("X may import the data layer") is shown by itself: the user generalises it into the rule, drops it or keeps it. Git keeps the old text; the commit message names the last commit that holds it.
+- **A list of files, functions, tables or types** becomes the principle that admits them. Show the principle beside the list, with each entry it would no longer admit: the user changes the principle, lets the entry go, or keeps the list.
+
+A no keeps the text as it is.
 
 ## MODE DETECTION
 
@@ -204,9 +210,8 @@ This section applies while the project is being built. Once the codebase matures
 ### 7.3 When to Re-Constitute
 Run `/frg:constitute` again when:
 - The project reaches 20+ source files
-- A major architectural decision is made
+- A layer, a technology or a structural decision is replaced
 - The team changes a core convention
-- 3+ months have passed since last constitution
 ```
 
 Now proceed to **PHASE 3** (User Review) below.
@@ -264,7 +269,7 @@ Check for existing code quality rules:
 Draft `constitution.md` for the project root (PHASE 3 says when it is written). Every rule must be backed by evidence from the codebase; every project-specific ALWAYS/NEVER/PREFER rule (4.1.1, 4.2.1, 4.3.1) gets a concrete code example from it. Tag rules with their source:
 
 - `[extracted]` — observed pattern from existing code (include file reference)
-- `[enforced]` — from ESLint/TSConfig/CI rules already in place
+- `[enforced]` — a principle that ESLint/TSConfig/CI rules already in place enforce; not one rule per lint rule
 - `[recommended]` — not currently in code but should be, based on near-misses or inconsistencies you found
 
 Now proceed to **PHASE 3** (User Review) below.
@@ -273,24 +278,26 @@ Now proceed to **PHASE 3** (User Review) below.
 
 ## PHASE 3: User Review (both modes)
 
-The draft starts from the current `constitution.md` (the stub `/frg:setup-wizard` wrote, or on a re-run the filled file). Only when it is missing: from `.claude/templates/constitution.template.md`, with each `{{…}}` filled from `.claude/project-config.json` (`{{DATE}}`: today). Headings, numbers and order stay as they are, since the other commands cite them, and so does every `[universal]` section, **verbatim**. The section's rules replace each `_…populate…_` line and `<!-- -->` comment; the **Pattern** and **Framework** lines of 3.2 and 3.4 stay. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and set `Last updated:`.
+The draft starts from the current `constitution.md` (the stub `/frg:setup-wizard` wrote, or on a re-run the filled file). Only when it is missing: from `.claude/templates/constitution.template.md`, with each `{{…}}` filled from `.claude/project-config.json` (`{{DATE}}`: today). Headings, numbers and order stay as they are, since the other commands cite them, and so does every `[universal]` section, **verbatim**. The section's rules replace each `_…populate…_` line and `<!-- -->` comment; the **Pattern** and **Framework** lines of 3.2 and 3.4 stay. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and drop a `Last updated:` line (git has the date).
 
 First run: write the file, then ask for approval. Re-run: show the added, changed and removed rules first, and write the file only after approval.
 
-Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets, tagged with its source:
+Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets, tagged with its source.
+
+Write principles, not inventories: a rule tells the reader what to do with code that does not exist yet. "A module moves to `shared/` when a second feature uses it" is a rule; "`shared/` holds `dates.ts` and `money.ts`" is not (the code and `docs/` hold that). One file may stand as the example of a rule, never as its subject.
 
 | Section | What it holds |
 |---------|---------------|
 | 1 | Add `**Domain**:` (one line) and `**Stack**:` (the key technologies besides framework and language) |
 | 2 | Title it `## 2. Architecture Rules (NON-NEGOTIABLE)`, opening: "These rules MUST be followed in every code change. Violating them requires explicit user approval." |
 | 2.1 | The layers, what belongs in each, the allowed dependency directions, what is FORBIDDEN |
-| 2.2 | Where a new file of each type goes; names of files, directories, components; the structure inside a module |
+| 2.2 | Where a new file of each type goes, by the property that decides it; names of files, directories, components; the structure inside a module |
 | 2.3 | Dependencies between modules or packages; adding an external one; import order and style |
 | 3.1–3.3 | Type strictness and its rules; how errors are created, propagated and shown; every naming rule |
 | 3.4 | What must be tested, where tests live, the patterns |
 | 4.1.1, 4.2.1, 4.3.1 | The project's own ALWAYS, NEVER and PREFER rules |
-| 5 | `### 5.1 Key Entities` (and their relationships), `### 5.2 Business Rules` (logic, validation, calculations), `### 5.3 External Contracts` (APIs, third-party constraints, auth) |
-| 6.5, 6.6 | Deprecated fields, methods and APIs; the project's own workflow rules |
+| 5 | `### 5.1 Key Entities` (the terms of the domain and what always holds between them; no list of tables or types), `### 5.2 Business Rules` (logic, validation and calculations that hold beyond one feature; one read only from the code is `[extracted]`, and the user confirms it in the review), `### 5.3 External Contracts` (what every change must respect: third-party constraints, auth; no list of endpoints) |
+| 6.5, 6.6 | How deprecated code is marked, what new code uses instead and when it is removed, not a list of every deprecated item; the project's own workflow rules |
 
 A section with nothing to say reads "None found." No `to populate_` line may remain: the other commands refuse to run while one does.
 
@@ -301,6 +308,7 @@ Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existin
 "I've drafted the project constitution (`constitution.md`; on a re-run: the changes to it, below). Please review it, especially:
 - **Section 2**: NON-NEGOTIABLE architecture rules
 - **Section 4.2.1**: the project's own NEVER DO list
+- **Section 5.2**: the business rules, above all those read only from the code: are they rules, or how it happens to work today?
 - **[Re-run only]**: the rules added, changed and removed, listed below
 - **[Greenfield only] Section 7**: Scaffolding guide and directory structure
 
@@ -319,4 +327,4 @@ After approval:
    - `enforcementMap`: add an "Enforcement Map" appendix to the constitution, one row per rule with its tags (`lint:<rule id>`, `test:<path>`, `gate:<item>`, `ratchet:<name>` or `review-only`), and point the key at it (`doc`, `heading`, `rulePattern`, `lintConfigs`, `gateFiles`). When the map outgrows the constitution, move it to a document of its own and set `rulesDoc` to the constitution, which still declares the rule ids.
 
    Then run `python3 scripts/forge/quality_profile.py validate` (and, when `enforcementMap` is set, `python3 scripts/forge/check-enforcement-map.py`) and fix every problem they print.
-4. Tell the user the next steps: commit `constitution.md`, `.claude/quality-profile.json` and the memory entry; then, in an existing project, `/frg:onboard` (the documentation all agents read; on a re-run `/frg:refresh-docs`), in a greenfield one the first `/frg:research`
+4. Tell the user the next steps: commit `constitution.md` (on a re-run the message says why each rule changed), `.claude/quality-profile.json` and the memory entry; then, in an existing project, `/frg:onboard` (the documentation all agents read; on a re-run `/frg:refresh-docs`), in a greenfield one the first `/frg:research`
