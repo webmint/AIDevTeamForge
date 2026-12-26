@@ -110,6 +110,24 @@ class WhatGetsATest(unittest.TestCase):
         self.assertIn("could only fail together with an existing one is not written", rule)
         self.assertRegex(line(text, "**An unguarded behaviour.**"), r"one realistic wrong change .*a Warning .*never a Suggestion")
 
+    def test_enough_means_the_same_for_writer_and_reviewer(self):
+        """A reader that knows only the line repairs what the user decided to leave, or what nobody can miss."""
+        text = read(COMMANDS, "_test-rules.md")
+        self.assertRegex(line(text, "1. **Loss**"), r"the user sees at once needs neither a test nor a line")
+        enough = line(text, "6. **Enough**")
+        for sign in ("a test, a guard that exists, or a reason", self.MARK, '"none" the user approved'):
+            self.assertIn(sign, enough)
+        self.assertIn('"Enough" finds no reason', line(text, "**An unguarded behaviour.**"))
+        for reader in (line(read(CHECKLISTS, "test-lens.md"), "- Severity follows"), read(COMMANDS, "frg", "review.md"),
+                       read(COMMANDS, "frg", "review-pr.md"), read(REPO, ".claude", "templates", "agents", "qa-engineer.template.md")):
+            self.assertRegex(reader, r"no test, guard or reason")
+        self.assertIn('that the reason of a "none" decision holds', read(COMMANDS, "frg", "fix.md"))
+
+    def test_a_pull_request_review_gets_the_rules(self):
+        phase = read(COMMANDS, "frg", "review-pr.md").split("## PHASE 5: Test Assessment\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`.claude/commands/_test-rules.md`", phase)
+        self.assertRegex(phase, r"no `Not tested:` lines here.*loses something")
+
     def test_the_line_has_one_form_and_reaches_the_user(self):
         """A script counts these lines, and an unshown one is an excuse nobody checks."""
         for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-templates.md"):
@@ -126,7 +144,7 @@ class WhatGetsATest(unittest.TestCase):
         self.assertIn("One test may cover several", line(lens, "- **TL-19**"))
         self.assertIn("one test may cover several", line(lens, "- **TL-20**"))
         self.assertNotIn("its own committed test", lens)
-        self.assertRegex(line(lens, "- A case that an item wants tested"), r'"What gets a test".*never a Suggestion')
+        self.assertRegex(line(lens, "- Severity follows"), r'A case that an item wants tested .*"What gets a test".*never a Suggestion')
 
 
 class OutsideFacts(unittest.TestCase):
@@ -140,7 +158,14 @@ class OutsideFacts(unittest.TestCase):
         for sign in ("also of one already in the stack", "Refuted: the approach changes", "Nothing found: `unverified`", "`Docs:` line"):
             self.assertIn(sign, rule)
         self.assertRegex(line(read(CHECKLISTS, "plan-gate.md"), "- **PG-A05**"), r"`Docs:` line .*Silent claims count")
-        self.assertIn("each outside fact marked `unverified`", read(COMMANDS, "_approval.md"))
+        text = read(COMMANDS, "_approval.md")
+        self.assertIn("each outside fact marked `unverified`", text)
+        self.assertRegex(line(text, "- **Spec sections**"), r"`assumed, not asked`, `from code, not confirmed` or `unverified` marked as that")
+
+    def test_the_reviewers_judge_the_lines(self):
+        self.assertRegex(line(read(COMMANDS, "_code-review.md"), "1. The list of changed files"),
+                         r"no `Docs:` line or one marked `unverified` is a Warning that names what goes wrong")
+        self.assertRegex(line(read(COMMANDS, "_review-report.md"), "- Outside facts nobody confirmed"), r"`Docs:` line .*`unverified`")
 
 
 class BetterAlternative(unittest.TestCase):
@@ -153,8 +178,16 @@ class BetterAlternative(unittest.TestCase):
                 self.assertIn(sign, rule, item)
 
     def test_the_final_review_asks_it_without_a_new_agent(self):
-        self.assertIn("TR-31", line(read(COMMANDS, "frg", "review.md"), "3. TR-31 and the project's own items"))
-        self.assertIn("TR-31", read(COMMANDS, "_review-report.md"))
+        """The rule stands in Forge's own file: a project may have given the checklist's number to an item of its own."""
+        self.assertIn('"A Better Alternative" of `.claude/commands/_review-report.md`', line(read(COMMANDS, "frg", "review.md"), '3. "A Better Alternative"'))
+        rule = read(COMMANDS, "_review-report.md").split("## A Better Alternative\n", 1)[1].split("\n## ", 1)[0]
+        for sign in ("the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands", "only different is no finding"):
+            self.assertIn(sign, rule)
+
+    def test_no_command_cites_an_item_a_project_may_have_numbered_itself(self):
+        for folder, _dirs, names in os.walk(COMMANDS):
+            for name in names:
+                self.assertNotRegex(read(folder, name), r"TR-31|PG-A20|PG-A19", name)
 
 
 class RulesFromTheCode(unittest.TestCase):

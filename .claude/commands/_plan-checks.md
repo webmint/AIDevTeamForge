@@ -15,7 +15,7 @@ Read in Phase 0, before Step 1.
 3. **A fresh report**:
    - Step 1 starts from its Codebase Findings and Definitions and Copies rows (a report older than 1.56.0: its Reuse or Extend rows, whose advice settles nothing). Where they and the spec's "Prior art" disagree, Prior art wins (1.3 step 0).
    - Each Definitions and Copies row whose concept the plan's code uses, changes or copies gets a Reuse Map row (1.3), and its copies a "Copies and Hubs" row decided by 1.3 step 5: the report lists them and decides nothing.
-   - A signal it answers (its External Research) is not researched again: the Key Design Decisions row cites the report and quotes the finding it uses, in a line or two.
+   - A signal it answers (External Research, `checked:` Open Points) is not researched again: its Key Design Decisions row cites and quotes the report in a line or two.
    - A version, API or limit it states is checked again (Context7 first), and so are its Package Checks (a search), because the report may predate a change; a difference goes into `research.md`.
    - `research.md` holds only the signals the report does not answer and those differences. With none, there is no `research.md`, and Supporting Documents lists the report.
 

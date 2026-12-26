@@ -14,6 +14,10 @@ A constitution violation from any agent is Critical, never lowered. A finding th
 
 A defect in older code counts as the feature's only when the feature makes it reachable, makes it worse, or relies on it for a criterion; the finding says which, with the file:line of the feature. Every other one stands under "In older code" with its severity and id: never on **Fix now** or **Ask**, no issue for `/frg:verify`, and in a fix round only when the user names it. It is named to the user in the closing message, security and data first; a runner puts it under `## For the register`, a Critical, High or data defect also on `follow-ups:`.
 
+## A Better Alternative
+
+Read the change as a whole once for a choice of place, structure or reuse that leads to a result an alternative avoids: a wrong or lost value, a state the user cannot leave, a second place that has to be edited, a call that fails at the scale the project has. A finding names the alternative, that consequence, and what shows it (file:line, a documented fact, a criterion); its severity follows the consequence. Read the recorded decisions first (the spec, `plan.md`, `history.md`): one the user took knowing the consequence stands. An alternative that is only different is no finding.
+
 ## Ids and Lists
 
 Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole report; the lists at its top name them:
@@ -60,7 +64,8 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 
 - Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
 - Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
-- Checklist items failed (TR-31, a better alternative, and the project's own): [each: **REV-[N] [severity]** — [checklist id] [file:line]: [what fails, or the alternative and the consequence it avoids]; "none"]
+- Better alternatives and the project's own checklist items: [each: **REV-[N] [severity]** — [checklist id, if any] [file:line]: [what fails, or the alternative and the consequence it avoids]; "none"]
+- Outside facts nobody confirmed: [each `Docs:` line of the plan and the tasks marked `unverified`, with what goes wrong when it is not so; "none"]
 
 [For each bypass:]
 - **REV-[N] [Critical / follow-up]** — [file:line]: [concept] derived outside `[single definition]`

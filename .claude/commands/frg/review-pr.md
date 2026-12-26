@@ -108,7 +108,7 @@ Launch the **performance-analyst** agent with the scale questions of `/frg:revie
 
 ## PHASE 5: Test Assessment
 
-Launch the **qa-engineer** agent with the PR's test files and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`. It assesses coverage gaps, untested criteria and test strength (would each test fail if the change were broken), each with a severity (an untested criterion is at least a Warning), and counts coverage against the criteria list: a label in the PR's tests is the author's, not a criterion, and TL-05 does not apply (the author never had the list's ids). No such agent: _Skipped — no qa-engineer agent configured._
+Launch the **qa-engineer** agent with the PR's test files, `.claude/commands/_test-rules.md` and the checklist `.claude/checklists/test-lens.md` (when it exists and its `**Gate**:` line does not say `off`). It assesses coverage gaps, untested criteria and test strength (would it fail if the change were broken), each with a severity (an untested criterion is at least a Warning). With no `Not tested:` lines here, a behaviour with no test, guard or reason counts only when its break loses something. Coverage counts against the criteria list, not the labels in the PR's tests; TL-05 does not apply. No such agent: _Skipped — no qa-engineer agent configured._
 
 ## PHASE 6: Report
 

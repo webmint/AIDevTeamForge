@@ -87,7 +87,7 @@ Criteria covered: [N] of [M]
 ### Verdict: ADEQUATE / GAPS FOUND
 ```
 
-An untested criterion is at least a Warning, unless the prompt rates it. So is a behaviour of `_test-rules.md` "What gets a test" that no test or guard would notice breaking and no `Not tested:` line covers. GAPS FOUND when any Critical or Warning is listed, ADEQUATE otherwise.
+An untested criterion is at least a Warning, unless the prompt rates it. So is a behaviour for which `_test-rules.md` "What gets a test" finds no test, guard or reason. GAPS FOUND when any Critical or Warning is listed, ADEQUATE otherwise.
 
 ## Rules
 

@@ -228,7 +228,7 @@ Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
 Every time, launch the **qa-engineer** agent as an independent check, with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the related test files, `.claude/commands/_test-rules.md`, and "Implementer Rules" 8 with its command (it judges by reading and runs only a test it wrote).
 
-The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
+The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that the reason of a "none" decision holds. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
 
 If it added or changed a test: write `Re-review pending: since <HEAD>` into the marker unless the line is there, add the files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks.
 

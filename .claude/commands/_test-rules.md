@@ -13,12 +13,12 @@ A test names, in its title, the criterion it proves (`AC-3 [spec-007]: shows the
 ## What gets a test
 
 Decide this for each behaviour that the user, the stored data or a caller relies on: each clause of a criterion, each caller that now behaves differently, each rule kept in two places, and what the change must keep.
-1. **Loss**: what is lost when it breaks unnoticed, and how could this change or the next one break it? Data, money, access, a contract or a dead end: it is guarded even when a break is unlikely, its failing, repeated and concurrent cases included. A break that loses nothing: only when it is likely, and then the plain case.
+1. **Loss**: what is lost when it breaks unnoticed, and how could this change or the next one break it? Data, money, access, a contract or a dead end: it is guarded even when a break is unlikely, its failing, repeated and concurrent cases included. A break that loses nothing: only when it is likely, and then the plain case; one that the user sees at once needs neither a test nor a line, unless it is a criterion.
 2. **Guard**: a type, a database constraint, a lint rule or an existing test that fails on that break is enough; name it. A rule kept in two places (client and server, code and SQL) needs a check that fails when one side changes alone; look first how the project checks its other pairs.
 3. **Level**: the lowest at which the break can really happen: a rule where it is owned, wiring with the real parts together, the browser only for what exists only there. A higher test does not repeat what a lower one proves.
 4. **Together**: one test covers several behaviours when they are one outcome of one action and its failure shows which one broke.
 5. **Proof**: see a new test fail before the code exists. Written later, or in doubt: make the realistic wrong change once, see the test fail, restore the code.
-6. **Enough**: stop when each behaviour has a test, a named guard, or a line `Not tested: <behaviour> - <reason>`. A test that could only fail together with an existing one is not written. A criterion is left out only as "Cannot be tested" says.
+6. **Enough**: stop when each other behaviour has a test, a guard that exists, or a reason: a line `Not tested: <behaviour> - <reason>`, or a **Test** line "none" the user approved. A test that could only fail together with an existing one is not written. A criterion is left out only as "Cannot be tested" says.
 
 **The `Not tested:` lines** are shown to the user: the plan writes them under its Build Order, a task carries those of its step, and an agent that leaves out one more reports it in the same form.
 
@@ -77,7 +77,7 @@ A test types its mocks, fixtures and factory parameters from the generated or sh
 
 ## How reviewers apply it
 
-**An unguarded behaviour.** For each behaviour of "What gets a test" that the change adds or alters, name one realistic wrong change to the code and the test or guard that fails on it. None does, and no `Not tested:` line covers it: a Warning that names the behaviour and the wrong change, never a Suggestion (a criterion's only proof: the scale of the test lens). A `Not tested:` line whose reason the code does not bear out, or that gives up data, money, access or a contract without the user's answer, is a Warning too. A checklist item that asks for a test of a case is met by any cover that section allows.
+**An unguarded behaviour.** For each behaviour of "What gets a test" that the change adds or alters, name one realistic wrong change to the code and the test or guard that fails on it. None does, and "Enough" finds no reason for it either: a Warning that names the behaviour and the wrong change, never a Suggestion (a criterion's only proof: the scale of the test lens). A reason that the code does not bear out, or that gives up data, money, access or a contract without the user's answer, is a Warning too. A review with no plan, task or implementer's report has no lines: there only a behaviour whose break loses something counts. A checklist item that asks for a test of a case is met by any cover that section allows.
 
 A failed rule is reported by its name, on the review's own scale and in its own sections (the test-lens scale in the task review). A test that fails both a rule and a checklist item (for example "Not tests" and TL-24) is reported once. A type that fails "Types from the source" is Critical on every scale and is reported once, with the code-reviewer's finding on the same type. The boundary test is enforced by its done condition, which `/frg:implement` checks in Phase 3.2 before the review, not by a severity of its own; `/frg:fix` has no done condition, so there the reviewer reports a missing one as a Warning.
 

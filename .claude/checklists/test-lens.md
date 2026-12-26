@@ -9,8 +9,7 @@
 **How to use**:
 - Check every item that applies to the new or changed tests against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
 - An item, or a part of one, that compares with a document the prompt does not name (in `/frg:fix` and `/frg:review-pr` often the task, the plan or the spec) does not apply.
-- Severity follows the review scale (Critical / Warning / Suggestion / Info). A test that cannot fail for a plausible break is a Warning; it is Critical when it is the only coverage of an AC.
-- A case that an item wants tested is covered as `.claude/commands/_test-rules.md` → "What gets a test" allows: by a test, by one it shares, by a named guard, or, when it is no part of a criterion, by a `Not tested:` line. A behaviour with none of these is a Warning, never a Suggestion.
+- Severity follows the review scale (Critical / Warning / Suggestion / Info). A test that cannot fail for a plausible break is a Warning; it is Critical when it is the only coverage of an AC. A case that an item wants tested is covered as `.claude/commands/_test-rules.md` → "What gets a test" allows (one that is part of a criterion: not by a reason); a behaviour for which that section finds no test, guard or reason is a Warning, never a Suggestion.
 - Defects outside the list are reported too, as `new`.
 
 **Origin**: `seed` = shipped with Forge; `field` = generalized from defects that escaped earlier gates in field use; `escape <KEY|NNN>/E<n>` = added by this project's /frg:finalize learning step; `audit <date>/<theme>` = added by /frg:audit. New items take the next free id; ids are never reused. An escape that an existing item already covers adds its origin to that item instead of a new item.

@@ -162,5 +162,26 @@ class MergeChecklistsTest(unittest.TestCase):
         self.assertIn("not compared", report)
 
 
+class ReleasedChecklists(unittest.TestCase):
+    """What the template adds to a checklist arrives in a project installed from an earlier release."""
+
+    RELEASE = "6718c21"  # 1.81.2
+
+    def test_every_header_line_arrives(self):
+        """The merge adds new items, but a header line only as the successor of an old one."""
+        sys.path.insert(0, os.path.dirname(TOOL))
+        self.addCleanup(sys.path.remove, os.path.dirname(TOOL))
+        import merge_checklists as tool
+        folder = os.path.join(REPO, tool.FOLDER)
+        for name in sorted(n for n in os.listdir(folder) if n.endswith(".md")):
+            done = subprocess.run(["git", "-C", REPO, "show", f"{self.RELEASE}:{tool.FOLDER}/{name}"], capture_output=True, text=True, encoding="utf-8")
+            if done.returncode:
+                self.skipTest("no full git history")
+            old, new = done.stdout, tool.read(os.path.join(folder, name))
+            shipped = ({k: {b} for k, (b, _o) in tool.items(old).items()}, {k: {o} for k, (_b, o) in tool.items(old).items()}, set(tool.headers(old).values()))
+            merged = tool.merge(old, new, shipped, set())[0]
+            self.assertEqual(set(tool.headers(new).values()) - set(tool.headers(merged).values()), set(), name)
+
+
 if __name__ == "__main__":
     unittest.main()
