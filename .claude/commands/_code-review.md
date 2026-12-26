@@ -9,7 +9,7 @@ Read by `_implement-pipeline.md` → "Code Review"; its values (`<checkpoint>`, 
 ## The Review
 
 Launch the **code-reviewer** agent on all changed files (only facts: `CLAUDE.md` → "Prompts for Agents"), with "Report only; edit no file. Run no tests, type check, lint or build: they passed on this code: [the result lines of "Verify"]." (`<RECORD>` yes: its first sentence is "Report only; edit no file but item 10's record.") and:
-1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits), and the agents' `Suppression:` lines, or "none".
+1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits), and the agents' `Suppression:` and `Not tested:` lines, or "none".
 2. `<ASKED>`.
 3. The path `constitution.md` (read it whole; check the diff against every applicable rule).
 4. Relevant entries from `.claude/memory/MEMORY.md`.

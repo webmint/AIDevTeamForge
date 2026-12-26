@@ -4,11 +4,23 @@ user-invocable: false
 ---
 # Test Rules: What a Test Must Prove
 
-Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by `/frg:plan`, its plan-gate QA lens and `/frg:breakdown` for the boundary test, by `_fix-change.md`, and by the agents that write tests. Six rules a test can fail, each reported by its name, then how reviewers apply them.
+Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by the test assessments of `/frg:review` and `/frg:review-pr`, by `/frg:plan`, its plan-gate QA lens and `/frg:breakdown` for what gets a test and for the boundary test, by `_fix-change.md`, and by the agents that write tests. Seven rules a test can fail, each reported by its name, then how reviewers apply them.
 
 ## Purpose
 
 A test names, in its title, the criterion it proves (`AC-3 [spec-007]: shows the total after a discount`: the id, then the spec's tag, which is `spec-` and the number or ticket key that starts the name of its `specs/` directory) or, for a test that proves no criterion, the failure it guards against in words. A test that names neither is not written.
+
+## What gets a test
+
+Decide this for each behaviour that the user, the stored data or a caller relies on: each clause of a criterion, each caller that now behaves differently, each rule kept in two places, and what the change must keep.
+1. **Loss**: what is lost when it breaks unnoticed, and how could this change or the next one break it? Data, money, access, a contract or a dead end: it is guarded even when a break is unlikely, its failing, repeated and concurrent cases included. A break that loses nothing: only when it is likely, and then the plain case.
+2. **Guard**: a type, a database constraint, a lint rule or an existing test that fails on that break is enough; name it. A rule kept in two places (client and server, code and SQL) needs a check that fails when one side changes alone; look first how the project checks its other pairs.
+3. **Level**: the lowest at which the break can really happen: a rule where it is owned, wiring with the real parts together, the browser only for what exists only there. A higher test does not repeat what a lower one proves.
+4. **Together**: one test covers several behaviours when they are one outcome of one action and its failure shows which one broke.
+5. **Proof**: see a new test fail before the code exists. Written later, or in doubt: make the realistic wrong change once, see the test fail, restore the code.
+6. **Enough**: stop when each behaviour has a test, a named guard, or a line `Not tested: <behaviour> - <reason>`. A test that could only fail together with an existing one is not written. A criterion is left out only as "Cannot be tested" says.
+
+**The `Not tested:` lines** are shown to the user: the plan writes them under its Build Order, a task carries those of its step, and an agent that leaves out one more reports it in the same form.
 
 ## Cannot be tested
 
@@ -47,7 +59,7 @@ The request a unit builds is checked against a documented contract: the API's do
 
 ## One per shape, not one per value
 
-A shape is a case the spec, the contract or a checklist item lists (each failure TL-06 names, each variant TL-07 names, each entry path TL-16 names, each case a criterion enumerates, TL-20), or a branch of the code. A listed shape gets its test, as the item already asks; a branch defines a distinct shape but does not by itself require a test. Further values of the same shape get no test. A sweep that checks every entry of a document or catalog (each route, each definition of an API description) is one shape: one test that loops over the entries, not one test case per entry. An expected value comes from the spec, the contract or the design, never from repeating the code's expression (TL-22).
+A shape is a case the spec, the contract or a checklist item lists (each failure TL-06 names, each variant TL-07 names, each entry path TL-16 names, each case a criterion enumerates, TL-20), or a branch of the code. "What gets a test" decides how a listed shape is covered: by a test of its own, by one it shares, by a guard, or, when it is no part of a criterion, by a `Not tested:` line; a branch defines a distinct shape but does not by itself require a test. Further values of the same shape get no test. A sweep that checks every entry of a document or catalog (each route, each definition of an API description) is one shape: one test that loops over the entries, not one test case per entry. An expected value comes from the spec, the contract or the design, never from repeating the code's expression (TL-22).
 
 ## Not tests
 
@@ -64,6 +76,8 @@ A guard the task or a checklist names (a catalog test, a lint rule, a ratchet, P
 A test types its mocks, fixtures and factory parameters from the generated or shared types (a narrower type derived from them, such as a `Pick` or `Partial`); a hand-written type that overlaps one (its fields, its keys) is not written, whether named or inline. A layer's own type that `_plan-checks.md` → "Existing types" allows is a source too.
 
 ## How reviewers apply it
+
+**An unguarded behaviour.** For each behaviour of "What gets a test" that the change adds or alters, name one realistic wrong change to the code and the test or guard that fails on it. None does, and no `Not tested:` line covers it: a Warning that names the behaviour and the wrong change, never a Suggestion (a criterion's only proof: the scale of the test lens). A `Not tested:` line whose reason the code does not bear out, or that gives up data, money, access or a contract without the user's answer, is a Warning too. A checklist item that asks for a test of a case is met by any cover that section allows.
 
 A failed rule is reported by its name, on the review's own scale and in its own sections (the test-lens scale in the task review). A test that fails both a rule and a checklist item (for example "Not tests" and TL-24) is reported once. A type that fails "Types from the source" is Critical on every scale and is reported once, with the code-reviewer's finding on the same type. The boundary test is enforced by its done condition, which `/frg:implement` checks in Phase 3.2 before the review, not by a severity of its own; `/frg:fix` has no done condition, so there the reviewer reports a missing one as a Warning.
 

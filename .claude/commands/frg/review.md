@@ -77,11 +77,11 @@ Provide the agent with:
 1. The list of all changed files (PHASE 1 step 6)
 2. The spec's acceptance criteria (for AC-to-test traceability)
 3. The test files among the changed files
-4. The checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
-5. How each criterion is proven: the levels in the Serves column of the plan's Build Order (`AC-7 (manual)`); a change spec: the test decision in its criteria or its Decisions
+4. `.claude/commands/_test-rules.md` and the checklist `.claude/checklists/test-lens.md`, when it exists and its `**Gate**:` line does not say `off`: the agent reports every failed item by its id (otherwise note in the report: _Skipped — test-lens checklist off or missing._)
+5. How each criterion is proven: the levels in the Serves column of the plan's Build Order (`AC-7 (manual)`); a change spec: the test decision in its criteria or its Decisions; and every `Not tested:` line of the plan and the Completion Notes
 6. "Judge by reading. In doubt whether a test can fail, run that one test file with `[the project's test command for one file, written out]`; never the full suite, never a coverage run."
 
-The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). Instruct it: "Rate each gap and weak test Critical, Warning, Suggestion or Info, on this scale: a test that cannot fail for a plausible break is a Warning, and Critical when it is a criterion's only proof; a criterion that no test proves is Critical too, unless input 5 verifies it another way (a command, a manual check), or gives no level and no automated test could observe it: then Info."
+The agent assesses: test coverage gaps for changed code, untested AC items, missing edge case tests, and test strength (would each test fail if the feature were broken; scoped, exact assertions). Instruct it: "Rate each gap and weak test Critical, Warning, Suggestion or Info, on this scale: a test that cannot fail for a plausible break is a Warning, and Critical when it is a criterion's only proof; a behaviour that no test or guard protects and no `Not tested:` line covers is a Warning; a criterion that no test proves is Critical too, unless input 5 verifies it another way (a command, a manual check), or gives no level and no automated test could observe it: then Info."
 
 If the agent doesn't exist, skip this phase and note in the report: _Skipped — no qa-engineer agent configured._
 

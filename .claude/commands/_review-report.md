@@ -17,7 +17,7 @@ A defect in older code counts as the feature's only when the feature makes it re
 ## Ids and Lists
 
 Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole report; the lists at its top name them:
-- **Fix now**, of the feature's code: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion that no test would fail for; never repetition in test files. The other Warnings are open items.
+- **Fix now**, of the feature's code: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion or a behaviour that no test would fail for; never repetition in test files. The other Warnings are open items.
 - **Ask**: a finding, or an `ask` line of the Completion Notes, that you would close or leave open because the spec asks for the behaviour or does not mention it, and that is serious: `.claude/commands/_serious-defect.md`, read then. It stays out of **Fix now** until the user has chosen "fix now"; interactive: ask before you write the report.
 
 ```markdown
@@ -51,6 +51,7 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 
 - AC items with test coverage: [N] of [M]
 - Verdict: ADEQUATE / GAPS FOUND
+- Not tested: [each `Not tested:` line of the plan and the tasks, or "none"]
 
 [For each gap or weak test:]
 - **REV-[N] [Severity]** — [AC-N or file:line]: [what is missing or what the test would not notice]

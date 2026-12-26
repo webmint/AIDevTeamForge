@@ -165,6 +165,7 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Contract**: Expects [X/Y verified] | Produces [X/Y verified]
 **Reuse checks**: [the agent's `Reuse check:` lines, one per new exported symbol, or "none"]
 **Suppressions**: [the agents' `Suppression:` lines, or "none"]
+**Not tested**: [the task's and the agents' `Not tested:` lines, or "none"]
 **Notes**: [as `.claude/commands/_writing.md` → "Tasks" says]
 ```
 

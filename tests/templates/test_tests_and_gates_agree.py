@@ -98,6 +98,37 @@ class CannotBeTested(unittest.TestCase):
             self.assertIn('"Cannot be tested"', cites)
 
 
+class WhatGetsATest(unittest.TestCase):
+    MARK = "Not tested: <behaviour> - <reason>"
+
+    def test_the_section_says_what_belongs_and_when_to_stop(self):
+        text = read(COMMANDS, "_test-rules.md")
+        rule = text.split("## What gets a test\n", 1)[1].split("\n## ", 1)[0]
+        for item in ("1. **Loss**", "2. **Guard**", "3. **Level**", "4. **Together**", "5. **Proof**", "6. **Enough**"):
+            line(rule, item)
+        self.assertIn("fails when one side changes alone", line(rule, "2. **Guard**"))
+        self.assertIn("could only fail together with an existing one is not written", rule)
+        self.assertRegex(line(text, "**An unguarded behaviour.**"), r"one realistic wrong change .*a Warning .*never a Suggestion")
+
+    def test_the_line_has_one_form_and_reaches_the_user(self):
+        """A script counts these lines, and an unshown one is an excuse nobody checks."""
+        for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-templates.md"):
+            self.assertIn(self.MARK, read(COMMANDS, name), name)
+        for name in ("_approval.md", "_code-review.md", "_review-report.md", "frg/plan.md", "frg/breakdown.md", "frg/implement.md", "frg/review.md"):
+            self.assertIn("`Not tested:` line", read(COMMANDS, name), name)
+
+    def test_the_planning_commands_point_to_it(self):
+        for name in ("frg/plan.md", "frg/breakdown.md", "_implement-pipeline.md"):
+            self.assertIn('"What gets a test"', read(COMMANDS, name), name)
+
+    def test_no_item_asks_for_a_test_per_message_or_case(self):
+        lens = read(CHECKLISTS, "test-lens.md")
+        self.assertIn("One test may cover several", line(lens, "- **TL-19**"))
+        self.assertIn("one test may cover several", line(lens, "- **TL-20**"))
+        self.assertNotIn("its own committed test", lens)
+        self.assertRegex(line(lens, "- A case that an item wants tested"), r'"What gets a test".*never a Suggestion')
+
+
 class LayersOwnType(unittest.TestCase):
     def test_the_exception_is_pasted_and_keeps_its_limits(self):
         """Without both limits the exception allows every copy of a type."""

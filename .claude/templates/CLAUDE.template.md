@@ -53,7 +53,7 @@ Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (
 
 ### Independent Gates (run before each HARD GATE)
 - An artifact the next command consumes is reviewed by someone other than its author: a fresh agent works adversarially to `.claude/checklists/<gate>.md` (`.claude/commands/_independent-gate.md`, which sets its model). spec-gate runs in `/frg:specify`, plan-gate (architect, security and qa lenses) in `/frg:plan`, breakdown-gate in `/frg:breakdown`; the findings are shown at the HARD GATE.
-- **Test lens**: the per-task code review gets `task-review.md`, `test-lens.md` and `_test-rules.md`, the `/frg:review` qa assessment `test-lens.md`: would each new or changed test fail if the feature were broken?
+- **Test lens**: the per-task code review gets `task-review.md`, `test-lens.md` and `_test-rules.md`, the `/frg:review` qa assessment the last two: would each new or changed test fail if the feature were broken?
 - **Learning**: `/frg:finalize` records every defect of the feature in `escapes.md`, with the gate that should have caught it, and adds one generic check per escaped defect to that gate's checklist. The `quality:` lines show a gate that catches nothing or whose escapes keep recurring; the project adjusts its checklist, or switches it off on the `**Gate**:` line.
 
 ### Delivery Mode
