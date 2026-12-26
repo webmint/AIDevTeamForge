@@ -375,6 +375,10 @@ def check_agents(report: Report, tasks: Dict[int, Task], project: str) -> None:
             report.fail("agents", f"{label(number)} names no agent")
         elif not os.path.isfile(os.path.join(folder, f"{agent}.md")):
             report.fail("agents", f"{label(number)} names the agent `{agent}`, which has no file in .claude/agents/")
+        else:
+            with open(os.path.join(folder, f"{agent}.md"), encoding="utf-8", errors="replace") as handle:
+                if handle.read().startswith("---\n# Forge-owned"):
+                    report.fail("agents", f"{label(number)} names the agent `{agent}`, which is Forge's own and changes no code")
 
 
 def check(project: str, feature: str) -> Report:

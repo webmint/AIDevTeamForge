@@ -252,11 +252,11 @@ An independent gate is a review by someone other than the author, run right befo
 
 | Gate | Runs in | Reviewer | Model |
 |------|---------|----------|-------|
-| spec-gate | `/frg:specify` | one general-purpose agent | a different model from your session where possible (Sonnet if you run Opus, and the reverse); the difference is the point |
+| spec-gate | `/frg:specify` | `spec-reviewer`, one of [Forge's own agents](agents.md#forges-own-agents) | a different model from your session where possible (Sonnet if you run Opus, and the reverse); the difference is the point |
 | plan-gate | `/frg:plan` | three lenses in parallel: `architect`, `security-reviewer`, `qa-engineer` | the architect lens uses `MODEL_ARCHITECT_LENS` from `project-config.json` (default: the `MODEL_DO` value); the other two keep their own model |
-| breakdown-gate | `/frg:breakdown` | one general-purpose agent | always Sonnet |
+| breakdown-gate | `/frg:breakdown` | `spec-reviewer` | always Sonnet |
 
-A plan-gate lens whose agent your project does not have runs as a general-purpose agent with the same lens.
+A reviewer whose agent your project or your session does not have runs as a general-purpose agent with the same prompt, and its report says so.
 
 **What the reviewer does.** It may change no file except its report, written to `gates/<gate>.md` (plan-gate: one per lens). Each finding has a severity (Critical; Warning when something built from the document would be wrong or could be built two ways; Note for the rest), the checklist item or "new", what is wrong, where, what to do, and evidence quoted from both the document and the source. It returns a one-line count to the session (`C1 W7 N2`) plus one line per Critical and Warning, so the author's context stays small.
 

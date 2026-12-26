@@ -64,6 +64,10 @@ A template for Claude Code that carries a feature from request to merged code: r
 - By detected stack: `db-engineer`, `devops-engineer`, `design-auditor`, `api-designer`, `performance-analyst`, `migration-engineer`.
 - By setting: `ac-verifier`, when acceptance-criteria verification is not off.
 
+Forge's own agents (`.claude/agents/`, replaced by an update, not tailored by the wizard):
+- `runner` runs a whole command for `/frg:conduct`.
+- `spec-reviewer` reviews the spec and the breakdown at their gates.
+
 Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Other templates
@@ -97,9 +101,10 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `task-review-guard.py` refuses a task's completing commit without a review of its final code.
 - `push-guard.py` limits pushes in autonomous mode.
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
+- `runner-guard.py` refuses a runner's edits of source files.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
 - `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty.
-- `forge_config.py` reads the project config for the others; it is not a hook.
+- `forge_config.py` reads the project config for the others, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
 
 ### Checklists (`.claude/checklists/`, project-owned)

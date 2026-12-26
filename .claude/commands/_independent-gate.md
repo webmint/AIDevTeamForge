@@ -9,7 +9,7 @@ Used by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown`
 ## When It Runs
 
 - The gate runs when `.claude/checklists/<gate>.md` exists and its `**Gate**:` line does not say `off`.
-- Otherwise skip it and write `Gate <gate>: off` in the HARD GATE summary. A project switches a gate off on that line of its checklist (`update.sh` restores a deleted one).
+- Otherwise skip it and write `Gate <gate>: off` in the HARD GATE summary. A project switches a gate off on that line of its checklist.
 - A structural spec (`**Type**: structural` in its header; see `/frg:specify` → "Spec type") runs the spec-gate as usual, the plan-gate with the architect lens only (plus the security lens when it touches access control, privileged code, permissions or authentication), and no breakdown-gate: write `Gate breakdown-gate: skipped (structural spec)`, and `Gate plan-gate: <lens> lens skipped (structural spec)` for each lens not run, in the HARD GATE summary.
 - A change spec (`**Type**: change`) runs no gate: write `Gate spec-gate: skipped (change spec)` in the HARD GATE summary.
 - **Conductor mode** (a `/frg:conduct` phase runner; the prompt's `Phase:` field decides). The breakdown-gate stays inside `/frg:breakdown`. For the spec-gate and the plan-gate:
@@ -21,16 +21,16 @@ Used by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown`
 
 | Gate | Reviewer | Inputs (pass the paths; the reviewer reads them) |
 |------|----------|--------------------------------------------------|
-| spec-gate | `general-purpose` | `specs/<KEY|NNN>-*/spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md` and the area documents the spec touches; the `/frg:research` report the spec cites, if any; a `**Format**: 2` spec: `specs/<KEY|NNN>-*/research-report.md` and `history.md`, if present; the source files the spec's Affected Areas name; `specs/<KEY|NNN>-*/gates/reviewer-inputs.txt` and `specs/<KEY|NNN>-*/gates/spec.citations.txt` ("Spec-gate checks" step 1) |
+| spec-gate | `spec-reviewer` | `spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md` and the area documents the spec touches; the `/frg:research` report the spec cites, if any; a `**Format**: 2` spec: `research-report.md` and `history.md`, if present; the source files the spec's Affected Areas name; `gates/reviewer-inputs.txt` and `gates/spec.citations.txt` ("Spec-gate checks" step 1) |
 | plan-gate | three lenses in parallel, in one message: `architect` (Architect lens), `security-reviewer` (Security lens), `qa-engineer` (QA lens) | `plan.md`; `research.md`, `research-report.md` (or the `research/` report the plan cites), `data-model.md`, `contracts.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `docs/architecture.md`; the source files the plan's File Impact names; `.claude/quality-profile.json` if present; QA lens: also the CI configuration files and `.claude/commands/_test-rules.md` |
-| breakdown-gate | `general-purpose` | `gates/breakdown-check.txt` (what `check-breakdown.py` found); `tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at |
+| breakdown-gate | `spec-reviewer` | `gates/breakdown-check.txt` (what `check-breakdown.py` found); `tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at |
 
-- **Model**: run `general-purpose` reviewers on a different model from this session where possible (the Agent tool's `model`: `sonnet` when this session runs Opus, `opus` when it runs Sonnet). Two exceptions: the breakdown-gate reviewer always runs on `sonnet`; the plan-gate Architect lens, whichever agent runs it, gets the Agent tool's `model` from `MODEL_ARCHITECT_LENS` from `.claude/project-config.json` (missing = the `MODEL_DO` value). Other specialist agents keep their own model.
-- **Missing agent**: a plan-gate lens whose agent is not in `.claude/agents/` runs as `general-purpose` with the same lens, and its prompt says so.
+- **Model**: run `spec-reviewer` and `general-purpose` on a different model from this session where possible (the Agent tool's `model`: `sonnet` when this session runs Opus, `opus` when it runs Sonnet). Two exceptions: the breakdown-gate reviewer always runs on `sonnet`; the plan-gate Architect lens, whichever agent runs it, on `MODEL_ARCHITECT_LENS` of `.claude/project-config.json` (missing = the `MODEL_DO` value). Other specialist agents keep their own model.
+- **Missing agent**: a reviewer not in `.claude/agents/`, not Forge's (`spec-reviewer.md` without `# Forge-owned`) or unknown to this session runs as `general-purpose` with the same prompt, which says so.
 
 ## Reviewer Prompt
 
-Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents"): fill `<…>`, add the gate's inputs, and paste these lines verbatim:
+Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents"): fill `<…>` (`specs/<KEY|NNN>-*` with the real name of the directory: the project's rules for its files come by it), add the gate's inputs, and paste these lines verbatim:
 - spec-gate: the lines of "Spec-gate checks" step 2.
 - plan-gate: from `.claude/commands/_plan-checks.md`, the "Runtime", "Reuse wording" and "Existing types" sections into the architect lens's prompt and "CI-unrun tests" into the QA lens's.
 - breakdown-gate: the "Reuse wording" and "Existing types" sections of `.claude/commands/_plan-checks.md`.
@@ -65,7 +65,7 @@ Spec-gate: every review (a changed-parts one too), re-check and fix round also r
 
 ## Spec-gate checks
 
-Spec-gate only; the other gates skip it. Each script writes its file under `specs/<KEY|NNN>-*/gates/` and prints it. Exit 0 is clean, 1 is findings; on exit 2 (usage or I/O error) note its message in the HARD GATE summary and in `gates/spec-gate.md` (once it exists: `Not run: <script> — <message>`), and go on without that check.
+Spec-gate only. Each script writes its file under `specs/<KEY|NNN>-*/gates/` and prints it. Exit 0 is clean, 1 is findings; on exit 2 (usage or I/O error) note its message in the HARD GATE summary and in `gates/spec-gate.md` (once it exists: `Not run: <script> — <message>`), and go on without that check.
 
 1. **Before the reviewer**: run `python3 scripts/forge/spec_lint.py lint specs/<KEY|NNN>-*` and fix its blocking findings as in step 4 (record those dispositions once the report exists). Then run `python3 scripts/forge/spec_paths.py specs/<KEY|NNN>-*`, which writes `gates/reviewer-inputs.txt` (files to verify, the author's notes on validation and normalisation, a security focus), and `python3 scripts/forge/verify_citations.py spec specs/<KEY|NNN>-*/spec.md`, which writes `gates/spec.citations.txt` (not blocking by itself). Pass both files as inputs.
 2. **Reviewer prompt**: add these lines.
@@ -98,5 +98,5 @@ The summary to the user says that line in words, never raw (`.claude/rules/forge
 
 ## Rules
 
-- The gate reports are inputs of `/frg:finalize`'s escape analysis: a finding that required a fix is an escape record.
+- `/frg:finalize` reads the gate reports: a finding that required a fix is an escape record.
 - Open a report only to apply or dispute a finding.

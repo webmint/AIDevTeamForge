@@ -14,7 +14,7 @@ disable-model-invocation: true
 1. Read `.claude/project-config.json`. When `DELIVERY_MODE` is not `autonomous`, stop: "⛔ /frg:conduct needs `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (re-run `/frg:setup-wizard` or edit the file)." Note `DEFAULT_BRANCH`, `DELIVERY_GATES`, `ROADMAP_FILE`, `MERGE_MODE` (missing = `local`), `PR_APPROVAL` (missing = `ask`), `PUSH_REMOTE` (missing = `origin`), `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` (missing = `haiku`).
 2. `constitution.md` must be populated (no `to populate_`), and the five gate checklists should exist with `**Gate**: on`: a breakdown-gate that is off makes its HARD GATE interactive (`_autonomous-mode.md` → "Self-Approval").
 3. `MERGE_MODE` `pr`: `gh auth status` must succeed; otherwise STOP 3.
-4. The push guard and the hand-back guard are active in autonomous mode: `.claude/settings.json` lists `.claude/hooks/forge/push-guard.py` and `.claude/hooks/forge/nested-wait-guard.py` under `PreToolUse`; when either is missing, say so (an older install: run `update.sh`) and continue only after the user confirms.
+4. `.claude/settings.json` lists the push guard and the hand-back guard (`push-guard.py`, `nested-wait-guard.py` in `.claude/hooks/forge/`) under `PreToolUse`; when either is missing, say so (run `update.sh`), go on only after the user confirms.
 5. Read the ledger `.claude/delivery-status.md` (missing: create it from "Status Ledger"). It is never committed: add its path once to `$(git rev-parse --git-path info/exclude)`.
 6. A new spec: write the ledger's **Started** and **Open items** lines (`date -u +%FT%TZ`; `python3 .claude/hooks/forge/context-guard.py --report`).
 
@@ -64,7 +64,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 | pr-open | no command: `_autonomous-mode.md` → "Pull Requests" ("Merge" says when) | `MODEL_DO` | low |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" | `MODEL_DO` | medium |
 
-- Every runner is a `general-purpose` subagent.
+- Every runner is a `runner` subagent. Unknown to this session, or `.claude/agents/runner.md` is not Forge's (no `# Forge-owned`): `general-purpose`, and tell the user: restart, run `update.sh`, or rename theirs.
 - A change spec runs specify, fix, review, verify, closing.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
@@ -95,12 +95,12 @@ Before a runner starts in a tree that another one used:
 2. `python3 scripts/forge/wave-preflight.py . <expected> --runner <agent-id>` prints `ok`: the tree is clean, there is no `.claude/wip.md`, no git operation is in progress, and HEAD is `<expected>`: the last commit the previous runner reported (after a held PR: the "Parked" row's closing sha), or the conductor's own last commit when it committed since. No previous runner in this session (a resume, another spec): omit `<expected>` and `--runner`; the other checks run. A `warning: stale wait` line is a leftover `sleep` or `until` loop: stop it once no runner owns it. `unchecked`: check that agent by hand.
 3. When it fails: files that no runner of this session left: ask the user; theirs: `python3 scripts/forge/wip-commits.py claim --user <paths>`, and check again. Otherwise wait for the straggler's notification, or resume the previous runner with `SendMessage` ("finish your nested agents, then commit or report"), or stop it explicitly. Never start a second writer in the tree. A pending item known to be gone (a killed shell, the shells of a stopped agent; confirmed with `ps` or the task's output file) does not block: first run `python3 scripts/forge/nested-pending.py <runner>` and confirm the waived ids are its only `pending:` lines, then rerun step 2 without that `--runner`, and record the ids and the evidence in the ledger. A `.claude/wip.md` left by a runner that cannot be resumed is handled by the fresh runner of the same phase (point `recovery` of `_autonomous-mode.md`); launch it and skip only the marker line of this check. A rebase that a dead **rebase** runner left in progress is continued by its fresh runner, skipping only that line.
 
-- **Hand-back hook**: `.claude/hooks/forge/nested-wait-guard.py` refuses a runner's hand-back while work it launched is pending (autonomous mode). A `fail-open` or `allow-loop-guard` line in `$(git rev-parse --git-common-dir)/forge/nested-wait-guard.log` means a hand-back passed unchecked: treat that runner as unverified (step 1). An `allow-stop` line (a STOP with work pending) needs a number from "STOP Conditions" and `nested:` ids equal to the log's `pending=`; otherwise unverified too.
+- **Hand-back hook**: `.claude/hooks/forge/nested-wait-guard.py` refuses a runner's hand-back while work it launched is pending. A `fail-open` or `allow-loop-guard` line in `$(git rev-parse --git-common-dir)/forge/nested-wait-guard.log` means a hand-back passed unchecked: treat that runner as unverified (step 1). An `allow-stop` line (a STOP with work pending) needs a number from "STOP Conditions" and `nested:` ids equal to the log's `pending=`; otherwise unverified too.
 - **No commit by hand during a task**: while a wave or `/frg:fix` runner is between its checkpoint and its squash, the conductor commits nothing: the squash would fold it into the task. If it happened, `/frg:fix` stops before its squash and names the commit: tell its runner to leave the commits unsquashed and go on.
 
 ## Resume, Don't Restart
 
-A runner that ends on an API error (timeout, server error) is resumed first via `SendMessage`: "resume where you stopped; check `git status` and your run report first". Only when that fails launch a fresh runner of the same phase; it starts from the run report and the git state, and its command takes over a marker the dead runner left (point `recovery`).
+A runner that ends on an API error is resumed first via `SendMessage`: "resume where you stopped; check `git status` and your run report first". Only when that fails launch a fresh runner of the same phase; it starts from the run report and the git state, and its command takes over a marker the dead runner left (point `recovery`).
 
 ## Runner Outcomes
 
@@ -142,7 +142,7 @@ A blocker confined to one spec (STOP 1, 3, 4 or 6, a user gate in a roadmap run,
 
 STOP the run only when no eligible item remains, or for a STOP that is not confined to one spec (2, 5, 7, 8). The STOP report (`_autonomous-mode.md` → "STOP Conditions") also lists every parked spec and open pull request.
 
-**Roadmap** (`ROADMAP_FILE`, optional): a table with at least the columns `ID`, `Title` and `Depends on` (IDs, comma-separated, or `-`), in delivery order.
+**Roadmap** (`ROADMAP_FILE`, optional): a table with the columns `ID`, `Title` and `Depends on` (IDs, comma-separated, or `-`), in delivery order.
 
 ## Merge
 
@@ -187,4 +187,4 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 - **Quality**: the closing runner's `quality:` line (from `escapes.md`).
 - **Timing** and **Cost**: after the merge (`local` mode: at the run's end), `python3 scripts/forge/spec-cost.py --by-phase --all-trees --branch <spec branch> --since <start> --until <end>`; copy its `TIMING` line and the total cost.
 - **Context Δ**: `context-guard.py --report` at the end minus the start.
-- **Usefulness rule**: propose to the user a lighter gate (a shorter checklist, a cheaper model) when it caught nothing for 3 specs in a row, a stronger one when its escapes recur.
+- **Usefulness rule**: propose a lighter gate when it caught nothing for 3 specs in a row, a stronger one when escapes recur.

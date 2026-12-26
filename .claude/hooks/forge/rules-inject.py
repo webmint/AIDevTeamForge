@@ -15,7 +15,7 @@ The first part to run builds all parts and stores them under the agent's id; eve
 that one copy. Agents of one type started at the same time each get the rules for the files of all of them.
 
 Which agents: a project agent (by the `name` of any file under `.claude/agents/`) that may write (Edit or Write among
-its tools) or whose name ends in `-reviewer`; never tech-writer, never a built-in type. The project is the nearest
+its tools) or whose name ends in `-reviewer`; never tech-writer, Forge's own `runner` or a built-in type. The project is the nearest
 folder above the working directory that holds `constitution.md` and `.claude/`, else CLAUDE_PROJECT_DIR; the script
 that reads it is always this installation's own.
 
@@ -88,6 +88,8 @@ def takes_rules(project, name):
                 continue
             if name in LENSES or name.endswith("-reviewer"):
                 return True
+            if front.group(1).startswith("# Forge-owned"):  # Forge's `runner`: its specialists change the code
+                return False
             tools, denied = field(front.group(1), "tools"), field(front.group(1), "disallowedTools") or ""
             return any(re.search(rf"\b{tool}\b", tools if tools is not None else tool)
                        and not re.search(rf"\b{tool}\b", denied) for tool in ("Edit", "Write"))

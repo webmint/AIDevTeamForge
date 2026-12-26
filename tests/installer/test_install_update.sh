@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48098 ;; setup-wizard.md) echo 39971 ;;
-    conduct.md) echo 23936 ;;
+    audit.md) echo 48098 ;; setup-wizard.md) echo 39967 ;;
+    conduct.md) echo 23925 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -279,6 +279,36 @@ if [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" = false ]
   "$TH/update.sh" --force "$PC" < /dev/null > "$WORK/close2.txt" 2>&1
   check "an answered pair does not come back" '! grep -q "checklists-to-finish.md" "$WORK/close2.txt"'
 fi
+
+echo "== agents Forge owns"
+forge_agents="$(cd "$TPL/.claude/agents" && ls *.md)"
+check "the manifest lists exactly the agents Forge owns, each with its mark" '[ "$(jq -r ".templateOwned.patterns[]" "$TPL/.claude/template-manifest.json" | grep "^\.claude/agents/" | sort)" = "$(cd "$TPL" && ls .claude/agents/*.md | sort)" ] && ! grep -L "^# Forge-owned" "$TPL/.claude/agents/"*.md | grep -q .'
+check "a fresh install has them and the runner's hook" '(for a in $forge_agents; do cmp -s "$TPL/.claude/agents/$a" "$P2/.claude/agents/$a" || exit 1; done) && [ -f "$P2/.claude/hooks/forge/runner-guard.py" ]'
+P9="$WORK/own-agent"; mkdir -p "$P9/.claude/agents/team"
+printf -- '---\nname: runner\ndescription: Runs the tests.\n---\nMine.\n' > "$P9/.claude/agents/team/tests.md"
+"$TPL/install.sh" "$P9" > "$WORK/own-install.txt"
+check "install keeps a project's own runner and says so" '[ ! -e "$P9/.claude/agents/runner.md" ] && grep -q "own agent named .runner. (.claude/agents/team/tests.md)" "$WORK/own-install.txt"'
+printf -- '---\nname: x\ndescription: y\n---\nMine.\n' > "$P9/.claude/agents/runner.md"; rm -r "$P9/.claude/agents/team"
+cp "$P9/.claude/agents/runner.md" "$P9/.claude/agents/a.md"; sed -i.bak 's/^name: x/name: runner/' "$P9/.claude/agents/a.md"; rm -f "$P9/.claude/agents/a.md.bak"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update.txt" 2>&1; rc=$?
+check "update keeps it, backs nothing up and says so" '[ $rc -eq 0 ] && grep -q "^Mine" "$P9/.claude/agents/runner.md" && grep -q "NOT INSTALLED.*runner.md" "$WORK/own-update.txt" && ! grep -q "own agents changed" "$WORK/own-update.txt"'
+rm "$P9/.claude/agents/runner.md" "$P9/.claude/agents/a.md"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update2.txt" 2>&1; rc=$?
+check "once it is gone the update adds Forge's and asks for a restart" '[ $rc -eq 0 ] && cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -q "own agents changed" "$WORK/own-update2.txt"'
+printf -- '---\nname: runner\ndescription: Runs the tests.\n---\nMine.\n' > "$P9/.claude/agents/tests.md"
+"$TPL/update.sh" --dry-run "$P9" < /dev/null > "$WORK/own-dry.txt" 2>&1
+check "the dry run says that Forge's file will go, and it stays until then" 'grep -q "REMOVE.*runner.md.*tests.md" "$WORK/own-dry.txt" && grep -q "1 file(s) will be backed up" "$WORK/own-dry.txt" && [ -f "$P9/.claude/agents/runner.md" ]'
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-both.txt" 2>&1; rc=$?
+check "a project's runner added later takes the name: Forge's file is backed up and removed" '[ $rc -eq 0 ] && [ ! -e "$P9/.claude/agents/runner.md" ] && [ -f "$P9/.claude/agents/tests.md" ] && [ -n "$(find "$P9/.claude/.update-backup" -path "*agents/runner.md")" ] && [ -f "$P9/.claude/agents/spec-reviewer.md" ]'
+rm "$P9/.claude/agents/tests.md"; "$TPL/update.sh" --force "$P9" < /dev/null >/dev/null 2>&1
+mkdir -p "$WORK/nopy" "$WORK/nopy-target"; printf '#!/bin/sh\nexit 127\n' > "$WORK/nopy/python3"; chmod +x "$WORK/nopy/python3"
+PATH="$WORK/nopy:$PATH" "$TPL/install.sh" "$WORK/nopy-target" > "$WORK/nopy.txt" 2>&1; rc=$?
+check "install without python3 says so and copies nothing" '[ $rc -ne 0 ] && grep -q "python3 is required" "$WORK/nopy.txt" && [ -z "$(ls -A "$WORK/nopy-target")" ]'
+before="$(tree_sum "$P9")"; PATH="$WORK/nopy:$PATH" "$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/nopy2.txt" 2>&1; rc=$?
+check "update without python3 says so and changes nothing" '[ $rc -ne 0 ] && grep -q "python3 is required" "$WORK/nopy2.txt" && [ "$before" = "$(tree_sum "$P9")" ]'
+printf '\nEdited.\n' >> "$P9/.claude/agents/runner.md"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update3.txt" 2>&1
+check "an edited Forge agent is backed up and replaced" 'cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -rq "^Edited" "$P9/.claude/.update-backup/"'
 
 echo "== agents: project notes after the template's last line, and a real conflict"
 P5="$WORK/agents"; mkdir -p "$P5"

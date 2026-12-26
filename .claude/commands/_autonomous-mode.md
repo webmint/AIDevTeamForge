@@ -9,9 +9,9 @@ Referenced by `/frg:conduct` and by every command that has an interactive point.
 ## When It Applies
 
 All of these hold:
-1. `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous` (a missing key means `interactive`).
+1. `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous`.
 2. The command runs as a conductor runner: its prompt starts with `Forge conductor mode,` (see `/frg:conduct` → "Reference Prompts").
-3. The point is not kept interactive. `DELIVERY_GATES` in the same file is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify`, `plan` and `pr` pairs are ignored), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/frg:conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
+3. The point is not kept interactive. `DELIVERY_GATES` there is a space-separated list of `<point>=interactive` pairs (for example `"breakdown=interactive fix=interactive"`; empty or missing = none; `specify`, `plan` and `pr` pairs are ignored), or `all`: every point except `context` stays interactive (a subagent cannot compact itself, so `context` keeps its autonomous rule), so `/frg:conduct` still runs one runner per phase and each point comes back to the user as `blocked (user gate <point>)`; `all` also covers points added to the table later. The points are the ids in the "Interactive Points" table.
 
 When rule 1 or 2 fails, the command keeps its interactive form, even when the user runs it by hand in an autonomous project. At a point kept interactive (rule 3), the runner stops there: it writes its run report and returns `status: blocked (user gate <point>)` with the summary it would have shown the user.
 
@@ -90,7 +90,7 @@ The breakdown's HARD GATE self-approves only after its independent gate (`_indep
 - **Check output stays out of context**: run every check (type check, lint, tests, build) through `scripts/forge/gate.sh <name> -- <command>`; read the log only with a targeted search, to diagnose a failure.
 - **Searches on the light model**: launch read-only codebase searches as `subagent_type: Explore` with the Agent tool's `model` set to `MODEL_LIGHT` of `.claude/project-config.json` (missing = `haiku`). A long file you only need to locate something in: the same. What the command tells you to read, and what you review or change, you read yourself.
 - **Reading budget**: read each file once per run, and only the part you need (`offset`/`limit`, a heading, `grep`) unless you need all of it; re-read it only when it changed since. A Bash command whose output may run past ~50 lines (other than the checks, which go through `gate.sh`) writes to a file that you read with `tail` or `grep`.
-- **Permission denied** (by the user, a hook or the permission mode): stop that action. No way around it (undo what you did only for that); return `status: blocked (permission denied: <the exact action>)`. Exception: `_recovery.md` → "No Marker".
+- **Permission denied** (by the user, a hook or the permission mode): stop that action. No way around it (undo what you did for that); return `status: blocked (permission denied: <the exact action>)`. Exception: `_recovery.md` → "No Marker". By `runner-guard`: launch the specialist.
 - **Claims**: a file and line, a count, "unused", "no test covers it" or how a tool behaves, from an agent or your own memory, goes into a report, a verdict or `MEMORY.md` only after you checked it with one search or run.
 - **Repeated repairs**: a repair of the same failed item relaunches the specialist one `effort` level above its definition (`medium` → `high` → `xhigh`; never `max`).
 - **Session state**: a runner skips the commands' steps that write or reset `.claude/session-state.md` (reading it is fine): parallel runners would overwrite each other's snapshot. The conductor's ledger is the resume source.
@@ -121,7 +121,7 @@ follow-ups: "<request>"; … (point `scope`; older defects) | none
 
 Launched by the conductor when its own rebase of the spec branch hit conflicts and was aborted (`/frg:conduct` → "Rebase Points"). No Forge command, never `/frg:fix`.
 1. `git rebase <PUSH_REMOTE>/<DEFAULT_BRANCH>`; one already in progress (a dead runner's): continue it. Inputs that say "source repository" (wrapper mode): every git command here is `git -C "$SOURCE_ROOT"`, and the rebase goes onto the `<ref>` given.
-2. Resolve each conflict so that both sides keep their intent: the spec's task, and the default branch's commits to that file. When they exclude each other: `git rebase --abort`, `blocked` (STOP 6) with the file and both sides.
+2. Resolve each conflict (in source: the specialist) so that both sides keep their intent: the spec's task, and the default branch's commits to that file. When they exclude each other: `git rebase --abort`, `blocked` (STOP 6) with the file and both sides.
 3. Before the review (before the plan there is no code): the type check, lint, build and the tests of the conflicted files, through `gate.sh`. What the merge broke, the specialist agent of the file's layer repairs, committed as `[WIP] Rebase: <feature>`.
 
 ## Pull Requests

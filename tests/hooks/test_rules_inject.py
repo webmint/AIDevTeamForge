@@ -260,6 +260,17 @@ class RulesInjectTest(unittest.TestCase):
         self.assertIn("API-0", text)
         self.assertNotIn("WEB-0", text)
 
+    def test_of_forges_own_agents_the_reviewer_gets_rules_and_the_runner_none(self):
+        for name in ("runner", "spec-reviewer"):
+            with open(os.path.join(REPO, ".claude", "agents", name + ".md"), encoding="utf-8") as handle:
+                write(os.path.join(self.proj, ".claude", "agents", name + ".md"), handle.read())
+            self.launch(name, call=name)
+        self.assertIsNone(self.start("runner", agent_id="r"))
+        self.assertIn("RULE-LINE", self.start("spec-reviewer", agent_id="s"))
+        self.agent("runner.md", "name: runner\ntools: Read, Edit")
+        self.launch("runner", call="own")
+        self.assertIn("RULE-LINE", self.start("runner", agent_id="own"), "a project's own agent of that name writes code")
+
     def test_registered_on_the_four_events(self):
         with open(FRAGMENT) as handle:
             hooks = json.load(handle)["hooks"]

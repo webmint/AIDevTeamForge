@@ -19,13 +19,27 @@ An agent file is a template with placeholders (`{{FRAMEWORK}}`, `{{LANGUAGE}}`, 
 
 Source: `.claude/commands/frg/setup-wizard.md` (3.2, 3.2.1), `update.sh`
 
+## Forge's own agents
+
+An agent file marked `# Forge-owned` in its frontmatter belongs to Forge. `install.sh` and `update.sh` copy it to `.claude/agents/`, an update replaces it, and the setup wizard does not tailor it or list it in `CLAUDE.md`. It has no template and no baseline.
+
+- **`runner`** runs a whole command or phase for `/frg:conduct`: it launches the specialists, the checks and the reviews, writes specs, reports and records, and reports back. It changes no source file; a hook refuses that (see [machine checks](machine-checks.md#runner-guard)). It has every tool a subagent can have, and takes the model and effort the conductor passes.
+
+- **`spec-reviewer`** is the independent reviewer of the spec-gate and the breakdown-gate. It checks the document against the project's rules and the gate's checklist, and changes no file but its report (by instruction; no hook checks it). The gate chooses its model.
+
+**Your project has an agent of that name.** Only one agent can have a name, so yours stays and Forge's is not installed; the installer and the updater say so. When you add yours later, the next update backs Forge's file up and removes it; until then Claude Code may take either. The commands use a `general-purpose` agent in its place. Rename yours and run `update.sh` to get Forge's.
+
+**A session that was open during the update** may not find the new agent. Claude Code picks up new agent files by itself in most sessions, but not in all (`claude -p` did not in our check). A session that does not find it uses `general-purpose` and tells you; restart it.
+
+Source: `.claude/agents/`, `.claude/hooks/forge/own_agent.py`, `install.sh`, `update.sh`
+
 ## How a command launches an agent
 
 Every command launches an agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. The agent's file is its system prompt and is never pasted into the prompt. The one exception to the model is named under "Model tiers" below.
 
 **What goes into the prompt.** The command that launches an agent writes the agent's prompt, and the session running the command fills it in. The rule for that is written once, in `.claude/rules/forge.md` → "Prompts for Agents", and each agent launch in the commands points to it with one line. The fixed text of the prompt, every `Instruction: "…"` line and every section the command says to paste go in unchanged and whole, never replaced by a path. The parts the command asks the session to fill (a bracketed part, a listed input, a brief or a note it names) get exactly that. Beyond that, the session adds only facts, each with its source: file lists, script outputs, decisions quoted from the spec, the diagnosis or `history.md`, your words quoted, and on a re-review the earlier findings. It may add a line on how to work that the command's own steps need (do not commit, because the command commits; the report format the next step reads), but no other instruction and no judgement of its own, such as "note it as Info" or "do not flag missing tests". If it disagrees with a finding, it says so after the agent reports.
 
-**Missing agents.** Not every project gets every agent, so the commands are written to cope. A review phase whose agent is missing is skipped and the report says so (`/frg:review` hands the performance questions to the code-reviewer instead when there is no performance-analyst). `/frg:audit` runs with whichever of its four agents exist and stops only when none do. A plan-gate lens without its agent runs as a general-purpose reviewer with the same lens. Task assignment falls back to `architect`.
+**Missing agents.** Not every project gets every agent, so the commands are written to cope. A review phase whose agent is missing is skipped and the report says so (`/frg:review` hands the performance questions to the code-reviewer instead when there is no performance-analyst). `/frg:audit` runs with whichever of its four agents exist and stops only when none do. A gate reviewer without its agent runs as a general-purpose agent with the same prompt. Task assignment falls back to `architect`.
 
 **Tool lists.** Every template has a `tools:` line. Most agents get Read, Edit, Write, Bash, Agent and the context7 documentation server. The exceptions: the code-reviewer has no Edit, the ac-verifier has neither Edit nor Write (verification is read-only), the tech-writer has neither Agent nor context7, and the four browser agents (ac-verifier, design-auditor, frontend-engineer, runtime-debugger) also get ToolSearch and the Chrome DevTools server. Glob, Grep, WebFetch, WebSearch and other MCP servers (a Figma server, for example) are not in any list; a project that needs one adds it to the agent's `tools:` line.
 

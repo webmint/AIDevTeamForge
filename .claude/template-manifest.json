@@ -53,6 +53,8 @@
       ".claude/commands/_implement-pipeline.md",
       ".claude/commands/_source-repo.md",
       ".claude/commands/frg/conduct.md",
+      ".claude/agents/runner.md",
+      ".claude/agents/spec-reviewer.md",
       ".claude/template-manifest.json",
       ".claude/storage-rules.md",
       ".claude/rules/forge.md",

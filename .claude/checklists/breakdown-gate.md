@@ -1,7 +1,7 @@
 # Checklist: breakdown-gate
 
 **Gate**: on — set to `off` to skip this gate (the file is project-owned; deleting it does not work, `update.sh` restores missing checklists).
-**Runs**: in `/frg:breakdown`, after the task files are written and before its HARD GATE · **Reviewer**: `general-purpose` on `sonnet` (`_independent-gate.md` → "Model"); a fresh context.
+**Runs**: in `/frg:breakdown`, after the task files are written and before its HARD GATE · **Reviewer**: `spec-reviewer` on `sonnet` (`_independent-gate.md` → "Model"); a fresh context.
 **Inputs**: `specs/<KEY|NNN>-*/gates/breakdown-check.txt`; `specs/<KEY|NNN>-*/tasks/README.md` and every task file; `plan.md`; `contracts.md`, `data-model.md` and `history.md` if present; `spec.md`; `CLAUDE.md`; `constitution.md` if present; `.claude/commands/_agent-assignment.md`; the neighbour files a task points at.
 
 **How to use**:

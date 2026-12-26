@@ -70,6 +70,12 @@ if [ -f "$TARGET_DIR/.claude/template-version" ]; then
   exit 1
 fi
 
+# Forge's hooks and scripts need it, and so does this script: say so before the first copy.
+if ! python3 -c '' >/dev/null 2>&1; then
+  echo "python3 is required but was not found, or does not run. Nothing was installed."
+  exit 1
+fi
+
 OWN_RULES="$TARGET_DIR/.claude/rules/forge.md"
 if [ -f "$OWN_RULES" ] && ! cmp -s "$OWN_RULES" "$TEMPLATE_DIR/.claude/rules/forge.md"; then
   echo "'$OWN_RULES' exists, and Forge installs its own file under that name. Rename yours, then run this again."
@@ -90,6 +96,18 @@ cp -R "$SRC/templates" "$SRC/checklists" "$DST/"
 mkdir -p "$DST/rules" && cp "$SRC/rules/forge.md" "$DST/rules/"   # the only file here that is Forge's
 cp "$SRC/storage-rules.md" "$SRC/template-manifest.json" "$SRC/template-checksums" "$DST/"
 cp -R "$TEMPLATE_DIR/scripts/forge" "$TARGET_DIR/scripts/"
+# The agents Forge owns. A project's own agent of the same name stays, and the commands use general-purpose instead.
+mkdir -p "$DST/agents"
+for agent in "$SRC"/agents/*.md; do
+  name="$(basename "$agent" .md)"
+  OWN="$(python3 "$TEMPLATE_DIR/.claude/hooks/forge/own_agent.py" "$DST/agents" "$name")"
+  if [ -z "$OWN" ]; then
+    cp "$agent" "$DST/agents/"
+  else
+    echo "Your project has its own agent named '$name' (.claude/agents/$OWN): it stays, and Forge's is not installed."
+    echo "Forge's commands use a general-purpose agent in its place. Rename yours and run update.sh to get Forge's."
+  fi
+done
 cp "$TEMPLATE_DIR/scripts/chrome-devtools-mcp.sh" "$TARGET_DIR/scripts/"
 cp "$TEMPLATE_DIR/specs/.gitkeep" "$TARGET_DIR/specs/"
 cp "$TEMPLATE_DIR/bugs/.gitkeep" "$TARGET_DIR/bugs/"

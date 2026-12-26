@@ -19,6 +19,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
+| `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before every file edit; judges only those of a `runner` agent | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
@@ -146,7 +147,7 @@ Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode]
 
 **How.** A `PreToolUse` hook on `Agent` notes the files the prompt names. A `SubagentStart` hook adds the rules to the new agent; it changes no tool input and takes no permission decision, so your `ask` and `deny` rules and auto mode judge every launch as before. One hook may add 10,000 characters (above that Claude Code saves the text to a file and shows only a preview), so fifteen parts are registered and the text is split between rules. The parts are built once per agent and stored, so a resumed agent gets its own rules again. `PostToolBatch` forgets the note of every launch that finished or was refused. An interrupted launch sends no such event, so a note counts only under the user prompt (`prompt_id`) that made the launch. The notes (file paths and the rule text, never the prompt) are in your temporary folder, readable by you only. The hook runs the `rules-for.py` of its own installation, never one from a worktree.
 
-**Which agents.** Agents in `.claude/agents/` (found by `name`) whose tools include `Edit` or `Write`, agents whose name ends in `-reviewer`, and the plan-gate lenses `architect` and `qa-engineer`, with or without a write tool. Not `tech-writer`, and not built-in types: `general-purpose`, `Explore` and `Plan` get no rules.
+**Which agents.** Agents in `.claude/agents/` (found by `name`) whose tools include `Edit` or `Write`, agents whose name ends in `-reviewer`, and the plan-gate lenses `architect` and `qa-engineer`, with or without a write tool. Not `tech-writer`, not Forge's `runner`, which changes no source file, and not built-in types: `general-purpose`, `Explore` and `Plan` get no rules.
 
 **Which sections.** Every section with rules, numbered or not. Only named, not copied: open questions, pending decisions and, unless they have an `Applies to:` line, sections left out by their title: project identity, scaffolding and appendices (with their subsections), and outside chapters 2 to 5 those about the workflow (commits, branches, releases, deployment). The text above the first chapter is never copied.
 
@@ -182,6 +183,20 @@ python3 scripts/forge/rules-arrived.py ~/.claude/projects/<project>/<session>/su
 ```
 
 **Cost.** The added text stays in the agent's context and is re-read from the cache on every turn: up to about 16,000 tokens per writer or reviewer.
+
+### Runner guard
+
+A runner (the agent `runner`, which runs a whole command for the conductor) does not have the project's rules for code in its context, so it hands every change of code to a specialist agent. The hook `runner-guard.py` refuses its `Edit`, `Write` and `NotebookEdit` calls on source files; the refusal tells it to launch the specialist of the file's layer. It is registered in `.claude/settings.json` and runs before every file edit, but leaves at once unless Forge's agent `runner` makes the edit: the main session, the specialists (also those a runner launches) and a project's own agent named `runner` are never refused. When a project has both its own `runner` and Forge's, nothing is refused.
+
+**What counts as source.** Every file of the project, in any of its git worktrees, except Forge's records (`specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`, `.claude/`), documents (`docs/` and Markdown, unless they lie inside a `searchScopes` folder of `.claude/quality-profile.json`), the records that file names (`baselineFile`, the documents of `canonicalSources` and `enforcementMap`, the decision fragments) and files git ignores. In a wrapper project every file of the source repository that git does not ignore is source, and the workspace around it holds none. When the project is a folder of a larger repository, the files beside it are judged too; files of other repositories outside the project are not.
+
+**What it does not do.**
+- A file written by a shell command is not seen; the agent's instructions forbid it, nothing checks it.
+- A session that uses a `general-purpose` agent in place of the runner (see [agents](agents.md#forges-own-agents)) has no guard.
+
+An error of the hook lets the edit through with a visible line; a missing script lets it through without one. `FORGE_RUNNER_GUARD=0` in the environment turns it off.
+
+Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/settings-hooks.json`
 
 ## The check runner: gate.sh
 
@@ -443,6 +458,7 @@ Source: `scripts/chrome-devtools-mcp.sh`, `.claude/commands/frg/setup-wizard.md`
 | `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`, `DEFAULT_BRANCH`, `SOURCE_REPO_PUSH` | `.claude/project-config.json` | Where the push guard lets agents push |
 | `SOURCE_ROOT` | `.claude/project-config.json` | Wrapper mode: where code-inspecting scripts run git |
 | `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` | Environment | `1` forces the guard on, `0` off |
+| `FORGE_RUNNER_GUARD` | Environment | `0` turns off the runner guard (it is on otherwise) |
 | `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard (it is on otherwise) |
 | `FORGE_RULES_INJECT`, `FORGE_RULES_TOKENS` | Environment | `0` turns off the rules delivery; the most tokens of rules one agent gets (16000) |
 | `FORGE_CONDUCTOR` | Environment | `0` turns off the conductor start note for one session; the only switch for it |
