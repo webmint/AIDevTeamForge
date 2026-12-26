@@ -148,6 +148,10 @@ class TheCommand(unittest.TestCase):
         self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Very large\*\*: whichever you recommend, name the missing parts and what builds on each, and set the full path and dividing side by side")
         self.assertRegex(DOOR, r"a missing part on which other missing parts build counts for dividing, not against it")
 
+    def test_the_plan_is_measured_against_the_way_twice(self):
+        self.assertRegex(section(LIGHT, "Step 3: Plan"), r"The plan's files make another class of it than \*\*Way\*\* says, with another way: `_task-forming\.md` section 3 again")
+        self.assertRegex(section(PLAN, "The Check"), r"\*\*Way\*\* fits the files the plan now names, by `_door\.md`")
+
     def test_nobody_asks_the_questions_about_size(self):
         for path in glob.glob(os.path.join(COMMANDS, "**", "*.md"), recursive=True) + [os.path.join(REPO, ".claude", "storage-rules.md")]:
             self.assertNotRegex(read(path), r'"The Size"|[Oo]ffer to divide|size questions', os.path.basename(path))
