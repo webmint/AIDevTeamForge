@@ -1244,13 +1244,15 @@ if [ "$checklist_rc" -ne 0 ]; then
   warn "Checklists: not all were updated (their items are unchanged):"
   printf '%s\n' "$CHECKLIST_CHANGES" | tail -6 | sed 's/^/    /'
 elif [ -n "$CHECKLIST_CHANGES" ]; then
-  while IFS= read -r line; do merged "Checklist $line"; done <<< "$CHECKLIST_CHANGES"
+  while IFS= read -r line; do case "$line" in "NOTE|"*) ;; *) merged "Checklist $line" ;; esac; done <<< "$CHECKLIST_CHANGES"
 fi
 
 APPLYING=false
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
+rules_note=""   # what is left to the user is asked for once, at the very end
+checklist_note="$(sed -n 's/^NOTE|//p' <<< "$CHECKLIST_CHANGES")"
 if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"
   jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
@@ -1261,7 +1263,7 @@ if [ "$rules_rc" -ne 0 ]; then
   header "CLAUDE.md may still hold Forge's old rules"
   info "They are now in .claude/rules/forge.md. Fix the error above and run the same command again."
 elif grep -q '^NOTE|' <<< "$RULES_MOVED"; then
-  header "To finish by hand: parts of CLAUDE.md that were not in Forge's own words"
+  header "Left to you: parts of CLAUDE.md that were not in Forge's own words"
   info "Forge's rules moved from CLAUDE.md to .claude/rules/forge.md."
   while IFS='|' read -r st part; do
     case "$st" in
@@ -1270,8 +1272,10 @@ elif grep -q '^NOTE|' <<< "$RULES_MOVED"; then
       NOTE)    rules_note="$part" ;;
     esac
   done <<< "$RULES_MOVED"
-  info "To finish, open the project in Claude Code and say:"
-  echo "  Follow $rules_note"
+fi
+if [ -n "$checklist_note" ]; then
+  header "Left to you: checklist items of Forge that resemble yours"
+  info "They were not added; both texts are in $checklist_note."
 fi
 if grep -q "^ADD.*\.claude/rules/forge\.md$" <<< "$OWNED_STATUS" && git -C "$TARGET_DIR" check-ignore -q .claude/rules/forge.md 2>/dev/null; then
   warn "Git ignores .claude/rules/forge.md in this project: a teammate's clone and a new worktree have no Forge rules. Change the ignore line that covers it, and commit the file."
@@ -1281,12 +1285,7 @@ CONFLICTS_DIR="$BACKUP_DIR/conflicts"
 if [ -d "$CONFLICTS_DIR" ]; then
   header "Not updated: your edits and the template changed the same lines"
   (cd "$CONFLICTS_DIR" && find . -type f ! -name '*.baseline' | sed 's#^\./#  #' | sort)
-  info "These files work as before, without this release's changes. To finish, open the project in Claude Code and say:"
-  echo "  Resolve the files in ${CONFLICTS_DIR#$TARGET_DIR/}/: in each marked place keep our text (the 'project'"
-  echo "  side) and take the template's change where they do not contradict; ask me where they do. Check that no line with"
-  echo "  <<<<<<<, ======= or >>>>>>> is left, write the result to the same path in the project, then copy <file>.baseline"
-  echo "  (the new template text) over that file's baseline in .claude/agents/.baseline/ (CLAUDE.md: .claude/.baseline/;"
-  echo "  a file listed in $LOCAL_EDITS_REL: .claude/.baseline/<its path>)."
+  info "These files work as before, without this release's changes."
 fi
 
 # Check for major version bump and suggest migration guide
@@ -1295,5 +1294,25 @@ if [ "$TARGET_VERSION" != "(unknown)" ]; then
   NEW_MAJOR="${TEMPLATE_VERSION%%.*}"
   if [ "$NEW_MAJOR" -gt "$OLD_MAJOR" ] 2>/dev/null; then
     warn "This is a major version upgrade. Check CHANGELOG.md for breaking changes."
+  fi
+fi
+
+# One message for everything left to the user. Conflicts first: resolving one writes the whole file.
+STEPS=()
+[ ! -d "$CONFLICTS_DIR" ] || STEPS+=("Resolve the files in ${CONFLICTS_DIR#$TARGET_DIR/}/: in each marked place keep our text (the 'project'
+  side) and take the template's change where they do not contradict; ask me where they do. Check that no line with
+  <<<<<<<, ======= or >>>>>>> is left, write the result to the same path in the project, then copy <file>.baseline
+  (the new template text) over that file's baseline in .claude/agents/.baseline/ (CLAUDE.md: .claude/.baseline/;
+  a file listed in $LOCAL_EDITS_REL: .claude/.baseline/<its path>).")
+[ -z "$rules_note" ] || STEPS+=("Follow $rules_note")
+[ -z "$checklist_note" ] || STEPS+=("Follow $checklist_note")
+if [ "${#STEPS[@]}" -gt 0 ]; then
+  header "To finish, open the project in Claude Code and say:"
+  if [ "${#STEPS[@]}" -eq 1 ]; then
+    echo "  ${STEPS[0]}"
+  else
+    echo "  Finish the Forge update, one step after the other:"
+    n=0
+    for step in "${STEPS[@]}"; do n=$((n + 1)); echo "  $n. $step"; done
   fi
 fi

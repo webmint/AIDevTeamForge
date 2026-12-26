@@ -38,7 +38,7 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48100 ;; setup-wizard.md) echo 39971 ;;
+    audit.md) echo 48098 ;; setup-wizard.md) echo 39971 ;;
     conduct.md) echo 23936 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
@@ -260,6 +260,26 @@ check "forge and project SessionStart hooks each once after two updates" '[ "$(j
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 check "update keeps an existing research/" '[ -d "$P1/research" ]'
 
+if [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" = false ]; then
+  echo "== a checklist item that resembles one of the project's own"
+  TH="$WORK/template-with-history"; PC="$WORK/close-items"
+  git clone -q --no-checkout "$REPO" "$TH" && cp -R "$TPL/." "$TH/" && cp -R "$P1" "$PC"
+  rm -f "$PC/.claude/checklists/.delivered"
+  # the project has given TR-31 to a rule of its own, and has the first half of Forge's text under TR-40
+  awk '/^- \*\*TR-31\*\* /{n=split($0,w," "); s="- **TR-40**"; for(i=3;i<=n/2;i++) s=s" "w[i]; print "- **TR-31** Ledger totals add up. — escape PROJ-1/E1"; print s" — escape PROJ-1/E2"; next} {print}' \
+    "$TPL/.claude/checklists/task-review.md" > "$PC/.claude/checklists/task-review.md"
+  cp "$PC/.claude/checklists/task-review.md" "$WORK/close-before.md"
+  "$TH/update.sh" --force "$PC" < /dev/null > "$WORK/close.txt" 2>&1; rc=$?
+  NOTE_PATH="$(sed -n 's/.*Follow \(.*checklists-to-finish.md\)$/\1/p' "$WORK/close.txt")"
+  check "update exits 0 and adds neither text" '[ $rc -eq 0 ] && cmp -s "$WORK/close-before.md" "$PC/.claude/checklists/task-review.md"'
+  check "one line points to the note, which holds the pair" '[ "$(printf "%s\n" "$NOTE_PATH" | wc -l | tr -d " ")" = 1 ] && grep -q "^## task-review.md: your TR-40, Forge.s TR-31" "$PC/$NOTE_PATH"'
+  check "the marker for update.sh is not shown" '! grep -q "NOTE|" "$WORK/close.txt"'
+  echo "TR-31 TR-40" >> "$PC/.claude/checklists/.delivered"
+  sleep 1
+  "$TH/update.sh" --force "$PC" < /dev/null > "$WORK/close2.txt" 2>&1
+  check "an answered pair does not come back" '! grep -q "checklists-to-finish.md" "$WORK/close2.txt"'
+fi
+
 echo "== agents: project notes after the template's last line, and a real conflict"
 P5="$WORK/agents"; mkdir -p "$P5"
 "$TPL/install.sh" "$P5" >/dev/null
@@ -437,14 +457,6 @@ cp "$TG/.claude/templates/CLAUDE.template.md" "$P14/.claude/.baseline/CLAUDE.md"
 "$TG/update.sh" --dry-run "$P14" > "$WORK/newbase.txt" 2>&1
 check "a current baseline is not named" '! grep -q "OLD BASELINE" "$WORK/newbase.txt"'
 
-echo "== every part of the rules delivery is registered once after an update"
-P15="$WORK/parts"; mkdir -p "$P15"; "$TPL/install.sh" "$P15" > /dev/null
-jq '{hooks: (.hooks | .SubagentStart[0].hooks |= .[:12] | .SubagentStart += [{hooks: [{type: "command", command: "own.sh"}]}])}' \
-  "$TPL/.claude/hooks/forge/settings-hooks.json" > "$P15/.claude/settings.json"
-"$TPL/update.sh" --force "$P15" < /dev/null > "$WORK/parts.txt" 2>&1
-check "twelve registered parts become fifteen, in order, and the project's own hook stays" \
-  '[ "$(jq -r "[.hooks.SubagentStart[].hooks[].command | select(contains(\"rules-inject.py\")) | capture(\"part (?<n>[0-9]+) \").n] | join(\" \")" "$P15/.claude/settings.json")" = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15" ] && [ "$(jq "[.hooks.SubagentStart[].hooks[] | select(.command == \"own.sh\")] | length" "$P15/.claude/settings.json")" = 1 ]'
-
 echo "== Forge's rules move out of CLAUDE.md"
 RULES_REF="${RULES_REF:-6718c21}"   # v1.81.2: CLAUDE.md still held them
 TH="$WORK/history"; git clone -q "$REPO" "$TH"; cp -R "$TPL/." "$TH/"; cp "$REPO/.claude/hooks/forge/settings-hooks.json" "$TH/.claude/hooks/forge/"
@@ -465,19 +477,24 @@ check "the dry run lists the parts that move and changes nothing" \
 "$TH/update.sh" --force "$PR" < /dev/null > "$WORK/rules-up.txt" 2>&1; rc=$?
 check "an unedited CLAUDE.md becomes the new template, its baseline too" \
   '[ $rc -eq 0 ] && [ "$(fill_claude "$TH" "$PR")" = "$(cat "$PR/CLAUDE.md")" ] && [ "$(cat "$PR/CLAUDE.md")" = "$(cat "$PR/.claude/.baseline/CLAUDE.md")" ] && cmp -s "$TH/.claude/rules/forge.md" "$PR/.claude/rules/forge.md"'
-check "nothing is left to do by hand, and the old file is backed up" '! grep -q "To finish by hand" "$WORK/rules-up.txt" && grep -q "^## Key Rules" "$PR"/.claude/.update-backup/*/CLAUDE.md'
+check "nothing is left to do by hand, and the old file is backed up" '! grep -qE "Left to you|To finish" "$WORK/rules-up.txt" && grep -q "^## Key Rules" "$PR"/.claude/.update-backup/*/CLAUDE.md'
 sumR="$(sha "$PR/CLAUDE.md")"; "$TH/update.sh" --force "$PR" < /dev/null > "$WORK/rules-up2.txt" 2>&1
 check "a second update changes nothing" '[ "$(sha "$PR/CLAUDE.md")" = "$sumR" ] && ! grep -q "Moved to .claude/rules/forge.md" "$WORK/rules-up2.txt"'
 PE="$WORK/rules-edited"; rules_project "$PE"
 perl -i -pe 's/^5\. \*\*Never guess\*\*.*/5. **Never guess** OUR WORDS/; s/^## References/## Deploy\n\nOUR SECTION\n\n## References/' "$PE/CLAUDE.md"
 perl -0 -i -pe 's/## Prompts for Agents.*?(?=\n## )//s' "$PE/CLAUDE.md"
+# and a checklist where TR-31 is the project's own and TR-40 holds the first half of Forge's text for it
+awk '/^- \*\*TR-31\*\* /{n=split($0,w," "); s="- **TR-40**"; for(i=3;i<=n/2;i++) s=s" "w[i]; print "- **TR-31** Ledger totals add up. — escape PROJ-1/E1"; print s" — escape PROJ-1/E2"; next} {print}' \
+  "$TH/.claude/checklists/task-review.md" > "$PE/.claude/checklists/task-review.md"
 echo "OUR RULE" > "$WORK/team.md"; mkdir -p "$PE/.claude/rules"; cp "$WORK/team.md" "$PE/.claude/rules/team.md"
 "$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ed.txt" 2>&1; rc=$?
 check "a changed part stays whole, the others leave, no merge conflict" \
   '[ $rc -eq 0 ] && grep -q "OUR WORDS" "$PE/CLAUDE.md" && grep -q "^4\. \*\*Never modify outside scope" "$PE/CLAUDE.md" && grep -q "OUR SECTION" "$PE/CLAUDE.md" && ! grep -q "^### Always" "$PE/CLAUDE.md" && ! grep -q "^## Session Continuity" "$PE/CLAUDE.md" && ! grep -q "Merge conflicts" "$WORK/rules-ed.txt"'
-NOTE_E="$(sed -n 's/^  Follow //p' "$WORK/rules-ed.txt")"
+NOTE_E="$(sed -n 's/.*Follow \(.*claude-md-to-finish.md\)$/\1/p' "$WORK/rules-ed.txt")"
 check "the report names the changed and the deleted part, and a file that says all of it" \
   'grep -q "^  Key Rules → Never: still in CLAUDE.md" "$WORK/rules-ed.txt" && grep -q "^  Prompts for Agents: not in your CLAUDE.md" "$WORK/rules-ed.txt" && [ -n "$NOTE_E" ] && grep -q "^    5. \*\*Never guess\*\* OUR WORDS" "$PE/$NOTE_E" && grep -q "^    When a Forge command gives an agent" "$PE/$NOTE_E"'
+check "two notes are asked for in one message, the last of the report" \
+  '[ "$(grep -cE "Claude Code and say|say in Claude Code" "$WORK/rules-ed.txt")" = 1 ] && [ "$(tail -2 "$WORK/rules-ed.txt" | sed -E "s/^  ([0-9])\. Follow .*\//\1 /" | tr "\n" " ")" = "1 claude-md-to-finish.md 2 checklists-to-finish.md " ]'
 check "the project's own rules file is not touched" 'cmp -s "$WORK/team.md" "$PE/.claude/rules/team.md"'
 sumE="$(sha "$PE/CLAUDE.md")"; echo "edited" >> "$PE/.claude/rules/forge.md"; "$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ed2.txt" 2>&1
 check "the next update changes nothing in CLAUDE.md and names only the part still there" '[ "$(sha "$PE/CLAUDE.md")" = "$sumE" ] && grep -q "^  Key Rules → Never" "$WORK/rules-ed2.txt" && ! grep -q "Prompts for Agents" "$WORK/rules-ed2.txt"'
@@ -487,6 +504,13 @@ rm "$PE/.claude/rules/forge.md"; git -C "$PE" init -q; echo ".claude/rules/" >> 
 check "a missing forge.md comes back, and an ignore rule over it is named" '[ -s "$PE/.claude/rules/forge.md" ] && grep -q "Git ignores .claude/rules/forge.md" "$WORK/rules-ign.txt"'
 "$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ign2.txt" 2>&1
 check "the ignore rule is named once, not on every update" '! grep -q "Git ignores" "$WORK/rules-ign2.txt"'
+# every part of the rules delivery is registered once after an update
+P15="$WORK/parts"; mkdir -p "$P15"; "$TH/install.sh" "$P15" > /dev/null
+jq '{hooks: (.hooks | .SubagentStart[0].hooks |= .[:12] | .SubagentStart += [{hooks: [{type: "command", command: "own.sh"}]}])}' \
+  "$TH/.claude/hooks/forge/settings-hooks.json" > "$P15/.claude/settings.json"
+"$TH/update.sh" --force "$P15" < /dev/null > "$WORK/parts.txt" 2>&1
+check "twelve registered parts become fifteen, in order, and the project's own hook stays" \
+  '[ "$(jq -r "[.hooks.SubagentStart[].hooks[].command | select(contains(\"rules-inject.py\")) | capture(\"part (?<n>[0-9]+) \").n] | join(\" \")" "$P15/.claude/settings.json")" = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15" ] && [ "$(jq "[.hooks.SubagentStart[].hooks[] | select(.command == \"own.sh\")] | length" "$P15/.claude/settings.json")" = 1 ]'
 PO="$WORK/rules-own"; mkdir -p "$PO/.claude/rules"; echo "OURS" > "$PO/.claude/rules/forge.md"
 "$TH/install.sh" "$PO" > "$WORK/rules-own.txt"; rc=$?
 check "install stops before a project's own forge.md, with nothing written" '[ $rc -eq 1 ] && grep -q "Rename yours" "$WORK/rules-own.txt" && [ "$(cat "$PO/.claude/rules/forge.md")" = OURS ] && [ ! -e "$PO/scripts" ]'

@@ -87,6 +87,15 @@ class AgentSharedRulesTest(unittest.TestCase):
         self.assertIn("no criterion, Done When or existing caller needs", rule)
         self.assertIn("protection against data loss and the tests asked for stay", rule)
 
+    def test_a_settled_library_fact_is_not_looked_up_again(self):
+        """Each hand-over starts a fresh agent; without the earlier lines every one reads the same pages."""
+        rule = next(row for row in implementer_rules().split("\n") if row.startswith("10. "))
+        self.assertIn("Not for one that a `Docs:` line in your prompt settles", rule)
+        self.assertIn("a repair: only for one it adds", rule)
+        commands = os.path.dirname(PIPELINE)
+        self.assertRegex(read(os.path.join(commands, "frg", "breakdown.md")), r"the plan's `Not tested:` and `Docs:` lines go into the Change Details")
+        self.assertRegex(read(os.path.join(commands, "_code-review.md")), r"\*\*Address now\*\*: launch a repair agent .*the `Docs:` lines of input 1")
+
     def test_the_documentation_line_has_the_form_of_the_plan(self):
         mark = "`Docs: <feature> @ <version> - <source> - <what it settles>`"
         self.assertIn(mark, implementer_rules())

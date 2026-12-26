@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the code comments a change adds (TR-27 in `.claude/checklists/task-review.md`).
+"""Check the code comments a change adds (the item on comments of `.claude/checklists/task-review.md`).
 
 The comment rule: a doc comment goes on exported or public API only, when its name and types do not say everything,
 in at most 2 lines (about 6 for a contract or invariant); no ids, `§`, history, dates, branches, runbooks or quoted
@@ -21,7 +21,7 @@ such a block, so an old id in an untouched line is not reported. C4 applies to a
 an edited old doc comment over the limit is A6. A9 judges every line of such a block: a repair that renames one line
 number and leaves the next one shows both.
 
-Blocking (a TR-27 Critical, unless the reviewer marks the line `false positive: <reason>`):
+Blocking (a Critical, unless the reviewer marks the line `false positive: <reason>`):
   C1  an id in a comment: a label of `.claude/storage-rules.md` "Labels" (`AC-<n>`, `DEC-<n>`, `Q-<n>`, `RISK-<n>`,
       `CRIT-<n>`, `WARN-<n>`, `NOTE-<n>`); after `spec`/`task`: a zero-padded number or one of 1-3 digits that no digit, `.digit` or lower-case word follows
       (not `spec 3.1`, `task 3 times`); a spec tag (`spec-007`,
@@ -41,7 +41,7 @@ Blocking (a TR-27 Critical, unless the reviewer marks the line `false positive: 
   C4  a new doc comment of more than 6 description lines (tag lines such as `@param` and the lines after the first
       tag, and docstring sections such as `Args:`, do not count); in a TypeScript file, `@param {...}` with a type
   C5  process text about work still to come: `later`, `follow-up` or `subsequent` before `task`, `spec`, `PR` or
-      `ticket`; `later`, `follow-up` or `future` before `work`; `in a later task|spec|PR|change|release` (TR-05); not on a line that speaks of jobs or queues, or of a
+      `ticket`; `later`, `follow-up` or `future` before `work`; `in a later task|spec|PR|change|release`; not on a line that speaks of jobs or queues, or of a
       feature removed, deprecated, supported or shipped in a later release
 Advisory (the reviewer judges):
   A1  a doc comment of 3-6 description lines: it must state a contract or invariant
@@ -201,7 +201,7 @@ LINE_LIMIT = 1000  # a longer comment line is generated text, and the patterns a
 LINE_NUMBER_ADVICE = "is a line number of code: name the symbol instead, and clear every line number in this comment"
 GO_DECL = re.compile(r"^(?:func|type|var|const)\b")
 PY_HEADER = re.compile(r"^(?:async\s+)?(?:def|class)\b")
-# A Python test has no title but its docstring, and a test title carries the criterion (`test-lens.md` TL-05).
+# A Python test has no title but its docstring, and a test title carries the criterion (`test-lens.md`).
 TEST_TITLE = re.compile(r'^\s*[rRuU]?("""|\'\'\')?\s*AC-\w+ \[spec-[^\]]+\]:')
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|spec)/|\.(?:test|spec)\.[a-z]+$|(?:^|/)test_[^/]*\.py$|_test\.go$")
 

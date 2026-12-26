@@ -75,7 +75,7 @@ Candidates for `/frg:specify`, not requirements: nothing here is decided or reco
 
 | Rule | What it requires of the code the request touches |
 |------|--------------------------------------------------|
-| [rule reference] | [the requirement] |
+| [rule reference; its mark `from code, not confirmed`, when it has one] | [the requirement] |
 
 ## Proposed interface
 
