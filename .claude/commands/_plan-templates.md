@@ -51,6 +51,10 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 |----|----------|----------------|-----|----------------------|
 | DEC-[N] | [decision] | [approach] | [rationale] | [alternatives] |
 
+### Outside Facts
+
+`Docs: <feature> @ <version> - <source> - <what it settles>` [one line per fact about a library, service or platform that a decision, a step or a contract rests on, also of one already in the stack. The source is the documentation for the installed version (a service without versions: the date read), or a harmless try: the command and what it printed. Neither found: the source is `unverified`, and the line ends with what goes wrong when the fact is wrong. "None." when nothing rests on one]
+
 ### File Impact
 
 | File | Action | What Changes |

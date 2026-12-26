@@ -129,6 +129,20 @@ class WhatGetsATest(unittest.TestCase):
         self.assertRegex(line(lens, "- A case that an item wants tested"), r'"What gets a test".*never a Suggestion')
 
 
+class OutsideFacts(unittest.TestCase):
+    MARK = "`Docs: <feature> @ <version> - <source> - <what it settles>`"
+
+    def test_the_line_has_one_form(self):
+        self.assertIn(self.MARK, read(COMMANDS, "_plan-templates.md"))
+
+    def test_the_plan_looks_a_fact_up_and_the_gate_asks_for_silent_ones(self):
+        rule = line(read(COMMANDS, "frg", "plan.md"), "A fact about a library, service or platform")
+        for sign in ("also of one already in the stack", "Refuted: the approach changes", "Nothing found: `unverified`", "`Docs:` line"):
+            self.assertIn(sign, rule)
+        self.assertRegex(line(read(CHECKLISTS, "plan-gate.md"), "- **PG-A05**"), r"`Docs:` line .*Silent claims count")
+        self.assertIn("each outside fact marked `unverified`", read(COMMANDS, "_approval.md"))
+
+
 class LayersOwnType(unittest.TestCase):
     def test_the_exception_is_pasted_and_keeps_its_limits(self):
         """Without both limits the exception allows every copy of a type."""

@@ -68,6 +68,8 @@ Save to `specs/[feature-name]/research.md` as `.claude/commands/_plan-templates.
 
 Map the feature onto the project's architecture: reference actual file paths and existing patterns, and propose no new pattern where an existing one works. Each choice of how the feature maps onto layers and patterns is a Key Design Decisions row.
 
+A fact about a library, service or platform that a decision rests on, also of one already in the stack, is never taken from memory: read the documentation of the installed version, or make a harmless try. Refuted: the approach changes. Nothing found: `unverified`. Each gets its `Docs:` line ("Outside Facts").
+
 ### 1.1: Data Model
 
 Define the feature's data entities, if any, in `specs/[feature-name]/data-model.md`, as `.claude/commands/_plan-templates.md` → "data-model.md" says.
