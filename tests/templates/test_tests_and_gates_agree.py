@@ -175,6 +175,12 @@ class RulesFromTheCode(unittest.TestCase):
         self.assertIn("approving the draft as a whole confirms none", read(COMMANDS, "frg", "constitute.md"))
 
 
+class EveryDomainIsUnfamiliar(unittest.TestCase):
+    def test_the_question_carries_the_consequence_and_the_source(self):
+        self.assertRegex(line(read(COMMANDS, "_specify-checks.md"), "**Asking.**"),
+                         r"never ask the user whether they know it .*what follows from each option and names the source .*`unverified`")
+
+
 class LayersOwnType(unittest.TestCase):
     def test_the_exception_is_pasted_and_keeps_its_limits(self):
         """Without both limits the exception allows every copy of a type."""

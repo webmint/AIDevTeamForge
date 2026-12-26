@@ -61,7 +61,7 @@ The question names both sides, each with its source and what follows from it. A 
 
 **The scan** goes to the conversation, before the first round, or before Phase 3 when nothing is open: the open points, the settled points that change a criterion, each with its source, and how each row of the report's Open Points ended. It is not written into the spec (`_writing.md` → "Specs": the spec holds only what each section names) and not into the request record (it is not a request).
 
-**Asking.** `AskUserQuestion`, in rounds of up to 4 questions: the recommended option first, each option with one sentence of what it changes. Questions follow category order; a question whose options depend on another answer waits for it. There is no cap on rounds; the sources are the filter.
+**Asking.** `AskUserQuestion`, in rounds of up to 4 questions: the recommended option first, each option with one sentence of what it changes. Questions follow category order; a question whose options depend on another answer waits for it. There is no cap on rounds; the sources are the filter. Every domain counts as unfamiliar: never ask the user whether they know it or one of its rules; the question itself says what follows from each option and names the source (a file, a document, a link, or `unverified`).
 
 **Answers.** Each user answer is reflected in the spec as `_intent-check.md` → "The Request Record" says: in the criterion it decides or the Out of Scope line it gives, with a `DEC` line only when no criterion or Out of Scope line states it. A value picked within an answer's or the request's words, and a stated try count or interval, still get a `DEC` line, as "One number, not a range" says; so does every autonomous answer (Autonomous mode).
 
