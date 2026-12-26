@@ -107,7 +107,7 @@ Records where each defect of this feature came from and which gate should have s
    - The `quality:` line counts each record once, at the gate or phase that detected it. With no defects, write the table header, `No defects recorded.` and the line with zeros.
 3. **Learning step**: for every record with Escaped `yes`, append ONE generic, reusable check to that gate's checklist (`.claude/checklists/<gate>.md`; the test-lens record goes to `test-lens.md`):
    - worded as a check, not as the specific bug;
-   - with the next free id below 900 and the origin `escape <KEY|NNN>/E<n>`;
+   - with the next free id below 900, origin `escape <KEY|NNN>/E<n>`;
    - deduplicated: when an existing item already covers the failure mode, add the origin to that item instead. Escapes of two features: a rule may be due, an open item (`storage-rules.md` → "Constitution and CLAUDE.md").
 4. Commit by path:
    ```
