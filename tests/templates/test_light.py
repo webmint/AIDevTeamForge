@@ -26,7 +26,7 @@ LIGHT = read(".claude", "commands", "frg", "light.md")
 PLAN = read(".claude", "commands", "_light-plan.md")
 DOOR = read(".claude", "commands", "_door.md")
 CLOSE = read(".claude", "commands", "_light-close.md")
-SCOUT = read(".claude", "commands", "_light-scout.md")
+SCOUT = read(".claude", "commands", "_scout.md")
 
 
 def row(state):
@@ -90,13 +90,21 @@ class TheCommand(unittest.TestCase):
 
     def test_the_scout_reads_the_code_before_anything_is_asked(self):
         look = section(LIGHT, "Step 1: Look")
-        self.assertRegex(look, r"The scout reads the code, not you and not the built-in `Explore`\. Launch `scout` \(not installed or the project's own: `general-purpose`\)")
+        self.assertRegex(look, r"The scout reads the code, not you, and no read-only codebase searches by the built-in `Explore`.*[Ll]aunch `scout` \(not installed or the project's own: `general-purpose`\)")
         self.assertRegex(look, r"read yourself only the files that the decision hangs on")
-        self.assertLess(look.index("write the plan file down to Ticket"), look.index("Launch `scout`"))
-        for heading in ("Exists", "Missing", "Must change", "The request does not say", "From outside", "Searched and not found"):
-            self.assertIn(f"\n## {heading}\n", SCOUT)
-        self.assertIn("No proposal and no size", SCOUT)
-        self.assertRegex(SCOUT, r"the same change everywhere \| each its own judgement")
+        self.assertLess(look.index("write the plan file down to Ticket"), look.index("launch `scout`"))
+        form = read(".claude", "commands", "_research-report.md")
+        for heading in ("### Existing Code", "### Definitions and Copies", "### Missing", "### Must Change", "### From Outside", "## Open Points (S)"):
+            self.assertIn(f"\n{heading}\n", form)
+        self.assertIn("No proposal and no class of size", SCOUT)
+
+    def test_one_scout_and_one_report_serve_light_and_research(self):
+        research = read(".claude", "commands", "frg", "research.md")
+        for text in (LIGHT, research):
+            self.assertIn("Read `.claude/commands/_scout.md` in full and do it.", text)
+            self.assertRegex(text, r"(`research-report\.md` there that covers the request and is not stale|A report is there already.*covers this request, and nothing it looked at has changed)")
+        self.assertIn("You search the code no more: a gap goes back to the scout", research)
+        self.assertIn("by `.claude/commands/_research-report.md`: the parts it marks as yours", SCOUT)
 
     def test_the_scout_is_forges_changes_nothing_and_runs_on_the_sessions_model(self):
         _, head, body = read(".claude", "agents", "scout.md").split("---\n", 2)
@@ -109,11 +117,21 @@ class TheCommand(unittest.TestCase):
     def test_the_user_sees_the_reach_and_one_recommended_way_first(self):
         self.assertLess(LIGHT.index("## The Way"), LIGHT.index("## Step 2: Ask"))
         way = section(LIGHT, "The Way")
-        self.assertRegex(way, r"Before any other question show the user.*what is missing, what changes and in how many places, what depends on it, what is left alone\. Then ONE recommended way, its reason first")
-        self.assertRegex(way, r"(?s)\*\*divide\*\*.*\*\*the full path\*\*.*Otherwise \*\*light\*\*: say so in one sentence and go on without asking")
+        self.assertRegex(way, r"Before any other question show the user.*what is missing, what changes and in how many places, what depends on it, what is left alone\. Then ONE recommended way by `_door\.md` → \"The Scale\", with the class, the scout's count and the reason first")
+        self.assertRegex(way, r"\*\*light\*\*: say so in one sentence and go on without asking")
         self.assertRegex(way, r"another way than the recommended one, ask for the reason")
         self.assertIn("\n**Way**: <", PLAN)
         self.assertRegex(section(CLOSE, "1. Close"), r"another way than the recommended one: that line, with the reason, is the first of `summary\.md`")
+
+    def test_the_scale_stands_in_one_place(self):
+        scale = DOOR.split("\n## 4. The Scale\n")[1]
+        for row_text in ("| small | up to 5 | light |", "| middle | up to 25 | light |", "| large | up to 60 | light |", "| very large | more | the foundation exists: the full path; what the work builds on does not exist: divide"):
+            self.assertIn(row_text, scale)
+        self.assertRegex(scale, r"\*\*Reading a scout's count\*\*: .*from 30 named files on the task is very large")
+        for text in (LIGHT, PLAN, read(".claude", "commands", "frg", "decompose.md"), read(".claude", "commands", "frg", "evaluate.md"), read(".claude", "commands", "_research-report.md")):
+            self.assertRegex(text, r"_door\.md` → \"The Scale\"")
+            self.assertNotRegex(text, r"up to (5|25|60)\b")
+        self.assertIn("the scout's count beside the product files changed in the end", CLOSE)
 
     def test_nobody_asks_the_questions_about_size(self):
         for path in glob.glob(os.path.join(COMMANDS, "**", "*.md"), recursive=True) + [os.path.join(REPO, ".claude", "storage-rules.md")]:

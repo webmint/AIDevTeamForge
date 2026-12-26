@@ -25,9 +25,8 @@ decompositions/
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
-    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only scout.md, review.md, reviews/ and summary.md
-    scout.md                       # What the code says about the request, by the agent scout (/frg:light)
-    research-report.md             # Research report (/frg:research), written when the directory is created
+    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only research-report.md, review.md, reviews/ and summary.md
+    research-report.md             # What the code says about the request, by the agent scout (/frg:light, /frg:research)
     spec.md                        # Feature specification (/frg:specify)
     history.md                     # Request and the user's answers, word for word (Format 2 specs; /frg:specify, /frg:verify); append-only
     plan.md                        # Technical implementation plan (/frg:plan)
@@ -225,7 +224,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ## File Lifecycle
 
 ```
-/frg:light    → creates specs/<KEY|NNN>-name/ with light-plan.md, scout.md and its spec branch; writes review.md, reviews/accepted.md and summary.md there, docs/, and squashes its commits
+/frg:light    → creates specs/<KEY|NNN>-name/ with light-plan.md, research-report.md and its spec branch; writes review.md, reviews/accepted.md and summary.md there, docs/, and squashes its commits
 /frg:research  → displays report in console; when saved (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)

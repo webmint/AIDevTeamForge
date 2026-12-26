@@ -4,14 +4,14 @@ user-invocable: false
 ---
 # The Research Report: Its Form
 
-Read by `/frg:research` Phase 4. "Phase" and "step" mean those of that command, "the binding" is `.claude/quality-profile.json`.
+The one report on what the code says about a request. **S** marks what the agent `scout` writes; the rest is `/frg:research`'s: "Phase" and "step" mean those of that command, and a report written for `/frg:light` lacks it until the task goes the full path. "The binding" is `.claude/quality-profile.json`. The marks are not copied.
 
 ```markdown
 # Research: [Topic Name]
 
 **Date**: [YYYY-MM-DD]
-**Investigated at**: [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
-**Scoped paths**: [the paths Phase 2 searched and the documents whose facts it uses, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
+**Investigated at** (S): [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
+**Scoped paths** (S): [the paths searched, a file outside them that the report cites, the documents whose facts it uses (not in wrapper mode; never manifests, CI files and lint configs), so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
 **Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
 **Request (verbatim)**:
@@ -26,26 +26,36 @@ Read by `/frg:research` Phase 4. "Phase" and "step" mean those of that command, 
 
 [KEY — not read (<reason>), one line per key step 9 did not read; omit the whole field when step 9 found no keys. Never part of the Request (verbatim) block]
 
-## Summary
+## Summary (S)
 
-[What the request touches, what already exists for it (definitions and copies), and the constitution rules that apply; no direction]
+[What the request touches, what already exists for it (definitions and copies) and what is missing; no direction]
 
-## Codebase Findings
+## Codebase Findings (S)
 
-### Existing Related Code
-| Area | Files | Relevance |
-|------|-------|-----------|
-| [module/area] | [file paths] | [how it relates; a documented fact with its document] |
-
-### Patterns Available
-- [Pattern]: [where it is used, file paths]
+### Existing Code
+| Area | Files | How it works today |
+|------|-------|--------------------|
+| [module/area; "nearest of its kind" for what a new piece would sit beside or copy] | [file:line] | [what the request meets there; a documented fact with its document] |
 
 ### Definitions and Copies
 | Concept | Definition (symbol, path; registry row or "not registered") | Copies (count, paths) | What it does |
 |---------|-------------------------------------------------------------|-----------------------|--------------|
-| [concept] | [symbol, path; registry row] | [N: paths, or "none"] | [behaviour] |
+| [concept or repeated block] | [symbol, path; registry row] | [N: paths, or "none"] | [behaviour] |
 
 "None found" is valid only with the searches that found nothing (scopes and terms).
+
+### Missing
+- [what must be made; the searches that found nothing]: builds on it: [what needs it, with places, or "nothing"]
+
+### Must Change
+| Area | Places (count and the search or the list) | Each place |
+|------|-------------------------------------------|------------|
+| [area] | [n: ...] | [the same change; or its own judgement: what differs] |
+
+**Count**: [n] product files to change, [n] to create (as `_door.md` → "The Scale" counts)
+
+### From Outside
+- [access, data, a decision, another team or system]: [why; who gives it, when the records say so]
 
 ### Package Checks
 | Package | Test runner | CI runs its tests | Lint rules switched off |
@@ -53,16 +63,11 @@ Read by `/frg:research` Phase 4. "Phase" and "step" mean those of that command, 
 | [path] | [runner, or "none"] | [yes: file and command, or "no"] | [rule: where or count, or "none"] |
 
 ### Page, Session, Build
-- Leaving or reloading the page: [what happens today, file paths; or "not concerned: <reason>"]
-- Session and sign-out: [the same]
-- Build-time variables: [the same]
+- [leaving or reloading the page; session and sign-out; build-time variables: what happens today, file paths, or "not concerned: <reason>"]
 
-### Gaps
-- [Missing infrastructure or patterns that no Open Point names]
+## Open Points (S)
 
-## Open Points
-
-Candidates for `/frg:specify`, not requirements: nothing here is decided or recommended.
+Candidates, not requirements: nothing here is decided or recommended.
 
 | No. | Point | In the code | What follows | Known from |
 |-----|-------|-------------|--------------|------------|
@@ -82,15 +87,7 @@ Candidates for `/frg:specify`, not requirements: nothing here is decided or reco
 
 ## External Research
 
-[Only what Phase 3 found beyond the Open Points. Otherwise omit this section entirely.]
-
-### Libraries/Tools Found
-| Library | Status | Compatibility | Notes |
-|---------|--------|---------------|-------|
-| [name] | Active/Maintained | Yes/No | [brief] |
-
-### References
-- [each claim a decision will rest on, with its link; `unverified: <claim>` when no source settled it]
+[Only what Phase 3 found beyond the Open Points: each library or tool with its status, compatibility and facts; each claim a decision will rest on with its link, `unverified: <claim>` when no source settled it. Otherwise omit this section.]
 
 ## Size
 

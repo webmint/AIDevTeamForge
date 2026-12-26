@@ -49,11 +49,12 @@ class WriteWithAnUnknownResult(unittest.TestCase):
 
 class ResearchFacts(unittest.TestCase):
     def test_what_it_searches_has_its_place_in_the_report(self):
-        text = read(COMMANDS, "frg", "research.md")
-        search = section(text, "### Step 2: Codebase Search")
-        self.assertRegex(line(search, "- **Package checks**, always"), r"without an agent: its test runner.*CI job.*switched off")
+        text = read(COMMANDS, "_scout.md")
+        search = section(text, "## 2. Search")
+        self.assertRegex(line(search, "- **Package checks**, always"), r"by search: its test runner.*CI job.*switched off")
         self.assertRegex(line(search, "- **Page, session, build**, only"), r"gets one line with the reason")
-        self.assertRegex(line(search, "- **Facts in the documents**"), r"once the code confirms it.*joins the Scoped paths")
+        self.assertRegex(line(search, "- **Facts in the documents**"), r"once the code confirms it")
+        self.assertIn("the documents whose facts it uses", line(read(COMMANDS, "_research-report.md"), "**Scoped paths** (S)"))
         self.assertIn("the last three points of the list below also read outside them", search)
         self.assertEqual([row[4:].split("**")[0] for row in search.split("\n") if row.startswith("- **")][-3:],
                          ["Package checks", "Page, session, build", "Facts in the documents"])
@@ -61,17 +62,17 @@ class ResearchFacts(unittest.TestCase):
             self.assertIn("\n" + heading + "\n", read(COMMANDS, "_research-report.md"))
 
     def test_the_points_come_before_the_code_and_end_in_the_report(self):
-        text = read(COMMANDS, "frg", "research.md")
-        first = section(text, "### Step 1: The Points of Such Work, Then the Search Terms")
-        self.assertRegex(first, r"Before the first command that shows code .*print a message of its own .*`Points of such work`")
+        text = read(COMMANDS, "_scout.md")
+        first = section(text, "## 1. The Points of Such Work")
+        self.assertRegex(first, r"Before the first command that shows code, write `# Points of such work` into the report file")
         self.assertRegex(first, r"belongs when leaving it out could change .*stop when a further one would change none of these")
-        through = section(text, "### Step 3: Go Through the Points")
+        through = section(text, "## 3. Go Through the Points")
         for end in ("Exists", "Differs", "Missing", "Not concerned"):
             line(through, f"- **{end}**")
         self.assertIn("stays open and names both sides", line(through, "- **Differs**"))
-        self.assertLess(text.index("### Step 1: The Points"), text.index("### Step 2: Codebase Search"))
-        self.assertIn(".claude/commands/_research-report.md", section(text, "## PHASE 4: Generate Research Report"))
-        self.assertIn("\n## Open Points\n", read(COMMANDS, "_research-report.md"))
+        self.assertLess(text.index("## 1. The Points"), text.index("## 2. Search"))
+        self.assertIn(".claude/commands/_research-report.md", section(text, "## 4. Report"))
+        self.assertIn("\n## Open Points (S)\n", read(COMMANDS, "_research-report.md"))
 
     def test_a_claim_from_knowledge_is_checked_or_marked(self):
         research = section(read(COMMANDS, "frg", "research.md"), "### Step 2: Research")

@@ -39,3 +39,16 @@ Start a command with the Skill tool, not by reading its file: only an invoked co
 
 - `DELIVERY_MODE` in `.claude/project-config.json` is `autonomous`: read `.claude/commands/frg/conduct.md` and follow it with the request and the directory.
 - Otherwise the command after the last one that left its file. Nothing, or only a light plan: `/frg:research`. A report: `/frg:specify`. An approved spec: `/frg:plan`. An approved plan: `/frg:breakdown`. Open tasks: `/frg:implement`. All tasks `Complete`, or a built change spec (`In Progress`): `/frg:review`, then `/frg:verify`, then `/frg:finalize`.
+
+## 4. The Scale
+
+By the product files that a task changes or creates, without tests, documents, generated files, migrations and scripts. Lines cannot be known beforehand and do not count.
+
+| Class | Files | Way |
+|---|---|---|
+| small | up to 5 | light |
+| middle | up to 25 | light |
+| large | up to 60 | light |
+| very large | more | the foundation exists: the full path; what the work builds on does not exist: divide with `/frg:decompose` |
+
+**Reading a scout's count**: a scout names fewer files than are changed in the end, so from 30 named files on the task is very large.

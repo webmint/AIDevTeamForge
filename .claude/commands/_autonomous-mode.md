@@ -73,7 +73,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `fix-scope` | `/frg:fix` 1.3 | A far-reaching repair: the user is asked; larger: STOP 1 |
 | `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
-| `research-save` | `/frg:research` Phase 5 | Save without asking |
+| `research-save` | `/frg:research` Phases 2 and 5 | Save without asking |
 
 ## Self-Approval at a HARD GATE
 

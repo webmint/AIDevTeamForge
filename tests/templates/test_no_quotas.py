@@ -83,6 +83,9 @@ ALLOWED = {
         ("commands/_specify-checks.md", "rounds of up to 4 questions"),
     ],
     "picks a path, no content follows from it": [
+        ("commands/_door.md", "| small | up to 5 | light |"),
+        ("commands/_door.md", "| middle | up to 25 | light |"),
+        ("commands/_door.md", "| large | up to 60 | light |"),
         ("commands/frg/constitute.md", "If 0-5 source files"),
         ("commands/frg/setup-wizard.md", "If 0-5 source files"),
         ("commands/frg/audit.md", "50–200 files"),

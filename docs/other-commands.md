@@ -245,7 +245,7 @@ Source: `.claude/commands/frg/review-pr.md`
 
 `/frg:decompose` turns a request too big for one piece of work into a tree of tickets. A **leaf** is one vertical slice the size of one feature, started on its own. A **container** (an epic, or a ticket with subtasks) only groups leaves. It reads code but never changes it.
 
-**When.** Much is missing in the code and other work builds on it, or its parts wait for different things outside: an access, a decision, another team. Forge recommends, you decide, and "keep it whole" is a normal answer.
+**When.** The work is very large and what it builds on does not exist yet, or its parts wait for different things outside: an access, a decision, another team. Forge recommends, you decide, and "keep it whole" is a normal answer.
 
 **Who starts it.** You, by typing it, or the session: when your request turns out too large, or when the size check of `/frg:research` or `/frg:specify` fires and you choose to divide. It then takes over what was already found and asked and does not ask it again. It runs in the main session only, because it talks with you.
 
@@ -298,12 +298,13 @@ Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.
 
 | Size | Product code, tests and documents apart |
 |---|---|
-| S | below 300 added lines |
-| M | 300 to 799 |
-| L | from 800 lines or 25 files |
+| S | up to 5 files |
+| M | up to 25 |
+| L | up to 60 |
+| XL | more |
 | none | the text leaves the size open |
 
-The size is information: lines and files do not choose the path. The likely path is what the door will say (see [the normal way](light-path.md)): `directly` for text, colour or spacing and for a question; `/frg:fix` for something broken; for all other work `/frg:light`, or `/frg:decompose` when much is missing in the code and other work builds on it; `open` when the text is too open. It is settled when the ticket is started and the code has been read for it.
+The files choose the size and the likely path ([where the numbers come from](light-path.md#the-scale)); the lines are information. The likely path is what the door will say (see [the normal way](light-path.md)): `directly` for text, colour or spacing and for a question; `/frg:fix` for something broken; for all other work `/frg:light`, from XL on the full path, or `/frg:decompose` when what the work builds on does not exist yet; `open` when the text is too open. It is settled when the ticket is started and the code has been read for it.
 
 **How far to trust it.** About half of the sizes lie within a factor of two of what is delivered later, and large tickets are missed more often than small ones are called large. A short text hides work: an estimate made on it comes out too small. That is why a ticket whose text leaves open what belongs to it gets questions and no size.
 

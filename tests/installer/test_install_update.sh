@@ -88,7 +88,7 @@ check "no python caches installed" '[ -z "$(find "$P2" -name __pycache__ -o -nam
 check "binding init + validate" '(cd "$P2" && python3 scripts/forge/quality_profile.py validate >/dev/null 2>&1)'
 check "binding consumers hold" '(cd "$P2" && python3 scripts/forge/quality_profile.py consumers >/dev/null 2>&1)'
 check "release.md not installed" '[ ! -f "$P2/.claude/commands/release.md" ]'
-check "light command, its plan form and the door installed" '(for f in frg/light _light-plan _light-scout _light-close _door; do [ -f "$P2/.claude/commands/$f.md" ] || exit 1; done; [ -f "$P2/.claude/agents/scout.md" ] && [ -f "$P2/.claude/hooks/forge/light_task.py" ] && [ -f "$P2/scripts/forge/light-step.py" ])'
+check "light command, its plan form and the door installed" '(for f in frg/light _light-plan _scout _light-close _door; do [ -f "$P2/.claude/commands/$f.md" ] || exit 1; done; [ -f "$P2/.claude/agents/scout.md" ] && [ -f "$P2/.claude/hooks/forge/light_task.py" ] && [ -f "$P2/scripts/forge/light-step.py" ])'
 check "review-pr command installed" '[ -f "$P2/.claude/commands/frg/review-pr.md" ]'
 check "decompose command installed" '[ -f "$P2/.claude/commands/frg/decompose.md" ]'
 check "evaluate command and its script installed" '[ -f "$P2/.claude/commands/frg/evaluate.md" ] && [ -x "$P2/scripts/forge/delivered-sizes.py" ]'

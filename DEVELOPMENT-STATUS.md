@@ -34,7 +34,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
-- `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-scout` says what the scout reports; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
+- `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
 - `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub.
 - `_final-review` holds the phases of the final review for `review` and the light path.
@@ -44,7 +44,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.
 - `_multi-task-continuation` runs the next task of a wave.
-- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_research-report` holds the form of the research report.
+- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_scout` says how the code is read for a request, `_research-report` holds the form of the report.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
@@ -70,7 +70,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 Forge's own agents (`.claude/agents/`, replaced by an update, not tailored by the wizard):
 - `runner` runs a whole command for `/frg:conduct`.
 - `spec-reviewer` reviews the spec and the breakdown at their gates.
-- `scout` reads the code for `/frg:light` before anything is planned.
+- `scout` reads the code for `/frg:light` and `/frg:research` before anything is planned.
 
 Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 

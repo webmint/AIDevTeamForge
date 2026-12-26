@@ -40,6 +40,7 @@ The reading happens in agents, so this session stays small however long the list
 > Size the tickets below. Read `.claude/commands/frg/evaluate.md`, section "Sizing a Ticket", in full first and do what it says for each ticket, one after the other. Be very thorough: places are counted, not estimated. Change nothing, in the code or in the tracker.
 > Code: [the Source Root; `searchScopes` of `.claude/quality-profile.json`, when set].
 > Reading a ticket: [the text below | `gh issue view <n> --json title,body,comments` | the server's tool that reads one issue by key, with the site].
+> A ticket's directory in `specs/` with a `research-report.md`: its Missing and Must Change are counted places; check them, do not search again.
 > Your tickets: [key and title, or the number and the full words, one per line]
 > The other tickets of this list, for "Depends on" only: [key and title, one per line]
 > Your final message: one block per ticket in the form the section gives, and nothing else.
@@ -68,7 +69,7 @@ Write `decompositions/YYYY-MM-DD-evaluation.md` at the workspace root (it exists
 
 | Ticket | Size | Files | Lines | Confidence | Likely path | Depends on |
 |---|---|---|---|---|---|---|
-| <key or T-number> | <S, M, L or none> | <n or -> | <n or -> | <high, medium or low> | <path or open> | <keys or none> |
+| <key or T-number> | <S, M, L, XL or none> | <n or -> | <n or -> | <high, medium or low> | <path or open> | <keys or none> |
 
 ## Order
 
@@ -101,22 +102,22 @@ For each ticket:
 4. **What is left.** What the code already does is not counted. Only the rest has a size; name the proof for what is done.
 5. **First estimate.** One short line per place or group of equal places, with files and added lines. Product code only; tests and documents do not count, here and in the finished tickets, and work that is only tests or documents has 0 lines. A database change counts twice, in the schema file and in the migration, and a function that a migration replaces is written there in full. Scripts, hooks and checks are product when the ticket is about them.
 6. **Comparison.** Take the finished tickets of the same kind: the same layers and the same sort of work (a new column, one owner for a rule, a new action, hardening of scripts), larger ones included. A ticket belongs when its size says something about this one; leave out one that only shares a word. Their sizes hold what a first estimate forgets. The final estimate lies near their middle, moved up or down for a reason you can name in places. None of the same kind: the first estimate times 2.5, except a change in one or two places, which keeps it.
-7. **The size**, from the final estimate: S below 300 lines, M from 300 to 799, L from 800 lines or from 25 files.
+7. **The size**, from the files of the final estimate, by the table of `.claude/commands/_door.md` → "The Scale": S small, M middle, L large, XL very large.
 8. **Confidence**, from the text and the count, not from how sure the number feels:
    - low: the text leaves open what belongs to the result (you had to decide it yourself), an answer to one of your questions would add places, or a record or link the ticket rests on could not be read;
    - high: nothing of that, every place is counted, and the compared tickets lie within a factor of two of each other;
    - medium: the rest.
 
-**No size.** An estimate made on an open text comes out too small, because it holds only what the text names. So with low confidence write `none` as the size: give what you counted under "Why", and ask what decides the size, the most decisive question first, each with what its answers would make of it. One exception: what is counted already reaches L; then the size is L, and the questions stay.
+**No size.** An estimate made on an open text comes out too small, because it holds only what the text names. So with low confidence write `none` as the size: give what you counted under "Why", and ask what decides the size, the most decisive question first, each with what its answers would make of it. One exception: what is counted already reaches XL; then the size is XL, and the questions stay.
 
-**The likely path** is a forecast of what `.claude/commands/_door.md` (read it) will say; the light path decides once its scout has read the code. What the door changes on the spot, a question and an investigation: `directly`. Something broken: `/frg:fix`. Everything else: `/frg:light`, or `/frg:decompose` when what you counted shows that much is missing and other work builds on it (`.claude/commands/frg/light.md` → "The Way"): neither lines nor files choose the path. No size: `open`.
+**The likely path** is a forecast of what `.claude/commands/_door.md` (read it) will say; the light path decides once its scout has read the code. What the door changes on the spot, a question and an investigation: `directly`. Something broken: `/frg:fix`. Everything else: the way that "The Scale" there gives for the size, the lines apart: `/frg:light`, `full path` or `/frg:decompose`. No size: `open`.
 
 The block for each ticket, every line present:
 
 ```
 ### <key or number> <title>
-Size: <S | M | L | none> · files <n | -> · lines <n | -> · confidence <high | medium | low>
-Likely path: <directly | /frg:fix | /frg:light | /frg:decompose | open>
+Size: <S | M | L | XL | none> · files <n | -> · lines <n | -> · confidence <high | medium | low>
+Likely path: <directly | /frg:fix | /frg:light | full path | /frg:decompose | open>
 Why: <the counted places with their numbers, the finished tickets compared with and their sizes, the reason for moving away from them; for `/frg:decompose` the parts, and what each one waits for>
 Unclear: <what a user or operator would notice and the text does not say: each as a question with the answer you recommend and what in the code or the text supports it | nothing>
 Depends on: <tickets of the list, work outside this repository, each with the reason | nothing>

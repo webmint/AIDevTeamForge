@@ -66,7 +66,12 @@ class LightStep(unittest.TestCase):
         for rel in ("src/orders.ts", "src/new/deep/a.ts", "web/a/b.vue", "web/top.vue", "docs/a.md", ".claude/x.md", "scripts/forge/x.py"):
             self.write(rel, "one\ntwo\n")
         self.assertEqual(self.check(), (0, []))
-        self.assertIn("planned: 3 files, changed: 4 files, 6 added lines", self.run_it("check", "specs/001-a").stdout)
+        self.assertIn("planned: 3 files, changed: 4 files (4 product files), 6 added lines", self.run_it("check", "specs/001-a").stdout)
+
+    def test_product_files_are_counted_as_the_scale_does(self):
+        for rel in ("src/orders.ts", "src/new/a.test.ts", "src/new/README.md", "src/new/migrations/1.sql", "src/new/scripts/x.ts"):
+            self.write(rel, "two\n")
+        self.assertIn("changed: 5 files (1 product files)", self.run_it("check", "specs/001-a").stdout)
 
     def test_a_file_outside_is_named_committed_or_not(self):
         self.write("src/other.ts", "two\n")

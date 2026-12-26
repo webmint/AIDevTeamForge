@@ -9,7 +9,7 @@ Usage:
       the whole plan's rules hold all of it. Made anew at every call.
   python3 scripts/forge/light-step.py check specs/<directory>
       Compares what differs from the page's **Base**, committed or not, with the files the plan names. Prints
-      `planned: <n> files, changed: <m> files, <k> added lines`, then one line per file outside the plan. Not counted:
+      `planned: <n> files, changed: <m> files (<p> product files), <k> added lines`, then one line per file outside the plan. Not counted:
       Forge's records and scripts, `docs/`, and the files under **Not mine**. A file that "## Departures" names is explained.
       Exit 1 when a file lies outside.
 
@@ -34,8 +34,10 @@ import git_read  # noqa: E402  (sibling modules; path set above)
 import quality_profile  # noqa: E402
 
 code_state = importlib.import_module("code-state")
+delivered = importlib.import_module("delivered-sizes")
 COMMANDS = os.path.join(".claude", "commands")
 SHARED = (("_test-rules.md", None), ("_implement-pipeline.md", "Implementer Rules"), ("_plan-checks.md", "Existing types"))
+BESIDES = re.compile(r"(^|/)(migrations?|scripts)/", re.IGNORECASE)  # no product files on the scale of `_door.md`
 ITEM = re.compile(r"^\s*- (?:`([^`]+)`|(\S+))")
 
 
@@ -143,7 +145,10 @@ def check(project: str, page: str) -> int:
     told = re.split(r"[\s,;`()]+", section(page, "Departures"))
     explained = {in_source(word.rstrip(".:"), root) for word in told}
     outside = sorted(name for name in changed if name not in explained and not any(covers(entry, name) for entry in plan))
-    print(f"planned: {len(plan)} files, changed: {len(changed)} files, {added_lines(repo, base, changed, root)} added lines")
+    binding = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
+    generated = (quality_profile.load(binding) if os.path.isfile(binding) else {}).get("generatedDirs") or []
+    product = sum(delivered.is_product(name, generated) and not BESIDES.search(name) for name in changed)
+    print(f"planned: {len(plan)} files, changed: {len(changed)} files ({product} product files), {added_lines(repo, base, changed, root)} added lines")
     for name in outside:
         print(f"outside the plan: {name}")
     return 1 if outside else 0

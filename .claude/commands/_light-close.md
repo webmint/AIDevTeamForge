@@ -20,7 +20,7 @@ From the plan file, `review.md` and the last checks, not from memory:
 - **Look at first**: what is hardest to undo if it is wrong, where it is, and how it was checked.
 - **Findings**: every finding of the final review and what became of it.
 - **Different from the plan**: every departure and why.
-- **Size**, one line: what `python3 scripts/forge/light-step.py check specs/<directory>` prints.
+- **Size**, one line: the scout's count beside the product files changed in the end (`python3 scripts/forge/light-step.py check specs/<directory>`).
 - **Not checked**: each criterion, case, script and "Not tested" line, with the reason; a check of the plan that did not happen; what changed after the last review; what has to be checked at delivery.
 - **Try by hand**: the steps, and what should be seen.
 - **Open**: values still to be given, defects in older code, suggestions.

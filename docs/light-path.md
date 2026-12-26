@@ -11,7 +11,7 @@ You name a task in a session, by a ticket key or in your own words. You type no 
 | Divided work | it stops and names the parts |
 | Finished work | it is history and is never written over; a new request on the same ticket gets a directory of its own beside it |
 
-You can ask for the full path at any time: a light task that is not finished hands over its request, facts and answers, and you are not asked again.
+You can ask for the full path at any time: a light task that is not finished hands over its request, its report on the code and your answers, and you are not asked again.
 
 New work goes by the first line that fits:
 
@@ -26,8 +26,8 @@ This holds in both delivery modes. A session with a role of its own (a coordinat
 
 ## What happens
 
-1. **Looking.** The session reads the request with every record it refers to and creates `specs/<directory>/` and the branch `spec/<directory>`. Then the agent `scout` reads the code in a context of its own and writes `scout.md`: what exists, what is missing and what builds on it, what must change with counted places, what the request leaves open, what is needed from outside, and what it searched and did not find. The session itself reads only what the decision hangs on. Staged files, or another task that was interrupted, are named first; your own uncommitted files stay out of its commits. When an audit is due (audit gate), it says so and asks; a light task counts for the gate like any other.
-2. **The way.** Before any other question you see in plain words what is missing, what changes, what depends on it and what is left alone, and one recommended way with its reason, then the alternative. Much is missing and other work builds on it: divide with `/frg:decompose`. The foundation is there and the change reaches far: the full path. Otherwise light, and then it goes on without asking. When you take another way than the recommended one, you are asked for your reason; it stands in the plan and in the pull request.
+1. **Looking.** The session reads the request with every record it refers to and creates `specs/<directory>/` and the branch `spec/<directory>`. Then the agent `scout` reads the code in a context of its own and writes `research-report.md`: what exists, what is missing and what builds on it, what must change with counted places, what the request leaves open, what is needed from outside, and what it searched and did not find. The session itself reads only what the decision hangs on. Staged files, or another task that was interrupted, are named first; your own uncommitted files stay out of its commits. When an audit is due (audit gate), it says so and asks; a light task counts for the gate like any other.
+2. **The way.** Before any other question you see in plain words what is missing, what changes, what depends on it and what is left alone, and one recommended way with the class of the task, the count and the reason, then the alternative. Up to large: light, and it goes on without asking. Very large and the foundation exists: the full path. Very large and what it builds on does not exist: divide with `/frg:decompose`. When you take another way than the recommended one, you are asked for your reason; it stands in the plan and in the pull request.
 3. **Questions**, one at a time, each with a recommended answer: only what the code, the documents and recorded decisions do not answer. For everything that stores or sends something you are asked, or shown, what happens when the answer is lost, when it runs twice and when two run at once.
 4. **The plan**, one page: the files it will touch, in as many steps as the work needs. Two agents that did not write it check it: `spec-reviewer` and `security-reviewer`. Both also say whether the correct result depends on something that no run in this working copy can show. Then you see what will be different, the assumptions as a numbered list, what is hardest to undo, which area is touched and what stays as it is today although your request touches it, what gets no test, and what only shows after delivery. A check of the plan that did not happen is said too. **No code is written before your yes**; a hook refuses it ([machine checks](machine-checks.md#runner-guard)). When your answer alters what is built, the two agents check that part before you are asked again. With a no, the plan is closed with your reason.
 5. **Building**, step by step. Before each step the session reads the project's rules for the files of that step. Each criterion gets its test, then come the type check, the lint, the build and the tests, and a look at the running application when the change shows there. A script then compares the changed files with the plan (`light-step.py check`): a file outside is explained in the plan, or you are asked when it changes behaviour nobody agreed to. Each step ends working and committed. When you change the request on the way, the plan is changed, the changed part is checked again, and you are asked for your yes to the difference.
@@ -35,6 +35,21 @@ This holds in both delivery modes. A session with a role of its own (a coordinat
 7. **Closing.** Documents, `summary.md`, one commit, and a report: what works and how it was seen, every finding and what became of it, departures from the plan, the changed files against the plan, what was not checked, what to try by hand. With `MERGE_MODE` `pr` you are asked whether to open the pull request (always, also with `PR_APPROVAL` `auto`); otherwise you are told which branch to merge. In conductor mode the independent review follows the same settings as on the full path ([the independent review](autonomous-mode.md#the-independent-review)).
 
 `constitution.md`, `CLAUDE.md` and other rule documents change only after your yes to the exact words.
+
+## The scale
+
+The class comes from the product files that a task changes or creates, without tests, documents, generated files, migrations and scripts. It stands in one place, `.claude/commands/_door.md` → "The Scale"; the light path, `/frg:decompose` and `/frg:evaluate` use it.
+
+| Class | Files | Added lines, for orientation | Share of the tickets |
+|---|---|---|---|
+| small | up to 5 | up to 100 | 38 % |
+| middle | up to 25 | up to 800 | 39 % |
+| large | up to 60 | up to 2,500 | 15 % |
+| very large | more | more | 8 % |
+
+The shares come from 1,024 merged pull requests of three different projects (586 tickets with product code). Only the files choose the way: nobody can know the lines beforehand. Three large tickets with 21 to 34 files went through one light session without a serious defect.
+
+The agent that reads the code names fewer files than are changed in the end, about half in our first measurements. So 30 named files already count as very large; that is one marked line below the table. The closing report puts the agent's count beside the real one, so that you can correct the line for your project.
 
 ## Stopping and going on
 
@@ -51,4 +66,4 @@ What later work reads is kept: `summary.md`, the documents, lessons in `MEMORY.m
 
 In wrapper mode the plan file and the documents live in the wrapper, and the code is committed in the source repository as with `/frg:fix`; its commit message is shown to you first.
 
-Source: `.claude/commands/_door.md`, `.claude/commands/frg/light.md`, `.claude/commands/_light-scout.md`, `.claude/agents/scout.md`, `scripts/forge/light-step.py`, `.claude/commands/_light-plan.md`, `.claude/commands/_light-close.md`, `.claude/commands/_final-review.md`, `.claude/hooks/forge/conductor-start.py`
+Source: `.claude/commands/_door.md`, `.claude/commands/frg/light.md`, `.claude/commands/_scout.md`, `.claude/commands/_research-report.md`, `.claude/agents/scout.md`, `scripts/forge/light-step.py`, `.claude/commands/_light-plan.md`, `.claude/commands/_light-close.md`, `.claude/commands/_final-review.md`, `.claude/hooks/forge/conductor-start.py`

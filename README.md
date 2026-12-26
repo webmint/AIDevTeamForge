@@ -36,7 +36,7 @@ add CSV export to the reports page
 
 ## How a task goes
 
-A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, you see how far the work reaches and the way Forge recommends, it asks you one question at a time, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. When much is missing first, it recommends dividing the work. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
+A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, you see how far the work reaches and the way Forge recommends, it asks you one question at a time, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. For very large work it recommends the full path, or dividing it. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
 
 ## The full path
 

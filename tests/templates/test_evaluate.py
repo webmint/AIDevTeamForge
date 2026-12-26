@@ -37,7 +37,7 @@ class EvaluateTest(unittest.TestCase):
 
     def test_an_open_text_gets_questions_and_no_size(self):
         rule = self.sizing.split("**No size.**")[1].split("**The likely path**")[0]
-        for words in ("write `none` as the size", "low confidence", "ask what decides the size", "already reaches L"):
+        for words in ("write `none` as the size", "low confidence", "ask what decides the size", "already reaches XL"):
             self.assertIn(words, rule)
         self.assertIn("No size: `open`.", self.sizing)
 
@@ -52,16 +52,17 @@ class EvaluateTest(unittest.TestCase):
         self.assertIn("nothing to compare with", read("scripts", "forge", "delivered-sizes.py"))
 
     def test_every_path_is_named_and_the_estimate_does_not_decide(self):
-        for path in ("directly", "/frg:fix", "/frg:light", "/frg:decompose", "open"):
+        for path in ("directly", "/frg:fix", "/frg:light", "full path", "/frg:decompose", "open"):
             self.assertRegex(self.sizing, r"Likely path: <[^>]*%s" % re.escape(path))
         self.assertIn("the path is settled when the ticket is started, after its questions", self.text)
 
-    def test_the_size_does_not_choose_the_path(self):
+    def test_the_scale_of_the_door_chooses_size_and_path(self):
         rule = self.sizing.split("**The likely path**")[1].split("\n\n")[0]
         self.assertIn("decides once its scout has read the code", rule)
         self.assertIn("`.claude/commands/_door.md` (read it)", rule)
-        self.assertIn("neither lines nor files choose the path", rule)
-        self.assertNotRegex(rule, r"\b(S|M|L)\b|\d")
+        self.assertIn("the way that \"The Scale\" there gives for the size", rule)
+        self.assertRegex(self.sizing, r"7\. \*\*The size\*\*.*by the table of `\.claude/commands/_door\.md` → \"The Scale\"")
+        self.assertNotRegex(self.sizing, r"\b(5|25|60|300|800) (lines|files)")
 
 
 if __name__ == "__main__":

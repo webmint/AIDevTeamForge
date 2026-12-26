@@ -39,11 +39,11 @@ class StartedByTheFlow(unittest.TestCase):
 
     def test_it_takes_over_what_was_asked_and_found(self):
         self.assertRegex(line(TEXT, "3. **What the session already has**"), r"ask none of it again")
-        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; `scout\.md`, the plan's Facts and Answers.*`history\.md`")
+        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; the plan's Facts and Answers.*`history\.md`")
         self.assertRegex(line(TEXT, "7. **Questions**"), r"One at a time .*until no answer would change the tree")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
-        self.assertRegex(line(TEXT, "**When to divide**"), r"much is missing in the code and other work builds on it \(`frg/light\.md` → \"The Way\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
+        self.assertRegex(line(TEXT, "**When to divide**"), r"it is very large and what it builds on does not exist \(`_door\.md` → \"The Scale\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
         self.assertIn("**keep it whole**", section(TEXT, "## PHASE 5"))
 
 
@@ -52,7 +52,7 @@ class WhatALeafIs(unittest.TestCase):
         """The door decides the path, so no other line may send a leaf to a command."""
         start = line(TEXT, "**`<start>`**")
         self.assertIn("`.claude/commands/_door.md`", start)
-        self.assertEqual((TEXT + PARTS + TRACKER).count("_door.md"), 1)
+        self.assertEqual((TEXT + PARTS + TRACKER).replace('_door.md` → "The Scale"', "").count("_door.md"), 1)
         rest = TEXT.replace(start, "")
         self.assertEqual(re.findall(r"/frg:research[^`]*`", rest), ['/frg:research "<the intent>"`'])  # an unfamiliar technology
         self.assertIn("each with its `<start>`", section(TEXT, "## PHASE 8"))
