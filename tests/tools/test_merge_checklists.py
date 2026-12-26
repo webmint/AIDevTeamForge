@@ -146,7 +146,11 @@ class MergeChecklistsTest(unittest.TestCase):
         self.assertIn("you already have, under another id: TR-05 as TR-40", report)
         self.assertEqual(self.run_tool(text), (text, ""))
         self.release(NEW.replace("Fifth rule.", "Fifth rule, reworded."))
-        self.assertIn("- **TR-40** Fifth rule, reworded. — escape PROJ-1/E9", self.run_tool(text)[0])
+        after, report = self.run_tool(text)
+        self.assertEqual(after, text)  # its origin says that the project wrote it
+        self.assertIn("differs: TR-05 as TR-40", report)
+        from_forge = text.replace("— escape PROJ-1/E9", "— field (from Forge)")
+        self.assertIn("- **TR-40** Fifth rule, reworded. — field (from Forge)", self.run_tool(from_forge)[0])
 
     def test_an_item_that_says_something_close_is_named_not_merged(self):
         self.release(NEW.replace("Fifth rule.", "Every lock is given back when the job ends, fails or is stopped."))

@@ -6,7 +6,7 @@
 Checklists are project-owned: `/frg:finalize` and `/frg:audit` add items to them and people edit them. So only an item
 (or a header line) whose text is still one that the template itself once shipped is brought to the template's current
 text, or removed when the template removed it. An item the project changed, or added an origin to, is never removed or
-reworded; it is named when the template changed it too. Every other byte of the file stays, line endings included.
+reworded, nor is one whose origin is the project's alone (no `seed` or `field`); it is named when the template changed it too. Every other byte of the file stays, line endings included.
 
 A template item the project does not have is added. When the project has given its id to an item of its own, it comes under
 an id in the 900s (`TR-31` as `TR-931`) and the project's item keeps its id. `.delivered` beside the checklists records
@@ -181,7 +181,8 @@ def merge(current, new, shipped, record):
             continue
         if key != at and key not in record:
             done["elsewhere"].append(name(key, at))
-        if body not in bodies[key] or (key not in wanted and origin not in origins[key]):
+        own = origin and not re.search(r"\b(seed|field)\b", origin)  # the project wrote it, also when Forge took the words over
+        if body not in bodies[key] or own or (key not in wanted and origin not in origins[key]):
             out.append(raw)
             if key not in wanted or wanted[key][0] != body:
                 done["kept"].append(name(key, at))
