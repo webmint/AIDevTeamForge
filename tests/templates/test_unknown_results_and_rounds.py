@@ -63,7 +63,7 @@ class ResearchFacts(unittest.TestCase):
     def test_the_points_come_before_the_code_and_end_in_the_report(self):
         text = read(COMMANDS, "frg", "research.md")
         first = section(text, "### Step 1: The Points of Such Work, Then the Search Terms")
-        self.assertIn("Before you open any code", first)
+        self.assertRegex(first, r"Before the first command that shows code .*print a message of its own .*`Points of such work`")
         self.assertRegex(first, r"belongs when leaving it out could change .*stop when a further one would change none of these")
         through = section(text, "### Step 3: Go Through the Points")
         for end in ("Exists", "Differs", "Missing", "Not concerned"):

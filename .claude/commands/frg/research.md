@@ -45,7 +45,7 @@ The `**Depends on**` field (Phase 1 step 9), when present, is constraints this w
 
 ### Step 1: The Points of Such Work, Then the Search Terms
 
-Before you open any code, write out a numbered list of the points of this request, from what you know of such work:
+Before the first command that shows code (Phase 1 opens none), print a message of its own in the conversation, headed `Points of such work`: a numbered list of the points of this request, from what you know of such work:
 - **Always comes with it**: what has to change, be set up or run together with it
 - **Variants**: the forms such work comes in, each by its name
 - **Often forgotten**: a part of it succeeds, it is repeated, the answer never comes, input is not saved yet, two records tie, nothing is there on the first open
@@ -83,7 +83,7 @@ Map what you find:
 
 ### Step 3: Go Through the Points
 
-Look for each point of Step 1 in the code of Step 2 and in code that already does such work (a sibling screen, handler, job or migration); in configuration, infrastructure and CI also outside the search scopes. Open the place: a name in a search result is no answer. A file only this step read joins the Scoped paths when the report cites it, with the exceptions of Step 2. Each point ends as one of:
+Look for each point of Step 1 in the code of Step 2 and in code that already does such work (a sibling screen, handler, job or migration); in configuration, infrastructure and CI also outside the search scopes. Open the place: a name in a search result is no answer. A file only this step read joins the Scoped paths when the report cites it, with the exceptions of Step 2. Print each point's number with how it ended, one of:
 - **Exists**: `file:line`, what it does there, and whether on this request's path or only in a sibling
 - **Differs**: the code does it in another way than you know of such work. The point stays open and names both sides
 - **Missing**: the searches that found nothing
