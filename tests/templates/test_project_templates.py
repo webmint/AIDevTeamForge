@@ -124,7 +124,7 @@ class RareChanges(unittest.TestCase):
     def test_a_repair_never_changes_the_constitution(self):
         commands = os.path.join(REPO, ".claude", "commands")
         self.assertRegex(read(commands, "_code-review.md"), r"Instruction and config files.*whose fix would change `constitution\.md`, whatever")
-        self.assertRegex(read(commands, "_implement-pipeline.md"), r"(?m)^2\. Read `constitution\.md`.*never change that file")
+        self.assertRegex(read(commands, "_implement-pipeline.md"), r"(?m)^2\. Follow .*`## Project rules`.*left out.*Never change that file, except")
         self.assertIn("A review finding is no such case", read(REPO, ".claude", "rules", "forge.md"))
 
     def test_a_rule_that_may_be_due_reaches_the_final_report(self):

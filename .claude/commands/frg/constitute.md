@@ -317,6 +317,7 @@ These will be enforced in all future tasks. Should I make any changes?"
 ## PHASE 4: Integrate (both modes)
 
 After approval:
+0. **Rules delivery** (`scripts/forge/rules-for.py` hands each agent the sections for its files): under the heading of a section that holds for some folders only, propose ``Applies to: `<pattern>`, …`` (paths from the Source Root). Then run `python3 scripts/forge/rules-for.py sizes` and show the user each pattern over the limit, with what is left out and the largest sections; offer what to move out (decision history, inventories) or to split by folder. Change no rule, line or place without the user's yes.
 1. Update `.claude/memory/MEMORY.md` with a link to the constitution
 2. Verify that `CLAUDE.md` references the constitution
 3. **Fill the project binding** `.claude/quality-profile.json` (written by `/frg:setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:

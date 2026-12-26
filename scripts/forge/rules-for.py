@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""The constitution's code rules for a set of files (Forge-owned).
+
+`constitution.md` stays the only source; this script copies sections of it, unchanged, for an agent's context.
+
+    rules-for.py prompt   < an agent's prompt     the block for it
+    rules-for.py select --files a.ts b/c.py       the same block for these files
+    rules-for.py section 4.2.1 ["Naming" ...]     print whole sections (number or title), subsections included
+    rules-for.py index                            number, size, title and patterns of every section
+    rules-for.py sizes [--files a.ts]             tokens the rules of each `Applies to:` pattern need, and what is over
+                                                  the limit
+
+A section that holds a line `Applies to: `apps/api/**`, `packages/db/**`` directly under its heading belongs to those
+paths; its subsections inherit the line. Without one a section belongs to every file. Patterns are written from the
+project's (in wrapper mode: the source repository's) root: `**` spans folders, `*` and `?` stay inside one name,
+`{ts,vue}` lists choices, a pattern without them also names everything under that folder.
+
+Copied: every section with rules. Not copied, only named: chapter 1, the scaffolding chapter, open questions, pending
+decisions, sections about the workflow only (commits, branches, releases) without an `Applies to:` line, appendices.
+
+The block holds at most --limit tokens (characters / 4; FORGE_RULES_TOKENS, default 16000). Over it, whole sections are
+chosen by priority and each one left out is named. Exit 0, or 2 with one line on stderr when the constitution cannot be
+read.
+"""
+import argparse
+import os
+import re
+import sys
+
+MARKER = "## Project rules (added by Forge from constitution.md)"
+DEFAULT_LIMIT = 16000
+PART_CHARS = 9800  # a hook's additionalContext above 10,000 characters is replaced by a file path and a preview
+HEADING = re.compile(r"^(#{2,6})\s+(.*?)\s*#*\s*$")
+NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(.*)$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+APPLIES = re.compile(r"^\s*(?:\*\*)?Applies to:(?:\*\*)?\s*(.+?)\s*$", re.IGNORECASE)
+OPEN_TITLE = re.compile(r"open questions", re.IGNORECASE)
+PENDING_TITLE = re.compile(r"pending .*decisions", re.IGNORECASE)
+WORKFLOW_TITLE = re.compile(r"workflow|commit|branch|release|deploy|pull request", re.IGNORECASE)
+ASIDE_TITLE = re.compile(r"^(appendix|rule tags|enforcement map|scaffolding|project identity)", re.IGNORECASE)
+PLACEHOLDER = re.compile(r"to populate_?\s*$|populated by `/frg:constitute`")
+CODE_EXT = (
+    "ts tsx mts cts js jsx mjs cjs vue svelte astro py go rs java kt kts scala swift m mm c h cc cpp hpp cs fs rb php "
+    "ex exs erl dart lua sh bash ps1 sql psql prisma graphql gql proto css scss sass less html xml json yaml yml toml "
+    "ini tf gradle xaml razor cshtml shader"
+).split()
+OWN_FILES = (".claude/", "specs/", "docs/", "bugs/", "research/", "audits/", "scripts/forge/", "node_modules/")
+NAME = r"[\w@.+$\-\[\]()]+"
+PATH_TOKEN = re.compile(rf"(?<![\w./$-])((?:\.{{0,2}}/)?[(<]?{NAME}(?:/{NAME})*/?)")
+FILE_SECTION = re.compile(r"^##+\s+(?:\d+[a-z]?\.\s+)?(?:Files(?: to Change)?|File Impact|Affected Areas|Changed [Ff]iles|Scope)\b.*$", re.MULTILINE)
+
+
+class Section:
+    """One heading of the constitution with the text up to the next section."""
+
+    def __init__(self, level, number, chapter, title, heading, order):
+        self.level, self.number, self.chapter, self.title = level, number, chapter, title
+        self.heading, self.order = heading, order
+        self.body = []
+        self.own_tags = []
+        self.tags = []
+        self.parents = []
+        self.never = "NEVER" in title
+
+    def ref(self):
+        return f"§ {self.number}" if self.number else f'"{self.title}"'
+
+    def label(self):
+        return f"§ {self.number} {self.title}" if self.number else f'"{self.title}"'
+
+    def text(self):
+        return "\n".join([self.heading] + self.body).strip() + "\n"
+
+    def tokens(self):
+        return len(self.text()) // 4 + 1
+
+    def has_rules(self):
+        return any(line.strip() and line.strip() != "---" and not (self.own_tags and APPLIES.match(line))
+                   and not PLACEHOLDER.search(line) for line in self.body)
+
+
+def fence_after(line, fence):
+    """The open code fence (its characters) after this line, by the CommonMark rules; "" outside one."""
+    found = FENCE.match(line)
+    if not found:
+        return fence
+    marks, info = found.group(1), found.group(2)
+    if not fence:
+        return "" if marks[0] == "`" and "`" in info else marks
+    return "" if marks[0] == fence[0] and len(marks) >= len(fence) and not info.strip() else fence
+
+
+def patterns_of(written, root=None):
+    """The path patterns of an `Applies to:` line: its backticked spans, else its words with `*` or a trailing `/`,
+    or that name an existing path. None found: the line is ordinary text."""
+    found = re.findall(r"`([^`]+)`", written)
+    if not found:
+        found = [w for w in re.split(r"(?:[,;]|\band\b|\s)(?![^{]*\})", written)
+                 if "*" in w or w.endswith("/")
+                 or (root and re.search(r"/|\w\.\w", w) and os.path.exists(os.path.join(root, w.rstrip(".,;:"))))]
+    cleaned = [re.sub(r"^(\./)+", "", p.strip().rstrip(",;:")) for p in found]
+    return [p for p in cleaned if p and " " not in p]
+
+
+def parse(text, root=None):
+    """Every section, in document order. A numbered heading starts one; so does an unnumbered heading that is not
+    below the section it stands in. Text above the first `##` heading belongs to none."""
+    sections, current, fence, chapter = [], None, "", ""
+    for line in text.split("\n"):
+        heading = None if fence else HEADING.match(line)
+        fence = fence_after(line, fence)
+        if heading:
+            level, title = len(heading.group(1)), heading.group(2)
+            numbered = NUMBER.match(title)
+            if numbered or not current or level <= current.level:
+                number, title = (numbered.group(1), numbered.group(2)) if numbered else ("", title)
+                chapter = number.split(".")[0] if numbered else ("" if level == 2 else chapter)
+                current = Section(level, number, chapter, title, line, len(sections))
+                sections.append(current)
+                continue
+        if current is not None:
+            if not any(x.strip() for x in current.body):
+                applies = APPLIES.match(line)
+                if applies:
+                    current.own_tags = patterns_of(applies.group(1), root)
+            current.body.append(line)
+    for section in sections:
+        number = section.number or section.chapter
+        above, level = [], section.level  # by heading level, and by number
+        for s in reversed(sections[:section.order]):
+            if s.level < level:
+                above.append(s)
+                level = s.level
+        parents = [s for s in sections[:section.order] if s in above or s.number
+                   and (number == s.number if not section.number else number.startswith(s.number + "."))]
+        section.parents = parents
+        section.tags = section.own_tags or next((p.own_tags for p in reversed(parents) if p.own_tags), [])
+        section.never = section.never or any(p.never for p in parents)
+    return sections
+
+
+def is_copied(section):
+    if not section.has_rules() or OPEN_TITLE.search(section.title) or PENDING_TITLE.search(section.title):
+        return False
+    if section.tags:
+        return True
+    if any(ASIDE_TITLE.match(s.title) for s in [section] + section.parents):
+        return False
+    return section.chapter in ("2", "3", "4", "5") or not WORKFLOW_TITLE.search(section.title)
+
+
+def under(sections, name):
+    """The sections of this number or title, with their subsections."""
+    found = [s for s in sections if s.number == name or (not s.number and s.title == name)
+             or s.number.startswith(name + ".")]
+    return [s for s in sections if s in found or any(p in found for p in s.parents)]
+
+
+def expand(pattern):
+    """`a/{b,c}/*` as `a/b/*` and `a/c/*`."""
+    found = re.search(r"\{([^{}]*)\}", pattern)
+    if not found:
+        return [pattern]
+    return [done for choice in found.group(1).split(",")
+            for done in expand(pattern[:found.start()] + choice + pattern[found.end():])]
+
+
+def pattern_regex(pattern):
+    alternatives = []
+    for one in expand(pattern):
+        out = "".join({"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}.get(piece, re.escape(piece))
+                      for piece in re.split(r"(\*\*/|\*\*|\*|\?)", one) if piece)
+        if one.endswith("/"):
+            out += ".*"
+        elif not re.search(r"[*?]", one):
+            out += "(?:/.*)?"
+        alternatives.append(out)
+    return re.compile("(?:" + "|".join(alternatives) + r")\Z")
+
+
+def matches(tags, paths):
+    regexes = [pattern_regex(tag) for tag in tags]
+    return any(regex.match(path) for regex in regexes for path in paths)
+
+
+def candidate_paths(path, root):
+    """The path as written and, when it starts in a nested repository (wrapper mode), from that repository's root."""
+    found = [path]
+    parts = path.split("/")
+    for cut in range(1, len(parts)):
+        if os.path.exists(os.path.join(root, *parts[:cut], ".git")):
+            found.append("/".join(parts[cut:]))
+    return found
+
+
+def as_file(token, listed, root):
+    """The code file a word of a prompt names, or None. A bare name counts in a file list, or when the file is there."""
+    path = token.lstrip("<-").rstrip("/.>")
+    if path.startswith("(") and ")" not in path.split("/")[0]:
+        path = path[1:]
+    while path.endswith((")", "]")) and (path.count("(") < path.count(")") or path.count("[") < path.count("]")):
+        path = path[:-1]
+    path = re.sub(r"\(\d+(,\d+)?$|\(\d+(,\d+)?\)$", "", path)
+    if os.path.isabs(path):
+        path = os.path.relpath(os.path.realpath(path), os.path.realpath(root))
+    path = re.sub(r"^(\./)+|^(.*/)?\.claude/worktrees/[^/]+/", "", path)
+    name = path.rsplit("/", 1)[-1]
+    if "." not in name or name.rsplit(".", 1)[1].lower() not in CODE_EXT:
+        return None
+    if path.startswith("..") or path.startswith(OWN_FILES) or "/node_modules/" in path:
+        return None
+    return path if "/" in path or listed or os.path.isfile(os.path.join(root, path)) else None
+
+
+def code_files(prompt, root):
+    """The code files the prompt names: those of its file-list sections when it has any, else every one."""
+    prompt = re.sub(r"\[[^\]\n]*\]\(([^)\s]+)\)", r" \1 ", re.sub(r"\w+://\S+", " ", prompt))
+    listed = []
+    for found in FILE_SECTION.finditer(prompt):
+        rest = prompt[found.end():]
+        following = re.search(r"^##\s", rest, re.MULTILINE)
+        listed.append(rest[:following.start()] if following else rest)
+    files = []
+    for text, in_list in ([("\n".join(listed), True)] if listed else []) + [(prompt, False)]:
+        spaced = [s for s in re.findall(r"`([^`\n]+/[^`\n]+)`", text)
+                  if " " in s and (os.path.isfile(os.path.join(root, s))
+                                   or in_list and os.path.isdir(os.path.join(root, os.path.dirname(s))))]
+        for token in spaced + PATH_TOKEN.findall(text):
+            path = as_file(token, in_list, root)
+            if path:
+                files += [p for p in candidate_paths(path, root) if p not in files]
+        # a list that yields only bare names that are not there (a product's name) does not end the search
+        if any("/" in f or os.path.isfile(os.path.join(root, f)) for f in files):
+            break
+    return files
+
+
+def spec_files(prompt, root):
+    """The code files named by the documents of the spec folders the prompt names."""
+    text = ""
+    for folder in dict.fromkeys(re.findall(r"\bspecs/[\w-]+(?:\.[\w-]+)*", prompt)):
+        base = os.path.join(root, folder)
+        tasks = os.path.join(base, "tasks")
+        names = sorted(os.listdir(tasks)) if os.path.isdir(tasks) else []
+        for path in [os.path.join(base, n) for n in ("spec.md", "plan.md")] + [os.path.join(tasks, n) for n in names]:
+            if path.endswith(".md") and os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    text += handle.read() + "\n## -\n"
+    return code_files(text, root)
+
+
+def priority(section):
+    """Architecture (chapter 2) and the NEVER lists first, then what was picked for these paths, universal text last."""
+    if "[universal]" in section.title:
+        return 3
+    if section.chapter == "2" or section.never:
+        return 0
+    return 1 if section.tags else 2
+
+
+def select(sections, paths, limit):
+    """(included, left out for the limit, not for these files), each in document order."""
+    copied = [s for s in sections if is_copied(s)]
+    wanted = [s for s in copied if not s.tags or matches(s.tags, paths)]
+    other = [s for s in copied if s not in wanted]
+
+    def weight(section):  # of two sections of one priority, the one more of the files match goes first
+        return sum(matches(section.tags, [path]) for path in paths) if section.tags else 0
+
+    included, left = fill(sorted(wanted, key=lambda s: (priority(s), -weight(s), s.order)), limit)
+    return sorted(included, key=lambda s: s.order), sorted(left, key=lambda s: s.order), other
+
+
+def fill(ordered, limit):
+    """(whole sections taken in this order while they fit, the rest)."""
+    included, used = [], 0
+    for section in ordered:
+        if used + section.tokens() <= limit:
+            included.append(section)
+            used += section.tokens()
+    return included, [s for s in ordered if s not in included]
+
+
+def command(root):
+    return 'python3 "%s" section' % os.path.join(root, "scripts", "forge", "rules-for.py")
+
+
+def render(sections, paths, limit, root):
+    included, left, other = select(sections, paths, limit)
+    if not included and not left and not (other and not paths):
+        return ""
+    total = len(included) + len(left) + len(other)
+    about = "copied for the files of this task" if paths else "the general ones: the task names no code file"
+    lines = [MARKER, "",
+             f"The constitution's own words, {about}. Included: {len(included)} of {total} sections with rules "
+             f"({', '.join(s.ref() for s in included) or 'none'})."]
+    if paths:
+        more = f" and {len(paths) - 20} more" if len(paths) > 20 else ""
+        lines += ["", f"Picked for: {', '.join(paths[:20])}{more}."]
+    if left:
+        lines += ["", f"Left out for size. Read each one that your change touches with `{command(root)} <number>`:"]
+        lines += [f"- {s.label()} (about {s.tokens()} tokens)" for s in left]
+    if other and paths:
+        lines += ["", "Left out because no file above matches them: " + ", ".join(s.ref() for s in other) + "."]
+    elif other:
+        lines += ["", f"Rules for particular folders. Read those of the files you change with `{command(root)} <number>`:"]
+        lines += [f"- {s.label()}: {', '.join(s.tags)}" for s in other]
+    skipped = [s for s in sections if s.has_rules() and not is_copied(s) and not PENDING_TITLE.search(s.title)]
+    if skipped:
+        lines += ["", "Not copied, read them in constitution.md when your task touches them: "
+                  + ", ".join(s.label() for s in skipped) + "."]
+    pending = [s for s in sections if PENDING_TITLE.search(s.title) and s.has_rules()]
+    if pending:
+        lines += ["", "Pending decisions are in constitution.md, " + ", ".join(s.label() for s in pending)
+                  + " (not copied): read them before you decide something they may cover."]
+    lines += ["", ""] + [s.text() for s in included]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def split_parts(block, size=PART_CHARS):
+    """The block cut into texts of at most `size` characters, between rules (a heading, a list item, a blank line;
+    never inside a code block that fits)."""
+    if not block:
+        return []
+    room = size - 200  # the header each part gets
+    units, fence = [], ""
+    for line in block.split("\n")[1:]:  # without the marker line: every part gets its own
+        starts = not fence and (not line or line.startswith(("#", "- ", "* ", "|", "```", "~~~"))
+                                or re.match(r"\d+\. ", line))
+        if not units or starts:
+            units.append(line)
+        else:
+            units[-1] += "\n" + line
+        fence = fence_after(line, fence)
+    parts, current, heading = [], "", ""
+    for unit in units:
+        if HEADING.match(unit.split("\n")[0]):
+            heading, title = unit.split("\n")[0], True
+        else:
+            title = False
+        while unit:
+            piece, unit = unit[:room], unit[room:]  # a single rule longer than a part is the only thing cut
+            if current and len(current) + len(piece) + 1 > room:
+                parts.append(current)
+                current = f"({heading.lstrip('# ')}, continued)\n" if heading and not title else ""
+            current += piece + "\n"
+    parts.append(current)
+    return [f"{MARKER}, part {i} of {len(parts)}\n{part}" for i, part in enumerate(parts, 1)]
+
+
+def parts_for(sections, paths, limit, root, count):
+    """The block in at most `count` parts: a limit larger than they carry is lowered until it fits."""
+    parts = split_parts(render(sections, paths, limit, root))
+    while len(parts) > count and limit > 1000:
+        limit -= 1000
+        parts = split_parts(render(sections, paths, limit, root))
+    if len(parts) > count:
+        parts = parts[:count]
+        parts[-1] += "(The rest did not fit: read `constitution.md`.)\n"
+    return parts
+
+
+def sizes(sections, paths, limit):
+    """Lines saying what the rules need: per pattern, or for the given files, and what the limit leaves out."""
+    groups = [("these files", paths)] if paths else [("every file", [])]
+    if not paths:
+        tags = []
+        for section in sections:
+            tags += [t for t in section.tags if t not in tags and is_copied(section)]
+        groups += [(tag, tag) for tag in tags]
+    lines = [f"limit {limit} tokens"]
+    for name, group in groups:
+        if isinstance(group, str):
+            wanted = [s for s in sections if is_copied(s) and (not s.tags or group in s.tags)]
+            need = sum(s.tokens() for s in wanted)
+            left = fill(sorted(wanted, key=lambda s: (priority(s), s.order)), limit)[1]
+        else:
+            included, left, _ = select(sections, group, limit)
+            need = sum(s.tokens() for s in included + left)
+        over = f"over by {need - limit}; left out: {', '.join(s.ref() for s in left)}" if left else "fits"
+        lines.append(f"{name}: {need} tokens, {over}")
+    largest = sorted((s for s in sections if is_copied(s)), key=lambda s: -s.tokens())[:10]
+    lines.append("largest: " + ", ".join(f"{s.ref()} {s.tokens()}" for s in largest))
+    return lines
+
+
+def token_limit(env):
+    try:
+        value = int(env.get("FORGE_RULES_TOKENS", ""))
+    except ValueError:
+        return DEFAULT_LIMIT
+    return value if value > 0 else DEFAULT_LIMIT
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("mode", choices=("prompt", "select", "section", "index", "sizes"))
+    parser.add_argument("numbers", nargs="*")
+    parser.add_argument("--files", nargs="+", default=[])
+    parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    parser.add_argument("--limit", type=int, default=None)
+    args = parser.parse_args(argv)
+    root = os.path.abspath(args.root)
+    try:
+        with open(os.path.join(root, "constitution.md"), encoding="utf-8") as handle:
+            sections = parse(handle.read(), root)
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"rules-for: constitution.md cannot be read: {error}", file=sys.stderr)
+        return 2
+    limit = args.limit or token_limit(os.environ)
+    paths = [p for f in args.files for p in candidate_paths(f, root)]
+    if args.mode == "index":
+        for section in sections:
+            print(f"{section.ref()}\t{section.tokens()}\t{section.title}\t{', '.join(section.tags)}")
+    elif args.mode == "sizes":
+        print("\n".join(sizes(sections, paths, limit)))
+    elif args.mode == "section":
+        found = [s for n in args.numbers for s in under(sections, n)]
+        if not found:
+            print(f"rules-for: no section {' '.join(args.numbers)}; see `rules-for.py index`", file=sys.stderr)
+            return 2
+        print("\n".join(s.text() for s in found), end="")
+    else:
+        if args.mode == "prompt":
+            paths = code_files(sys.stdin.read(), root)
+        print(render(sections, paths, limit, root), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
