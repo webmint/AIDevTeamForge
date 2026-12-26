@@ -172,6 +172,8 @@ python3 scripts/forge/rules-for.py section 3.4
 python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what is over the limit
 ```
 
+`sizes` first names each code block that is never closed or holds a heading (`code block of line …`): what is inside counts as example text, so rules there reach no agent. `/frg:constitute` shows these lines and offers the repair.
+
 **Failure.** The hooks never block and decide nothing. When the constitution cannot be read or parsed, the agent is told the rules were not added and you see a line starting `rules-inject:`. When the hook itself fails, you see that line. A missing hook file blocks and stops nothing (`|| exit 0`). When `constitution.md` or the agent's file is missing, nothing is added. `FORGE_RULES_INJECT=0` turns the delivery off.
 
 **Limits.** Agents of one type started at the same time each get the rules for the files of all of them. Built-in agents get none.

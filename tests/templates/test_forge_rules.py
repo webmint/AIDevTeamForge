@@ -64,6 +64,9 @@ class TheFile(unittest.TestCase):
         self.assertEqual([p for p in patterns if p.startswith(".claude/rules")], [RULES])
         self.assertIn(RULES, read(".claude/template-checksums"))
 
+    def test_delivered_rules_are_not_read_a_second_time(self):
+        self.assertRegex(read(RULES), r"(?m)^1\. \*\*Constitution is law\*\*.*those under `## Project rules` in your context count as read")
+
     def test_the_project_has_a_place_for_its_own_rules(self):
         section = read(STORAGE).split("## Constitution and CLAUDE.md\n", 1)[1].split("\n## ", 1)[0]
         self.assertRegex(section, r"`\.claude/rules/<topic>\.md`; `update\.sh` never touches")

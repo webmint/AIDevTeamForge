@@ -8,7 +8,7 @@
     rules-for.py section 4.2.1 ["Naming" ...]     print whole sections (number or title), subsections included
     rules-for.py index                            number, size, title and patterns of every section
     rules-for.py sizes [--files a.ts]             tokens the rules of each `Applies to:` pattern need, and what is over
-                                                  the limit
+                                                  the limit; first each code block that hides headings
 
 A section that holds a line `Applies to: `apps/api/**`, `packages/db/**`` directly under its heading belongs to those
 paths; its subsections inherit the line. Without one a section belongs to every file. Patterns are written from the
@@ -88,6 +88,29 @@ def fence_after(line, fence):
     if not fence:
         return "" if marks[0] == "`" and "`" in info else marks
     return "" if marks[0] == fence[0] and len(marks) >= len(fence) and not info.strip() else fence
+
+
+def hidden_headings(text):
+    """A line for each code block that is never closed or holds a heading: parse() takes what is inside for example
+    text, so rules there reach no agent."""
+    lines, fence, start, found = [], "", 0, []
+
+    def close(what):
+        inside = "; taken for example text: " + ", ".join(found) if found else ""
+        lines.append(f"code block of line {start} {what}{inside}")
+
+    for number, line in enumerate(text.split("\n"), 1):
+        after = fence_after(line, fence)
+        if after and not fence:
+            start, found = number, []
+        elif fence and not after and found:
+            close("holds a heading")
+        elif fence and HEADING.match(line):
+            found.append(f"line {number} `{line.strip()}`")
+        fence = after
+    if fence:
+        close("is never closed")
+    return lines
 
 
 def patterns_of(written, root=None):
@@ -403,17 +426,18 @@ def main(argv=None):
     root = os.path.abspath(args.root)
     try:
         with open(os.path.join(root, "constitution.md"), encoding="utf-8") as handle:
-            sections = parse(handle.read(), root)
+            text = handle.read()
     except (OSError, UnicodeDecodeError) as error:
         print(f"rules-for: constitution.md cannot be read: {error}", file=sys.stderr)
         return 2
+    sections = parse(text, root)
     limit = args.limit or token_limit(os.environ)
     paths = [p for f in args.files for p in candidate_paths(f, root)]
     if args.mode == "index":
         for section in sections:
             print(f"{section.ref()}\t{section.tokens()}\t{section.title}\t{', '.join(section.tags)}")
     elif args.mode == "sizes":
-        print("\n".join(sizes(sections, paths, limit)))
+        print("\n".join(hidden_headings(text) + sizes(sections, paths, limit)))
     elif args.mode == "section":
         found = [s for n in args.numbers for s in under(sections, n)]
         if not found:

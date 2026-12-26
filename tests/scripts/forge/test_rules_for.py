@@ -157,6 +157,22 @@ class SelectTest(unittest.TestCase):
         lines = rules_for.sizes(self.sections, [], 20)
         self.assertTrue(any(x.startswith("apps/api/**:") and "over by" in x and "left out" in x for x in lines), lines)
 
+    def test_sizes_name_a_code_block_that_hides_rules(self):
+        def lines(text):
+            with tempfile.TemporaryDirectory() as root:
+                with open(os.path.join(root, "constitution.md"), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                done = subprocess.run([sys.executable, SCRIPT, "sizes", "--root", root], capture_output=True, text=True)
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                return [x for x in done.stdout.splitlines() if x.startswith("code block")]
+        self.assertEqual(lines(TEXT), [])
+        unclosed = "## 2. A\n\n```ts\nx\n\n### 2.1 B\n\n- R\n\n### 2.2 C\n\n- R\n"
+        self.assertEqual(lines(unclosed), ["code block of line 3 is never closed; taken for example text: line 6 `### 2.1 B`, line 10 `### 2.2 C`"])
+        self.assertEqual(lines("## 2. A\n\n- R\n\n~~~\nx\n"), ["code block of line 5 is never closed"])
+        # the missing end lets the next block's end close it
+        swallowed = "## 2. A\n\n```\nx\n\n### 2.1 B\n\n```ts\ny\n```\n\n### 2.2 C\n\n- R\n"
+        self.assertEqual(lines(swallowed), ["code block of line 3 holds a heading; taken for example text: line 6 `### 2.1 B`"])
+
     def test_brace_glob_and_double_star(self):
         self.assertIn("WEB-LINE", self.block(["apps/web/x.vue"]))
         self.assertIn("WEB-LINE", self.block(["packages/ui/src/deep/x.ts"]))
