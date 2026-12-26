@@ -86,6 +86,7 @@ The commands keep it: `/frg:implement` after each task, `/frg:fix` at its end, `
 This applies while a Forge command is still running; a command that stopped and told the user how to resume waits for that command. A compaction replaces what you read with a summary. Before the next step:
 - re-read the files that step tells you to read (its `_*.md` parts, checklists, `.claude/storage-rules.md`); a phase runner also re-reads `.claude/commands/_autonomous-mode.md`;
 - running `/frg:implement` or `/frg:fix`: re-read `.claude/wip.md` if it exists; a marker that names another command is not yours, leave it (`_recovery.md`);
+- running `/frg:light`: its "Going on";
 - unless the command's full text appears after the summary, re-read it from `.claude/commands/frg/<name>.md` at the project root and continue at the step you were at, not from its start.
 
 ### Context Guard

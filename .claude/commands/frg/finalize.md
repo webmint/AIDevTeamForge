@@ -77,7 +77,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    - `review.md`: its `_Skipped …_` and `_Covered by …_` lines, an older report's included;
    - `verification.md`: the `**Verified by**:` line when it says code reading, AC rows marked MANUAL, the Warnings an APPROVED verdict left open, and the intent check's skip or could-not-run line;
    - `runs/{spec-gate,plan-gate,breakdown,review,verify}.md`, when present: each `**Gate**:` line and `## HARD GATE notes`;
-   - the gate reports in `gates/`: a first line `(general-purpose; …)` and `Not run: …` lines. For the spec-gate, each plan-gate lens and the breakdown-gate, a missing report gives a line only when that gate's checklist `**Gate**:` line is on and `_independent-gate.md` → "When It Runs" runs it for this spec type; a gate switched off gives "<the gate, in words, e.g. the plan review>: switched off in this project". A feature with no `gates/` folder gives one line: "independent gates: none recorded".
+   - the gate reports in `gates/`: a first line `(general-purpose; …)` and `Not run: …` lines. For the spec-gate, each plan-gate lens and the breakdown-gate, a missing report gives a line only when that gate's checklist `**Gate**:` line is on and `_independent-gate.md` → "When It Runs" runs it for this spec type; a gate switched off gives "<the gate, in words, e.g. the plan review>: switched off in this project". No `gates/` folder: one line, "independent gates: none recorded" (light path: none).
 3. **Commit** (follow the **Commit Convention** section in CLAUDE.md): `git add specs/[feature]/summary.md && git commit -m "[WIP] Feature summary: <KEY|NNN>-feature-name"`; skip the commit when `summary.md` is unchanged (a rerun)
 
 ## PHASE 1.5: Escape Analysis

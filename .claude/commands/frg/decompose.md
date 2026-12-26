@@ -9,7 +9,7 @@ Turns a request too large for one piece of work into a tree of tickets. A **leaf
 
 It runs in the main session, where the user can be asked: typed by the user, or started by the session at the door or after a Size Check (`.claude/storage-rules.md` → "Feature Size"). A phase runner never runs it.
 
-**When to divide**: the work does not fit into one session (`frg/light.md` → "The Size"), or its parts wait for different things outside (an access, a decision, another team). Recommend by these two and name the one that holds; when neither does, say so and recommend keeping it whole. The user decides, and "keep it whole" is a normal answer.
+**When to divide**: the work does not fit into one session (`frg/light.md` → "The Size" gives "offer to divide"), or its parts wait for different things outside (an access, a decision, another team). Recommend by these two and name the one that holds; when neither does, say so and recommend keeping it whole. The user decides, and "keep it whole" is a normal answer.
 
 **`<start>`**, here and in `_decompose-parts.md`, begins a leaf in a new session: its key, or its request in quotes when it has none. The door (`.claude/commands/_door.md`) then chooses its path.
 

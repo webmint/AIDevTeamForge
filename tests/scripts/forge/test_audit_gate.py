@@ -438,6 +438,33 @@ class CheckPrTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("in flight — allowed", result.stdout)
 
+    def test_a_light_plan_is_new_work_like_a_spec(self) -> None:
+        self.block()
+        started = "Audit gate: started at 2/3 after audits/2026-01-10-audit.md\n"
+        fix = "Audit gate: remediation of audits/2026-01-10-audit.md (#7)\n"
+        for name, line, code in (("004-d", "", 1), ("005-e", started, 0), ("006-f", fix, 0)):
+            self.branch(f"spec/{name}", {f"specs/{name}/light-plan.md": "# d\n" + line})
+            result = self.check()
+            self.assertEqual(result.returncode, code, result.stdout)
+            self.assertIn(f"specs/{name}/light-plan.md: ", result.stdout)
+
+    def test_a_light_plan_beside_a_spec_of_the_base_starts_nothing(self) -> None:
+        self.block()
+        self.repo.write("specs/004-d/spec.md", "# d\n")
+        self.repo.commit("spec on main")
+        self.branch("spec/004-d", {"specs/004-d/light-plan.md": "# d\n"})
+        result = self.check()
+        self.assertEqual((result.returncode, "no new spec" in result.stdout), (0, True), result.stdout)
+
+    def test_a_merged_light_remediation_is_not_counted(self) -> None:
+        before = self.repo.state()["specsSinceAudit"]
+        for name, line in (("003-c", "Audit gate: remediation of audits/2026-01-10-audit.md (#7)\n"), ("004-d", "")):
+            self.repo.write(f"specs/{name}/light-plan.md", "# x\n" + line)
+            self.repo.write(f"specs/{name}/summary.md", "x\n")
+            self.repo.commit(name)
+        state = self.repo.state()
+        self.assertEqual((state["specsSinceAudit"], state["remediationSpecs"]), (before + 1, ["specs/003-c"]))
+
     def test_start_line_after_an_older_audit_is_still_in_flight(self) -> None:
         line = "Audit gate: started at 1/3 after audits/2025-12-01-audit.md\n"
         self.branch("spec/004-d", {"specs/004-d/spec.md": "# d\n" + line})

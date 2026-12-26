@@ -68,7 +68,7 @@ docs/
 - **The ticket**: the key of the request (the arguments, or the roadmap row in autonomous mode), matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json` when it is set and `ISSUE_TRACKER` is not `none`. A match that names a standard, an algorithm or an encoding (`SHA-256`, `UTF-8`, `ISO-8601`), that the tracker does not know, that only names a built feature to rework, or that stands only inside a file the request names or in its path, is not a key. One feature has exactly one ticket: when the request holds several keys, ask which one names the feature; a remediation request (`/frg:specify` 0.4) takes the first issue it names, unasked. **Autonomous mode** (`_autonomous-mode.md`, point `ticket`): for any other request never chosen: return `blocked (user gate ticket)` with the keys found, before creating anything. No key: the number form.
 - **The key in names**: in directory and branch names a GitHub key `#123` is written `GH-123` (`specs/GH-123-user-report/`): a `#` in a path starts a shell comment. Every other key is written as the tracker writes it. Text keeps the tracker's form (`#123` in a spec, a commit message, a PR description).
 - **The spec branch** is `spec/<directory name>`.
-- **Created by** `/frg:light`, or by `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
+- **Created by** `/frg:light`, or by `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it, unless it is finished (a `summary.md`): then a new request gets a directory of its own beside it, with another feature name, and names the old one in its request.
 - Existing directories keep their names; both forms are valid everywhere.
 - Feature name part: lowercase kebab-case, 2-4 words
 
@@ -250,7 +250,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 - `Complete` — all acceptance criteria verified
 
 ### Light Plan Status (in light-plan.md header)
-- `Open` — being read, asked or planned; `Approved by user (<date>)` — may be built; `Complete` — reviewed and closed. The `**Next**:` line names the step
+- `Open` — being read, asked or planned; `Approved by user (<date>)` — may be built; `Complete` — reviewed and closed, never written over; `Declined (<date>): <reason>` — the user said no; `Full path (<date>)` — `/frg:research` took it over. What follows from each: `.claude/commands/_door.md`. The `**Next**:` line names the step
 
 ### Plan Status (in plan.md header)
 - `Draft` — written or rewritten by /frg:plan, not yet approved

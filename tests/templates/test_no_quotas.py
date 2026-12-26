@@ -92,7 +92,6 @@ ALLOWED = {
     ],
     "the measured size of a step, a task or a wave": [
         ("commands/frg/plan.md", "in 1–3 files"),
-        ("commands/frg/light.md", "one kind of change over 25 product files"),
         ("commands/frg/breakdown.md", "At most 1-3 files"),
         ("commands/frg/breakdown.md", "takes 5-30 minutes"),
         ("commands/frg/breakdown.md", "waves of up to 4 consecutive"),

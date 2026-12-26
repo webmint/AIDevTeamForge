@@ -5,8 +5,8 @@ The state is derived, never stored, so every developer and CI see the same thing
 - an audit is a commit on the integration ref that adds a file matching `auditGate.auditReports` (`/frg:audit` writes
   `audits/YYYY-MM-DD-audit.md`);
 - a merged spec is a file matching `auditGate.mergedSpecMarker` added on the ref after the last audit (`/frg:finalize`
-  writes `specs/<KEY|NNN>-feature-name/summary.md`); a remediation spec (its spec file carries
-  `Audit gate: remediation of <report> ...`) is not counted;
+  and `/frg:light` write `specs/<KEY|NNN>-feature-name/summary.md`); a remediation spec (its spec file or its
+  `light-plan.md` carries `Audit gate: remediation of <report> ...`) is not counted;
 - a blocking finding is an open issue returned by `auditGate.blockingIssues.command` that has every label in
   `auditGate.blockingIssues.labels` (one issue per triaged theme, closed by the pull request that fixes it); without
   an issue tracker there are none (see below).
@@ -38,7 +38,7 @@ Usage:
   python3 scripts/forge/audit-gate.py status [--ref <ref>] [--json]
       print the state; exit 0 whatever it is.
   python3 scripts/forge/audit-gate.py start-line [--ref <ref>] [--remediation "#n,#m" | --remediation "T1,T3"]
-      before new work starts (`/frg:research`, `/frg:specify`): print the line the spec records in its header and
+      before new work starts (`/frg:light`, `/frg:research`, `/frg:specify`): print the line the spec records in its header and
       exit 0, or exit 1 with the reasons. A feature spec gets `Audit gate: started at <n>/<every> after <report>` and
       needs an open gate. A remediation spec (--remediation, naming the blocking issues it fixes) gets
       `Audit gate: remediation of <report> (#n, #m)` and is allowed while blocked by 1 or 3, never while the last
@@ -46,7 +46,7 @@ Usage:
       each a theme of the last report's triage table whose Blocks cell is `yes`, matched by the leading id of the
       Theme cell) and gets `Audit gate: remediation of <report> (T1, T3)`.
   python3 scripts/forge/audit-gate.py check-pr --base <ref> [--head <rev>]
-      on a change: a change that adds a spec file (`auditGate.specFile`) fails while the gate is blocked, unless the
+      on a change: a change that adds a spec file (`auditGate.specFile`) or a `light-plan.md` fails while the gate is blocked, unless the
       spec carries a remediation line, or a start line with a count below the threshold (it started legally and is
       in flight). Changes that add no spec pass, except that a change adding an audit report must pass `triage-check`
       on it.
@@ -93,6 +93,7 @@ import git_read  # noqa: E402  (sibling module; path set above)
 import quality_profile  # noqa: E402
 
 START_LINE = re.compile(r"Audit gate: started at (\d+)/(\d+) after (\S+)")
+LIGHT_PLAN = "light-plan.md"  # the light path's page, beside or in place of the spec file
 REMEDIATION_LINE = re.compile(r"Audit gate: remediation of (\S+)")
 # The Issue cell of a triage row that `/frg:audit` drafted and the user has not filed yet (the `/frg:audit` triage).
 PENDING_ISSUE = "(to file)"
@@ -189,11 +190,28 @@ def blocking_issues(repo: str, gate: dict) -> tuple[list[dict], str | None]:
 def is_remediation(repo: str, ref: str, commit: str, spec_dir: str, spec_file: str) -> bool:
     """Whether the merged spec in `spec_dir` recorded a remediation line in its spec file. A directory renamed since is
     read at `commit`, which added its summary."""
-    name = spec_file.rsplit("/", 1)[-1]
-    text = git_read.try_text(repo, "show", f"{ref}:{spec_dir}/{name}")
-    if text is None:
-        text = git_read.try_text(repo, "show", f"{commit}:{spec_dir}/{name}") or ""
-    return bool(REMEDIATION_LINE.search(text))
+    return bool(REMEDIATION_LINE.search(headers(repo, ref, spec_dir, spec_file) or headers(repo, commit, spec_dir, spec_file)))
+
+
+def headers(repo: str, rev: str, spec_dir: str, spec_file: str) -> str:
+    """The text of the spec and of the light plan in `spec_dir` at `rev`: either may hold the line; "" when there is neither."""
+    names = (spec_file.rsplit("/", 1)[-1], LIGHT_PLAN)
+    return "\n".join(filter(None, (git_read.try_text(repo, "show", f"{rev}:{spec_dir}/{name}") for name in names)))
+
+
+def new_work(repo: str, base: str, new: list[str], spec_file: str) -> list[str]:
+    """One file per directory in which the change starts work: a spec, or a light plan (`/frg:light`). A light plan beside a
+    spec that `base` has already builds that spec and starts nothing."""
+    folder, _, name = spec_file.rpartition("/")
+    light = f"{folder}/{LIGHT_PLAN}" if folder else LIGHT_PLAN
+    found: dict[str, str] = {}
+    for path in new:
+        spec_dir = path.rpartition("/")[0]
+        if matches(path, spec_file):
+            found[spec_dir] = path
+        elif matches(path, light) and git_read.try_text(repo, "show", f"{base}:{spec_dir}/{name}") is None:
+            found.setdefault(spec_dir, path)
+    return sorted(found.values())
 
 
 def unresolved_ref(ref: str) -> str:
@@ -424,7 +442,7 @@ def unknown_note(state: dict) -> list[str]:
 def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, list[str]]:
     """Whether the change base...head may pass, the base state and the notes explaining the verdict."""
     new = git_read.changed_paths(repo, "--diff-filter=A", f"{base}...{head}")
-    specs = [p for p in new if matches(p, gate["specFile"])]
+    specs = new_work(repo, base, new, gate["specFile"])
     reports = [p for p in new if matches(p, gate["auditReports"])]
     state = compute(repo, gate, base)
     if not specs:
@@ -446,7 +464,7 @@ def check_pr(repo: str, gate: dict, base: str, head: str) -> tuple[bool, dict, l
 
     notes, passed = unknown_note(state), True
     for spec in specs:
-        text = git_read.text(repo, "show", f"{head}:{spec}")
+        text = headers(repo, head, spec.rpartition("/")[0], gate["specFile"])
         start, fix = START_LINE.search(text), REMEDIATION_LINE.search(text)
         if fix and state["triage"] is not False:
             notes.append(f"{spec}: remediation of {fix.group(1)} — allowed")

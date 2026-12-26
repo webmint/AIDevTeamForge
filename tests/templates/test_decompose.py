@@ -43,7 +43,7 @@ class StartedByTheFlow(unittest.TestCase):
         self.assertRegex(line(TEXT, "7. **Questions**"), r"One at a time .*until no answer would change the tree")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
-        self.assertRegex(line(TEXT, "**When to divide**"), r"one session \(`frg/light\.md` → \"The Size\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
+        self.assertRegex(line(TEXT, "**When to divide**"), r"one session \(`frg/light\.md` → \"The Size\" gives \"offer to divide\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
         self.assertIn("**keep it whole**", section(TEXT, "## PHASE 5"))
 
 
