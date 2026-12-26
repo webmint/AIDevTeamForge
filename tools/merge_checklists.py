@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Bring a project's gate checklists up to the template without touching what the project wrote.
 
-    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>]
+    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>] [--choices <jsonl file>] [--short]
+
+`--short` prints how many items instead of their ids.
 
 Checklists are project-owned: `/frg:finalize` and `/frg:audit` add items to them and people edit them. So only an item
 (or a header line) whose text is still one that the template itself once shipped is brought to the template's current
@@ -12,14 +14,16 @@ A template item the project does not have is added. When the project has given i
 an id in the 900s (`TR-31` as `TR-931`) and the project's item keeps its id. `.delivered` beside the checklists records
 each delivered item: its template id, and after it the project's id when that is another. Later updates find it by that
 record, and one the project deletes does not come back. An item not in the record is looked for by its words, since a
-project may hold it under a number of its own; one that only resembles an item of the project is not added: both texts go
-into a note in the backup folder (`NOTE|<path>` is printed), and the answer is a line in `.delivered`. On that first run a
+project may hold it under a number of its own; one that only resembles an item of the project is not added: the project's
+stays, and both texts go into `--choices`, for the one question at the end of the update. The answer is a line in
+`.delivered`, and a pair without one is named again by the next update. On that first run a
 deleted item cannot be told from one never delivered, and it is added and named.
 
 "Shipped once" is read from the template repository's git history; without it (an archive, a shallow clone) nothing is
 changed. Runs from `update.sh`; not installed into projects. Exit 1 when a file could not be handled; the others are.
 """
 import difflib
+import json
 import os
 import re
 import shutil
@@ -36,21 +40,6 @@ OWN_RANGE = 900  # a template item whose number the project has given away; the 
 # likeness() from which an unrecorded item is the template's in other words: under its id, and under another id, where
 # only the words speak for it. From CLOSE on it only resembles it, and the user decides.
 SAME_ID, OTHER_ID, CLOSE = 0.4, 0.75, 0.3
-NOTE = "checklists-to-finish.md"
-INTRO = f"""# Checklists: finish the update
-
-Each item of Forge below resembles an item this project wrote. The update added none of them and left the decision to you.
-
-Compare the two texts of each pair, choose one of the three answers, and show the user all of them as one list, with what
-the item would check that the other does not. Write only what the user confirms:
-
-- **The same thing**: yours stays as it is.
-- **Yours lacks something**: add what is missing to your item; its id and its origin stay.
-- **Different**: add Forge's line, as it stands below, to the same checklist, beside the items with the same letters.
-
-For each answer add the line named under the pair to `{FOLDER}/{DELIVERED}`, one per line, in any order. A pair without its
-line is named again by the next update. Commit the checklists and `{DELIVERED}` together.
-"""
 
 
 def lines_of(text):
@@ -172,7 +161,7 @@ def free_id(key, taken):
 
 
 def merge(current, new, shipped, record):
-    """(merged text, the new record, {what was done: ids}, [pairs left to the user, as `note` takes them])."""
+    """(merged text, the new record, {what was done: ids}, [(Forge's id, the project's, a free id, both lines)] of the pairs left to the user)."""
     bodies, origins, header_lines = shipped
     wanted, wanted_headers, mine = items(new), headers(new), items(current)
     held, close = place(mine, wanted, bodies, record)
@@ -238,16 +227,6 @@ def merge(current, new, shipped, record):
     return text if text.endswith("\n") or not current.endswith("\n") else text + "\n", now, done, pairs
 
 
-def note(open_pairs):
-    """The text of NOTE from {file name: pairs}."""
-    out = [INTRO]
-    for name, pairs in open_pairs.items():
-        for key, at, new_id, yours, forges in pairs:
-            out += [f"\n## {name}: your {at}, Forge's {key}\n", f"Yours:\n\n    {yours}\n", f"Forge's:\n\n    {forges}\n",
-                    f"Record: the same or extended `{key} {at}`; different `{key if key == new_id else f'{key} {new_id}'}`"]
-    return "\n".join(out) + "\n"
-
-
 def read_record(text):
     """{template id: id in the project}; a line with one id, as older versions wrote them, means the same id."""
     pairs = (line.split() for line in text.splitlines())
@@ -257,21 +236,22 @@ def read_record(text):
 def main(argv):
     dry = "--dry-run" in argv
     backup = argv[argv.index("--backup") + 1] if "--backup" in argv else None
-    template, project = [a for a in argv if not a.startswith("--") and a != backup][:2]
+    choices = argv[argv.index("--choices") + 1] if "--choices" in argv else None
+    template, project = [a for a in argv if not a.startswith("--") and a not in (backup, choices)][:2]
     folder, failed = os.path.join(project, FOLDER), False
     if not os.path.isdir(folder):
         return 0
     path_of_record = os.path.join(folder, DELIVERED)
     old_text = read(path_of_record) if os.path.exists(path_of_record) else ""
-    record, open_pairs = read_record(old_text), {}
+    record, open_pairs, undone = read_record(old_text), {}, []
     for name in sorted(os.listdir(os.path.join(template, FOLDER))):
         path = os.path.join(folder, name)
         if not name.endswith(".md") or not os.path.exists(path):
             continue
         shipped = history(template, name)
         if shipped is None:
-            print("not compared: this copy of Forge has no full git history; see CHANGELOG.md for items to copy")
-            return 0
+            undone.append("this copy of Forge has no full git history (an archive or a shallow clone): use a full clone")
+            break
         try:
             current, new = read(path), read(os.path.join(template, FOLDER, name))
             text, now, done, pairs = merge(current, new, shipped, record)
@@ -281,13 +261,13 @@ def main(argv):
                     shutil.copy2(path, os.path.join(backup, FOLDER, name))
                 write(path, text)
         except (OSError, UnicodeError) as error:
-            print(f"{name}: not updated ({error})")
+            undone.append(f"{name}: {error}")
             failed = True
             continue
         record = now
         if pairs:
             open_pairs[name] = pairs
-        facts = [f"{label} {', '.join(done[what])}" for label, what in
+        facts = [f"{label} {len(done[what]) if '--short' in argv else ', '.join(done[what])}" for label, what in
                  (("updated", "updated"), ("added", "added"), ("removed", "removed"),
                   ("yours kept, the template's text differs:", "kept"),
                   ("you already have, under another id:", "elsewhere")) if done[what]]
@@ -300,17 +280,15 @@ def main(argv):
         try:
             write(path_of_record, new_text)
         except OSError as error:
-            print(f"{DELIVERED}: not written ({error})")
+            undone.append(f"{DELIVERED}: {error}")
             failed = True
-    if open_pairs and backup and not dry:
-        path = os.path.join(backup, NOTE)
-        try:
-            os.makedirs(backup, exist_ok=True)
-            write(path, note(open_pairs))
-            print(f"NOTE|{os.path.relpath(path, project)}")
-        except OSError as error:
-            print(f"{NOTE}: not written ({error})")
-            failed = True
+    if choices:
+        with open(choices, "a", encoding="utf-8", errors="surrogateescape") as out:
+            out.writelines(json.dumps({"kind": "undone", "file": FOLDER, "text": one}) + "\n" for one in undone)
+            for name, pairs in open_pairs.items():
+                for key, at, new_id, yours, forges in pairs:
+                    out.write(json.dumps({"kind": "item", "file": f"{FOLDER}/{name}", "key": key, "at": at, "new_id": new_id,
+                                          "yours": yours, "forges": forges}) + "\n")
     return 1 if failed else 0
 
 

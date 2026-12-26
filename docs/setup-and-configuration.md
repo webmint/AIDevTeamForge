@@ -367,7 +367,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 | Context limit | `env` and `autoCompactWindow` in `settings.json` (see [machine checks](machine-checks.md#context-guard)) |
 | Quality mechanisms | `.claude/quality-profile.json`, then run the validator |
 
-`project-config.json` matters beyond the moment: on each update, `update.sh` fills the new templates with these values and three-way merges them with your files using the saved baselines, so your edits to agents and `CLAUDE.md` survive and template improvements still arrive. A value changed in the config therefore also reaches those files on the next update.
+`project-config.json` matters beyond the moment: on each update, `update.sh` fills the new templates with these values and merges them into your files, so your edits to agents and `CLAUDE.md` survive and template improvements still arrive. A value changed in the config therefore also reaches those files on the next update, unless you had changed it in the file itself.
 
 **Re-running the wizard.** `/frg:setup-wizard` can be run again to regenerate the configuration files (`update.sh` restores `.claude/templates/` if you deleted it). It takes the defaults of its questions from the existing `project-config.json`, asks before overwriting `CLAUDE.md`, the agents you changed, `MEMORY.md` or a filled-in `constitution.md`, merges `settings.json`, keeps `quality-profile.json`, and never overwrites an existing `docs/` folder in an existing project.
 
