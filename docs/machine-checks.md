@@ -44,7 +44,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
-| `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate`, `/frg:light` | Informational; no finished ticket is said |
+| `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate` | Informational; no finished ticket is said |
 | `spec-cost.py` + `model-prices.json` | Token cost and wall time of a spec | `/frg:conduct` after a merge; by hand | n/a |
 | `chrome-devtools-mcp.sh` | Finds a Chrome debugging port for the browser MCP server | When Claude Code starts the MCP server | Prints how to start Chrome |
 
@@ -273,8 +273,8 @@ The audit gate stops new feature work from piling up on top of unaddressed struc
 | Verb | What it does | Exit |
 |------|--------------|------|
 | `status` | Prints the state. | 0 whatever it is |
-| `start-line` | Run by `/frg:research` before its search and by `/frg:specify` before a new spec. Prints the header line the spec records. `--remediation` names the blocking issues (or themes) a remediation spec fixes. | 0 when open or advisory; 1 with the reasons when blocked |
-| `check-pr --base <ref>` | For CI: fails a change that adds a spec while the gate is blocked, unless the spec carries a remediation line or started legally. No Forge command runs it; wiring it into CI is up to the project. | 0 or 1 |
+| `start-line` | Run by `/frg:light` and `/frg:research` at their start and by `/frg:specify` before a new spec. Prints the header line the spec or the light plan records. `--remediation` names the blocking issues (or themes) a remediation spec fixes. | 0 when open or advisory; 1 with the reasons when blocked |
+| `check-pr --base <ref>` | For CI: fails a change that adds a spec or a light plan while the gate is blocked, unless it carries a remediation line or started legally. No Forge command runs it; wiring it into CI is up to the project. | 0 or 1 |
 | `triage-check` | Validates the triage table of an audit report after the issues are filed. | 0 or 1 with one line per problem |
 
 With `auditGate.mode` set to `advisory`, `start-line` prints the header line and exits 0 with the reasons on stderr, and `check-pr` passes and names them. The default is `blocking`. An unset `auditGate` prints one line saying so and exits 0; a binding without the key is an error (exit 2). When the issue tracker cannot be reached, the open-issues part is reported as unknown and does not block.

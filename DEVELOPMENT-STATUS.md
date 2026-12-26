@@ -29,12 +29,12 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (33 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (34 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
-- `_door` says which way a request for work takes; `_light-plan` holds the form and the check of the light plan.
+- `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
 - `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub.
 - `_final-review` holds the phases of the final review for `review` and the light path.

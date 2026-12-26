@@ -303,7 +303,7 @@ Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.
 | L | from 800 lines or 25 files |
 | none | the text leaves the size open |
 
-The size is information: lines and files do not choose the path. The likely path is what the door will say (see [the normal way](light-path.md)): `directly` for text, colour or spacing and for a question; `/frg:fix` for something broken; for all other work `/frg:light`, or `/frg:decompose` when it does not fit into one session or its parts wait for different things outside; `open` when the text is too open. It is settled when the ticket is started, after its questions.
+The size is information: lines and files do not choose the path. The likely path is what the door will say (see [the normal way](light-path.md)): `directly` for text, colour or spacing and for a question; `/frg:fix` for something broken; for all other work `/frg:light`, or `/frg:decompose` when the light path's size questions lead to "offer to divide"; `open` when the text is too open. It is settled when the ticket is started, after its questions.
 
 **How far to trust it.** About half of the sizes lie within a factor of two of what is delivered later, and large tickets are missed more often than small ones are called large. A short text hides work: an estimate made on it comes out too small. That is why a ticket whose text leaves open what belongs to it gets questions and no size.
 
