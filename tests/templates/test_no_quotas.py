@@ -83,9 +83,6 @@ ALLOWED = {
         ("commands/_specify-checks.md", "rounds of up to 4 questions"),
     ],
     "picks a path, no content follows from it": [
-        ("commands/_specify-checks.md", "At most 5 source files change"),
-        ("commands/_specify-checks.md", "At most two layers change"),
-        ("commands/frg/fix.md", "at most 5 files and two layers"),
         ("commands/frg/constitute.md", "If 0-5 source files"),
         ("commands/frg/setup-wizard.md", "If 0-5 source files"),
         ("commands/frg/audit.md", "50–200 files"),
@@ -95,6 +92,7 @@ ALLOWED = {
     ],
     "the measured size of a step, a task or a wave": [
         ("commands/frg/plan.md", "in 1–3 files"),
+        ("commands/frg/light.md", "one kind of change over 25 product files"),
         ("commands/frg/breakdown.md", "At most 1-3 files"),
         ("commands/frg/breakdown.md", "takes 5-30 minutes"),
         ("commands/frg/breakdown.md", "waves of up to 4 consecutive"),

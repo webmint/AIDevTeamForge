@@ -86,5 +86,5 @@ Bug reported: bugs/NNN-short-description.md
   File(s): [file path or "not specified"]
 
 Not committed. To fix this bug, run: /frg:fix bugs/NNN-short-description.md
-To escalate to a full spec: /frg:research "[title], as described in bugs/NNN-short-description.md"
+Too large for a fix: /frg:light "[title], as described in bugs/NNN-short-description.md"
 ```

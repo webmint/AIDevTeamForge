@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Test Rules: What a Test Must Prove
 
-Referenced by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by the test assessments of `/frg:review` and `/frg:review-pr`, by `/frg:plan`, its plan-gate QA lens and `/frg:breakdown` for what gets a test and for the boundary test, by `_fix-change.md`, and by the agents that write tests. Seven rules a test can fail, each reported by its name, then how reviewers apply them.
+Referenced by `/frg:light`, by `_implement-pipeline.md` (Implementer Rule 8 and the code review's input 5, for `/frg:implement` and `/frg:fix`), by `/frg:fix`'s test assessment, by the test assessments of `/frg:review` and `/frg:review-pr`, by `/frg:plan`, its plan-gate QA lens and `/frg:breakdown` for what gets a test and for the boundary test, by `_fix-change.md`, and by the agents that write tests. Seven rules a test can fail, each reported by its name, then how reviewers apply them.
 
 ## Purpose
 

@@ -62,7 +62,7 @@ class SeveralFindingsOneRun(unittest.TestCase):
         self.assertRegex(rule, r"Read `_fix-change\.md` once.*already settles is not asked")
 
     def test_an_answer_of_the_user_is_the_after_of_one_bug_file_too(self):
-        rule = line(command("_fix-change.md"), "- **Direct change**: state Now")
+        rule = line(command("_fix-change.md"), "- **Now and After**: state Now")
         for sign in ("The user's answer is the approved After", "a bug file's Evidence names the `Q-N`", "Autonomous mode, a single bug file", "`blockers: ask <bug file>:"):
             self.assertIn(sign, rule)
 

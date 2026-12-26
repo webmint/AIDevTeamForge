@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Implementer Pipeline: the Steps /frg:fix and /frg:implement Share
 
-Read by `/frg:fix` and `/frg:implement` at their start.
+Read by `/frg:fix` and `/frg:implement` at their start; `/frg:light` takes "Implementer Rules" from here.
 
 ## Values From the Caller
 
@@ -42,7 +42,7 @@ If one fails, stop.
 **Clean start**: nothing staged (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
-0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
+0. **The feature's records**: uncommitted files of the task's feature under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
 1. **Snapshot**: keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
 2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`; HEAD already is an empty `[checkpoint]` commit (a run died before its marker): use that one. Wrapper mode: then `_source-repo.md` → "Checkpoint".
 3. Write `.claude/wip.md` and read it back. Only in a later response launch the agent. Refused, or not there: `_recovery.md` → "No Marker" says how to go on. The file:

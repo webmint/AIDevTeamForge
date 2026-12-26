@@ -39,11 +39,11 @@ class StartedByTheFlow(unittest.TestCase):
 
     def test_it_takes_over_what_was_asked_and_found(self):
         self.assertRegex(line(TEXT, "3. **What the session already has**"), r"ask none of it again")
-        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`research-report\.md` is the intent.*`history\.md`")
+        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; the plan's Facts and Answers.*`history\.md`")
         self.assertRegex(line(TEXT, "7. **Questions**"), r"One at a time .*until no answer would change the tree")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
-        self.assertRegex(line(TEXT, "**When to divide**"), r"one session, or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
+        self.assertRegex(line(TEXT, "**When to divide**"), r"one session \(`frg/light\.md` → \"The Size\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
         self.assertIn("**keep it whole**", section(TEXT, "## PHASE 5"))
 
 
@@ -92,7 +92,7 @@ class Tracker(unittest.TestCase):
         self.assertRegex(section(TRACKER, "## Resume"), r"look for its exact title in the tracker.*Found: show each hit and ask.*Yes: record its key and create none\. "
                          r"Never create one whose title was found before the user has answered")
         self.assertRegex(section(TRACKER, "## Confirm"), r"^[^\n]*\n\nLook first at what exists")
-        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"the ticket of the report's `\*\*Issue\*\*` line is the parent")
+        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"the ticket of the report's `\*\*Issue\*\*` line, or of the light plan's directory, is the parent")
         self.assertRegex(line(TEXT, "5. **An earlier decomposition"), r"Name it with the issues it created and ask.*those issues are existing children")
 
     def test_a_number_is_never_read_in_another_repository(self):

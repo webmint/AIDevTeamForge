@@ -30,7 +30,7 @@ A bug fix changed these files. Evaluate whether documentation needs updating.
 Use the document-when/skip-when criteria from the tech-writer workflow.
 ```
 
-**A direct change** (`_fix-change.md`): the first line reads "A change of behaviour changed these files", `## Change Context` with Now and After stands in place of Bug Context, and step 3 reads: "If the change touches no documented behaviour or public API: report "No doc update needed" with justification." Documented Now is updated to After.
+**Different behaviour** (`_fix-change.md`): the first line reads "A change of behaviour changed these files", `## Change Context` with Now and After stands in place of Bug Context, and step 3 reads: "If the change touches no documented behaviour or public API: report "No doc update needed" with justification." Documented Now is updated to After.
 
 ## Commit
 

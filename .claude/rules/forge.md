@@ -4,11 +4,14 @@ How work runs in this project, the same in every project with Forge. The project
 
 ## Workflow Commands
 
-Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (once, existing projects) → `/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` (per task) → `/frg:review` → `/frg:verify` → `/frg:finalize` (per feature). A small change: `/frg:specify` offers a change spec, then `/frg:fix specs/<dir>` → `/frg:review` → `/frg:verify` → `/frg:finalize`. Standalone: `/frg:fix` (bugs with one cause, small changes), `/frg:security`, `/frg:audit` (periodic; the audit gate makes it due), `/frg:review-pr` (a pull request without a spec), `/frg:decompose` (a large intent into parts, each a feature of its own), `/frg:evaluate` (sizes a backlog before anyone starts it), `/frg:refresh-docs`, `/frg:report-bug`, `/frg:setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/frg:conduct` drives the flow (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
+**Where work starts**: a request for work in the main session, in either delivery mode, goes through `.claude/commands/_door.md`: read it first. Its normal way is `/frg:light`: one task in one session, with one plan page, the user's yes, and the whole final review.
+
+The full path: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (once, existing projects) → `/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` (per task) → `/frg:review` → `/frg:verify` → `/frg:finalize` (per feature). Standalone: `/frg:fix` (bugs with one cause), `/frg:security`, `/frg:audit` (periodic; the audit gate makes it due), `/frg:review-pr` (a pull request without a spec), `/frg:decompose` (a large intent into parts, each a feature of its own), `/frg:evaluate` (sizes a backlog before anyone starts it), `/frg:refresh-docs`, `/frg:report-bug`, `/frg:setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/frg:conduct` drives the full path (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
 
 ## Enforced Quality Gates
 
 ### Hard Gates (block until approved)
+- Light plan approval → before `/frg:light` writes code
 - Spec approval → before `/frg:plan` can run
 - Plan approval → before `/frg:breakdown` can run
 - Task breakdown approval → before `/frg:implement` can start
@@ -21,7 +24,7 @@ Flow: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (
 
 ### Delivery Mode
 - **Manual** (`DELIVERY_MODE: interactive`, or the key missing): every command stops at its gates and questions.
-- **Conductor** (`DELIVERY_MODE: autonomous`, the setup wizard's default): a request for work in the main session runs `/frg:conduct` (a start hook, `.claude/hooks/forge/conductor-start.py`, says so); it runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` and each step's **Autonomous mode** line (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`, and each pull request before it opens unless `PR_APPROVAL` is `auto`; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
+- **Conductor** (`DELIVERY_MODE: autonomous`, the setup wizard's default): the full path runs as `/frg:conduct`, which runs the commands as subagents; their interactive points follow `.claude/commands/_autonomous-mode.md` and each step's **Autonomous mode** line (the user approves each spec and plan by answering its items, `.claude/commands/_approval.md`, and each pull request before it opens unless `PR_APPROVAL` is `auto`; the breakdown self-approves after a clean independent gate; decisions recorded, STOP conditions; `DELIVERY_GATES` in `.claude/project-config.json` keeps chosen points interactive). The push guard (`.claude/hooks/forge/push-guard.py`) then allows only pushes of `PUSH_BRANCH_PREFIXES` branches to `PUSH_REMOTE`, and denies force pushes, tags, remote deletions, merges and settings writes. A command the user runs by hand stays interactive.
 
 ### Checks and Guards
 - **After each task and fix** the command itself runs the type check, the lint and the tests of the changed files (`.claude/commands/_implement-pipeline.md` → "Verify"). The build runs with them for a single task or a fix; in a batch the build and the full test suite run once, at the end of each wave.
@@ -70,7 +73,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 
 ## Artifact Storage
 
-Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs in `docs/` (`overview.md`, `architecture.md`, `api/`, `guides/`, and one document per area where its code lies in the source tree, see `.claude/commands/_project-docs.md`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside the Source Root that `CLAUDE.md` names.
+Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; the light path: `light-plan.md`, `review.md`, `summary.md`; the full path: `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs in `docs/` (`overview.md`, `architecture.md`, `api/`, `guides/`, and one document per area where its code lies in the source tree, see `.claude/commands/_project-docs.md`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside the Source Root that `CLAUDE.md` names.
 
 ## Session Continuity
 
@@ -91,4 +94,4 @@ For the main session only: the `.claude/hooks/forge/context-guard.py` hook (Post
 
 ### Crash Recovery
 
-When `/frg:implement` or `/frg:fix` is interrupted (power loss, terminal crash, network drop), `.claude/wip.md` stays. The same command, run again, finds it and offers: resume, roll back and retry, roll back and stop there, or keep the changes for manual handling. The other of the two commands stops and names the interrupted one. A `[checkpoint]` commit before the run and a `[WIP]` commit after each step keep the partial work; `/frg:finalize` squashes a feature's and a change spec's, `/frg:fix` its own.
+When `/frg:implement` or `/frg:fix` is interrupted (power loss, terminal crash, network drop), `.claude/wip.md` stays. The same command, run again, finds it and offers: resume, roll back and retry, roll back and stop there, or keep the changes for manual handling. The other of the two commands stops and names the interrupted one. A `[checkpoint]` commit before the run and a `[WIP]` commit after each step keep the partial work; `/frg:finalize` and `/frg:light` squash a feature's, `/frg:fix` its own. `/frg:light` has no marker: its plan file says where it stands.

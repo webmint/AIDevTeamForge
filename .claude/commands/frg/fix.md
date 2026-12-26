@@ -1,6 +1,6 @@
-# /frg:fix — Small Bug Fix or Small Change
+# /frg:fix — Bug Fix
 
-Fixes small bugs and builds small changes with the project's agents and all constitution rules, without the spec→plan→breakdown pipeline.
+Fixes bugs with the project's agents and all constitution rules, and what the user answered "fix now" to in a review. A new or changed behaviour goes to `/frg:light`.
 
 ## Usage
 ```
@@ -8,27 +8,23 @@ Fixes small bugs and builds small changes with the project's agents and all cons
 /frg:fix "description" --file path/to/suspected/file.ts
 /frg:fix bugs/NNN-short-description.md
 /frg:fix specs/<KEY|NNN>-*/review.md [REV-1 REV-4]     (several findings; also several bug files)
-/frg:fix specs/<KEY|NNN>-*          (a change spec)
-/frg:fix "a small change"
 ```
 
 ## Arguments
-- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, a report with the ids of its findings (none: those of its **Fix now** line), several bug files, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
+- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a report with the ids of its findings (none: those of its **Fix now** line), several bug files, or a description of the bug with an optional `--file` flag. If empty, ask the user to describe the bug.
 
-## When to Use /frg:fix, and When a Spec
+## When to Use
 
 Use `/frg:fix` when:
 - The bug has one cause (wrong value, missing check, typo, null reference), in however many files
 - Its repair needs no design or architecture decision, changes no contract others use, stored data or permission, and stays in the module of the cause (tests aside)
-- Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
+- Or a finding or bug file asks for different behaviour that the user chose
 
-Start a spec with `/frg:research` when:
-- A change larger than that, or one whose request leaves a product decision open
-- A bug has more than one cause, or needs a design or architecture decision
+Everything else is a task of its own: `/frg:light`.
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase names the section it runs. Its values: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase names the section it runs. Its values: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change its Now and After; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
 
 Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read again before the next step: `_implement-pipeline.md`, `_code-review.md`, `_source-repo.md` (wrapper mode), `_fix-findings.md` (several findings), `_fix-change.md` (a change).
 
@@ -44,9 +40,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 **Several findings.** The input names a report or more than one finding: read `.claude/commands/_fix-findings.md` now. Its sections replace or add to the steps they name by heading; every other step runs once, for the whole run.
 
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's input is a bug (a finding or a CI failure), several findings, or a change spec.
-
-**Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour. From a finding or a bug file: read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. In words that come from neither: start `/frg:light "<the request>"` in its place (autonomous mode: return `blocked`, `blockers: STOP 1 (a change, not a bug: <the request>)`).
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
 1. The bug description is its **Description**, with **Expected Behavior** (what correct means), **Actual Behavior** and **Evidence** when it has them; the files of its **File(s)** table are the `--file` targets (none when "(not specified)")
@@ -55,7 +49,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 **A `bugs/` path that does not exist**: stop: "Bug file not found: [path]", with the open bugs in `bugs/`. (Autonomous: this stop and the next are `blocked (wrong input: <path>)`.)
 
-**A spec directory whose `spec.md` is missing or not `**Type**: change`**: stop: "This is not a change spec. Its tasks are built with `/frg:implement`; for a bug in it, describe the bug."
+**A spec directory**: stop: "`/frg:fix` builds no spec. A change spec that is not built: `/frg:light specs/<directory>`; tasks: `/frg:implement`; for a bug in it, describe the bug."
 
 **Anything else**: parse the description and the optional `--file` flag.
 
@@ -84,13 +78,11 @@ This bug appears larger than expected:
 - Reason: [what goes beyond, and where]
 - Files affected: [N] in [modules]
 
-Recommend a spec instead: `/frg:research "[bug description]"`, then `/frg:specify`.
+Recommend a task of its own instead: `/frg:light "[bug description]"`.
 Proceed with /frg:fix anyway? (not recommended)
 ```
 
 Wait for the user's decision.
-
-**Change:** the prompt also fires when the change touches more than 5 files (tests aside), adds a module (a new source file), a table, an endpoint or a dependency, or touches more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): a contract, stored data, a permission or another module: return `blocked (user gate fix-scope)` with this text; a yes goes on. Else STOP 1: `blocked`; never proceed.
 
@@ -213,13 +205,13 @@ Update `.claude/wip.md` — change Phase to `5 (Verify)`.
 
 ## PHASE 5: Verify (with Self-Repair)
 
-Run `_implement-pipeline.md` → "Verify", with these checks of its own: the root cause found in 2.4 is addressed; the obvious happy path still works. **Change:** each After criterion holds in the changed code.
+Run `_implement-pipeline.md` → "Verify", with these checks of its own: the root cause found in 2.4 is addressed; the obvious happy path still works. **Change:** After holds in the changed code.
 
 ## PHASE 6: Code Review
 
 Update `.claude/wip.md` — change Phase to `6 (Code Review)`.
 
-Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:** it is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
+Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:** it is the finding with Now and After.
 
 ## PHASE 7: Test Assessment
 
@@ -233,11 +225,11 @@ If it added or changed a test: write `Re-review pending: since <HEAD>` into the 
 
 With that line there, the one re-review (`_code-review.md`) runs now. Phase 6 repaired no Critical: over these tests alone, inputs 1, 2, 3 and 5; a finding is repaired once and confirmed by the checks. Then take the line out.
 
-**Change:** it also checks that the tests asserting Now were updated and that After's test names the criterion it proves (change spec) or the After behaviour (direct change).
+**Change:** it also checks that the tests asserting Now were updated and that After's test names the After behaviour.
 
 ## PHASE 7.5: Documentation Update
 
-Skip this phase when a later `/frg:finalize` of this branch documents the fix: `specs/<directory>/` has no `summary.md`, and the fix is a change spec there, or the current branch, without a `-r<n>` at its end, is `spec/<directory>` or holds the feature's `[WIP]` commits.
+Skip this phase when a later `/frg:finalize` of this branch documents the fix: `specs/<directory>/` has no `summary.md`, and the current branch, without a `-r<n>` at its end, is `spec/<directory>` or holds the feature's `[WIP]` commits.
 
 Otherwise (a standalone fix, a fix on another branch, a fix after the closing): change Phase in `.claude/wip.md` to `7.5 (Documentation)`, read `.claude/commands/_fix-docs.md` and run it.
 
@@ -297,7 +289,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 
 A bug file whose **Feature** is a spec: end with `Next: /frg:verify specs/<KEY|NNN>-*`.
 
-**Change:** `**Now**`, `**After**`, `**Answers**` (or the spec path) replace Root cause, Fix and Class. The commit line is `feat(...)` (direct change) or "WIP, squashed at /frg:finalize" (change spec). A change spec's report ends with: `Next: /frg:review specs/<KEY|NNN>-*`, then `/frg:verify`, then `/frg:finalize`.
+**Change:** `**Now**`, `**After**`, `**Answers**` replace Root cause, Fix and Class; the commit line is `feat(...)`.
 
 ## PHASE 9: Memory Update
 

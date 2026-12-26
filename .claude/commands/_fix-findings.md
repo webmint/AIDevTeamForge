@@ -32,12 +32,12 @@ Every finding ends with exactly one line, and one finding never stops the others
 
 Diagnose every finding before any code changes, each with 1.2, 1.3 and 2.1–2.3 of its own and a 2.4 block of its own, headed by its id.
 
-**Different behaviour**: a finding or bug file that asks for behaviour the spec or the code does not intend today (an Include answer of the intent check, "fix now" on a defect the spec asks for, a request) is a fix of this run as well. Read `_fix-change.md` once; for this finding its sections and the **Change:** lines of `fix.md` replace the bug steps: the diagnosis block is its Gate, the marker entry gets `Kind: change`, `Now:`, `After:` and `Answers:`, the agent its prompt, the review its **Change:** line. What a user's answer already settles is not asked (`_fix-change.md` → "Direct change"). A reading that no answer settles: attended, ask as "Direct change" says; autonomous, `ask`, with Now, After and the readings as the question.
+**Different behaviour**: a finding or bug file that asks for behaviour the spec or the code does not intend today (an Include answer of the intent check, "fix now" on a defect the spec asks for, a request) is a fix of this run as well. Read `_fix-change.md` once; for this finding its sections and the **Change:** lines of `fix.md` replace the bug steps: the diagnosis block is its Gate, the marker entry gets `Kind: change`, `Now:`, `After:` and `Answers:`, the agent its prompt, the review its **Change:** line. What a user's answer already settles is not asked (`_fix-change.md` → "What Changes"). A reading that no answer settles: attended, ask as "What Changes" says; autonomous, `ask`, with Now, After and the readings as the question.
 
 What ends at the diagnosis:
 - The code shows that it is not true: `not true`. Never because the spec asks for the behaviour or a test expects it: that is `ask` when it is serious, else `not fixed`, quoting the spec.
 - The code changed since the report and the defect is gone: `fixed`, naming the commit.
-- Too large (1.3, judged per finding): `not fixed: needs /frg:research "<it in words>" (STOP 1)`. Where 1.3 returns `user gate fix-scope`: attended, ask; autonomous, `ask`, with what the repair changes as the consequence.
+- Too large (1.3, judged per finding): `not fixed: needs /frg:light "<it in words>" (STOP 1)`. Where 1.3 returns `user gate fix-scope`: attended, ask; autonomous, `ask`, with what the repair changes as the consequence.
 - One of its files holds an uncommitted edit of the user's: ask; autonomous: `not fixed`, naming the file.
 
 **One cause**: findings with the same root cause are one fix, with one diagnosis that names all their ids.

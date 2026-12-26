@@ -256,8 +256,8 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 
 ### Question 9: Delivery Mode
 "How should features be delivered?"
-- **Conductor** (recommended, default) — name a task or a ticket and the session runs the whole spec cycle (`/frg:conduct`, one subagent per phase), research first. You approve each spec, plan and pull request before it opens; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes. Writes `DELIVERY_MODE: "autonomous"`.
-- **Manual** — you run each command by hand; every command stops at its gates and questions, and you approve each spec, plan and breakdown. Writes `DELIVERY_MODE: "interactive"`.
+- **Conductor** (recommended, default) — the full path (on request, and for a roadmap) runs by itself (`/frg:conduct`, one subagent per phase). You approve each spec, plan and pull request before it opens; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes. Writes `DELIVERY_MODE: "autonomous"`.
+- **Manual** — you run each command of the full path by hand; each stops at its gates and questions, and you approve each spec, plan and breakdown. Writes `DELIVERY_MODE: "interactive"`.
 
 **Conditional follow-ups (if Conductor):**
 - "Which points stay interactive?" (multi-select, default none; offer **All** first): `breakdown`, `fix`, the other point ids of `_autonomous-mode.md` → "Interactive Points". Store as `DELIVERY_GATES`, space-separated `<point>=interactive` pairs (empty string for none), or `all` when the user picks **All** (every point except `context`).
@@ -584,7 +584,7 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 1. Review the generated files, adjust if needed, and commit them with the installed .claude/ and scripts/forge/ (the audit counts code older than that commit as old)
 2. Run /frg:constitute to generate your project's constitution (the conductor will not start without it)
 3. [Existing projects only] Run /frg:onboard to generate comprehensive codebase documentation
-4. Start working: Conductor mode: name your first task or ticket in a new session; Manual mode: /frg:research "your first feature"
+4. Start working: name your first task or ticket in a new session (it runs /frg:light)
 ```
 
 2. After the summary, write `.claude/setup-complete` (a missing one means an interrupted setup):

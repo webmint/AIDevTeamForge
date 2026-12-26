@@ -15,7 +15,7 @@ Breaks an approved plan into ordered tasks with dependencies and agents.
 
 ## Prerequisites
 
-1. `spec.md` is Approved; otherwise STOP: "Run `/frg:specify` first, then get it approved." A change spec (`**Type**: change`) has no plan and no breakdown: STOP: "Run `/frg:fix specs/<directory>` once the change spec is approved."
+1. `spec.md` is Approved; otherwise STOP: "Run `/frg:specify` first, then get it approved." A change spec (`**Type**: change`) has no plan and no breakdown: STOP: "Run `/frg:light specs/<directory>`."
 2. `plan.md` is Approved; otherwise STOP: "Run `/frg:plan` first, then get it approved."
 3. The spec has not changed since the plan: run `python3 scripts/forge/spec_lint.py hash specs/<directory>`; when its hash differs from the plan's `**Spec hash**:` line, STOP: "spec.md changed after the plan was written: run `/frg:plan specs/<directory>` again." A plan without the line passes. Autonomous mode: return `blocked` with `blockers: STOP 6 (spec changed after plan)`.
 4. `plan.md` has a `## Build Order`; otherwise STOP: "plan.md has no Build Order (a plan written before 1.70.9): run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan has no Build Order)`.

@@ -64,7 +64,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 - **Thinnest path first** applies to capabilities: the first capability goes through every part it needs, each thinly, before any capability widens. The agreement leaf comes before it.
 - **Across parts**, the leaf that provides blocks the leaf that consumes (the back end's sign-in blocks the front end's sign-in screens).
 - **Outside work** is still named in `Depends on:`, never made a leaf: a repository that is not in the list, provider console setup, secrets, access from another team. Deploy order across parts, which a link cannot hold (a merge is not a deploy), stays text in `Depends on:`.
-- **The size thresholds** apply to each leaf.
+- **The size** (PHASE 3) is judged for each leaf.
 
 ## The Agreement Leaf
 

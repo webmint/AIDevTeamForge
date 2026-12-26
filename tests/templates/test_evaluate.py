@@ -52,13 +52,14 @@ class EvaluateTest(unittest.TestCase):
         self.assertIn("nothing to compare with", read("scripts", "forge", "delivered-sizes.py"))
 
     def test_every_path_is_named_and_the_estimate_does_not_decide(self):
-        for path in ("directly", "/frg:fix", "/frg:light", "/frg:decompose", "/frg:conduct", "open"):
+        for path in ("directly", "/frg:fix", "/frg:light", "/frg:decompose", "open"):
             self.assertRegex(self.sizing, r"Likely path: <[^>]*%s" % re.escape(path))
         self.assertIn("the path is settled when the ticket is started, after its questions", self.text)
 
     def test_the_size_does_not_choose_the_path(self):
         rule = self.sizing.split("**The likely path**")[1].split("\n\n")[0]
         self.assertIn("decides after the questions", rule)
+        self.assertIn("`.claude/commands/_door.md` (read it)", rule)
         self.assertIn("neither lines nor files choose the path", rule)
         self.assertNotRegex(rule, r"\b(S|M|L)\b|\d")
 

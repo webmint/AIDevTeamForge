@@ -25,6 +25,7 @@ decompositions/
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
+    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only review.md, reviews/ and summary.md of the files below
     research-report.md             # Research report (/frg:research), written when the directory is created
     spec.md                        # Feature specification (/frg:specify)
     history.md                     # Request and the user's answers, word for word (Format 2 specs; /frg:specify, /frg:verify); append-only
@@ -67,7 +68,7 @@ docs/
 - **The ticket**: the key of the request (the arguments, or the roadmap row in autonomous mode), matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json` when it is set and `ISSUE_TRACKER` is not `none`. A match that names a standard, an algorithm or an encoding (`SHA-256`, `UTF-8`, `ISO-8601`), that the tracker does not know, that only names a built feature to rework, or that stands only inside a file the request names or in its path, is not a key. One feature has exactly one ticket: when the request holds several keys, ask which one names the feature; a remediation request (`/frg:specify` 0.4) takes the first issue it names, unasked. **Autonomous mode** (`_autonomous-mode.md`, point `ticket`): for any other request never chosen: return `blocked (user gate ticket)` with the keys found, before creating anything. No key: the number form.
 - **The key in names**: in directory and branch names a GitHub key `#123` is written `GH-123` (`specs/GH-123-user-report/`): a `#` in a path starts a shell comment. Every other key is written as the tracker writes it. Text keeps the tracker's form (`#123` in a spec, a commit message, a PR description).
 - **The spec branch** is `spec/<directory name>`.
-- **Created by** `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
+- **Created by** `/frg:light`, or by `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
 - Existing directories keep their names; both forms are valid everywhere.
 - Feature name part: lowercase kebab-case, 2-4 words
 
@@ -84,13 +85,12 @@ docs/
 
 ## Feature Size
 
-A net for a request that came through too large. No word limits, no hard stop: a signal leads to one question.
+The net of the full path for a request that came through too large (the light path counts as `/frg:light` → "The Size" says; the record below is the same). No word limits, no hard stop: a signal leads to one question.
 
 | Kind of spec (`**Type**:`) | Signal |
 |---|---|
 | Feature | `SCOPE_MIN_PARTS` (3) or more parts that can be delivered and checked separately, or more than `SCOPE_MAX_CRITERIA` (20) acceptance criteria |
 | Structural | more than `SCOPE_MAX_AREA_ROWS` (15) rows in "Affected Areas" (a row naming many files counts once), or `SCOPE_MIN_LAYERS` (3) or more layers at once (database, API, interface, another module) |
-| Change | none: a change spec has no Size Check (it passed the small-change signal, `_specify-checks.md` → "Small Change") |
 
 The thresholds are starting values, kept as constants in `scripts/forge/spec_lint.py`; the numbers here follow them. The script counts criteria and rows; the agent judges parts and layers.
 
@@ -99,7 +99,7 @@ The thresholds are starting values, kept as constants in `scripts/forge/spec_lin
 - **When a signal fires**: say which, with the numbers. With two or more parts, ask with `AskUserQuestion`: "divide it with `/frg:decompose`", naming the parts, or "keep it whole", each with what it brings and risks. Dividing is (Recommended) when `/frg:decompose` → "When to divide" holds, else keeping it whole; give the reason. The user decides. With fewer than two parts there is nothing to divide along: say so with the signals, record "whole" and go on.
 - **Autonomous mode** (`_autonomous-mode.md`, point `scope`), two or more parts: never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
 - **Recording the answer**: the options as offered, then the user's answer in the user's words: `/frg:research` in the report's "Size" section, `/frg:specify` as a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record").
-- **The record** is one line, in the spec's header, or in the report's "Size" section while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
+- **The record** is one line, in the header of the spec or the light plan, or in the report's "Size" section while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
   - `**Scope**: whole, <reason>`: the request goes on.
   - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts.
   - `**Scope**: part 1 of <m>`: from before 1.82.0, also when that report's "Split" section holds the answer; the part goes on.
@@ -224,6 +224,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ## File Lifecycle
 
 ```
+/frg:light    → creates specs/<KEY|NNN>-name/ with light-plan.md and its spec branch; writes review.md, reviews/accepted.md and summary.md there, docs/, and squashes its commits
 /frg:research  → displays report in console; when saved (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
@@ -233,7 +234,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates and commits spec.md's status and MEMORY.md; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
 /frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
 /frg:report-bug   → creates bugs/NNN-description.md
-/frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
+/frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given)
 /frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
 /frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed); with a tracker, creates issues and their links after confirmation
 /frg:evaluate     → creates decompositions/YYYY-MM-DD-evaluation.md (not committed; standalone, not in workflow chain); changes nothing in the tracker
@@ -245,8 +246,11 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ### Spec Status (in spec.md header)
 - `Draft` — initial creation, not yet approved
 - `Approved` — user approved, ready for /frg:plan
-- `In Progress` — a change spec that `/frg:fix` has built and `/frg:verify` has not yet accepted; the spec of a feature with tasks stays `Approved` until then, and its task index shows the progress
+- `In Progress` — a change spec (`**Type**: change`, from before 1.82.0) that `/frg:fix` has built and `/frg:verify` has not yet accepted; the spec of a feature with tasks stays `Approved` until then, and its task index shows the progress
 - `Complete` — all acceptance criteria verified
+
+### Light Plan Status (in light-plan.md header)
+- `Open` — being read, asked or planned; `Approved by user (<date>)` — may be built; `Complete` — reviewed and closed. The `**Next**:` line names the step
 
 ### Plan Status (in plan.md header)
 - `Draft` — written or rewritten by /frg:plan, not yet approved

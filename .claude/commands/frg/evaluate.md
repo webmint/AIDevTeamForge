@@ -109,14 +109,14 @@ For each ticket:
 
 **No size.** An estimate made on an open text comes out too small, because it holds only what the text names. So with low confidence write `none` as the size: give what you counted under "Why", and ask what decides the size, the most decisive question first, each with what its answers would make of it. One exception: what is counted already reaches L; then the size is L, and the questions stay.
 
-**The likely path** is a forecast: the door, which every ticket passes when it is started, decides after the questions. Only text, colour or spacing (no logic, stored data, contract or permission), and a question or an investigation: `directly`. Something broken, with one cause and no design decision: `/frg:fix`. All other work takes one of three paths: `/frg:light`; `/frg:decompose`, when it holds parts that can be delivered apart or that wait for different things outside; `/frg:conduct`, the full pipeline, for which this section has no rule. Size is information: neither lines nor files choose the path. No size: `open`.
+**The likely path** is a forecast of what `.claude/commands/_door.md` (read it) will say; the light path then decides after the questions whether to divide. What the door changes on the spot, a question and an investigation: `directly`. Something broken: `/frg:fix`. Everything else: `/frg:light`, or `/frg:decompose` when `.claude/commands/frg/light.md` → "The Size" gives "offer to divide": neither lines nor files choose the path. No size: `open`.
 
 The block for each ticket, every line present:
 
 ```
 ### <key or number> <title>
 Size: <S | M | L | none> · files <n | -> · lines <n | -> · confidence <high | medium | low>
-Likely path: <directly | /frg:fix | /frg:light | /frg:decompose | /frg:conduct | open>
+Likely path: <directly | /frg:fix | /frg:light | /frg:decompose | open>
 Why: <the counted places with their numbers, the finished tickets compared with and their sizes, the reason for moving away from them; for `/frg:decompose` the parts, and what each one waits for>
 Unclear: <what a user or operator would notice and the text does not say: each as a question with the answer you recommend and what in the code or the text supports it | nothing>
 Depends on: <tickets of the list, work outside this repository, each with the reason | nothing>

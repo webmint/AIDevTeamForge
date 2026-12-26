@@ -32,7 +32,7 @@ The final review of a finished feature: specialist agents for security, performa
 Proceeding with review of current state.
 ```
 
-**Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. `<PLAN>` is the spec's Decisions and its `history.md` answers, `<PROOF>` the test decision in its criteria or Decisions. `/frg:fix` Phase 6 was the code review.
+**Change spec** (`**Type**: change`, built by `/frg:fix` before 1.82.0): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. `<PLAN>` is the spec's Decisions and its `history.md` answers, `<PROOF>` the test decision in its criteria or Decisions. `/frg:fix` Phase 6 was the code review.
 
 ## PHASES 2–5: The Review and Its Report
 

@@ -131,5 +131,5 @@ When `.docs-run/` exists, delete it (`rm -rf .docs-run`), also after a continued
 ### Next Steps:
 1. Review the documents: "Not known" lines under "Not here" are questions the code does not answer
 2. Commit `docs/`, `.claude/quality-profile.json` and `.claude/memory/MEMORY.md`: `/frg:refresh-docs` compares against that commit
-3. Start working: name your first task (Conductor mode) or run `/frg:research "your first feature"`
+3. Start working: name your first task in a new session (`/frg:light`)
 ```

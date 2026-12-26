@@ -58,14 +58,14 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 | wave | `frg:implement W<n>` (one runner per wave, in order; `next` names the wave) | `MODEL_LIGHT` | medium |
 | review | `frg:review specs/<KEY|NNN>-*` | `MODEL_DO` | medium |
 | verify | `frg:verify specs/<KEY|NNN>-*` | `MODEL_THINK` | high |
-| fix | `frg:fix` with all findings of a round (a report with ids, bug files, or lines in words), a CI failure in words, or `specs/<KEY|NNN>-*` (a change spec) | `MODEL_DO` when each finding names its root cause or for a change spec, else `MODEL_THINK` | medium / high |
+| fix | `frg:fix` with all findings of a round (a report with ids, bug files, or lines in words) or a CI failure in words | `MODEL_DO` when each finding names its root cause, else `MODEL_THINK` | medium / high |
 | closing | `frg:finalize specs/<KEY|NNN>-*` | `MODEL_DO` | medium |
 | rebase | no command: `_autonomous-mode.md` → "Rebase Runner" (only after a conflict) | `MODEL_DO` | medium |
 | pr-open | no command: `_autonomous-mode.md` → "Pull Requests" ("Merge" says when) | `MODEL_DO` | low |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" | `MODEL_DO` | medium |
 
 - Every runner is a `runner` subagent. Unknown here, or `.claude/agents/runner.md` is not Forge's (no `# Forge-owned`): `general-purpose`, and tell the user: restart, run `update.sh`, or rename theirs.
-- A change spec runs specify, fix, review, verify, closing.
+- A change spec (before 1.82.0): built: review, verify, closing; else the user runs `/frg:light specs/<directory>`.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
 

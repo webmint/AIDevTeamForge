@@ -64,7 +64,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    - [each open question of the spec, or plan row, that is the user's to give: the value, the setting that reads it, what does not work without it]
 
    ### Known and left
-   - [each serious defect the user left or made its own feature (source `serious defect` in `history.md` or an older spec's Request section); the latter with its `/frg:research`]
+   - [each serious defect the user left or made its own feature (source `serious defect` in `history.md` or an older spec's Request section); the latter with its `/frg:light`]
 
    ### Structural follow-ups
    - [from `review.md`: the Warning and follow-up items of "Structural Check" and every item of "Follow-ups", seam first]

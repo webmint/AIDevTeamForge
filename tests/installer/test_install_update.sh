@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48098 ;; setup-wizard.md) echo 39948 ;;
-    conduct.md) echo 23916 ;;
+    audit.md) echo 48098 ;; setup-wizard.md) echo 39891 ;;
+    conduct.md) echo 23912 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -50,7 +50,7 @@ for f in "$TPL/.claude/commands/"*.md "$TPL/.claude/commands/frg/"*.md; do
   [ "$size" -gt "$cap" ] && over="$over $n($size>$cap)"
   [ "$cap" -gt "$CMD_BUDGET" ] && [ "$size" -le "$CMD_BUDGET" ] && stale="$stale $n"
 done
-check "the size check measured the 20 commands in frg/ (found $measured)" '[ "$measured" = 20 ]'
+check "the size check measured the 21 commands in frg/ (found $measured)" '[ "$measured" = 21 ]'
 check "no command file over its size ceiling:${over:- none}" '[ -z "$over" ]'
 check "no ceiling kept for a file back within the budget:${stale:- none}" '[ -z "$stale" ]'
 
@@ -88,17 +88,18 @@ check "no python caches installed" '[ -z "$(find "$P2" -name __pycache__ -o -nam
 check "binding init + validate" '(cd "$P2" && python3 scripts/forge/quality_profile.py validate >/dev/null 2>&1)'
 check "binding consumers hold" '(cd "$P2" && python3 scripts/forge/quality_profile.py consumers >/dev/null 2>&1)'
 check "release.md not installed" '[ ! -f "$P2/.claude/commands/release.md" ]'
+check "light command, its plan form and the door installed" '(for f in frg/light _light-plan _door; do [ -f "$P2/.claude/commands/$f.md" ] || exit 1; done)'
 check "review-pr command installed" '[ -f "$P2/.claude/commands/frg/review-pr.md" ]'
 check "decompose command installed" '[ -f "$P2/.claude/commands/frg/decompose.md" ]'
 check "evaluate command and its script installed" '[ -f "$P2/.claude/commands/frg/evaluate.md" ] && [ -x "$P2/scripts/forge/delivered-sizes.py" ]'
-check "20 commands installed under frg/" '[ "$(ls "$P2/.claude/commands/frg/"*.md | wc -l | tr -d " ")" = 20 ]'
+check "21 commands installed under frg/" '[ "$(ls "$P2/.claude/commands/frg/"*.md | wc -l | tr -d " ")" = 21 ]'
 check "no file the manifest lists as removed is installed" '! jq -r ".removed.files[].path" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -e "$P2/$f" ] && echo "$f"; done | grep -q .'
 check "templateOwned lists exactly the commands in frg/" '[ "$(jq -r ".templateOwned.patterns[]" "$TPL/.claude/template-manifest.json" | grep "^\.claude/commands/frg/" | sort)" = "$(cd "$TPL" && ls .claude/commands/frg/*.md | sort)" ]'
 check "every removed command with a new home names a file Forge ships" 'jq -r ".removed.files[] | .movedTo // empty" "$TPL/.claude/template-manifest.json" | while IFS= read -r f; do [ -f "$TPL/$f" ] || exit 1; done'
 check "every template .gitignore line is in the installed .gitignore" '(while IFS= read -r l; do [ -z "$l" ] || grep -qxF -- "$l" "$P2/.gitignore" || exit 1; done < "$TPL/.gitignore")'
 check "maintainer ignore lines not installed" '! grep -qxE "\.idea/|\.npm-cache/" "$P2/.gitignore"'
 check "research/ not installed" '[ ! -d "$P2/research" ]'
-GUARDED="audit breakdown conduct implement fix plan review-pr review security specify verify"
+GUARDED="audit breakdown conduct implement fix light plan review-pr review security specify verify"
 check "constitution guards check a string the stub contains" 'grep -q "to populate_" "$TPL/.claude/templates/constitution.template.md" && for c in $GUARDED; do grep -qF "\`to populate_\`" "$P2/.claude/commands/frg/$c.md" || exit 1; done'
 check "no guard checks the old backtick-less string" '! grep -lF "contains \`_Run /constitute to populate_\`" "$P2/.claude/commands/"*.md "$P2/.claude/commands/frg/"*.md >/dev/null'
 # update.sh on settings.json shapes with no local hook paths must not stop (set -e, pipefail)

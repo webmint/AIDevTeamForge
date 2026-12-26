@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Autonomous Mode: Rules for Conductor Runs
 
-Referenced by `/frg:conduct` and by every command that has an interactive point. Interactive delivery (manual mode) waits for the user at every gate and question; a missing `DELIVERY_MODE` means it. Autonomous delivery (the setup wizard's default, "Conductor"): `/frg:conduct` runs the spec cycle one subagent per phase, the main session acts as its conductor when the user asks for work (`.claude/hooks/forge/conductor-start.py`), and the runners decide where the commands would ask, as each step's **Autonomous mode** line and the rules below say. The user approves every spec, plan (`_approval.md`) and, unless `PR_APPROVAL` is `auto`, pull request before it opens, and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
+Referenced by `/frg:conduct` and by every command that has an interactive point. Interactive delivery (manual mode) waits for the user at every gate and question; a missing `DELIVERY_MODE` means it. Autonomous delivery (the setup wizard's default, "Conductor"): `/frg:conduct` runs the spec cycle one subagent per phase, the main session is its conductor when work takes the full path (`_door.md`), and the runners decide where the commands would ask, as each step's **Autonomous mode** line and the rules below say. The user approves every spec, plan (`_approval.md`) and, unless `PR_APPROVAL` is `auto`, pull request before it opens, and is otherwise consulted only for STOP conditions and for the points the project keeps interactive.
 
 ## When It Applies
 
@@ -56,7 +56,6 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `spec-type` | `/frg:specify` Phase 1.6 | An unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
 | `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)` |
-| `small-change` | `_specify-checks.md` → "Small Change" | Signal holds: `blocked (user gate small-change)` |
 | `existing-spec` | `/frg:research` Phase 1 step 7 | Return `blocked (existing spec …)` |
 | `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |
 | `clarify` | `_specify-checks.md` → "Decision Points"; `_plan-checks.md` → "Open Decisions" | Sources of truth first, else the recommended option |
@@ -72,7 +71,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `defect` | `_serious-defect.md` (`/frg:review`, `/frg:verify`, `/frg:fix`) | A serious defect that no criterion forbids: an `ask` line; the user answers |
 | `bugs` | `_verify-issues.md` (`/frg:verify` Phase 9) | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
 | `fix-scope` | `/frg:fix` 1.3 | A far-reaching repair: the user is asked; larger: STOP 1 |
-| `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` (a change spec) | Self-confirm on evidence; else STOP 6 |
+| `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
 | `research-save` | `/frg:research` Phase 5 | Save without asking |
 

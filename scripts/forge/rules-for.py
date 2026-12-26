@@ -265,7 +265,7 @@ def spec_files(prompt, root):
         base = os.path.join(root, folder)
         tasks = os.path.join(base, "tasks")
         names = sorted(os.listdir(tasks)) if os.path.isdir(tasks) else []
-        for path in [os.path.join(base, n) for n in ("spec.md", "plan.md")] + [os.path.join(tasks, n) for n in names]:
+        for path in [os.path.join(base, n) for n in ("spec.md", "plan.md", "light-plan.md")] + [os.path.join(tasks, n) for n in names]:
             if path.endswith(".md") and os.path.isfile(path):
                 with open(path, encoding="utf-8", errors="replace") as handle:
                     text += handle.read() + "\n## -\n"

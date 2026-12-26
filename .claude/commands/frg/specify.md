@@ -1,6 +1,6 @@
 # /frg:specify — Feature Specification
 
-Turns a request that `/frg:research` has investigated into an unambiguous, reviewable spec for a feature or change.
+Turns a request that `/frg:research` has investigated into an unambiguous, reviewable spec: the full path (`/frg:light` needs none).
 
 ## Usage
 ```
@@ -31,7 +31,7 @@ A new spec, of any type, size or source, starts from the finished `/frg:research
    - a directory without a `spec.md` whose report covers this request: its Request block states it, or in a report from before 1.82.0 its `**This part**:` line does;
    - the directory of the current `spec/<directory>` branch, when it has a `spec.md`: ask whether the request revises that spec. No: a new feature, and it has no directory.
 2. **Divided** (a `**Scope**: divided` line in its spec or report; `.claude/storage-rules.md` → "Feature Size"): stop as that section says.
-3. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2.
+3. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2. A change spec (`**Type**: change`, from before 1.82.0) that is not built: stop: "`/frg:light specs/<directory>` builds it."
 4. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in ("none" is an answer), in any language. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
 5. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
    ```
@@ -107,13 +107,9 @@ Prior art is behavioural: it records what the product already does and whether t
 
 ## PHASE 1.6: Spec Type
 
-Read `.claude/commands/_specify-checks.md` → "Small Change" and apply it. Then set the type:
+### Spec type: feature or structural
 
-### Spec type: feature, structural or change
-
-A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change goes through a change spec or its own feature spec) or stays a feature spec.
-
-A spec is a **change** spec when the user chose it at the small-change check above. Its Current State is Now, quoted from the code; its acceptance criteria are After; its Affected Areas lists the files. It runs no gate (`_independent-gate.md`), no `/frg:plan` and no `/frg:breakdown`, and no Size Check: once approved, `/frg:fix` builds it, then `/frg:review`, `/frg:verify` and `/frg:finalize` run as for any spec.
+A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change is a task of its own) or stays a feature spec.
 
 A structural spec runs a lean pipeline (`_independent-gate.md` → "When It Runs"): fewer plan-gate lenses and no breakdown-gate. Everything else runs as for a feature spec.
 
@@ -243,11 +239,11 @@ Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs
 
 ## PHASE 5: User Approval
 
-**HARD GATE**: The spec MUST be approved before proceeding to `/frg:plan` (a change spec: `/frg:fix`).
+**HARD GATE**: The spec MUST be approved before proceeding to `/frg:plan`.
 
 Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/frg:conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
 - the spec's path and, for a `**Format**: 2` spec, its `## 1. Summary`;
 - each value the run picked within an answer or the request, with the answer it came from (its `Q-N` in brackets) or "the request";
 
-Once approved, the user runs `/frg:plan` (a change spec: `/frg:fix specs/<KEY|NNN>-*`).
+Once approved, the user runs `/frg:plan`.
 
