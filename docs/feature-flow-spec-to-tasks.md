@@ -10,7 +10,7 @@ This page explains the first half of building a feature on that path: how a requ
  request: "add CSV export to the orders page" (ticket PROJ-123)
     │
     ▼
- /frg:research ── report in the console ── size check ── save it? ─► specs/PROJ-123-csv-export/research-report.md
+ /frg:research ── reads the code ── forms the task with you ─► specs/PROJ-123-csv-export/research-report.md
     │                                                    + branch spec/PROJ-123-csv-export
     ▼
  /frg:specify ── prior art ── questions to you ── spec.md ── size check (divide?)
@@ -48,7 +48,7 @@ Everything a feature produces lives in one directory under `specs/`, and work ha
 
 | File | Written by | What it is |
 |------|-----------|------------|
-| `research-report.md` | `/frg:research` (when saved) | What already exists for the request |
+| `research-report.md` | `/frg:research` | What already exists for the request |
 | `spec.md` | `/frg:specify` | What must be built: acceptance criteria, scope, decisions |
 | `history.md` | `/frg:specify`, later `/frg:verify` | Your request and every answer you gave, word for word; only appended to |
 | `plan.md` | `/frg:plan` | How it will be built |
@@ -76,15 +76,15 @@ Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
 **Web research only on signals.** It searches outside the codebase only when the request involves something the project does not have yet: a new library, a new third-party service, an architectural pattern not present in the code, an unfamiliar technology, or a performance technique that needs benchmarks; and when a claim that a decision will rest on comes from Claude's knowledge and not from the code (a rule of a trade or of law, how an outside service behaves). Such a claim is looked up in the primary source: confirmed, the report cites it; refuted, the point is corrected or dropped; with no source it is marked `unverified`. For a new library or pattern it lists the alternatives a reasonable team would choose here, with facts about each, still without picking one.
 
-**The report** is printed in the console: the request word for word, a summary, the existing code, a "Definitions and Copies" table, what is missing and what builds on it, what must change with counted places, what is needed from outside, the package checks, page, session and build facts, the open points, the constitution constraints, and external research when it ran. It records the commit it investigated (`Investigated at`) and the paths it searched, so later commands can tell whether the code has changed since.
+**The report** holds the request word for word, the task as you confirmed it with your answers, a summary, the existing code, a "Definitions and Copies" table, what is missing and what builds on it, what must change with counted places, what is needed from outside, the package checks, page, session and build facts, the open points, the constitution constraints, and external research when it ran. It records the commit it investigated (`Investigated at`) and the paths it searched, so later commands can tell whether the code has changed since.
 
-**Size check.** After the report it runs the size check (see [Feature size](#feature-size-and-dividing) below), on the items your request lists, or its behaviours when it lists none. When a signal fires you choose between dividing the request with `/frg:decompose` and keeping it whole. Your answer is added to the report as a `## Size` section. "Divide" saves the report without asking again and starts `/frg:decompose specs/<directory>`, which takes over what was found.
+**Forming the task.** The same as on the [light path](light-path.md#what-happens), in one place for both: questions on what the report left open, one at a time, then the task told back in your words, how much it reaches, and one recommended way. A task that came from the light path is confirmed already and is not asked again. When you only wanted to know something, say so: the report is printed and nothing is kept.
 
-**Saving.** It asks: "Save this research as feature `specs/<directory>/`?" It recommends Yes, because `/frg:specify` starts only from a saved report. The file is written to the feature directory while the code is read. Yes creates or checks out `spec/<directory>` (on a branch that is neither the default nor this feature's, it asks whether to start from the default branch, recommended, or from the current one), and commits it alone (`[WIP] Research: <directory>`). No takes the file back and leaves the report in the console only; you can still ask to save it. After Yes it ends with the next command to paste: `/frg:specify specs/<directory>`.
+**Saving.** Your confirmation saves the report, with your answers in its Request block: it creates or checks out `spec/<directory>` (on a branch that is neither the default nor this feature's, it asks whether to start from the default branch, recommended, or from the current one) and commits the report (`[WIP] Research: <directory>`). It ends with the next command: `/frg:specify specs/<directory>`, or `/frg:decompose specs/<directory>` when you chose to divide.
 
 Its only writes are that report, its directory, its branch and that one commit.
 
-Source: `.claude/commands/frg/research.md`, `.claude/commands/_research-report.md`
+Source: `.claude/commands/frg/research.md`, `.claude/commands/_task-forming.md`, `.claude/commands/_research-report.md`
 
 ## /frg:specify: decide what must be built
 
@@ -142,14 +142,14 @@ Source: `.claude/commands/frg/specify.md`, `.claude/commands/_writing.md` ("Spec
 
 ### Feature size and dividing
 
-On the full path the size check is the net for a request that is too large; [the light path](light-path.md) counts by its own rule. There are no word limits and no hard stop; there is a **signal**:
+The way is chosen while the task is formed ([the scale](light-path.md#the-scale)). The size check of `/frg:specify` is the net for a request that turns out too large. There are no word limits and no hard stop; there is a **signal**:
 
 | Spec type | The signal fires when |
 |-----------|----------------------|
 | feature | 3 or more parts that can be delivered and checked separately, or more than 20 acceptance criteria |
 | structural | more than 15 rows in Affected Areas, or 3 or more layers at once |
 
-A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report; `/frg:specify` runs it once the criteria are written. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains.
+A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:specify` runs it once the criteria are written, unless you decided the size before. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains.
 
 When a signal fires you see which, with the numbers, and choose: divide with `/frg:decompose`, or keep it whole. Dividing is recommended when the work is very large and what it builds on does not exist yet, or its parts wait for different things outside. Keeping it whole is a normal answer. With fewer than two parts there is nothing to divide and you are only told the numbers. "Divide" starts `/frg:decompose` from the report, the spec and your answers. The request counts as divided only once you accept the parts (`**Scope**: divided` in the spec or the report). From then on it is finished here and its parts are the work: research, specify and the conductor name the parts and stop. When you keep it whole, cancel or there is only one part, that is recorded (`**Scope**: whole`) and the work goes on where it stopped. A choice already recorded is not asked again. Reports and specs from before 1.82.0 may still cover one part of a split (`**This part**:`, `**Scope**: part 1 of <m>`); they go on as they are.
 

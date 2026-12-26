@@ -29,7 +29,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (35 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (36 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
@@ -44,7 +44,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.
 - `_multi-task-continuation` runs the next task of a wave.
-- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_scout` says how the code is read for a request, `_research-report` holds the form of the report.
+- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_scout` says how the code is read for a request, `_task-forming` how the task is formed with the user, `_research-report` holds the form of the report.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.

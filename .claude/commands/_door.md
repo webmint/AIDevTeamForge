@@ -8,7 +8,7 @@ Read by the main session when somebody names work to be done (a ticket, a reques
 
 ## 1. What Is There Already
 
-Look at the ticket's directories in `specs/`, and at that of the branch `spec/<directory>` when the request goes on with it. None: section 2. Several: an unfinished one counts before a finished one. The first row that fits gives the one next step.
+Look at the ticket's directories in `specs/`, and at that of the branch `spec/<directory>` when the request goes on with it. None: section 2. Several: an unfinished one counts before a finished one. The first row that fits gives the one next step. Unfinished work in a new session: `_task-forming.md` section 5 first.
 
 | State | Seen by | Next step |
 |---|---|---|
@@ -37,7 +37,7 @@ Start a command with the Skill tool, not by reading its file: only an invoked co
 
 ## 3. The Full Path
 
-- `DELIVERY_MODE` in `.claude/project-config.json` is `autonomous`: read `.claude/commands/frg/conduct.md` and follow it with the request and the directory.
+- `DELIVERY_MODE` in `.claude/project-config.json` is `autonomous`: read `.claude/commands/frg/conduct.md` and follow it with the request and the directory. Its runners cannot ask: a task that nobody has confirmed, with the user here, starts as `/frg:light "<the user's words>, on the full path"`, which forms it and hands over.
 - Otherwise the command after the last one that left its file. Nothing, or no report with a filled `**Request (verbatim)**` block (a light task's has none): `/frg:research`. A report: `/frg:specify`. An approved spec: `/frg:plan`. An approved plan: `/frg:breakdown`. Open tasks: `/frg:implement`. All tasks `Complete`, or a built change spec (`In Progress`): `/frg:review`, then `/frg:verify`, then `/frg:finalize`.
 
 ## 4. The Scale
@@ -50,5 +50,7 @@ By the product files that a task changes or creates, without tests, documents, g
 | middle | up to 25 | light |
 | large | up to 60 | light |
 | very large | more | the foundation exists: the full path; what the work builds on does not exist: divide with `/frg:decompose` |
+
+Very large: a missing part on which other missing parts build counts for dividing, not against it. The user sees both ways and chooses (`_task-forming.md` section 3).
 
 **Reading a scout's count**: a scout names fewer files than are changed in the end, so from 30 named files on the task is very large.

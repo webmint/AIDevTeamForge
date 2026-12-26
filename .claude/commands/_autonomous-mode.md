@@ -50,15 +50,16 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 
 | Point | Where | Gist |
 |-------|-------|------|
-| `branch` | `/frg:research` Phase 5 "If yes" item 2 | A new spec branch starts from `DEFAULT_BRANCH` |
+| `branch` | `/frg:research` Phase 5 item 2 | A new spec branch starts from `DEFAULT_BRANCH` |
 | `default-branch` | `/frg:specify` 0.2 | Use `DEFAULT_BRANCH`; never ask |
 | `audit-gate` | `/frg:specify` 0.4; `/frg:research` Phase 1 step 10 | Audit due: STOP 8 |
 | `spec-type` | `/frg:specify` Phase 1.6 | An unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
-| `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)` |
+| `task` | `_task-forming.md` section 6 (`/frg:research` Phase 5) | No confirmed task and an open point of intent: `blocked (user gate task)` |
+| `scope` | `_task-forming.md` section 6; `.claude/storage-rules.md` → "Feature Size" (`/frg:specify` Phase 4) | Too large: `blocked (user gate scope)` |
 | `existing-spec` | `/frg:research` Phase 1 step 7 | Return `blocked (existing spec …)` |
 | `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |
-| `clarify` | `_specify-checks.md` → "Decision Points"; `_plan-checks.md` → "Open Decisions" | Sources of truth first, else the recommended option |
+| `clarify` | `_specify-checks.md` → "Decision Points"; `_plan-checks.md` → "Open Decisions" | Sources of truth first, else the recommended option; intent: `task` |
 | `specify` | `_approval.md` → "Conductor Mode" (`/frg:specify` Phase 5) | Never self-approved: the user answers the items |
 | `plan` | `_approval.md` → "Conductor Mode" (`/frg:plan` Phase 3) | Never self-approved: the user answers the items. A name or boundary test that `/frg:breakdown` adds is no new plan; its run report lists it |
 | `pr` | "Pull Requests" below; the closing prompt (`/frg:conduct` → "Reference Prompts") | Always `blocked (user gate pr)`; the conductor asks or, with `PR_APPROVAL` `auto`, opens |
@@ -73,7 +74,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `fix-scope` | `/frg:fix` 1.3 | A far-reaching repair: the user is asked; larger: STOP 1 |
 | `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` | Self-confirm on evidence; else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
-| `research-save` | `/frg:research` Phases 2 and 5 | Save without asking |
+| `research-save` | `/frg:research` Phase 2 | Reuse the directory without asking |
 
 ## Self-Approval at a HARD GATE
 

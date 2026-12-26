@@ -85,7 +85,7 @@ docs/
 
 ## Feature Size
 
-The net of the full path for a request that came through too large (the light path judges by what the code lacks: `/frg:light` → "The Way"; a division is recorded the same). No word limits, no hard stop: a signal leads to one question.
+The net of `/frg:specify` for a request that came through too large. Before that the way is chosen while the task is formed (`_task-forming.md` section 3), with the same record. No word limits, no hard stop: a signal leads to one question.
 
 | Kind of spec (`**Type**:`) | Signal |
 |---|---|
@@ -94,16 +94,16 @@ The net of the full path for a request that came through too large (the light pa
 
 The thresholds are starting values, kept as constants in `scripts/forge/spec_lint.py`; the numbers here follow them. The script counts criteria and rows; the agent judges parts and layers.
 
-- **Where**: `/frg:research` after it shows its report, before the save question, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded ("The record") is not asked again.
-- **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec (at `/frg:research`, a request that names no behaviour change) whose signal is its layers, the parts are its layers.
+- **Where**: `/frg:specify`, once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded ("The record") is not asked again.
+- **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec whose signal is its layers, the parts are its layers.
 - **When a signal fires**: say which, with the numbers. With two or more parts, ask with `AskUserQuestion`: "divide it with `/frg:decompose`", naming the parts, or "keep it whole", each with what it brings and risks. Dividing is (Recommended) when `/frg:decompose` → "When to divide" holds, else keeping it whole; give the reason. The user decides. With fewer than two parts there is nothing to divide along: say so with the signals, record "whole" and go on.
 - **Autonomous mode** (`_autonomous-mode.md`, point `scope`), two or more parts: never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
-- **Recording the answer**: the options as offered, then the user's answer in the user's words: `/frg:research` in the report's "Size" section, `/frg:specify` as a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record").
-- **The record** is one line, in the header of the spec or the light plan, or in the report's "Size" section while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
+- **Recording the answer**: the options as offered, then the user's answer in the user's words, as a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record").
+- **The record** is one line, in the header of the spec or the light plan, or of the report while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
   - `**Scope**: whole, <reason>`: the request goes on.
   - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts.
   - `**Scope**: part 1 of <m>`: from before 1.82.0, also when that report's "Split" section holds the answer; the part goes on.
-- **"Divide"** decides nothing yet. `/frg:research` saves its report, `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
+- **"Divide"** decides nothing yet. `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
 - **A divided item is finished here; its parts are the work.** No command goes on with it: name the file and its parts, and stop (an autonomous runner returns `blocked (divided: <file>)`). A request for one of its parts is that part's own work. Only the user takes a division back: the line then says `whole`.
 
 ## Task File Format
@@ -225,7 +225,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 
 ```
 /frg:light    → creates specs/<KEY|NNN>-name/ with light-plan.md, research-report.md and its spec branch; writes review.md, reviews/accepted.md and summary.md there, docs/, and squashes its commits
-/frg:research  → displays report in console; when saved (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
+/frg:research  → forms the task with the user on its report (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
 /frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-check.txt, breakdown-gate.md)

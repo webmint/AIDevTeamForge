@@ -78,7 +78,7 @@ Then **Current** goes on: before the push with "Merge", after the pull request `
 
 The same review, by the same keys. What differs:
 - **No conductor and no runners**: you do their steps. Before the push it runs after the squash; after the pull request there is a CI watch only when the user asks for one.
-- **The request** (before the push): `awk '/^## /{on=($0=="## Ticket")} on&&!/^## /' specs/<feature>/light-plan.md`.
+- **The request** (before the push): `awk '/^## /{on=($0=="## Ticket"||$0=="## Task")} on&&!/^## /' specs/<feature>/light-plan.md`.
 - **Current** and "Parked": there is no ledger. Nothing is written before the review; after a break `<report>` and "Resume" say where it stands, and findings without an outcome under the plan's Findings are still to be asked.
 - **Fix**: in this session, by `/frg:light` → "After every change from here on". Before the push then `wip-commits.py squash workspace --feature specs/<feature> --again` (wrapper mode: the source too, as the closing runner's Inputs say); after the pull request "Update". The outcomes go under the plan's Findings and, for those left, into `reviews/accepted.md`, before that commit.
 

@@ -12,11 +12,11 @@ Where it is kept follows the spec's format, never mixed:
 - **A `**Format**: 2` spec** (that header line; a new spec takes the format of the template in `/frg:specify`): `specs/<KEY|NNN>-*/history.md`; `/frg:specify` creates it in Phase 4. The request is read from exactly two places: the `**Request (verbatim)**` block of the feature's own `specs/<KEY|NNN>-*/research-report.md`, which item 2 then leaves there (not copied), and `history.md`, which holds every other item, a `research/YYYY-MM-DD-<slug>.md` report's block or Topic line included.
 - **An older spec**: its own `## Request (verbatim)` section, as below.
 
-- **The light path** (`/frg:light`): `## Ticket` and `## Answers` of its `light-plan.md`; an answer to a later question goes under Answers.
+- **The light path** (`/frg:light`): `## Ticket`, `## Task` and `## Answers` of its `light-plan.md`; an answer to a later question goes under Answers.
 
 "The request record" means that place. For a spec it holds, each as a quoted or fenced block:
 1. `$ARGUMENTS` exactly as `/frg:specify` received it, unless it is only a path.
-2. The `/frg:research` report's `**Request (verbatim)**` block (the run of `>` lines after the field), copied whole, labels included. A report from before this block existed: its `**Topic**:` line, labelled `research Topic line, not verbatim`.
+2. The `/frg:research` report's `**Request (verbatim)**` block (the run of `>` lines after the field), copied whole, labels included; it holds the task as the user confirmed it. A report from before this block existed: its `**Topic**:` line, labelled `research Topic line, not verbatim`.
 3. When the request names another file: the part of it that states the request, verbatim.
 4. Each Phase 2 clarification question as asked and the user's answer as given, as Q/A pairs.
 5. At the `/frg:specify` HARD GATE, a change request that adds or excludes scope: the user's words, dated.

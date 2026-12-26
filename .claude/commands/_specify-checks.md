@@ -20,7 +20,7 @@ A decision point is a choice that changes an acceptance criterion, an Out of Sco
 No choice is asked by both commands.
 
 **Settled, not asked.** A choice that one of these decides. The first three decide it only by naming the case, not by implying it or allowing two readings:
-- the whole request record (`_intent-check.md` → "The Request Record", items 1–6): the request and every answer recorded so far;
+- the whole request record (`_intent-check.md` → "The Request Record", items 1–6): the request, the task as confirmed and every answer recorded so far;
 - `constitution.md`, `CLAUDE.md` and `.claude/rules/`;
 - a fresh `/frg:research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer (before 1.82.0), and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its Codebase Findings (the Definitions and Copies table included) are facts, as below, and its Open Points settle nothing ("The report's Open Points");
 - an existing convention, only for a new instance of itself (the form of a new message, error, exit status or output format: its wording pattern and where it appears, not what a message for a new case names), when it applies with one outcome.
@@ -65,4 +65,4 @@ The question names both sides, each with its source and what follows from it. A 
 
 **Answers.** Each user answer is reflected in the spec as `_intent-check.md` → "The Request Record" says: in the criterion it decides or the Out of Scope line it gives, with a `DEC` line only when no criterion or Out of Scope line states it. A value picked within an answer's or the request's words, and a stated try count or interval, still get a `DEC` line, as "One number, not a range" says; so does every autonomous answer (Autonomous mode).
 
-**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open point from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"), the code included. When they do not answer it, take the recommended option; its Decision's why is `recommended, not settled (autonomous)`. A value only the user knows becomes an Open Question. A point under STOP 1 or 2 is a STOP. These answers are Decisions, never request-record entries.
+**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open point from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"), the code included. When they do not answer it: a point of intent (`_task-forming.md` section 1) goes back to the user (`blocked (user gate task)`, the questions in the run report's `## Questions`); of any other take the recommended option; its Decision's why is `recommended, not settled (autonomous)`. A value only the user knows becomes an Open Question. A point under STOP 1 or 2 is a STOP. These answers are Decisions, never request-record entries.

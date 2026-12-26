@@ -52,7 +52,7 @@ Use `DEFAULT_BRANCH` from `.claude/project-config.json`. Only when it is missing
 
 ### 0.3: The Spec Branch
 
-Check out `spec/<directory>`, creating it from the current branch when it is missing. A report outside `specs/`: first name the directory and create its branch as `/frg:research` Phase 2 item 1 and Phase 5 "If yes" item 2 say. The branch and the directory share the name, and the later commands find the feature by it.
+Check out `spec/<directory>`, creating it from the current branch when it is missing. A report outside `specs/`: first name the directory and create its branch as `/frg:research` Phase 2 item 1 and Phase 5 item 2 say. The branch and the directory share the name, and the later commands find the feature by it.
 
 ### 0.4: Audit Gate
 
@@ -92,7 +92,7 @@ Before doing ANY analysis, read these files for context:
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
 4. `docs/architecture.md` (`DOCS_LAYOUT` set: where `project-docs.py places` says), and the documents related to the request: `python3 scripts/forge/project-docs.py index` prints one line per document of `docs/` with what it covers, its sources and entry points. `stale` means the code changed since: check it in the code. No documents: rely on the codebase analysis of Phase 3
-5. The research report of 0.1. A `**This part**:` field (before 1.82.0) names the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale: bring the branch up to date (`git rebase <ref>`), then run `/frg:research` again. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
+5. The research report of 0.1; in a new session first `_task-forming.md` section 5. A `**This part**:` field (before 1.82.0) names the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale: bring the branch up to date (`git rebase <ref>`), then run `/frg:research` again. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
 
 ## PHASE 1.5: Prior Art
 

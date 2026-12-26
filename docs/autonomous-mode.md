@@ -120,11 +120,12 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 
 **Decided by the runner, and recorded.**
 
-- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan. A value only you know (an address, an account, the name of a key) is never filled in: it stays open and is asked at the approval.
+- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, a point of intent (what the work is for and what a user or a caller can observe) comes back to you; of any other the runner takes the recommended option and records it as a decision in the spec or the plan. A value only you know (an address, an account, the name of a key) is never filled in: it stays open and is asked at the approval.
 - Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. A new spec branch starts from `DEFAULT_BRANCH`.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
 - A stale research report in `/frg:specify`: the runner notes it for the approval summary and writes the spec from the request alone.
 - Several Jira sites and no `JIRA_SITE` in `/frg:research`: it proceeds without the issue, and the report's Issue line says why.
+- The task itself: with the user present it is formed with you first, on the [light path](light-path.md#what-happens), and handed over. Without that the runner writes it down from the sources, a source for each sentence, marked `not confirmed`; you see it at the spec approval.
 - Saving the research report: always yes; this creates the feature folder and its spec branch. A folder of the same ticket with no spec yet is reused without asking when its report is committed and unchanged; an uncommitted or changed report there comes back to you.
 - Code review findings during a task: every Critical and every Warning is fixed, also one the runner thinks is wrong; only a Warning that contradicts a decision recorded with its source is deferred. A Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes (for `/frg:fix`, the fix report) instead. Suggestions are only recorded.
 - The `/frg:fix` diagnosis gate: the runner confirms the root cause itself once the evidence shows it (a reproduction, a failing test or a quoted code path). Without such evidence, three attempts and then a STOP. The prompts after it call the approach `self-confirmed (autonomous)`, never approved, and a Warning cannot be deferred on the strength of that diagnosis, and it decides no kept copies.
@@ -140,7 +141,8 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 |-------|---------|-------------------|
 | Spec approval and plan approval | `blocked (user gate specify)`, `blocked (user gate plan)` | You approve every spec and plan (next section) |
 | Several ticket keys in one request (a remediation request takes the first issue it names) | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
-| A size signal fired and no choice is recorded | `blocked (user gate scope)` | Dividing a feature or keeping it whole is your call |
+| Nobody confirmed the task, and the request, recorded decisions and planning sources leave a point of intent open | `blocked (user gate task)` | What the work is for and what it does is yours. A task run asks you at once and goes on; a roadmap run parks the item with its questions |
+| The work is very large, or a size signal fired, and no choice is recorded | `blocked (user gate scope)` | Dividing a feature or keeping it whole is your call |
 | A boundary test needs a dev dependency that neither the plan nor the package has | `blocked (user gate breakdown)` | A new dependency is your decision |
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
 | Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
@@ -238,7 +240,7 @@ A blocker confined to one feature **parks** it: the conductor adds a row to the 
 
 A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command, and every open pull request.
 
-When the size check of `/frg:research` or `/frg:specify` fires and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you accept the parts, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
+When the work is too large and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you accept the parts, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
 
 Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes")
 

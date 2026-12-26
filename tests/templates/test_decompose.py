@@ -39,8 +39,9 @@ class StartedByTheFlow(unittest.TestCase):
 
     def test_it_takes_over_what_was_asked_and_found(self):
         self.assertRegex(line(TEXT, "3. **What the session already has**"), r"ask none of it again")
-        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; the plan's Facts and Answers.*`history\.md`")
-        self.assertRegex(line(TEXT, "7. **Questions**"), r"One at a time .*until no answer would change the tree")
+        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`## Ticket` of its `light-plan\.md` or .*`research-report\.md` is the intent; the plan's Task, Facts and Answers.*`history\.md`")
+        self.assertRegex(line(TEXT, "7. **The task**"), r"unless it is confirmed already, `\.claude/commands/_task-forming\.md` sections 1 and 2; and by the same rules what decides the tree")
+        self.assertRegex(section(TEXT, "## PHASE 5"), r"The task retold .*when nothing has confirmed it yet: \*\*accept\*\* confirms it too")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
         self.assertRegex(line(TEXT, "**When to divide**"), r"it is very large and what it builds on does not exist \(`_door\.md` → \"The Scale\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")

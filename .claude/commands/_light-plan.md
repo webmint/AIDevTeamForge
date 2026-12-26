@@ -21,7 +21,10 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 <the `Audit gate: …` line, verbatim; none when the project has no gate>
 
 ## Ticket
-<the request word for word, the issue's text and what it refers to included>
+> <the request word for word, the issue's text and what it refers to included; every line after `> `>
+
+## Task
+<the retelling> — <confirmed by the user (<date>) | confirmed with the plan>
 
 ## Facts
 - <what the design hangs on and you have read yourself> (<file:line>); the rest: `research-report.md`
@@ -30,7 +33,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 - Q-1 <question> — <the answer in the user's words> (<date>)
 
 ## Assumptions
-1. <what was taken without asking> — <why; what the user would notice if it were otherwise>
+1. <what was taken without asking, never a point of intent> — <why; for a rule that only the code states its `file:line` and what the user would notice if it were otherwise>
 
 ## Acceptance criteria
 - AC-1 <what the user sees or gets; the empty, failing and repeated cases too; one number, never a range>
@@ -67,12 +70,12 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 
 ## The Check
 
-You check a plan before code is written. You did not write it. Change no file; run no build and no test. No `## Project rules` in your context: run the plan's **Before code** command without a step and read what it names. Your prompt names a part of the plan: check that part and what it touches. Read the plan's Ticket and Answers and `research-report.md` beside it, then the code they concern, then the rest of the plan. The `security-reviewer` answers 8 and 9 first, then what else its field covers; the other reviewer answers all.
+You check a plan before code is written. You did not write it. Change no file; run no build and no test. No `## Project rules` in your context: run the plan's **Before code** command without a step and read what it names. Your prompt names a part of the plan: check that part and what it touches. Read the plan's Ticket, Task and Answers and `research-report.md` beside it, then the code they concern, then the rest of the plan. The `security-reviewer` answers 8 and 9 first, then what else its field covers; the other reviewer answers all.
 
-1. Everything the ticket and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for.
+1. Everything the ticket, the task and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for.
 2. Each fact is true: open its `file:line`.
 3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md` is in it or out of scope. After each step the whole works.
-4. What the user would notice has a source in the ticket, an answer, a rule or the code, or stands under Assumptions. An assumption that should have been a question (data lost or doubled, money, access, a contract, or no answer clearly right) is a finding.
+4. Search the plan for decisions that Task and Answers do not contain. One that a user or a caller can observe, or that concerns what data means or what happens to it, has its source in the ticket, a rule or the code; without one it is a finding: a question for the user, also when it stands under Assumptions.
 5. Each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. What does the user then see, what does the client still send, and what is lost or doubled? A protection elsewhere counts only when you have followed it that far.
 6. Each criterion's test would fail if the criterion were broken; `.claude/commands/_test-rules.md` → "What gets a test" and "The real boundary" hold.
 7. No project rule is broken, and nothing is built that exists (`.claude/commands/_plan-checks.md` → "Existing types" too).

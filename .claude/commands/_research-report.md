@@ -13,12 +13,16 @@ The one report on what the code says about a request. **S** marks what the agent
 **Investigated at** (S): [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
 **Scoped paths** (S): [the paths searched, a file outside them that the report cites, the documents whose facts it uses (not in wrapper mode; never manifests, CI files and lint configs), so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
+**Scope**: [once decided: `.claude/storage-rules.md` → "Feature Size" → "The record"; omit otherwise]
 **Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
 **Request (verbatim)**:
 > [the request kept in Phase 1 step 5, word for word; every line prefixed `> `, a blank line as `>`]
 >
 > Issue [KEY] — [title]:
 > [the issue's description from step 8, quoted the same way; omit these lines when no issue was read]
+>
+> Task, [confirmed by the user (<date>) | not confirmed, from the sources]:
+> [the retelling, then each question and answer word for word (`_task-forming.md` → "The Record")]
 
 **Depends on**:
 > [KEY] — [title]:
@@ -89,7 +93,7 @@ Candidates, not requirements: nothing here is decided or recommended.
 
 [Only what Phase 3 found beyond the Open Points: each library or tool with its status, compatibility and facts; each claim a decision will rest on with its link, `unverified: <claim>` when no source settled it. Otherwise omit this section.]
 
-## Size
+## Questions
 
-[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; then the `**Scope**:` line, once decided (`.claude/storage-rules.md` → "Feature Size"); omit the section otherwise]
+[Only from a runner that nobody can answer (`_task-forming.md` section 6)]
 ```

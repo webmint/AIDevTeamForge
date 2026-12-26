@@ -1,6 +1,6 @@
 # /frg:research — Find What Exists for a Request
 
-The first step of every spec: `/frg:specify` starts none without this report. The agent `scout` finds the code a request touches, with each concept's registered definition and its copies, and what is missing; this session adds the constitution's rules and outside sources. It decides nothing: `/frg:specify` decides what must be done, `/frg:plan` how. The report holds no verdict and no advice (an agreement leaf's Proposed interface excepted; the Size Check is about scope). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
+The first step of every spec: `/frg:specify` starts none without this report. The agent `scout` finds the code a request touches, with each concept's registered definition and its copies, and what is missing; this session adds the constitution's rules and outside sources, and forms the task with the user. It decides nothing: `/frg:specify` decides what must be done, `/frg:plan` how. The report holds no verdict and no advice (an agreement leaf's Proposed interface excepted). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
 
 ## Usage
 ```
@@ -25,7 +25,7 @@ Stop at once, before any search, where no spec can follow:
 4. Read `docs/architecture.md` (`DOCS_LAYOUT` set: where `project-docs.py places` says), if it exists; the other documents are the scout's
 5. **Request**: Parse `$ARGUMENTS` for the research topic. If empty, use AskUserQuestion to ask what the user wants to investigate. Keep `$ARGUMENTS` exactly (or the user's reply when you asked) for the report's `**Request (verbatim)**` block; in autonomous mode, the roadmap row or the description from the conductor's Inputs. A file the request names (a bug file, an audit or verification report) is part of it: read what it says about the request. Never paraphrase it.
 6. **Ticket**: settle the feature's ticket now, before step 7, as `.claude/storage-rules.md` → "Feature Directories", The ticket, says, its question or its autonomous return (point `ticket`) included.
-7. **Existing spec**: scan `specs/` directory names. A directory of the feature's ticket that has a `spec.md` and no `summary.md`, or another directory whose name shows its spec covers this request, is an existing spec: inform the user and ask whether to proceed with research anyway or work with the existing spec. A same-ticket directory with no `spec.md` is not one: Phase 2 item 1 reuses it. An unfinished `light-plan.md` in it: its `## Ticket` is the request, and its `## Answers` go word for word into the Request block, so that nobody asks them again; its **Status** becomes `Full path (<date>)`; its **Way**, when the user chose there not to divide, is the Size Check's answer (`**Scope**: whole, <reason>`). Nor is a built feature that the request asks to rework (a rejected `/frg:verify`). **Autonomous mode** (`_autonomous-mode.md`, point `existing-spec`): return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec instead. A report or spec that covers this request and is **divided** (`.claude/storage-rules.md` → "Feature Size"): stop as that section says.
+7. **Existing spec**: scan `specs/` directory names. A directory of the feature's ticket that has a `spec.md` and no `summary.md`, or another directory whose name shows its spec covers this request, is an existing spec: inform the user and ask whether to proceed with research anyway or work with the existing spec. A same-ticket directory with no `spec.md` is not one: Phase 2 item 1 reuses it. An unfinished `light-plan.md` in it: its `## Ticket` is the request, and its `## Task` and `## Answers` go word for word into the Request block, so that nobody asks them again; its **Status** becomes `Full path (<date>)`; its `**Scope**` line goes into the report's header. Nor is a built feature that the request asks to rework (a rejected `/frg:verify`). **Autonomous mode** (`_autonomous-mode.md`, point `existing-spec`): return `blocked (existing spec specs/<KEY|NNN>-*)`; the conductor resumes that spec instead. A report or spec that covers this request and is **divided** (`.claude/storage-rules.md` → "Feature Size"): stop as that section says.
 8. **Issue** (when `ISSUE_TRACKER` in `.claude/project-config.json` is `jira` or `github`): when step 6 found the feature's ticket, read that issue (a remediation request, `/frg:specify` 0.4: every issue it names, each under its own label line) the way `/frg:review-pr` PHASE 1 step 6 does (same keys: `JIRA_MCP_SERVER`, `JIRA_SITE`; in wrapper mode `gh issue view` runs inside the Source Root) and fold its summary and description into the topic; copy its description verbatim into the report's `**Request (verbatim)**` block, under the label line `> Issue <KEY> — <title (summary)>:`, preceded by a lone `>` line: the issue says what is wanted, the scout finds what already exists for it. No key in the topic or the Inputs: proceed without an issue; never search for one. It cannot be read: proceed without it; the report's `**Issue**` line says why. Several Jira sites and no `JIRA_SITE`: ask which site, as `/frg:review-pr` does. **Autonomous mode** (`_autonomous-mode.md`, point `jira-site`): proceed without the issue; the `**Issue**` line says why.
 9. **Depends on**: after the issue is read, read what it depends on, one hop.
    - **The section**: from the paragraph whose text, markup removed (bold, or Atlassian Document Format strong text), starts with `Depends on:` to the next paragraph whose text, markup removed, opens with another label of `/frg:decompose`'s leaf template (`Open questions:`), or to the end of the description, its list items included.
@@ -35,7 +35,7 @@ Stop at once, before any search, where no spec can follow:
 
 ## PHASE 2: Codebase Investigation
 
-1. **The directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket of Phase 1 step 6. On `spec/<directory>` whose directory has no `spec.md`, and the same request: that directory. An unfinished directory of the same ticket without a `spec.md` is reused (interactive: ask first, unless its report is kept). **Autonomous mode** (`_autonomous-mode.md`, point `research-save`): without asking, when its report is tracked and unmodified (`git status --porcelain <report>` prints nothing), else return `blocked (user gate research-save)` with its path. The report is `specs/<directory>/research-report.md`; it is committed only after Phase 5.
+1. **The directory**: name it by `.claude/storage-rules.md` → "Feature Directories", with the ticket of Phase 1 step 6. On `spec/<directory>` whose directory has no `spec.md`, and the same request: that directory. An unfinished directory of the same ticket without a `spec.md` is reused (interactive: ask first, unless its report is kept). **Autonomous mode** (`_autonomous-mode.md`, point `research-save`): without asking, when its report is tracked and unmodified (`git status --porcelain <report>` prints nothing), else return `blocked (user gate research-save)` with its path. The report is `specs/<directory>/research-report.md`; it is committed in Phase 5.
 2. **A report is there already**, from `/frg:light` or an earlier run, covers this request, and nothing it looked at has changed (`/frg:specify` Phase 1 step 5 says how to check): keep it, add what it lacks, and send a scout only for what the request or its answers have added. **Otherwise** launch `scout` (not installed or the project's own: `general-purpose`), and wait: "Read `.claude/commands/_scout.md` in full and do it. The request: <the Request (verbatim) block>. It must also meet, as constraints and never as scope to deliver: <the **Depends on** field | nothing>. The report: specs/<directory>/research-report.md. The code: <Source Root>." Then read the report whole. No file, but the report as its answer: save it there, unchanged. You search the code no more: a gap goes back to the scout.
 3. **Constitution check**: the report's Constitution Constraints names, as facts, every rule that governs the code the request touches: architecture (layer boundaries, dependency rules), NON-NEGOTIABLE rules, patterns for code of this kind, and the Domain Rules (Section 5) the request meets.
 
@@ -70,32 +70,13 @@ None found: skip this phase.
 - Refuted: correct the point and what rested on it; drop it when the case cannot arise
 - No source answers, or sources disagree: `unverified`
 
-## PHASE 4: Generate Research Report
+## PHASE 4: Complete the Report
 
-Read `.claude/commands/_writing.md` → "Reports" and `.claude/commands/_research-report.md`, add your parts of that form to the report, and **print the whole report in the console**, then run the **Size Check** below.
+Read `.claude/commands/_writing.md` → "Reports" and `.claude/commands/_research-report.md`, and add your parts of that form to the report.
 
-### Size Check
+## PHASE 5: Form the Task and Save
 
-Read `.claude/storage-rules.md` → "Feature Size" now and apply it on your estimate of the spec's parts, criteria and Affected Areas rows (the report's Must Change shows them).
-
-- **The parts** come from the request (its Request (verbatim) block, issue description included): its listed items, or, when it lists none, its stated behaviours; an Open Point is no part. What a part is, the question and autonomous mode: "Feature Size".
-- **After the answer**: print the `## Size` section: the saved report is the report above plus it; nothing else is rewritten. "Divide": save it as Phase 5 "If yes" says, without its question, then as "Feature Size" says. Kept whole after that: go on at Step 2.
-
-## PHASE 5: Ask to Save
-
-### Step 1: Ask to Save
-
-`AskUserQuestion`: **"Save this research as feature `specs/<directory>/`?"**, naming the directory. Recommend Yes: `/frg:specify` starts only from a saved report.
-
-**Autonomous mode** (`_autonomous-mode.md`, point `research-save`): save it without asking. The result block names the directory.
-
-- **If yes**: the report starts the feature's spec branch.
-  1. **Directory**: that of Phase 2.
-  2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, check out `spec/<directory>` when it exists, else ask whether to create it from [default-branch] (Recommended: the spec starts from the code everyone builds on) or from the current branch. **Autonomous mode** (`_autonomous-mode.md`, point `branch`): from `DEFAULT_BRANCH`.
-  3. **Commit** the report, with a `light-plan.md` that step 7 changed and nothing else (**Commit Convention** in CLAUDE.md): `git add specs/<directory>/research-report.md [specs/<directory>/light-plan.md] && git commit -m "[WIP] Research: <directory>"`.
-  4. Confirm: `Saved to specs/<directory>/research-report.md on branch <the current branch>`
-- **If no**: take the file back (`git checkout -- <report>`, a new one is deleted with its directory). The report stays in the console only; the proceed line of the next steps becomes "to proceed, ask to save this report".
-
-### Step 2: Next Steps
-
-To proceed `/frg:specify specs/[directory]`; to research deeper `/frg:research "[narrower sub-topic]"`; to shelve, nothing.
+1. **The task**: a light plan that hands over holds it confirmed: copy its Task and Answers. Otherwise read `.claude/commands/_task-forming.md` and do it, its **Autonomous mode** included; the way is the full path unless the user takes another. The user wanted only to know: print the whole report, take the file back (`git checkout -- <report>`, a new one is deleted with its directory) and stop.
+2. **Branch**: on the default branch, `git checkout -b spec/<directory>` (`git checkout spec/<directory>` when that branch exists); already on `spec/<directory>`, stay; on any other branch, check out `spec/<directory>` when it exists, else ask whether to create it from [default-branch] (Recommended: the spec starts from the code everyone builds on) or from the current branch. **Autonomous mode** (`_autonomous-mode.md`, point `branch`): from `DEFAULT_BRANCH`.
+3. **Commit** the report, with a `light-plan.md` that step 7 changed and nothing else (**Commit Convention** in CLAUDE.md): `git add specs/<directory>/research-report.md [specs/<directory>/light-plan.md] && git commit -m "[WIP] Research: <directory>"`.
+4. Tell where the report is, on which branch, and what comes next: `/frg:specify specs/[directory]`; for a narrower look `/frg:research "[narrower sub-topic]"`. The way is to divide: `/frg:decompose specs/<directory>`.

@@ -7,7 +7,7 @@ argument-hint: "[\"intent\" | issue key | specs/<directory> | decompositions/<fi
 
 Turns a request too large for one piece of work into a tree of tickets. A **leaf** is one vertical slice, the size of one feature, that is started on its own: a ticket or a subtask. A **container** (an epic, or a ticket with subtasks) only groups leaves and holds no work of its own. It writes `decompositions/YYYY-MM-DD-<slug>.md` and, with a tracker, creates the issues and their links after the user confirms. It changes no code and never commits that file.
 
-It runs in the main session, where the user can be asked: typed by the user, or started by the session at the door or after a Size Check (`.claude/storage-rules.md` → "Feature Size"). A phase runner never runs it.
+It runs in the main session, where the user can be asked: typed by the user, or started by the session once the task is formed or after a Size Check (`.claude/storage-rules.md` → "Feature Size"). A phase runner never runs it.
 
 **When to divide**: it is very large and what it builds on does not exist (`_door.md` → "The Scale"), or its parts wait for different things outside (an access, a decision, another team). Recommend by these two and name the one that holds; when neither does, say so and recommend keeping it whole. The user decides, and "keep it whole" is a normal answer.
 
@@ -25,7 +25,7 @@ It runs in the main session, where the user can be asked: typed by the user, or 
 `$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/_review-pr-config.md` defines them, defaults included):
 1. Empty: ask for the intent (`AskUserQuestion`), unless the session starts this command for a request it already has.
 2. A path to an existing `decompositions/*.md` file: resume it (PHASE 7). When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first.
-3. A feature directory of `specs/`: `## Ticket` of its `light-plan.md` or the Request block of its `research-report.md` is the intent; the plan's Facts and Answers, the report, `history.md` and a `spec.md` there hold what was found and answered; the ticket of the report's `**Issue**` line, or of the light plan's directory, is the parent, as in item 4. Already divided: go to PHASE 1 step 5.
+3. A feature directory of `specs/`: `## Ticket` of its `light-plan.md` or the Request block of its `research-report.md` is the intent; the plan's Task, Facts and Answers, the report, `history.md` and a `spec.md` there hold what was found and answered; the ticket of the report's `**Issue**` line, or of the light plan's directory, is the parent, as in item 4. Already divided: go to PHASE 1 step 5.
 4. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `jira` or `github`: that issue is the parent (PHASE 1).
 5. Anything else is an intent. Keys inside an intent are never read: to build under a parent, pass the key alone. With `ISSUE_TRACKER` `none`, a key-shaped argument is an intent.
 
@@ -43,7 +43,7 @@ Keep the intent word for word (or the user's reply when you asked) for the file.
      - Its existing children (key, summary, type): an epic's children with the tool that searches issues (on the Atlassian server: `searchJiraIssuesUsingJql`, JQL `parent = <KEY>`); a ticket's subtasks from the single-issue read. An epic and no search tool: stop before slicing and name the missing tool; the check against duplicates depends on the children.
 5. **An earlier decomposition of the same source**: a file in `decompositions/` with the same **From**, **Parent** or intent. Name it with the issues it created and ask: resume it (Arguments, item 2), or divide anew. Anew: those issues are existing children.
 6. **Several repositories**: when `RELATED_WORKSPACES` in `.claude/project-config.json` lists two or more parts (entries separated by `;`, empty ones ignored; no key, `""` and `"N/A"` list none), read `.claude/commands/_decompose-parts.md` and follow it from here on; where they differ, the partial wins. Otherwise nothing below changes. Not on a resume (Arguments, item 2): there only the file's `**Parts**` header decides.
-7. **Questions**: ask what decides the tree and is still open: an outcome a user could observe, when the intent names none; which parts there are, their order, what each waits for. One at a time (`AskUserQuestion`, the recommended option first with its reason), until no answer would change the tree. What concerns one part only is that leaf's open question.
+7. **The task**: after PHASE 2, unless it is confirmed already, `.claude/commands/_task-forming.md` sections 1 and 2; and by the same rules what decides the tree: which parts there are, their order, what each waits for. What concerns one part only is that leaf's open question.
 
 ## PHASE 2: A Shallow Look at the Project
 
@@ -126,11 +126,12 @@ Rules for the text:
 ## PHASE 5: Review
 
 Show in the console:
-1. The current state, exactly as the file will hold it (PHASE 6, "Current State"), with the absence finding when nothing exists: what the tree stands on.
-2. The tree, one line per issue, indented under its container: `<n>. <level>: <title> · depends on: <numbers | none>`; an existing parent or child as `<n>. <level>: <KEY> <title> · existing`.
-3. Below it, the full text of every new issue in its template, exactly as it will be written.
+1. The task retold (`_task-forming.md` section 3, without the way), when nothing has confirmed it yet: **accept** confirms it too.
+2. The current state, exactly as the file will hold it (PHASE 6, "Current State"), with the absence finding when nothing exists: what the tree stands on.
+3. The tree, one line per issue, indented under its container: `<n>. <level>: <title> · depends on: <numbers | none>`; an existing parent or child as `<n>. <level>: <KEY> <title> · existing`.
+4. Below it, the full text of every new issue in its template, exactly as it will be written.
 
-Then ask (`AskUserQuestion`): **accept**, **change** (the user says what), **keep it whole** or **cancel**. A change redraws all three and asks again. Only **accept** divides the request; until then nothing about it changes.
+Then ask (`AskUserQuestion`): **accept**, **change** (the user says what), **keep it whole** or **cancel**. A change redraws all of it and asks again. Only **accept** divides the request; until then nothing about it changes.
 - **Keep it whole**: no file. Go on where the session was, or give `<start>` for the whole intent.
 - **Cancel**: no file; stop.
 - **From a feature directory**, each outcome is recorded there, so that it is not asked again: the `**Scope**:` line of `.claude/storage-rules.md` → "Feature Size" → "The record", `divided` after PHASE 6, else `whole` with the reason. Write it on the branch `spec/<directory>` and commit it alone (`[WIP] Scope: <directory>`).
@@ -149,6 +150,8 @@ Write `decompositions/YYYY-MM-DD-<slug>.md` (`<slug>`: lowercase kebab-case, 2�
 <With a tracker, the lines that `_decompose-tracker.md` names, each once it is chosen.>
 **Intent (verbatim)**:
 > <the intent, word for word; every line prefixed `> `, a blank line as `>`>
+
+**Task**: <the retelling as confirmed, with the date>
 
 <With a parent instead: **Parent**: <KEY> — <summary> (<issue type>), its description quoted the same way, then **Existing children**: <KEY> <summary> (<type>), one per line, none, or not checked. From a feature directory also: **From**: specs/<directory>.>
 <**Answers**: each question about the intent and the user's answer, word for word, those from before this command too; omit when there is none.>
