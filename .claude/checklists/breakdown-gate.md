@@ -6,7 +6,7 @@
 
 **How to use**:
 - `scripts/forge/check-breakdown.py` has checked the mechanical part of four items (criteria: every AC in a task's Spec criteria; dependencies: existing, earlier, acyclic; waves; agents: the agent's file), and its FAIL lines are fixed. Decide its `cannot tell` lines, and judge the rest of these items: whether the Done When proves the AC, whether a dependency is missing, whether the agent fits.
-- Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides.
+- Check every item against the artifact and its sources; report each failed item by id with evidence quoted from both sides. A check that an item calls pasted and that is not in your prompt: read it in the section the item names.
 - Severity is Critical, Warning or Note. Critical when an AC has no task, a dependency or wave order would break a build, or a task contradicts a contract. A task that omits or contradicts an AC's literal wording or a contract behaviour, or a test outside the task of its code (the end-to-end test task excepted), is at least a Warning and is fixed, never deferred (`_independent-gate.md` → "Loop").
 - Defects outside the list are reported too, as `new`.
 
@@ -24,7 +24,7 @@
 - **BG-08** When one task composes parts that other tasks build, its Done when covers the composed result with its optional inputs, not only each part alone. — seed
 - **BG-09** Every control, anchor and action that the spec names has an owning task, found by searching the task files for each name, not only by reading the AC table. — field
 - **BG-10** Every reuse decision in the plan (reuse, extend or new) lands in the task that writes the consumer or creates the new definition. A task that creates an exported symbol that neither the Reuse Map nor its step's Produces lists (a test helper's excepted) is Critical. — seed
-- **BG-11** A task's Done When meets the restatement rule pasted into this prompt; a failure there is reported under this id. — field
-- **BG-12** A task that points the implementer at a neighbour's block meets the copy rule pasted into this prompt; a failure there is reported under this id. — field
+- **BG-11** A task's Done When meets the restatement rule of `_independent-gate.md` → "Reviewer Prompt" (pasted into this prompt); a failure there is reported under this id. — field
+- **BG-12** A task that points the implementer at a neighbour's block meets the copy rule of `_independent-gate.md` → "Reviewer Prompt" (pasted into this prompt); a failure there is reported under this id. — field
 - **BG-13** Every reuse, extend or new decision of a task's `Reuse` field meets `_plan-checks.md` → "Reuse wording" (pasted into this prompt); a failure there is reported under this id, once with the item on the copy rule for the same block. — field
 - **BG-14** A task that deletes stored data carries `user approved: Q-N — <the answer>` in its Change Details, and `history.md` holds that answer to that deletion; a task without it is Critical. — seed
