@@ -179,7 +179,7 @@ def main() -> None:
     path = payload.get("transcript_path")
     if not path or not os.path.isfile(path):
         return
-    out = message_for(context_tokens(path), open_page(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()))
+    out = message_for(context_tokens(path), open_page(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd(), ("Open", "Approved", "Complete")))
     if out:
         print(json.dumps(out, ensure_ascii=False))
 

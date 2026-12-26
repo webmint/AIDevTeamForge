@@ -192,7 +192,7 @@ class ContextGuardTest(unittest.TestCase):
         return done.stdout
 
     def test_a_light_task_is_told_to_update_its_page_and_never_to_stop(self):
-        for status in ("Open", "Approved by user (2026-01-01)"):
+        for status in ("Open", "Approved by user (2026-01-01)", "Complete"):
             root = self.light(status)
             self.assertEqual(self.said(root, 190_000), "")
             told = self.said(root, 215_000)
@@ -204,7 +204,7 @@ class ContextGuardTest(unittest.TestCase):
         self.assertEqual(self.said(self.light("Open", age=5), 215_000), "")
 
     def test_the_stop_stays_where_state_would_be_lost(self):
-        self.assertIn("STOP", self.said(self.light("Complete"), 215_000))
+        self.assertIn("STOP", self.said(self.light("Full path (2026-01-01)"), 215_000))
         for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"):
             self.assertIn("STOP", self.said(self.light("Open"), 215_000, **{name: "1"}))
 
