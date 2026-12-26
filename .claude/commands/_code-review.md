@@ -8,7 +8,7 @@ Read by `_implement-pipeline.md` → "Code Review"; its values (`<checkpoint>`, 
 
 ## The Review
 
-Launch the **code-reviewer** agent on all changed files (only facts: `CLAUDE.md` → "Prompts for Agents"), with "Report only; edit no file. Run no tests, type check, lint or build: they passed on this code: [the result lines of "Verify"]." (`<RECORD>` yes: its first sentence is "Report only; edit no file but item 10's record.") and:
+Launch the **code-reviewer** agent on all changed files (only facts: `.claude/rules/forge.md` → "Prompts for Agents"), with "Report only; edit no file. Run no tests, type check, lint or build: they passed on this code: [the result lines of "Verify"]." (`<RECORD>` yes: its first sentence is "Report only; edit no file but item 10's record.") and:
 1. The list of changed files (`git diff --name-only <checkpoint> HEAD`: the run's commits), and the agents' `Suppression:`, `Not tested:` and `Docs:` lines, or "none".
 2. `<ASKED>`.
 3. The path `constitution.md` (read it whole; check the diff against every applicable rule).
@@ -43,6 +43,6 @@ Wait for the user's response:
   - **Warning** (no Critical left that blocks): the fix is confirmed by re-running the "Verify" checks (type check, lint, tests), without another review; then, when `<RECORD>` is yes, run `python3 scripts/forge/task-review.py repair`.
   - **Suggestion / Info**: record in the report; do not fix. A defect in code this run did not touch (older code, `_review-report.md` → "Whose Code", or another task's), whatever its severity, goes to `<OPEN>` and gets no repair.
   - **Repair effort**: the Agent tool's `effort` one level above the agent's own (`medium` → `high` → `xhigh`; never `max`).
-  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed. So is one whose fix would change `constitution.md`, whatever the criterion; a repair only restores the wording the user approved.
+  - **Instruction and config files**: a finding whose fix would reword `CLAUDE.md`, `.claude/rules/*.md`, `.claude/agents/*.md`, `.claude/commands/**/*.md` or `.claude/project-config.json` beyond an acceptance criterion is reported to the user (a runner: under `## For the register`, `_autonomous-mode.md` → "Open items"), not fixed. So is one whose fix would change `constitution.md`, whatever the criterion; a repair only restores the wording the user approved.
 - **Continue**: only with no BLOCK. The Warnings go to `<OPEN>`.
 - **Stop**: keep the WIP marker and commits; report the state.

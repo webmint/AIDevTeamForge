@@ -97,7 +97,7 @@ No `.claude/agents/ac-verifier.md`: code-reading mode (3.3-fallback). Otherwise 
 8. What the user made ready or handed over (their message; a runner's Inputs), verbatim: a sign-in, an account, a running server, "you check it"
 9. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents").
 
 **A value still to be given** (an open question of the spec, or a plan row, that is the user's to give): a criterion that needs the value itself is MANUAL, its reason the value and its setting. An app that does not start without it is no bug: start it with a test value, for the check only, and check the other criteria so.
 
@@ -255,7 +255,7 @@ git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]
 
 ## PHASE 8: Present Results
 
-Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
+Show the user the verification report and recommend next action, in words (`.claude/rules/forge.md` → "Talking to the User"):
 
 - If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each defect in older code (security and data first), each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.

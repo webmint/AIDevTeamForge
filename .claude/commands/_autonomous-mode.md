@@ -115,7 +115,7 @@ follow-ups: "<request>"; … (point `scope`; older defects) | none
 - `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `blocked (user gate …)`, `blocked (write refused …)`) comes after that work has ended.
 - The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
 - `follow-ups` holds the other requests of a split and defects in older code (`_review-report.md`), each as the user will start it; open items go under `## For the register`.
-- What reaches the user (a gate summary, a `blockers:` line) is in words: `CLAUDE.md` → "Talking to the User".
+- What reaches the user (a gate summary, a `blockers:` line) is in words: `.claude/rules/forge.md` → "Talking to the User".
 
 ## Rebase Runner
 

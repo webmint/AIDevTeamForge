@@ -144,7 +144,7 @@ class CrashMarker(unittest.TestCase):
 
 class UsersMachine(unittest.TestCase):
     def test_every_agent_reads_the_limit_and_the_security_reviewer_is_told(self):
-        rule = line(read(TEMPLATES, "CLAUDE.template.md"), "7. **Never strain the user's machine**")
+        rule = line(read(REPO, ".claude", "rules", "forge.md"), "7. **Never strain the user's machine**")
         self.assertRegex(rule, r"no random fuzzing, load test or stress test unless the user asked.*one after another.*time limit.*memory passes 2 GB")
         self.assertRegex(line(read(TEMPLATES, "agents", "security-reviewer.template.md"), "8. "), r"Never 7; a fuzz or load test is a proposal")
 

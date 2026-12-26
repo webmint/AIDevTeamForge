@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48103 ;; setup-wizard.md) echo 39974 ;;
-    conduct.md) echo 23939 ;;
+    audit.md) echo 48100 ;; setup-wizard.md) echo 39971 ;;
+    conduct.md) echo 23936 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -62,6 +62,8 @@ check "template-checksums installed" 'cmp -s "$TPL/.claude/template-checksums" "
 check "forge hook fragment installed" '[ -f "$P2/.claude/hooks/forge/settings-hooks.json" ]'
 check "gate.sh installed executable" '[ -x "$P2/scripts/forge/gate.sh" ]'
 check "context guard installed" '[ -f "$P2/.claude/hooks/forge/context-guard.py" ]'
+check "Forge's rules installed, and nothing else in .claude/rules" 'cmp -s "$TPL/.claude/rules/forge.md" "$P2/.claude/rules/forge.md" && [ "$(ls -A "$P2/.claude/rules")" = forge.md ]'
+check "rules check registered for SessionStart" 'jq -e "[.hooks.SessionStart[].hooks[].command] | any(contains(\"rules-check.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 check "tests/ not installed" '[ ! -d "$P2/tests" ]'
 check "five gate checklists installed" '[ "$(ls "$P2/.claude/checklists/"*.md | wc -l | tr -d " ")" = 5 ]'
 check "independent gate partial installed" '[ -f "$P2/.claude/commands/_independent-gate.md" ]'
@@ -433,6 +435,55 @@ check "the dry run names a baseline that missed an update" 'grep -q "OLD BASELIN
 cp "$TG/.claude/templates/CLAUDE.template.md" "$P14/.claude/.baseline/CLAUDE.md"
 "$TG/update.sh" --dry-run "$P14" > "$WORK/newbase.txt" 2>&1
 check "a current baseline is not named" '! grep -q "OLD BASELINE" "$WORK/newbase.txt"'
+
+echo "== Forge's rules move out of CLAUDE.md"
+RULES_REF="${RULES_REF:-6718c21}"   # v1.81.2: CLAUDE.md still held them
+TH="$WORK/history"; git clone -q "$REPO" "$TH"; cp -R "$TPL/." "$TH/"; cp "$REPO/.claude/hooks/forge/settings-hooks.json" "$TH/.claude/hooks/forge/"
+echo 98.0.0 > "$TH/.claude/template-version"; sed -i.bak 's/"version": "[^"]*"/"version": "98.0.0"/' "$TH/.claude/template-manifest.json"; rm "$TH/.claude/template-manifest.json.bak"
+"$TH/update.sh" --write-checksums >/dev/null
+OLDT="$WORK/oldrules"; mkdir -p "$OLDT"; (cd "$REPO" && git archive "$RULES_REF") | (cd "$OLDT" && tar xf -)
+rules_project() {   # $1 a directory: an install of the old version as the wizard leaves it, in wrapper mode
+  mkdir -p "$1/.claude/.baseline"; "$OLDT/install.sh" "$1" >/dev/null
+  perl -ne 'print qq("$1": "value of $1",\n) while /\{\{([A-Z_]+)\}\}/g' "$OLDT/.claude/templates/CLAUDE.template.md" | sort -u \
+    | { echo '{'; cat; echo '"DEFAULT_BRANCH": "main"}'; } | jq '.SOURCE_ROOT = "client-app"' > "$1/.claude/project-config.json"
+  fill_claude "$OLDT" "$1" > "$1/CLAUDE.md"; cp "$1/CLAUDE.md" "$1/.claude/.baseline/CLAUDE.md"
+}
+fill_claude() { CFG="$2/.claude/project-config.json" perl -MJSON::PP -0pe 'BEGIN { local $/; open F, "<", $ENV{CFG}; $c = decode_json(<F>) } s/\{\{([A-Z_]+)\}\}/$c->{$1}/g' "$1/.claude/templates/CLAUDE.template.md"; }
+PR="$WORK/rules-clean"; rules_project "$PR"; beforeR="$(tree_sum "$PR")"
+"$TH/update.sh" --dry-run "$PR" < /dev/null > "$WORK/rules-dry.txt" 2>&1
+check "the dry run lists the parts that move and changes nothing" \
+  'grep -q "MOVE (now in .claude/rules/forge.md)  CLAUDE.md: Key Rules → Never" "$WORK/rules-dry.txt" && ! grep -q "KEEP (you" "$WORK/rules-dry.txt" && [ "$(tree_sum "$PR")" = "$beforeR" ]'
+"$TH/update.sh" --force "$PR" < /dev/null > "$WORK/rules-up.txt" 2>&1; rc=$?
+check "an unedited CLAUDE.md becomes the new template, its baseline too" \
+  '[ $rc -eq 0 ] && [ "$(fill_claude "$TH" "$PR")" = "$(cat "$PR/CLAUDE.md")" ] && [ "$(cat "$PR/CLAUDE.md")" = "$(cat "$PR/.claude/.baseline/CLAUDE.md")" ] && cmp -s "$TH/.claude/rules/forge.md" "$PR/.claude/rules/forge.md"'
+check "nothing is left to do by hand, and the old file is backed up" '! grep -q "To finish by hand" "$WORK/rules-up.txt" && grep -q "^## Key Rules" "$PR"/.claude/.update-backup/*/CLAUDE.md'
+sumR="$(sha "$PR/CLAUDE.md")"; "$TH/update.sh" --force "$PR" < /dev/null > "$WORK/rules-up2.txt" 2>&1
+check "a second update changes nothing" '[ "$(sha "$PR/CLAUDE.md")" = "$sumR" ] && ! grep -q "Moved to .claude/rules/forge.md" "$WORK/rules-up2.txt"'
+PE="$WORK/rules-edited"; rules_project "$PE"
+perl -i -pe 's/^5\. \*\*Never guess\*\*.*/5. **Never guess** OUR WORDS/; s/^## References/## Deploy\n\nOUR SECTION\n\n## References/' "$PE/CLAUDE.md"
+perl -0 -i -pe 's/## Prompts for Agents.*?(?=\n## )//s' "$PE/CLAUDE.md"
+echo "OUR RULE" > "$WORK/team.md"; mkdir -p "$PE/.claude/rules"; cp "$WORK/team.md" "$PE/.claude/rules/team.md"
+"$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ed.txt" 2>&1; rc=$?
+check "a changed part stays whole, the others leave, no merge conflict" \
+  '[ $rc -eq 0 ] && grep -q "OUR WORDS" "$PE/CLAUDE.md" && grep -q "^4\. \*\*Never modify outside scope" "$PE/CLAUDE.md" && grep -q "OUR SECTION" "$PE/CLAUDE.md" && ! grep -q "^### Always" "$PE/CLAUDE.md" && ! grep -q "^## Session Continuity" "$PE/CLAUDE.md" && ! grep -q "Merge conflicts" "$WORK/rules-ed.txt"'
+NOTE_E="$(sed -n 's/^  Follow //p' "$WORK/rules-ed.txt")"
+check "the report names the changed and the deleted part, and a file that says all of it" \
+  'grep -q "^  Key Rules → Never: still in CLAUDE.md" "$WORK/rules-ed.txt" && grep -q "^  Prompts for Agents: not in your CLAUDE.md" "$WORK/rules-ed.txt" && [ -n "$NOTE_E" ] && grep -q "^    5. \*\*Never guess\*\* OUR WORDS" "$PE/$NOTE_E" && grep -q "^    When a Forge command gives an agent" "$PE/$NOTE_E"'
+check "the project's own rules file is not touched" 'cmp -s "$WORK/team.md" "$PE/.claude/rules/team.md"'
+sumE="$(sha "$PE/CLAUDE.md")"; echo "edited" >> "$PE/.claude/rules/forge.md"; "$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ed2.txt" 2>&1
+check "the next update changes nothing in CLAUDE.md and names only the part still there" '[ "$(sha "$PE/CLAUDE.md")" = "$sumE" ] && grep -q "^  Key Rules → Never" "$WORK/rules-ed2.txt" && ! grep -q "Prompts for Agents" "$WORK/rules-ed2.txt"'
+check "an edited forge.md is replaced, with a backup" 'cmp -s "$TH/.claude/rules/forge.md" "$PE/.claude/rules/forge.md" && grep -q "^edited" "$PE"/.claude/.update-backup/*/.claude/rules/forge.md'
+rm "$PE/.claude/rules/forge.md"; git -C "$PE" init -q; echo ".claude/rules/" >> "$PE/.gitignore"
+"$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ign.txt" 2>&1
+check "a missing forge.md comes back, and an ignore rule over it is named" '[ -s "$PE/.claude/rules/forge.md" ] && grep -q "Git ignores .claude/rules/forge.md" "$WORK/rules-ign.txt"'
+"$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ign2.txt" 2>&1
+check "the ignore rule is named once, not on every update" '! grep -q "Git ignores" "$WORK/rules-ign2.txt"'
+PO="$WORK/rules-own"; mkdir -p "$PO/.claude/rules"; echo "OURS" > "$PO/.claude/rules/forge.md"
+"$TH/install.sh" "$PO" > "$WORK/rules-own.txt"; rc=$?
+check "install stops before a project's own forge.md, with nothing written" '[ $rc -eq 1 ] && grep -q "Rename yours" "$WORK/rules-own.txt" && [ "$(cat "$PO/.claude/rules/forge.md")" = OURS ] && [ ! -e "$PO/scripts" ]'
+PI="$WORK/rules-ignored"; mkdir -p "$PI"; git -C "$PI" init -q; echo ".claude/" > "$PI/.gitignore"
+"$TH/install.sh" "$PI" > "$WORK/rules-inst.txt"
+check "install names an ignore rule over forge.md" 'grep -q "git ignores .claude/rules/forge.md" "$WORK/rules-inst.txt"'
 
 echo "== wrapper install"
 P5="$WORK/wrap"; mkdir -p "$P5/inner/.git"

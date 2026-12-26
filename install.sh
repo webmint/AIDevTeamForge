@@ -70,6 +70,12 @@ if [ -f "$TARGET_DIR/.claude/template-version" ]; then
   exit 1
 fi
 
+OWN_RULES="$TARGET_DIR/.claude/rules/forge.md"
+if [ -f "$OWN_RULES" ] && ! cmp -s "$OWN_RULES" "$TEMPLATE_DIR/.claude/rules/forge.md"; then
+  echo "'$OWN_RULES' exists, and Forge installs its own file under that name. Rename yours, then run this again."
+  exit 1
+fi
+
 echo "Installing AIDevTeamForge into: $TARGET_DIR"
 
 # Only what Forge ships, by name: this checkout's .claude/ also holds the developer's own files, and the project may
@@ -81,6 +87,7 @@ cp "$SRC"/commands/_*.md "$DST/commands/"
 cp -R "$SRC/commands/frg" "$DST/commands/"
 cp -R "$SRC/hooks/forge" "$DST/hooks/"
 cp -R "$SRC/templates" "$SRC/checklists" "$DST/"
+mkdir -p "$DST/rules" && cp "$SRC/rules/forge.md" "$DST/rules/"   # the only file here that is Forge's
 cp "$SRC/storage-rules.md" "$SRC/template-manifest.json" "$SRC/template-checksums" "$DST/"
 cp -R "$TEMPLATE_DIR/scripts/forge" "$TARGET_DIR/scripts/"
 cp "$TEMPLATE_DIR/scripts/chrome-devtools-mcp.sh" "$TARGET_DIR/scripts/"
@@ -119,6 +126,12 @@ fi
 # Write template version for future updates
 TEMPLATE_VERSION="$(cat "$TEMPLATE_DIR/.claude/template-version" 2>/dev/null || echo "1.0.0")"
 echo "$TEMPLATE_VERSION" > "$TARGET_DIR/.claude/template-version"
+
+# Forge's rules reach a teammate's clone and a new worktree only through git.
+if git -C "$TARGET_DIR" check-ignore -q .claude/rules/forge.md 2>/dev/null; then
+  echo "Warning: git ignores .claude/rules/forge.md here, so a clone or a new worktree has no Forge rules."
+  echo "Let git track it: change the ignore line that covers it."
+fi
 
 # Wrapper mode: add inner folder to .gitignore
 if [ "$WRAPPER_MODE" = true ]; then

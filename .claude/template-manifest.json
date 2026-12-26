@@ -2,7 +2,7 @@
   "version": "1.81.2",
   "description": "Manifest for AIDevTeamForge update system",
   "templateOwned": {
-    "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/ belongs to the project.",
+    "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/, and every other file in .claude/rules/, belongs to the project.",
     "patterns": [
       ".claude/commands/frg/breakdown.md",
       ".claude/commands/frg/constitute.md",
@@ -54,6 +54,7 @@
       ".claude/commands/frg/conduct.md",
       ".claude/template-manifest.json",
       ".claude/storage-rules.md",
+      ".claude/rules/forge.md",
       ".claude/template-checksums",
       ".claude/hooks/forge/**",
       ".claude/templates/**",
@@ -73,7 +74,7 @@
       {
         "source": ".claude/templates/CLAUDE.template.md",
         "target": "CLAUDE.md",
-        "description": "CLAUDE.md template → project CLAUDE.md. Three-way merge preserves project overview, architecture, custom sections."
+        "description": "CLAUDE.md template → project CLAUDE.md. Three-way merge preserves project overview, architecture, custom sections. Forge's rules are not in it (.claude/rules/forge.md); tools/move_forge_rules.py takes them out of a CLAUDE.md made before they moved."
       }
     ]
   },

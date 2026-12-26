@@ -38,7 +38,7 @@ Proceeding with review of current state.
 
 **Change spec** (`**Type**: change`, built by `/frg:fix`): there is no `plan.md` (its Runtime is "none") and no `tasks/`. Skip steps 2 and 3 and the completeness warning. A check that compares against the plan reports what it finds without that comparison, except copies: the spec's Decisions and its `history.md` answers stand in for the plan's "Copies and Hubs" decision. `/frg:fix` Phase 6 was the code review.
 
-Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent is launched by its type and each prompt carries only facts (`CLAUDE.md` → "Prompts for Agents"), the line "Report only: change no file. Run no test suite, type check, lint or build: the commands before this review ran them." (the **qa-engineer** gets Phase 4's input 6 instead), and its **open claims**. A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
+Phases 2–4.7 run together, with the `<base>` of step 6: launch the agents of Phases 2, 3, 4, 4.5 and 4.7 at once, and run Phase 4.6 yourself while they run. Each agent is launched by its type and each prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents"), the line "Report only: change no file. Run no test suite, type check, lint or build: the commands before this review ran them." (the **qa-engineer** gets Phase 4's input 6 instead), and its **open claims**. A phase that is skipped or covered another way notes it in the report as the phase says; the report puts that line first in its section.
 
 **Open claims** (only when `specs/[feature]/review.md` existed before this run): what the earlier report found is confirmed or refuted by the agent of its area, never by you: security (Phase 2), performance (3), tests (4), adoption (4.5), comments and any other claim (the **code-reviewer** of 4.7, launched for them even when its list is empty). Which ones: a full review: every Critical, High, Medium and Warning; a second pass: `_second-pass.md` names them. End that agent's prompt with them, each as `<id> <severity> <file:line>: <the finding>` in the earlier report's words, under: "Open claims. Decide each from the code as it is now: `<id>: confirmed`, `<id>: gone` (the defect was there and the code no longer has it) or `<id>: no defect` (it is not what the code does), each with the file:line that shows it." Say nothing else about them: not that a claim was fixed, refused or disputed, nor by whom. `confirmed` keeps id and severity; `gone` and `no defect` go under "Fixed since an earlier review"; a claim without an answer stays open. A claim of Phase 4.6 is decided by its script.
 
@@ -134,7 +134,7 @@ git add specs/[feature]/review.md && git diff --cached --quiet || git commit -m 
 
 ## PHASE 6: Present Summary
 
-Display a concise summary of findings, in words (`CLAUDE.md` → "Talking to the User"):
+Display a concise summary of findings, in words (`.claude/rules/forge.md` → "Talking to the User"):
 
 ```
 ## Review Complete

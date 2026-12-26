@@ -25,7 +25,7 @@ Run in 1.5, after 1.4 and before Phase 2. A design choice that two runs of `/frg
 
 **Settled, not asked.** A choice that one of these decides. The spec, `constitution.md`, `CLAUDE.md` and the report decide it only by naming the case (a crash mid-send, a missing file), not by implying it or allowing two readings; a rule of 1.3 or an existing pattern decides it when it applies with one outcome. When the choice has a Key Design Decisions row, the row names the source as its why:
 - the spec: its criteria, Out of Scope and Decisions;
-- `constitution.md` and `CLAUDE.md`;
+- `constitution.md`, `CLAUDE.md` and `.claude/rules/`;
 - a fresh `/frg:research` report (above);
 - an existing pattern in the code (`/frg:plan` Phase 1);
 - `plan.md` itself: 1.3 (the owner by Information Expert, the layer directions, no abstraction without a confirmed axis, the extraction threshold, a seam task before a second copy) and 1.4, whose deferral keeps its own question;

@@ -883,6 +883,19 @@ fi
 
 echo ""
 
+# Forge's rules that an older CLAUDE.md still holds (tools/move_forge_rules.py): "MOVED|<part>", "KEPT|<part>", "MISSING|<part>"
+if RULES_PLAN="$(python3 "$TEMPLATE_DIR/tools/move_forge_rules.py" "$TEMPLATE_DIR" "$TARGET_DIR" --dry-run 2>&1)"; then
+  while IFS='|' read -r st part; do
+    case "$st" in
+      MOVED) merged "MOVE (now in .claude/rules/forge.md)  CLAUDE.md: $part" ;;
+      KEPT)  warn   "KEEP (not in Forge's own words, see the end of the update)  CLAUDE.md: $part" ;;
+      MISSING) warn "BACK (you no longer have it, .claude/rules/forge.md does)  CLAUDE.md: $part" ;;
+    esac
+  done <<< "$RULES_PLAN"
+else
+  warn "CLAUDE.md: Forge's rules cannot be moved out: $(printf '%s\n' "$RULES_PLAN" | tail -1)"
+fi
+
 if CHECKLIST_PLAN="$(python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --dry-run 2>&1)"; then
   [ -z "$CHECKLIST_PLAN" ] || while IFS= read -r line; do merged "CHECKLIST  $line"; done <<< "$CHECKLIST_PLAN"
 else
@@ -1060,6 +1073,17 @@ case "$(attribution_action)" in
     ;;
 esac
 
+# ── Execute: Forge's rules out of CLAUDE.md ────────────────────────────────
+# After .claude/rules/forge.md is in place, before the merge below: the parts leave the baseline too, so a part the
+# project changed counts as the project's own text and cannot stop the merge.
+rules_rc=0
+RULES_MOVED="$(python3 "$TEMPLATE_DIR/tools/move_forge_rules.py" "$TEMPLATE_DIR" "$TARGET_DIR" --backup "$BACKUP_DIR" 2>&1)" || rules_rc=$?
+if [ "$rules_rc" -ne 0 ]; then
+  warn "CLAUDE.md: Forge's rules were not moved out: $(printf '%s\n' "$RULES_MOVED" | tail -1)"
+elif grep -q '^MOVED|' <<< "$RULES_MOVED"; then
+  merged "Moved to .claude/rules/forge.md: $(grep -c '^MOVED|' <<< "$RULES_MOVED") part(s) of CLAUDE.md (original in ${BACKUP_DIR#$TARGET_DIR/}/)"
+fi
+
 # ── Execute: templateDerived (update generated files from templates) ───────
 # Three-way merge for template-derived files:
 # - Generates a substituted "new" template
@@ -1231,6 +1255,26 @@ if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"
   jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
   info "Not renamed by update: checklists copied earlier (.claude/checklists/), a CLAUDE.md whose merge stopped on a conflict, and your own notes."
+fi
+
+if [ "$rules_rc" -ne 0 ]; then
+  header "CLAUDE.md may still hold Forge's old rules"
+  info "They are now in .claude/rules/forge.md. Fix the error above and run the same command again."
+elif grep -q '^NOTE|' <<< "$RULES_MOVED"; then
+  header "To finish by hand: parts of CLAUDE.md that were not in Forge's own words"
+  info "Forge's rules moved from CLAUDE.md to .claude/rules/forge.md."
+  while IFS='|' read -r st part; do
+    case "$st" in
+      KEPT)    echo "  $part: still in CLAUDE.md, with your changes. It may contradict forge.md." ;;
+      MISSING) echo "  $part: not in your CLAUDE.md any more. If you deleted it on purpose: forge.md has it again." ;;
+      NOTE)    rules_note="$part" ;;
+    esac
+  done <<< "$RULES_MOVED"
+  info "To finish, open the project in Claude Code and say:"
+  echo "  Follow $rules_note"
+fi
+if grep -q "^ADD.*\.claude/rules/forge\.md$" <<< "$OWNED_STATUS" && git -C "$TARGET_DIR" check-ignore -q .claude/rules/forge.md 2>/dev/null; then
+  warn "Git ignores .claude/rules/forge.md in this project: a teammate's clone and a new worktree have no Forge rules. Change the ignore line that covers it, and commit the file."
 fi
 
 CONFLICTS_DIR="$BACKUP_DIR/conflicts"

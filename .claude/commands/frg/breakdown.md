@@ -169,9 +169,9 @@ Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `
 
 **HARD GATE**: The task breakdown MUST be approved before execution begins.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `breakdown`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting, and put the summary below in the run report.
+**Autonomous mode** (`_autonomous-mode.md`, point `breakdown`): self-approve as that file's "Self-Approval at a HARD GATE" says, with the summary below in the run report.
 
-Present (`CLAUDE.md` → "Talking to the User"):
+Present (`.claude/rules/forge.md` → "Talking to the User"):
 
 "I've broken down the spec into **[N] tasks** at `specs/[<KEY|NNN>-feature]/tasks/`:
 

@@ -6,7 +6,7 @@ For a first look, read the [main README](../README.md). Come here when you want 
 
 ## How the pieces fit
 
-Forge is a set of files copied into your project. It has five kinds of parts:
+Forge is a set of files copied into your project. It has six kinds of parts:
 
 | Part | Where it lives in your project | What it is |
 |------|--------------------------------|------------|
@@ -14,6 +14,7 @@ Forge is a set of files copied into your project. It has five kinds of parts:
 | **Agents** | `.claude/agents/*.md` | Specialised subagents (frontend engineer, code reviewer, QA, …). Commands hand work to them. `/frg:setup-wizard` creates only the agents your stack needs. |
 | **Checklists** | `.claude/checklists/*.md` | What the independent reviewers check before you approve a spec, a plan or a task list, and what the per-task review checks. Yours to edit. |
 | **Machine checks** | `.claude/hooks/forge/`, `scripts/forge/` | Code that runs on its own or is called by commands: review records, push limits, spec and plan linting, quality ratchets. These do not depend on Claude remembering a rule. |
+| **Rules** | `.claude/rules/forge.md` | Forge's rules for every session and agent, the same in every project; loaded by Claude Code and replaced on update. |
 | **Project files** | `CLAUDE.md`, `constitution.md`, `.claude/project-config.json`, `docs/` | Your project's settings and rules, written once by the setup commands and then owned by you. |
 
 A command drives its step: it reads your project files, asks you what only you can decide, hands the work to agents, runs the machine checks, and stops at a gate where you approve.

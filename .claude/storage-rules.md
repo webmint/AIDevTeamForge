@@ -391,13 +391,18 @@ Every run pays for both files, so they change rarely; an ordinary feature change
 - **An ordinary feature seems to need an amendment**: either the rule is too detailed (propose the principle behind it) or the plan breaks it (the user decides).
 - **Reason and date** go into the feature's `history.md`, when it has one, and the commit message, not into the constitution.
 
-**`CLAUDE.md`** holds the facts of the project that every session needs. It changes only when:
+**`CLAUDE.md`** holds the facts that only this project knows and every session needs. It changes only when:
 1. such a fact changed: the name, the stack, a build, test, lint or type-check command, the source root, the top-level structure (`.claude/project-config.json` gets the same value where it has the key);
 2. a placeholder left for "after scaffolding" can be filled (`/frg:finalize`);
-3. `/frg:setup-wizard` runs again, or `update.sh` does its part;
+3. `/frg:setup-wizard` runs again, or `update.sh` merges a change of its template (Forge's rules are not in it: they are in `.claude/rules/forge.md`);
 4. the user asks for it.
 
-Never for: a lesson (`MEMORY.md`), a code rule (`constitution.md`), how Forge works (`.claude/`), a feature's result or history (`specs/`, `docs/`).
+Never for: a lesson (`MEMORY.md`), a code rule (`constitution.md`), how Forge works (`.claude/rules/forge.md`), a process rule (below), a feature's result or history (`specs/`, `docs/`).
+
+**`.claude/rules/`** reaches every session and most agents as `CLAUDE.md` does, so it is paid for in the same way.
+- `forge.md` belongs to Forge: `update.sh` replaces it, nobody edits it.
+- A process rule of the project's own (how work runs here, not how code is written) goes, when the user asks for it, into a file of its own there, `.claude/rules/<topic>.md`; `update.sh` never touches that file. It adds to Forge's rules. Where it departs from one, it names the rule it replaces: Claude may follow either of two rules that contradict each other.
+- A rule for some files only starts with `paths:` frontmatter and loads when such a file is read or edited.
 
 ## Memory Entry Rules
 

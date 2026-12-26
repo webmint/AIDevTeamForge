@@ -120,7 +120,7 @@ Your own work is kept:
 
 | Files | On update |
 |-------|-----------|
-| Commands, Forge scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. A file you edited is backed up first to `.claude/.update-backup/`. |
+| Commands, Forge's rules (`.claude/rules/forge.md`), scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. A file you edited is backed up first to `.claude/.update-backup/`. |
 | `CLAUDE.md`, agents | Merged: template changes applied, your edits kept. |
 | `constitution.md`, memory, specs, docs | Never touched. |
 | `project-config.json` | Missing keys are added, only after you confirm. |
@@ -154,7 +154,8 @@ After `/frg:setup-wizard` you can edit:
 - `constitution.md` — your project's rules
 - `.claude/agents/*.md` — what each agent knows about your project
 - `.claude/checklists/*.md` — what the gates check (each can be turned off)
-- `CLAUDE.md` — the facts every session needs, and workflow settings; put your own text on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
+- `CLAUDE.md` — the facts only your project knows; put your own text on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
+- `.claude/rules/<topic>.md` — your own process rules, in files of your own; `forge.md` beside them is Forge's and is replaced on update
 
 ## More
 

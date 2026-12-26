@@ -21,7 +21,7 @@ No choice is asked by both commands.
 
 **Settled, not asked.** A choice that one of these decides. The first three decide it only by naming the case, not by implying it or allowing two readings:
 - the whole request record (`_intent-check.md` → "The Request Record", items 1–6): the request and every answer recorded so far;
-- `constitution.md` and `CLAUDE.md`;
+- `constitution.md`, `CLAUDE.md` and `.claude/rules/`;
 - a fresh `/frg:research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer, and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its Codebase Findings (the Definitions and Copies table included) are facts, as below, and its Open Points settle nothing ("The report's Open Points");
 - an existing convention, only for a new instance of itself (the form of a new message, error, exit status or output format: its wording pattern and where it appears, not what a message for a new case names), when it applies with one outcome.
 

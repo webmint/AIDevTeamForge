@@ -20,7 +20,7 @@ On-demand security review of specific files, directories, or the entire codebase
 
 ## PHASE 1: Load Context
 
-1. Read `constitution.md` — extract security-related rules (Section 3.2 Error Handling, Section 4.2 NEVER DO with the "Key Rules" on secrets, any project-specific security rules)
+1. Read `constitution.md` — extract security-related rules (Section 3.2 Error Handling, Section 4.2 NEVER DO with the "Key Rules" of `.claude/rules/forge.md` on secrets, any project-specific security rules)
    - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:security`."
 2. Read `.claude/memory/MEMORY.md` — check for known security pitfalls
 3. Read `CLAUDE.md` — note Source Root (for wrapper mode), project type, framework
@@ -66,7 +66,7 @@ Launch one security-reviewer subagent per module on priority files only.
 
 ## PHASE 3: Launch Security Review
 
-Every agent prompt carries only facts (`CLAUDE.md` → "Prompts for Agents") and, in every mode, the lines "Report only: change no file." and "A violation of a constitution security rule is Critical; cite the rule." Up to 4 agents run at once.
+Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents") and, in every mode, the lines "Report only: change no file." and "A violation of a constitution security rule is Critical; cite the rule." Up to 4 agents run at once.
 
 ### Targeted mode (file, directory, uncommitted)
 

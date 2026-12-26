@@ -17,7 +17,7 @@ Forge is installed from a clone of the Forge repository into an existing project
 
 | Copied | Notes |
 |--------|-------|
-| `.claude/` | Commands, shared command parts, checklists, Forge hooks (`.claude/hooks/forge/`), agent and file templates (`.claude/templates/`), `storage-rules.md`, the update manifest and the checksum file |
+| `.claude/` | Commands, shared command parts, Forge's rules (`.claude/rules/forge.md`), checklists, Forge hooks (`.claude/hooks/forge/`), agent and file templates (`.claude/templates/`), `storage-rules.md`, the update manifest and the checksum file |
 | `scripts/` | Forge's check scripts under `scripts/forge/`, plus `scripts/chrome-devtools-mcp.sh` |
 | `specs/`, `bugs/` | Empty folders (each holds only a `.gitkeep`) |
 | `.gitignore` | Forge's ignore lines (`wip.md`, `session-state.md`, update backups, gate logs, Python caches) are added to the project's `.gitignore`, created if missing; lines already there are not repeated |
@@ -115,7 +115,7 @@ The manifest `.claude/template-manifest.json` sorts every file into a category:
 
 | Category | Examples | What `update.sh` does |
 |----------|----------|------------------------|
-| **Forge-owned** | Every command in `.claude/commands/frg/` and the shared parts in `.claude/commands/`, `.claude/storage-rules.md`, the manifest, the checksum file, everything under `.claude/hooks/forge/`, `.claude/templates/` and `scripts/forge/`, `scripts/chrome-devtools-mcp.sh` | Overwritten with the new version (backed up first if you edited it, see below); added if missing |
+| **Forge-owned** | Every command in `.claude/commands/frg/` and the shared parts in `.claude/commands/`, `.claude/rules/forge.md`, `.claude/storage-rules.md`, the manifest, the checksum file, everything under `.claude/hooks/forge/`, `.claude/templates/` and `scripts/forge/`, `scripts/chrome-devtools-mcp.sh` | Overwritten with the new version (backed up first if you edited it, see below); added if missing |
 | **Derived from templates** | The agents in `.claude/agents/`, `CLAUDE.md` | Three-way merged, keeping your additions (see below). Only agents the project already has are updated; new agent templates are not added. To add one, copy `.claude/templates/agents/<name>.template.md` to `.claude/agents/<name>.md` and fill its placeholders from `.claude/project-config.json` |
 | **Forge hooks in settings** | The Forge entries in `.claude/settings.json` | Every hook entry whose command points into `.claude/hooks/forge/` is removed and the current Forge set is added; your own hooks stay untouched. Skipped when `settings.json` does not exist yet (the wizard does the first merge) |
 | **Merged files** | `.mcp.json`, `.gitignore` | `.mcp.json`: new MCP servers are added, your existing ones win on any conflict. `.gitignore`: lines missing from yours are appended. If the file does not exist, it is copied |
@@ -124,7 +124,7 @@ The manifest `.claude/template-manifest.json` sorts every file into a category:
 | **Removed by Forge** | Files an earlier version installed that Forge no longer ships (the manifest's `removed` list) | Removed once, when the project's version is older than the release that removed them (see below); a file of that name you add later is never removed |
 | **Forge repository only** | `install.sh`, `update.sh`, `/release`, `tests/`, internal audit notes | Never copied to projects |
 
-Because Forge ships its own scripts and hooks only under `scripts/forge/` and `.claude/hooks/forge/`, anything else under `scripts/` and `.claude/hooks/` belongs to your project. Never put your own hooks into `.claude/hooks/forge/`: that folder is replaced on update.
+Because Forge ships its own scripts and hooks only under `scripts/forge/` and `.claude/hooks/forge/`, anything else under `scripts/` and `.claude/hooks/`, and every other file in `.claude/rules/`, belongs to your project. Never put your own hooks into `.claude/hooks/forge/`: that folder is replaced on update.
 
 **Duplicate warnings.** If your `settings.json` runs a hook script with the same file name as one Forge now ships, or `scripts/` holds a script with the same name as one in `scripts/forge/` (typically a copy ported by hand before Forge shipped it), `update.sh` warns you. It never removes them.
 
@@ -157,6 +157,20 @@ For each derived file:
    To avoid conflicts in `CLAUDE.md`, put your own rule on a line of its own below Forge's line, with an empty line between, never inside it: an edit inside a Forge line conflicts whenever Forge changes that line.
 3. **Without a baseline:** it saves the new template as the baseline and leaves your file unchanged. From the next update on, merges work.
 
+### Forge's rules move out of `CLAUDE.md`
+
+Until this change `CLAUDE.md` also held Forge's own rules: "Workflow Commands", "Enforced Quality Gates", "Talking to the User", "Prompts for Agents", "Key Rules", "Artifact Storage" and "Session Continuity". They are now in `.claude/rules/forge.md`. The first update moves an existing project over, part by part (a `##` section, or each `###` part of one); the dry run shows the same list:
+
+- **The part is word for word one that Forge once shipped** (in any version): it is taken out of `CLAUDE.md`. Its current text is in `forge.md`.
+- **You changed the part, added to it, or gave it another heading**: it stays whole, nothing of yours is lost. Forge's rules in it are now there twice, and the older copy may contradict the new one, so the report names it. Every later update names it again until no rule of Forge is left in it.
+- **You had deleted the part**: `forge.md` brings it back, and the report says so once.
+
+What is left for you is written in full (your lines, and the lines of Forge you had changed or deleted) into `claude-md-to-finish.md` in the backup folder, with instructions; the report gives the sentence that has Claude follow it. A section of your own that only shares a name with one of these ("Artifact Storage", say) is left alone and not reported.
+
+`CLAUDE.md` is backed up first, and gets one line that points to `forge.md`. "Known text" is read from the Forge repository's git history, so run `update.sh` from a clone; from an archive or a shallow clone the project's baseline stands in for it. Running the update again changes nothing more.
+
+When git ignores `.claude/rules/forge.md` in your project, `install.sh` and the update that adds the file say so: a teammate's clone and a new worktree would not have the rules.
+
 ### Attribution setting
 
 If your `CLAUDE.md` says commits must carry no AI attribution, `settings.json` also needs Claude Code's own `attribution` key switched off, or Claude Code keeps adding its trailers. The wizard writes this key on a "No" answer. `update.sh` adds `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` when the `CLAUDE.md` attribution section forbids attribution and `settings.json` has no `attribution` key. An existing key is never changed.
@@ -165,7 +179,7 @@ If your `CLAUDE.md` says commits must carry no AI attribution, `settings.json` a
 
 Last, `update.sh` writes the new version into `.claude/template-version`, reports the version change, and tells you to review everything with `git diff`. When commands were renamed, it lists the old and new names and what it could not rename for you: checklists copied earlier, a `CLAUDE.md` whose merge stopped on a conflict, your own notes. On a major version jump it reminds you to check `CHANGELOG.md` for breaking changes.
 
-Source: `update.sh`, `.claude/template-manifest.json`, `.claude/template-checksums`
+Source: `update.sh`, `tools/move_forge_rules.py`, `.claude/template-manifest.json`, `.claude/template-checksums`
 
 ## Where everything lives
 
@@ -222,6 +236,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `model-prices.json` | Optional. Your own model prices for `spec-cost.py` (see [machine checks](machine-checks.md#cost-and-telemetry)) | Yes |
 | `setup-complete` | Written when `/frg:setup-wizard` finishes; its absence means the wizard was interrupted | Yes |
 | `agents/`, `agents/.baseline/`, `.baseline/CLAUDE.md` | Generated agents and the merge baselines | Yes |
+| `rules/forge.md` | Forge's rules, the same in every project; replaced by `update.sh`. Other files in `rules/` are your own process rules | Yes |
 | `checklists/` | The gate and review checklists; `/frg:finalize` and `/frg:audit` add learned items | Yes |
 | `checklists/.delivered` | Which template items were delivered, so an item you deleted does not come back | Yes |
 | `memory/MEMORY.md` | Lessons and pitfalls appended by commands (budget 25 KB) | Yes |

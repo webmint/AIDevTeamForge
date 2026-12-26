@@ -133,17 +133,17 @@ Provide the agent with:
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
 5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none, as its section 'A New Document' says. Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents").
 
 It may justify that no document is needed; those it stamped are still committed.
 
-If it fails and a resume (`CLAUDE.md` → "Key Rules") fails too, or it hits its context limit:
+If it and a resume (`.claude/rules/forge.md` → "Key Rules") fail, or it hits its context limit:
 ```
 ⚠️ Tech-writer failed: [error]. Feature docs may be incomplete.
 Going on with the squash: check the docs by hand after the PR.
 ```
 
-If documentation was created or updated, a document only stamped included, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
+If documentation was created, updated or only stamped, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
 ```
 git add docs/ [corrected source files] && git commit -m "[WIP] Feature docs: [feature-name]"
 ```
@@ -216,7 +216,7 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 - Every check of `/frg:review`, `/frg:verify` and this command that the project has set up ran to its end. An agent that failed, a denied command, tests skipped or criteria only read in code because something was not reachable: not clean. A check the project has not set up, or switched off, is no obstacle.
 - No open item needs the user's decision or a value from the user. The others (Warnings, Info, a check by hand, a defect in older code, a rule that may be due) are no obstacle.
 
-In words (`CLAUDE.md` → "Talking to the User"):
+In words (`.claude/rules/forge.md` → "Talking to the User"):
 
 ```
 ## Feature Finalized

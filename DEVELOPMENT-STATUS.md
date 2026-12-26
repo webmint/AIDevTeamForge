@@ -66,7 +66,8 @@ A template for Claude Code that carries a feature from request to merged code: r
 Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Other templates
-- `.claude/templates/CLAUDE.template.md`: the project's main config and rules.
+- `.claude/templates/CLAUDE.template.md`: the project's own facts.
+- `.claude/rules/forge.md`: Forge's rules, the same in every project; installed as it is. This repository's own `.claude/settings.json` (never installed) keeps it out of sessions that work on Forge.
 - `.claude/templates/constitution.template.md`: universal rules plus project placeholders.
 - `.claude/templates/memory.template.md`: the lessons file.
 - `.claude/templates/settings.template.json`: default permissions.
@@ -87,6 +88,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
 - `tools/merge_checklists.py` is called by `update.sh` to bring gate checklists up to the template.
+- `tools/move_forge_rules.py` is called by `update.sh` to take Forge's rules out of an older project's `CLAUDE.md`.
 
 ### Hooks (`.claude/hooks/forge/`)
 - `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window).
@@ -94,6 +96,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `push-guard.py` limits pushes in autonomous mode.
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
+- `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty.
 - `forge_config.py` reads the project config for the others; it is not a hook.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
 

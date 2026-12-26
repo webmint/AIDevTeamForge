@@ -74,7 +74,7 @@ Each agent file is the full template plus the filled placeholders plus project-s
 
 | File | What is in it |
 |------|---------------|
-| `CLAUDE.md` | The project's identity, real build/test/lint commands, structure tree, architecture, the list of agents, the commit convention with the attribution rule, the workflow overview and the key rules every session follows. In wrapper mode it also has a "Wrapper Mode" section |
+| `CLAUDE.md` | The project's identity, real build/test/lint commands, structure tree, architecture, the list of agents, and the commit convention with the attribution rule: what only this project knows. In wrapper mode it also has a "Wrapper Mode" section. The workflow overview and the rules every session follows are not in it: they are the same in every project and stand in `.claude/rules/forge.md`, which `install.sh` copies and Claude Code loads by itself |
 | `.claude/.baseline/CLAUDE.md` | The template with placeholders filled but nothing project-specific. `update.sh` uses it for a three-way merge, so later Forge updates reach your `CLAUDE.md` without wiping your own edits |
 | `.claude/agents/<name>.md` | One file per agent (see above) |
 | `.claude/agents/.baseline/<name>.md` | The same kind of baseline for each agent |
@@ -153,7 +153,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/
 
 - **Permissions**: the usual tools are pre-allowed (edit, write, read, search, shell, agents, web), plus the Chrome DevTools and Context7 tools, so routine work does not stop for prompts.
 - **Project MCP servers enabled** (`enableAllProjectMcpServers`) and the `claude-code-setup` plugin.
-- **Forge's own hooks**, copied from `.claude/hooks/forge/settings-hooks.json`: the context guard after every tool call; before a tool runs, the push guard, the task-review guard and the hand-back guard; and at session start the conductor note (it prints something only when `DELIVERY_MODE` is `autonomous`). `update.sh` replaces exactly these entries on each update, so never put your own hooks under `.claude/hooks/forge/`. What each one checks is in [machine checks](machine-checks.md).
+- **Forge's own hooks**, copied from `.claude/hooks/forge/settings-hooks.json`: the context guard after every tool call; before a tool runs, the push guard, the task-review guard and the hand-back guard; and at session start the conductor note (it prints something only when `DELIVERY_MODE` is `autonomous`) and the rules check (it warns when `.claude/rules/forge.md` is missing or empty). `update.sh` replaces exactly these entries on each update, so never put your own hooks under `.claude/hooks/forge/`. What each one checks is in [machine checks](machine-checks.md).
 - **`attribution`** (only when you answered No to question 6), so Claude Code itself adds no co-author or session lines.
 - **`promptCacheTtl`: `"1h"`**, when you said Yes to the cache question. Claude Code keeps the conversation so far in a cache, and reading it from there costs a small part of sending it again. On a subscription within its plan the main session's cache lives one hour. With an API key, a cloud provider (Amazon Bedrock, Google Cloud, Microsoft Foundry) or usage credits it lives five minutes, and a Forge agent usually runs longer than that, so the main session paid for its whole context again after each one. Calculated for one real feature, that was about an eighth of its cost.
   - The key covers the main session only (Claude Code 2.1.242 or later). Subagents stay at five minutes on purpose: their calls follow each other quickly, and a one-hour write costs more. `ENABLE_PROMPT_CACHING_1H=1` would change both.
@@ -169,11 +169,11 @@ Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-
 
 ## 4. /frg:constitute and the constitution
 
-`constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and domain knowledge. `CLAUDE.md` calls it law: its rules override everything except your own instructions.
+`constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and domain knowledge. `.claude/rules/forge.md` calls it law: its rules override everything except your own instructions.
 
 ### 4.1 What the wizard leaves and what /frg:constitute fills
 
-The stub from the wizard already contains the **universal rules**, the same for every project. `/frg:constitute` copies them verbatim and never rewrites them. Each is one short rule that a reviewer can hold against a diff; the full text of three (swallowed errors, secrets, guessing) and most of minimal changes and read first is in the "Key Rules" of `CLAUDE.md`, which every session and every project agent loads:
+The stub from the wizard already contains the **universal rules**, the same for every project. `/frg:constitute` copies them verbatim and never rewrites them. Each is one short rule that a reviewer can hold against a diff; the full text of three (swallowed errors, secrets, guessing) and most of minimal changes and read first is in the "Key Rules" of `.claude/rules/forge.md`, which every session and every project agent loads:
 
 | Section | Universal rule, in short |
 |---------|--------------------------|
@@ -210,7 +210,17 @@ A list in the constitution that only describes what exists is an example: a new 
 
 The plan-gate stops a plan that changes either file outside these cases. The full rules are in `.claude/storage-rules.md` → "Constitution and CLAUDE.md".
 
-### 4.4 How the rest of Forge uses it
+### 4.4 Rules for how work runs
+
+`.claude/rules/forge.md` holds Forge's own rules: the command flow, the gates, how agents are briefed, the Always and Never list. It is the same in every project, and every update replaces it, so do not edit it. Claude Code (2.0.64 or later) loads every file of `.claude/rules/` without `paths:` frontmatter at the start of a session, as it does `CLAUDE.md`: in subagents, in worktrees, in a subfolder of the project and after a compaction too. The built-in Explore and Plan agents get neither. If the file is ignored by git, a teammate's clone does not have it: commit it.
+
+A process rule of your own (say, who may merge) goes into a file of its own beside it, for example `.claude/rules/team.md`; `update.sh` never touches that one. When it departs from a Forge rule, name the rule it replaces: Claude may follow either of two rules that contradict each other. Keep it short: every session pays for it.
+
+At session start a hook warns you when `forge.md` is missing or empty and gives the command that restores it.
+
+Source: `.claude/rules/forge.md`, `.claude/hooks/forge/rules-check.py`, `.claude/storage-rules.md` ("Constitution and CLAUDE.md")
+
+### 4.5 How the rest of Forge uses it
 
 - **Guard.** `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
 - **Implementation.** `/frg:implement` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
@@ -303,7 +313,7 @@ Source: `scripts/forge/quality_profile.py`, `.claude/commands/frg/setup-wizard.m
 
 ## 7. Persistent memory
 
-`.claude/memory/MEMORY.md` is where lessons survive between sessions. `CLAUDE.md` tells every session to check it. The wizard seeds it with the structure, key paths and workspace mode; the remaining sections fill up over time: architecture decisions and naming conventions (from `/frg:constitute`), known pitfalls, what worked, what failed, external API quirks and performance notes.
+`.claude/memory/MEMORY.md` is where lessons survive between sessions. `.claude/rules/forge.md` tells every session to check it. The wizard seeds it with the structure, key paths and workspace mode; the remaining sections fill up over time: architecture decisions and naming conventions (from `/frg:constitute`), known pitfalls, what worked, what failed, external API quirks and performance notes.
 
 Commands that append to it follow fixed rules: one dated line per entry in the form "area: observation (feature and task, date)", a search first so a correction rewrites the old entry instead of sitting next to it, entries about a tool carry its version, and no standing rules (those are proposed to you, see [4.3](#43-when-the-constitution-and-claudemd-change)). The budget is 25 KB; when it is exceeded the command says so in its report but does not consolidate on its own.
 
@@ -352,6 +362,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 | Interactive or autonomous delivery | `DELIVERY_MODE` and the other delivery keys in `project-config.json` |
 | Pull-request commands, tracker, related repositories | The `PR_*`, `ISSUE_*`, `JIRA_*`, `RELATED_WORKSPACES` keys |
 | A project rule | `constitution.md` directly, or run `/frg:constitute` again (see [4.3](#43-when-the-constitution-and-claudemd-change)) |
+| How work runs here (a process rule of your own) | A file of your own in `.claude/rules/`, never `forge.md` (see [4.4](#44-rules-for-how-work-runs)) |
 | An independent gate or its items | `.claude/checklists/<gate>.md`; its `**Gate**: on/off` line switches it. These files are project-owned and never overwritten by updates |
 | Context limit | `env` and `autoCompactWindow` in `settings.json` (see [machine checks](machine-checks.md#context-guard)) |
 | Quality mechanisms | `.claude/quality-profile.json`, then run the validator |

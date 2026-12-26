@@ -85,7 +85,7 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 ## Implementer Rules
 
-Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's template as `CLAUDE.md` → "Prompts for Agents" says: add no rule, permission or judgement of your own.
+Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's template as `.claude/rules/forge.md` → "Prompts for Agents" says: add no rule, permission or judgement of your own.
 ```
 2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them; never change that file, except to the wording your prompt quotes as approved by the user
 3. Known pitfalls for this area: [from MEMORY.md]

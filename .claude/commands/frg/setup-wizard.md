@@ -295,7 +295,7 @@ Based on detection + user answers, generate ALL of the following files. Read eac
 
 ### 3.1: Generate CLAUDE.md
 
-Read `.claude/templates/CLAUDE.template.md` and generate `CLAUDE.md` at project root.
+Read `.claude/templates/CLAUDE.template.md` and generate `CLAUDE.md` at project root: only the project's facts. Forge's rules are in `.claude/rules/forge.md` (installed, not generated; missing: stop, `update.sh` restores it); copy none of them here.
 
 Replace ALL placeholders:
 - `{{PROJECT_NAME}}` — project name from package.json or user input
@@ -355,12 +355,7 @@ Fill the commands section with REAL commands from the project's `package.json` s
 
 ### 3.1.1: Save CLAUDE.md Baseline
 
-After generating `CLAUDE.md`, save a baseline for three-way merge support in `update.sh`:
-1. Read `.claude/templates/CLAUDE.template.md`
-2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.1)
-3. Save the result to `.claude/.baseline/CLAUDE.md`
-
-The baseline is the template with placeholders resolved but **without** any project-specific custom sections.
+For the three-way merge of `update.sh`, save the template with all placeholders substituted (the values of 3.1), **without** project-specific sections, to `.claude/.baseline/CLAUDE.md`.
 
 ### 3.2: Generate Agents
 
@@ -563,7 +558,7 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 ## Setup Complete
 
 ### Generated Files:
-- CLAUDE.md — Project configuration and workflow
+- CLAUDE.md — Project facts (Forge's rules: .claude/rules/forge.md)
 - .claude/settings.json — Hooks and plugins
 - .claude/agents/[list agents].md — Specialized agents
 - .claude/memory/MEMORY.md — Persistent memory (pre-seeded, or kept)

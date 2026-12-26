@@ -234,7 +234,7 @@ class Checks(unittest.TestCase):
         self.assertIn("The full set runs every time", section("frg/verify.md", "## PHASE 0: Long Checks First"))
 
     def test_agents_leave_the_full_suite_to_the_command(self):
-        rule = line(read(REPO, ".claude", "templates", "CLAUDE.template.md"), "- **An agent** runs the tests")
+        rule = line(read(REPO, ".claude", "rules", "forge.md"), "- **An agent** runs the tests")
         for sign in ("for what it changed, once, after its last edit", "full suite is the command's", "sees a new test fail first", "a repair, a flaky failure"):
             self.assertIn(sign, rule)
 

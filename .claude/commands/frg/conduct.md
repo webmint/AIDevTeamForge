@@ -27,7 +27,7 @@ This session runs only the loop:
 4. Update the ledger. Runners commit their own output and run reports.
 
 - It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
-- To the user: a line per phase result, in words (`CLAUDE.md` → "Talking to the User"), never a raw `gates:` count or bare id.
+- To the user: a line per phase, in words (`.claude/rules/forge.md` → "Talking to the User"), never `gates:` counts or bare ids.
 - Side work (tracker edits, messages, investigations) goes to a separate session.
 
 ## Task and Roadmap Runs
@@ -71,7 +71,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 
 ## Reference Prompts
 
-Phase runner (fill `<…>` as `CLAUDE.md` → "Prompts for Agents" says; add only the listed inputs; the first line is parsed by `scripts/forge/spec-cost.py`):
+Phase runner (fill `<…>` as `.claude/rules/forge.md` → "Prompts for Agents" says, only the listed inputs; `scripts/forge/spec-cost.py` parses line 1):
 ```
 Forge conductor mode, phase runner. Phase: <phase>[ task <NNN> | wave W<n>]. Feature: <specs/<KEY|NNN>-* or "new: <topic>">. Branch: <branch>.
 Read .claude/commands/_autonomous-mode.md whole and follow it; at each interactive point that its "When It Applies" leaves autonomous, follow the text at the place the index names. Invoke Skill "<command>" with args "<args>" and run it to completion.

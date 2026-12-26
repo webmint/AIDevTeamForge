@@ -30,7 +30,7 @@ Used by `/frg:specify` (spec-gate), `/frg:plan` (plan-gate) and `/frg:breakdown`
 
 ## Reviewer Prompt
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents"): fill `<…>`, add the gate's inputs, and paste these lines verbatim, never paraphrased:
+Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents"): fill `<…>`, add the gate's inputs, and paste these lines verbatim:
 - spec-gate: the lines of "Spec-gate checks" step 2.
 - plan-gate: from `.claude/commands/_plan-checks.md`, the "Runtime", "Reuse wording" and "Existing types" sections into the architect lens's prompt and "CI-unrun tests" into the QA lens's.
 - breakdown-gate: the "Reuse wording" and "Existing types" sections of `.claude/commands/_plan-checks.md`.
@@ -91,7 +91,7 @@ The gate's result line (a conductor-mode runner puts it in its run report, `_aut
 
 `**Gate**: <gate> — C<n> W<n> N<n>; fixed <n>; deferred: <ids | none>; rejected: <ids | none>; open Critical: <ids | none>; report: specs/<KEY|NNN>-*/gates/<gate>[-<lens>].md` (plan-gate: one line per lens). An id under `open Critical` may be a finding that Loop step 2 or 5 sends to the HARD GATE as open, or that "Spec-gate checks" step 3 (an `unverified` Critical) or step 5 sends there. Spec-gate: run that section's step 9 first.
 
-The summary presented to the user says that line in words, never raw (`CLAUDE.md` → "Talking to the User"): "spec-gate: 1 critical, 7 warnings, 2 notes; 6 fixed; left for later: the export's date format is not named (WARN-4), because …; still open: archived rows are not exported (CRIT-1); report: <path>". Each deferred or rejected finding is named with its reason. Step 9's additions likewise: "the spec is unchanged since the review" (or what changed after it, and which fixes are not yet reviewed, each in words), "lint: no blocking findings, 3 advisory", "citations that could not be verified: none".
+The summary to the user says that line in words, never raw (`.claude/rules/forge.md` → "Talking to the User"): "spec-gate: 1 critical, 7 warnings, 2 notes; 6 fixed; left for later: the export's date format is not named (WARN-4), because …; still open: archived rows are not exported (CRIT-1); report: <path>". Each deferred or rejected finding is named with its reason. Step 9's additions likewise: "the spec is unchanged since the review" (or what changed after it, and which fixes are not yet reviewed, each in words), "lint: no blocking findings, 3 advisory", "citations that could not be verified: none".
 
 - An open Critical is the user's decision: fix it now (then `Re-check only: <id>`), accept it (record `accepted by user — <reason>` in the report's Dispositions), or stop.
 - When the user's change requests at the HARD GATE change the artifact's substance (a new or changed AC, design decision, contract or task), run the gate again, when it ran before, with `Changed parts only: <the changed sentences or cells, and the fixes no review has covered>` (plan-gate: the lenses they concern) before asking for approval again.

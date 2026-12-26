@@ -56,7 +56,7 @@ class ProjectTemplates(unittest.TestCase):
         for kept in ("Extending a shared definition for a second consumer is not a breach", "The one exception is consolidation",
                      "Doc comments: 1–2 lines", "`§`, history, dates or branch names in any comment", "Trust internal code"):
             self.assertIn(kept, text)
-        key_rules = read(TEMPLATES, "CLAUDE.template.md").split("## Key Rules", 1)[1].split("\n## ", 1)[0]
+        key_rules = read(REPO, ".claude", "rules", "forge.md").split("## Key Rules", 1)[1].split("\n## ", 1)[0]
         for full in ("log it with the reason it is suppressed", "private key or credential in code, comments or tests",
                      'a change relies on "X should already be Y"', "the files that import or use what you change",
                      "nor add types to functions you did not change"):
@@ -83,7 +83,7 @@ class RareChanges(unittest.TestCase):
         self.assertRegex(claude, r"Never for: a lesson")
 
     def test_templates_steps_and_the_gate_point_to_the_rules(self):
-        for path in (("templates", "CLAUDE.template.md"), ("templates", "constitution.template.md"),
+        for path in (("rules", "forge.md"), ("templates", "constitution.template.md"),
                      ("templates", "memory.template.md"), ("commands", "_plan-checks.md"),
                      ("commands", "frg", "constitute.md"), ("commands", "frg", "finalize.md"),
                      ("checklists", "plan-gate.md")):
@@ -105,13 +105,13 @@ class RareChanges(unittest.TestCase):
             self.assertIn(sign, rerun)
 
     def test_a_descriptive_list_is_an_example_and_a_limit_binds(self):
-        """Every judging agent loads CLAUDE.md, so the rule stands there once."""
-        law = re.search(r"^1\. \*\*Constitution is law\*\*.*$", read(TEMPLATES, "CLAUDE.template.md"), re.M).group(0)
+        """Every judging agent loads .claude/rules/, so the rule stands there once."""
+        law = re.search(r"^1\. \*\*Constitution is law\*\*.*$", read(REPO, ".claude", "rules", "forge.md"), re.M).group(0)
         for sign in ("only describes what exists is an example", "needs no amendment", "A list that limits", "binds as written"):
             self.assertIn(sign, law)
 
     def test_no_agent_with_a_judging_role_runs_without_claude_md(self):
-        """Explore and Plan agents do not load CLAUDE.md; no command may launch one to judge."""
+        """Explore and Plan agents load neither CLAUDE.md nor .claude/rules/; no command may launch one to judge."""
         folder = os.path.join(TEMPLATES, "agents")
         for name in os.listdir(folder):
             self.assertNotRegex(read(folder, name).split("---", 2)[1], r"(?i)omit", name)
@@ -125,7 +125,7 @@ class RareChanges(unittest.TestCase):
         commands = os.path.join(REPO, ".claude", "commands")
         self.assertRegex(read(commands, "_code-review.md"), r"Instruction and config files.*whose fix would change `constitution\.md`, whatever")
         self.assertRegex(read(commands, "_implement-pipeline.md"), r"(?m)^2\. Read `constitution\.md`.*never change that file")
-        self.assertIn("A review finding is no such case", read(TEMPLATES, "CLAUDE.template.md"))
+        self.assertIn("A review finding is no such case", read(REPO, ".claude", "rules", "forge.md"))
 
     def test_a_rule_that_may_be_due_reaches_the_final_report(self):
         command = read(REPO, ".claude", "commands", "frg", "finalize.md")

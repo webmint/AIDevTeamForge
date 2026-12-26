@@ -112,7 +112,7 @@ First `mkdir -p audits` (Phase 1 step 4); when `audits/.gitignore` does not exis
 7. **Append the closing mode reminder as the very last instruction** (see 3.3).
 8. Instruct the agent to write its findings to `audits/.tmp-{agent-name}.md` (a module fan-out: `.tmp-{agent-name}-<module>.md`) instead of returning them inline; Phase 4 reads these files.
 
-Every agent prompt of this command (the structural lens's too) carries only facts (`CLAUDE.md` → "Prompts for Agents").
+Every agent prompt (the structural lens's too) carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
 
 ### 3.1 — Agent-specific focus blocks
 

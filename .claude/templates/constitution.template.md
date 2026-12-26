@@ -92,7 +92,7 @@ _Run `/frg:constitute` to populate with concrete examples from your codebase_
 
 ### 4.2 NEVER Do [universal]
 
-- **Never swallow errors, never commit secrets, never guess at behavior.** Binding here as well; the full text is in the "Key Rules" that every session loads with `CLAUDE.md`.
+- **Never swallow errors, never commit secrets, never guess at behavior.** Binding here as well; the full text is in `.claude/rules/forge.md` → "Key Rules", which every session loads.
 - **Never leave a TODO without context.** Say what is missing and what it waits for, without a ticket or feature id (6.4: no ids in comments): `// TODO: add pagination once the backend supports cursor-based queries`. Name the TODO in your report, where the ticket belongs.
 
 ### 4.2.1 NEVER Do [project-specific]
@@ -121,13 +121,13 @@ _Run `/frg:constitute` to populate with business domain terms, rules, and constr
 ## 6. Workflow Rules
 
 ### 6.1 Minimal Changes [universal]
-A change holds only what its task needs (the full text is in the "Key Rules" loaded with `CLAUDE.md`): a changed line the task does not explain is a breach. The one exception is consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (3.6) when that stays within the task's files and their direct consumers; otherwise report the copy.
+A change holds only what its task needs (the full text is in `.claude/rules/forge.md` → "Key Rules"): a changed line the task does not explain is a breach. The one exception is consolidation: when your change would add or extend a copy of logic that exists elsewhere, reuse or extract the shared definition (3.6) when that stays within the task's files and their direct consumers; otherwise report the copy.
 
 ### 6.2 Semantic Understanding [universal]
 Before renaming or replacing an identifier, verify what it means, all its callers and consumers, that the new name fits the concept, and that no external contract (an API, a database column, a config key) depends on the old name.
 
 ### 6.3 Read-First Principle [universal]
-Before writing code, read what the "Key Rules" name: the files you change and the files that use them, the rules of this constitution that govern them, the lessons in memory about the area.
+Before writing code, read what `.claude/rules/forge.md` → "Key Rules" names: the files you change and the files that use them, the rules of this constitution that govern them, the lessons in memory about the area.
 
 ### 6.4 Documentation [universal]
 - **Read docs before starting**: the docs your task names (its Context docs); work without a task file: the docs of the area you're changing

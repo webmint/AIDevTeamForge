@@ -22,7 +22,7 @@ A spec with the header line `**Format**: 2` holds in each section only what the 
 - **2. Current State**: only the facts the criteria and the plan depend on, with `file:line`; for the rest, a link to `research-report.md`, never a retelling of it. `/frg:plan` reads this section and Affected Areas instead of `docs/`, so the docs facts it needs are here.
 - **3. Behaviour and Acceptance Criteria**: one `### 3.N <name>` group per behaviour. Each group has at most a few lines of behaviour (who acts, when, on what), then its criteria, numbered across the spec. A rule is stated once, in its criterion; the behaviour lines do not repeat it. When the request names a design, the group names its source and version, and its criteria hold every field, state and user-visible text of the screens.
 - **5. Out of Scope**: one line per entry; one that leaves out something the request describes ends with what allows it in brackets (the request's words, `Q-N`; `DEC-N` only in a spec an autonomous runner wrote).
-- **6. Technical Constraints**: what `constitution.md` and `CLAUDE.md` do not already say (a rule they hold is named, not copied): the external systems the change depends on and the existing features it must not break.
+- **6. Technical Constraints**: what `constitution.md`, `CLAUDE.md` and `.claude/rules/` do not already say (a rule they hold is named, not copied): the external systems the change depends on and the existing features it must not break.
 - **7. Decisions**: one sentence of why each; numbered after the highest `DEC` in the spec and its plan, so a revision after the plan does not reuse a number.
 - **8. Open Questions**: numbered as `_intent-check.md` → "The Request Record" says. Once answered, the answer goes to `history.md` and the line goes.
 - **9. Risks**: numbered after the highest `RISK` in the spec and its plan.
@@ -32,7 +32,7 @@ The request, answers, gate findings and amendments live in `research-report.md`,
 ## Plans
 
 In a plan with the header line `**Format**: 2`:
-- **Summary**: in words, as `CLAUDE.md` → "Talking to the User" says: the approach, how many files are new and changed, the key decisions and the high risks.
+- **Summary**: in words, as `.claude/rules/forge.md` → "Talking to the User" says: the approach, how many files are new and changed, the key decisions and the high risks.
 - **Key Design Decisions**: each row opens with `DEC-N`, continuing the spec's Decisions (the highest `DEC` in the spec and the plan, plus one). The answer to a question `/frg:plan` asks is a row here, never a `Q` entry.
 - **Risk Assessment**: each row opens with `RISK-N`, continuing the spec's Risks (the highest `RISK` in the spec and the plan, plus one).
 

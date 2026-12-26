@@ -41,7 +41,7 @@ ALLOWED = {
         ("commands/_context-maintenance.md", "Keep the file under 40 lines"),
         ("commands/frg/finalize.md", "Max ~40 lines"),
         ("commands/frg/specify.md", "Max ~40 lines"),
-        ("templates/CLAUDE.template.md", "at most ~40 lines and always overwritten whole"),
+        ("rules/forge.md", "at most ~40 lines and always overwritten whole"),
         ("commands/_decompose-parts.md", "Read at most 10 files in all"),
         ("commands/_decompose-parts.md", "at most 10 files per path"),
         ("commands/frg/decompose.md", "Read at most 10 files in all"),
@@ -148,7 +148,7 @@ def texts():
     """Yield (path under .claude/, text without bold marks) for every text Forge ships to agents."""
     base = os.path.join(REPO, ".claude")
     for pattern in ("commands/*.md", "commands/frg/*.md", "checklists/*.md", "templates/*.md", "templates/agents/*.md",
-                    "storage-rules.md"):
+                    "rules/*.md", "storage-rules.md"):
         for path in sorted(glob.glob(os.path.join(base, pattern))):
             if os.path.basename(path) == "release.md":  # this repository only
                 continue

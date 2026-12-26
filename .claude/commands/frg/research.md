@@ -91,7 +91,7 @@ Look for each point of Step 1 in the code of Step 2 and in code that already doe
 
 Add a point that the code raises and the list lacks. The report's Open Points are all of them except those that are:
 - not concerned;
-- settled: the request, `constitution.md` or `CLAUDE.md` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into Codebase Findings);
+- settled: the request, `constitution.md`, `CLAUDE.md` or `.claude/rules/` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into Codebase Findings);
 - empty: no answer would change what the user gets, what is built or what somebody has to arrange.
 
 ### Step 4: Constitution Check

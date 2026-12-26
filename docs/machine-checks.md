@@ -17,6 +17,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `task-review-guard.py` | A task is reviewed before its "complete" commit | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
+| `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
@@ -99,6 +100,12 @@ It looks for `.claude/wip.md` in the repository of the command's working directo
 
 Source: `.claude/hooks/forge/task-review-guard.py`
 
+### Rules check
+
+A `SessionStart` hook. Forge's rules are in `.claude/rules/forge.md`; without that file a session works without them and nobody notices. When it is missing or empty, the hook shows you a warning with the command that restores it (`git checkout` when the last commit has the file, else `update.sh`), and tells Claude. It prints nothing otherwise and never blocks a session.
+
+Source: `.claude/hooks/forge/rules-check.py`
+
 ### Conductor start note (autonomous mode)
 
 A `SessionStart` hook. When `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous`, it adds a short note to every new, resumed, cleared or compacted main session: a request for work (a ticket key, an issue link, a described task) runs `/frg:conduct` with the user's words; typed commands and questions run as usual; a session whose own instructions give it another role keeps that role. Subagents never get the note. It prints nothing when the mode is anything else or the config is missing or broken, and it never blocks a session. `FORGE_CONDUCTOR=0` turns it off for one session (the review session the conductor starts after a pull request opens uses this).
@@ -136,7 +143,7 @@ Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode]
 
 `scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
 
-`/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and the generated `CLAUDE.md` makes it a project rule. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
+`/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
 Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a timing line to `gate-timing.tsv` in the log directory.
 
@@ -312,7 +319,7 @@ Source: `scripts/forge/project-docs.py`, `.claude/commands/_project-docs.md`
 
 `add <N>` checks the fetched head of a pull request out into the system's temporary directory and prints where. `add '<base>...<branch>'` does the same for local commits, without a fetch, and also prints both commits. `remove <dir>` takes the checkout away with its git metadata, and refuses any directory that `add` did not make for this project; `remove --all` takes every one it made for this project. It is a detached worktree, so your own working tree, index and branches are not touched.
 
-- **Outside the project, always.** Claude Code follows every `CLAUDE.md` it finds on the way to a file below its own directory. Inside the project, a pull request's `CLAUDE.md` would instruct its own reviewers.
+- **Outside the project, always.** Claude Code follows every `CLAUDE.md` and `.claude/rules/` it finds on the way to a file below its own directory. Inside the project, a pull request's `CLAUDE.md` would instruct its own reviewers.
 - **The local harness wins** in a standalone project: `constitution.md`, `scripts/forge/` and the working parts of `.claude/` are yours, and so is every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` and `.claude/` in any folder; the pull request's versions are removed from the checkout and reviewed from the diff. Forge's records (the `.md` files under `specs/`, `bugs/`, `research/`, `audits/` and `decompositions/`, and `.txt` under `specs/`) are removed too, so no reviewer finds the author's spec there. In a wrapper project the source stays as the author has it, with your harness beside it.
 - **An unknown author's files do nothing**: no git hook runs, no LFS file is downloaded, and a symbolic link becomes a plain file.
 

@@ -141,7 +141,7 @@ A run that starts (no `.docs-run/plan.md`) takes the baseline again now, with th
 
 ### 3.1: Single Invocation
 
-Launch the **tech-writer** agent, with only facts in the prompt (`CLAUDE.md` → "Prompts for Agents"). Not installed: a `general-purpose` agent with the same prompt. "REFRESH MODE" selects the agent's mode:
+Launch the **tech-writer** agent, with only facts in the prompt (`.claude/rules/forge.md` → "Prompts for Agents"). Not installed: a `general-purpose` agent with the same prompt. "REFRESH MODE" selects the agent's mode:
 
 ```
 You are operating in **REFRESH MODE**. Update documentation for source files that changed since docs were last updated.
