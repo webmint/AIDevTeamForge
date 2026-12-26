@@ -16,7 +16,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `context-guard.py` | The main session does not overflow its context | After every tool call | Tells Claude to wind down, then to stop |
 | `task-review-guard.py` | A task is reviewed before its "complete" commit | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
-| `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
+| `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before every file edit; judges only those of a `runner` agent | Refuses the edit |
@@ -27,7 +27,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
 | `spec_paths.py` | Gives the spec-gate reviewer the files the spec cites | Spec-gate, before the reviewer | Informational |
 | `verify_citations.py` | Every reviewer finding quotes real code | Spec-gate, after each review round | Finding goes back to the reviewer, then "unverified" |
-| `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:research` and `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
+| `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:light`, `/frg:research` and `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
 | `audit-register.py` | Audit findings are kept once across audits and developers; only new code can block, old code is counted as debt | `/frg:audit` (broad mode) | Information: closed findings drop out; severity never changes |
 | `ratchet.py` | Counted problems (duplication, suppressions) never grow; copies are decided | `/frg:review`, `/frg:verify`, `/frg:finalize`, `/frg:audit`, `/frg:plan`, task review, implementers | A `GREW` line or an undecided copy is Critical |
 | `count-tools.py` | Helper counters for ratchets | Inside ratchet commands | n/a |
@@ -44,7 +44,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
-| `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate` | Informational; no finished ticket is said |
+| `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate`, `/frg:light` | Informational; no finished ticket is said |
 | `spec-cost.py` + `model-prices.json` | Token cost and wall time of a spec | `/frg:conduct` after a merge; by hand | n/a |
 | `chrome-devtools-mcp.sh` | Finds a Chrome debugging port for the browser MCP server | When Claude Code starts the MCP server | Prints how to start Chrome |
 
@@ -110,7 +110,7 @@ Source: `.claude/hooks/forge/rules-check.py`
 
 ### Conductor start note (autonomous mode)
 
-A `SessionStart` hook. When `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous`, it adds a short note to every new, resumed, cleared or compacted main session: a request for work (a ticket key, an issue link, a described task) runs `/frg:conduct` with the user's words; typed commands and questions run as usual; a session whose own instructions give it another role keeps that role. Subagents never get the note. It prints nothing when the mode is anything else or the config is missing or broken, and it never blocks a session. `FORGE_CONDUCTOR=0` turns it off for one session (the review session the conductor starts after a pull request opens uses this).
+A `SessionStart` hook. When `.claude/project-config.json` sets `DELIVERY_MODE` to `autonomous`, it adds a short note to every new, resumed, cleared or compacted main session: a request for work (a ticket key, an issue link, a described task) goes through `.claude/commands/_door.md`, which names the way ([the light path](light-path.md)); typed commands and questions run as usual; a session whose own instructions give it another role keeps that role. Subagents never get the note. It prints nothing when the mode is anything else or the config is missing or broken, and it never blocks a session. `FORGE_CONDUCTOR=0` turns it off for one session (the review session the conductor starts after a pull request opens uses this).
 
 Source: `.claude/hooks/forge/conductor-start.py`; details in [autonomous mode](autonomous-mode.md)
 

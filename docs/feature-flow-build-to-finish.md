@@ -215,7 +215,7 @@ The report goes to `specs/<feature>/review.md` and is committed as a `[WIP]` com
 
 Undecided hub edits stay Warnings and go to the follow-ups. No check is skipped silently: a part that did not run, or that another agent covered, gets a one-line note in the report, and `/frg:finalize` later carries those notes into the feature summary.
 
-For a change spec (a small change made by `/frg:fix`, without a plan or tasks), `/frg:review` skips the parts that need tasks; for every feature it takes the changed files from git (the diff against the merge base, without Forge's own files).
+For a change spec (from before 1.82.0, built by `/frg:fix` without a plan or tasks), `/frg:review` skips the parts that need tasks; for every feature it takes the changed files from git (the diff against the merge base, without Forge's own files).
 
 **One text for every path.** The phases above stand in `_final-review.md`. `/frg:review` gives it the spec, the plan and the tasks as its inputs; the light path (one session, one page `light-plan.md`) gives it that page instead and adds a code review of the whole change, because its work had no review per task.
 
@@ -259,7 +259,7 @@ The check is skipped only for old specs that never recorded the request. An empt
 |---------|---------|-----------|
 | APPROVED | All criteria pass, no Critical issue, the checks pass, no included intent item is open; Warnings stay open items | `/frg:finalize` |
 | NEEDS WORK | Fixable issues | Fix them (see below), then `/frg:verify` again |
-| REJECTED | A fundamental problem with the spec itself, or an included intent surface that needs new behaviour or new ACs | Start the rework as a new feature with `/frg:research`, naming this one and its verification report; this feature's tasks are done and are not re-run |
+| REJECTED | A fundamental problem with the spec itself, or an included intent surface that needs new behaviour or new ACs | Start the rework as a new task with `/frg:light`, naming this one and its verification report; this feature's tasks are done and are not re-run |
 
 `/frg:verify` stops at the start if a task is not Complete. On approval the spec's status becomes Complete and its passed criteria are ticked. Otherwise the spec's status is left as it is (`Approved` for a feature, `In Progress` for a built change spec), and each issue not filed as a bug (below) is added to its task file. Either way, `/frg:verify` adds lessons to `MEMORY.md`, even when everything passed.
 

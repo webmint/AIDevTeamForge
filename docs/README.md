@@ -30,6 +30,7 @@ You ──► command ──► agents (do the work)
 | File | Read it to learn |
 |------|------------------|
 | [setup-and-configuration.md](setup-and-configuration.md) | What `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` do, every setting, and how to change them |
+| [light-path.md](light-path.md) | `/frg:light`, the normal way of a task, and how the way is chosen |
 | [feature-flow-spec-to-tasks.md](feature-flow-spec-to-tasks.md) | `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`: how a request becomes approved tasks |
 | [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md) | `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:finalize`: how tasks become a finished, reviewed feature |
 | [other-commands.md](other-commands.md) | `/frg:fix`, `/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate`, `/frg:report-bug`, `/frg:refresh-docs` |
@@ -51,7 +52,9 @@ You ──► command ──► agents (do the work)
 | **Independent gate** | A fresh agent that reviews a spec, plan or task list against a checklist before you see it, so the author does not review its own work. |
 | **Reader's version** | A plain-language version of a spec or plan, written for you to read before you approve it. |
 | **Constitution** | `constitution.md`: your project's non-negotiable rules. Every task is checked against it. |
-| **Change spec** | A short spec for a small change, built by `/frg:fix` without a plan or task list. |
+| **Light path** | The normal way of a task: `/frg:light`, one session with one plan page (`light-plan.md`), your yes and the whole final review. |
+| **Full path** | `/frg:research` to `/frg:finalize`, by hand or by the conductor: when you ask for it, or nobody is there to answer. |
+| **Change spec** | Before 1.82.0: a short spec for a small change. One that is not built goes to `/frg:light`. |
 | **Wrapper mode** | Forge lives in a workspace around a client's repository, so the client's repository gets no AI files. |
 | **Baseline** | A saved copy of a generated file as the template produced it, so `update.sh` can merge template changes into your edited copy. |
 | **Ratchet** | A count your project chooses (for example duplicated blocks from a clone detector) with a committed baseline. It may only go down; growth fails the check. Set in `.claude/quality-profile.json`. |

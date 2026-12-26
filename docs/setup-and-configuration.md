@@ -8,7 +8,7 @@ This page explains the one-time setup of a project that has Forge installed, and
 | 2 | `/frg:constitute` | The real `constitution.md`: the project's rules | After the wizard |
 | 3 | `/frg:onboard` | Real documentation of the existing code in `docs/` | Existing projects only, after `/frg:constitute` |
 
-After these three, the feature flow starts with `/frg:research` (see [the feature flow from spec to tasks](feature-flow-spec-to-tasks.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
+After these three, name a task in a new session (see [the normal way](light-path.md)). How the files get into your project in the first place is in [install, update and files](install-update-files.md).
 
 ---
 
@@ -46,7 +46,7 @@ A few details worth knowing:
 
 - **Model tiers (question 7).** *Think* is the design tier (`architect`, `api-designer`, `security-reviewer`); *Do* builds code (the engineers, `runtime-debugger`, `performance-analyst`, `design-auditor`); *Verify* reviews and tests (`code-reviewer`, `ac-verifier`, `qa-engineer`). `tech-writer` is outside the tiers: `sonnet` in its template, and the Think model in `/frg:onboard` (see [agents](agents.md#model-tiers)). Each agent's reasoning effort is fixed in its template: `high` for the Think tier, `medium` for everyone else.
 - **Acceptance-criteria verification (question 8).** The wizard suggests Auto for front-end and full-stack projects, API only for a back end with endpoints, Off for libraries, command-line tools and Figma plugins. Auto checks criteria against the running app when the Chrome DevTools server is available and falls back to reading code when it is not. Off means criteria are verified by reading code only. `/frg:verify` and the `ac-verifier` agent read this key; `/frg:fix` does not.
-- **Autonomous delivery (question 9, "Conductor")** is the wizard's default. You name a task in a session and it runs the whole spec cycle through `/frg:conduct`, one subagent per phase; you still approve every spec, plan and pull request (for the last, see `PR_APPROVAL` below). The push guard hook becomes active and allows pushes only of feature branches. "Manual" keeps every command by hand; a config without `DELIVERY_MODE` means manual. Everything specific to it is in [autonomous mode](autonomous-mode.md).
+- **Autonomous delivery (question 9, "Conductor")** is the wizard's default. The full path, on request and for a roadmap, runs by itself through `/frg:conduct`, one subagent per phase; you still approve every spec, plan and pull request (for the last, see `PR_APPROVAL` below). The push guard hook becomes active and allows pushes only of feature branches. "Manual" keeps every command by hand; a config without `DELIVERY_MODE` means manual. Everything specific to it is in [autonomous mode](autonomous-mode.md).
 - **Pull-request commands (question 10).** For a host other than GitHub or GitLab you type the commands yourself, with `<N>` for a PR number and `<KEY>` for an issue key; they stay literal in the config and are filled at run time. API tokens are never written to the config: they stay in environment variables. In a fork workflow the wizard offers `upstream` as the remote that holds the pull requests.
 - **Other repositories (question 11).** You name this workspace's roles and, for each other part, its role and the path to its workspace (the folder that holds its `CLAUDE.md`). A part that is not installed yet gets an empty path.
 

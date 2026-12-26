@@ -1,6 +1,8 @@
 # Feature flow, part 1: from a request to approved tasks
 
-This page explains the first half of building a feature with Forge: how a request becomes a researched, specified, planned and broken-down piece of work that you have approved. The second half (building, reviewing, verifying and finishing) is in [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md).
+This is the **full path**: it runs when you ask for it, or when nobody is there to answer. The normal way of a task is [`/frg:light`](light-path.md).
+
+This page explains the first half of building a feature on that path: how a request becomes a researched, specified, planned and broken-down piece of work that you have approved. The second half (building, reviewing, verifying and finishing) is in [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md).
 
 ## The flow at a glance
 
@@ -11,10 +13,7 @@ This page explains the first half of building a feature with Forge: how a reques
  /frg:research ── report in the console ── size check ── save it? ─► specs/PROJ-123-csv-export/research-report.md
     │                                                    + branch spec/PROJ-123-csv-export
     ▼
- /frg:specify ── prior art ── small change? ──yes, change spec──► /frg:fix builds it (no plan, no tasks)
-    │                         │ no
-    │                         ▼
-    │        questions to you ── spec.md ── size check (divide?)
+ /frg:specify ── prior art ── questions to you ── spec.md ── size check (divide?)
     ▼
  spec-gate: a fresh reviewer checks spec.md against a checklist; Claude fixes what it finds
     ▼
@@ -91,7 +90,7 @@ Source: `.claude/commands/frg/research.md`, `.claude/commands/_research-report.m
 
 ### Before any writing
 
-**The research report.** Every new spec needs a finished one: a feature, a structural or a change spec, a remediation spec from the audit, a ticket from `/frg:decompose`, a bug too large for `/frg:fix`. Finished means that it quotes the request and that its Summary, Codebase Findings and Constitution Constraints are filled in. Given your request instead of a directory, the command looks for the saved report that covers it. When there is none, it stops before it asks or writes anything and prints the `/frg:research` command to run. A feature that already has a `spec.md` goes on without a report.
+**The research report.** Every new spec needs a finished one: a feature or a structural spec, a remediation spec from the audit. Finished means that it quotes the request and that its Summary, Codebase Findings and Constitution Constraints are filled in. Given your request instead of a directory, the command looks for the saved report that covers it. When there is none, it stops before it asks or writes anything and prints the `/frg:research` command to run. A feature that already has a `spec.md` goes on without a report.
 
 **Branch.** It takes the default branch from the config (`DEFAULT_BRANCH`), detecting it only when the key is missing, and checks out the feature's spec branch. When you are on the branch of a feature that has a spec and describe something in words, it asks whether you are revising that spec; for a new feature, it needs that feature's report.
 
@@ -101,21 +100,11 @@ Source: `.claude/commands/frg/research.md`, `.claude/commands/_research-report.m
 
 **Prior art.** Before asking you anything, it checks whether the product already does this, or something that overlaps or contradicts it. It picks the candidates the request needs, extends or may contradict (from the research report, the feature docs and a search), reads only those, and records each in the spec's "Prior art" section with a decision: reuse the behaviour, extend it, build new, or unrelated after reading. This exists because a spec that re-specifies an existing capability as new, or contradicts it without saying so, is one of the defects Forge is built to prevent.
 
-### The small-change offer
+### The spec's type
 
-Right after prior art, `/frg:specify` checks whether the request is small enough to skip planning. The signal holds only when all five facts hold:
+The spec's type is set after prior art, before any question: feature or structural (the table below). When it is unclear you are asked; a conductor runner picks structural only when the request names no behaviour change. Once the criteria are written, a structural spec whose criteria change behaviour becomes a feature spec, or is split.
 
-1. at most 5 source files change (tests, docs, generated and locale files not counted);
-2. no new source file;
-3. no new table, endpoint or dependency;
-4. it changes existing behaviour and adds no new page, screen, flow or entity;
-5. at most two layers change (database, API, interface, another module).
-
-When it holds, you see the five facts with their numbers and the files by path, and choose between **a change spec, built by `/frg:fix`** (recommended) and **a full spec**. A change spec is short: its Current State quotes the code as it is now, its criteria say how it should be after, and it lists the files. It has no independent gate, no `/frg:plan`, no `/frg:breakdown` and no size check. Once you approve it, you run `/frg:fix specs/<directory>`, then `/frg:review`, `/frg:verify` and `/frg:finalize` as for any spec. When the signal does not hold, nothing is asked. Your choice is recorded in `history.md`.
-
-The spec's type is set here too, before any question: feature, structural or change (the table below). When it is unclear you are asked; a conductor runner picks structural only when the request names no behaviour change. Once the criteria are written, a structural spec whose criteria change behaviour becomes a feature spec, or is split.
-
-Source: `.claude/commands/_specify-checks.md` ("Small Change"), `.claude/commands/frg/specify.md` (Phase 1.6)
+Source: `.claude/commands/frg/specify.md` (Phase 1.6)
 
 ### Questions to you
 
@@ -138,13 +127,12 @@ Source: `.claude/commands/_specify-checks.md` ("Decision Points"), `.claude/comm
 
 ### The spec itself
 
-After a codebase analysis (guided by the docs when they exist, then the code, its dependencies and the pitfalls memory records; for a new project, by the constitution's scaffolding guide), the spec is written. There are three kinds:
+After a codebase analysis (guided by the docs when they exist, then the code, its dependencies and the pitfalls memory records; for a new project, by the constitution's scaffolding guide), the spec is written. There are two kinds:
 
 | Type | When | What changes downstream |
 |------|------|-------------------------|
-| **feature** | everything that is not one of the other two | the full flow |
+| **feature** | everything that is not structural | the full flow |
 | **structural** | preserves behaviour: extracts a single definition, adds a seam or a machine check | criteria are invariants with the check that proves them (one definition of a concept; a ratchet lowered from n to m; existing tests pass unchanged); the plan-gate runs only the architect lens (plus security when access control is touched); no breakdown-gate |
-| **change** | you chose it at the small-change offer | no gate, no plan, no breakdown; built by `/frg:fix` |
 
 A new spec has these sections: a plain summary for people (no ids or paths), Current State with `file:line` facts, Prior art, behaviour groups each followed by acceptance criteria (`AC-1`, `AC-2`, …), Affected Areas, Out of Scope, Technical Constraints, Decisions (`DEC-1` …, each with one sentence of why), Open Questions and Risks. Open Questions stay open only if you choose so, or when they wait for a value only you know. Every criterion must be testable ("the modal closes after a successful save", not "improved UX"). A spec that already exists is edited in place and keeps its older format.
 
@@ -152,13 +140,12 @@ Source: `.claude/commands/frg/specify.md`, `.claude/commands/_writing.md` ("Spec
 
 ### Feature size and dividing
 
-A request that is too large should be noticed before any path starts. The size check is the net for one that was not. There are no word limits and no hard stop; there is a **signal**:
+On the full path the size check is the net for a request that is too large; [the light path](light-path.md) counts by its own rule. There are no word limits and no hard stop; there is a **signal**:
 
 | Spec type | The signal fires when |
 |-----------|----------------------|
 | feature | 3 or more parts that can be delivered and checked separately, or more than 20 acceptance criteria |
 | structural | more than 15 rows in Affected Areas, or 3 or more layers at once |
-| change | never (it already passed the small-change check) |
 
 A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report; `/frg:specify` runs it once the criteria are written. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains.
 
@@ -168,7 +155,7 @@ Source: `.claude/storage-rules.md` ("Feature Size")
 
 ### Gate and approval
 
-The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary and every value Forge picked inside one of your answers (with the answer it came from). Once approved, the next command is `/frg:plan` (for a change spec, `/frg:fix`).
+The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary and every value Forge picked inside one of your answers (with the answer it came from). Once approved, the next command is `/frg:plan`.
 
 Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
@@ -176,7 +163,7 @@ Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 
 With no argument it takes the feature of the checked-out `spec/<directory>` branch, otherwise the one approved spec that has no plan yet; with several or none it stops and asks for a name.
 
-`/frg:plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft, and a change spec, which has no plan (`/frg:fix` builds it). It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review. A `plan.md` that already exists is written again whole, as a Draft, and goes through the plan-gate and your approval again; the old approval and gate report do not carry over. This is also how a stop from `/frg:breakdown` (a plan gap, a changed spec, a plan with no Build Order) is settled: the re-run answers each point it names.
+`/frg:plan specs/<directory>` takes an approved spec and produces `plan.md`. It refuses a spec still in Draft, and a change spec, which has no plan (`/frg:light` builds it). It also checks the spec's recorded hash and tells you whether the spec changed after its last gate review. A `plan.md` that already exists is written again whole, as a Draft, and goes through the plan-gate and your approval again; the old approval and gate report do not carry over. This is also how a stop from `/frg:breakdown` (a plan gap, a changed spec, a plan with no Build Order) is settled: the re-run answers each point it names.
 
 ### Research and design
 
@@ -276,7 +263,7 @@ For the plan-gate, findings from different lenses about the same defect at the s
 
 **What you see.** The result in one sentence of words, for example: "spec-gate: 1 critical, 7 warnings, 2 notes; 6 fixed; left for later: the export's date format is not named, because the spec allows both; still open: archived rows are not exported; report: specs/PROJ-123-csv-export/gates/spec-gate.md". Every finding the author deferred or rejected is named with the reason. For the spec-gate also whether the spec changed since review, the linter's count and any unverified citations. An open Critical is your decision: fix it now, accept it (recorded in the report), or stop. If your answers at approval change the substance (a criterion, a design decision, a contract, a task), the gate re-runs on the changed parts and on fixes no review has covered yet, reporting Warning and above only, and adds to its report; the earlier findings stay for `/frg:finalize`.
 
-**Turning a gate off.** Each checklist starts with a `**Gate**: on` line; set it to `off` in your project's copy. Deleting the checklist does not work, because `update.sh` restores missing checklists. With the gate off, the approval summary says "Gate spec-gate: off" (or plan-gate, breakdown-gate). Structural specs skip the breakdown-gate and run only the architect lens of the plan-gate (plus security when relevant); change specs skip the gates entirely.
+**Turning a gate off.** Each checklist starts with a `**Gate**: on` line; set it to `off` in your project's copy. Deleting the checklist does not work, because `update.sh` restores missing checklists. With the gate off, the approval summary says "Gate spec-gate: off" (or plan-gate, breakdown-gate). Structural specs skip the breakdown-gate and run only the architect lens of the plan-gate (plus security when relevant).
 
 **Afterwards.** `/frg:finalize` reads the gate reports: every gate finding that needed a fix is an "escape" record in its analysis of what each gate caught or missed.
 
@@ -296,7 +283,7 @@ Source: `.claude/checklists/spec-gate.md`, `.claude/checklists/plan-gate.md`, `.
 
 ## /frg:breakdown: turn the plan into tasks
 
-`/frg:breakdown specs/<directory>` needs both the spec and the plan approved; a change spec is refused (it has no plan or tasks; `/frg:fix` builds it). With no argument it takes the feature of the checked-out `spec/<directory>` branch, else the one feature with an approved plan and no tasks (with several it asks you to name one). It stops when the spec changed after the plan was written (the plan's recorded spec hash no longer matches: run `/frg:plan` again), when the plan has no Build Order (an older plan: run `/frg:plan` again), and when the feature already has tasks that have started; with every old task still pending, it asks whether to keep the existing breakdown or write a new one (a rejected one is rewritten without asking). It reads them with the supporting documents, the constitution, memory and `CLAUDE.md`, then goes through **every file** in the plan's File Impact (and any spec file it omits). A file that exists is read completely: exactly which functions change, how big the change is, and which names must exist afterwards (the basis for contracts). For a file to be created: its directory by the constitution's layout, the pattern to follow, and what must exist first.
+`/frg:breakdown specs/<directory>` needs both the spec and the plan approved; a change spec is refused (it has no plan or tasks; `/frg:light` builds it). With no argument it takes the feature of the checked-out `spec/<directory>` branch, else the one feature with an approved plan and no tasks (with several it asks you to name one). It stops when the spec changed after the plan was written (the plan's recorded spec hash no longer matches: run `/frg:plan` again), when the plan has no Build Order (an older plan: run `/frg:plan` again), and when the feature already has tasks that have started; with every old task still pending, it asks whether to keep the existing breakdown or write a new one (a rejected one is rewritten without asking). It reads them with the supporting documents, the constitution, memory and `CLAUDE.md`, then goes through **every file** in the plan's File Impact (and any spec file it omits). A file that exists is read completely: exactly which functions change, how big the change is, and which names must exist afterwards (the basis for contracts). For a file to be created: its directory by the constitution's layout, the pattern to follow, and what must exist first.
 
 The breakdown only divides the plan. It does not search the codebase beyond those files or add a file, an export, a seam, a registry row or a decision the plan does not have. When a task cannot be written without one (a file no step lists, an export no step produces and the code does not have, a criterion no step serves, a gate finding that needs a plan change), it collects these plan gaps and stops: run `/frg:plan` again.
 

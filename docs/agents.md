@@ -25,7 +25,7 @@ An agent file marked `# Forge-owned` in its frontmatter belongs to Forge. `insta
 
 - **`runner`** runs a whole command or phase for `/frg:conduct`: it launches the specialists, the checks and the reviews, writes specs, reports and records, and reports back. It changes no source file; a hook refuses that (see [machine checks](machine-checks.md#runner-guard)). It has every tool a subagent can have, and takes the model and effort the conductor passes.
 
-- **`spec-reviewer`** is the independent reviewer of the spec-gate and the breakdown-gate. It checks the document against the project's rules and the gate's checklist, and changes no file but its report (by instruction; no hook checks it). The gate chooses its model.
+- **`spec-reviewer`** is the independent reviewer of the spec-gate, the breakdown-gate and the light plan. It checks the document against the project's rules and the gate's checklist, and changes no file but its report (by instruction; no hook checks it). The gate chooses its model.
 
 **Your project has an agent of that name.** Only one agent can have a name, so yours stays and Forge's is not installed; the installer and the updater say so. When you add yours later, the next update backs Forge's file up and removes it; until then Claude Code may take either. The commands use a `general-purpose` agent in its place. Rename yours and run `update.sh` to get Forge's.
 

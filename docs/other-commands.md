@@ -1,17 +1,16 @@
 # Other commands
 
-The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` → `/frg:review` → `/frg:verify` → `/frg:finalize`) is for work the size of a feature. Everything on this page runs on its own, outside that chain. One of these commands changes code (`/frg:fix`), some only read and report (`/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:evaluate`), and some only write a file for later (`/frg:report-bug`, `/frg:decompose`, `/frg:refresh-docs`).
+The normal way of a task is [`/frg:light`](light-path.md). The full path (`/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` → `/frg:review` → `/frg:verify` → `/frg:finalize`) runs when you ask for it or when nobody is there to answer. Everything on this page runs on its own, beside these two. One of these commands changes code (`/frg:fix`), some only read and report (`/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:evaluate`), and some only write a file for later (`/frg:report-bug`, `/frg:decompose`, `/frg:refresh-docs`).
 
 ## Which command for which situation
 
 | Situation | Command |
 |---|---|
 | A bug with one cause: one wrong value, a missing check, a null reference | `/frg:fix "what is wrong"` |
-| A small change of behaviour: at most 5 files and two layers, no new module, table, endpoint or dependency | `/frg:fix "the change"` |
-| A change spec that `/frg:specify` wrote and you approved | `/frg:fix specs/<KEY or NNN>-<name>` |
+| New or changed behaviour, large or small | name it, or `/frg:light "the change"` |
 | A bug you noticed but do not want to fix right now | `/frg:report-bug "what is wrong"`, later `/frg:fix bugs/NNN-....md` |
-| Code that works but is badly structured (long function, deep nesting, copies), behaviour stays the same | `/frg:research`, the start of the full flow (`/refactor` was removed) |
-| A larger change, or a bug or change that needs a product, design or architecture decision | `/frg:research` (the full flow) |
+| Code that works but is badly structured (long function, deep nesting, copies), behaviour stays the same | `/frg:light` (`/refactor` was removed) |
+| A bug that needs a product, design or architecture decision | `/frg:light` |
 | "Is this file / folder / my uncommitted work safe?" | `/frg:security` |
 | A periodic second opinion on the whole codebase, or the audit gate says an audit is due | `/frg:audit` or `/frg:audit --since-last` |
 | A pull request that was written without Forge (no spec), or local commits before you push them | `/frg:review-pr <number>`, `/frg:review-pr <base>...<branch>` |
@@ -23,27 +22,25 @@ The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/
 
 ---
 
-## /frg:fix: small bugs and small changes
+## /frg:fix: bugs
 
 ### When to use it, and when not
 
-`/frg:fix` is the lightweight path: no spec, plan or task breakdown, but the same agents and the same constitution rules. It fits a bug with one cause, in however many files, whose repair needs no design or architecture decision, changes no contract others use, no stored data and no permission, and stays in the module of the cause, or a small change of behaviour (at most 5 files and two layers, nothing new like a module, a database table, an endpoint or a dependency).
+`/frg:fix` repairs what does not do what it was built to do, with the project's agents and the constitution's rules. It fits a bug with one cause, in however many files, whose repair needs no design or architecture decision, changes no contract others use, no stored data and no permission, and stays in the module of the cause. It also builds different behaviour that you chose for a finding ("fix now"). A change you ask for in words goes to [`/frg:light`](light-path.md), which `/frg:fix` then starts for you.
 
-The scope is checked twice. Early on, when a bug goes beyond that, or when a change touches more than 5 files or two layers or adds a module, table, endpoint or dependency, `/frg:fix` tells you so, recommends a spec instead (`/frg:research`, then `/frg:specify`), and asks whether to go on anyway ("not recommended"). It is checked again at the diagnosis gate. A file the fix touched beyond the approved ones is reverted unless compilation needs it. In autonomous mode the run stops too. When only the reach is in question (a contract, stored data, a permission, another module), the conductor asks you and a yes goes on; a larger bug is reported as blocked, with a spec as the way (see [autonomous mode](autonomous-mode.md)).
+The scope is checked twice. Early on, when a bug goes beyond that, `/frg:fix` tells you so, recommends a task of its own instead (`/frg:light`), and asks whether to go on anyway ("not recommended"). It is checked again at the diagnosis gate. A file the fix touched beyond the approved ones is reverted unless compilation needs it. In autonomous mode the run stops too. When only the reach is in question (a contract, stored data, a permission, another module), the conductor asks you and a yes goes on; a larger bug is reported as blocked, with a task of its own as the way (see [autonomous mode](autonomous-mode.md)).
 
 Before it looks for the bug, `/frg:fix` stops if `constitution.md` has not been filled in yet (run `/frg:constitute` first).
 
-### The five kinds of input
-
-`/frg:fix` first decides whether it has a **bug** (restore the behaviour that was intended) or a **change** (ask for different behaviour).
+### The kinds of input
 
 | You type | What `/frg:fix` treats it as |
 |---|---|
 | `/frg:fix "the cart total is null when..."` (optionally `--file path`) | A bug described in words |
 | `/frg:fix bugs/003-null-cart-total.md` | A bug file (from `/frg:report-bug` or from `/frg:verify`). Its description, expected and actual behaviour, evidence and files are read. Its status goes from Open to In Progress when the fix starts, so a fix you stop at the diagnosis leaves it Open. If the path does not exist, `/frg:fix` stops and lists the open bugs; if the bug is already Fixed, it asks whether it came back |
 | `/frg:fix specs/PROJ-123-page-size/review.md` (optionally with ids: `REV-1 REV-4`), or `/frg:fix bugs/003-….md bugs/004-….md` | Several findings in one run: those the review lists under "Fix now", or the ones you name (next section) |
-| `/frg:fix "make the default page size 50"` | A direct change, because it asks for different behaviour. A bug file that asks for different behaviour is a direct change too |
-| `/frg:fix specs/PROJ-123-page-size` | A change spec: a spec whose header says `Type: change`, written by `/frg:specify` and approved by you. Any other spec directory stops the command: its tasks belong to `/frg:implement` |
+| `/frg:fix "make the default page size 50"` | Different behaviour: `/frg:light` takes over |
+| `/frg:fix specs/PROJ-123-page-size` | Stops: a change spec that is not built belongs to `/frg:light`, tasks to `/frg:implement` |
 
 ### Step by step, for a bug
 
@@ -65,7 +62,7 @@ Before it looks for the bug, `/frg:fix` stops if `constitution.md` has not been 
 
 The code review (step 11) and the test assessment (step 12) always run as separate agents, even when the change looks trivial.
 
-**Copied logic.** When the faulty logic is copied elsewhere in the codebase (found with `scripts/forge/ratchet.py copies` or by search), fixing only one copy leaves the bug in the others. The fix either extracts one shared definition and fixes it once, when that stays within the affected files and their direct consumers, or fixes every copy the diagnosis you approved (for a change, the spec or your answers) lists (their files count as the fix's files) and lists them in the report. A copy the diagnosis does not list is extracted or reported, never kept by the fix on its own; a self-confirmed diagnosis (autonomous mode) decides none.
+**Copied logic.** When the faulty logic is copied elsewhere in the codebase (found with `scripts/forge/ratchet.py copies` or by search), fixing only one copy leaves the bug in the others. The fix either extracts one shared definition and fixes it once, when that stays within the affected files and their direct consumers, or fixes every copy the diagnosis you approved (for different behaviour, your answers) lists (their files count as the fix's files) and lists them in the report. A copy the diagnosis does not list is extracted or reported, never kept by the fix on its own; a self-confirmed diagnosis (autonomous mode) decides none.
 
 ### Several findings in one run
 
@@ -75,22 +72,19 @@ One bad finding does not stop the others. Each ends with an outcome of its own: 
 
 A serious defect that the spec asks for or does not mention (data lost or doubled, a wrong state shown, a dead end) is put to you as a question instead of being closed. A finding that needs different behaviour is fixed in the same run once you have said what it should do. What you already answered (an Include or "fix now" answer) is not asked again, also for a single bug file.
 
-### What changes for a change
+### When a finding asks for different behaviour
 
-For a change, `/frg:fix` reads an extra file (`_fix-change.md`) that replaces a few steps. Everything else above runs as written.
+`/frg:fix` then reads an extra file (`_fix-change.md`) that replaces a few steps. Everything else above runs as written.
 
-**A direct change** (you describe it in words): instead of a diagnosis, `/frg:fix` states **Now** (the current behaviour, with the code path quoted), **After** (the behaviour you asked for) and the files. It then lists each reasonable reading of your request that would lead to different code and asks you about each one, one at a time, with a recommended answer. Anything that would delete, overwrite, untick or clear what a user entered or saved, or move money or stock, is asked explicitly, with the option that loses no data as the default. If your answers open a product decision bigger than the request, it stops and recommends `/frg:research`, then `/frg:specify`. When the logic being changed exists in several copies, it asks which copies change (recommended: every copy that implements the same rule). There is no class sweep, since that is a search for defects.
+Instead of a diagnosis, `/frg:fix` states **Now** (the current behaviour, with the code path quoted), **After** (the behaviour you chose) and the files. It then lists each reasonable reading of it that would lead to different code and asks you about each one, one at a time, with a recommended answer. Anything that would delete, overwrite, untick or clear what a user entered or saved, or move money or stock, is asked explicitly, with the option that loses no data as the default. If your answers open a decision bigger than the finding, it stops and recommends `/frg:light`. When the logic being changed exists in several copies, it asks which copies change (recommended: every copy that implements the same rule). There is no class sweep, since that is a search for defects.
 
 The gate then shows Now, After, files, approach, agent, risk and your answers; **your confirmation is the approval**. The agent is told "make the smallest change that delivers After" and "no behaviour beyond After". Verification checks that After holds. The test decision is part of the gate: tests that assert the old behaviour are updated and After gets its test, both written by the agent with the change. At the end, the commits are squashed into `feat(<area>): <After>` (a changed default or text counts as `feat` too). A bug file used as input gets Now, After, the files and the commit.
-
-**A change spec** (from `/frg:specify`): the spec must have status Approved, or `/frg:fix` stops and sends you back to `/frg:specify`; one that is already built (In Progress) asks whether to build it again. Now, After (the acceptance criteria), the files and your earlier answers all come from the spec. If the code admits a reading the spec does not settle, that is a spec gap: `/frg:fix` stops, names it and recommends revising the spec with `/frg:specify`. The gate only confirms files, approach, agent and risk, since the spec itself is already approved. At the end, the commits are **not** squashed: they stay for `/frg:finalize`, the spec's status becomes In Progress, and the report ends with the next steps: `/frg:review`, then `/frg:verify`, then `/frg:finalize`. This is the one `/frg:fix` path that joins the end of the feature flow.
 
 ### What it writes and commits
 
 | Output | When |
 |---|---|
-| One commit `fix(...)` or `feat(...)` | Bug or direct change (squashed from the work-in-progress commits, unless already pushed) |
-| Work-in-progress commits left in place, spec status In Progress | Change spec |
+| One commit `fix(...)` or `feat(...)` | Bug or different behaviour (squashed from the work-in-progress commits, unless already pushed) |
 | Bug file updated (In Progress, then Fixed with notes) | Input was a bug file |
 | `docs/` changes, regression tests | When the tech-writer or qa-engineer decided they were needed; included in the commit |
 | Project memory entry | Only for a pattern worth remembering |
@@ -107,7 +101,7 @@ Source: `.claude/commands/frg/fix.md`, `.claude/commands/_fix-findings.md`, `.cl
 
 You give a description, and optionally `--file` (the suspected file; a missing file only produces a warning) and `--severity` (Critical, Warning or Info; default Warning, Critical only when you say so or core functionality is broken). It finds the next free number by scanning `bugs/` in this folder **and in every other git worktree** of the repository, so bugs filed in parallel worktrees do not collide on merge. It then writes `bugs/NNN-short-slug.md` with status Open, source `manual`, today's date, the description, the file table and any evidence you mentioned. Several bugs in one message become several files. When an open bug already describes the same defect, it asks whether to add your report to that one. It does not commit.
 
-It ends by printing the two ways forward: `/frg:fix bugs/NNN-....md` for a small bug, or a `/frg:research` line that names the bug file for a large one.
+It ends by printing the two ways forward: `/frg:fix bugs/NNN-....md` for a small bug, or a `/frg:light` line that names the bug file for a large one.
 
 **The bug file.** Bug files have a status lifecycle of Open → In Progress (while `/frg:fix` works on it) → Fixed. Besides `/frg:report-bug`, `/frg:verify` can create them in a batch for problems found during verification; those files also carry the feature, the acceptance criterion, expected and actual behaviour, and links to the other bugs of the same batch. The file table should name the area or function rather than line numbers, because lines shift once other fixes land. You can also set the status by hand if you fix a bug outside the workflow.
 
@@ -197,7 +191,7 @@ When the project's quality profile sets `auditGate` (the setup wizard turns it o
 
 - An audit is **due after every 3 merged feature specs** (the threshold is `auditGate.every`, 3 by default). A feature counts once `/frg:finalize` has written its `summary.md` and it has landed on the integration branch. Remediation specs that fix audit themes do not count.
 - An audit counts only when a commit on the integration branch adds its report, so after `/frg:audit` you **triage** the table (confirm or change dispositions, blocking flags and machine checks), file one issue per blocking theme and put its number in the row, then commit and merge the report. Without an issue tracker, the triage table itself is the record and blocking rows carry `-`.
-- While an audit is due, untriaged, or a blocking issue is still open, `/frg:research` stops before its search, and `/frg:specify` before a new feature spec (time passes between them), shows the reason and asks: run `/frg:audit` first, or start anyway (the spec header then records your reason; `/frg:specify` asks again only when a new reason has come up). Autonomous mode always stops. A remediation spec that names the blocking issues (or theme ids) it fixes may start while the gate is closed, but never while the last audit is untriaged.
+- While an audit is due, untriaged, or a blocking issue is still open, `/frg:light` asks before it goes on, `/frg:research` stops before its search, and `/frg:specify` before a new feature spec (time passes between them), shows the reason and asks: run `/frg:audit` first, or start anyway (the spec header then records your reason; `/frg:specify` asks again only when a new reason has come up). Autonomous mode always stops. A remediation spec that names the blocking issues (or theme ids) it fixes may start while the gate is closed, but never while the last audit is untriaged.
 - With `auditGate.mode` set to `advisory`, the gate never refuses a feature spec: the reasons are printed and the spec starts. The default is `blocking`. In autonomous mode an advisory gate never causes STOP 8.
 - `python3 scripts/forge/audit-gate.py status` shows whether the gate is open; `triage-check --report audits/<file>` validates your triage before you commit.
 
@@ -309,7 +303,7 @@ Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.
 | L | from 800 lines or 25 files |
 | none | the text leaves the size open |
 
-The size is information and does not choose the path. The likely path is `directly` for text, colour or spacing and for a question; `/frg:fix` for something broken with one cause; for all other work `/frg:light`, `/frg:decompose` (parts that can be delivered apart, or that wait for different things outside) or `/frg:conduct`, the full pipeline; and open while the ticket has no size. It is a forecast: the path is decided after the ticket's questions.
+The size is information: lines and files do not choose the path. The likely path is what the door will say (see [the normal way](light-path.md)): `directly` for text, colour or spacing and for a question; `/frg:fix` for something broken; for all other work `/frg:light`, or `/frg:decompose` when it does not fit into one session or its parts wait for different things outside; `open` when the text is too open. It is settled when the ticket is started, after its questions.
 
 **How far to trust it.** About half of the sizes lie within a factor of two of what is delivered later, and large tickets are missed more often than small ones are called large. A short text hides work: an estimate made on it comes out too small. That is why a ticket whose text leaves open what belongs to it gets questions and no size.
 

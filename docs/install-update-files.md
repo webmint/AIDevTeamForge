@@ -199,6 +199,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 
 | File or folder | Written by | What it is |
 |----------------|------------|------------|
+| `light-plan.md` | `/frg:light` | The light path: the request, facts, your answers, the plan, how far the work is and what became of each finding. With it stand only `review.md`, `reviews/accepted.md` and `summary.md` |
 | `research-report.md` | `/frg:research` when you save it; `/frg:specify` needs it | What exists in the code for the request, and the points it leaves open; creating this also creates the folder and its spec branch |
 | `spec.md` | `/frg:specify` | The specification and its status |
 | `history.md` | `/frg:specify`, `/frg:plan`, `/frg:verify` | Your request and your answers, word for word; append-only |

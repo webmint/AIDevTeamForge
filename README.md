@@ -1,6 +1,6 @@
 # AIDevTeamForge
 
-A development workflow for Claude Code. You install it into your project, and Claude works like a small team: it researches the request, writes a spec, plans, splits the work into tasks, builds each task with a specialised agent, reviews and verifies the result. You approve each spec, plan and task list before work goes on.
+A development workflow for Claude Code. You install it into your project, and Claude works by its rules: it reads the code, asks you what is open, writes a plan, has it checked, builds after your yes and has the result reviewed by specialised agents. Large or unattended work can take a longer path with a spec, a plan and tasks.
 
 It works on existing codebases and on new, empty projects.
 
@@ -28,15 +28,19 @@ Then open the project in Claude Code and run, once (every Forge command starts w
 /frg:onboard       # existing projects only: writes docs/ about your codebase
 ```
 
-Then start your first feature. In conductor mode (the wizard's default), open a new session and just say what you want, or name the ticket:
+Then open a new session and just say what you want, or name the ticket:
 
 ```
 add CSV export to the reports page
 ```
 
-In manual mode, run the steps yourself, starting with `/frg:research "what you want to build"`.
+## How a task goes
 
-## Building a feature
+A task you name runs in one session (`/frg:light`; you need not type it): it reads the code, judges the size, asks you one question at a time, shows a one-page plan that two other agents have checked, builds after your yes, has the whole change reviewed and reports what was and was not checked. Work too large for one session is offered to be divided. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
+
+## The full path
+
+It runs when you ask for it, or when nobody is there to answer:
 
 ```
 /frg:research → /frg:specify → /frg:plan → /frg:breakdown → /frg:implement → /frg:review → /frg:verify → /frg:finalize
@@ -56,13 +60,12 @@ In manual mode, run the steps yourself, starting with `/frg:research "what you w
 
 Before you approve a spec or a plan, a separate agent reviews it against a checklist, and you get a plain-language version of it plus a few questions to answer one at a time.
 
-**Small change?** If `/frg:specify` sees that the change is small (up to 5 files and two layers, no new module, table, endpoint or dependency), it offers a short path: `/frg:fix` builds it, then `/frg:review`, `/frg:verify`, `/frg:finalize`.
-
 ## Other commands
 
 | Command | Use it for |
 |---------|------------|
-| `/frg:fix "bug or small change"` | A bug with one cause, or a small change. Also `/frg:fix bugs/003-name.md` from the bug list. |
+| `/frg:light "task"` | New or changed behaviour, in one session. Runs by itself when you name a task. |
+| `/frg:fix "bug"` | A bug with one cause. Also `/frg:fix bugs/003-name.md` from the bug list. |
 | `/frg:review-pr 42` | Strict review of a pull request that had no spec; `main...my-branch` reviews local commits. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |
 | `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. In `advisory` mode (`auditGate.mode`) the reasons are printed and no spec is refused. |
@@ -75,10 +78,10 @@ Each command's full behaviour is in `.claude/commands/frg/<name>.md`.
 
 ## Conductor mode (the default)
 
-Choose "Conductor" in `/frg:setup-wizard` (its default). Then a session that is asked for work runs the whole flow above by itself, one agent per step, research first:
+Choose "Conductor" in `/frg:setup-wizard` (its default). Then the full path runs by itself, one agent per step:
 
 ```
-fix the login timeout from issue 42   # any task or ticket: research to pull request
+/frg:conduct "add CSV export"         # one task, research to pull request
 /frg:conduct                          # resume, or take the next roadmap item
 ```
 
