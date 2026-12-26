@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" done",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" done || exit 0",
             "timeout": 15
           }
         ]
@@ -27,62 +27,62 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 1",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 1 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 2",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 2 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 3",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 3 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 4",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 4 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 5",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 5 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 6",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 6 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 7",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 7 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 8",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 8 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 9",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 9 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 10",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 10 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 11",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 11 || exit 0",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 12",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" part 12 || exit 0",
             "timeout": 15
           }
         ]
@@ -93,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" done",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" done || exit 0",
             "timeout": 15
           }
         ]
@@ -125,7 +125,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" record",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" record || exit 0",
             "timeout": 15
           }
         ]

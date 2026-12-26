@@ -22,6 +22,7 @@ that reads it is always this installation's own.
 Nothing is printed to block or decide anything, and every run exits 0. A failure is told to the agent and the user.
 FORGE_RULES_INJECT=0 turns the delivery off.
 """
+import contextlib
 import importlib.util
 import json
 import os
@@ -126,8 +127,9 @@ def load(path):
 def sweep(root):
     for name in os.listdir(root):
         folder = os.path.join(root, name)
-        if time.time() - os.path.getmtime(folder) > SESSION_SECONDS:
-            shutil.rmtree(folder, ignore_errors=True)
+        with contextlib.suppress(FileNotFoundError):
+            if time.time() - os.path.getmtime(folder) > SESSION_SECONDS:
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 def record(data, env, project):
@@ -143,10 +145,11 @@ def record(data, env, project):
     for name in os.listdir(folder):
         old = load(os.path.join(folder, name)) if name.startswith("note-") else None
         if old and old.get("until", 0) <= time.time():
-            os.remove(os.path.join(folder, name))
+            with contextlib.suppress(FileNotFoundError):  # another launch removed it
+                os.remove(os.path.join(folder, name))
     path = note_path(data, env, data.get("tool_use_id"))
     note = {"type": call["subagent_type"], "files": rules_for().code_files(str(call.get("prompt", "")), project),
-            "until": time.time() + NOTE_SECONDS}
+            "until": time.time() + NOTE_SECONDS, "prompt": data.get("prompt_id")}
     os.replace(save(path, note), path)
 
 
@@ -166,12 +169,14 @@ def done(data, env):
             os.remove(path)
 
 
-def noted_files(folder, agent_type):
-    """(whether a launch of this type is noted, the files of all of them)."""
+def noted_files(folder, agent_type, prompt_id):
+    """(whether a launch of this type is noted under this user prompt, the files of all of them). An interrupted
+    launch sends no event that would remove its note, so a note does not outlive its prompt."""
     found, files = False, []
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         note = load(os.path.join(folder, name)) if name.startswith("note-") else None
-        if note and note.get("type") == agent_type and note.get("until", 0) > time.time():
+        if note and note.get("type") == agent_type and note.get("prompt") == prompt_id \
+                and note.get("until", 0) > time.time():
             found = True
             files += [f for f in note.get("files", []) if f not in files]
     return found, files
@@ -179,13 +184,13 @@ def noted_files(folder, agent_type):
 
 def build(data, env, project):
     """{"parts": [...], "failed": ""} for a starting agent, from the notes of its type."""
-    found, files = noted_files(session_dir(data, env), data.get("agent_type"))
+    found, files = noted_files(session_dir(data, env), data.get("agent_type"), data.get("prompt_id"))
     if not found:
         return {"parts": [], "failed": ""}
     try:
         module = rules_for()
         with open(os.path.join(project, "constitution.md"), encoding="utf-8") as handle:
-            sections = module.parse(handle.read())
+            sections = module.parse(handle.read(), project)
         return {"parts": module.parts_for(sections, files, module.token_limit(env), project, PARTS), "failed": ""}
     except Exception as error:  # whatever breaks, the agent is told to read the file
         failed = type(error).__name__

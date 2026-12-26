@@ -183,6 +183,38 @@ class SelectTest(unittest.TestCase):
         self.assertEqual(rules_for.code_files("Think about the plan in specs/001/plan.md", "/p"), [])
 
 
+class DeliveredTest(unittest.TestCase):
+    def copied(self, text):
+        return [s.title for s in rules_for.parse(text) if rules_for.is_copied(s)]
+
+    def test_domain_and_security_rules_are_copied_whatever_their_title(self):
+        text = ("## 1. Project Identity\n\nx\n\n## 3. Quality\n\n### 3.8 Branch coverage\n\n- a\n\n"
+                "## 5. Domain\n\n### 5.2 Order workflow\n\n- b\n\n## 6. Workflow Rules\n\n"
+                "### 6.6 Project-Specific Workflow\n\n- c\n\n## 7. Security Rules\n\n- d\n\n"
+                "## 8. Scaffolding Guide\n\n### 8.1 Layout\n\n- e\n")
+        self.assertEqual(self.copied(text), ["Branch coverage", "Order workflow", "Security Rules"])
+
+    def test_applies_to_prose_is_text_not_a_pattern(self):
+        for line in ("all Node.js services", "TypeScript/JavaScript code", "all services. Never throw strings."):
+            sections = rules_for.parse(f"## 3. Q\n\n### 3.1 A\n\nApplies to: {line}\n")
+            self.assertEqual((sections[-1].tags, rules_for.is_copied(sections[-1])), ([], True), line)
+
+    def test_an_unnumbered_heading_keeps_the_area_of_the_section_above_it(self):
+        sections = rules_for.parse("## 3. Q\n\n### 3.1 Api\n\nApplies to: `apps/api/**`\n\n- a\n\n"
+                                   "#### 3.1.1 X\n\n- b\n\n#### Naming\n\n- c\n")
+        self.assertEqual(sections[-1].tags, ["apps/api/**"])
+        self.assertIn(sections[-1], rules_for.under(sections, "3.1"))
+
+    def test_a_product_name_in_the_file_list_does_not_hide_the_files(self):
+        found = rules_for.code_files("## Files to Change\n- the Next.js config\n\n## Notes\n"
+                                     "apps/web/next.config.ts\n", "/nowhere")
+        self.assertIn("apps/web/next.config.ts", found)
+
+    def test_a_new_file_with_spaces_in_the_file_list(self):
+        found = rules_for.code_files("## Files to Change\n- `My App/V M.swift`\n", "/nowhere")
+        self.assertIn("My App/V M.swift", found)
+
+
 class FilesTest(unittest.TestCase):
     def test_the_file_list_section_wins_over_the_rest_of_the_prompt(self):
         prompt = ("## Task\nsee apps/web/other.ts\n## Files to Change\n- `apps/api/src/new.service.ts` (new)\n"

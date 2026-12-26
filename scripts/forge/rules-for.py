@@ -37,7 +37,7 @@ APPLIES = re.compile(r"^\s*(?:\*\*)?Applies to:(?:\*\*)?\s*(.+?)\s*$", re.IGNORE
 OPEN_TITLE = re.compile(r"open questions", re.IGNORECASE)
 PENDING_TITLE = re.compile(r"pending .*decisions", re.IGNORECASE)
 WORKFLOW_TITLE = re.compile(r"workflow|commit|branch|release|deploy|pull request", re.IGNORECASE)
-APPENDIX_TITLE = re.compile(r"^(appendix|rule tags|enforcement map|scaffolding)", re.IGNORECASE)
+ASIDE_TITLE = re.compile(r"^(appendix|rule tags|enforcement map|scaffolding|project identity)", re.IGNORECASE)
 PLACEHOLDER = re.compile(r"to populate_?\s*$|populated by `/frg:constitute`")
 CODE_EXT = (
     "ts tsx mts cts js jsx mjs cjs vue svelte astro py go rs java kt kts scala swift m mm c h cc cpp hpp cs fs rb php "
@@ -59,6 +59,7 @@ class Section:
         self.body = []
         self.own_tags = []
         self.tags = []
+        self.parents = []
         self.never = "NEVER" in title
 
     def ref(self):
@@ -74,8 +75,8 @@ class Section:
         return len(self.text()) // 4 + 1
 
     def has_rules(self):
-        return any(line.strip() and line.strip() != "---" and not APPLIES.match(line) and not PLACEHOLDER.search(line)
-                   for line in self.body)
+        return any(line.strip() and line.strip() != "---" and not (self.own_tags and APPLIES.match(line))
+                   and not PLACEHOLDER.search(line) for line in self.body)
 
 
 def fence_after(line, fence):
@@ -89,16 +90,19 @@ def fence_after(line, fence):
     return "" if marks[0] == fence[0] and len(marks) >= len(fence) and not info.strip() else fence
 
 
-def patterns_of(written):
-    """The path patterns of an `Applies to:` line: its backticked spans, else its words that look like paths."""
+def patterns_of(written, root=None):
+    """The path patterns of an `Applies to:` line: its backticked spans, else its words with `*` or a trailing `/`,
+    or that name an existing path. None found: the line is ordinary text."""
     found = re.findall(r"`([^`]+)`", written)
     if not found:
-        found = [w for w in re.split(r"(?:[,;]|\band\b|\s)(?![^{]*\})", written) if re.search(r"[/*]|\w\.\w", w)]
+        found = [w for w in re.split(r"(?:[,;]|\band\b|\s)(?![^{]*\})", written)
+                 if "*" in w or w.endswith("/")
+                 or (root and re.search(r"/|\w\.\w", w) and os.path.exists(os.path.join(root, w.rstrip(".,;:"))))]
     cleaned = [re.sub(r"^(\./)+", "", p.strip().rstrip(",;:")) for p in found]
     return [p for p in cleaned if p and " " not in p]
 
 
-def parse(text):
+def parse(text, root=None):
     """Every section, in document order. A numbered heading starts one; so does an unnumbered heading that is not
     below the section it stands in. Text above the first `##` heading belongs to none."""
     sections, current, fence, chapter = [], None, "", ""
@@ -118,12 +122,18 @@ def parse(text):
             if not any(x.strip() for x in current.body):
                 applies = APPLIES.match(line)
                 if applies:
-                    current.own_tags = patterns_of(applies.group(1))
+                    current.own_tags = patterns_of(applies.group(1), root)
             current.body.append(line)
     for section in sections:
         number = section.number or section.chapter
-        parents = [s for s in sections[:section.order] if s.number
+        above, level = [], section.level  # by heading level, and by number
+        for s in reversed(sections[:section.order]):
+            if s.level < level:
+                above.append(s)
+                level = s.level
+        parents = [s for s in sections[:section.order] if s in above or s.number
                    and (number == s.number if not section.number else number.startswith(s.number + "."))]
+        section.parents = parents
         section.tags = section.own_tags or next((p.own_tags for p in reversed(parents) if p.own_tags), [])
         section.never = section.never or any(p.never for p in parents)
     return sections
@@ -134,8 +144,16 @@ def is_copied(section):
         return False
     if section.tags:
         return True
-    return (section.chapter not in ("1", "7") and not APPENDIX_TITLE.match(section.title)
-            and not WORKFLOW_TITLE.search(section.title))
+    if any(ASIDE_TITLE.match(s.title) for s in [section] + section.parents):
+        return False
+    return section.chapter in ("2", "3", "4", "5") or not WORKFLOW_TITLE.search(section.title)
+
+
+def under(sections, name):
+    """The sections of this number or title, with their subsections."""
+    found = [s for s in sections if s.number == name or (not s.number and s.title == name)
+             or s.number.startswith(name + ".")]
+    return [s for s in sections if s in found or any(p in found for p in s.parents)]
 
 
 def expand(pattern):
@@ -202,17 +220,18 @@ def code_files(prompt, root):
         rest = prompt[found.end():]
         following = re.search(r"^##\s", rest, re.MULTILINE)
         listed.append(rest[:following.start()] if following else rest)
+    files = []
     for text, in_list in ([("\n".join(listed), True)] if listed else []) + [(prompt, False)]:
         spaced = [s for s in re.findall(r"`([^`\n]+/[^`\n]+)`", text)
-                  if " " in s and os.path.isfile(os.path.join(root, s))]
-        files = []
+                  if " " in s and (in_list or os.path.isfile(os.path.join(root, s)))]
         for token in spaced + PATH_TOKEN.findall(text):
             path = as_file(token, in_list, root)
             if path:
                 files += [p for p in candidate_paths(path, root) if p not in files]
-        if files:
-            return files
-    return []
+        # a list that yields only bare names that are not there (a product's name) does not end the search
+        if any("/" in f or os.path.isfile(os.path.join(root, f)) for f in files):
+            break
+    return files
 
 
 def priority(section):
@@ -369,7 +388,7 @@ def main(argv=None):
     root = os.path.abspath(args.root)
     try:
         with open(os.path.join(root, "constitution.md"), encoding="utf-8") as handle:
-            sections = parse(handle.read())
+            sections = parse(handle.read(), root)
     except (OSError, UnicodeDecodeError) as error:
         print(f"rules-for: constitution.md cannot be read: {error}", file=sys.stderr)
         return 2
@@ -381,8 +400,7 @@ def main(argv=None):
     elif args.mode == "sizes":
         print("\n".join(sizes(sections, paths, limit)))
     elif args.mode == "section":
-        found = [s for s in sections for n in args.numbers
-                 if s.number == n or s.number.startswith(n + ".") or (not s.number and s.title == n)]
+        found = [s for n in args.numbers for s in under(sections, n)]
         if not found:
             print(f"rules-for: no section {' '.join(args.numbers)}; see `rules-for.py index`", file=sys.stderr)
             return 2

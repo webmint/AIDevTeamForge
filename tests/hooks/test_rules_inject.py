@@ -193,10 +193,30 @@ class RulesInjectTest(unittest.TestCase):
         self.assertIn("could not add", answer["hookSpecificOutput"]["additionalContext"])
         self.assertIsNone(self.hook("part 2", {"agent_type": "backend-engineer", "agent_id": "a"}))
 
+    def test_a_missing_hook_file_blocks_nothing(self):
+        with open(FRAGMENT) as handle:
+            hooks = json.load(handle)["hooks"]
+        commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]
+                    if "rules-inject.py" in h["command"]]
+        for command in commands:
+            done = subprocess.run(["sh", "-c", command], input="{}", capture_output=True, text=True,
+                                  env=dict(os.environ, CLAUDE_PROJECT_DIR=self.tmp))
+            self.assertEqual(done.returncode, 0, command)
+
+    def test_a_launch_interrupted_under_an_earlier_prompt_steers_nothing(self):
+        self.areas()
+        for call, prompt_id, path in (("t1", "p1", "apps/api/a.ts"), ("t2", "p2", "apps/web/b.ts")):
+            self.hook("record", {"tool_use_id": call, "prompt_id": prompt_id, "tool_input": {
+                "subagent_type": "backend-engineer", "prompt": "Change " + path}})
+        answer = self.hook("part 1", {"agent_type": "backend-engineer", "agent_id": "a", "prompt_id": "p2"})
+        text = answer["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("WEB-0", text)
+        self.assertNotIn("API-0", text)
+
     def test_registered_on_the_four_events(self):
         with open(FRAGMENT) as handle:
             hooks = json.load(handle)["hooks"]
-        modes = {event: [h["command"].split("rules-inject.py\" ")[1] for g in groups for h in g["hooks"]
+        modes = {event: [h["command"].split("rules-inject.py\" ")[1].split(" ||")[0] for g in groups for h in g["hooks"]
                          if "rules-inject.py" in h["command"]] for event, groups in hooks.items()}
         self.assertEqual(modes["PreToolUse"], ["record"])
         self.assertEqual(modes["SubagentStart"], [f"part {n}" for n in range(1, 13)])

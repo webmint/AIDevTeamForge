@@ -128,11 +128,11 @@ Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode]
 
 `rules-inject.py` gives every agent that may write code, or reviews it, the constitution's rules for the files its prompt names, in its context before its first turn, under `## Project rules`. The rules then reach the agent whether or not it opens `constitution.md`. `constitution.md` stays the only source: `scripts/forge/rules-for.py` copies its sections word for word at every launch.
 
-**How.** A `PreToolUse` hook on `Agent` notes the files the prompt names. A `SubagentStart` hook adds the rules to the new agent; it changes no tool input and takes no permission decision, so your `ask` and `deny` rules and auto mode judge every launch as before. One hook may add 10,000 characters (above that Claude Code saves the text to a file and shows only a preview), so twelve parts are registered and the text is split between rules. The parts are built once per agent and stored, so a resumed agent gets its own rules again. `PostToolBatch` forgets the note of every launch that finished or was refused. The notes (file paths and the rule text, never the prompt) are in your temporary folder, readable by you only. The hook runs the `rules-for.py` of its own installation, never one from a worktree.
+**How.** A `PreToolUse` hook on `Agent` notes the files the prompt names. A `SubagentStart` hook adds the rules to the new agent; it changes no tool input and takes no permission decision, so your `ask` and `deny` rules and auto mode judge every launch as before. One hook may add 10,000 characters (above that Claude Code saves the text to a file and shows only a preview), so twelve parts are registered and the text is split between rules. The parts are built once per agent and stored, so a resumed agent gets its own rules again. `PostToolBatch` forgets the note of every launch that finished or was refused. An interrupted launch sends no such event, so a note counts only under the user prompt (`prompt_id`) that made the launch. The notes (file paths and the rule text, never the prompt) are in your temporary folder, readable by you only. The hook runs the `rules-for.py` of its own installation, never one from a worktree.
 
 **Which agents.** Agents in `.claude/agents/` (found by `name`) whose tools include `Edit` or `Write`, and agents whose name ends in `-reviewer`. Not `tech-writer`, and not built-in types: `general-purpose`, `Explore` and `Plan` get no rules.
 
-**Which sections.** Every section with rules, numbered or not. Only named, not copied: chapter 1, the scaffolding chapter, open questions, pending decisions, sections about the workflow only (commits, branches, releases, deployment) without an `Applies to:` line, and appendices. The text above the first chapter is never copied.
+**Which sections.** Every section with rules, numbered or not. Only named, not copied: open questions, pending decisions and, unless they have an `Applies to:` line, sections left out by their title: project identity, scaffolding and appendices (with their subsections), and outside chapters 2 to 5 those about the workflow (commits, branches, releases, deployment). The text above the first chapter is never copied.
 
 **Area sections.** A section can be bound to paths with one line directly under its heading:
 
@@ -142,7 +142,7 @@ Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode]
 Applies to: `apps/api/**`, `packages/db/**`
 ```
 
-Subsections inherit the line. A section without it goes to every writer. Patterns start at the project root (wrapper mode: the source repository's root); `**` spans folders, `*` stays inside one name, `{ts,vue}` lists choices, and a pattern without them also names everything under that folder.
+Subsections inherit the line. A section without it goes to every writer, as does one whose line names no path (no backticks, no `*`, nothing that exists). Patterns start at the project root (wrapper mode: the source repository's root); `**` spans folders, `*` stays inside one name, `{ts,vue}` lists choices, and a pattern without them also names everything under that folder.
 
 **A prompt that names no code file** gets the sections without `Applies to:` and the list of area sections with their patterns.
 
@@ -153,7 +153,7 @@ python3 scripts/forge/rules-for.py section 3.4
 python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what is over the limit
 ```
 
-**Failure.** The hooks never block and decide nothing. When the constitution cannot be read or parsed, the agent is told the rules were not added and you see a line starting `rules-inject:`. When the hook itself fails, you see that line. When `constitution.md` or the agent's file is missing, nothing is added. `FORGE_RULES_INJECT=0` turns the delivery off.
+**Failure.** The hooks never block and decide nothing. When the constitution cannot be read or parsed, the agent is told the rules were not added and you see a line starting `rules-inject:`. When the hook itself fails, you see that line. A missing hook file blocks and stops nothing (`|| exit 0`). When `constitution.md` or the agent's file is missing, nothing is added. `FORGE_RULES_INJECT=0` turns the delivery off.
 
 **Limits.** Agents of one type started at the same time each get the rules for the files of all of them. Built-in agents get none.
 

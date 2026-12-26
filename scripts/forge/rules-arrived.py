@@ -103,7 +103,7 @@ def main(argv=None):
     code = 0
     try:
         with open(os.path.join(args.root, "constitution.md"), encoding="utf-8") as handle:
-            sections = rules_for.parse(handle.read())
+            sections = rules_for.parse(handle.read(), args.root)
         for path in args.transcripts:
             arrived, line = judge(path, sections, args.section)
             print(f"{path}: {line}")
