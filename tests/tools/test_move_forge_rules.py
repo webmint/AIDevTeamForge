@@ -2,6 +2,7 @@
 
 Run: python3 -m unittest discover -s tests/tools -v
 """
+import json
 import os
 import subprocess
 import sys
@@ -107,49 +108,62 @@ class MoveForgeRulesTest(unittest.TestCase):
         self.assertEqual(self.claude(), filled(NEW))
         self.assertFalse(os.path.exists(os.path.join(self.project, BASELINE)))
 
-    def note(self):
-        return self.read(self.backup, "claude-md-to-finish.md")
+    def moved(self):
+        """(what is printed, the project's lines with Forge's present rule on the same thing, rules that come back)."""
+        path = os.path.join(self.backup, "choices")
+        os.makedirs(self.backup, exist_ok=True)
+        if os.path.exists(path):
+            os.remove(path)
+        said = self.move("--backup", self.backup, "--choices", path)
+        found = [json.loads(line) for line in self.read(self.backup, "choices").splitlines()]
+        return said, [(one["yours"], one["forges"]) for one in found if one["kind"] == "rule"], [one["forges"] for one in found if one["kind"] == "back"]
 
-    def run_twice(self):
-        """(the verdicts of the first run, those of the second)."""
-        return [[line for line in self.move("--backup", self.backup) if not line.startswith("NOTE")] for _ in range(2)]
-
-    def test_a_changed_part_stays_whole_and_is_named_until_it_is_gone(self):
-        edited = filled(OLD).replace("read it\n", "read it, OUR WORDS\n2. **Never merge on Friday**\n")
+    def test_own_lines_stay_and_forges_leave(self):
+        edited = filled(OLD).replace("read it\n", "read it, OUR WORDS\n2. **No merge on Friday** says the team\n")
         self.given(edited, filled(OLD))
-        first, second = self.run_twice()
-        self.assertEqual(first, ["MOVED|Key Rules → Always", "MOVED|Storage", "KEPT|Key Rules → Never"])
-        self.assertIn("## Key Rules\n\n### Never\n1. **Never guess** — if unsure how code works, read it, OUR WORDS\n2. **Never merge", self.claude())
+        said, pairs, back = self.moved()
+        self.assertEqual(said, ["MOVED|Key Rules → Always", "MOVED|Storage", "KEPT|Key Rules → Never"])
+        ours = "1. **Never guess** — if unsure how code works, read it, OUR WORDS"
+        self.assertIn(f"## Key Rules\n\n### Never\n{ours}\n2. **No merge on Friday** says the team\n\n## Commit", self.claude())
         self.assertNotIn("### Always", self.claude())
         self.assertEqual(self.read(self.project, BASELINE), filled(NEW), "what stays is the project's own text for the merge")
-        self.assertEqual(second, [], "no line of Forge is left in it")
-        self.given(filled(OLD).replace("## Commit", "3. **Ours**\n\n## Commit"), filled(OLD))
-        first, second = self.run_twice()
-        self.assertEqual(second, ["KEPT|Key Rules → Never"])
-        self.assertIn("    3. **Ours**", self.note())
+        self.assertEqual((pairs, back), ([(ours, "1. **Never guess**")], []), "only a rule that forge.md has too is a question")
+        self.assertEqual(self.moved(), ([], [], []), "nothing is named twice")
 
-    def test_forge_rules_under_another_heading_are_named(self):
-        self.given(filled(OLD).replace("## Key Rules", "## House rules").replace("### Always", "### Do").replace("### Never", "### Avoid"), filled(OLD))
-        first, second = self.run_twice()
-        self.assertEqual(first, ["MOVED|Storage", "KEPT|House rules → Do", "KEPT|House rules → Avoid"])
-        self.assertEqual(second, first[1:])
+    def test_a_rule_added_under_forges_heading_stays_alone(self):
+        self.given(filled(OLD).replace("## Commit", "3. **Ours** and nobody else's, for this project only\n\n## Commit"), filled(OLD))
+        said, pairs, _ = self.moved()
+        self.assertIn("KEPT|Key Rules → Never", said)
+        self.assertIn("### Never\n\n3. **Ours**", self.claude())
+        self.assertNotIn("Never guess", self.claude())
+        self.assertEqual(pairs, [])
+
+    def test_what_an_own_line_hangs_on_stays(self):
+        self.given(filled(OLD).replace("read it\n", "read it\n   - and ask Ann, who wrote most of the old ledger\n"), filled(OLD))
+        self.moved()
+        self.assertIn("1. **Never guess** — if unsure how code works, read it\n   - and ask Ann", self.claude())
+
+    def test_forge_rules_under_another_heading_leave(self):
+        self.given(filled(OLD).replace("## Key Rules", "## House rules").replace("### Always", "### Do").replace("### Never\n", "### Avoid\n7. **Ours** and nobody else's\n"), filled(OLD))
+        said, _, _ = self.moved()
+        self.assertEqual([line for line in said if "House" in line], ["MOVED|House rules → Do", "KEPT|House rules → Avoid"])
+        self.assertIn("## House rules\n\n### Avoid\n7. **Ours** and nobody else's\n", self.claude())
+        self.assertNotIn("Never guess", self.claude())
 
     def test_a_part_translated_whole_is_not_lost_silently(self):
         self.given(filled(OLD).replace("### Never\n1. **Never guess** — if unsure how code works, read it", "### Nie\n1. **Nie raten**"), filled(OLD))
-        first, second = self.run_twice()
-        self.assertEqual((first[-1], second), ("MISSING|Key Rules → Never", []))
+        said, _, back = self.moved()
+        self.assertEqual((said[-1], back), ("BACK|Key Rules → Never", ["1. **Never guess**"]))
         self.assertIn("1. **Nie raten**", self.claude())
 
-    def test_what_the_project_deleted_is_named_once(self):
-        for gone, verdict, line in (("## Storage\n\nAll artifacts live in the root, NOT inside `client-app`.\n\n", "MISSING|Storage", "All artifacts live"),
-                                    ("2. **Lint** — linting must pass before the task is complete\n", "KEPT|Key Rules → Always", "2. **Lint**")):
-            with self.subTest(verdict=verdict):
-                self.setUp()
-                # one more edit, so that a deletion which equals an older text of Forge is still the project's
-                self.given(filled(OLD).replace(gone, "").replace("## Commit", "3. **Ours**\n\n## Commit").replace("change it\n", "change it\n9. **Ours**\n"), filled(OLD))
-                self.assertIn(verdict, self.move("--backup", self.backup))
-                self.assertIn(f"    {line}", self.note())
-                self.assertNotIn("MISSING", "".join(self.move()))
+    def test_a_deleted_rule_is_named_once_and_only_when_forge_still_has_it(self):
+        ours = "9. **Ours** and nobody else's, for this project only\n"
+        self.given(filled(OLD).replace("1. **Never guess** — if unsure how code works, read it\n", ours).replace(
+            "2. **Lint** — linting must pass before the task is complete\n", ours), filled(OLD))
+        said, _, back = self.moved()
+        self.assertEqual([line for line in said if line.startswith("BACK")], ["BACK|Key Rules → Never"])
+        self.assertEqual(back, ["1. **Never guess**"])
+        self.assertEqual(self.moved(), ([], [], []))
 
     def test_a_section_of_the_project_that_shares_a_name_is_passed_over(self):
         own = filled(NEW).replace("## References", "## Storage\n\nBuild artifacts go to the bucket.\n\n## Key Rules\n\nTwo facts.\n\n## References")
