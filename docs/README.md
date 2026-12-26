@@ -32,7 +32,7 @@ You ──► command ──► agents (do the work)
 | [setup-and-configuration.md](setup-and-configuration.md) | What `/frg:setup-wizard`, `/frg:constitute` and `/frg:onboard` do, every setting, and how to change them |
 | [feature-flow-spec-to-tasks.md](feature-flow-spec-to-tasks.md) | `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`: how a request becomes approved tasks |
 | [feature-flow-build-to-finish.md](feature-flow-build-to-finish.md) | `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:finalize`: how tasks become a finished, reviewed feature |
-| [other-commands.md](other-commands.md) | `/frg:fix`, `/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:decompose`, `/frg:report-bug`, `/frg:refresh-docs` |
+| [other-commands.md](other-commands.md) | `/frg:fix`, `/frg:security`, `/frg:audit`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate`, `/frg:report-bug`, `/frg:refresh-docs` |
 | [agents.md](agents.md) | Every agent: its job, its model, who calls it |
 | [machine-checks.md](machine-checks.md) | Every hook and script: what it enforces and when |
 | [autonomous-mode.md](autonomous-mode.md) | `/frg:conduct` and the guards that only autonomous mode uses |

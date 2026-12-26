@@ -224,6 +224,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `audits/YYYY-MM-DD-audit.md` | `/frg:audit` | Dated, never overwritten, not committed automatically. `/frg:audit` creates `audits/.gitignore` on its first run |
 | `audits/register/<id>.md`, `audits/register/debt-<hash>.md`, `audits/.gitattributes` | `/frg:audit` (broad mode, through `audit-register.py`) | One file per new-code finding, one debt file per source file with old-code findings; append-only logs and union merge, so several developers can push them. Committed with the report |
 | `decompositions/YYYY-MM-DD-<slug>.md` | `/frg:decompose` | A large request as a tree of tickets; not committed automatically |
+| `decompositions/YYYY-MM-DD-evaluation.md` | `/frg:evaluate` | Sizes, likely paths and questions of a backlog; not committed automatically. Commit it to compare the sizes later with what was delivered |
 
 ### Inside `.claude/`
 

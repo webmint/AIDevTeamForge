@@ -43,6 +43,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
+| `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate` | Informational; no finished ticket is said |
 | `spec-cost.py` + `model-prices.json` | Token cost and wall time of a spec | `/frg:conduct` after a merge; by hand | n/a |
 | `chrome-devtools-mcp.sh` | Finds a Chrome debugging port for the browser MCP server | When Claude Code starts the MCP server | Prints how to start Chrome |
 
@@ -368,6 +369,12 @@ Besides the push guard and the hand-back guard, `/frg:conduct` uses two scripts 
 If either finds a problem, the conductor waits for the straggler, resumes the previous runner, or stops it; it never starts a second writer in the same tree.
 
 Source: `scripts/forge/nested-pending.py`, `scripts/forge/wave-preflight.py`; details in [autonomous mode](autonomous-mode.md)
+
+## Sizes of finished tickets
+
+**`delivered-sizes.py`** lists the finished tickets on the integration branch, the newest first, with the product files and added product lines of each. `/frg:evaluate` compares a new ticket with the ones of the same kind, because a first estimate forgets what such work brings with it. A ticket is finished when a commit added its `specs/<directory>/summary.md`, or when a commit subject names its issue key; commits of one key are added up. Tests, documents, lock files, generated files and Forge's own scripts do not count, and a moved file counts as added. In wrapper mode only issue keys in the source repository's history count, so features without a key are missing there. With nothing finished it says so and exits 0.
+
+Source: `scripts/forge/delivered-sizes.py`
 
 ## Cost and telemetry
 

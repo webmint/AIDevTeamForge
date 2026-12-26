@@ -6,7 +6,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 
 ## What the template holds
 
-### Commands (19 in `.claude/commands/frg/`, run as `/frg:<name>`)
+### Commands (20 in `.claude/commands/frg/`, run as `/frg:<name>`)
 - `setup-wizard` sets up a project: detects the stack or interviews you, writes the config, agents and hooks.
 - `constitute` writes the project constitution, from the code or from an interview.
 - `onboard` scans an existing codebase and writes `docs/` through the tech-writer agent.
@@ -23,6 +23,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `security` is a security review.
 - `audit` is the adversarial audit of the codebase and keeps a findings register.
 - `decompose` splits a large intent into tracker tickets, each ready for `research`.
+- `evaluate` sizes the tickets of a backlog before anyone starts them and names what is unclear.
 - `conduct` is autonomous delivery: one subagent per phase, run by the user.
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
@@ -84,6 +85,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, and checks and stamps documents.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
 - Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review.
+- Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
