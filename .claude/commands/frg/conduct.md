@@ -161,7 +161,7 @@ STOP the run only when no eligible item remains, or for a STOP that is not confi
 The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-session size:
 - **Wind-down message**: finish the current phase, start no other.
 - **Stop message**: stop at the nearest safe point (no half-applied edit; the last runner returned and its output is committed). Update the ledger's **Current** line (spec, phase, run kind, exact next command), then tell the user: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- **Phase boundary**: run it with `--report`; at its `warn` number or above, act as on the stop message.
+- **Phase boundary**: run it with `--report`; from its `phase boundary` on, act as on the stop message.
 
 ## Status Ledger
 

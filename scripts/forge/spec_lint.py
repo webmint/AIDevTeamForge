@@ -19,7 +19,7 @@ Usage:
       --root <dir>   project root; the feature dir (`specs/<KEY|NNN>-name`) or the file is resolved against it, and its
                      `.claude/project-config.json` gives the ticket keys of B5 and A4 (default: the current dir)
   `hash` takes at most one of its three flags; without one it prints `sha256:<hex>` and writes nothing.
-  `reader --later-round`: the items of a round after the first, which need no statement: at least one item, or exactly `No items.`.
+  `reader --later-round`: the items of a round after the first: at least one item, or exactly `No items.`; the first round needs an item.
 
 Blocking (B) and advisory (A) checks, all on `<feature-dir>/spec.md` (the `## Request (verbatim)` section, fenced code
 blocks and, where noted, code spans and quoted text are skipped; heading lines are checked):
@@ -1134,7 +1134,6 @@ def reader_check(root: str, feature: str, artifact: str, later_round: bool = Fal
         problems.append("R3 reader: no mention of {} of the {} ({}); each item appears in brackets after its words".format(
             len(missing), artifact, ", ".join(missing)))
     blocks = re.split(r"(?m)^## ", _read_text(items_path))[1:]
-    statements = 0
     for block in blocks:
         title = block.splitlines()[0].strip()
         fields = dict((m.group(1).lower(), m.group(2).strip()) for m in re.finditer(r"(?m)^(Kind|Context|Ask|Axis):[ \t]*(.*)$", block))
@@ -1151,7 +1150,6 @@ def reader_check(root: str, feature: str, artifact: str, later_round: bool = Fal
             if bare:
                 problems.append("R4 items `{}`: code `{}` outside brackets in {}".format(title, bare[0], field.capitalize()))
         if kind == "statement":
-            statements += 1
             continue
         if kind == "value":  # only the user knows it: a default would be a guess
             if not 2 <= len(options) <= 4 or any("(Recommended)" in option for option in options):
@@ -1161,11 +1159,10 @@ def reader_check(root: str, feature: str, artifact: str, later_round: bool = Fal
             problems.append("R4 items `{}`: two to four options, the default first, marked (Recommended)".format(title))
         if kind == "copy" and not fields.get("axis"):
             problems.append("R4 items `{}`: a copy question names its axis of change (Axis:)".format(title))
-    if later_round:
-        if not blocks and _read_text(items_path).strip() != "No items.":
-            problems.append("R5 items: no item found (`## Item N`); a round with nothing to ask holds exactly `No items.`")
-    elif statements < 2:
-        problems.append("R5 items: {} statement(s); at least 2 statements for the user to confirm or correct".format(statements))
+    if not blocks and not later_round:
+        problems.append("R5 items: no item found (`## Item N`); the first round asks the user something, else nobody has approved")
+    elif not blocks and _read_text(items_path).strip() != "No items.":
+        problems.append("R5 items: no item found (`## Item N`); a round with nothing to ask holds exactly `No items.`")
     return problems
 
 # ---------------------------------------------------------------------------
@@ -1193,7 +1190,7 @@ def _parser() -> argparse.ArgumentParser:
     reader_p = sub.add_parser("reader", help="check the reader's version of the spec or the plan and its approval items")
     reader_p.add_argument("feature_dir")
     reader_p.add_argument("artifact", choices=("spec", "plan"))
-    reader_p.add_argument("--later-round", action="store_true", help="items of a round after the first: no statement needed")
+    reader_p.add_argument("--later-round", action="store_true", help="items of a round after the first: may hold exactly `No items.`")
     for p in (lint_p, labels_p, scope_p, hash_p, reuse_p, reader_p):
         p.add_argument("--root", default=".", help="project root (default: the current directory)")
     return parser

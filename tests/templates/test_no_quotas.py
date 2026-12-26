@@ -2,12 +2,14 @@
 
 An agent works to satisfy a number: "8 to 20 points" yields eight weak points or hides the twenty-first. So a
 text says what belongs and when to stop. A number may stay when it bounds a resource, is a limit of a tool, or
-picks a path; each one stands in ALLOWED with its reason.
+picks a path; each one stands in ALLOWED with its reason. The search knows the usual forms (ranges, "up to N",
+"exactly N", a verb before "N items") and the messages of scripts/forge/*.py. It cannot find every wording.
 
 "at least one", "at most one" and references ("steps 3–5", "rules 2–11") are no quotas and are not searched for.
 
 Run: python3 tests/templates/test_no_quotas.py
 """
+import ast
 import fnmatch
 import glob
 import os
@@ -19,12 +21,14 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 N = r"(?:\d+|one(?= or )|two|three|four|five|six|seven|eight|nine|ten|twelve)"
 UNIT = (r"(?:[a-z-]+ ){0,2}?(?:sentences?|lines?|words?|bullets?|paragraphs?|items?|entries|points?|files?|documents?|docs?"
         r"|references?|alternatives?|candidates?|terms?|questions?|options?|statements?|findings?|decisions?|constraints?"
-        r"|follow-ups?|examples?|symbols?|splits?|tasks?|tests?|rounds?|minutes?|searches|reads?|layers?|issues?|priorities|most important)")
+        r"|follow-ups?|examples?|symbols?|splits?|tasks?|tests?|rounds?|minutes?|searches|reads?|layers?|issues?|priorities|takeaways|most important)")
 QUOTA = re.compile(
     r"(?<![\w.§-])(?:"
     r"(?:up to|at most|no more than|maximum(?: of)?|max\.?|cap(?:ped)? at|top) ~?(?:about )?%(n)s\b"
     r"|(?:under|within|about|fewer than|over) ~?(?:about )?%(n)s\b(?=[ -]+%(u)s\b)"
     r"|%(n)s ?(?:-|–|—|to|or) ?%(n)s\b(?=[ -]+%(u)s\b)"
+    r"|(?:exactly|at least|keep it to|limit(?:ed)? to) %(n)s\b(?=[ -]+%(u)s\b)"
+    r"|(?:list|give|name|return|write|add|find|propose|ask|show|pick|extract|suggest|report) (?:the )?%(n)s\b(?=[ -]+%(u)s\b)"
     r")" % {"n": N, "u": UNIT}, re.IGNORECASE)
 
 # reason -> [(file under .claude/, text that holds the number)]
@@ -46,7 +50,7 @@ ALLOWED = {
         ("commands/_project-docs.md", "more than about 100 source files"),
         ("commands/_project-docs.md", "under about 150 lines"),
         ("commands/_project-docs.md", "Up to about 400 lines together"),
-        ("commands/frg/audit.md", "Cap at 30 findings"),
+        ("commands/frg/audit.md", "At most 30 findings, by severity"),
         ("commands/frg/audit.md", "at most about 20). Before a cluster"),
         ("commands/frg/audit.md", "consumers, at most about 40"),
         ("commands/frg/implement.md", "whole up to about 500 lines"),
@@ -126,10 +130,15 @@ ALLOWED = {
     ],
 }
 
+# what scripts may say with a number, with the reason
+SCRIPTS = {("spec_lint.py", "two to four"): "the options of one dialog question, a limit of the tool"}
+
 GOES = ("extract 3-7 search terms", "List 2-3 alternatives with facts", "Pick 0-5 candidates by meaning",
         "(up to 10 in the first scan)", "up to 2 documents that", "the 2-4 most important from plan.md",
         "[up to 5 items that", "[3-5 sentences: what", "each section 1–5 lines", "usually 8 to 20 points",
         "Read 10-15 representative source files", "in one or two sentences", "Maximum 2 doc references",
+        "List 3 alternatives", "exactly three findings", "at least 8 points", "keep it to two sentences",
+        "Return five findings", "3-5 key takeaways", "at least 2 statements for the user",
         "up to five inputs or failures", "[top 3 findings, exploitable", "2 or 3 statements about")
 STAYS = ("steps 3–5 below apply", "rules 2–11, pasted verbatim", "At least one test", "append at most ONE generic item",
          "Phases 2–4 run per bug", "STOP 1 or 2", "each criterion, and when to stop")
@@ -166,6 +175,17 @@ class NoQuotasTest(unittest.TestCase):
                     unknown.append("%s:%d: %s" % (path, n, line[max(0, m.start() - 40):m.end() + 40]))
         self.assertEqual(unknown, [], "say what belongs and when to stop, or add the number to ALLOWED with its reason")
         self.assertEqual([e for e in entries if e not in used], [], "stale entries of ALLOWED")
+
+    def test_no_script_enforces_a_quota(self):
+        """What a script prints about an artifact reaches the agent as an order, like a text."""
+        for path in sorted(glob.glob(os.path.join(REPO, "scripts", "forge", "*.py"))):
+            with open(path, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and "\n" not in node.value:
+                    for _n, line, m in quotas(node.value):
+                        name = os.path.basename(path)
+                        self.assertIn((name, m.group()), SCRIPTS, "%s:%d: %s" % (name, node.lineno, line[:200]))
 
     def test_the_search_finds_quotas_and_leaves_references(self):
         for text in GOES:
