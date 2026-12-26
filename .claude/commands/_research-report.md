@@ -13,7 +13,7 @@ The one report on what the code says about a request. **S** marks what the agent
 **Investigated at** (S): [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
 **Scoped paths** (S): [the paths searched, a file outside them that the report cites, the documents whose facts it uses (not in wrapper mode; never manifests, CI files and lint configs), so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
-**Way**: [once the task is formed: as in the light plan (`_light-plan.md`); omit before]
+**Way**: [once the task is formed: as in the light plan (`_light-plan.md`)]
 **Scope**: [once decided: `.claude/storage-rules.md` → "Feature Size" → "The record"; omit otherwise]
 **Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
 **Request (verbatim)**:

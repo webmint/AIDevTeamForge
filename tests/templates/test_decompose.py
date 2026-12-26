@@ -44,7 +44,7 @@ class StartedByTheFlow(unittest.TestCase):
         self.assertRegex(section(TEXT, "## PHASE 5"), r"The task retold .*when nothing has confirmed it yet: \*\*accept\*\* and \*\*keep it whole\*\* confirm it too")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
-        self.assertRegex(line(TEXT, "**When to divide**"), r"it is very large and what it builds on does not exist \(`_door\.md` → \"The Scale\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
+        self.assertRegex(line(TEXT, "**When to divide**"), r"it is very large and a foundation is missing \(`_door\.md` → \"The Scale\"\), or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
         self.assertIn("**keep it whole**", section(TEXT, "## PHASE 5"))
 
 

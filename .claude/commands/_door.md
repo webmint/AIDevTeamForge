@@ -4,11 +4,11 @@ user-invocable: false
 ---
 # The Door: Where Work Starts
 
-Read by the main session when somebody names work to be done (a ticket, a request in words, a part of a divided one, going on with something), and by `/frg:light` for a directory it is given. Say in one line which way it is and why, then go; that is no question to the user.
+Read by the main session when somebody names work to be done (a ticket, a request in words, a part of a divided one, going on), and by `/frg:light` for a directory it is given. Say in one line which way it is and why, then go.
 
 ## 1. What Is There Already
 
-Look at the ticket's directories in `specs/`, and at that of the branch `spec/<directory>` when the request goes on with it. None: section 2. Several: an unfinished one counts before a finished one. The first row that fits gives the one next step. In a new session `_task-forming.md` section 5 first.
+Look at the ticket's directories in `specs/`, and at that of the branch `spec/<directory>` when the request goes on with it. None: section 2. Several: an unfinished one counts before a finished one. The first row that fits gives the next step. In a new session `_task-forming.md` section 5 first.
 
 **Before the full path or a division, the task is confirmed**: the light plan or the report says `confirmed by the user`, or there is a `spec.md`. Otherwise form it here, in the light plan, or without one as `frg/research.md` Phase 5 says. Then commit what is changed in the directory and take the recorded **Way**.
 
@@ -36,7 +36,7 @@ The first line that fits decides. The branch holds a light plan without the user
 3. **Something does not do what it was built to do**: `/frg:fix`.
 4. **Everything else**, large or small: `/frg:light "<the user's words>"`.
 
-Start a command with the Skill tool, not by reading its file: only an invoked command comes back after a compaction. (`conduct.md` cannot be invoked by you.) A question is answered and starts nothing; when it is unclear whether work is wanted, ask once.
+Start a command with the Skill tool, not by reading its file: only an invoked command comes back after a compaction. A question is answered and starts nothing; when it is unclear whether work is wanted, ask once.
 
 ## 3. The Full Path
 
@@ -45,15 +45,15 @@ Start a command with the Skill tool, not by reading its file: only an invoked co
 
 ## 4. The Scale
 
-By the product files that a task changes or creates, without tests, documents, generated files, migrations and scripts. Lines cannot be known beforehand and do not count.
+By the product files that a task changes or creates, without tests, documents, generated files, migrations and scripts.
 
 | Class | Files | Way |
 |---|---|---|
 | small | up to 5 | light |
 | middle | up to 25 | light |
 | large | up to 60 | light |
-| very large | more | the foundation exists: the full path; what the work builds on does not exist: divide with `/frg:decompose` |
+| very large | more | the foundation exists: the full path; it is missing: divide with `/frg:decompose` |
 
-Very large: a missing part on which other missing parts build counts for dividing, not against it.
+**A foundation is missing** when the code has it in no form, not even one that the request changes, and it can stand as a delivery by itself: somebody can use it alone, or other work needs it. What only this request needs is a step in its plan, no reason to divide.
 
-**Reading a scout's count**: a scout names fewer files than are changed in the end, so from 30 named files on the task is very large.
+**Reading a scout's count**: it names fewer files than are changed in the end, so from 30 named files on the task is very large.

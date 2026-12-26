@@ -245,7 +245,7 @@ Source: `.claude/commands/frg/review-pr.md`
 
 `/frg:decompose` turns a request too big for one piece of work into a tree of tickets. A **leaf** is one vertical slice the size of one feature, started on its own. A **container** (an epic, or a ticket with subtasks) only groups leaves. It reads code but never changes it.
 
-**When.** The work is very large and what it builds on does not exist yet, or its parts wait for different things outside: an access, a decision, another team. Forge recommends, you decide, and "keep it whole" is a normal answer.
+**When.** The work is very large and [a foundation is missing](light-path.md#what-happens), or its parts wait for different things outside: an access, a decision, another team. Forge recommends, you decide, and "keep it whole" is a normal answer.
 
 **Who starts it.** You, by typing it, or the session: when you choose to divide while the task is formed, or when the size check of `/frg:specify` fires. It then takes over what was already found and asked and does not ask it again. It runs in the main session only, because it talks with you.
 

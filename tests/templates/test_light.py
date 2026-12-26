@@ -124,19 +124,19 @@ class TheCommand(unittest.TestCase):
 
     def test_the_user_sees_the_reach_and_one_recommended_way_first(self):
         asking, way = section(FORMING, "2. The Questions"), section(FORMING, "3. The Retelling and the Way")
-        self.assertRegex(asking, r"With the first question show the reach in plain words.*what is missing, what changes and in how many places, what depends on it, what is left alone")
-        self.assertRegex(way, r"How much it reaches, the scout's count corrected by the answers, and ONE recommended way by `_door\.md` → \"The Scale\", with the class and the reason first")
-        self.assertLess(FORMING.index("## 2. The Questions"), FORMING.index("ONE recommended way"))
-        self.assertRegex(way, r"the way comes last\. One message, one answer")
-        self.assertRegex(asking, r"parts of the request can be delivered separately, ask first what is included and what comes first")
-        self.assertRegex(asking, r"opens an area that the scout has not read: it reads that area only")
-        self.assertRegex(way, r"Another way than the recommended one: ask for the reason")
+        self.assertRegex(asking, r"The first question also shows what was found so far: what is missing, what changes and in how many places, what depends on it, what is left alone")
+        self.assertRegex(way, r"(?s)\*\*The task\*\*.*First what was left to us or taken by recommendation, the costly points at the top.*\*\*The reach\*\*, corrected by the answers.*what was found so far.*\*\*ONE recommended way\*\* by `_door\.md` → \"The Scale\", with the class and the reason")
+        self.assertLess(FORMING.index("## 2. The Questions"), FORMING.index("**ONE recommended way**"))
+        self.assertRegex(way, r"One message, one answer")
+        self.assertRegex(asking, r"First how far the task goes: which places and parts belong to it, what comes first")
+        self.assertRegex(asking, r"opens an area that the scout has not read: it reads and reports that area only")
+        self.assertRegex(way, r"The user takes another than you recommend: ask for the reason")
         self.assertIn("\n**Way**: <", PLAN)
         self.assertRegex(section(CLOSE, "1. Close"), r"another way than the recommended one: that line, with the reason, is the first of `summary\.md`")
 
     def test_the_scale_stands_in_one_place(self):
         scale = DOOR.split("\n## 4. The Scale\n")[1]
-        for row_text in ("| small | up to 5 | light |", "| middle | up to 25 | light |", "| large | up to 60 | light |", "| very large | more | the foundation exists: the full path; what the work builds on does not exist: divide"):
+        for row_text in ("| small | up to 5 | light |", "| middle | up to 25 | light |", "| large | up to 60 | light |", "| very large | more | the foundation exists: the full path; it is missing: divide"):
             self.assertIn(row_text, scale)
         self.assertRegex(scale, r"\*\*Reading a scout's count\*\*: .*from 30 named files on the task is very large")
         for text in (FORMING, PLAN, read(".claude", "commands", "frg", "decompose.md"), read(".claude", "commands", "frg", "evaluate.md"), read(".claude", "commands", "_research-report.md")):
@@ -145,8 +145,8 @@ class TheCommand(unittest.TestCase):
         self.assertIn("the scout's count beside the product files changed in the end", CLOSE)
 
     def test_very_large_work_shows_both_ways_whatever_is_recommended(self):
-        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Very large\*\*: whichever you recommend, name the missing parts and what builds on each, and set the full path and dividing side by side")
-        self.assertRegex(DOOR, r"a missing part on which other missing parts build counts for dividing, not against it")
+        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Very large\*\*: name the missing parts and what builds on each, and set the full path and dividing side by side")
+        self.assertRegex(DOOR, r"\*\*A foundation is missing\*\* when the code has it in no form.*it can stand as a delivery by itself.*What only this request needs is a step in its plan, no reason to divide")
 
     def test_the_plan_is_measured_against_the_way_twice(self):
         self.assertRegex(section(LIGHT, "Step 3: Plan"), r"The plan's files make another class of it than \*\*Way\*\* says, with another way: `_task-forming\.md` section 3 again")
@@ -219,8 +219,8 @@ class FormingTheTask(unittest.TestCase):
     def test_what_is_asked_stands_once_and_the_others_point_to_it(self):
         rule = section(FORMING, "1. Who Decides What")
         self.assertRegex(rule, r"\*\*Asked\*\*, never assumed, .*what the work is for, for whom, when it counts as done, what is left out, what is given up for what; and what is costly to get wrong: data lost, doubled or given another meaning, money, access, a contract, a new dependency, behaviour that lets somebody do something or stops them")
-        self.assertRegex(rule, r"\*\*Shown\*\*, not asked: .*a numbered line of what was chosen")
-        self.assertRegex(rule, r"comes up later stops the work with its question")
+        self.assertRegex(rule, r"\*\*Shown\*\*, not asked: .*as a numbered line")
+        self.assertRegex(rule, r"Later steps too: a point that is asked stops the work with its question")
         for name in ("frg/light.md", "_light-plan.md", "_approval.md", "_specify-checks.md", "_plan-checks.md"):
             self.assertRegex(self.command(name), r"`(\.claude/commands/)?_task-forming\.md` section 1", name)
 
@@ -233,13 +233,21 @@ class FormingTheTask(unittest.TestCase):
 
     def test_an_answer_is_read_for_what_it_says_and_written_down_at_once(self):
         asking = section(FORMING, "2. The Questions")
-        self.assertRegex(asking, r"\"I do not know\"\*\*: record who decides.*What else depends on the answer is not built before that")
-        self.assertRegex(asking, r"\"Do as you think\"\*\* .*left to us and take the recommendation\. Ask no further one by one.*Two points cannot be left to us")
-        self.assertRegex(section(FORMING, "4. The Record"), r"word for word \*\*when it comes\*\*.*nothing shortened")
+        self.assertRegex(asking, r"\"I do not know\": record who decides.*What else depends on the answer is not built before that")
+        self.assertRegex(asking, r"\"Do as you think\" answers that one question.*Of the rest only what is costly is still asked.*Purpose and \"done\" are asked once more")
+        self.assertRegex(asking, r"First how far the task goes.*first whether it is part of this task or one of its own, only then how to close it.*what must be true before it goes live")
+        self.assertRegex(asking, r"(?s)An option holds one decision.*After two bare agreements: one open question without a recommendation")
+        self.assertRegex(asking, r"ask nothing until the scout has reported.*end your turn until it comes")
+        self.assertRegex(section(FORMING, "4. The Record"), r"\*\*When it comes\*\*, each question and each answer, both word for word.*the retelling as the user saw it")
+
+    def test_a_struck_point_that_can_hurt_reaches_the_plan(self):
+        self.assertRegex(section(FORMING, "2. The Questions"), r"A struck point that can still hurt .* is marked `check in the plan` in the report's Open Points")
+        for name in ("_light-plan.md", "frg/plan.md"):
+            self.assertIn("marked `check in the plan` is answered", self.command(name), name)
 
     def test_nobody_there_invents_nothing(self):
         alone = section(FORMING, "6. Nobody Is There to Answer")
-        self.assertRegex(alone, r"(?s)`not confirmed, from the sources`.*`blocked \(user gate task\)`.*\*\*Scope\*\* is recorded.*`blocked \(user gate scope\)`.*save and commit as `frg/research\.md` Phase 5 says, branch included")
+        self.assertRegex(alone, r"(?s)`not confirmed, from the sources`.*`blocked \(user gate task\)`.*\*\*Scope\*\* is recorded.*`blocked \(user gate scope\)`.*commit as `frg/research\.md` Phase 5 says, branch included")
         self.assertIn("a task in it marked `not confirmed` settles nothing", self.command("_intent-check.md"))
         self.assertIn("A task marked `not confirmed` is always one: the retelling", self.command("_approval.md"))
         for name in ("_specify-checks.md", "_plan-checks.md"):
