@@ -26,7 +26,7 @@ This session runs only the loop:
 3. Accept its result block. Of the run report read only the `## For the register` section, the `Taken without asking:` list (show it whole), for `fix` its `## Outcomes` and two verdicts, and with a blocker the part that names it.
 4. Update the ledger. Runners commit their own output and run reports.
 
-- It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_task-forming.md`, `_source-repo.md`, `_review-after-pr.md` and `frg/decompose.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch before the closing), what `/frg:decompose` writes, findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
+- It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_task-forming.md`, `_source-repo.md`, `_review-after-pr.md` and `frg/decompose.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch before the closing), what `/frg:decompose` and `_task-forming.md` write, findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
 - To the user: a line per phase, in words (`.claude/rules/forge.md` → "Talking to the User").
 - Side work goes to a separate session.
 
@@ -36,10 +36,10 @@ This session runs only the loop:
 - **Task run**: every other run (a task, `specs/<KEY|NNN>-*`, a **Current** line marked `run: task`). It covers that one spec: after a park, a hold or its end it reports and stops.
 - Every write of **Current** and a resume keep the run kind.
 
-**Asking in a task run**: a user gate (`specify`, `plan`, `pr`), verify's `intent` questions, `ask` lines and the independent review's findings (`review-pr`) are asked at once:
+**Asking in a task run**: a user gate (`task`, `specify`, `plan`, `pr`), verify's `intent` questions, `ask` lines and the independent review's findings (`review-pr`) are asked at once:
 1. Before asking, write **Current**: `specs/<dir> — awaiting user at <point>[ (closing <sha>) | (report <path>)] — run: task — next: /frg:conduct specs/<dir>`.
-2. Ask: the items as `_approval.md` → "Conductor Mode" says; the intent questions from `runs/verify.md`; `ask` lines from the `## Questions` of the report that holds them; the pull request as "Merge" says.
-3. Launch the next runner with the answers, as on a resume, and set **Current** to the next phase. At `pr` on a resume: the pre-wave check with the closing sha first.
+2. Ask: the items as `_approval.md` → "Conductor Mode" says; the intent questions from `runs/verify.md`; `task` (by `_task-forming.md`) and `ask` lines from the `## Questions` of the report that holds them; the pull request as "Merge" says.
+3. Launch the next runner with the answers, as on a resume, and set **Current** to the next phase (`task`: the same). At `pr` on a resume: the pre-wave check with the closing sha first.
 4. "Later" from the user: add the spec to "Parked" with the reason, "Phase reached" `awaiting user at <point>` (at `pr` also the closing sha, at `review-pr` the report) and the resume command; set **Current** to `none`; stop.
 5. The run's end (`local`: the user told to merge; `pr`: the PR open; that review's findings answered): set **Current** to `none`. In `pr` mode it goes on watching the checks ("Merge").
 
@@ -113,7 +113,7 @@ A runner that ends on an API error is resumed first via `SendMessage`: "resume w
 - **`blocked (existing spec …)`** from research: resume it. **`blocked (no research report)`**: **research** first.
 - **`blocked (crash marker …)`**: another command's or task's marker: STOP 6, naming it.
 - **`blocked (user files: …)`**: ask at once, also in a roadmap run: theirs or the run's? A fresh runner of the phase gets the answer in its Inputs.
-- **`blocked (user gate <point>)`**: `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". `task` in a task run: ask and confirm by `_task-forming.md`, from the report's `## Questions`. Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, and resumes the same runner with the answer (after a park: a fresh one).
+- **`blocked (user gate <point>)`**: `task`, `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, and resumes the same runner with the answer (after a park: a fresh one).
 - **`next: /frg:decompose …`** (`scope`): run it here. Parts not accepted: go on with the phase that would have followed. Accepted, or `blocked (divided: <file>)`: `frg/decompose.md` → "Under the Conductor".
 - **`follow-ups:`**: tell the user each in one line; never start them.
 - **`blocked (intent: <n> questions)`** from verify (STOP 1): asked or parked like a user gate, the questions in the ledger row. Asking: each surface with Include/Exclude, each `ask` line with its options; then a fresh **verify** runner with the answers, an `ask` line's as `Record first`.

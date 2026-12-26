@@ -207,7 +207,7 @@ class RulesFromTheCode(unittest.TestCase):
 class EveryDomainIsUnfamiliar(unittest.TestCase):
     def test_the_question_carries_the_consequence_and_the_source(self):
         self.assertRegex(line(read(COMMANDS, "_specify-checks.md"), "**Asking.**"),
-                         r"never ask the user whether they know it .*what follows from each option and names the source .*`unverified`")
+                         r"Never ask whether the user knows a domain .*what follows from each option and names the source .*`unverified`")
 
 
 class LayersOwnType(unittest.TestCase):

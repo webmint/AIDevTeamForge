@@ -18,9 +18,9 @@ The way of every task that `.claude/commands/_door.md` does not send elsewhere. 
 
 - **The plan file is the memory of the work**: `specs/<directory>/light-plan.md`. A fact, an answer, a departure or the outcome of a finding is written there when it comes, not at the end. Its **Next** line names the step to do; bring it up to date with every commit. The page is read whole again and again: one line each, and what is done and decides nothing more is cut to its outcome.
 - **Going on**, in a new session or after a compaction: read the plan file whole, `git status` and `git diff --stat <Base>`. From Step 3 on do what its **Before code** line says before anything else: a summary of the rules is not the rules. Then read what the step at **Next** names. Nothing under Answers is asked again; uncommitted files of the plan's list are the interrupted step's, those under **Not mine** the user's.
-- **The context fills up**: Claude Code compacts by itself. Keep the page up to date and work on; a context warning from before a compaction no longer holds. Never ask the user for a compaction or a new session.
+- **The context fills up**: Claude Code compacts by itself. Keep the page up to date and work on; a context warning from before a compaction no longer holds. Never ask for a compaction or a new session.
 - **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first), so what the user staged stays out. The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` first; its "Clean Start" comes before step 1, its "WIP Commit" with every commit, its "Isolation" with every check.
-- **Nothing is decided in silence.** A new point of intent (`_task-forming.md` section 1), found at any step, is a question at once.
+- **Nothing is decided in silence.** `_task-forming.md` section 1 says what is asked and what is shown, at every step.
 - **`constitution.md`, `CLAUDE.md` and other rule documents** change only after the user's yes to the exact new words, asked as a question of its own. The approval of the plan is not that yes.
 - To the user you write as `.claude/rules/forge.md` → "Talking to the User" says.
 
@@ -34,7 +34,7 @@ The way of every task that `.claude/commands/_door.md` does not send elsewhere. 
 
 ## Step 2: Form the Task
 
-Do `_task-forming.md` to its end, with the plan file as the record. The way is not light: go there. Nothing of the plan is written before the task is confirmed, or needs no stop of its own.
+Do `_task-forming.md` to its end, with the plan file as the record. The way is not light: commit both files, then go there. Nothing of the plan is written before the task is confirmed, or needs no stop of its own.
 
 ## Step 3: Plan
 
@@ -42,10 +42,10 @@ Do `_task-forming.md` to its end, with the plan file as the record. The way is n
 2. Write the rest of the plan file. Before each choice: how is this usually built, how is it done here, does it exist already?
 3. The plan's files make another class of it than **Way** says, with another way: `_task-forming.md` section 3 again.
 4. Commit. Launch `spec-reviewer` (`model`: `sonnet` when this session runs Opus, otherwise `opus`) and `security-reviewer` in one message; for one that is not installed, `general-purpose`. The prompt, with nothing added: "Read `.claude/commands/_light-plan.md` → "The Check" in full and do it. The plan: specs/<directory>/light-plan.md. The code: <Source Root>. You are the <ordinary reviewer | security reviewer>."
-5. Open the source of each finding before you act on it. Correct the plan where the finding is right; what is the user's to decide becomes a question. Each finding gets its line under Findings, what the answers to question 8 name one under At delivery. A reader that failed twice is a check that did not happen: say so at the approval.
+5. Open the source of each finding before you act on it. Correct the plan where the finding is right; what `_task-forming.md` section 1 asks becomes a question. Each finding gets its line under Findings, what the answers to question 8 name one under At delivery. A reader that failed twice is a check that did not happen: say so at the approval.
 6. **HARD GATE**: no code before the user's yes. **Next** names the approval. Two parts, in words:
    - **What the user decides**, short: what is done and what it reaches, in which steps; what is not done, and what stays as it is today although the request touches it; what is given up, and what is hard to undo.
-   - **Details** below, for whoever wants them: every assumption as a numbered list ("say the number to change one"); what gets no test; what only shows after delivery; findings you rejected, with the reason; a check that did not happen. An assumption that is a point of intent is no detail: ask it first.
+   - **Details** below, for whoever wants them: every assumption as a numbered list ("say the number to change one"); what gets no test; what only shows after delivery; new dependencies and kept copies, with the reason; findings you rejected, with the reason; a check that did not happen. An assumption that somebody will notice and that the user has not seen yet stands in the first part.
 
    When the answer alters what is built, change the plan, have the two readers check that part ("Only: <the changed criteria and sections>") and show it again before a yes counts. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit; nothing is built.
 
@@ -71,7 +71,7 @@ Each gets its outcome under Findings.
 
 **After every change from here on**, whatever its reason, also in Step 6, as often as there is one:
 1. Run Step 4's checks and borders for what changed, and look at it again in the running application when it shows there.
-2. Take each write and each wait that it touches through the cases of Step 2 again.
+2. Take each write and each wait that it touches through the cases of `_task-forming.md` section 2 again.
 
 **Once, when all repairs are in** and one of them changes behaviour, stored data, access or a contract: commit and run the final review once more (it is a second pass then and looks at the changes). A change after that second pass gets 1 and 2, and the report says that nobody else has read it.
 

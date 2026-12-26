@@ -8,7 +8,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 
 ## The Form
 
-`specs/<directory>/light-plan.md`. The upper part, to Answers, is written before the first question; the rest is the plan, one page. The final review and the scripts read the headings: none is renamed, an empty section says `none`.
+`specs/<directory>/light-plan.md`. The upper part, to Ticket, is written before the first question; the rest is the plan, one page. The final review and the scripts read the headings: none is renamed, an empty section says `none`.
 
 ```markdown
 # <title>
@@ -33,7 +33,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 - Q-1 <question> — <the answer in the user's words> (<date>)
 
 ## Assumptions
-1. <what was taken without asking, never a point of intent> — <why; for a rule that only the code states its `file:line` and what the user would notice if it were otherwise>
+1. <what is shown, not asked (`_task-forming.md` section 1)> — <why; what the user would notice if it were otherwise; a rule from the code with its `file:line`>
 
 ## Acceptance criteria
 - AC-1 <what the user sees or gets; the empty, failing and repeated cases too; one number, never a range>
@@ -66,7 +66,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 
 - What the user would notice stands under Assumptions, never only under Choices or Files.
 - Files is the agreed area: callers, registrations, settings, texts and tests too; a change "everywhere" as a folder or a pattern with the number of hits. As many steps as the work needs, a small one has one. After each the whole works, is tested and can be committed.
-- A kept copy, a hub file (`hubFiles` in `.claude/quality-profile.json`) and a new dependency are Choices with their reason; for a copy also its count and the user's answer, or `not a copy: <reason>`.
+- A kept copy, a hub file (`hubFiles` in `.claude/quality-profile.json`) and a new dependency are Choices with their reason; for a copy also its count, or `not a copy: <reason>`.
 
 ## The Check
 
@@ -75,7 +75,7 @@ You check a plan before code is written. You did not write it. Change no file; r
 1. Everything the ticket, the task and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for.
 2. Each fact is true: open its `file:line`.
 3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md` is in it or out of scope. After each step the whole works.
-4. Search the plan for decisions that Task and Answers do not contain. One that a user or a caller can observe, or that concerns what data means or what happens to it, has its source in the ticket, a rule or the code; without one it is a finding: a question for the user, also when it stands under Assumptions.
+4. Search the plan for decisions that Task and Answers do not contain. Read `.claude/commands/_task-forming.md` section 1, it sorts them: one that is asked and that nothing settles is a finding, also under Assumptions; one that is shown is a finding only when it does not stand there.
 5. Each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. What does the user then see, what does the client still send, and what is lost or doubled? A protection elsewhere counts only when you have followed it that far.
 6. Each criterion's test would fail if the criterion were broken; `.claude/commands/_test-rules.md` → "What gets a test" and "The real boundary" hold.
 7. No project rule is broken, and nothing is built that exists (`.claude/commands/_plan-checks.md` → "Existing types" too).

@@ -21,7 +21,7 @@ Read in Phase 0, before Step 1.
 
 ## Open Decisions
 
-Run in 1.5, after 1.4 and before Phase 2. A design choice that two runs of `/frg:plan` could take two ways is the user's.
+Run in 1.5, after 1.4 and before Phase 2. `_task-forming.md` section 1 says which open choice is the user's; every other one is the plan's.
 
 **Settled, not asked.** A choice that one of these decides. The spec, `constitution.md`, `CLAUDE.md` and the report decide it only by naming the case (a crash mid-send, a missing file), not by implying it or allowing two readings; a rule of 1.3 or an existing pattern decides it when it applies with one outcome. When the choice has a Key Design Decisions row, the row names the source as its why:
 - the spec: its criteria, Out of Scope and Decisions;
@@ -33,20 +33,20 @@ Run in 1.5, after 1.4 and before Phase 2. A design choice that two runs of `/frg
 
 `research.md` settles no choice between valid options: its comparison gives the recommended one.
 
-**Open, asked.** Scan each category. A choice in it that no source settles, with two or more valid options, is asked:
+**Open, asked.** Scan each category. A choice in it that no source settles, with two or more valid options, is asked when that section asks it. Any other takes the recommended option; its row's why is `assumed, not asked: <reason>`:
 1. **Placement**: which module or layer holds new behaviour, when two existing ones could.
 2. **Timing**: in the request, after the response, or in a background or scheduled job.
-3. **Failure**: whether a failed attempt is retried, and whether it is given up after a count, a deadline or never; what a crash mid-way, a repeat or a second instance does; for a client's write whose result is unknown ("Runtime"), how the state is read again, and what the user sees, when the spec leaves it open (one that only says "error" does). The pause between attempts and the count or deadline are values (below), kept within the outside service's stated limits (a rate limit, a charge per call), which the reason names.
+3. **Failure**: whether a failed attempt is retried, and whether it is given up after a count, a deadline or never; what a crash mid-way, a repeat or a second instance does; for a client's write whose result is unknown ("Runtime"), how the state is read again, and what the user sees, when the spec leaves it open (one that only says "error" does). The pause between attempts and the count or deadline are values (below), within the outside service's limits.
 4. **Sharing**: a shared helper or local code, where the extraction threshold does not decide.
 5. **Data**: the storage model (a field on an existing record, or a new collection or table) and what happens to existing records.
-6. **Contracts**: a choice that changes compatibility or errors: a breaking change or a new version, the error contract of a new endpoint or message. Names and types of fields, and the text a user sees in a new error or notice, follow the existing ones and are not asked; with none to follow, the plan words it and the reader's version shows it.
+6. **Contracts**: a choice that changes compatibility or errors: a breaking change or a new version, the error contract of a new endpoint or message. Names and types of fields and the texts a user sees follow the existing ones; with none to follow, the plan words them and the reader's version shows them.
 7. **Dependencies**: a new library or code of the project's own, where the constitution does not decide.
 8. **Tests**: the seam through which tests replace an outside service, a clock or a store. A `constitution.md` rule on test doubles settles it even when it does not name this dependency, as does an existing test that replaces another outside service, the clock or the same store with one outcome.
    Also the form of the boundary test (read `_test-rules.md` → "The real boundary" and offer only its forms) and its dev dependency, for behaviour across an external boundary: an existing suite in one of those forms settles it, a rule on test doubles does not.
 
 **A rule in the way.** A plan that works only when a rule of `constitution.md` changes is asked too: another design (Recommended), or the changed rule in its exact words, as `.claude/storage-rules.md` → "Constitution and CLAUDE.md" allows (never an exception for one file). A yes is a Key Design Decisions row, and File Impact names the file and the allowed case (a planned change of `CLAUDE.md`: the same).
 
-A value within what the spec allows (a timeout, an interval, the pause between retries, a batch size) is not a choice to ask: the plan picks it, names it (a constant, or a configuration default where the project configures such values) and gives its reason. A value only the user knows (`_specify-checks.md` → "Open, asked") is never picked: ask it as that section says; without an answer its row says it is the user's to give, and it becomes an item at the HARD GATE. One that the user left at "Not known yet" in the spec is asked again only when the code cannot be written without it; otherwise it gets no row and no item: plan it as `_writing.md` → "A Value Not Given Yet" says.
+A value within what the spec allows (a timeout, an interval, the pause between retries, a batch size) is not a choice to ask: the plan picks it, names it (a constant, or a configuration default where the project configures such values) and gives its reason. A value only the user knows (`_specify-checks.md` → "Open, asked") is never picked: ask it as that section says; unanswered, its row says so and it becomes an item at the HARD GATE. One that the user left at "Not known yet" in the spec is asked again only when the code cannot be written without it; otherwise it gets no row and no item: plan it as `_writing.md` → "A Value Not Given Yet" says.
 
 **Asking.** `AskUserQuestion`, in rounds of up to 4 questions: the recommended option first, each option with one sentence of what it changes. A question whose options depend on another answer waits for it. There is no cap; the sources are the filter.
 
@@ -56,7 +56,7 @@ A value within what the spec allows (a timeout, an interval, the pause between r
 - One that changes what an acceptance criterion, an Out of Scope line or a spec decision says, or adds what the request did not ask for (a new feature, channel or flow), is not a plan decision. Filling a case the criteria leave open (an error message, the behaviour on an edge case) is. For one that is not a plan decision, say so, list the other answers given so far in the stop message so the user can give them again on the re-run, and stop before Phase 2; `/frg:plan` runs again after `/frg:specify` revises the spec; that run rewrites the files this one saved.
 - **They hold.** A plan-gate fix or a HARD GATE change that would overturn one goes back to the user, never into the fix loop.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open choice from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"). When they do not answer it, take the recommended option (never for a value only the user knows); its why is `recommended, not settled (autonomous)`. A costly product decision or a needed constitution change is a STOP (1 or 2).
+**Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open choice from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"). What is still to be asked goes back to the user (never for a value only the user knows, an item at the HARD GATE): `blocked (user gate task)`, the questions in the run report's `## Questions`. A needed constitution change is STOP 2.
 
 ## Runtime
 

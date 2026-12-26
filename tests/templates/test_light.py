@@ -70,7 +70,7 @@ class TheCommand(unittest.TestCase):
         self.assertIn("\n### Step 1: ", PLAN)
 
     def test_the_page_never_asks_the_user_for_a_compaction(self):
-        self.assertIn("ever ask the user for a compaction or a new session", section(LIGHT, "What Holds to the End"))
+        self.assertIn("ever ask for a compaction or a new session", section(LIGHT, "What Holds to the End"))
         self.assertNotIn("/compact", LIGHT + PLAN + CLOSE)
 
     def test_the_users_own_work_stays_out(self):
@@ -125,9 +125,9 @@ class TheCommand(unittest.TestCase):
     def test_the_user_sees_the_reach_and_one_recommended_way_first(self):
         asking, way = section(FORMING, "2. The Questions"), section(FORMING, "3. The Retelling and the Way")
         self.assertRegex(asking, r"With the first question show the reach in plain words.*what is missing, what changes and in how many places, what depends on it, what is left alone")
-        self.assertRegex(way, r"how much it reaches, the scout's count corrected by the answers .*and ONE recommended way by `_door\.md` → \"The Scale\", with the class and the reason first")
+        self.assertRegex(way, r"How much it reaches, the scout's count corrected by the answers, and ONE recommended way by `_door\.md` → \"The Scale\", with the class and the reason first")
         self.assertLess(FORMING.index("## 2. The Questions"), FORMING.index("ONE recommended way"))
-        self.assertRegex(way, r"The way is chosen now and not earlier.*One message, one answer")
+        self.assertRegex(way, r"the way comes last\. One message, one answer")
         self.assertRegex(asking, r"parts of the request can be delivered separately, ask first what is included and what comes first")
         self.assertRegex(asking, r"opens an area that the scout has not read: it reads that area only")
         self.assertRegex(way, r"Another way than the recommended one: ask for the reason")
@@ -211,58 +211,54 @@ class TheCommand(unittest.TestCase):
 
 
 class FormingTheTask(unittest.TestCase):
-    def test_intent_is_never_assumed(self):
+    """The sentences whose loss leads to wrong work: who decides, the stops, and what one command leaves to the next."""
+
+    def command(self, name):
+        return read(".claude", "commands", *name.split("/"))
+
+    def test_what_is_asked_stands_once_and_the_others_point_to_it(self):
         rule = section(FORMING, "1. Who Decides What")
-        self.assertRegex(rule, r"\*\*Intent is the user's\*\*: what the work is for, for whom, what counts as done, what is left out, what is given up for what; and whatever a user or a caller can observe, what data means and what happens to it\. It is never assumed, however good the recommendation")
-        self.assertRegex(rule, r"\*\*How it is built is yours\*\*, as far as nobody outside can observe it")
-        self.assertRegex(rule, r"\*\*Never asked\*\*: what the request, an earlier answer, a recorded decision, a document or the code answers")
-        self.assertRegex(PLAN, r"taken without asking, never a point of intent")
-        self.assertRegex(section(PLAN, "The Check"), r"decisions that Task and Answers do not contain.*a question for the user, also when it stands under Assumptions")
-        self.assertNotIn("**Assume** your recommendation", LIGHT + FORMING)
+        self.assertRegex(rule, r"\*\*Asked\*\*, never assumed, .*what the work is for, for whom, when it counts as done, what is left out, what is given up for what; and what is costly to get wrong: data lost, doubled or given another meaning, money, access, a contract, a new dependency, behaviour that lets somebody do something or stops them")
+        self.assertRegex(rule, r"\*\*Shown\*\*, not asked: .*a numbered line of what was chosen")
+        self.assertRegex(rule, r"comes up later stops the work with its question")
+        for name in ("frg/light.md", "_light-plan.md", "_approval.md", "_specify-checks.md", "_plan-checks.md"):
+            self.assertRegex(self.command(name), r"`(\.claude/commands/)?_task-forming\.md` section 1", name)
 
-    def test_questions_are_collected_widely_and_then_struck(self):
+    def test_the_task_is_confirmed_before_anything_is_built_on_it(self):
+        self.assertIn("Nothing is planned, specified or divided before the task is confirmed", FORMING)
+        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*No stop of its own\*\*: nothing had to be asked and the way is light.*that yes confirms it")
+        self.assertRegex(section(DOOR, "1. What Is There Already"), r"\*\*Before the full path or a division, the task is confirmed\*\*.*Otherwise form it here.*commit what is changed in the directory and take the recorded \*\*Way\*\*")
+        self.assertRegex(section(LIGHT, "Step 2: Form the Task"), r"Do `_task-forming\.md` to its end.*The way is not light: commit both files, then go there")
+        self.assertRegex(self.command("frg/research.md"), r"The Request block says `confirmed by the user`: go on\. Otherwise do `\.claude/commands/_task-forming\.md`")
+
+    def test_an_answer_is_read_for_what_it_says_and_written_down_at_once(self):
         asking = section(FORMING, "2. The Questions")
-        self.assertLess(asking.index("**Collect widely**"), asking.index("**Strike**"))
-        self.assertRegex(asking, r"answered already \(name the line that answers it\) and each whose different answers change nothing that anybody can observe")
-        self.assertRegex(asking, r"the user sees neither the list nor these headings")
+        self.assertRegex(asking, r"\"I do not know\"\*\*: record who decides.*What else depends on the answer is not built before that")
+        self.assertRegex(asking, r"\"Do as you think\"\*\* .*left to us and take the recommendation\. Ask no further one by one.*Two points cannot be left to us")
+        self.assertRegex(section(FORMING, "4. The Record"), r"word for word \*\*when it comes\*\*.*nothing shortened")
 
-    def test_every_way_forms_the_task_in_the_one_place(self):
-        for name in ("frg/light.md", "frg/research.md", "frg/decompose.md", "frg/conduct.md", "_door.md", "_specify-checks.md", "_autonomous-mode.md"):
-            self.assertIn("_task-forming.md", read(".claude", "commands", *name.split("/")), name)
-        for text in (LIGHT, read(".claude", "commands", "frg", "research.md"), read(".claude", "commands", "frg", "decompose.md")):
-            self.assertNotRegex(text, r"two run at once|Save this research|An open point changes the result")
-
-    def test_the_user_confirms_the_retelling_and_nobody_asks_it_again(self):
-        way = section(FORMING, "3. The Retelling and the Way")
-        self.assertRegex(way, r"Tell the task back in a few sentences, in the user's words")
-        self.assertRegex(way, r"The user confirms or corrects; correct the retelling and show it again")
-        self.assertRegex(way, r"\*\*No stop of its own\*\*: nothing had to be asked and the way is light")
-        self.assertIn("A task that carries a confirmation is not formed again", FORMING)
-        self.assertRegex(section(FORMING, "4. The Record"), r"The retelling as the user saw it, nothing shortened.*so that no size check asks again")
-        self.assertRegex(read(".claude", "commands", "_approval.md"), r"no item above asks it and the confirmed task does not say it")
-        self.assertRegex(read(".claude", "commands", "frg", "research.md"), r"a light plan that hands over holds it confirmed: copy its Task and Answers")
-
-    def test_not_knowing_is_an_answer(self):
-        self.assertRegex(section(FORMING, "2. The Questions"), r"\*\*\"I do not know\" is an answer\.\*\* Record who decides\. A mere value .* gets no default and stops nothing\. What else depends on the answer is not built before that")
+    def test_nobody_there_invents_nothing(self):
+        alone = section(FORMING, "6. Nobody Is There to Answer")
+        self.assertRegex(alone, r"(?s)`not confirmed, from the sources`.*`blocked \(user gate task\)`.*\*\*Scope\*\* is recorded.*`blocked \(user gate scope\)`.*save and commit as `frg/research\.md` Phase 5 says, branch included")
+        self.assertIn("a task in it marked `not confirmed` settles nothing", self.command("_intent-check.md"))
+        self.assertIn("A task marked `not confirmed` is always one: the retelling", self.command("_approval.md"))
+        for name in ("_specify-checks.md", "_plan-checks.md"):
+            self.assertRegex(self.command(name), r"\*\*Autonomous mode\*\* \(`_autonomous-mode\.md`, point `clarify`\).*goes back to the user.*`blocked \(user gate task\)`", name)
+        self.assertRegex(self.command("frg/conduct.md"), r"a user gate \(`task`, `specify`, `plan`, `pr`\).*are asked at once")
 
     def test_a_ticket_that_changed_goes_back_to_the_user(self):
-        self.assertRegex(section(FORMING, "5. When the Work Is Taken Up Again"), r"read the ticket again\..*show what changed and ask whether it changes the task")
-        self.assertRegex(DOOR, r"Unfinished work in a new session: `_task-forming\.md` section 5 first")
-
-    def test_a_runner_without_a_confirmed_task_invents_nothing(self):
-        self.assertRegex(section(FORMING, "6. Nobody Is There to Answer"), r"(?s)invents nothing.*in words you can quote.*return `blocked \(user gate task\)`")
-        self.assertRegex(read(".claude", "commands", "_specify-checks.md"), r"a point of intent .* goes back to the user \(`blocked \(user gate task\)`")
-        self.assertRegex(read(".claude", "commands", "frg", "conduct.md"), r"`task` in a task run: ask and confirm by `_task-forming\.md`")
+        self.assertRegex(section(FORMING, "5. When the Work Is Taken Up Again"), r"read the ticket again\..*ask whether it changes the task")
+        for name in ("_door.md", "frg/specify.md", "frg/conduct.md"):
+            self.assertIn("`_task-forming.md` section 5", self.command(name), name)
 
     def test_the_approval_says_first_what_the_user_decides(self):
         plan = section(LIGHT, "Step 3: Plan")
-        self.assertRegex(plan, r"\*\*What the user decides\*\*, short: what is done and what it reaches.*what is not done.*what is given up, and what is hard to undo")
         self.assertLess(plan.index("**What the user decides**"), plan.index("**Details** below"))
-        self.assertRegex(plan, r"An assumption that is a point of intent is no detail: ask it first")
+        self.assertRegex(plan, r"that somebody will notice and that the user has not seen yet stands in the first part")
 
     def test_the_reviews_judge_by_the_confirmed_task(self):
         for name in ("_final-review.md", "_intent-check.md", "_review-after-pr.md"):
-            self.assertIn("## Task", read(".claude", "commands", name), name)
+            self.assertIn("## Task", self.command(name), name)
 
 
 class TheDoor(unittest.TestCase):
@@ -270,7 +266,7 @@ class TheDoor(unittest.TestCase):
         full = section(DOOR, "3. The Full Path")
         self.assertRegex(full, r"no report with a filled `\*\*Request \(verbatim\)\*\*` block \(a light task's has none\): `/frg:research`\. A report: `/frg:specify`")
         research = read(".claude", "commands", "frg", "research.md")
-        self.assertRegex(research, r"its `\*\*Scope\*\*` line goes into the report's header")
+        self.assertRegex(research, r"its \*\*Way\*\* and \*\*Scope\*\* lines go into the report's header")
         self.assertRegex(research, r"\*\*Commit\*\* the report, with a `light-plan\.md` that step 7 changed")
 
     def test_other_work_on_the_branch_of_an_unapproved_plan_gets_its_own(self):
@@ -291,7 +287,7 @@ class TheDoor(unittest.TestCase):
         self.assertLess(states.index("Light complete"), states.index("The full path is wanted"))
         self.assertLess(states.index("The full path is wanted"), states.index("Light open"))  # the user's word wins
         for state, step in (("Divided", "Stop as"), ("Light complete", "History"), ("Full path finished", "History"),
-                            ("The full path is wanted", "the light plan's answers count as given"), ("Light declined", "ask whether to take it up again"),
+                            ("The full path is wanted", "Section 3, with this directory"), ("Light chosen", "`/frg:light specs/<directory>`"), ("Light declined", "ask whether to take it up again"),
                             ("Light waiting for the yes", "shows the plan and asks"), ("Light open", "goes on at **Next**"),
                             ("Change spec, not built", "/frg:light specs/<directory>"), ("Full path begun", "Section 3")):
             self.assertIn(step, row(state), state)

@@ -58,7 +58,7 @@ class EvaluateTest(unittest.TestCase):
 
     def test_the_scale_of_the_door_chooses_size_and_path(self):
         rule = self.sizing.split("**The likely path**")[1].split("\n\n")[0]
-        self.assertIn("decides once its scout has read the code", rule)
+        self.assertIn("the way is settled once the task is formed", rule)
         self.assertIn("`.claude/commands/_door.md` (read it)", rule)
         self.assertIn("the way that \"The Scale\" there gives for the size", rule)
         self.assertRegex(self.sizing, r"7\. \*\*The size\*\*.*by the table of `\.claude/commands/_door\.md` → \"The Scale\"")

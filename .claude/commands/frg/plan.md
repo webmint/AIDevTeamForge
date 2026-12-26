@@ -124,7 +124,7 @@ A plan that touches a theme's files and records neither is incomplete. A copy gr
 
 ### 1.5: Open Decisions
 
-Read `.claude/commands/_plan-checks.md` → "Open Decisions" and ask the user each choice it calls open, before the plan is written.
+Read `.claude/commands/_plan-checks.md` → "Open Decisions" and settle each open choice by it, before the plan is written.
 
 ### 1.6: Build Order
 
@@ -151,7 +151,7 @@ Before presenting the plan, verify completeness:
 5. Every new symbol or concept in File Impact, the data model and the contracts has a Reuse Map row with its search (a type that only types a planned row's parameter or result: in its step's Produces instead); every "Prior art" candidate of the spec decided `reuse` or `extend` has its row (1.3 step 0); every theme of 1.4 whose files the plan touches has a decision in "Open Themes Touched".
 6. Every copy group and hub that 1.3 step 5 listed for a touched file has a row in "Copies and Hubs", and every group the plan would bring to a second copy has a seam task before the copy, or a copy item (`_approval.md`).
 7. Every File Impact row is in a Build Order step, every AC is served by a step, and a step's After names only earlier steps.
-8. Every Key Design Decisions row with an Alternatives Rejected entry names as its why the source that rules them out, the user's answer, or `recommended, not settled (autonomous)` (1.5).
+8. Every Key Design Decisions row with an Alternatives Rejected entry names as its why the source that rules them out, the user's answer, or `assumed, not asked` (1.5).
 9. Run `python3 scripts/forge/spec_lint.py labels specs/[feature-name]/plan.md` and fix its blocking findings.
 
 ## PHASE 2.6: Independent Gate (plan-gate)
