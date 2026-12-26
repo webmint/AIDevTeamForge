@@ -1,4 +1,4 @@
-"""Tests for .claude/hooks/forge/runner-guard.py and its registration in .claude/agents/runner.md (stdlib unittest;
+"""Tests for .claude/hooks/forge/runner-guard.py and its registration in settings-hooks.json (stdlib unittest;
 Python 3.9+).
 
 The hook runs as a subprocess against throwaway repositories: standalone, a worktree, a wrapper project, no git.
@@ -17,6 +17,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HOOK = os.path.join(REPO, ".claude", "hooks", "forge", "runner-guard.py")
 AGENT = os.path.join(REPO, ".claude", "agents", "runner.md")
+FRAGMENT = os.path.join(REPO, ".claude", "hooks", "forge", "settings-hooks.json")
 CODE_STATE = os.path.join(REPO, "scripts", "forge", "code-state.py")
 
 
@@ -36,6 +37,11 @@ class RunnerGuardTest(unittest.TestCase):
         self.tmp = os.path.realpath(tempfile.mkdtemp())
         self.proj = os.path.join(self.tmp, "proj")
         self.repository(self.proj)
+        self.agent(self.proj)
+
+    def agent(self, project):
+        os.makedirs(os.path.join(project, ".claude", "agents"), exist_ok=True)
+        shutil.copy(AGENT, os.path.join(project, ".claude", "agents"))
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -108,6 +114,19 @@ class RunnerGuardTest(unittest.TestCase):
             self.assertAllowed("src/app.ts", agent=agent)
         self.assertAllowed("src/app.ts", agent_id="")  # claude --agent runner: the main session
 
+    def test_a_projects_own_runner_is_never_refused(self):
+        """The hook sees only the type's name; Forge's definition is the one that carries its mark."""
+        self.write(".claude/agents/runner.md", "---\nname: runner\ndescription: Runs the tests.\n---\n# Forge-owned: no\n")
+        self.assertAllowed("src/app.ts")
+        os.remove(os.path.join(self.proj, ".claude", "agents", "runner.md"))  # theirs stands in another file
+        self.assertAllowed("src/app.ts")
+
+    def test_another_agent_costs_no_import(self):
+        """The hook runs before every edit of every agent: only a runner's may load more than the interpreter does."""
+        data = json.dumps({"tool_name": "Write", "tool_input": {"file_path": "a"}, "agent_id": "A", "agent_type": "x"})
+        done = subprocess.run([sys.executable, "-X", "importtime", "-S", HOOK], input=data, capture_output=True, text=True)
+        self.assertNotRegex(done.stderr, r"(?m)\| +(json|subprocess|re|forge_config|typing)$")
+
     def test_files_outside_the_project_are_allowed(self):
         self.assertAllowed("notes.txt", folder=self.tmp)
         other = os.path.join(self.tmp, "other")
@@ -128,6 +147,7 @@ class RunnerGuardTest(unittest.TestCase):
     def test_a_project_in_a_folder_of_a_larger_repository(self):
         inner = os.path.join(self.proj, "apps", "shop")
         os.makedirs(inner)
+        self.agent(inner)
         env = {"CLAUDE_PROJECT_DIR": inner}
         self.assertAllowed("specs/001-x/spec.md", folder=inner, env=env)
         self.assertRefused("src/app.ts", folder=inner, env=env)
@@ -153,6 +173,7 @@ class RunnerGuardTest(unittest.TestCase):
     def test_a_project_without_git(self):
         plain = os.path.join(self.tmp, "plain")
         os.makedirs(plain)
+        self.agent(plain)
         env = {"CLAUDE_PROJECT_DIR": plain}
         self.assertRefused("src/app.ts", folder=plain, env=env)
         self.assertAllowed("specs/001-x/spec.md", folder=plain, env=env)
@@ -167,34 +188,36 @@ class RunnerGuardTest(unittest.TestCase):
         self.assertAllowed("src/app.ts", env={"FORGE_RUNNER_GUARD": "0"})
 
     def test_an_own_error_allows_with_a_visible_line(self):
-        for raw in ("not json", "[]", json.dumps({"agent_type": "runner", "agent_id": "A", "tool_name": "Write", "tool_input": 5})):
+        base = {"agent_type": "runner", "agent_id": "A", "tool_name": "Write"}
+        for raw in (json.dumps({**base, "tool_input": 5}), json.dumps(base), '{"agent_type": "runner", '):
             done = self.run_hook("", raw=raw)
             self.assertEqual(done.returncode, 0)
             said = json.loads(done.stdout)
             self.assertIn("runner-guard", said["systemMessage"])
             self.assertIn("not checked", said["hookSpecificOutput"]["additionalContext"])
 
-    # --- the registration in the agent's file ---
+    # --- the registration ---
 
     def command(self):
-        head = read(AGENT).split("---", 2)[1]
-        self.assertRegex(head, r"(?m)^  PreToolUse:\n    - matcher: \"Edit\|Write\|NotebookEdit\"$")
-        return re.search(r"(?m)^          command: '(.*)'$", head).group(1).replace("''", "'")
+        groups = [g for g in json.loads(read(FRAGMENT))["hooks"]["PreToolUse"] if "runner-guard.py" in json.dumps(g)]
+        self.assertEqual([g["matcher"] for g in groups], ["Edit|Write|NotebookEdit"])
+        return groups[0]["hooks"][0]["command"]
 
-    def shell(self, project, path):
-        data = {"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": project, "agent_id": "A1", "agent_type": "runner"}
-        return subprocess.run(["sh", "-c", self.command()], input=json.dumps(data), capture_output=True, text=True,
-                              env={**os.environ, "CLAUDE_PROJECT_DIR": project})
+    def shell(self, agent="runner"):
+        data = {"tool_name": "Write", "tool_input": {"file_path": "src/a.ts"}, "cwd": self.proj, "agent_id": "A1", "agent_type": agent}
+        done = subprocess.run(["sh", "-c", self.command()], input=json.dumps(data), capture_output=True, text=True,
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": self.proj})
+        return done.returncode
 
-    def test_the_registered_command_refuses(self):
+    def test_it_is_registered_in_one_place(self):
+        self.command()
+        self.assertNotIn("hooks:", read(AGENT).split("---", 2)[1])
+
+    def test_only_the_refusal_blocks(self):
+        """`python3 <missing file>` exits 2, which would refuse every edit in the project."""
+        self.assertEqual(self.shell(), 0)
         shutil.copytree(os.path.dirname(HOOK), os.path.join(self.proj, ".claude", "hooks", "forge"))
-        self.assertEqual(self.shell(self.proj, os.path.join(self.proj, "src", "a.ts")).returncode, 2)
-
-    def test_a_missing_script_does_not_block(self):
-        """`python3 <missing file>` exits 2, which would refuse every edit."""
-        done = self.shell(self.proj, os.path.join(self.proj, "src", "a.ts"))
-        self.assertEqual(done.returncode, 0)
-        self.assertIn("runner-guard", json.loads(done.stdout)["systemMessage"])
+        self.assertEqual((self.shell(), self.shell("backend-engineer")), (2, 0))
 
 
 if __name__ == "__main__":

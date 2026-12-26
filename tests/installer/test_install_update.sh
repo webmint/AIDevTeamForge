@@ -39,7 +39,7 @@ CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
     audit.md) echo 48103 ;; setup-wizard.md) echo 39970 ;;
-    conduct.md) echo 23932 ;;
+    conduct.md) echo 23930 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }

@@ -64,7 +64,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 | pr-open | no command: `_autonomous-mode.md` → "Pull Requests" ("Merge" says when) | `MODEL_DO` | low |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" | `MODEL_DO` | medium |
 
-- Every runner is a `runner` subagent. Unknown to this session, or `.claude/agents/runner.md` is not Forge's (no `runner-guard.py`): `general-purpose`, and tell the user: restart, or rename theirs.
+- Every runner is a `runner` subagent. Unknown to this session, or `.claude/agents/runner.md` is not Forge's (no `# Forge-owned`): `general-purpose`, and tell the user: restart, or rename theirs.
 - A change spec runs specify, fix, review, verify, closing.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.

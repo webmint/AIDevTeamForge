@@ -23,7 +23,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (3.2, 3.2.1), `update.sh`
 
 An agent file marked `# Forge-owned` in its frontmatter belongs to Forge. `install.sh` and `update.sh` copy it to `.claude/agents/`, an update replaces it, and the setup wizard does not tailor it or list it in `CLAUDE.md`. It has no template and no baseline.
 
-- **`runner`** runs a whole command or phase for `/frg:conduct`: it launches the specialists, the checks and the reviews, writes specs, reports and records, and reports back. It changes no source file; a hook in its file refuses that (see [machine checks](machine-checks.md#runner-guard)). It has every tool a subagent can have, and takes the model and effort the conductor passes.
+- **`runner`** runs a whole command or phase for `/frg:conduct`: it launches the specialists, the checks and the reviews, writes specs, reports and records, and reports back. It changes no source file; a hook refuses that (see [machine checks](machine-checks.md#runner-guard)). It has every tool a subagent can have, and takes the model and effort the conductor passes.
 
 - **`spec-reviewer`** is the independent reviewer of the spec-gate and the breakdown-gate. It checks the document against the project's rules and the gate's checklist, and changes no file but its report (by instruction; no hook checks it). The gate chooses its model.
 

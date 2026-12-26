@@ -34,6 +34,16 @@
         ]
       },
       {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/runner-guard.py\"; [ ! -f \"$f\" ] || python3 -S \"$f\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
         "matcher": "Agent|SubagentHandback",
         "hooks": [
           {

@@ -29,7 +29,7 @@ class RunnerAgentTest(unittest.TestCase):
     def test_it_inherits_every_tool_the_model_and_the_effort(self):
         self.assertRegex(self.head, r"(?m)^name: runner$")
         self.assertRegex(self.head, r"(?m)^description: \S")
-        self.assertEqual(re.findall(r"(?m)^([A-Za-z]+):", self.head), ["name", "description", "hooks"])
+        self.assertEqual(re.findall(r"(?m)^([A-Za-z]+):", self.head), ["name", "description"])
 
     def test_the_role_says_who_changes_code_and_why(self):
         self.assertIn("not even a comment", self.body)
@@ -39,7 +39,7 @@ class RunnerAgentTest(unittest.TestCase):
     def test_the_conductor_launches_it_and_says_when_not(self):
         line = next(l for l in command("frg/conduct.md").splitlines() if l.startswith("- Every runner is a "))
         self.assertIn("`runner` subagent", line)
-        self.assertIn("runner-guard.py", line)  # a project's own agent of that name is not Forge's
+        self.assertIn("no `# Forge-owned`", line)  # a project's own agent of that name is not Forge's
         self.assertRegex(line, r"`general-purpose`.*restart")
 
     def test_reviewers_and_substitutes_stay_general_purpose(self):

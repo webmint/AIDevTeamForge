@@ -2,13 +2,6 @@
 # Forge-owned: update.sh replaces this file
 name: runner
 description: Runs one whole Forge command or phase from start to end and reports back. For /frg:conduct, and when the user asks for a whole command to run in a subagent. Not for a single edit, search or review.
-hooks:
-  PreToolUse:
-    - matcher: "Edit|Write|NotebookEdit"
-      hooks:
-        - type: command
-          command: 'f="$CLAUDE_PROJECT_DIR/.claude/hooks/forge/runner-guard.py"; if [ -f "$f" ]; then python3 "$f"; else echo "{\"systemMessage\": \"[runner-guard] $f is missing: edits of runners are not checked\"}"; fi'
-          timeout: 15
 ---
 You run the Forge command or phase that your prompt names, from its first step to its last. Its text and your prompt say how.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runner guard (PreToolUse hook, matcher Edit|Write|NotebookEdit, Forge-owned).
 
-Registered in the frontmatter of `.claude/agents/runner.md`, so Claude Code runs it only while a `runner` works. A runner
+It runs before every edit of every agent and leaves at once unless Forge's own agent `runner` makes the edit. A runner
 runs a whole Forge command and has every change of source code made by the specialist of its layer: the project's rules
 for code are not in its context. This hook refuses its edits of source files and names the specialist as the way to go.
 
@@ -13,18 +13,27 @@ Source is every file of the project, in any of its git worktrees, except:
 In a wrapper project (`SOURCE_ROOT` of `.claude/project-config.json` other than `.`) every file of the source repository
 that git does not ignore is source, and the workspace around it holds none. Files outside the project are not judged.
 
-Exit 0 allows; exit 2 refuses, with the reason on stderr. Only a subagent of the type `runner` is judged.
+Exit 0 allows; exit 2 refuses, with the reason on stderr. Only a subagent of the type `runner` is judged, and only when
+`.claude/agents/runner.md` is Forge's: a project's own agent of that name is left alone. It stands in settings.json and
+not in the agent's file: Claude Code skips the hooks of an agent file in a folder whose trust dialog nobody accepted.
 FORGE_RUNNER_GUARD=0 in the hook's environment switches it off. An error of the hook allows the edit and says so to the
 user and the runner. A file written by a shell command is not seen. Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
-import json
-import os
-import re
-import subprocess
 import sys
-from typing import NamedTuple, Optional
+
+RAW = b""
+if __name__ == "__main__":
+    RAW = sys.stdin.buffer.read()
+    if b'"runner"' not in RAW:  # nearly every call: nothing more is imported for it
+        sys.exit(0)
+
+import json  # noqa: E402
+import os  # noqa: E402
+import re  # noqa: E402
+import subprocess  # noqa: E402
+from typing import NamedTuple, Optional  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forge_config import project_config  # noqa: E402  (sibling module; path set above)
@@ -110,7 +119,16 @@ def is_source(path: str, project: str, config: dict) -> bool:
     return repo is None or git(repo.top, "check-ignore", "-q", "--", path).returncode != 0
 
 
-def decide(raw: str, env: dict) -> str:
+def is_forges(project: str) -> bool:
+    """Whether the agent `runner` of this project is the one Forge ships (tools/own_agent.py reads the same mark)."""
+    try:
+        with open(os.path.join(project, ".claude", "agents", "runner.md"), encoding="utf-8") as handle:
+            return "# Forge-owned" in handle.read().split("\n---", 1)[0]
+    except FileNotFoundError:
+        return False
+
+
+def decide(raw: bytes, env: dict) -> str:
     """The refusal for one PreToolUse payload, or an empty string."""
     if env.get("FORGE_RUNNER_GUARD", "").strip() == "0":
         return ""
@@ -120,13 +138,15 @@ def decide(raw: str, env: dict) -> str:
     cwd = data.get("cwd") or os.getcwd()
     given = data["tool_input"][PATH_FIELDS[data["tool_name"]]]
     project = os.path.realpath(env.get("CLAUDE_PROJECT_DIR") or cwd)
+    if not is_forges(project):
+        return ""
     path = os.path.realpath(os.path.join(cwd, given))
     return REFUSED.format(path=given) if is_source(path, project, project_config(env, cwd)) else ""
 
 
 def main() -> int:
     try:
-        refusal = decide(sys.stdin.read(), dict(os.environ))
+        refusal = decide(RAW, dict(os.environ))
     except Exception as error:  # noqa: BLE001 - a guard must not break the runner it guards
         note = f"[runner-guard] failed ({type(error).__name__}: {error}): this edit was not checked"
         print(json.dumps({"systemMessage": note, "hookSpecificOutput": {

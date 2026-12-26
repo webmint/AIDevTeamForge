@@ -18,7 +18,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
-| `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before a file edit of a `runner` agent | Refuses the edit |
+| `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before every file edit; judges only those of a `runner` agent | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
@@ -135,18 +135,17 @@ Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode]
 
 ### Runner guard
 
-A runner (the agent `runner`, which runs a whole command for the conductor) does not have the project's rules for code in its context, so it hands every change of code to a specialist agent. The hook `runner-guard.py` refuses its `Edit`, `Write` and `NotebookEdit` calls on source files; the refusal tells it to launch the specialist of the file's layer. The hook is registered in the agent's own file, `.claude/agents/runner.md`, not in `settings.json`: it never runs for the main session or for another agent, the specialists a runner launches included.
+A runner (the agent `runner`, which runs a whole command for the conductor) does not have the project's rules for code in its context, so it hands every change of code to a specialist agent. The hook `runner-guard.py` refuses its `Edit`, `Write` and `NotebookEdit` calls on source files; the refusal tells it to launch the specialist of the file's layer. It is registered in `.claude/settings.json` and runs before every file edit, but leaves at once unless Forge's agent `runner` makes the edit: the main session, the specialists (also those a runner launches) and a project's own agent named `runner` are never refused.
 
 **What counts as source.** Every file of the project, in any of its git worktrees, except Forge's records (`specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`, `.claude/`), documents (`docs/` and Markdown, unless they lie inside a `searchScopes` folder of `.claude/quality-profile.json`) and files git ignores. In a wrapper project every file of the source repository that git does not ignore is source, and the workspace around it holds none. Files outside the project are not judged.
 
 **What it does not do.**
 - A file written by a shell command is not seen; the agent's instructions forbid it, nothing checks it.
-- Claude Code runs the hooks of an agent file only in a folder whose trust dialog you accepted. Trusting only a parent folder is not enough, and `claude -p` in a folder you never trusted skips them too, with a line in the debug log only.
 - A session that uses a `general-purpose` agent in place of the runner (see [agents](agents.md#forges-own-agents)) has no guard.
 
-An error of the hook, or a missing script, lets the edit through with a visible line. `FORGE_RUNNER_GUARD=0` in the environment turns it off.
+An error of the hook lets the edit through with a visible line; a missing script lets it through without one. `FORGE_RUNNER_GUARD=0` in the environment turns it off.
 
-Source: `.claude/hooks/forge/runner-guard.py`, `.claude/agents/runner.md`
+Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/settings-hooks.json`
 
 ## The check runner: gate.sh
 
