@@ -1,6 +1,6 @@
 # /frg:audit — Adversarial Codebase Audit
 
-Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report, its temp files, `audits/.gitignore` and the findings register (`audits/register/`, with its `audits/.gitattributes`) under `audits/`, and the learning step's checklist items (Phase 5). Writes a dated report to `audits/YYYY-MM-DD-audit.md` (with its Structure section, the theme status against the previous audit and a drafted theme triage) and prints inline. **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
+Standalone, on-demand whole-codebase audit for periodic "second opinion" quality reviews. Invokes review agents in ADVERSARIAL MODE to hunt for mislogic, contradictions, and lying code, and runs a **structural lens** (Phase 3.5) that measures duplication, single sources, variation points and responsibility placement across modules. Read-only for source code: it writes only its report, its temp files, `audits/.gitignore` and the findings register (`audits/register/`, with its `audits/.gitattributes`) under `audits/`, and the learning step's checklist items (Phase 5). **NOT part of any workflow chain — invoke manually after several specs ship, or on the audit cadence of the project's audit gate (`--since-last`).**
 
 ## Usage
 ```
@@ -17,8 +17,6 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
 - `$ARGUMENTS` — one of the Usage forms. Empty means **full codebase**, deliberately differing from `/frg:security` where empty means uncommitted. `--since-last` is the audit of an audit cadence (every few merged specs); a full audit runs on request.
 
 ## PHASE 1 — Load Context & Guard
-
-**Step order matters**: cheapest guards first, mode determination before mode-conditional I/O.
 
 1. **Determine mode from `$ARGUMENTS` (no I/O)**:
    - Empty or `--full` → **broad mode**
@@ -66,8 +64,6 @@ Standalone, on-demand whole-codebase audit for periodic "second opinion" quality
    No previous report: skip, and say so in the report ("first audit under the loop").
 
 ## PHASE 2 — Determine Scope
-
-There are two pipeline shapes: **broad** (`--full`) and **narrow** (file / directory / `--uncommitted`). Narrow scopes simplify the pipeline.
 
 ### Broad mode (`--full` / empty) — full pipeline
 
@@ -144,6 +140,7 @@ Each agent writes its findings to the file its prompt names using this **fixed p
 # Agent: {agent-name}
 # Status: complete
 # Finding count: N
+# Left out: N
 
 ## Finding 1
 Severity: Critical | High | Medium | Info
@@ -176,7 +173,7 @@ Also at:                                         (structural findings only: ever
 ````
 
 **Hard rules for the agent**:
-- **Cap at 30 findings.** Self-triage. If you have more, drop the lowest-confidence ones.
+- **At most 30 findings**, by severity, then confidence. `# Left out:` counts the rest (0 when none), one line below it for each Critical or High: file:line and pattern.
 - **The Evidence block must be a literal copy from the file.** Do not paraphrase, do not abbreviate, do not insert `...`. From a long passage, cite the lines that show the defect.
 - **The Line field must point to the first line of the Evidence block in the actual file.**
 - **Every `Also at` entry carries its own verbatim line** from the cited file; Phase 4.2 validates each entry like the Evidence block and drops an entry that fails (the finding stays if its main Evidence holds).
@@ -186,7 +183,7 @@ Also at:                                         (structural findings only: ever
 ### 3.3 — Closing mode reminder (verbatim, appended as the last instruction in every agent prompt)
 
 ```
-REMEMBER: ADVERSARIAL AUDIT MODE is in effect. Bias toward false positives ONLY when grounded in verbatim quotes from the actual code. Fabrications are forbidden. Cap your findings at 30 — self-triage to the most important. Every finding needs a verbatim Evidence quote and a Confidence tier. Do not soften. Critical of code, not people.
+REMEMBER: ADVERSARIAL AUDIT MODE is in effect. Bias toward false positives ONLY when grounded in verbatim quotes from the actual code. Fabrications are forbidden. At most 30 findings, by severity, then confidence; the rest is counted under `# Left out:`. Every finding needs a verbatim Evidence quote and a Confidence tier. Do not soften. Critical of code, not people.
 ```
 
 ### 3.4 — Batched parallel launch
@@ -245,7 +242,7 @@ S1a Semantic candidates (optional). Runs only when `semanticClones` in
      implemented twice) becomes a concept for S2 and, with S3's evidence rules, a
      finding. Noise (getters, mappers, CRUD boilerplate, exhaustiveness switches,
      generated or declarative code) is dismissed with a one-line reason. Record the
-     counts: pairs reported, clusters, confirmed, dismissed, already tracked.
+     counts: pairs reported, clusters, confirmed, dismissed, already tracked, not reviewed.
 
 S2 Concept inventory. List the concepts that must have exactly one definition:
    a. every row of the canonical sources registry (<canonical sources>; may be empty);
@@ -267,6 +264,7 @@ S2 Concept inventory. List the concepts that must have exactly one definition:
    Keep the concepts with two or more consumers, at most about 40, most consumers first.
    Write them as a table: concept, kind (derived figure | business rule | closed set |
    shared helper | cross-cutting seam), owner if one exists, the files that use it.
+   Below it name the other concepts with two or more consumers: not examined.
 
 S3 Derivations. For each concept, search the scope three ways: by name, by signature,
    and by meaning (the same expression shape: the same join, filter or aggregate, the
@@ -327,7 +325,7 @@ Never load all agents' findings at once: stream them, and validate each before a
 
 ### 4.1 — Stream agent outputs
 
-For each agent in `[code-reviewer, architect, qa-engineer, security-reviewer, structural]` (`structural` is the Phase 3.5 pass, or `structural-1` … `structural-3` when it was split; its `## Measurements` and `## Concepts` sections are kept aside for the report before the findings are parsed):
+For each agent in `[code-reviewer, architect, qa-engineer, security-reviewer, structural]` (`structural` is the Phase 3.5 pass, or `structural-1` … `structural-3` when it was split; its `## Measurements` and `## Concepts` sections, and every agent's `# Left out:` lines, are kept aside for the report before the findings are parsed):
 
 1. Check if `audits/.tmp-{agent}.md` exists; after a module fan-out, one `audits/.tmp-{agent}-<module>.md` per module, each read as its own agent.
    - **`# No tests found`**: the report gets the High finding "No tests found: the whole codebase is a logic blind spot" (no file, not validated).
@@ -504,6 +502,7 @@ Layer-direction, cohesion, coupling, information-expert and indirection findings
 | T1 <name> | F-n, … | fix / touch-rule / class-guard / seam-before:<item> | yes / no | yes / no | <lint rule / ratchet / catalog test that fails on a new copy; non-blocking only: none: <reason>> | blocking rows: (to file); other rows: - |
 
 ## Not Audited
+- Left out by a limit (not validated, never registered): per agent its `# Left out:` count and lines; clusters not reviewed; concepts not examined; or "none"
 - Runtime behavior (no dynamic analysis)
 - Dependency CVEs (run `npm audit` / `pip audit` separately)
 - Performance (out of scope — use /frg:review)

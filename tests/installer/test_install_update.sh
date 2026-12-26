@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48115 ;; setup-wizard.md) echo 39979 ;;
-    conduct.md) echo 23940 ;;
+    audit.md) echo 48103 ;; setup-wizard.md) echo 39974 ;;
+    conduct.md) echo 23939 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -106,13 +106,24 @@ echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-no-hooks.txt" 2>&1; rc=$?
 check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/dup-no-hooks.txt"'
 check "autoCompactWindow is suggested, not written" 'grep -q "SUGGESTION.*autoCompactWindow" "$WORK/dup-no-hooks.txt"'
-check "new installs get the 250k compaction window" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 250000 ]'
+check "new installs compact by themselves only near 250k" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 285000 ] && grep -q "SUGGESTION.*285000" "$WORK/dup-no-hooks.txt"'
 for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000"}}'; do
   echo "$s" > "$P2/.claude/settings.json"
   "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
   check "no suggestion beside an own limit: $s" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
 done
-rm -f "$P2/.claude/settings.json"
+# the old wizard's 1M answer, in either settings file, as a number or with a suffix; an own limit in the local file counts too
+echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
+for v in 1000000 1M 400k; do
+  echo "{\"env\": {\"FORGE_CONTEXT_WINDOW\": \"$v\"}}" > "$P2/.claude/settings.local.json"
+  before="$(tree_sum "$P2")"
+  "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/big-window.txt" 2>&1; rc=$?
+  check "a window of $v is named with what to take out, and nothing changes" '[ $rc -eq 0 ] && grep -q "CONTEXT LIMIT  .claude/settings.local.json sets FORGE_CONTEXT_WINDOW to $v.*take FORGE_CONTEXT_WINDOW out" "$WORK/big-window.txt" && ! grep -q SUGGESTION "$WORK/big-window.txt" && [ "$before" = "$(tree_sum "$P2")" ]'
+done
+echo '{"env": {"FORGE_CONTEXT_WINDOW": "200000"}}' > "$P2/.claude/settings.local.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/small-window.txt" 2>&1
+check "a window of 250k or less is left alone" '! grep -qE "CONTEXT LIMIT|SUGGESTION" "$WORK/small-window.txt"'
+rm -f "$P2/.claude/settings.json" "$P2/.claude/settings.local.json"
 check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/frg/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
 check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/push-guard.py" ] && [ -x "$P2/scripts/forge/wave-preflight.py" ]'
 check "nested-wait guard and nested-pending installed" '[ -f "$P2/.claude/hooks/forge/nested-wait-guard.py" ] && [ -x "$P2/scripts/forge/nested-pending.py" ]'

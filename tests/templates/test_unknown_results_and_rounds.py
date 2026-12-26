@@ -149,5 +149,32 @@ class UsersMachine(unittest.TestCase):
         self.assertRegex(line(read(TEMPLATES, "agents", "security-reviewer.template.md"), "8. "), r"Never 7; a fuzz or load test is a proposal")
 
 
+class LimitsAreVisibleAndOneFixScope(unittest.TestCase):
+    def test_fix_asks_about_reach_everywhere_in_the_same_terms(self):
+        fix = read(COMMANDS, "frg", "fix.md")
+        self.assertRegex(fix, r"- The bug has one cause .*in however many files\n- Its repair needs no design or architecture decision, changes no "
+                              r"contract others use, stored data or permission, and stays in the module of the cause")
+        self.assertRegex(fix, r"point `fix-scope`\): a contract, stored data, a permission or another module: return `blocked \(user gate fix-scope\)`")
+        self.assertNotIn("Multiple components", fix)
+        self.assertNotIn("counted per finding", read(COMMANDS, "_fix-findings.md"))
+        self.assertIn("`user gate fix-scope`: attended, ask; autonomous, `ask`", read(COMMANDS, "_fix-findings.md"))
+
+    def test_what_an_audit_leaves_out_is_in_the_report(self):
+        audit = read(COMMANDS, "frg", "audit.md")
+        self.assertIn("# Finding count: N\n# Left out: N\n", audit)
+        self.assertEqual(audit.count("t most 30 findings, by severity, then confidence") + audit.count("At most 30 findings**, by severity, then confidence"), 2)
+        self.assertNotIn("lowest-confidence", audit)
+        self.assertRegex(audit, r"## Not Audited\n- Left out by a limit .*`# Left out:`.*clusters not reviewed; concepts not examined")
+
+    def test_security_bounds_the_related_files_and_names_the_rest(self):
+        security = read(COMMANDS, "frg", "security.md")
+        self.assertRegex(security, r"The callers that bring outside input .*More than 20: choose as for a directory; the rest go under \"Not Checked\"")
+        self.assertIn("name those you did not read", security)
+
+    def test_the_conductor_uses_the_guards_phase_boundary(self):
+        self.assertIn("from its `phase boundary` on", read(COMMANDS, "frg", "conduct.md"))
+        self.assertIn("`phase boundary` number", read(COMMANDS, "_autonomous-mode.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

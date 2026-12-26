@@ -846,11 +846,24 @@ if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
       | .command? // empty | select(test("\\btsc\\b|lint|\\bmypy\\b|py_compile|go vet|dart analyze|\\bmvn\\b|check(?!out)"; "i")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
-# The backstop of the context guard: suggested only, and not beside the project's own guard limits
-if jq -e 'type == "object" and (has("autoCompactWindow") | not)
-      and ([(.env // {}) | keys[] | select(startswith("FORGE_CONTEXT_"))] == [])' \
-    "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
-  info "SUGGESTION  add \"autoCompactWindow\": 250000 to .claude/settings.json, so Claude Code compacts by itself soon after the context guard's stop at 212k tokens"
+# The context limit: named only, never changed. A large window comes from the setup wizard's 1M answer (until 1.81.2).
+own_limit=false
+for settings in settings.json settings.local.json; do
+  [ -f "$TARGET_DIR/.claude/$settings" ] || continue
+  if jq -e 'has("autoCompactWindow") or any((.env // {}) | keys[]; startswith("FORGE_CONTEXT_"))' \
+      "$TARGET_DIR/.claude/$settings" >/dev/null 2>&1; then own_limit=true; fi
+  large="$(jq -r '(.env // {}) as $env | ($env.FORGE_CONTEXT_WINDOW // "" | tostring) as $value
+      | ($value | ascii_downcase | gsub("[_, ]"; "") | capture("^(?<n>[0-9]+)(?<u>[km]?)$")
+         | (.n | tonumber) * ({"": 1, "k": 1000, "m": 1000000}[.u // ""])) as $tokens
+      | select($tokens > 250000)
+      | "\($value): take \([$env | keys[] | select(startswith("FORGE_CONTEXT_"))] | join(" and "))"' \
+      "$TARGET_DIR/.claude/$settings" 2>/dev/null || true)"
+  if [ -n "$large" ]; then
+    warn "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (stop at 212k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
+  fi
+done
+if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
+  info "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens, above the context guard's stop at 212k"
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
   for local_script in "$TARGET_DIR"/scripts/*; do

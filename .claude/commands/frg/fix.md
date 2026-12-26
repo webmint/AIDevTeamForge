@@ -1,6 +1,6 @@
 # /frg:fix — Small Bug Fix or Small Change
 
-Lightweight workflow for diagnosing and fixing small bugs, and for building small changes. Uses the project's agents and enforces all constitution rules, without the full spec→plan→breakdown pipeline.
+Fixes small bugs and builds small changes with the project's agents and all constitution rules, without the spec→plan→breakdown pipeline.
 
 ## Usage
 ```
@@ -19,13 +19,12 @@ Lightweight workflow for diagnosing and fixing small bugs, and for building smal
 
 Use `/frg:fix` when:
 - The bug has one cause (wrong value, missing check, typo, null reference), in however many files
-- The fix needs no design decision and no architectural change
+- Its repair needs no design or architecture decision, changes no contract others use, stored data or permission, and stays in the module of the cause (tests aside)
 - Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
 
 Start a spec with `/frg:research` when:
 - A change larger than that, or one whose request leaves a product decision open
-- Multiple components need coordinated changes
-- The fix requires architectural decisions or trade-offs
+- A bug has more than one cause, or needs a design or architecture decision
 
 ## Shared Steps
 
@@ -72,18 +71,18 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 Based on the bug description (and `--file` flag if provided):
 
 1. **If `--file` is provided** (or a bug file lists files): read them as the starting point
-2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
-3. Read the files that appear related, until the cause is shown
-4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user, never block: "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
+2. **If no file specified**: search for the description's error messages, function and component names
+3. Read the files that appear related, until the cause is shown or the path from the symptom ends; then say what is missing and ask
+4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user, never block: "Note: Task [N] in feature [X] also targets [file]: a merge conflict is possible later."
 5. **Read related documentation**: the documents that cover the affected files (`python3 scripts/forge/project-docs.py index --for <files>`): what the code did when each was checked. What is correct comes from the bug report, the spec and the tests: a document may describe the bug; `stale`: trust the code. None: skip.
 
 ### 1.3: Scope Check
 
-Judge the bug's scope. If it has more than one cause, or the fix needs a design decision or an architectural change:
+Judge the bug by "When to Use". When it goes beyond that and no recorded answer of the user allows it, show:
 ```
 This bug appears larger than expected:
-- Estimated files affected: [N]
-- Reason: [why it's complex]
+- Reason: [what goes beyond, and where]
+- Files affected: [N] in [modules]
 
 Recommend a spec instead: `/frg:research "[bug description]"`, then `/frg:specify`.
 Proceed with /frg:fix anyway? (not recommended)
@@ -93,7 +92,7 @@ Wait for the user's decision.
 
 **Change:** the prompt also fires when the change touches more than 5 files (tests aside), adds a module (a new source file), a table, an endpoint or a dependency, or touches more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:research`; never proceed.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): a contract, stored data, a permission or another module: return `blocked (user gate fix-scope)` with this text; a yes goes on. Else STOP 1: `blocked`; never proceed.
 
 ## PHASE 2: Diagnose
 
@@ -137,13 +136,13 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Risk**: [what could go wrong]
 ```
 
-When the diagnosis shows a second cause or a design decision, run 1.3's scope check again first.
+When the diagnosis goes beyond "When to Use", run 1.3's scope check again first.
 
 A finding you would close because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md` first; a serious one is asked.
 
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and into 1.3's check. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 

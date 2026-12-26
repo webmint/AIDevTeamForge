@@ -421,7 +421,7 @@ Read `.claude/templates/settings.template.json` and generate `.claude/settings.j
 
 It has no per-edit check: the commands run the type check themselves after each task and fix.
 
-**Context limit**: not asked. The template's `autoCompactWindow` (250,000 tokens) backs up the context guard, which asks for a stop at 212k. On a re-run an `autoCompactWindow` already there stays, and where `env` holds a `FORGE_CONTEXT_*` value the key is not added.
+**Context limit**: not asked. The template's `autoCompactWindow` backs up the context guard's stop at 212k. On a re-run a value already there stays; beside a `FORGE_CONTEXT_*` value the key is not added. Only a 200k model needs one: `FORGE_CONTEXT_WINDOW` `200000`.
 
 **Prompt cache** (Question 7): on **Yes** add the key `"promptCacheTtl": "1h"` (Claude Code 2.1.242 or later; the main session only). Not `ENABLE_PROMPT_CACHING_1H`: it also makes the subagents' cache writes dearer, and their calls rarely pause for five minutes.
 

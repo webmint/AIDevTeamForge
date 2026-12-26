@@ -26,9 +26,9 @@ The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/
 
 ### When to use it, and when not
 
-`/frg:fix` is the lightweight path: no spec, plan or task breakdown, but the same agents and the same constitution rules. It fits a bug with one cause whose fix needs no design decision and no architecture change, in however many files, or a small change of behaviour (at most 5 files and two layers, nothing new like a module, a database table, an endpoint or a dependency).
+`/frg:fix` is the lightweight path: no spec, plan or task breakdown, but the same agents and the same constitution rules. It fits a bug with one cause, in however many files, whose repair needs no design or architecture decision, changes no contract others use, no stored data and no permission, and stays in the module of the cause, or a small change of behaviour (at most 5 files and two layers, nothing new like a module, a database table, an endpoint or a dependency).
 
-The scope is checked twice. Early on, when a bug has more than one cause or its fix needs a design decision or an architecture change, or when a change touches more than 5 files or two layers or adds a module, table, endpoint or dependency, `/frg:fix` tells you so, recommends a spec instead (`/frg:research`, then `/frg:specify`), and asks whether to go on anyway ("not recommended"). It is checked again at the diagnosis gate. A file the fix touched beyond the approved ones is reverted unless compilation needs it. In autonomous mode this question is never asked: the run stops and reports itself blocked (see [autonomous mode](autonomous-mode.md)).
+The scope is checked twice. Early on, when a bug goes beyond that, or when a change touches more than 5 files or two layers or adds a module, table, endpoint or dependency, `/frg:fix` tells you so, recommends a spec instead (`/frg:research`, then `/frg:specify`), and asks whether to go on anyway ("not recommended"). It is checked again at the diagnosis gate. A file the fix touched beyond the approved ones is reverted unless compilation needs it. In autonomous mode the run stops too. When only the reach is in question (a contract, stored data, a permission, another module), the conductor asks you and a yes goes on; a larger bug is reported as blocked, with a spec as the way (see [autonomous mode](autonomous-mode.md)).
 
 Before it looks for the bug, `/frg:fix` stops if `constitution.md` has not been filled in yet (run `/frg:constitute` first).
 
@@ -121,7 +121,7 @@ Source: `.claude/commands/frg/report-bug.md`, `.claude/storage-rules.md` (Bug Re
 | Argument | What is reviewed |
 |---|---|
 | (empty) | Your uncommitted changes, new files included, without Forge's own files (in wrapper mode, those of the source repository); above 20 files, chosen as for a directory. If there are none, it says so and stops |
-| A file, optionally with a line range | That file, or the findings in those lines, plus the files its data flows through (what it imports, what imports it) |
+| A file, optionally with a line range | That file, or the findings in those lines, plus the callers that bring outside input into it and the code it hands data to; beyond 20 the riskiest are read and the rest listed as not checked |
 | A directory | Its source files; above 20, the ones handling user input, auth, API calls, storage and files come first |
 | `--full` | The whole codebase: one agent under 50 files, one agent per top-level module for 50 to 200, and above 200 a sample of the riskiest files (entry points, auth, API handlers, data access, configuration, input handling, file operations) per module |
 
@@ -160,7 +160,7 @@ The prompt ends with a reminder that adversarial mode is in force, so the latest
 
 ### The grounding rule
 
-Adversarial mode invites invented findings, so every finding must carry a **verbatim quote** from the file plus a confidence level (Certain, Likely, Speculative). The prompt draws the line explicitly: a grounded false positive is acceptable, a fabrication is forbidden. Agents cap themselves at 30 findings and write them to temporary files in a fixed format.
+Adversarial mode invites invented findings, so every finding must carry a **verbatim quote** from the file plus a confidence level (Certain, Likely, Speculative). The prompt draws the line explicitly: a grounded false positive is acceptable, a fabrication is forbidden. An agent reports at most 30 findings, by severity, then confidence, in temporary files with a fixed format. What a limit left out (findings, clusters, concepts) is counted in the report under "Not Audited", with a line for each Critical or High.
 
 `/frg:audit` then checks every finding mechanically before accepting it: the file must exist, the line number must be inside the file, the quoted evidence must appear literally near that line (whitespace aside), and the evidence and pattern fields must not be empty. A failing finding is discarded and counted; a high count of quote failures in the report means the agents are hallucinating. Merging is also mechanical: two agents reporting the same file, line and pattern become one finding marked as cross-agent consensus, one severity level higher. Differently worded findings are never merged by judgement. A fixed formula (severity × confidence × a cross-agent bonus) then picks the Top 10. Constitution violations are always Critical.
 

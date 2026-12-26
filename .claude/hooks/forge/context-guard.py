@@ -18,7 +18,8 @@ Configuration (environment, e.g. the "env" block of .claude/settings.json):
 - FORGE_CONTEXT_WINDOW  window in tokens (default 250000, whatever the model
   could hold). A larger measured context changes nothing: the stop stays.
 - FORGE_CONTEXT_WARN / FORGE_CONTEXT_STOP  absolute token thresholds; they
-  override the percentages.
+  override the window. With only one set, the other keeps its proportion to it.
+A value may end in k or M (400k, 1M).
 
 Never fails the tool call: any error results in a silent exit 0.
 
@@ -37,25 +38,38 @@ from typing import Optional, Tuple
 
 TAIL_BYTES = 8 * 1024 * 1024
 DEFAULT_WINDOW = 250_000
+PHASE_BOUNDARY = 250_000
 WARN_SHARE = 0.75
 STOP_SHARE = 0.85
 
 
 def _env_int(name: str) -> Optional[int]:
-    value = os.environ.get(name, "").strip()
-    return int(value) if value.isdigit() else None
+    match = re.fullmatch(r"(\d+)([km]?)", os.environ.get(name, "").strip().lower().replace("_", "").replace(",", ""))
+    return int(match.group(1)) * {"": 1, "k": 1_000, "m": 1_000_000}[match.group(2)] if match else None
 
 
 def thresholds() -> Tuple[int, int]:
     """Return the (warn, stop) token thresholds."""
     window = _env_int("FORGE_CONTEXT_WINDOW") or DEFAULT_WINDOW
-    warn = _env_int("FORGE_CONTEXT_WARN") or int(window * WARN_SHARE)
-    stop = _env_int("FORGE_CONTEXT_STOP") or int(window * STOP_SHARE)
-    return warn, stop
+    warn, stop = _env_int("FORGE_CONTEXT_WARN"), _env_int("FORGE_CONTEXT_STOP")
+    if not warn:
+        warn = int(stop * WARN_SHARE / STOP_SHARE) if stop else int(window * WARN_SHARE)
+        stop = stop or int(window * STOP_SHARE)
+    return warn, stop or int(warn * STOP_SHARE / WARN_SHARE)
+
+
+def phase_boundary() -> int:
+    """Return the size at which a conductor starts no further phase.
+
+    The warn threshold, but never above 250k for a window alone: older setup wizards wrote a 1M window.
+    """
+    warn = thresholds()[0]
+    own = _env_int("FORGE_CONTEXT_WARN") or _env_int("FORGE_CONTEXT_STOP")
+    return warn if own else min(warn, PHASE_BOUNDARY)
 
 
 def context_tokens(transcript_path: str) -> int:
-    """Return the context size of the latest main-session assistant turn, or 0."""
+    """Return the context size of the latest main-session assistant turn, or 0 (also when none followed a compaction)."""
     size = os.path.getsize(transcript_path)
     with open(transcript_path, "rb") as f:
         f.seek(max(0, size - TAIL_BYTES))
@@ -65,6 +79,8 @@ def context_tokens(transcript_path: str) -> int:
             entry = json.loads(raw)
         except ValueError:
             continue
+        if entry.get("subtype") == "compact_boundary" and not entry.get("isSidechain"):
+            return 0
         message = entry.get("message")
         if entry.get("type") != "assistant" or entry.get("isSidechain") or not isinstance(message, dict):
             continue
@@ -102,11 +118,11 @@ def report() -> int:
         return 1
     tokens = context_tokens(path)
     if not tokens:
-        print("context-guard: no usage entry in %s" % os.path.basename(path))
+        print("context-guard: no usage entry in %s (a new session, or one just compacted)" % os.path.basename(path))
         return 1
     warn, stop = thresholds()
-    print("main-session context ~%dk tokens (%s) - transcript %s; warn %dk, stop %dk"
-          % (round(tokens / 1000), format(tokens, ","), os.path.basename(path), warn // 1000, stop // 1000))
+    print("main-session context ~%dk tokens (%s) - transcript %s; warn %dk, stop %dk; phase boundary %dk"
+          % (round(tokens / 1000), format(tokens, ","), os.path.basename(path), warn // 1000, stop // 1000, phase_boundary() // 1000))
     return 0
 
 

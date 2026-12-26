@@ -20,7 +20,7 @@ On-demand security review of specific files, directories, or the entire codebase
 
 ## PHASE 1: Load Context
 
-1. Read `constitution.md` — extract security-related rules (Section 3.2 Error Handling, Section 4.2 NEVER DO, any project-specific security rules)
+1. Read `constitution.md` — extract security-related rules (Section 3.2 Error Handling, Section 4.2 NEVER DO with the "Key Rules" on secrets, any project-specific security rules)
    - **Guard**: if it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:security`."
 2. Read `.claude/memory/MEMORY.md` — check for known security pitfalls
 3. Read `CLAUDE.md` — note Source Root (for wrapper mode), project type, framework
@@ -32,7 +32,7 @@ This phase makes the list of files; the agents read them.
 
 ### If file path provided:
 1. The target file, with the line range when one is given
-2. The related files its data flows through: what it imports, what imports it
+2. The callers that bring outside input into it and the code it hands data to, up to the entry point and to storage or output. More than 20: choose as for a directory; the rest go under "Not Checked"
 
 ### If directory provided:
 1. Glob all source files in the directory (exclude test files, config files, assets)
@@ -76,7 +76,7 @@ Launch the **security-reviewer** agent with:
 3. MEMORY.md security-related entries
 4. Related files for data flow context (if file mode)
 5. With a line range: "Review lines <start>-<end> of <file>: report only findings in these lines or caused by them. Read the rest of the file for context."
-6. Instruction: "Read the listed files and review them for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read the related files it passes through (file mode: start from the ones given)."
+6. Instruction: "Read the listed files and review them for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read the related files it passes through (file mode: the related files given) and name those you did not read."
 
 ### Full codebase mode
 
@@ -117,7 +117,7 @@ In every mode, an agent that failed, or returned no report, leaves its files not
 - [observation]
 
 ### Not Checked
-- Files in scope that were not read: [count and their directories; omit when all were read]
+- Files in scope, or on the path of the data, that were not read: [count and their directories; omit when all were read]
 - Not reviewed: [module and its file count, with why its agent gave no report; omit when every agent did]
 - Dependency vulnerabilities, unless an agent ran the audit command (`npm audit`, `pip-audit`, `cargo audit`)
 - Runtime behavior (requires dynamic testing)

@@ -23,7 +23,7 @@ Every finding ends with exactly one line, and one finding never stops the others
 - `<id>: fixed: <what changed, in a few words>`;
 - `<id>: not true: <file:line>: <what the code there does>`;
 - `<id>: not fixed: <reason>[ (STOP <n>)]`;
-- `<id>: ask: <the consequence for the user>`: a serious defect that the spec asks for or does not mention (`_serious-defect.md`, read then), or different behaviour that no answer of the user approves yet ("Different behaviour");
+- `<id>: ask: <the consequence for the user>`: a serious defect that the spec asks for or does not mention (`_serious-defect.md`, read then), or different behaviour or a far-reaching repair that no answer of the user approves yet ("Different behaviour", 1.3);
 - `<id>: not started`.
 
 `<id>` is the finding's id, its bug file, or its severity and location. Where a step of `fix.md` or `_implement-pipeline.md` says to stop, return `blocked` or ask because of one finding, that finding gets `not fixed` with the reason and the STOP number the step names, and the run goes on. A stop that concerns the whole run (staged changes, a dirty source repository, files nobody claimed, a marker of another run, a refused commit) stays a stop.
@@ -37,7 +37,7 @@ Diagnose every finding before any code changes, each with 1.2, 1.3 and 2.1–2.3
 What ends at the diagnosis:
 - The code shows that it is not true: `not true`. Never because the spec asks for the behaviour or a test expects it: that is `ask` when it is serious, else `not fixed`, quoting the spec.
 - The code changed since the report and the defect is gone: `fixed`, naming the commit.
-- Too large (1.3, counted per finding): `not fixed: needs /frg:research "<it in words>" (STOP 1)`.
+- Too large (1.3, judged per finding): `not fixed: needs /frg:research "<it in words>" (STOP 1)`. Where 1.3 returns `user gate fix-scope`: attended, ask; autonomous, `ask`, with what the repair changes as the consequence.
 - One of its files holds an uncommitted edit of the user's: ask; autonomous: `not fixed`, naming the file.
 
 **One cause**: findings with the same root cause are one fix, with one diagnosis that names all their ids.

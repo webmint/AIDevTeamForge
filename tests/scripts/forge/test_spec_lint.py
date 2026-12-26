@@ -1165,24 +1165,32 @@ class Reader(Base):
         self.assertIn("R2 reader:1 file and line `a.ts:3`", out)
         self.assertIn("R3 reader: no mention of 1 of the plan (DEC-2)", out)
 
-    def test_items_need_a_default_an_axis_and_two_statements(self):
+    def test_items_need_a_default_and_an_axis(self):
         self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
         self.write("gates/plan-items.md", READER_ITEMS.split("## S2")[0] + "## Q1\nKind: copy\nContext: c\nAsk: a\n- keep\n- one\n")
         code, out, _err = self.run_cli("reader", FEATURE, "plan")
         self.assertEqual(code, 1)
         self.assertIn("R4 items `Q1`: two to four options, the default first", out)
         self.assertIn("R4 items `Q1`: a copy question names its axis", out)
-        self.assertIn("R5 items: 1 statement(s)", out)
 
-    def test_a_later_round_needs_no_statement_and_may_have_no_item(self):
+    def test_the_first_round_asks_at_least_one_item_of_any_kind(self):
+        """No count of statements: one item is enough, but no artifact is approved without the user."""
         self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
-        for items in (READER_ITEMS.split("## Q1")[1].join(("## Q1", "")), "No items.\n"):
+        for items in ("## Q1" + READER_ITEMS.split("## Q1")[1], READER_ITEMS.split("## S2")[0]):
             self.write("gates/plan-items.md", items)
-            code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
+            code, out, _err = self.run_cli("reader", FEATURE, "plan")
             self.assertEqual(code, 0, out)
+        for items in ("No items.\n", ""):
+            self.write("gates/plan-items.md", items)
             code, out, _err = self.run_cli("reader", FEATURE, "plan")
             self.assertEqual(code, 1)
-            self.assertIn("R5 items: 0 statement(s)", out)
+            self.assertIn("R5 items: no item", out)
+        self.write("gates/plan-items.md", "No items.\n")
+        code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")
+        self.assertEqual(code, 0, out)
+
+    def test_a_later_round_names_an_unreadable_file(self):
+        self.write("gates/plan-reader.md", "(DEC-1) (DEC-2) (RISK-1)\n")
         for unreadable in ("", "Nothing is left to ask.\n", "### Q1\nKind: question\nAsk: a\n"):
             self.write("gates/plan-items.md", unreadable)
             code, out, _err = self.run_cli("reader", FEATURE, "plan", "--later-round")

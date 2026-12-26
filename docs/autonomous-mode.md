@@ -146,6 +146,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
 | Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
 | A serious defect that no criterion forbids: data lost or doubled, a wrong state shown, a dead end | `ask` lines among the blockers (from `/frg:verify`: with the intent questions) | The spec asks for the behaviour or does not mention it, so nobody but you can say whether to fix it now, leave it, or make it its own feature |
+| A `/frg:fix` whose repair changes a contract, stored data or a permission, or reaches another module | `blocked (user gate fix-scope)`; among several findings an `ask` line | Such a repair can break what others use; your yes goes on |
 | A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to run `/frg:research` | The conductor parks it; a spec is the better path |
 | An audit is due | `blocked (audit due)` (STOP 8) | An audit and its triage need you |
 
@@ -331,7 +332,7 @@ The conductor session can still fill up over several features. The context guard
 
 - At the **wind-down** message (see [machine checks](machine-checks.md#context-guard) for the thresholds), the conductor finishes the current phase and starts nothing new.
 - At the **stop** message, it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- At every phase boundary it also measures the size itself, and at the guard's wind-down number or above acts as on the stop message.
+- At every phase boundary it also measures the size itself, and at the guard's phase boundary or above acts as on the stop message: the wind-down number, but at most 250k tokens unless the project set `FORGE_CONTEXT_WARN` or `FORGE_CONTEXT_STOP`.
 
 After a compaction, the conductor re-reads the phase table before launching the next runner. The `CLAUDE.md` rule "After a Compaction" has the conductor re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
 

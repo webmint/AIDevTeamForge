@@ -104,6 +104,34 @@ class ContextGuardTest(unittest.TestCase):
         with Env(FORGE_CONTEXT_WINDOW=None, FORGE_CONTEXT_WARN=100, FORGE_CONTEXT_STOP=200):
             self.assertEqual(guard.thresholds(), (100, 200))
 
+    def test_one_absolute_limit_moves_the_other(self):
+        for env, wanted in ((dict(FORGE_CONTEXT_STOP=600_000), (529_411, 600_000)),
+                            (dict(FORGE_CONTEXT_STOP=600_000, FORGE_CONTEXT_WINDOW=1_000_000), (529_411, 600_000)),
+                            (dict(FORGE_CONTEXT_WARN=400_000), (400_000, 453_333))):
+            with Env(**dict(CLEAN, **env)):
+                self.assertEqual(guard.thresholds(), wanted)
+
+    def test_phase_boundary_is_250k_at_most_unless_the_project_set_an_absolute_limit(self):
+        for env, wanted in (({}, 187_500), (dict(FORGE_CONTEXT_WINDOW=1_000_000), 250_000), (dict(FORGE_CONTEXT_WINDOW=200_000), 150_000),
+                            (dict(FORGE_CONTEXT_WARN=400_000), 400_000),
+                            (dict(FORGE_CONTEXT_WINDOW=1_000_000, FORGE_CONTEXT_STOP=600_000), 529_411)):
+            with Env(**dict(CLEAN, **env)):
+                self.assertEqual(guard.phase_boundary(), wanted, env)
+
+    def test_values_with_a_suffix_or_separators(self):
+        for value, window in (("400k", 400_000), ("1M", 1_000_000), ("400_000", 400_000), ("400,000", 400_000), ("lots", 250_000), ("0", 250_000)):
+            with Env(**dict(CLEAN, FORGE_CONTEXT_WINDOW=value)):
+                self.assertEqual(guard.thresholds()[1], int(window * 0.85), value)
+
+    def test_the_size_from_before_a_compaction_does_not_count(self):
+        boundary = {"type": "system", "subtype": "compact_boundary", "isSidechain": False}
+        path = self.transcript([assistant(300_000), boundary, {"type": "user", "message": {"content": "summary"}}])
+        self.assertEqual(guard.context_tokens(path), 0)
+        self.assertEqual(self.run_hook(path), (0, ""))
+        self.assertEqual(guard.context_tokens(self.transcript([assistant(300_000), boundary, assistant(40_000)])), 40_000)
+        side = dict(boundary, isSidechain=True)
+        self.assertEqual(guard.context_tokens(self.transcript([assistant(300_000), side])), 300_000)
+
     def test_silent_below_warn(self):
         code, out = self.run_hook(self.transcript([assistant(10_000)]))
         self.assertEqual((code, out), (0, ""))
