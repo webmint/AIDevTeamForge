@@ -55,7 +55,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `audit-gate` | `/frg:specify` 0.4; `/frg:research` Phase 1 step 10 | Audit due: STOP 8 |
 | `spec-type` | `/frg:specify` Phase 1.6 | An unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
-| `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)`; "divide" ends the run |
+| `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)` |
 | `small-change` | `_specify-checks.md` → "Small Change" | Signal holds: `blocked (user gate small-change)` |
 | `existing-spec` | `/frg:research` Phase 1 step 7 | Return `blocked (existing spec …)` |
 | `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |

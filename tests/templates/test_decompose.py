@@ -40,7 +40,7 @@ class StartedByTheFlow(unittest.TestCase):
     def test_it_takes_over_what_was_asked_and_found(self):
         self.assertRegex(line(TEXT, "3. **What the session already has**"), r"ask none of it again")
         self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"`research-report\.md` is the intent.*`history\.md`")
-        self.assertRegex(line(TEXT, "6. **Questions**"), r"One at a time .*until no answer would change the tree")
+        self.assertRegex(line(TEXT, "7. **Questions**"), r"One at a time .*until no answer would change the tree")
 
     def test_the_user_decides_and_whole_is_an_answer(self):
         self.assertRegex(line(TEXT, "**When to divide**"), r"one session, or its parts wait for different things outside.*\"keep it whole\" is a normal answer")
@@ -67,16 +67,33 @@ class WhatALeafIs(unittest.TestCase):
 
 class Tracker(unittest.TestCase):
     def test_nothing_is_created_before_the_yes(self):
+        """A create reaches other people and cannot be taken back, so the question itself is held here."""
         self.assertIn("nothing is created before the user's yes", TRACKER)
-        self.assertLess(TRACKER.index("## Confirm"), TRACKER.index("gh issue create --title"))
         self.assertLess(TRACKER.index("## Confirm"), TRACKER.index("## Create"))
+        self.assertNotIn("gh issue create --title", TRACKER[:TRACKER.index("## Create")])
+        confirm = section(TRACKER, "## Confirm")
+        self.assertIn("Ask (`AskUserQuestion`): **yes** or **no**.", confirm)
+        self.assertRegex(confirm, r"show what will be written, and where: the repository with its `visibility`.*the text of each issue")
+        self.assertIn("A `PUBLIC` repository: say that everyone can read them", confirm)
+        self.assertRegex(TEXT, r"ask \(`AskUserQuestion`\): \*\*accept\*\*, \*\*change\*\* .*, \*\*keep it whole\*\* or \*\*cancel\*\*")
+        self.assertRegex(line(TEXT, "- **Answers travel.**"), r"need not or must not know.*stays in the file's \*\*Answers\*\*")
+
+    def test_every_gh_call_goes_to_the_recorded_repository(self):
+        self.assertIn("every `gh issue` command gets `--repo <Repository>`", TRACKER)
+        self.assertIn("every later `gh` call is given it", TEXT)
 
     def test_github_works_without_the_newer_options(self):
-        self.assertRegex(TRACKER, r"`gh issue create --help` lists the options `--parent` and `--blocked-by`.*stays text only")
-        self.assertIn("An older `gh` refuses `subIssues`", TEXT)
+        self.assertRegex(TRACKER, r"`gh issue create --help` lists the options `--parent` and `--blocked-by`.*stays text, recorded `\(not linked\)`")
+        self.assertIn("`gh api --paginate repos/<Repository>/issues/<n>/sub_issues`", TEXT)
+        self.assertIn("`gh issue edit <child> --parent <n>`", section(TRACKER, "## Resume"))
+        self.assertIn("`· parent: <n> (linked)`", TEXT)
 
-    def test_a_lost_answer_creates_no_second_issue(self):
-        self.assertRegex(section(TRACKER, "## Resume"), r"Search the tracker for the exact title of each issue with `key: —` before the confirmation")
+    def test_no_issue_is_created_twice(self):
+        self.assertRegex(section(TRACKER, "## Resume"), r"look for its exact title in the tracker.*Found: show each hit and ask.*Yes: record its key and create none\. "
+                         r"Never create one whose title was found before the user has answered")
+        self.assertRegex(section(TRACKER, "## Confirm"), r"^[^\n]*\n\nLook first at what exists")
+        self.assertRegex(line(TEXT, "3. A feature directory of `specs/`"), r"the ticket of the report's `\*\*Issue\*\*` line is the parent")
+        self.assertRegex(line(TEXT, "5. **An earlier decomposition"), r"Name it with the issues it created and ask.*those issues are existing children")
 
     def test_a_number_is_never_read_in_another_repository(self):
         self.assertRegex(TRACKER, r"\*\*GitHub with a `\*\*Parts\*\*` header\*\*: the file is the output")
@@ -86,17 +103,31 @@ class Tracker(unittest.TestCase):
 class SizeChecks(unittest.TestCase):
     def test_they_offer_it_and_divide_nothing_themselves(self):
         self.assertRegex(line(SIZE, "- **When a signal fires**"), r"divide it with `/frg:decompose`.*keep it whole.*The user decides")
-        self.assertRegex(line(SIZE, "- **Divide**"), r"this run ends.*`/frg:decompose specs/<directory>` starts")
-        self.assertNotIn("part 1 of", SIZE)
+        self.assertRegex(line(SIZE, '- **"Divide"**'), r"decides nothing yet.*`/frg:decompose specs/<directory>` starts")
+        self.assertRegex(line(SIZE, "  - `**Scope**: part 1 of <m>`"), r"from before 1\.82\.0.*goes on")
         for name in ("frg/research.md", "frg/specify.md", "_autonomous-mode.md"):
             self.assertNotRegex(read(COMMANDS, name), r"[Aa]fter a (Size Check )?split|requests? of a split", name)
 
     def test_the_conductor_runs_it_itself(self):
-        self.assertRegex(read(COMMANDS, "frg", "conduct.md"), r"`next: /frg:decompose …` \(`scope`, \"divide\"\): run it here")
+        self.assertRegex(read(COMMANDS, "frg", "conduct.md"), r"`next: /frg:decompose …`\*\* \(`scope`\): run it here\. Parts not accepted: go on")
 
-    def test_a_divided_spec_is_no_existing_spec(self):
-        self.assertIn("`**Scope**: divided, <date>`", SIZE)
-        self.assertRegex(line(read(COMMANDS, "frg", "research.md"), "7. **Existing spec**"), r"Nor is a spec whose `\*\*Scope\*\*:` says `divided`")
+    def test_only_accepted_parts_divide_a_request(self):
+        """Otherwise "keep it whole" at the review leaves a spec that every later command refuses."""
+        self.assertRegex(line(SIZE, "  - `**Scope**: divided"), r"written by `/frg:decompose` alone, once the user has accepted the parts")
+        self.assertRegex(line(SIZE, '- **"Divide"**'), r"Kept whole, cancelled or one part only: it writes `whole`")
+        review = section(TEXT, "## PHASE 5")
+        self.assertIn("Only **accept** divides the request", review)
+        self.assertRegex(review, r"each outcome is recorded there, so that it is not asked again.*`divided` after PHASE 6, else `whole`")
+        self.assertIn('go on as with "keep it whole"', section(TEXT, "## PHASE 3"))
+
+    def test_nothing_goes_on_with_a_divided_item(self):
+        rule = line(SIZE, "- **A divided item is finished here; its parts are the work.**")
+        self.assertIn("returns `blocked (divided: <file>)`", rule)
+        for name in ("research.md", "specify.md"):
+            self.assertRegex(read(COMMANDS, "frg", name), r"(?i)\*\*divided\*\* \([^\n]*\"Feature Size\"\): stop as that section says", name)
+        conduct = read(COMMANDS, "frg", "conduct.md")
+        self.assertIn('`blocked (divided: <file>)`: `frg/decompose.md` → "Under the Conductor"', conduct)
+        self.assertRegex(line(TEXT, "**Under the Conductor**"), r"set \*\*Current\*\* to `none`.*leaves take the row's place")
 
 
 if __name__ == "__main__":

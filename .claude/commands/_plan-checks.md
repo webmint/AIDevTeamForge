@@ -88,12 +88,12 @@ One row per entry point the feature adds or changes, reads included:
 
 - **Platform limit**: the gateway deadline or its default, the function or service timeout, the scheduler's attempt deadline, a workflow step's timeout; with the file or setting that sets it.
 - **Worst case**: the sequential remote calls times their latency, plus the retry budget.
-- **Scale**: the figure the worst case is computed at. It is measured where the project allows (the base, a fixture, a recorded count), with the command. Without access it is an estimate with its assumption written down.
+- **Scale**: the figure the worst case is computed at. It is measured where the project allows (the base, a fixture, a recorded count), with the command. Without access it is an estimate, with its assumption and why the figure cannot be measured or read now.
 
 ### How the rows are judged
 
 - A worst case at or above half the limit is a Warning; one over the limit is Critical.
-- A scale that is an estimate, with its assumption written and a worst case under half the limit, is a Note; without the assumption it is a Warning. It is never a stop.
+- A scale that is an estimate, with its assumption, the reason why it cannot be measured or read now, and a worst case under half the limit, is a Note. One of them missing, a reason that does not hold, or code, spec or data that contradicts the assumption: a Warning. It is never a stop.
 - A missing table, row, column or answer for a path this section covers is a Warning. The reviewer repeats the "Runs it twice" search; a layer the plan missed is a Warning.
 
 ## What the Gate Also Asks

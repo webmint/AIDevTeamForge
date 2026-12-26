@@ -12,9 +12,9 @@ Read by `/frg:decompose` PHASE 7 when the file's **Tracker** is `jira` or `githu
 
 Each choice goes into the file's header, on a line of its own, as soon as it is made. When a need is not met: say why, create nothing, go to PHASE 8.
 
-**GitHub.** Every `gh` command runs in wrapper mode inside the Source Root.
-1. `gh repo view --json nameWithOwner,hasIssuesEnabled` answers and issues are enabled → **Repository**: `<owner/name>`.
-2. `gh issue create --help` lists the options `--parent` and `--blocked-by`. One that is missing (an older `gh`): that relation stays text only, recorded `(not linked)`; say so at Confirm. The levels of the tree stay in the file: GitHub has none.
+**GitHub.** Every `gh` command runs in wrapper mode inside the Source Root, and every `gh issue` command gets `--repo <Repository>`.
+1. **Repository**: `<owner/name>`: the recorded one, else the one `gh repo view --json nameWithOwner` names. `gh repo view <Repository> --json hasIssuesEnabled,visibility` answers and issues are enabled.
+2. `gh issue create --help` lists the options `--parent` and `--blocked-by`. One that is missing (an older `gh`): that relation stays text, recorded `(not linked)`; say so at Confirm, and that a later run on the file sets it. The levels of the tree stay in the file: GitHub has none.
 
 **Jira.** Tools of the `mcp__<JIRA_MCP_SERVER>__` server, with a cloudId as PHASE 1 says. A tool the server offers through its discovery tool counts as available (on the Atlassian server: found with `discover`, run with `executeRead` or `executeWrite`). Needed: the tool that creates an issue (`createJiraIssue`) and the one that lists a project's issue types (`listJiraProjectIssueTypesMetadata`). For the links: the tools that create an issue link (`createJiraIssueLink`) and list the site's link types (`listJiraIssueLinkTypes`).
 1. **Project**: `<KEY>`: the parent's (its key before the `-`); without a parent, ask.
@@ -25,7 +25,7 @@ The picks of steps 2 and 3 go in one `AskUserQuestion` call.
 
 ## Confirm
 
-List the repository or the project, the issue type of each level (Jira), the number of issues, and the number of links with their kind. Without what a link needs, name what is missing and say that the dependencies stay text only, recorded as not linked so that a later run on the file creates them; the issues are still created. Ask (`AskUserQuestion`): **yes** or **no**.
+Look first at what exists ("Resume From a File", its last paragraph, for every issue without a key). Then show what will be written, and where: the repository with its `visibility`, or the project, the issue type of each level (Jira), the number of issues, the number of links with their kind, and the text of each issue (just accepted at the review: only its `Decided:` lines again). A `PUBLIC` repository: say that everyone can read them. Without what a link needs, name what is missing and say that the dependencies stay text only, recorded as not linked so that a later run on the file creates them; the issues are still created. Ask (`AskUserQuestion`): **yes** or **no**.
 
 **No, a failed read, or no type fitting a level** (say why): the choices made in this run are removed from the header (recorded ones the created issues used stay); nothing is created; the file stays, and `/frg:decompose decompositions/<file>.md` creates them later. Go to PHASE 8.
 
@@ -37,7 +37,7 @@ The containers top down, then the leaves, each after the leaves it depends on. A
 - **The description** shows each section as its own labelled section. Markdown (GitHub; Jira when the create tool's schema says so): each section is a paragraph opening with its label in bold (`**Outcome:**`), sections separated by a blank line, `- ` items as a list. Atlassian Document Format: each section is a paragraph opening with its label as strong text, items as a bullet list. The file keeps the template text.
 - **Jira**: a child names its container's key in the create tool's parent field.
 - **GitHub**: write the description to a temporary file, then `gh issue create --title '<summary>' --body-file <that file>`, with `--parent <n>` for a child and `--blocked-by <n>,<n>` for the leaves it depends on, where the options exist. The summary is one quoted shell word, its own quotes escaped. It prints the issue's URL; the number at its end is the key `#<n>`.
-- **At once**, the key goes into the issue's tree line, the text sent replaces its text in the file, and a dependency that the command linked is marked `(linked)`.
+- **At once**, the key goes into the issue's tree line, the text sent replaces its text in the file, and each relation the command set is marked `(linked)`.
 
 **Links in Jira**: as soon as both ends of a dependency have a key (an existing child has one from the start), create one link of the recorded link type in which the dependency blocks the leaf: the dependency shows "<outward description> <the leaf>". Take which parameter holds which issue from the tool's parameter descriptions, not from the parameter names alone. When they do not settle it, read the dependency back after the first link (the single-issue read); a reversed link is a failure part-way; the report names it for removal by hand. Mark it `(linked)` in the file at once. A link changes neither issue's summary nor description, so linking an existing child does not edit it. `Depends on:` stays as it is: who starts a leaf reads the description, never the links.
 
@@ -45,6 +45,6 @@ The containers top down, then the leaves, each after the leaves it depends on. A
 
 ## Resume From a File
 
-Read the file. Nothing is missing: say so and go to PHASE 8. Only links are missing and what they need is missing too: name it and go to PHASE 8. Otherwise start at "What Is Needed" with the choices the file records (one not recorded is asked or read as on a first run), counting, confirming and creating only the issues with `key: —` and the links `(not linked)` (GitHub, both issues there: `gh issue edit <leaf> --add-blocked-by <n>`); keys at creation use the keys the file records.
+Read the file. Nothing is missing: say so and go to PHASE 8. Only links are missing and what they need is missing too: name it and go to PHASE 8. Otherwise start at "What Is Needed" with the choices the file records (one not recorded is asked or read as on a first run), counting, confirming and creating only the issues with `key: —` and the relations `(not linked)` (GitHub, both issues there: `gh issue edit <leaf> --add-blocked-by <n>`, `gh issue edit <child> --parent <n>`, when `gh issue edit --help` lists the option); keys at creation use the keys the file records.
 
-A create whose answer was lost may have made its issue. Search the tracker for the exact title of each issue with `key: —` before the confirmation (GitHub: `gh issue list --state all --search '<title> in:title' --json number,title`; Jira: the search tool). One found: show it and ask whether it is that issue; yes: record its key.
+**An issue that may exist already**: a create whose answer was lost may have made it. For each issue with `key: —`, look for its exact title in the tracker (GitHub: `gh issue list --state all --limit 1000 --json number,title`; Jira: the search tool; without one, say so and ask the user whether it exists). Found: show each hit and ask whether one of them is that issue. Yes: record its key and create none. Never create one whose title was found before the user has answered.

@@ -35,6 +35,7 @@ class TheUsersChoice(unittest.TestCase):
         """In the header, so that it holds for the items a project wrote itself."""
         rule = line(PLAN_GATE, "- Severity is")
         self.assertRegex(rule, r"puts to the user.*is an approval item.*no finding, whatever an item says.*wrong or missing is")
+        self.assertRegex(rule, r"and so is every breach of `constitution\.md`, lost or exposed data and missing access control")
         self.assertRegex(line(PLAN_GATE, "- **PG-A12**"), r"without a seam task ordered first is Critical, unless .* puts them to the user")
 
     def test_the_pasted_rule_says_the_same(self):
@@ -77,7 +78,7 @@ class Inputs(unittest.TestCase):
 class Estimates(unittest.TestCase):
     def test_a_marked_estimate_far_from_the_limit_is_a_note(self):
         rule = line(CHECKS, "- A scale that is an estimate")
-        self.assertRegex(rule, r"assumption written.*under half the limit.*a Note.*without the assumption.*a Warning.*never a stop")
+        self.assertRegex(rule, r"its assumption, the reason why it cannot be measured or read now, .*under half the limit, is a Note\. One of them missing.*contradicts the assumption: a Warning.*never a stop")
 
 
 if __name__ == "__main__":

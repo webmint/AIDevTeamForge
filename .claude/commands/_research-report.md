@@ -94,5 +94,5 @@ Candidates for `/frg:specify`, not requirements: nothing here is decided or reco
 
 ## Size
 
-[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; omit the section otherwise]
+[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; then the `**Scope**:` line, once decided (`.claude/storage-rules.md` → "Feature Size"); omit the section otherwise]
 ```

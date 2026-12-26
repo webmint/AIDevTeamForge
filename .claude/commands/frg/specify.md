@@ -30,9 +30,10 @@ A new spec, of any type, size or source, starts from the finished `/frg:research
    - the directory of a ticket the request names (`.claude/storage-rules.md` → "Feature Directories");
    - a directory without a `spec.md` whose report covers this request: its Request block states it, or in a report from before 1.82.0 its `**This part**:` line does;
    - the directory of the current `spec/<directory>` branch, when it has a `spec.md`: ask whether the request revises that spec. No: a new feature, and it has no directory.
-2. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2.
-3. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in ("none" is an answer), in any language. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
-4. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
+2. **Divided** (a `**Scope**: divided` line in its spec or report; `.claude/storage-rules.md` → "Feature Size"): stop as that section says.
+3. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2.
+4. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in ("none" is an answer), in any language. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
+5. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
    ```
    ⛔ A spec starts from a research report, and there is none for this request. Run:
    /frg:research "<the request as given>"
@@ -234,7 +235,7 @@ Once the criteria are written, check the type again: a criterion that changes us
 
 ### Size Check
 
-A `**Format**: 2` feature or structural spec, once its criteria are written: run `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`, read `.claude/storage-rules.md` → "Feature Size" and apply it. The parts are the spec's behaviours (its `### 3.N` groups). "Divide" ends this run here.
+A `**Format**: 2` feature or structural spec, once its criteria are written: run `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`, read `.claude/storage-rules.md` → "Feature Size" and apply it. The parts are the spec's behaviours (its `### 3.N` groups). "Divide": as that section says; kept whole after that, go on with PHASE 4.5.
 
 ## PHASE 4.5: Independent Gate (spec-gate)
 

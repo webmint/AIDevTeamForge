@@ -52,9 +52,18 @@ class FinalReview(unittest.TestCase):
         inputs = read("_code-review.md").split("## The Review\n", 1)[1]
         for number, sign in ((1, "`Docs:` lines"), (2, "`<ASKED>`"), (3, "`constitution.md`"), (4, "MEMORY.md"), (5, "task-review.md"), (7, "Existing types")):
             self.assertRegex(inputs, rf"(?m)^{number}\. .*{re.escape(sign)}")
-        self.assertRegex(text, r"its inputs 1–4, 5 \(.*\) and 7;")
+        self.assertRegex(text, r"its inputs 1–4, 5 \(.*\) and 7 \(the generated type files that [^)]*\);")
         self.assertIn("the rest of that file (verdict, repair) is not for here", text)
         self.assertRegex(PHASES, r"\"do it yourself\" for a missing agent, the light path launches `general-purpose`")
+
+    def test_no_way_around_a_finding(self):
+        """What a reviewer must raise whatever the caller's plan says, and where a decision counts instead."""
+        self.assertIn("a constitution rule violation, mark it Critical regardless of other severity factors", phase("PHASE 2"))
+        self.assertRegex(PHASES, r"A bypass in this spec's code .*: \*\*Critical\*\*")
+        self.assertRegex(PHASES, r"A `GREW` line is \*\*Critical\*\* .*, except growth that is only copies .*only repetition in test files .*or suppressions the user keeps")
+        self.assertRegex(PHASES, r"It is \*\*Critical\*\* unless `<PLAN>` decided it \(`not a copy: <reason>` that the code bears out")
+        for script in ("ratchet.py check", "ratchet.py copies", "hub-files.py check", "comment_lint.py", "comment-claims.py"):
+            self.assertIn(f"python3 scripts/forge/{script} ", PHASES.replace("check`", "check `"))
 
     def test_the_report_holds_a_section_for_it(self):
         self.assertIn("## Code Review\n\n[Only when Phase 4.8 ran", read("_review-report.md"))
