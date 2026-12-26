@@ -55,7 +55,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `audit-gate` | `/frg:specify` 0.4; `/frg:research` Phase 1 step 10 | Audit due: STOP 8 |
 | `spec-type` | `/frg:specify` Phase 1.6 | An unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
-| `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)` |
+| `scope` | `.claude/storage-rules.md` → "Feature Size"; `/frg:research` Phase 4 Size Check; `/frg:specify` Phase 4 Size Check | A size signal fires: `blocked (user gate scope)`; "divide" ends the run |
 | `small-change` | `_specify-checks.md` → "Small Change" | Signal holds: `blocked (user gate small-change)` |
 | `existing-spec` | `/frg:research` Phase 1 step 7 | Return `blocked (existing spec …)` |
 | `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |
@@ -110,11 +110,11 @@ gates: <name=exit (counts)>, …[; quality: <the line of escapes.md, closing onl
 blockers: <one line each, with its STOP number, finding id, or severity and location; past the line cap, Criticals first, then "+<n> more: <report path>"> | none
 nested: all completed (<n>) | none | pending <ids> (a STOP only)
 next: <exact next command>
-follow-ups: "<request>"; … (point `scope`; older defects) | none
+follow-ups: "<request>"; … (older defects) | none
 ```
 - `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified: the conductor runs the pre-wave check before it starts anything in that tree. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return (`done`, `blocked (user gate …)`, `blocked (write refused …)`) comes after that work has ended.
 - The breakdown-gate runs inside `/frg:breakdown`; the spec-gate and the plan-gate run in their own phase runner (`_independent-gate.md` → "When It Runs"). Their reviewers return the gate's own lines, and the runner that ran the gate puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
-- `follow-ups` holds the other requests of a split and defects in older code (`_review-report.md`), each as the user will start it; open items go under `## For the register`.
+- `follow-ups` holds defects in older code (`_review-report.md`), each as the user will start it; open items go under `## For the register`.
 - What reaches the user (a gate summary, a `blockers:` line) is in words: `.claude/rules/forge.md` → "Talking to the User".
 
 ## Rebase Runner

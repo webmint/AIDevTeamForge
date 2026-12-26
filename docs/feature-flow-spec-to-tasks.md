@@ -14,7 +14,7 @@ This page explains the first half of building a feature with Forge: how a reques
  /frg:specify ── prior art ── small change? ──yes, change spec──► /frg:fix builds it (no plan, no tasks)
     │                         │ no
     │                         ▼
-    │        questions to you ── spec.md ── size check (split?)
+    │        questions to you ── spec.md ── size check (divide?)
     ▼
  spec-gate: a fresh reviewer checks spec.md against a checklist; Claude fixes what it finds
     ▼
@@ -77,7 +77,7 @@ Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
 **The report** is printed in the console: the request word for word, a summary, existing related code, patterns, a "Definitions and Copies" table, the package checks, page, session and build facts, gaps, the open points, the constitution constraints, and external research when it ran. It records the commit it investigated (`Investigated at`) and the paths it searched, so later commands can tell whether the code has changed since.
 
-**Size check.** After the report it runs the size check (see [Feature size](#feature-size-and-splitting) below). When a signal fires, the parts are the items your request lists (or its behaviours, in the order written; a failure case or a limit belongs to the part it constrains; a part is something you can use and see work on its own, never one step of a flow), and one option is marked recommended: this feature is the base part, the one that builds on no other part and that most other parts build on, and everything else becomes one follow-up request, which gets its own size check when you research it. With fewer than two parts it recommends keeping the request whole. Your answer is added to the report as a `## Split` section, and it is shown to you before the save question.
+**Size check.** After the report it runs the size check (see [Feature size](#feature-size-and-dividing) below), on the items your request lists, or its behaviours when it lists none. When a signal fires you choose between dividing the request with `/frg:decompose` and keeping it whole. Your answer is added to the report as a `## Size` section. "Divide" saves the report without asking again and starts `/frg:decompose specs/<directory>`, which takes over what was found.
 
 **Saving.** It asks: "Save this research as feature `specs/<directory>/`?" It recommends Yes, because `/frg:specify` starts only from a saved report. Yes creates the feature directory, creates or checks out `spec/<directory>` (on a branch that is neither the default nor this feature's, it asks whether to start from the default branch, recommended, or from the current one), writes `research-report.md` and commits it alone (`[WIP] Research: <directory>`). No leaves the report in the console only; you can still ask to save it. After Yes it ends with the next command to paste: `/frg:specify specs/<directory>`.
 
@@ -150,9 +150,9 @@ A new spec has these sections: a plain summary for people (no ids or paths), Cur
 
 Source: `.claude/commands/frg/specify.md`, `.claude/commands/_writing.md` ("Specs")
 
-### Feature size and splitting
+### Feature size and dividing
 
-A big spec is a strong hint that the work should be several features. There are no word limits and no hard stop; there is a **signal**:
+A request that is too large should be noticed before any path starts. The size check is the net for one that was not. There are no word limits and no hard stop; there is a **signal**:
 
 | Spec type | The signal fires when |
 |-----------|----------------------|
@@ -160,13 +160,15 @@ A big spec is a strong hint that the work should be several features. There are 
 | structural | more than 15 rows in Affected Areas, or 3 or more layers at once |
 | change | never (it already passed the small-change check) |
 
-A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report, its parts being the items your request lists; `/frg:specify` runs it once the criteria are written, its parts being the spec's behaviour groups. Both follow one rule. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains. When a signal fires you see which signals fired with the numbers, and one split marked recommended with its reason: the base part (the one the most other parts build on) now, everything else as one second request, which gets its own size check later. Then the other sensible splits and "keep it whole" with what that risks. With fewer than two parts, keeping it whole is the recommendation. Keeping it whole is a valid answer. On a split, this directory keeps only the first part (its spec header says `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes), the other requests become Out of Scope lines citing your answer, and the run hands you each as its own command to start: `/frg:research "<that request>"`. Your request text itself is never rewritten. A choice already recorded is not asked again.
+A script counts criteria and rows (`spec_lint.py scope`); Claude judges parts and layers. `/frg:research` runs the check on its estimate after showing its report; `/frg:specify` runs it once the criteria are written. A part is something you can use and see work on its own (a document you can create and save, not only create); a failure case, a limit or a check joins the part it constrains.
+
+When a signal fires you see which, with the numbers, and choose: divide with `/frg:decompose`, or keep it whole. Dividing is recommended when the work does not fit into one session or its parts wait for different things outside. Keeping it whole is a normal answer. With fewer than two parts there is nothing to divide and you are only told the numbers. "Divide" ends the run: the spec stays a Draft that nobody builds (`**Scope**: divided` in its header), and `/frg:decompose` starts from the report, the spec and your answers. A choice already recorded is not asked again. Reports and specs from before 1.82.0 may still cover one part of a split (`**This part**:`, `**Scope**: part 1 of <m>`); they go on as they are.
 
 Source: `.claude/storage-rules.md` ("Feature Size")
 
 ### Gate and approval
 
-The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary, every value Forge picked inside one of your answers (with the answer it came from), and, after a split, the commands for the other requests. Once approved, the next command is `/frg:plan` (for a change spec, `/frg:fix`).
+The spec then goes through the spec-gate (see [Independent gates](#independent-gates)) and the approval dialog (see [How you approve](#how-you-approve-a-spec-or-a-plan)). At approval you are also told the spec's summary and every value Forge picked inside one of your answers (with the answer it came from). Once approved, the next command is `/frg:plan` (for a change spec, `/frg:fix`).
 
 Source: `.claude/commands/frg/specify.md` (Phases 4.5 and 5)
 

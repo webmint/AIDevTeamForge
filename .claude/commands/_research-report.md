@@ -14,7 +14,6 @@ Read by `/frg:research` Phase 4. "Phase" and "step" mean those of that command, 
 **Scoped paths**: [the paths Phase 2 searched and the documents whose facts it uses, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
 **Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
 **Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
-**This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]
 **Request (verbatim)**:
 > [the request kept in Phase 1 step 5, word for word; every line prefixed `> `, a blank line as `>`]
 >
@@ -93,7 +92,7 @@ Candidates for `/frg:specify`, not requirements: nothing here is decided or reco
 ### References
 - [each claim a decision will rest on, with its link; `unverified: <claim>` when no source settled it]
 
-## Split
+## Size
 
-[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; after a split, each other request of the split as written in the answer (the recommended option has one), one per line; omit the section otherwise]
+[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; omit the section otherwise]
 ```

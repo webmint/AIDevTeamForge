@@ -22,19 +22,19 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `review-pr` reviews a pull request or a local range of commits, without a spec.
 - `security` is a security review.
 - `audit` is the adversarial audit of the codebase and keeps a findings register.
-- `decompose` splits a large intent into tracker tickets, each ready for `research`.
+- `decompose` divides a large intent into parts, each a feature of its own, and creates them as Jira or GitHub issues.
 - `evaluate` sizes the tickets of a backlog before anyone starts them and names what is unclear.
 - `conduct` is autonomous delivery: one subagent per phase, run by the user.
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (30 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (31 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
 - `_context-maintenance` writes the session state after a task.
-- `_decompose-parts` splits one intent across several repositories.
+- `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub.
 - `_final-review` holds the phases of the final review for `review` and the light path.
 - `_fix-change` holds the steps `fix` uses for a change instead of a bug.
 - `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.

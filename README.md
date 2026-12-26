@@ -66,7 +66,7 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 | `/frg:review-pr 42` | Strict review of a pull request that had no spec; `main...my-branch` reviews local commits. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |
 | `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. In `advisory` mode (`auditGate.mode`) the reasons are printed and no spec is refused. |
-| `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
+| `/frg:decompose "big idea"` | Divides a request too big for one piece of work into parts, and creates them as Jira or GitHub issues after your yes. Forge also offers it when a request turns out too large. |
 | `/frg:evaluate PROJ-1 PROJ-2` | Sizes a backlog before anyone starts: size, reason, likely path, open questions, dependencies. Changes nothing. |
 | `/frg:report-bug "description"` | Saves a bug to `bugs/` for later. |
 | `/frg:refresh-docs` | Updates docs that went stale. |

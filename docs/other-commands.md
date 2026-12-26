@@ -15,7 +15,7 @@ The main feature flow (`/frg:research` → `/frg:specify` → `/frg:plan` → `/
 | "Is this file / folder / my uncommitted work safe?" | `/frg:security` |
 | A periodic second opinion on the whole codebase, or the audit gate says an audit is due | `/frg:audit` or `/frg:audit --since-last` |
 | A pull request that was written without Forge (no spec), or local commits before you push them | `/frg:review-pr <number>`, `/frg:review-pr <base>...<branch>` |
-| A request too large for one feature, to be split into tracker tickets | `/frg:decompose "the intent"` |
+| A request too large for one piece of work, to be divided into parts | `/frg:decompose "the intent"` |
 | A list of tickets, and you want to know how big each one is before anyone starts | `/frg:evaluate <keys, a filter, a file or a list>` |
 | `docs/` has fallen behind the code | `/frg:refresh-docs` |
 
@@ -247,41 +247,49 @@ Source: `.claude/commands/frg/review-pr.md`
 
 ---
 
-## /frg:decompose: split a large request into tickets
+## /frg:decompose: divide a large request into parts
 
-`/frg:decompose` turns a request too big for one feature into a tree of tickets. A **leaf** is one vertical slice the size of one feature, ready to start with `/frg:research`. A **container** (an epic, or a ticket with subtasks) only groups leaves. It reads code but never changes it. A request that is already one feature should go straight to `/frg:research`.
+`/frg:decompose` turns a request too big for one piece of work into a tree of tickets. A **leaf** is one vertical slice the size of one feature, started on its own. A **container** (an epic, or a ticket with subtasks) only groups leaves. It reads code but never changes it.
 
-Input can be an intent in words, a Jira key (build under an existing epic or ticket), a GitHub issue (`#42`, its text becomes the intent), or the path of an earlier `decompositions/` file (to create what a stopped run left out).
+**When.** The work does not fit into one session, or its parts wait for different things outside: an access, a decision, another team. Forge recommends, you decide, and "keep it whole" is a normal answer.
+
+**Who starts it.** You, by typing it, or the session: when your request turns out too large, or when the size check of `/frg:research` or `/frg:specify` fires and you choose to divide. It then takes over what was already found and asked and does not ask it again. It runs in the main session only, because it talks with you.
+
+Input can be an intent in words, a Jira key (build under an existing epic or ticket), a GitHub issue (`#42`, the new issues go under it), a feature directory (`specs/<directory>`, its report and answers are the input), or the path of an earlier `decompositions/` file (to create what a stopped run left out).
 
 ### Step by step, single repository
 
-1. **Context.** It reads the tracker settings (the same keys as `/frg:review-pr`). Under an existing Jira parent, it reads the parent and its children; the parent's level comes from the issue type's hierarchy level, never from its name, and it builds only under an epic or a ticket. If the intent is too vague to name an observable outcome, it asks once (at most four questions).
-2. **A shallow look.** At most 10 files, inside the source folder and the configured search scopes: what already exists, where the seams are, what depends on what. When nothing exists yet (Google sign-in in an app with no users), that absence is recorded as a finding. No deep search and no web research: each leaf's own `/frg:research` does that. If the technology is unfamiliar enough that the slices cannot be named, it stops and recommends `/frg:research` on the whole intent first.
-3. **Slice.** Each leaf must be observable end to end by a user or a consumer (a screen, an endpoint, a CLI), never cut by layer ("the backend leaf"). Work outside this workspace (another repository, provider console setup, secrets, access from another team) is named in the leaf's `Depends on:`, never made a leaf. The first leaf is the thinnest path that works end to end; when nothing exists, it carries the minimum foundation and there is no foundation-only leaf. Each leaf stays under the feature size thresholds (at most 20 acceptance criteria). Leaves name their dependencies and what they leave to other leaves; existing children are kept and not duplicated.
-4. **Shape.** Without a parent: one leaf is not a decomposition (it gives you the `/frg:research` command and stops); two or three leaves are tickets; four or more get an epic. Under an epic the leaves are tickets; under a ticket every leaf is a subtask.
-5. **Write the issues.** Each issue uses a fixed template (leaf: Context, Outcome, Out of scope, Depends on, Open questions; container: Intent, Outcome, Split into, Depends on). Texts are in English, contain no design, and carry no Forge traces (no command names, paths or `file:line`), because people outside the workspace read the tracker. Each leaf must stand on its own, since `/frg:research` reads only the leaf and the issues its `Depends on:` names.
-6. **Review.** You see the current state, the tree and the full text of every issue, then accept, change or cancel.
+1. **Context.** It reads the tracker settings (the same keys as `/frg:review-pr`) and, under an existing parent, the parent and its children. A Jira parent's level comes from the issue type's hierarchy level, never from its name, and it builds only under an epic or a ticket. It asks, one question at a time, only what decides the tree: which parts there are, their order, what each waits for.
+2. **A shallow look**, inside the source folder and the configured search scopes: what already exists, where the seams are, what depends on what. It stops when that is known; how a part will be built is not looked up. When nothing exists yet, that absence is recorded as a finding. If the technology is unfamiliar enough that the slices cannot be named, it recommends `/frg:research` on the whole intent first.
+3. **Slice.** Each leaf must be observable end to end by a user or a consumer (a screen, an endpoint, a CLI), never cut by layer. In a restructuring, where nobody sees a difference, a leaf is a piece after which everything still works and that is worth keeping by itself. Work outside this workspace is named in the leaf's `Depends on:`, never made a leaf; what waits for different outside things goes into different leaves. The first leaf is the thinnest path that works end to end. No leaf fires a size signal of its own. Leaves name their dependencies and what they leave to other leaves; existing children are kept and not duplicated.
+4. **Shape.** Without a parent: one leaf is not a decomposition (you start the whole request and it stops); two or three leaves are tickets; four or more get an epic. Under an epic or a GitHub issue the leaves are tickets; under a Jira ticket every leaf is a subtask.
+5. **Write the issues.** Each issue uses a fixed template (leaf: Context, Outcome, Out of scope, Decided, Depends on, Open questions; container: Intent, Outcome, Split into, Depends on). `Decided:` holds the answers and settled facts that bind this leaf; one that holds for several leaves stands in each, because a leaf is read alone. Texts are in English, contain no design, and carry no Forge traces (no command names, paths or `file:line`), because people outside the workspace read the tracker.
+6. **Review.** You see the current state, the tree and the full text of every issue, then accept, change, keep it whole or cancel.
 7. **Save** `decompositions/YYYY-MM-DD-<slug>.md` at the workspace root, uncommitted.
-8. **Next steps.** The leaves in dependency order with their `/frg:research` commands, marking which can start in parallel and saying plainly when everything waits on one leaf.
+8. **Next steps.** The leaves in dependency order, each with how to start it, marking which can start in parallel and saying plainly when everything waits on one leaf.
 
-### Jira creation
+### Creating the issues
 
-With `ISSUE_TRACKER` set to `jira`, the issues are created **only after your yes**. You give the project key (or it is the parent's), pick the issue type for each level from the project's own types, and the link type is the site's "blocks / is blocked by" pair. The confirmation lists the project, types, number of issues and number of links. Containers are created first, then leaves in dependency order, each with the keys of already-created issues written into its text; dependencies become "blocks" links. Each key and link state is written into the file as it happens. Nothing is ever edited or deleted in the tracker, and a failed call is not retried: the run stops, and `/frg:decompose decompositions/<file>.md` later creates only what is missing. With GitHub or no tracker, the file is the output.
+With `ISSUE_TRACKER` set to `jira` or `github`, the issues are created **only after your yes**. The confirmation lists the project or repository and the number of issues and links. Containers are created first, then leaves in dependency order, each with the keys of already-created issues written into its text. Each key and link state is written into the file as it happens. No issue is ever edited or deleted, and a failed call is not retried: the run stops, and `/frg:decompose decompositions/<file>.md` later creates only what is missing. It first looks for issues with the same title, so that a create whose answer was lost makes no second one.
+
+- **Jira.** You give the project key (or it is the parent's) and pick the issue type for each level from the project's own types; dependencies become links of the site's "blocks / is blocked by" type.
+- **GitHub.** The issues go into the repository of the checkout (wrapper project: of the source folder), through `gh issue create`. Sub-issues and "blocked by" need a `gh` whose `gh issue create --help` lists `--parent` and `--blocked-by`; with an older one these relations stay in the text, and the file records them as not linked.
+- **No tracker.** The file is the output.
 
 ### Several repositories
 
 When `RELATED_WORKSPACES` in the project config lists two or more parts (for example `"backend API=.; web front end=../web-ws; mobile app="`, set by the setup wizard), the run can span repositories:
 
-- It looks into each part's workspace (up to 10 files each), reading the other parts from their integration branch rather than their working tree, without fetching or writing anything there. A part with no path (not installed yet, or not yet created) is judged from its role.
+- It looks into each part's workspace, reading the other parts from their integration branch rather than their working tree, without fetching or writing anything there. A part with no path (not installed yet, or not yet created) is judged from its role.
 - If the intent touches only one other part, it stops and tells you which workspace to run `/frg:decompose` in. If it touches only this workspace, the run is single-repository.
 - A leaf is one part's piece of one capability, end to end for that part's consumer; the part that provides blocks the part that consumes. Every leaf's title starts with its part's role.
 - An **agreement leaf** ("the interface between ... is agreed") comes first whenever parts pass something to each other. Its `/frg:research` in the providing workspace drafts the interface; the owners of the consuming parts amend and accept it, and the agreed text is put into the issue by hand. It goes to no `/frg:specify`.
 - A **check of the whole flow** comes last, depending on every other leaf: it confirms each capability works on the shared environment.
-- The shape is always an epic with tickets, all in one Jira project. Next steps list the leaves per part, with the workspace to run each in, and give `/frg:research "<request>"` instead of a key where a part's tracker settings cannot read the key.
+- The shape is always an epic with tickets, all in one Jira project. Next steps list the leaves per part, with the workspace to run each in, and give the request in words instead of a key where a part's tracker settings cannot read the key. With GitHub the file is the output here, because `#42` means an issue of one repository only.
 
 Under an existing ticket the list of parts is ignored (a subtask has no workspace across repositories).
 
-Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.md`
+Source: `.claude/commands/frg/decompose.md`, `.claude/commands/_decompose-parts.md`, `.claude/commands/_decompose-tracker.md`
 
 ---
 

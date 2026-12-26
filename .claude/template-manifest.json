@@ -47,6 +47,7 @@
       ".claude/commands/_test-rules.md",
       ".claude/commands/_verify-issues.md",
       ".claude/commands/_decompose-parts.md",
+      ".claude/commands/_decompose-tracker.md",
       ".claude/commands/_approval.md",
       ".claude/commands/_fix-change.md",
       ".claude/commands/_fix-docs.md",

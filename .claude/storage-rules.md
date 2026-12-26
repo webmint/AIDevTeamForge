@@ -84,7 +84,7 @@ docs/
 
 ## Feature Size
 
-A large spec is a strong signal that the work should be split into several features. There are no word limits and no hard stop.
+A net for a request that came through too large. No word limits, no hard stop: a signal leads to one question.
 
 | Kind of spec (`**Type**:`) | Signal |
 |---|---|
@@ -94,18 +94,12 @@ A large spec is a strong signal that the work should be split into several featu
 
 The thresholds are starting values, kept as constants in `scripts/forge/spec_lint.py`; the numbers here follow them. The script counts criteria and rows; the agent judges parts and layers.
 
-- **Where**: `/frg:research` after it shows its report, before the save question, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Split" section, the spec's `**Scope**:` line) is not asked again.
+- **Where**: `/frg:research` after it shows its report, before the save question, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Size" section, before 1.82.0 "Split"; the spec's `**Scope**:` line) is not asked again.
 - **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec (at `/frg:research`, a request that names no behaviour change) whose signal is its layers, the parts are its layers.
-- **When a signal fires**: say which signals fired, with the numbers. With two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then the other splits a reasonable team would choose, and "keep it whole" with what that risks. The user decides; "keep it whole" is a valid answer. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
-- **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in order. Every other part goes, in order, into one second request, which gets its own Size Check when it is researched.
+- **When a signal fires**: say which, with the numbers. With two or more parts, ask with `AskUserQuestion`: "divide it with `/frg:decompose`", naming the parts, or "keep it whole", each with what it brings and risks. Dividing is (Recommended) when `/frg:decompose` → "When to divide" holds, else keeping it whole; give the reason. The user decides. With fewer than two parts there is nothing to divide along: say so with the signals, record "whole" and go on.
 - **Autonomous mode** (`_autonomous-mode.md`, point `scope`): never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
-- **Recording the choice**: the options as offered, with the (Recommended) mark and its reason, each other request of a split written out, then the user's answer in the user's words. The intent check sees only this record, so a part it names is answered, not a new question.
-  - `/frg:research`: in the report's "Split" section.
-  - `/frg:specify`: a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record"), holding the same, and the header line `**Scope**: whole, <reason>` or `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes (2 for the recommended option). A choice the report recorded is copied into that entry the same way, options and requests included.
-- **Split**: one feature directory, for the part kept now (this feature). The request is never rewritten.
-  - `/frg:research` saves the report for the part kept: its `**This part**:` field names that part, and its "Split" section lists the other requests of the split, each without this feature's ticket key.
-  - `/frg:specify` writes the spec for the part kept (the report's `**This part**:`), or cuts an existing spec down to it; the Out of Scope lines for the other requests name the `Q-N` answer. The run goes on.
-  - The run that took the answer returns the other requests to the user: in its final message, or, as an autonomous runner, under `follow-ups:`. Each starts as its own feature, with its own ticket when there is a tracker: `/frg:research "<request>"`.
+- **Recording the choice**: the options as offered, then the user's answer in the user's words. `/frg:research`: in the report's "Size" section. `/frg:specify`: a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record"), and the header line `**Scope**: whole, <reason>` or `**Scope**: divided, <date>`; a choice the report recorded is copied the same way.
+- **Divide**: this run ends. `/frg:research` saves its report; `/frg:specify` leaves its spec as it is, a Draft that no gate reviews and nobody builds. Then `/frg:decompose specs/<directory>` starts, with everything found and answered there as its input; as an autonomous runner, commit, return `done` with that command as `next:`, and the conductor starts it.
 
 ## Task File Format
 
@@ -236,7 +230,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:report-bug   → creates bugs/NNN-description.md
 /frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
 /frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
-/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
+/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed); with a tracker, creates issues and their links after confirmation
 /frg:evaluate     → creates decompositions/YYYY-MM-DD-evaluation.md (not committed; standalone, not in workflow chain); changes nothing in the tracker
 /frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
 ```

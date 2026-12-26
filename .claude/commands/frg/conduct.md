@@ -26,14 +26,14 @@ This session runs only the loop:
 3. Accept its result block. Of the run report read only the `## For the register` section, the `Taken without asking:` list (show it whole), for `fix` its `## Outcomes` and two verdicts, and with a blocker the part that names it.
 4. Update the ledger. Runners commit their own output and run reports.
 
-- It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md` and `_review-after-pr.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
-- To the user: a line per phase, in words (`.claude/rules/forge.md` → "Talking to the User"), never `gates:` counts or bare ids.
-- Side work (tracker edits, messages, investigations) goes to a separate session.
+- It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_source-repo.md`, `_review-after-pr.md` and `frg/decompose.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch, before the closing), findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
+- To the user: a line per phase, in words (`.claude/rules/forge.md` → "Talking to the User").
+- Side work (other tracker edits, messages, investigations) goes to a separate session.
 
 ## Task and Roadmap Runs
 
 - **Roadmap run**: the conductor picked a `ROADMAP_FILE` row (empty argument, nothing current), or resumed a **Current** line marked `run: roadmap`. User gates park the spec; "Park and Continue" takes the next eligible row.
-- **Task run**: every other run (a task, `specs/<KEY|NNN>-*`, a **Current** line marked `run: task`). It covers that one spec and never starts another item: after a park, a hold or its end it reports and stops.
+- **Task run**: every other run (a task, `specs/<KEY|NNN>-*`, a **Current** line marked `run: task`). It covers that one spec: after a park, a hold or its end it reports and stops.
 - Every write of **Current** and a resume keep the run kind.
 
 **Asking in a task run**: a user gate (`specify`, `plan`, `pr`), verify's `intent` questions, `ask` lines and the independent review's findings (`review-pr`) are asked at once:
@@ -113,10 +113,10 @@ A runner that ends on an API error is resumed first via `SendMessage`: "resume w
 - **`blocked (existing spec …)`** from research: resume it. **`blocked (no research report)`**: **research** first.
 - **`blocked (crash marker …)`**: another command's or task's marker: STOP 6, naming it.
 - **`blocked (user files: …)`**: ask at once, also in a roadmap run: theirs or the run's? A fresh runner of the phase gets the answer in its Inputs.
-- **`blocked (user gate <point>)`**: `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, and resumes the same runner with the answer (after a park: a fresh one).
+- **`blocked (user gate <point>)`**: `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, and resumes the same runner with the answer (after a park: a fresh one). `next: /frg:decompose …` (`scope`, "divide"): run it here, then end the run.
 - **`follow-ups:`**: tell the user each in one line, to start as its own feature; never start them.
 - **`blocked (intent: <n> questions)`** from verify (STOP 1): asked or parked like a user gate, the questions in the ledger row. Asking: each surface with Include/Exclude, each `ask` line with its options; then a fresh `/frg:verify` runner with the answers, an `ask` line's as `Record first`.
-- **A check in the running app** that waited for the user (a sign-in, "you check it"): `_review-after-pr.md` → "A Check in the Running App", read then.
+- **A check in the running app** that waited for the user: `_review-after-pr.md` → "A Check in the Running App", read then.
 - **`blocked (write refused: <path>)`**: save the content the runner returned verbatim to that path, commit it as `[WIP] Docs: <feature> — <file>`, and resume the runner.
 - **`/frg:verify` files bugs**: a fix round with all its bug files, then `/frg:verify` again. Still failing after 3 verify cycles: STOP 6.
 - **Open items** (`## For the register` in run reports, review Warnings past their round): add every one to the ledger's **Open items**. The closing's run report has the checked list: it replaces them; `local`: show it to the user.
@@ -187,4 +187,4 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 - **Quality**: the closing runner's `quality:` line (from `escapes.md`).
 - **Timing** and **Cost**: after the merge (`local` mode: at the run's end), `python3 scripts/forge/spec-cost.py --by-phase --all-trees --branch <spec branch> --since <start> --until <end>`; copy its `TIMING` line and the total cost.
 - **Context Δ**: `context-guard.py --report` at the end minus the start.
-- **Usefulness rule**: propose a lighter gate when it caught nothing for 3 specs in a row, a stronger one when escapes recur.
+- Propose a lighter gate when it caught nothing for 3 specs in a row, a stronger one when escapes recur.

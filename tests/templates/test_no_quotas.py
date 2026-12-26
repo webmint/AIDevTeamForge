@@ -43,9 +43,6 @@ ALLOWED = {
         ("commands/frg/finalize.md", "Max ~40 lines"),
         ("commands/frg/specify.md", "Max ~40 lines"),
         ("rules/forge.md", "at most ~40 lines and always overwritten whole"),
-        ("commands/_decompose-parts.md", "Read at most 10 files in all"),
-        ("commands/_decompose-parts.md", "at most 10 files per path"),
-        ("commands/frg/decompose.md", "Read at most 10 files in all"),
         ("commands/_docs-run.md", "written once and whole, at most 40 lines"),
         ("commands/_independent-gate.md", "a range spans at most 300 lines"),
         ("commands/_project-docs.md", "more than about 100 source files"),
@@ -84,7 +81,6 @@ ALLOWED = {
         ("commands/_approval.md", "two to four options (the dialog's limit)"),
         ("commands/_plan-checks.md", "rounds of up to 4 questions"),
         ("commands/_specify-checks.md", "rounds of up to 4 questions"),
-        ("commands/frg/decompose.md", "call of at most 4 questions"),
     ],
     "picks a path, no content follows from it": [
         ("commands/_specify-checks.md", "At most 5 source files change"),
@@ -96,7 +92,6 @@ ALLOWED = {
         ("commands/frg/security.md", "50-200 files"),
         ("commands/frg/security.md", "Over 200 files"),
         ("commands/_project-docs.md", "any other area of one or two files"),
-        ("commands/frg/decompose.md", "at most 20 acceptance criteria, fewer than 3 parts"),  # the user decides on a split
     ],
     "the measured size of a step, a task or a wave": [
         ("commands/frg/plan.md", "in 1–3 files"),
@@ -135,7 +130,7 @@ ALLOWED = {
 # what scripts may say with a number, with the reason
 SCRIPTS = {("spec_lint.py", "two to four"): "the options of one dialog question, a limit of the tool"}
 
-GOES = ("extract 3-7 search terms", "List 2-3 alternatives with facts", "Pick 0-5 candidates by meaning",
+GOES = ("Read at most 10 files in all", "extract 3-7 search terms", "List 2-3 alternatives with facts", "Pick 0-5 candidates by meaning",
         "(up to 10 in the first scan)", "up to 2 documents that", "the 2-4 most important from plan.md",
         "[up to 5 items that", "[3-5 sentences: what", "each section 1–5 lines", "usually 8 to 20 points",
         "Read 10-15 representative source files", "in one or two sentences", "Maximum 2 doc references",
