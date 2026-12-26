@@ -18,9 +18,8 @@ Lightweight workflow for diagnosing and fixing small bugs, and for building smal
 ## When to Use /frg:fix, and When a Spec
 
 Use `/frg:fix` when:
-- The bug is small and localized (1-5 files affected)
-- The root cause is likely a single mistake (wrong value, missing check, typo, null reference)
-- No architectural changes are needed
+- The bug has one cause (wrong value, missing check, typo, null reference), in however many files
+- The fix needs no design decision and no architectural change
 - Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
 
 Start a spec with `/frg:research` when:
@@ -74,13 +73,13 @@ Based on the bug description (and `--file` flag if provided):
 
 1. **If `--file` is provided** (or a bug file lists files): read them as the starting point
 2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
-3. Read all files that appear related (up to 10 in the first scan)
+3. Read the files that appear related, until the cause is shown
 4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user, never block: "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
-5. **Read related documentation**: up to 2 documents that `python3 scripts/forge/project-docs.py index --for <affected files>` prints: what the code did when each was checked. What is correct comes from the bug report, the spec and the tests: a document may describe the bug; `stale`: trust the code. None: skip.
+5. **Read related documentation**: the documents that cover the affected files (`python3 scripts/forge/project-docs.py index --for <files>`): what the code did when each was checked. What is correct comes from the bug report, the spec and the tests: a document may describe the bug; `stale`: trust the code. None: skip.
 
 ### 1.3: Scope Check
 
-Estimate the scope of the bug: how many files it likely affects, and whether it requires architectural changes. If more than 5 files or architectural changes:
+Judge the bug's scope. If it has more than one cause, or the fix needs a design decision or an architectural change:
 ```
 This bug appears larger than expected:
 - Estimated files affected: [N]
@@ -92,9 +91,7 @@ Proceed with /frg:fix anyway? (not recommended)
 
 Wait for the user's decision.
 
-Test files the fix adds or updates (its **Test** line) do not count toward the 5-file limit.
-
-**Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
+**Change:** the prompt also fires when the change touches more than 5 files (tests aside), adds a module (a new source file), a table, an endpoint or a dependency, or touches more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:research`; never proceed.
 
@@ -132,7 +129,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Bug**: [user's description]
 **Root cause**: [what is wrong and why]
 **File(s)**: [affected file paths with line numbers]
-**Fix approach**: [1-3 sentences]
+**Fix approach**: [what changes, and how that removes the cause]
 **Copies**: [the copies of the faulty logic (4.1 rule 1's command or search) and which of them the fix changes, their files in **File(s)**, or "none"]
 **Class**: [the class; the count of its siblings, the first 10 (file:line) and which of them this fix covers, their files in **File(s)**, or "no siblings"]
 **Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says); constitution 3.4 says when a test is required]
@@ -140,7 +137,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Risk**: [what could go wrong]
 ```
 
-When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope check again first.
+When the diagnosis shows a second cause or a design decision, run 1.3's scope check again first.
 
 A finding you would close because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md` first; a serious one is asked.
 
@@ -202,12 +199,12 @@ You are fixing a diagnosed bug.
 [As `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Rules
-1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
+1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (when that stays within the files above and their direct consumers) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
 [the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
 10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
 ## Do NOT
-- Change files not listed above, except a shared definition rule 1 extracts (within the 5-file limit) or a file compilation needs
+- Change files not listed above, except a shared definition rule 1 extracts or a file compilation needs
 - Commit (the command commits)
 ```
 
@@ -270,7 +267,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 2. Fill in the **Fixed** date with today's date (YYYY-MM-DD)
 3. Fill in the **Fix Notes** section with:
    - The root cause from Phase 2.4
-   - What was changed, in 1-2 sentences
+   - What was changed
    - The commit reference from Phase 8.1 (wrapper mode: the source commit of 8.1.1, or the source HEAD)
 4. Commit it alone, following the **Commit Convention** in CLAUDE.md: `git add <bug file> && git commit -m "docs: bug — <bug title>"` (the form of the Memory commit, `_implement-pipeline.md` → "Memory")
 
@@ -285,7 +282,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 
 **Bug**: [user's description]
 **Root cause**: [what was wrong]
-**Fix**: [1-2 sentences]
+**Fix**: [what was changed]
 **Class**: [class — siblings found n, fixed n; the rest: file:line each, and their bug files when filed]
 
 [`_implement-pipeline.md` → "Report Block": Changes and Verification]

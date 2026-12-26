@@ -95,7 +95,7 @@ The thresholds are starting values, kept as constants in `scripts/forge/spec_lin
 
 - **Where**: `/frg:research` after it shows its report, before the save question, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Split" section, the spec's `**Scope**:` line) is not asked again.
 - **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec (at `/frg:research`, a request that names no behaviour change) whose signal is its layers, the parts are its layers.
-- **When a signal fires**: say which signals fired, with the numbers. With two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then 1–2 other splits, and "keep it whole" with what that risks. The user decides; "keep it whole" is a valid answer. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
+- **When a signal fires**: say which signals fired, with the numbers. With two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then the other splits a reasonable team would choose, and "keep it whole" with what that risks. The user decides; "keep it whole" is a valid answer. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
 - **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in order. Every other part goes, in order, into one second request, which gets its own Size Check when it is researched.
 - **Autonomous mode** (`_autonomous-mode.md`, point `scope`): never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
 - **Recording the choice**: the options as offered, with the (Recommended) mark and its reason, each other request of a split written out, then the user's answer in the user's words. The intent check sees only this record, so a part it names is answered, not a new question.
@@ -329,7 +329,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ## Description
 
-[What is wrong — 1-3 sentences. Use behavioral description, not line numbers.]
+[What is wrong. Use behavioral description, not line numbers.]
 
 ## Expected Behavior
 

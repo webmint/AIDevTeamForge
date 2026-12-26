@@ -66,7 +66,7 @@ class LaterRounds(unittest.TestCase):
         text = read(COMMANDS, "_approval.md")
         rule = section(text, "### Later Rounds")
         self.assertRegex(rule, r"changed part is the sentence or table cell .* never the whole criterion")
-        self.assertRegex(line(rule, "- **The kinds of section 1**"), r"without its 2 or 3 statements.*comes again only when.*An open Critical always comes back")
+        self.assertRegex(line(rule, "- **The kinds of section 1**"), r"without its statements.*comes again only when.*An open Critical always comes back")
         self.assertIn("No item left: write `No items.` into the file and approve", rule)
         self.assertRegex(line(text, "- **When every item is answered or dropped**"), r"an open Critical the user has not accepted is not approved")
         self.assertRegex(line(rule, "- **An applied answer**"), r"only when it can be read two ways, or contradicts")

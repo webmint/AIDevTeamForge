@@ -94,7 +94,7 @@ Count and fan out this set as in broad mode. The structural lens (Phase 3.5) sti
 ### Narrow mode (`--uncommitted` / file / directory) — simplified pipeline
 
 - **`--uncommitted`**: collect the changed files with `git diff --name-only`, `git diff --cached --name-only` and the new ones with `git ls-files --others --exclude-standard`, under the search scopes, never `audits/`. If no uncommitted changes, stop with: `No uncommitted changes. Use --full or specify a path.`
-- **File path**: read the file (full content even if `:start-end` line range given). If line range specified, mark it as the focus area but include the full file for context. Read up to 3 import-related files for cross-file logic flow.
+- **File path**: read the file (full content even if `:start-end` line range given). If line range specified, mark it as the focus area but include the full file for context. Read the files it imports, or that import it, whose code its logic depends on.
 - **Directory path**: glob source files in the directory, exclude tests/config/assets. If more than 20, prioritize by criticality heuristic (auth, API, data access).
 
 **Pipeline simplifications for narrow mode**:
@@ -177,7 +177,7 @@ Also at:                                         (structural findings only: ever
 
 **Hard rules for the agent**:
 - **Cap at 30 findings.** Self-triage. If you have more, drop the lowest-confidence ones.
-- **The Evidence block must be a literal copy from the file.** Do not paraphrase, do not abbreviate, do not insert `...`. If the relevant code is more than 20 lines, cite the most important 5–10 lines.
+- **The Evidence block must be a literal copy from the file.** Do not paraphrase, do not abbreviate, do not insert `...`. From a long passage, cite the lines that show the defect.
 - **The Line field must point to the first line of the Evidence block in the actual file.**
 - **Every `Also at` entry carries its own verbatim line** from the cited file; Phase 4.2 validates each entry like the Evidence block and drops an entry that fails (the finding stays if its main Evidence holds).
 - If the agent fails partway, it must still write a temp file with `# Status: failed` and a `# Reason: <message>` line, so Phase 4 can detect failure.

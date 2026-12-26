@@ -36,7 +36,7 @@ Inform the user which mode you're using:
 
 ### G-PHASE 1: Interview the User
 
-Since there's no code to analyze, you need to understand the user's intentions. Ask targeted questions using AskUserQuestion. Batch into 2-3 rounds maximum.
+Since there's no code to analyze, you need to understand the user's intentions. Ask targeted questions using AskUserQuestion. Batch them into rounds, and ask while an answer still changes a rule.
 
 #### Round 1: Architecture & Patterns
 
@@ -237,7 +237,7 @@ Scan the full source tree and identify:
 
 #### 1.2: Pattern Extraction
 
-Read 10-15 representative source files across different parts of the codebase and extract:
+Read representative source files across different parts of the codebase, until a further one shows no new pattern, and extract:
 - **Naming conventions**: camelCase vs snake_case, file naming, component naming
 - **Import patterns**: Barrel exports, path aliases, relative vs absolute imports
 - **Error handling style**: How are errors created, propagated, and displayed?

@@ -56,7 +56,7 @@ For each signal, pick the research tool:
 - Context7 first (`resolve-library-id` → `query-docs`); WebSearch when it has no docs for the library
 
 **For comparing alternatives or architectural decisions:**
-- WebSearch: 2-3 alternatives with pros and cons; for a library, its maintenance, size and adoption
+- WebSearch: each alternative a reasonable team would choose here, with pros and cons; for a library, its maintenance, size and adoption
 
 **For every signal:** verify the external API contracts and limits the plan relies on.
 

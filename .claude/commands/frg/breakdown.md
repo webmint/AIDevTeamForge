@@ -115,7 +115,7 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 - **Produces (postconditions)**: What must be true in the codebase after this task completes. `/frg:implement` checks them.
 
 **Rules**:
-- 2-5 items per section, each verifiable by reading the source file.
+- An item belongs when the task cannot start or is not done without it, and reading the source file proves it.
 - Reference **identifiers that appear literally in the source** (`get cartTotals()`, not "has a getter"), never line numbers.
 - Good contracts:
   - `src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`
@@ -124,7 +124,7 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 ### Doc Reference Rules
 
 Context docs (what the agent needs beyond the task description) come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>` (one marked `stale` is named with that word: the code wins); a self-contained task (new types, isolated logic) needs none.
-- **Maximum 2 doc references per task**, each with the sections the task needs (`docs/features/auth.md` (Contracts, Rules)) or whole; a further one (path and heading) goes in the task description
+- **A doc reference** belongs when the task would go wrong without it, with the sections it needs (`docs/features/auth.md` (Contracts, Rules)) or whole
 
 ### Review Checkpoint Placement
 

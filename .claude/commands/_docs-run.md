@@ -101,4 +101,4 @@ Before either, the user makes sure that none of its agents still runs, in anothe
 [Only what your documents do not already say: tight or circular coupling, complex or risky places, departures from `constitution.md`, each with its file]
 ```
 
-- Then return two or three lines and nothing more: the documents done, what could not be done, the path of the report. Only when the write is refused, return the whole report instead.
+- Then return only this: the documents done, what could not be done, the path of the report. Only when the write is refused, return the whole report instead.

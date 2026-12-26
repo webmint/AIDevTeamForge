@@ -37,12 +37,12 @@ Skip when `SOURCE_ROOT` is `.`. Otherwise this is a wrapper project: Phase 1 che
 Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the audit gate counts finished features by it, `auditGate.mergedSpecMarker`). It runs before the squash, which needs the `[WIP]` history. An existing `summary.md` is overwritten.
 
 1. **Change data**: `git diff --stat <feature base>..HEAD` and `git log --oneline <feature base>..HEAD`; in wrapper mode also `git -C "$SOURCE_ROOT" diff --stat <source base>` and `git -C "$SOURCE_ROOT" log --oneline <source base>..HEAD` (skip these when the source has nothing to squash). The changed files are Phase 1 step 4's.
-2. **Write** (read `.claude/commands/_writing.md` → "Reports" first) in this format, each section 1–5 lines; omit a section that would be empty:
+2. **Write** (read `.claude/commands/_writing.md` → "Reports" first) in this format, each section only what its reader must learn; omit an empty one:
    ```markdown
    ## Feature Summary: [<KEY|NNN> — feature name]
 
    ### What was built
-   [2-3 sentences: what the user gets, not implementation details]
+   [what the user gets, not implementation details]
 
    ### Changes
    - Task 1: [title] — [1-line what it did]
@@ -52,7 +52,7 @@ Writes `specs/[feature]/summary.md`, the PR-ready record of the feature (the aud
    [Total: X files changed, Y insertions, Z deletions]
 
    ### Key decisions
-   - [Decision area]: [what was decided and why — the 2-4 most important from plan.md]
+   - [Decision area]: [what was decided and why, from plan.md: those a pull request reader must know]
 
    ### Deviations from plan
    - Task [N]: [what deviated and why — only from Completion Notes]
@@ -165,13 +165,13 @@ List the remaining hits in the Phase 4 summary under "Pre-scaffolding notes left
 ## PHASE 3: Feature Squash
 
 ```
-python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat([feature-name]): [spec title — 1-2 sentences from spec overview]"
+python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat([feature-name]): [spec title — what it does, from the spec overview]"
 ```
 The message follows the **Commit Convention** section in CLAUDE.md (format and attribution rules). With the options of Phase 1, if any.
 - `pushed`: some of the commits are on a remote, as last fetched; they stay as they are. Warn the user: "WIP commits are pushed already: no squash, to keep shared history. Consider an interactive rebase before the PR."
 - Exit 1: nothing was changed; show its lines (a hook's refusal among them) and stop. Exit 2: git failed; show its message and stop. Run again, `/frg:finalize` goes on from here.
 
-**Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with `--feature specs/<directory>` and the first 1–2 sentences of the spec overview (Phase 1 step 1) as the description.
+**Source repo squash** (wrapper mode only): read `.claude/commands/_source-repo.md` and run its "Squash" with `--feature specs/<directory>` and what it does, from the spec overview (Phase 1 step 1), as the description.
 
 ## PHASE 3.5: Close Session State
 
@@ -198,10 +198,10 @@ Tasks completed this session: 0
 - Next: push the branch(es) and open the PR; then any deploy or runtime check that `summary.md` or `verification.md` lists as pending
 
 ## Open Follow-ups
-- [up to 5 items that the feature's summary.md / verification.md / review.md mark deferred or open, each with its file pointer; "None" if there are none]
+- [what summary.md / verification.md / review.md mark deferred or open and the next session must know, each with its file pointer; "None" if there are none]
 
 ## Active Constraints
-- [up to 3 constraints that outlive this feature; omit the section if there are none]
+- [the constraints that outlive this feature; omit the section if there are none]
 ```
 
 Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".

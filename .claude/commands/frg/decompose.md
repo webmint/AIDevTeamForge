@@ -90,7 +90,7 @@ Each new issue uses exactly one of two templates. Every section is present, in t
 ### <n>. <Ticket | Subtask>: <the outcome: one sentence of what a person can observe>
 
 Context: <one line on the whole intent>; part of <the parent's title, when there is one>
-Outcome: <1–3 checkable statements of what works after this issue>
+Outcome: <checkable statements of what works after this issue>
 Out of scope: <what this leaf leaves to which other leaf>
 Depends on: <other leaves; outside work>
 Open questions: <what the requester or the client must decide ("only the company's email domain?"); not questions for the developer>

@@ -14,7 +14,7 @@ Each `decompose.md` line below is replaced by the rule named after it, in a run 
 - PHASE 3 "End to end": "A leaf whose only outcome is internal … is not a leaf" and "Leaves are never cut by layer", for the agreement leaf and across parts → "Slicing Across Parts", "The Agreement Leaf".
 - PHASE 3 "Thinnest path first": its first sentence and "there is no foundation-only leaf", for the agreement leaf → "Slicing Across Parts".
 - PHASE 3 "Shape": the counts and subtasks → "Shape and Texts".
-- PHASE 4, the leaf template: "1–3 checkable statements", for the agreement and the check → "The Agreement Leaf", "The Check of the Whole Flow"; "Without a parent, `Context:` ends after the intent" → "Shape and Texts".
+- PHASE 4, the leaf template: "checkable statements", for the agreement and the check → "The Agreement Leaf", "The Check of the Whole Flow"; "Without a parent, `Context:` ends after the intent" → "Shape and Texts".
 - PHASE 5 item 2: "indented under its container" → "Shape and Texts".
 - PHASE 6 "Current State": its `file:line` → "Shape and Texts".
 - PHASE 8: "`/frg:research <KEY>` for a leaf with a key", and its order → "Jira, Next Steps, Resume".
@@ -70,7 +70,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 
 - **One per epic**, when two or more parts pass something to each other (calls, events, shared data). None when they do not.
 - **Its fixed summary**: `<role>: the interface between <the roles it covers, separated by commas, the last after "and"> is agreed` (`backend API: the interface between backend API, web front end and mobile app is agreed`).
-- **Its `Outcome:`** has no 1–3 limit: one `- ` item per boundary. In words, what must be agreed: each boundary between two parts (which part gives what to which), and for each, the calls or events, the data, the configuration and secrets each side needs, and who owns each. No shapes and no fields: those are the agreement's own work. "No design" (PHASE 4) stays.
+- **Its `Outcome:`** is one `- ` item per boundary. In words, what must be agreed: each boundary between two parts (which part gives what to which), and for each, the calls or events, the data, the configuration and secrets each side needs, and who owns each. No shapes and no fields: those are the agreement's own work. "No design" (PHASE 4) stays.
 - **Its `Out of scope:`** says that building any of it belongs to the parts' own leaves.
 - **It blocks every leaf that uses an interface it covers**, not only each part's first leaf: a leaf that does not name it in `Depends on:` never sees it. It comes first in every `Depends on:` that names it, so it is never past the five issues `/frg:research` reads.
 - **Where it starts**: in the workspace of the part that provides most of the interfaces (usually the back end); its role prefix names that part. The user can move it at the review.
@@ -80,7 +80,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 ## The Check of the Whole Flow
 
 - When the tree has leaves in two or more parts: a last leaf with the fixed summary `<role>: the whole flow works on the shared environment`, `<role>` being this workspace's role. It depends on every other leaf.
-- **Its `Outcome:`** has no 1–3 limit: one `- ` item per capability, its user-visible outcome, checkable on the shared environment.
+- **Its `Outcome:`** is one `- ` item per capability, its user-visible outcome, checkable on the shared environment.
 
 ## Shape and Texts
 

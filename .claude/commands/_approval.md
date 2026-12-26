@@ -26,14 +26,14 @@ Write them to `<dir>/gates/<a>-items.md` before the reader's version. They are w
 - **A value only the user knows** (`_specify-checks.md` → "Open, asked"): a `value` item for each Open Question (spec) or row that is the user's to give (plan), with that section's two options and no default; the user types the value.
 - **Spec, destructive behaviour**: each behaviour the spec states that deletes, overwrites, unticks or clears what the user entered or saved, or moves money or stock, and that no user answer in `history.md` already decided. The default is the option that loses none of the user's data.
 - **Plan, stored data**: each Build Order step that deletes stored data or changes it with no way back (rows, a column, a table, files), also one the spec asks for, unless a user answer in `history.md` already names it. The context says what is lost and what backup the plan takes. The default is the option that keeps the data (leave the column unused, archive the rows).
-- **2 or 3 statements** about the behaviour, chosen where a wrong reading costs the most: a destructive behaviour, money or stock, a reversal of earlier behaviour. Each is phrased as a fact ending "…: correct?".
+- **Statements** about the behaviour, one wherever a wrong reading would be costly and no item above asks it: a destructive behaviour, money or stock, a reversal of earlier behaviour. Each is phrased as a fact ending "…: correct?".
 
 Format, one block per item, keys in English and the text in the user's language:
 
 ```
 ## Item 1
 Kind: question | copy | value | statement
-Context: <two or three sentences: what happens, to what, and why it is asked; the reader's version section in brackets>
+Context: <what happens, to what, and why it is asked; the reader's version section in brackets>
 Axis: <copy items only: the axis of change and its evidence>
 Ask: <the question, or the statement>
 - <the default> (Recommended; not in a `value` item)
@@ -54,7 +54,7 @@ Write `<dir>/gates/<a>-reader.md`, in the language the user writes in. It is wha
 
 - **Complete**: every acceptance criterion, decision and the option not taken, exclusion, risk and kept copy. Nothing is left out because it is technical; it is explained instead.
 - **Words first**: an item's code (`AC-3`, `DEC-14`) comes only in brackets after the words it stands for. No `file:line`; a code name only where the reader needs it to recognise the thing, after a word saying what it is. Each term the reader may not know is explained once.
-- **Why with what**: each decision says what was chosen, what else was possible, and why, in one or two sentences.
+- **Why with what**: each decision says what was chosen, what else was possible, and why.
 - **Spec sections**: what a user can do after this; every behaviour, grouped by screen or flow; what it does not do; dangerous actions (every behaviour that deletes anything or that the item "Spec, destructive behaviour" describes, decided or not; one line each, with its consequence); decisions and choices (the user's earlier answers marked as theirs); risks.
 - **Plan sections**: the shape of the change (the modules and how they connect); what is reused and what is new, and why; the copies it keeps, with their count; every design decision with the option not taken; the order of the work (the Build Order); risks.
 - **Nothing more**: it states no behaviour, order or limit that the artifact does not state.
@@ -84,7 +84,7 @@ With the round's last answer, before any change, keep the version it asked about
 ### Later Rounds
 
 A changed part is the sentence or table cell that an answer or a fix changed, never the whole criterion, row or section around it. Bring the reader's version up to date and write the items file anew, with everything the changed parts raise in one round:
-- **The kinds of section 1**, without its 2 or 3 statements. An answered item or a confirmed statement comes again only when something other than that answer changed the text it was about. An open Critical always comes back, also after "fix it now", until a re-check closes it or the user accepts it.
+- **The kinds of section 1**, without its statements. An answered item or a confirmed statement comes again only when something other than that answer changed the text it was about. An open Critical always comes back, also after "fix it now", until a re-check closes it or the user accepts it.
 - **An applied answer** is no item. It comes back as a statement only when it can be read two ways, or contradicts the code or another answer; the context names both sides.
 - **A fix that no review has covered** is no item for that reason; the gate result names it.
 

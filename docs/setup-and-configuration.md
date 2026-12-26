@@ -236,7 +236,7 @@ It works in four steps:
 From 50 source files on, `/frg:onboard` keeps the run in files, so that the prompts and reports of many agents do not fill your session. The folder is `.docs-run/` at the project root; it ignores itself in git and is deleted when the run is finished.
 
 - `plan.md` holds the whole plan, written once: the project brief, the instructions, and a section for each agent with its documents and the earlier texts about them. An agent's prompt is a few fixed lines that point there.
-- `agent-<n>.md` is the report of one agent, written as its last action. Your session gets two or three lines and reads only two sections of each report: what was not covered, and what belongs in memory and is in none of the documents. The last agent reads the reports itself.
+- `agent-<n>.md` is the report of one agent, written as its last action. Your session gets only what was done, what was not and the path, and reads only two sections of each report: what was not covered, and what belongs in memory and is in none of the documents. The last agent reads the reports itself.
 
 **Compacting.** Once the agents are launched, you can run `/compact` at any time, also while they work, and the command goes on from the files: an agent has finished when its report is there, a running one is left alone, a missing one is launched.
 

@@ -32,7 +32,7 @@ This phase makes the list of files; the agents read them.
 
 ### If file path provided:
 1. The target file, with the line range when one is given
-2. Up to 3 related files for data flow context: what it imports, what imports it
+2. The related files its data flows through: what it imports, what imports it
 
 ### If directory provided:
 1. Glob all source files in the directory (exclude test files, config files, assets)
@@ -76,7 +76,7 @@ Launch the **security-reviewer** agent with:
 3. MEMORY.md security-related entries
 4. Related files for data flow context (if file mode)
 5. With a line range: "Review lines <start>-<end> of <file>: report only findings in these lines or caused by them. Read the rest of the file for context."
-6. Instruction: "Read the listed files and review them for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read up to 3 related files it passes through (file mode: the related files given)."
+6. Instruction: "Read the listed files and review them for security vulnerabilities. Check all categories from your Security Review Checklist. Report findings with severity, file:line references, and a specific remediation for every finding. Trace user input from its entry point to storage and output; read the related files it passes through (file mode: start from the ones given)."
 
 ### Full codebase mode
 
@@ -126,7 +126,7 @@ In every mode, an agent that failed, or returned no report, leaves its files not
 
 ### Summary
 - Critical: N | High: N | Medium: N | Info: N
-- Top priorities: [top 3 findings, exploitable before theoretical]
+- Top priorities: [the findings to fix first, exploitable before theoretical]
 
 Next: [with findings: "nothing was saved. Fix one now with `/frg:fix "<finding, file:line>"`, or keep it for later with `/frg:report-bug "<finding>" --file <file>`"]
 ```

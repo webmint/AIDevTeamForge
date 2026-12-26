@@ -45,7 +45,7 @@ The `**Depends on**` field (Phase 1 step 9), when present, is constraints this w
 
 ### Step 1: Keyword Extraction
 
-From the request (with the issue folded into it), extract 3-7 search terms to start; add a term whenever the search finds a concept the first terms missed:
+From the request (with the issue folded into it), extract the search terms. A term belongs when the code it finds could change the result; add one whenever the search finds a concept the first terms missed:
 - Technical terms (e.g., "cache", "WebSocket", "auth")
 - Domain concepts (e.g., "payment", "notification", "user role")
 - Library/tool names (e.g., "Redis", "Socket.io", "JWT")
@@ -108,7 +108,7 @@ For each signal detected, choose the appropriate tool:
 
 **For comparing alternatives or architectural patterns:**
 - Use WebSearch for the alternatives in use and their current status
-- List 2-3 alternatives with facts about each (the checks below), without picking one
+- List each alternative a reasonable team would choose here, with facts about it (the checks below), without picking one
 - Check: maintenance status, community adoption, compatibility with project stack
 
 Keep it concise: facts about each alternative, not an evaluation
@@ -142,7 +142,7 @@ Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full 
 
 ## Summary
 
-[3-5 sentences: what the request touches, what already exists for it (definitions and copies), and the constitution rules that apply; no direction]
+[What the request touches, what already exists for it (definitions and copies), and the constitution rules that apply; no direction]
 
 ## Codebase Findings
 
