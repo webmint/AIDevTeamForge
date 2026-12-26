@@ -86,14 +86,14 @@ Source: `.claude/commands/frg/setup-wizard.md` (Step 0, "Wrapper Mode", 3.7), `.
 ./update.sh --force /path/to/project      # apply without asking
 ```
 
-Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat.
+Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat. What the first run had found for you is kept in `.claude/.update-backup/open.jsonl` until a run finishes, so no question is lost.
 
 ### What it shows before changing anything
 
 1. **Versions.** The Forge version (from the manifest), the project's version (from `.claude/template-version`) and the path. If they are equal, it asks whether to continue anyway.
 2. **Changelog.** Where to read what changed since the project's version.
 3. **Config migrations** (below), if any apply.
-4. **The plan**: how many files are added, replaced and removed. With `--dry-run` it is one line per file with what will happen to it.
+4. **The plan**: how many files are added, replaced and removed. With `--dry-run` it is one line per file with what will happen to it, and the same merge runs on a copy, so you also see what would be refused and in which files you would be asked.
 
 With `--dry-run` it stops here and changes nothing. Otherwise it asks "Apply these changes?" (unless `--force`).
 
@@ -105,7 +105,7 @@ With `--dry-run` it stops here and changes nothing. Otherwise it asks "Apply the
 - **The old single `AGENT_MODEL` key** becomes the three tier keys `MODEL_THINK` (the old value), `MODEL_DO` and `MODEL_VERIFY` (both `sonnet`).
 - **A missing `DEFAULT_BRANCH`** is detected from the remote's default branch, else from local `main`, `master` or `develop`, else set to `main`.
 - **Values that still contain `{{PLACEHOLDER}}` text** are reported, because they would not substitute correctly.
-- **Moved commands** (an update from before the commands moved to `.claude/commands/frg/`): a wrapper install's `WRAPPER_MODE_SECTION` gets the new slash names, and in `.claude/quality-profile.json` every `enforcementMap.gateFiles` or `lintConfigs` entry that is exactly an old command path gets its new path. The original goes to the backup folder; no other value in it changes.
+- **Moved commands** (an update from before the commands moved to `.claude/commands/frg/`): a wrapper install's `WRAPPER_MODE_SECTION` gets the new slash names, and in `.claude/quality-profile.json` every `enforcementMap.gateFiles` or `lintConfigs` entry that is exactly an old command path gets its new path. No other value in it changes.
 
 Keys added in later versions that have a default (the delivery keys, the pull request keys) need no migration: a missing key means its default.
 
@@ -115,7 +115,7 @@ The manifest `.claude/template-manifest.json` sorts every file into a category:
 
 | Category | Examples | What `update.sh` does |
 |----------|----------|------------------------|
-| **Forge-owned** | Every command in `.claude/commands/frg/` and the shared parts in `.claude/commands/`, `.claude/rules/forge.md`, `.claude/storage-rules.md`, the manifest, the checksum file, everything under `.claude/hooks/forge/`, `.claude/templates/` and `scripts/forge/`, `scripts/chrome-devtools-mcp.sh`, and the agents marked `# Forge-owned` in `.claude/agents/` (not installed when your project has its own agent of that name) | Overwritten with the new version (backed up first if you edited it, see below); added if missing |
+| **Forge-owned** | Every command in `.claude/commands/frg/` and the shared parts in `.claude/commands/`, `.claude/rules/forge.md`, `.claude/storage-rules.md`, the manifest, the checksum file, everything under `.claude/hooks/forge/`, `.claude/templates/` and `scripts/forge/`, `scripts/chrome-devtools-mcp.sh`, and the agents marked `# Forge-owned` in `.claude/agents/` (not installed when your project has its own agent of that name) | Overwritten with the new version (see below); added if missing |
 | **Derived from templates** | The other agents in `.claude/agents/`, `CLAUDE.md` | Merged, keeping your text (see below). Only agents the project already has are updated; new agent templates are not added. To add one, copy `.claude/templates/agents/<name>.template.md` to `.claude/agents/<name>.md` and fill its placeholders from `.claude/project-config.json` |
 | **Forge hooks in settings** | The Forge entries in `.claude/settings.json` | Every hook entry whose command points into `.claude/hooks/forge/` is removed and the current Forge set is added; your own hooks stay untouched. An entry of Forge's that you had changed is named at the end. Skipped when `settings.json` does not exist yet (the wizard does the first merge) |
 | **Merged files** | `.mcp.json`, `.gitignore` | `.mcp.json`: new MCP servers are added, your existing ones win on any conflict. `.gitignore`: lines missing from yours are appended. If the file does not exist, it is copied |
@@ -136,34 +136,35 @@ For each Forge-owned file, `update.sh` decides:
 
 - **Missing** in the project: added.
 - **Identical** to the new version: left alone.
-- **Matches its recorded checksum**: you did not edit it, so it is simply overwritten.
-- **Differs from its recorded checksum**: you edited it. It is copied to `.claude/.update-backup/<old>-to-<new>-<timestamp>/` first, then overwritten.
-- **No checksum recorded** (installed before 1.29.0) and different: treated like an edit, backed up, then overwritten.
+- **Matches its recorded checksum**: you did not edit it. It is overwritten.
+- **Differs from its recorded checksum**: you edited it. It is overwritten, and named in [the file for what is left](#finishing).
+- **No checksum recorded** (installed before 1.29.0) and different: treated like an edit.
 
-The plan says how many files will be backed up. Your edits to Forge-owned files do not survive an update; the backup is there so you can re-apply them, and [the file for what is left](#finishing) names each file you had really edited.
+**Every file the update changes or removes**, agents, `CLAUDE.md` and settings included, is first copied to `.claude/.update-backup/<old>-to-<new>-<timestamp>/`. Your edits to Forge-owned files do not survive an update; the copy is there so you can re-apply them.
 
-**Local edits you want to keep.** Forge overwrites its own files on every update and backs up a file you edited. When an edit is deliberate, list the file in `.claude/forge-local-edits` (one path from the project root per line, `#` starts a comment). The dry run then shows `KEEP`, and the update merges Forge's changes into your file. When both changed the same lines, your file stays as it is, the attempt with both sides marked goes to the backup folder, and the next update offers the missed change again. The text your edit started from is read from the Forge repository's release tags the first time and saved under `.claude/.baseline/` afterwards; when that copy was changed later, the shipped text nearest to it is used.
+**Local edits you want to keep.** Forge overwrites its own files on every update. When an edit is deliberate, list the file in `.claude/forge-local-edits` (one path from the project root per line, `#` starts a comment). The dry run then shows `KEEP`, and the update merges Forge's changes into your file. When both changed the same lines, your file stays as it is, the attempt with both sides marked goes to the backup folder, and the next update offers the missed change again. The text your edit started from is read from the Forge repository's release tags the first time and saved under `.claude/.baseline/` afterwards; when that copy was changed later, the shipped text nearest to it is used.
 
-**Files Forge removed.** The manifest's `removed` list names each file an earlier version installed that Forge no longer ships, the release that removed it, and where it moved, if it did. `update.sh` removes only those files, never one just because the new version lacks it, so your own commands in `.claude/commands/` stay. After that release it removes a listed file only when it is exactly one Forge once shipped (a leftover of an update made by hand). Before it, it removes a listed file only when the project's version is older than that release (or unknown), so the list never takes a file you add later under the same name. An unedited file is removed; an edited one, or one with no recorded checksum, is backed up first, and the file for what is left says where the command now lives so you can carry the edit over. The new files are copied before the old ones are removed. `install.sh` removes nothing; run `update.sh` on an existing project.
+**Files Forge removed.** The manifest's `removed` list names each file an earlier version installed that Forge no longer ships, the release that removed it, and where it moved, if it did. `update.sh` removes only those files, never one just because the new version lacks it, so your own commands in `.claude/commands/` stay. After that release it removes a listed file only when it is exactly one Forge once shipped (a leftover of an update made by hand). Before it, it removes a listed file only when the project's version is older than that release (or unknown), so the list never takes a file you add later under the same name. For an edited file, or one with no recorded checksum, the file for what is left says where the command now lives so you can carry the edit over. The new files are copied before the old ones are removed. `install.sh` removes nothing; run `update.sh` on an existing project.
 
 ### Three-way merge for agents and `CLAUDE.md`
 
 Agents and `CLAUDE.md` are generated from templates and then extended for your project, so they cannot simply be overwritten. `update.sh` compares three texts: your file, the template text it started from, and the new template filled with the values from `project-config.json`. If a `{{PLACEHOLDER}}` remains unfilled, the file is skipped with a warning.
 
-**What it started from** is a text Forge really shipped, read from the Forge repository's git history: the version most like your file. The saved **baseline** (`.claude/agents/.baseline/<agent>.md`, `.claude/.baseline/CLAUDE.md`; `/frg:setup-wizard` writes the first ones) says which version to begin at and which values the placeholders had. Its other text is not trusted: a rename in the whole repository changes baselines too, and a line of yours in it would pass for Forge's. From an archive or a shallow clone of Forge there is no history, and the baseline is used as it is.
+**What it started from** is a text Forge really shipped, read from the Forge repository's git history. The saved **baseline** (`.claude/agents/.baseline/<agent>.md`, `.claude/.baseline/CLAUDE.md`; `/frg:setup-wizard` writes the first ones) says which version that is and which values the placeholders had. Its text is not used itself: a rename in the whole repository changes baselines too, and a line of yours in it would pass for Forge's. Where a baseline is no text Forge shipped, the places it differs in go into the question at the end. A file without a baseline starts from the shipped text nearest to it, and Forge lines it lacks are asked about; one that is like none of them (your own agent of that name) stays and is named.
 
-**What happens to each line:**
+**What happens to each place:**
 
-- A line Forge once shipped, in any version, follows the template: reworded, or gone.
-- A line of yours stays, always. Forge's new lines come beside it, a numbered list is numbered anew where the merge left a gap.
-- A line that you and Forge both changed takes both changes when they are in different places of it; in a `tools:` line the additions and removals of both count.
-- When both changed the same place, **your line stays**, and the pair is put to you in the one question at the end.
-- A line you deleted stays deleted.
-- A value you changed in the file stays; a value changed only in `project-config.json` arrives, and the report shows the lines it replaced.
+- **The template did not change:** the file stays byte for byte.
+- **Only you changed it:** it stays as you have it, also when you deleted, moved or repeated a line of Forge's.
+- **Only Forge changed it:** Forge's change arrives.
+- **Both changed it:** your text stays whole, and the pair is put to you in the one question at the end. The same when Forge's change would leave a line of yours under another heading or list item, for example when Forge drops a section you added a line to.
+- **A value** changed only in `project-config.json` arrives, and the report shows the lines it replaced; one you changed in the file stays.
 
-No conflict mark is ever written, and the baseline moves on with every update. Before it writes, the merge looks for each of your lines in the result; if one were missing, it would leave the file alone and say so.
+No line is ever put together from both sides, with one exception: a `tools:` line gets the additions and removals of both, and is shown to you. No conflict mark is ever written.
 
-**Without a baseline** it saves the new template as the baseline and leaves your file unchanged. From the next update on, merges work.
+**The last check.** Before it writes, the merge compares every line of yours with the result: how often it is there, its order, the heading, list item and code block it stands in, braces, fences and blank lines included. If one is missing or moved, nothing is written and the file is named in the list at the end.
+
+**From an archive or a shallow clone** of Forge there is no history to compare with: agents, `CLAUDE.md` and checklists stay as they are and are named at the end. Run the update again from a full clone.
 
 ### Forge's rules move out of `CLAUDE.md`
 
@@ -173,7 +174,7 @@ No conflict mark is ever written, and the baseline moves on with every update. B
 - **Your own lines stay** where they are, under their heading. When `forge.md` has a rule on the same thing, both texts are put to you side by side in the one question at the end: Claude would read both, and they may contradict each other. This is asked once.
 - **You had deleted a rule** that `forge.md` still has: it is named once in the same place.
 
-A section of your own that only shares a name with one of these ("Artifact Storage", say) is left alone. `CLAUDE.md` is backed up first, and gets one line that points to `forge.md`. "Shipped" is read from the Forge repository's git history, so run `update.sh` from a clone; from an archive or a shallow clone the project's baseline stands in for it. Running the update again changes nothing more.
+A section of your own that only shares a name with one of these ("Artifact Storage", say) is left alone. `CLAUDE.md` is backed up first, and gets one line that points to `forge.md`. "Shipped" is read from the Forge repository's git history, so run `update.sh` from a clone; from an archive or a shallow clone nothing moves. Running the update again changes nothing more.
 
 When git ignores `.claude/rules/forge.md` in your project, `install.sh` and the update that adds the file say so: a teammate's clone and a new worktree would not have the rules.
 
@@ -183,11 +184,11 @@ If your `CLAUDE.md` says commits must carry no AI attribution, `settings.json` a
 
 ### Finishing
 
-The last thing you see is one numbered list with what is left for you: close open sessions when Forge's agents changed; trust the folder, when `~/.claude.json` says you have not (Claude Code ignores a project's permission rules until then); one sentence to give Claude; look at `git diff` and commit.
+The last thing you see is one numbered list with what is left for you: the files that were not updated, each with the reason; close open sessions when agents changed; trust the folder, when `~/.claude.json` says you have not (Claude Code ignores a project's permission rules until then); one sentence to give Claude; look at `git diff` and commit.
 
 That sentence points to `to-finish.md` in the backup folder, written only when something is left. It has at most three parts:
 
-1. **Repairs, without a question.** The places in your own files that still use a command, a path or a heading that Forge renamed or removed, by file and line, and rows of your enforcement map whose text is gone from Forge's files. The update lists them and does not change them, because the text is yours. Finished work (specs, bugs, audits, decisions, change logs) is not searched.
+1. **Repairs, without a question.** The places in your own files that still use a command, a path or a heading that Forge renamed or removed, by file and line, and rows of your enforcement map whose text is gone from Forge's files. The update lists them and does not change them, because the text is yours. Finished work (specs, bugs, audits, decisions, change logs) and `.claude/memory/` are not searched; a file that cannot be read is named.
 2. **Files of `.claude/forge-local-edits` that did not merge**, with what to do.
 3. **One question** over everything where your text and Forge's are about the same thing: rules, lines of agents, checklist items, edits of yours in Forge's own files, settings that no longer fit. Yours stays everywhere. Claude reads the pairs, drops those that need no decision and asks about the rest in one message; without an answer nothing changes. Only checklist pairs without an answer are named again by the next update.
 
@@ -259,7 +260,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
 | `delivery-status.md` | The autonomous conductor's ledger | No (local ignore list) |
 | `.gate-logs/<name>.log`, `.gate-logs/gate-timing.tsv` | Full output of every check run through `gate.sh`, and one timing line per check | No (ignored) |
-| `.update-backup/<old>-to-<new>-<time>/` | Your edited Forge files, saved by `update.sh` before overwriting | No (ignored) |
+| `.update-backup/<old>-to-<new>-<time>/` | Every file `update.sh` changed, as it was before | No (ignored) |
 
 Projects that set `decisionRecords` in `quality-profile.json` also keep one decision file per unit of work, in the folder that setting names.
 

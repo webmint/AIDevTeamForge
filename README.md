@@ -120,11 +120,11 @@ When the template gets a new version, update a project that already uses it:
 ./update.sh /path/to/your-project             # apply
 ```
 
-Your own work is kept:
+Your own work is kept, and every file is copied to `.claude/.update-backup/` before it changes:
 
 | Files | On update |
 |-------|-----------|
-| Commands, Forge's rules (`.claude/rules/forge.md`), scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. A file you edited is backed up first to `.claude/.update-backup/`. |
+| Commands, Forge's rules (`.claude/rules/forge.md`), scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. |
 | `CLAUDE.md`, agents | Merged: template changes applied, every line of yours kept. |
 | `constitution.md`, memory, specs, docs | Never touched. |
 | `project-config.json` | Missing keys are added, only after you confirm. |
