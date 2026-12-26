@@ -1,6 +1,6 @@
-"""Tests for tools/own_agent.py (stdlib unittest; Python 3.9+).
+"""Tests for .claude/hooks/forge/own_agent.py (stdlib unittest; Python 3.9+).
 
-Run: python3 -m unittest discover -s tests/tools -v
+Run: python3 -m unittest discover -s tests/hooks -v
 """
 import os
 import subprocess
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCRIPT = os.path.join(REPO, "tools", "own_agent.py")
+SCRIPT = os.path.join(REPO, ".claude", "hooks", "forge", "own_agent.py")
 
 
 class OwnAgentTest(unittest.TestCase):

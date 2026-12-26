@@ -70,6 +70,12 @@ if [ -f "$TARGET_DIR/.claude/template-version" ]; then
   exit 1
 fi
 
+# Forge's hooks and scripts need it, and so does this script: say so before the first copy.
+if ! python3 -c '' >/dev/null 2>&1; then
+  echo "python3 is required but was not found, or does not run. Nothing was installed."
+  exit 1
+fi
+
 echo "Installing AIDevTeamForge into: $TARGET_DIR"
 
 # Only what Forge ships, by name: this checkout's .claude/ also holds the developer's own files, and the project may
@@ -87,7 +93,7 @@ cp -R "$TEMPLATE_DIR/scripts/forge" "$TARGET_DIR/scripts/"
 mkdir -p "$DST/agents"
 for agent in "$SRC"/agents/*.md; do
   name="$(basename "$agent" .md)"
-  OWN="$(python3 "$TEMPLATE_DIR/tools/own_agent.py" "$DST/agents" "$name")"
+  OWN="$(python3 "$TEMPLATE_DIR/.claude/hooks/forge/own_agent.py" "$DST/agents" "$name")"
   if [ -z "$OWN" ]; then
     cp "$agent" "$DST/agents/"
   else

@@ -27,11 +27,11 @@ An agent file marked `# Forge-owned` in its frontmatter belongs to Forge. `insta
 
 - **`spec-reviewer`** is the independent reviewer of the spec-gate and the breakdown-gate. It checks the document against the project's rules and the gate's checklist, and changes no file but its report (by instruction; no hook checks it). The gate chooses its model.
 
-**Your project already has an agent of that name.** Yours stays and Forge's is not installed; the installer and the updater say so. The commands then use a `general-purpose` agent in its place. Rename yours and run `update.sh` to get Forge's.
+**Your project has an agent of that name.** Only one agent can have a name, so yours stays and Forge's is not installed; the installer and the updater say so. When you add yours later, the next update backs Forge's file up and removes it; until then Claude Code may take either. The commands use a `general-purpose` agent in its place. Rename yours and run `update.sh` to get Forge's.
 
-**A session that was open during the update** may not know the new agent. The updater tells you to restart it. Until then the conductor uses `general-purpose` and tells you.
+**A session that was open during the update** may not find the new agent. Claude Code picks up new agent files by itself in most sessions, but not in all (`claude -p` did not in our check). A session that does not find it uses `general-purpose` and tells you; restart it.
 
-Source: `.claude/agents/`, `tools/own_agent.py`, `install.sh`, `update.sh`
+Source: `.claude/agents/`, `.claude/hooks/forge/own_agent.py`, `install.sh`, `update.sh`
 
 ## How a command launches an agent
 

@@ -109,6 +109,18 @@ class RunnerGuardTest(unittest.TestCase):
         for path in ("packages/a/README.md", "docs/overview.md", "src/CLAUDE.md"):
             self.assertAllowed(path)
 
+    def test_a_file_the_binding_names_as_a_record_is_allowed(self):
+        """`/frg:finalize` and `/frg:fix` have the runner raise a count in `baselineFile` by hand."""
+        self.write(".claude/quality-profile.json", json.dumps({
+            "searchScopes": ["src/"], "baselineFile": "./.quality/baseline.json", "decisionRecords": {"fragments": "src/decisions/"},
+            "canonicalSources": {"doc": "src/registry.md"}, "enforcementMap": {"doc": "src/rules.md", "gateFiles": ["ci/a.yml"]}}))
+        for path in (".quality/baseline.json", "src/decisions/001-x.md", "src/registry.md", "src/rules.md"):
+            self.assertAllowed(path)
+        for path in (".quality/other.json", "src/a.md", "ci/a.yml"):
+            self.assertRefused(path)
+        self.write(".claude/quality-profile.json", json.dumps({"baselineFile": "", "decisionRecords": None, "searchScopes": 3}))
+        self.assertRefused("src/a.ts")
+
     def test_other_agents_and_the_main_session_are_never_touched(self):
         for agent in ("general-purpose", "backend-engineer", "", None):
             self.assertAllowed("src/app.ts", agent=agent)
@@ -118,6 +130,11 @@ class RunnerGuardTest(unittest.TestCase):
         """The hook sees only the type's name; Forge's definition is the one that carries its mark."""
         self.write(".claude/agents/runner.md", "---\nname: runner\ndescription: Runs the tests.\n---\n# Forge-owned: no\n")
         self.assertAllowed("src/app.ts")
+        self.agent(self.proj)  # Forge's file is there too: nothing says which of the two Claude Code loaded
+        own = self.write(".claude/agents/team/tests.md", "---\nname: runner\ndescription: Runs the tests.\n---\n")
+        self.assertAllowed("src/app.ts")
+        os.remove(own)
+        self.assertRefused("src/app.ts")
         os.remove(os.path.join(self.proj, ".claude", "agents", "runner.md"))  # theirs stands in another file
         self.assertAllowed("src/app.ts")
 
@@ -137,8 +154,13 @@ class RunnerGuardTest(unittest.TestCase):
         self.write(".gitignore", "tmp/\n")
         self.assertAllowed(".git/forge/wip-001.md")
         self.assertAllowed("tmp/out.json")
+        self.repository(os.path.join(self.proj, "tmp", "clone"))
+        self.assertAllowed("tmp/clone/src/app.ts")
+        self.repository(os.path.join(self.proj, "libs", "nested"))
+        self.assertRefused("libs/nested/a.ts")
 
     def test_a_worktree_is_judged_as_the_project(self):
+        self.write(".gitignore", ".claude/worktrees/\n")
         for tree in (os.path.join(self.tmp, "tree"), os.path.join(self.proj, ".claude", "worktrees", "a")):
             git("worktree", "add", "-q", "--detach", tree, cwd=self.proj)
             self.assertRefused("src/app.ts", folder=tree)
@@ -152,6 +174,17 @@ class RunnerGuardTest(unittest.TestCase):
         self.assertAllowed("specs/001-x/spec.md", folder=inner, env=env)
         self.assertRefused("src/app.ts", folder=inner, env=env)
         self.assertRefused("libs/a.ts", env=env)
+        for path in ("README.md", "docs/x.md", "specs/a.md"):
+            self.assertAllowed(path, env=env)
+
+    def test_a_source_root_that_is_no_repository_of_its_own(self):
+        self.config(SOURCE_ROOT="app")
+        tree = os.path.join(self.tmp, "tree")
+        git("worktree", "add", "-q", "--detach", tree, cwd=self.proj)
+        for folder in (self.proj, tree):
+            os.makedirs(os.path.join(folder, "app"))
+            self.assertRefused("app/a.ts", folder=folder)
+            self.assertAllowed("scripts/tool.sh", folder=folder)
 
     def test_wrapper_mode(self):
         self.config(SOURCE_ROOT="./client app/")

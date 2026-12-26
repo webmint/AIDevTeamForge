@@ -36,11 +36,16 @@ class RunnerAgentTest(unittest.TestCase):
         self.assertIn(REASON, self.body)
         self.assertIn("_agent-assignment.md", self.body)
 
+    def test_the_role_leaves_the_runner_what_the_commands_give_it(self):
+        self.assertIn("configuration outside `.claude/`", self.body)
+        self.assertIn("a count in `baselineFile`", self.body)
+        self.assertRegex(self.body, r"unless the command has you do it because that agent is missing")
+
     def test_the_conductor_launches_it_and_says_when_not(self):
         line = next(l for l in command("frg/conduct.md").splitlines() if l.startswith("- Every runner is a "))
         self.assertIn("`runner` subagent", line)
         self.assertIn("no `# Forge-owned`", line)  # a project's own agent of that name is not Forge's
-        self.assertRegex(line, r"`general-purpose`.*restart")
+        self.assertRegex(line, r"`general-purpose`.*restart, run `update\.sh`, or rename theirs")
 
     def test_reviewers_and_substitutes_stay_general_purpose(self):
         self.assertIn("one fresh `general-purpose` agent", command("_intent-check.md"))

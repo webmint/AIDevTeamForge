@@ -14,7 +14,7 @@ disable-model-invocation: true
 1. Read `.claude/project-config.json`. When `DELIVERY_MODE` is not `autonomous`, stop: "⛔ /frg:conduct needs `DELIVERY_MODE: autonomous` in `.claude/project-config.json` (re-run `/frg:setup-wizard` or edit the file)." Note `DEFAULT_BRANCH`, `DELIVERY_GATES`, `ROADMAP_FILE`, `MERGE_MODE` (missing = `local`), `PR_APPROVAL` (missing = `ask`), `PUSH_REMOTE` (missing = `origin`), `MODEL_THINK`, `MODEL_DO`, `MODEL_LIGHT` (missing = `haiku`).
 2. `constitution.md` must be populated (no `to populate_`), and the five gate checklists should exist with `**Gate**: on`: a breakdown-gate that is off makes its HARD GATE interactive (`_autonomous-mode.md` → "Self-Approval").
 3. `MERGE_MODE` `pr`: `gh auth status` must succeed; otherwise STOP 3.
-4. `.claude/settings.json` lists the push guard and the hand-back guard (`push-guard.py`, `nested-wait-guard.py` in `.claude/hooks/forge/`) under `PreToolUse`; when either is missing, say so (run `update.sh`) and go on only after the user confirms.
+4. `.claude/settings.json` lists the push guard and the hand-back guard (`push-guard.py`, `nested-wait-guard.py` in `.claude/hooks/forge/`) under `PreToolUse`; when either is missing, say so (run `update.sh`), go on only after the user confirms.
 5. Read the ledger `.claude/delivery-status.md` (missing: create it from "Status Ledger"). It is never committed: add its path once to `$(git rev-parse --git-path info/exclude)`.
 6. A new spec: write the ledger's **Started** and **Open items** lines (`date -u +%FT%TZ`; `python3 .claude/hooks/forge/context-guard.py --report`).
 
@@ -64,7 +64,7 @@ A resume (`/frg:conduct specs/<dir>`, an empty argument with an "awaiting user" 
 | pr-open | no command: `_autonomous-mode.md` → "Pull Requests" ("Merge" says when) | `MODEL_DO` | low |
 | pr-update | no command: `_autonomous-mode.md` → "Pull Requests" → "Update" | `MODEL_DO` | medium |
 
-- Every runner is a `runner` subagent. Unknown to this session, or `.claude/agents/runner.md` is not Forge's (no `# Forge-owned`): `general-purpose`, and tell the user: restart, or rename theirs.
+- Every runner is a `runner` subagent. Unknown to this session, or `.claude/agents/runner.md` is not Forge's (no `# Forge-owned`): `general-purpose`, and tell the user: restart, run `update.sh`, or rename theirs.
 - A change spec runs specify, fix, review, verify, closing.
 - A gate phase launches only when the authoring runner returned `done` with `next: <gate> specs/<KEY|NNN>-*`.
 - **Effort escalation**: a relaunch of the same phase after a failure passes `effort` one level higher, never above `xhigh` (a wave: on `MODEL_DO` too); the last attempt before STOP 6 runs at `xhigh`. A resume via `SendMessage` keeps the runner's level.
@@ -187,4 +187,4 @@ The context guard (`.claude/hooks/forge/context-guard.py`) reports the main-sess
 - **Quality**: the closing runner's `quality:` line (from `escapes.md`).
 - **Timing** and **Cost**: after the merge (`local` mode: at the run's end), `python3 scripts/forge/spec-cost.py --by-phase --all-trees --branch <spec branch> --since <start> --until <end>`; copy its `TIMING` line and the total cost.
 - **Context Δ**: `context-guard.py --report` at the end minus the start.
-- **Usefulness rule**: propose to the user a lighter gate when it caught nothing for 3 specs in a row, a stronger one when its escapes recur.
+- **Usefulness rule**: propose a lighter gate when it caught nothing for 3 specs in a row, a stronger one when escapes recur.

@@ -9,12 +9,15 @@ Source is every file of the project, in any of its git worktrees, except:
   - Forge's records and documents: `specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`, `.claude/`, `docs/` and
     Markdown (Markdown and `docs/` inside a `searchScopes` folder of `.claude/quality-profile.json` are source;
     `CLAUDE.md` never is);
+  - the records that profile names, wherever they lie: `baselineFile`, the documents of `canonicalSources` and
+    `enforcementMap`, the `fragments` of `decisionRecords`;
   - what git ignores, and git's own folder.
 In a wrapper project (`SOURCE_ROOT` of `.claude/project-config.json` other than `.`) every file of the source repository
-that git does not ignore is source, and the workspace around it holds none. Files outside the project are not judged.
+that git does not ignore is source, and the workspace around it holds none. A project that is a folder of a larger
+repository: the files beside it are judged too. Files of other repositories outside the project are not.
 
 Exit 0 allows; exit 2 refuses, with the reason on stderr. Only a subagent of the type `runner` is judged, and only when
-`.claude/agents/runner.md` is Forge's: a project's own agent of that name is left alone. It stands in settings.json and
+Forge's is the only agent of that name: a project's own is left alone. It stands in settings.json and
 not in the agent's file: Claude Code skips the hooks of an agent file in a folder whose trust dialog nobody accepted.
 FORGE_RUNNER_GUARD=0 in the hook's environment switches it off. An error of the hook allows the edit and says so to the
 user and the runner. A file written by a shell command is not seen. Python 3.9+, standard library only.
@@ -36,7 +39,8 @@ import subprocess  # noqa: E402
 from typing import NamedTuple, Optional  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from forge_config import project_config  # noqa: E402  (sibling module; path set above)
+from forge_config import project_config  # noqa: E402  (sibling modules; path set above)
+from own_agent import own_agent  # noqa: E402
 
 PATH_FIELDS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
 # The folders of NOT_CODE in scripts/forge/code-state.py; a test keeps them equal.
@@ -73,12 +77,29 @@ def below(path: str, folder: str) -> Optional[str]:
     return None if relative == ".." or relative.startswith("../") else relative
 
 
-def in_search_scope(name: str, project: str) -> bool:
+def binding(project: str) -> dict:
+    """The project's quality profile, {} when there is none that can be read."""
     try:
         with open(os.path.join(project, ".claude", "quality-profile.json"), encoding="utf-8") as handle:
-            scopes = json.load(handle).get("searchScopes") or []
-    except (OSError, ValueError, AttributeError):
-        return False
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def is_record(name: str, profile: dict) -> bool:
+    """Whether the binding names this file as a record that a command has the runner write."""
+    def value(section: str, key: str) -> object:
+        return profile[section].get(key) if isinstance(profile.get(section), dict) else None
+    files = [profile.get("baselineFile"), value("canonicalSources", "doc"), value("enforcementMap", "doc"),
+             value("enforcementMap", "rulesDoc")]
+    folder = value("decisionRecords", "fragments")
+    return (name in [os.path.normpath(entry) for entry in files if isinstance(entry, str) and entry]
+            or isinstance(folder, str) and folder.strip("./") != "" and name.startswith(os.path.normpath(folder) + "/"))
+
+
+def in_search_scope(name: str, profile: dict) -> bool:
+    scopes = profile.get("searchScopes")
     for scope in scopes if isinstance(scopes, list) else []:
         scope = scope.removeprefix("./") if isinstance(scope, str) else ""
         pattern = re.escape(scope).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
@@ -87,45 +108,51 @@ def in_search_scope(name: str, project: str) -> bool:
     return False
 
 
-def is_document(name: str, project: str) -> bool:
+def is_document(name: str, profile: dict) -> bool:
     """Whether a file of a standalone project, named from its root, is a record of Forge or a document."""
     if name.split("/")[0] in RECORDS or os.path.basename(name) == "CLAUDE.md":
         return True
-    return (name.startswith("docs/") or name.lower().endswith(".md")) and not in_search_scope(name, project)
+    return (name.startswith("docs/") or name.lower().endswith(".md")) and not in_search_scope(name, profile)
+
+
+def is_ignored(path: str, repo: Optional[Repository]) -> bool:
+    return repo is not None and git(repo.top, "check-ignore", "-q", "--", path).returncode == 0
 
 
 def is_source(path: str, project: str, config: dict) -> bool:
     if ".git" in path.split(os.sep):
         return False
     repo, home = repository(path), repository(project)
+    here = path  # the same place in the project's own checkout, for a file in another worktree of its repository
+    same = repo is not None and home is not None and repo.common == home.common
+    if same:
+        here = os.path.join(home.top, below(path, repo.top) or "")
+    profile, name = binding(project), below(here, project)
+    if name is not None and is_record(name, profile):
+        return False
     root = config.get("SOURCE_ROOT")
     source = os.path.realpath(os.path.join(project, root)) if isinstance(root, str) and root.strip() else project
+    owner = home
     if source != project:
-        source_repo = repository(source)
-        own = source_repo is not None and (home is None or source_repo.common != home.common)
-        if below(path, source) is None and not (own and repo is not None and repo.common == source_repo.common):
+        owner = repository(source)
+        own = owner is not None and (home is None or owner.common != home.common)
+        if below(here, source) is None and not (own and repo is not None and repo.common == owner.common):
             return False
-    else:
-        if repo is not None and home is not None and repo.common == home.common:
-            # The same place in another worktree is the same file; a file beside the project's folder has no place in it.
-            inner = below(project, home.top)
-            name = below(path, os.path.join(repo.top, inner)) if inner else None
-        else:
-            name = below(path, project)
-            if name is None:
-                return False
-        if name is not None and is_document(name, project):
+    elif name is not None:
+        if is_document(name, profile):
             return False
-    return repo is None or git(repo.top, "check-ignore", "-q", "--", path).returncode != 0
+    elif not same or is_document(below(here, home.top) or "", {}):  # beside a project that is a folder of its repository
+        return False
+    if is_ignored(path, repo):
+        return False
+    # A repository of its own inside a folder that the project ignores.
+    return repo is None or owner is None or repo.common == owner.common or not is_ignored(path, owner)
 
 
 def is_forges(project: str) -> bool:
-    """Whether the agent `runner` of this project is the one Forge ships (tools/own_agent.py reads the same mark)."""
-    try:
-        with open(os.path.join(project, ".claude", "agents", "runner.md"), encoding="utf-8") as handle:
-            return "# Forge-owned" in handle.read().split("\n---", 1)[0]
-    except FileNotFoundError:
-        return False
+    """Whether Forge's `runner` is the only agent of that name here: the input does not say which one Claude Code took."""
+    agents = os.path.join(project, ".claude", "agents")
+    return os.path.isfile(os.path.join(agents, "runner.md")) and not own_agent(agents, "runner")
 
 
 def decide(raw: bytes, env: dict) -> str:

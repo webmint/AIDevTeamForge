@@ -145,6 +145,12 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+# ── Check for python3 (Forge's hooks, scripts and this updater) ─────────────
+if ! python3 -c '' >/dev/null 2>&1; then
+  err "python3 is required but was not found, or does not run. Nothing was changed."
+  exit 1
+fi
+
 # ── Check for perl (required for placeholder substitution) ───────────────
 if ! command -v perl >/dev/null 2>&1; then
   err "perl is required for placeholder substitution but was not found."
@@ -572,6 +578,7 @@ fi
 #   LOCAL      — target differs from its recorded checksum (local edit) → backup, then overwrite
 #   UNKNOWN    — no checksum recorded (installed before 1.29.0) and target differs → backup, then overwrite
 #   TAKEN      — an agent Forge owns, where the project has an agent of its own with that name → not installed
+#   YIELD      — the same, but Forge's file is installed → backup, then remove: one agent per name
 #   KEEP       — differs, and the project lists it in .claude/forge-local-edits → backup, then a three-way merge
 LOCAL_EDITS_REL=".claude/forge-local-edits"   # one path per line; a line starting with # is a comment
 kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && sed 's/[[:space:]]*$//' "$TARGET_DIR/$LOCAL_EDITS_REL" | grep -xF -- "$1" >/dev/null; }
@@ -591,11 +598,13 @@ recorded_sum() {
   awk -v f="$1" '$2 == f { print $1; exit }' "$OLD_CHECKSUMS"
 }
 # The project's own agent that has the name of the Forge agent file $1, relative to .claude/agents/; empty without one.
-own_agent() { python3 "$TEMPLATE_DIR/tools/own_agent.py" "$TARGET_DIR/.claude/agents" "$(basename "$1" .md)"; }
+own_agent() { python3 "$TEMPLATE_DIR/.claude/hooks/forge/own_agent.py" "$TARGET_DIR/.claude/agents" "$(basename "$1" .md)"; }
 OWNED_STATUS="$(echo "$TEMPLATE_OWNED_FILES" | while IFS= read -r f; do
   [ -z "$f" ] && continue
   if [ "$(dirname "$f")" = ".claude/agents" ] && [ -n "$(own_agent "$f")" ]; then
-    printf "TAKEN\t%s\n" "$f"; continue
+    if [ -f "$TARGET_DIR/$f" ] && sed -n 2p "$TARGET_DIR/$f" | grep '^# Forge-owned' >/dev/null; then printf "YIELD\t%s\n" "$f"
+    else printf "TAKEN\t%s\n" "$f"; fi
+    continue
   fi
   if [ ! -f "$TARGET_DIR/$f" ]; then
     printf "ADD\t%s\n" "$f"; continue
@@ -730,6 +739,7 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
     UPDATE)    overwrt "OVERWRITE  $f" ;;
     LOCAL)     warn    "OVERWRITE (local edit → backup; list it in $LOCAL_EDITS_REL to keep it)  $f" ;;
     TAKEN)     warn    "NOT INSTALLED  $f: the project has its own agent of that name (.claude/agents/$(own_agent "$f")). It stays, and Forge's commands use a general-purpose agent instead. Rename yours to get Forge's." ;;
+    YIELD)     warn    "REMOVE (→ backup)  $f: the project has its own agent of that name (.claude/agents/$(own_agent "$f")), and Forge's commands use a general-purpose agent instead. Rename yours to get Forge's." ;;
     KEEP)      merged  "KEEP (recorded local edit, three-way merge)  $f" ;;
     UNKNOWN)   warn    "OVERWRITE (no checksum record, differs → backup)  $f" ;;
   esac
@@ -747,7 +757,7 @@ done
 if [ "$QP_CHANGED" = true ]; then
   merged "MIGRATE (moved command paths → backup)  .claude/quality-profile.json"
 fi
-BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN|KEEP)' || true) \
+BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN|KEEP|YIELD)' || true) \
   + $(echo "$REMOVED_STATUS" | grep -c '^REMOVE_BACKUP' || true) + $([ "$QP_CHANGED" = true ] && echo 1 || echo 0) ))"
 if [ "$BACKUP_COUNT" -gt 0 ]; then
   warn "$BACKUP_COUNT file(s) will be backed up to ${BACKUP_DIR#$TARGET_DIR/}/ before they change"
@@ -963,12 +973,17 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   [ "$st" = "KEEP" ] || rm -f "$TARGET_DIR/.claude/.baseline/$f" "$TARGET_DIR/.claude/.baseline/$f.unmerged"
   case "$st" in
     UNCHANGED) continue ;;
-    LOCAL|UNKNOWN|KEEP)
+    LOCAL|UNKNOWN|KEEP|YIELD)
       mkdir -p "$BACKUP_DIR/$(dirname "$f")"
       cp "$TARGET_DIR/$f" "$BACKUP_DIR/$f"
       warn "Backed up: $f → ${BACKUP_DIR#$TARGET_DIR/}/$f"
       ;;
   esac
+  if [ "$st" = "YIELD" ]; then
+    rm -f "$TARGET_DIR/$f"
+    overwrt "Removed: $f"
+    continue
+  fi
   if [ "$st" = "KEEP" ]; then
     edit_base="$(mktemp)"; keep_rc=2; base_known=false
     if local_edit_base "$f" "$edit_base"; then
@@ -1235,8 +1250,8 @@ APPLYING=false
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
-if grep -E '^(ADD|UPDATE|LOCAL|UNKNOWN|KEEP)' <<< "$OWNED_STATUS" | grep -qF ".claude/agents/"; then
-  warn "Forge's own agents changed. Restart Claude Code sessions that are open in this project: one that does not know an agent uses general-purpose in its place."
+if grep -E '^(ADD|UPDATE|LOCAL|UNKNOWN|KEEP|YIELD)' <<< "$OWNED_STATUS" | grep -qF ".claude/agents/"; then
+  warn "Forge's own agents changed. An open session that does not find one uses general-purpose in its place: restart it."
 fi
 if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"

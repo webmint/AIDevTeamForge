@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Print the project's own agent that has the name of an agent Forge ships, if there is one (install.sh, update.sh).
+"""Print the project's own agent that has the name of an agent Forge ships, if there is one.
 
-Usage: python3 tools/own_agent.py <project>/.claude/agents <name>
+Called by install.sh and update.sh, imported by runner-guard.py; not a hook itself.
+
+Usage: python3 .claude/hooks/forge/own_agent.py <project>/.claude/agents <name>
 
 Prints the path, relative to that folder, of a `<name>.md`, or of any agent file whose frontmatter says `name: <name>`,
 that lacks Forge's mark (the frontmatter comment `# Forge-owned`); nothing when there is none. Exit code 0.
