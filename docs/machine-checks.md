@@ -18,6 +18,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, the main session acts as the conductor when you ask for work | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
+| `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before a file edit of a `runner` agent | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
@@ -131,6 +132,21 @@ The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends i
 The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
 
 Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode](autonomous-mode.md)
+
+### Runner guard
+
+A runner (the agent `runner`, which runs a whole command for the conductor) does not have the project's rules for code in its context, so it hands every change of code to a specialist agent. The hook `runner-guard.py` refuses its `Edit`, `Write` and `NotebookEdit` calls on source files; the refusal tells it to launch the specialist of the file's layer. The hook is registered in the agent's own file, `.claude/agents/runner.md`, not in `settings.json`: it never runs for the main session or for another agent, the specialists a runner launches included.
+
+**What counts as source.** Every file of the project, in any of its git worktrees, except Forge's records (`specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`, `.claude/`), documents (`docs/` and Markdown, unless they lie inside a `searchScopes` folder of `.claude/quality-profile.json`) and files git ignores. In a wrapper project every file of the source repository that git does not ignore is source, and the workspace around it holds none. Files outside the project are not judged.
+
+**What it does not do.**
+- A file written by a shell command is not seen; the agent's instructions forbid it, nothing checks it.
+- Claude Code runs the hooks of an agent file only in a folder whose trust dialog you accepted. Trusting only a parent folder is not enough, and `claude -p` in a folder you never trusted skips them too, with a line in the debug log only.
+- A session that uses a `general-purpose` agent in place of the runner (see [agents](agents.md#forges-own-agents)) has no guard.
+
+An error of the hook, or a missing script, lets the edit through with a visible line. `FORGE_RUNNER_GUARD=0` in the environment turns it off.
+
+Source: `.claude/hooks/forge/runner-guard.py`, `.claude/agents/runner.md`
 
 ## The check runner: gate.sh
 
@@ -386,6 +402,7 @@ Source: `scripts/chrome-devtools-mcp.sh`, `.claude/commands/frg/setup-wizard.md`
 | `PUSH_REMOTE`, `PUSH_BRANCH_PREFIXES`, `DEFAULT_BRANCH`, `SOURCE_REPO_PUSH` | `.claude/project-config.json` | Where the push guard lets agents push |
 | `SOURCE_ROOT` | `.claude/project-config.json` | Wrapper mode: where code-inspecting scripts run git |
 | `FORGE_PUSH_GUARD`, `FORGE_NESTED_WAIT_GUARD` | Environment | `1` forces the guard on, `0` off |
+| `FORGE_RUNNER_GUARD` | Environment | `0` turns off the runner guard (it is on otherwise) |
 | `FORGE_REVIEW_GUARD` | Environment | `0` turns off the task review guard (it is on otherwise) |
 | `FORGE_CONDUCTOR` | Environment | `0` turns off the conductor start note for one session; the only switch for it |
 | `FORGE_CONTEXT_WINDOW`, `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Environment (`env` in `settings.json`) | Context guard thresholds |

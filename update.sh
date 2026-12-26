@@ -298,7 +298,7 @@ migrate_project_config() {
   # Extract PROJECT_PATHS from an existing agent file (agents have ## Project Paths section)
   local project_paths=""
   local sample_agent
-  sample_agent="$(find "$TARGET_DIR/.claude/agents" -name '*.md' -type f 2>/dev/null | head -1)"
+  sample_agent="$(find "$TARGET_DIR/.claude/agents" -name '*.md' -type f -exec grep -L '^# Forge-owned' {} + 2>/dev/null | head -1 || true)"
   if [ -n "$sample_agent" ]; then
     project_paths="$(awk '/^## Project Paths/{found=1; next} /^## /{found=0} found{print}' "$sample_agent" | sed '/^$/d')"
   fi
@@ -571,6 +571,7 @@ fi
 #   UPDATE     — target matches the checksum its installed version recorded (no local edit)
 #   LOCAL      — target differs from its recorded checksum (local edit) → backup, then overwrite
 #   UNKNOWN    — no checksum recorded (installed before 1.29.0) and target differs → backup, then overwrite
+#   TAKEN      — an agent Forge owns, where the project has an agent of its own with that name → not installed
 #   KEEP       — differs, and the project lists it in .claude/forge-local-edits → backup, then a three-way merge
 LOCAL_EDITS_REL=".claude/forge-local-edits"   # one path per line; a line starting with # is a comment
 kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && sed 's/[[:space:]]*$//' "$TARGET_DIR/$LOCAL_EDITS_REL" | grep -xF -- "$1" >/dev/null; }
@@ -589,8 +590,13 @@ recorded_sum() {
   [ -f "$OLD_CHECKSUMS" ] || return 0
   awk -v f="$1" '$2 == f { print $1; exit }' "$OLD_CHECKSUMS"
 }
+# The project's own agent that has the name of the Forge agent file $1, relative to .claude/agents/; empty without one.
+own_agent() { python3 "$TEMPLATE_DIR/tools/own_agent.py" "$TARGET_DIR/.claude/agents" "$(basename "$1" .md)"; }
 OWNED_STATUS="$(echo "$TEMPLATE_OWNED_FILES" | while IFS= read -r f; do
   [ -z "$f" ] && continue
+  if [ "$(dirname "$f")" = ".claude/agents" ] && [ -n "$(own_agent "$f")" ]; then
+    printf "TAKEN\t%s\n" "$f"; continue
+  fi
   if [ ! -f "$TARGET_DIR/$f" ]; then
     printf "ADD\t%s\n" "$f"; continue
   fi
@@ -723,6 +729,7 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
     ADD)       added   "ADD (template)  $f" ;;
     UPDATE)    overwrt "OVERWRITE  $f" ;;
     LOCAL)     warn    "OVERWRITE (local edit → backup; list it in $LOCAL_EDITS_REL to keep it)  $f" ;;
+    TAKEN)     warn    "NOT INSTALLED  $f: the project has its own agent of that name (.claude/agents/$(own_agent "$f")). It stays, and Forge's commands use a general-purpose agent instead. Rename yours to get Forge's." ;;
     KEEP)      merged  "KEEP (recorded local edit, three-way merge)  $f" ;;
     UNKNOWN)   warn    "OVERWRITE (no checksum record, differs → backup)  $f" ;;
   esac
@@ -951,6 +958,7 @@ fi
 
 echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   [ -z "$f" ] && continue
+  [ "$st" != "TAKEN" ] || continue
   # A saved baseline is only true while the file is merged each time: once it follows the template again, drop it.
   [ "$st" = "KEEP" ] || rm -f "$TARGET_DIR/.claude/.baseline/$f" "$TARGET_DIR/.claude/.baseline/$f.unmerged"
   case "$st" in
@@ -1227,6 +1235,9 @@ APPLYING=false
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
+if grep -E '^(ADD|UPDATE|LOCAL|UNKNOWN|KEEP)' <<< "$OWNED_STATUS" | grep -qF ".claude/agents/"; then
+  warn "Forge's own agents changed. Restart Claude Code sessions that are open in this project: one that does not know an agent uses general-purpose in its place."
+fi
 if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"
   jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"

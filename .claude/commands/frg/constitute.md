@@ -6,7 +6,7 @@ You are generating the project's constitution — a persistent document that cap
 
 - `/frg:setup-wizard` must have been run first
 - `CLAUDE.md` must exist at project root
-- `.claude/agents/` must contain at least one agent
+- `.claude/agents/` must contain at least one agent that is not marked `# Forge-owned`
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 

@@ -46,7 +46,7 @@ Source: `.claude/hooks/forge/conductor-start.py`, `.claude/commands/frg/conduct.
 A whole feature does not fit in one Claude session. Specs, plans, task files, source code and review reports would fill the context long before the feature is done. `/frg:conduct` solves this by splitting the work:
 
 - **The conductor** is your main session. It only runs a loop: pick the next phase, launch a subagent for it, read the short result the subagent returns, update a status file, repeat. It never reads source code, specs, plans or task files, and it writes no specs, plans, code or reports itself.
-- **A phase runner** is a fresh general-purpose subagent for one phase. It invokes the normal Forge command for that phase (the same `/frg:specify`, `/frg:plan`, `/frg:implement` you would run by hand), runs it to the end, launches the command's specialist agents as usual, commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 9 lines.
+- **A phase runner** is a fresh subagent of the type [`runner`](agents.md#forges-own-agents) for one phase. It invokes the normal Forge command for that phase (the same `/frg:specify`, `/frg:plan`, `/frg:implement` you would run by hand), runs it to the end, launches the command's specialist agents as usual (it changes no source file itself, and a hook refuses it), commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 9 lines.
 
 ```
 You ──► /frg:conduct (conductor, main session)

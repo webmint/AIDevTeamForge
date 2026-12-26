@@ -10,6 +10,8 @@ Each command reads this table and selects the agent whose row best matches the f
 
 **Mechanical tasks** (`/frg:breakdown` only): a task that follows an existing pattern and makes no design choice goes to the agent that the mechanical table of `.claude/commands/frg/breakdown.md` → "Assign Agent" names, not by the table below. A reviewer reads that table before calling such an assignment wrong.
 
+Agents marked `# Forge-owned` in their file get no task.
+
 ## Assignment Table
 
 | Files in... | Agent |

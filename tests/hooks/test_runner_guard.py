@@ -1,0 +1,201 @@
+"""Tests for .claude/hooks/forge/runner-guard.py and its registration in .claude/agents/runner.md (stdlib unittest;
+Python 3.9+).
+
+The hook runs as a subprocess against throwaway repositories: standalone, a worktree, a wrapper project, no git.
+
+Run: python3 -m unittest discover -s tests/hooks -v
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HOOK = os.path.join(REPO, ".claude", "hooks", "forge", "runner-guard.py")
+AGENT = os.path.join(REPO, ".claude", "agents", "runner.md")
+CODE_STATE = os.path.join(REPO, "scripts", "forge", "code-state.py")
+
+
+def git(*args, cwd):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+class RunnerGuardTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.proj = os.path.join(self.tmp, "proj")
+        self.repository(self.proj)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def repository(self, folder):
+        os.makedirs(folder)
+        git("init", "-q", cwd=folder)
+        git("commit", "-q", "--allow-empty", "-m", "start", cwd=folder)
+
+    def write(self, name, text, folder=None):
+        path = os.path.join(folder or self.proj, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
+
+    def config(self, **values):
+        self.write(".claude/project-config.json", json.dumps(values))
+
+    def run_hook(self, path, agent="runner", tool="Write", raw=None, env=None, **more):
+        key = "notebook_path" if tool == "NotebookEdit" else "file_path"
+        data = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {key: path}, "cwd": self.proj,
+                "agent_id": "A1", "agent_type": agent, **more}
+        full = {k: v for k, v in os.environ.items() if k != "FORGE_RUNNER_GUARD"}
+        full.update({"CLAUDE_PROJECT_DIR": self.proj, **(env or {})})
+        return subprocess.run([sys.executable, HOOK], input=json.dumps(data) if raw is None else raw,
+                              capture_output=True, text=True, env=full, cwd=self.proj)
+
+    def assertRefused(self, path, folder=None, **more):
+        done = self.run_hook(os.path.join(folder or self.proj, path), **more)
+        self.assertEqual(done.returncode, 2, (path, done.stdout, done.stderr))
+        self.assertIn("_agent-assignment.md", done.stderr)
+        return done.stderr
+
+    def assertAllowed(self, path, folder=None, **more):
+        done = self.run_hook(os.path.join(folder or self.proj, path), **more)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""), path)
+
+    def test_source_files_are_refused_with_the_way_to_go(self):
+        for path in ("src/app.ts", "tests/app.test.ts", "db/migrations/1.sql", "package.json", ".github/workflows/ci.yml"):
+            said = self.assertRefused(path)
+            self.assertIn(path, said)
+            self.assertRegex(said, r"[Ll]aunch the specialist")
+
+    def test_every_editing_tool_is_covered(self):
+        self.assertRefused("src/app.ts", tool="Edit")
+        self.assertRefused("src/a.ipynb", tool="NotebookEdit")
+        self.assertAllowed("src/app.ts", tool="Read")
+
+    def test_forge_records_and_documents_are_allowed(self):
+        for path in ("specs/001-x/runs/plan.md", "specs/001-x/gates/spec-lint.txt", "bugs/001-x.md", "audits/a.md",
+                     "decompositions/a.md", ".claude/wip.md", ".claude/quality-profile.json", "docs/architecture.md",
+                     "docs/api/schema.json", "CLAUDE.md", "constitution.md", "CHANGELOG.md", "packages/a/README.md"):
+            self.assertAllowed(path)
+
+    def test_the_folders_are_those_of_code_state(self):
+        names = re.search(r"^NOT_CODE = \((.*)\)$", read(CODE_STATE), re.M).group(1)
+        mine = re.search(r"^RECORDS = \((.*)\)$", read(HOOK), re.M).group(1)
+        self.assertEqual([n for n in names.split(", ") if not n.endswith('.md"')], mine.split(", "))
+
+    def test_markdown_inside_a_search_scope_is_source(self):
+        self.write(".claude/quality-profile.json", json.dumps({"searchScopes": ["src/", "packages/*/lib/", "docs/site/", "docs/"]}))
+        for path in ("src/prompts/a.md", "packages/a/lib/b.md", "docs/site/theme.md"):
+            self.assertRefused(path)
+        for path in ("packages/a/README.md", "docs/overview.md", "src/CLAUDE.md"):
+            self.assertAllowed(path)
+
+    def test_other_agents_and_the_main_session_are_never_touched(self):
+        for agent in ("general-purpose", "backend-engineer", "", None):
+            self.assertAllowed("src/app.ts", agent=agent)
+        self.assertAllowed("src/app.ts", agent_id="")  # claude --agent runner: the main session
+
+    def test_files_outside_the_project_are_allowed(self):
+        self.assertAllowed("notes.txt", folder=self.tmp)
+        other = os.path.join(self.tmp, "other")
+        self.repository(other)
+        self.assertAllowed("src/app.ts", folder=other)
+
+    def test_git_internals_and_ignored_files_are_allowed(self):
+        self.write(".gitignore", "tmp/\n")
+        self.assertAllowed(".git/forge/wip-001.md")
+        self.assertAllowed("tmp/out.json")
+
+    def test_a_worktree_is_judged_as_the_project(self):
+        for tree in (os.path.join(self.tmp, "tree"), os.path.join(self.proj, ".claude", "worktrees", "a")):
+            git("worktree", "add", "-q", "--detach", tree, cwd=self.proj)
+            self.assertRefused("src/app.ts", folder=tree)
+            self.assertAllowed("specs/001-x/spec.md", folder=tree)
+
+    def test_a_project_in_a_folder_of_a_larger_repository(self):
+        inner = os.path.join(self.proj, "apps", "shop")
+        os.makedirs(inner)
+        env = {"CLAUDE_PROJECT_DIR": inner}
+        self.assertAllowed("specs/001-x/spec.md", folder=inner, env=env)
+        self.assertRefused("src/app.ts", folder=inner, env=env)
+        self.assertRefused("libs/a.ts", env=env)
+
+    def test_wrapper_mode(self):
+        self.config(SOURCE_ROOT="./client app/")
+        self.write(".gitignore", "client app/\n")
+        source = os.path.join(self.proj, "client app")
+        self.repository(source)
+        self.write(".gitignore", "dist/\n", folder=source)
+        git("add", ".gitignore", cwd=source)
+        git("commit", "-q", "-m", "ignore", cwd=source)
+        tree = os.path.join(self.tmp, "source tree")
+        git("worktree", "add", "-q", "--detach", tree, cwd=source)
+        for folder in (source, tree):
+            for path in ("src/app.ts", "docs/guide.md", "specs/a.spec.ts", "README.md"):
+                self.assertRefused(path, folder=folder)
+            self.assertAllowed("dist/a.js", folder=folder)
+        for path in ("specs/001-x/spec.md", "docs/architecture.md", "scripts/tool.sh"):
+            self.assertAllowed(path)
+
+    def test_a_project_without_git(self):
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        env = {"CLAUDE_PROJECT_DIR": plain}
+        self.assertRefused("src/app.ts", folder=plain, env=env)
+        self.assertAllowed("specs/001-x/spec.md", folder=plain, env=env)
+
+    def test_a_relative_path_and_a_link_are_resolved(self):
+        self.write("src/app.ts", "x")
+        os.symlink(os.path.join(self.proj, "src"), os.path.join(self.proj, "specs"))
+        self.assertRefused("specs/app.ts")
+        self.assertEqual(self.run_hook("src/app.ts").returncode, 2)
+
+    def test_the_switch(self):
+        self.assertAllowed("src/app.ts", env={"FORGE_RUNNER_GUARD": "0"})
+
+    def test_an_own_error_allows_with_a_visible_line(self):
+        for raw in ("not json", "[]", json.dumps({"agent_type": "runner", "agent_id": "A", "tool_name": "Write", "tool_input": 5})):
+            done = self.run_hook("", raw=raw)
+            self.assertEqual(done.returncode, 0)
+            said = json.loads(done.stdout)
+            self.assertIn("runner-guard", said["systemMessage"])
+            self.assertIn("not checked", said["hookSpecificOutput"]["additionalContext"])
+
+    # --- the registration in the agent's file ---
+
+    def command(self):
+        head = read(AGENT).split("---", 2)[1]
+        self.assertRegex(head, r"(?m)^  PreToolUse:\n    - matcher: \"Edit\|Write\|NotebookEdit\"$")
+        return re.search(r"(?m)^          command: '(.*)'$", head).group(1).replace("''", "'")
+
+    def shell(self, project, path):
+        data = {"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": project, "agent_id": "A1", "agent_type": "runner"}
+        return subprocess.run(["sh", "-c", self.command()], input=json.dumps(data), capture_output=True, text=True,
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": project})
+
+    def test_the_registered_command_refuses(self):
+        shutil.copytree(os.path.dirname(HOOK), os.path.join(self.proj, ".claude", "hooks", "forge"))
+        self.assertEqual(self.shell(self.proj, os.path.join(self.proj, "src", "a.ts")).returncode, 2)
+
+    def test_a_missing_script_does_not_block(self):
+        """`python3 <missing file>` exits 2, which would refuse every edit."""
+        done = self.shell(self.proj, os.path.join(self.proj, "src", "a.ts"))
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("runner-guard", json.loads(done.stdout)["systemMessage"])
+
+
+if __name__ == "__main__":
+    unittest.main()

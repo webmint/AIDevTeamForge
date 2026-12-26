@@ -118,7 +118,7 @@ After the caller's own checks run these, each through `scripts/forge/gate.sh <GA
 
 **Build caches**: when the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel), use its cache-bypass flag (`--force`, `--skip-nx-cache`, `--rerun-tasks`) when the change touched code other packages import: a cache hit can be green on unchecked code.
 
-All pass → the caller's next phase. **Any fails** → the self-repair loop (max 3 attempts). For each attempt:
+All pass → the caller's next phase. **Any fails** → the self-repair loop (max 3 attempts). You change no source file yourself, also not a comment: the project's rules for code are not in your context. For each attempt:
 1. Collect the error output of every failed check.
 2. Launch a **repair agent**: `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; "Implementer Rules" 5 and 8; the caller's repair inputs; and: **"Fix ONLY these errors. Add no feature, no refactoring. Stay within the files listed. Do not commit."**
 3. Run "WIP Commit" (`repair attempt [M]/3`).

@@ -83,6 +83,18 @@ cp -R "$SRC/hooks/forge" "$DST/hooks/"
 cp -R "$SRC/templates" "$SRC/checklists" "$DST/"
 cp "$SRC/storage-rules.md" "$SRC/template-manifest.json" "$SRC/template-checksums" "$DST/"
 cp -R "$TEMPLATE_DIR/scripts/forge" "$TARGET_DIR/scripts/"
+# The agents Forge owns. A project's own agent of the same name stays, and the commands use general-purpose instead.
+mkdir -p "$DST/agents"
+for agent in "$SRC"/agents/*.md; do
+  name="$(basename "$agent" .md)"
+  OWN="$(python3 "$TEMPLATE_DIR/tools/own_agent.py" "$DST/agents" "$name")"
+  if [ -z "$OWN" ]; then
+    cp "$agent" "$DST/agents/"
+  else
+    echo "Your project has its own agent named '$name' (.claude/agents/$OWN): it stays, and Forge's is not installed."
+    echo "Forge's commands use a general-purpose agent in its place. Rename yours and run update.sh to get Forge's."
+  fi
+done
 cp "$TEMPLATE_DIR/scripts/chrome-devtools-mcp.sh" "$TARGET_DIR/scripts/"
 cp "$TEMPLATE_DIR/specs/.gitkeep" "$TARGET_DIR/specs/"
 cp "$TEMPLATE_DIR/bugs/.gitkeep" "$TARGET_DIR/bugs/"

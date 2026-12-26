@@ -194,6 +194,11 @@ class Breakdown(unittest.TestCase):
         self.tasks({**self.sound(), 2: dict(criteria="AC-2", files=("src/b.ts",), agent="db-engineer")})
         self.assert_only(1, "FAIL BG-06 task 002 names the agent `db-engineer`, which has no file in .claude/agents/")
 
+    def test_an_agent_forge_owns_gets_no_task(self):
+        self.write(".claude/agents/runner.md", "---\n# Forge-owned: x\nname: runner\n---\n")
+        self.tasks({**self.sound(), 2: dict(criteria="AC-2", files=("src/b.ts",), agent="runner")})
+        self.assert_only(1, "FAIL BG-06 task 002 names the agent `runner`, which is Forge's own and changes no code")
+
     def test_index_and_files_differ(self):
         self.tasks(self.sound(), index="| [001](001-t1.md) | T1 | `backend-engineer` | None | Pending |\n| 003 | T3 | architect | 001 | Pending |\n"
                                        "| 004 | T4 | architect | 001 | Pending |\n")

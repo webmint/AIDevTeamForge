@@ -36,6 +36,8 @@ Options: 1. Address now (fix, then re-review) · 2. Continue (WARNINGS only: the
 
 **Repetition in test files** never starts a repair on its own: when nothing else is to be repaired, it goes to `<OPEN>` and the run goes on; otherwise the same repair run takes it along.
 
+Whatever the size of a fix, the repair agent makes it. You change no source file yourself, also not a comment: the project's rules for code are not in your context.
+
 Wait for the user's response:
 - **Address now**: launch a repair agent (`<AGENT>`) with the findings verbatim, `<ASKED>`, `<SCOPE>`, the implementer prompt's `## Reuse` section and the "Implementer Rules" 2–9, and: "Fix these findings and nothing else. A finding that names a copy is fixed by extracting the shared definition, also in its direct consumers outside the listed files (they join `<SCOPE>`). Do not commit."; each repair runs "WIP Commit" (`review repair`). Review effort follows severity:
   - **Critical**: when the repair agent is done, write `Re-review pending: since <the commit the first review saw; wrapper mode: the Source Root's>` under the marker's `## Started`. Re-run the "Verify" checks, in `/frg:fix` then its test assessment (Phase 7), and then the **one re-review**: the code-reviewer once more, over the repair and every test file added or changed since that commit, with "This is the re-review" and "The verdict" in its prompt. There is no second one, whoever adds a test later. What it reports and does not block goes to `<OPEN>`. No BLOCK: take the line out. Without a marker (the batch gate's review of its repairs) that line is neither written nor taken out, and no `.claude/wip.md` is made for it.

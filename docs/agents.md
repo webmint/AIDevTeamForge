@@ -19,6 +19,18 @@ An agent file is a template with placeholders (`{{FRAMEWORK}}`, `{{LANGUAGE}}`, 
 
 Source: `.claude/commands/frg/setup-wizard.md` (3.2, 3.2.1), `update.sh`
 
+## Forge's own agents
+
+An agent file marked `# Forge-owned` in its frontmatter belongs to Forge. `install.sh` and `update.sh` copy it to `.claude/agents/`, an update replaces it, and the setup wizard does not tailor it or list it in `CLAUDE.md`. It has no template and no baseline.
+
+- **`runner`** runs a whole command or phase for `/frg:conduct`: it launches the specialists, the checks and the reviews, writes specs, reports and records, and reports back. It changes no source file; a hook in its file refuses that (see [machine checks](machine-checks.md#runner-guard)). It has every tool a subagent can have, and takes the model and effort the conductor passes.
+
+**Your project already has an agent of that name.** Yours stays and Forge's is not installed; the installer and the updater say so. The commands then use a `general-purpose` agent in its place. Rename yours and run `update.sh` to get Forge's.
+
+**A session that was open during the update** may not know the new agent. The updater tells you to restart it. Until then the conductor uses `general-purpose` and tells you.
+
+Source: `.claude/agents/`, `tools/own_agent.py`, `install.sh`, `update.sh`
+
 ## How a command launches an agent
 
 Every command launches an agent by its name, so Claude Code uses the agent's own frontmatter: its model, its effort and its `tools:` list. The agent's file is its system prompt and is never pasted into the prompt. The one exception to the model is named under "Model tiers" below.

@@ -364,7 +364,7 @@ The baseline is the template with placeholders resolved but **without** any proj
 
 ### 3.2: Generate Agents
 
-Read agent templates from `.claude/templates/agents/` and generate `.claude/agents/`.
+Generate `.claude/agents/` from the templates in `.claude/templates/agents/`. Leave a file marked `# Forge-owned` there, list it nowhere.
 
 **Decide which agents to create based on project type and detected stack:**
 
@@ -408,9 +408,7 @@ For each agent:
 
 ### 3.2.1: Save Agent Baselines
 
-After generating all agents, save a **baseline** for each — the template with placeholders substituted but **without** project-specific additions.
-
-For each generated agent:
+Save a **baseline** of each generated agent: the template with placeholders filled, without project-specific additions:
 1. Read the original template from `.claude/templates/agents/[name].template.md`
 2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.2)
 3. Save the result to `.claude/agents/.baseline/[name].md`

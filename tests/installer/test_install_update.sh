@@ -38,8 +38,8 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48103 ;; setup-wizard.md) echo 39974 ;;
-    conduct.md) echo 23939 ;;
+    audit.md) echo 48103 ;; setup-wizard.md) echo 39970 ;;
+    conduct.md) echo 23932 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
 }
@@ -255,6 +255,24 @@ check "project hook group still once" '[ "$(jq "[.hooks.PreToolUse[].hooks[] | s
 check "forge and project SessionStart hooks each once after two updates" '[ "$(jq "[.hooks.SessionStart[].hooks[] | select(.command | contains(\"fake-start\"))] | length" "$P1/.claude/settings.json")" = 1 ] && [ "$(jq "[.hooks.SessionStart[].hooks[] | select(.command | contains(\"project-start\"))] | length" "$P1/.claude/settings.json")" = 1 ]'
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 check "update keeps an existing research/" '[ -d "$P1/research" ]'
+
+echo "== agents Forge owns"
+forge_agents="$(cd "$TPL/.claude/agents" && ls *.md)"
+check "the manifest lists exactly the agents Forge owns, each with its mark" '[ "$(jq -r ".templateOwned.patterns[]" "$TPL/.claude/template-manifest.json" | grep "^\.claude/agents/" | sort)" = "$(cd "$TPL" && ls .claude/agents/*.md | sort)" ] && ! grep -L "^# Forge-owned" "$TPL/.claude/agents/"*.md | grep -q .'
+check "a fresh install has them and the runner's hook" '(for a in $forge_agents; do cmp -s "$TPL/.claude/agents/$a" "$P2/.claude/agents/$a" || exit 1; done) && [ -f "$P2/.claude/hooks/forge/runner-guard.py" ]'
+P9="$WORK/own-agent"; mkdir -p "$P9/.claude/agents/team"
+printf -- '---\nname: runner\ndescription: Runs the tests.\n---\nMine.\n' > "$P9/.claude/agents/team/tests.md"
+"$TPL/install.sh" "$P9" > "$WORK/own-install.txt"
+check "install keeps a project's own runner and says so" '[ ! -e "$P9/.claude/agents/runner.md" ] && grep -q "own agent named .runner. (.claude/agents/team/tests.md)" "$WORK/own-install.txt"'
+printf -- '---\nname: x\ndescription: y\n---\nMine.\n' > "$P9/.claude/agents/runner.md"; rm -r "$P9/.claude/agents/team"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update.txt" 2>&1; rc=$?
+check "update keeps it, backs nothing up and says so" '[ $rc -eq 0 ] && grep -q "^Mine" "$P9/.claude/agents/runner.md" && grep -q "NOT INSTALLED.*runner.md" "$WORK/own-update.txt" && ! grep -q "Restart Claude Code" "$WORK/own-update.txt"'
+rm "$P9/.claude/agents/runner.md"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update2.txt" 2>&1; rc=$?
+check "once it is gone the update adds Forge's and asks for a restart" '[ $rc -eq 0 ] && cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -q "Restart Claude Code" "$WORK/own-update2.txt"'
+printf '\nEdited.\n' >> "$P9/.claude/agents/runner.md"
+"$TPL/update.sh" --force "$P9" < /dev/null > "$WORK/own-update3.txt" 2>&1
+check "an edited Forge agent is backed up and replaced" 'cmp -s "$TPL/.claude/agents/runner.md" "$P9/.claude/agents/runner.md" && grep -rq "^Edited" "$P9/.claude/.update-backup/"'
 
 echo "== agents: project notes after the template's last line, and a real conflict"
 P5="$WORK/agents"; mkdir -p "$P5"
