@@ -1,10 +1,12 @@
 {
-  "verified": "2026-11-13 (Anthropic first-party API rates; the claude-api skill model descriptions and migration guide, Claude Code 2.1.322. Opus 4.7 and 4.6 are not priced there: kept from the 2026-11-08 check)",
+  "verified": "2026-12-26 (Anthropic first-party API rates: every row under models and the fast mode rates compared with source. Earlier check, 2026-11-13: the claude-api skill model descriptions and migration guide, Claude Code 2.1.322. Opus 4.7 and 4.6 are not priced there: kept from the 2026-11-08 check)",
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "unit": "USD per million tokens",
-  "note": "Read by scripts/forge/spec-cost.py (see its docstring, \"Prices\"). Cache write 5m = 1.25x input, 1h = 2x input. Set verified to the date the rates were checked against source. Partner platforms (Bedrock, Vertex AI) price separately. fast_multiplier: fast mode on Opus 5.5 ($8/$40), Opus 5 and Opus 4.8 ($10/$50) is 2x the standard rate; Fable 5.2 fast-mode rates were not checked.",
+  "note": "Read by scripts/forge/spec-cost.py (see its docstring, \"Prices\"). Cache write 5m = 1.25x input, 1h = 2x input. Set verified to the date the rates were checked against source. Partner platforms (Bedrock, Vertex AI) price separately. fast_multiplier: fast mode on Opus 5.6 and 5.5 ($8/$40), Opus 5 ($10/$50), Fable 5.2 and Mythos 5.2 ($16/$80) is 2x the standard rate; Opus 4.8 ($10/$50) is no longer listed for fast mode.",
   "fast_multiplier": 2.0,
   "models": {
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_write_5m": 5.0, "cache_write_1h": 8.0, "cache_read": 0.2},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_write_5m": 2.5, "cache_write_1h": 4.0, "cache_read": 0.1},
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_write_5m": 5.0, "cache_write_1h": 8.0, "cache_read": 0.2},
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_write_5m": 2.5, "cache_write_1h": 4.0, "cache_read": 0.1},
     "claude-haiku-5-5": {"input": 0.1, "output": 0.5, "cache_write_5m": 0.125, "cache_write_1h": 0.2, "cache_read": 0.01, "long_context": {"threshold": 100000, "input": 0.5, "output": 2.5, "cache_write_5m": 0.625, "cache_write_1h": 1.0, "cache_read": 0.05}},
