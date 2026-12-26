@@ -58,7 +58,34 @@ class ResearchFacts(unittest.TestCase):
         self.assertEqual([row[4:].split("**")[0] for row in search.split("\n") if row.startswith("- **")][-3:],
                          ["Package checks", "Page, session, build", "Facts in the documents"])
         for heading in ("### Package Checks", "### Page, Session, Build"):
-            self.assertIn("\n" + heading + "\n", text)
+            self.assertIn("\n" + heading + "\n", read(COMMANDS, "_research-report.md"))
+
+    def test_the_points_come_before_the_code_and_end_in_the_report(self):
+        text = read(COMMANDS, "frg", "research.md")
+        first = section(text, "### Step 1: The Points of Such Work, Then the Search Terms")
+        self.assertIn("Before you open any code", first)
+        self.assertRegex(first, r"belongs when leaving it out could change .*stop when a further one would change none of these")
+        through = section(text, "### Step 3: Go Through the Points")
+        for end in ("Exists", "Differs", "Missing", "Not concerned"):
+            line(through, f"- **{end}**")
+        self.assertIn("stays open and names both sides", line(through, "- **Differs**"))
+        self.assertLess(text.index("### Step 1: The Points"), text.index("### Step 2: Codebase Search"))
+        self.assertIn(".claude/commands/_research-report.md", section(text, "## PHASE 4: Generate Research Report"))
+        self.assertIn("\n## Open Points\n", read(COMMANDS, "_research-report.md"))
+
+    def test_a_claim_from_knowledge_is_checked_or_marked(self):
+        research = section(read(COMMANDS, "frg", "research.md"), "### Step 2: Research")
+        for end in ("- Confirmed: ", "- Refuted: ", "- No source answers"):
+            line(research, end)
+        self.assertIn("`unverified`", line(research, "- No source answers"))
+        self.assertIn("`checked: <link>`; `unverified`", read(COMMANDS, "_research-report.md"))
+
+    def test_an_open_point_decides_nothing_later(self):
+        rule = read(COMMANDS, "_specify-checks.md").split("**The report's Open Points.**", 1)[1].split("**Stop by coverage.**", 1)[0]
+        for end in ("Asked", "Assumed", "Out of scope", "No line in the spec"):
+            line(rule, f"- **{end}**")
+        self.assertIn("An `unverified` row is never assumed", rule)
+        self.assertIn("Open Points settle nothing", read(COMMANDS, "frg", "plan.md"))
 
 
 class LaterRounds(unittest.TestCase):

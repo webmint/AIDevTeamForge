@@ -10,7 +10,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `setup-wizard` sets up a project: detects the stack or interviews you, writes the config, agents and hooks.
 - `constitute` writes the project constitution, from the code or from an interview.
 - `onboard` scans an existing codebase and writes `docs/` through the tech-writer agent.
-- `research` finds what already exists for a request and decides nothing.
+- `research` finds what already exists for a request and which points such work leaves open; it decides nothing.
 - `specify` writes the feature spec with acceptance criteria and asks the open decisions.
 - `plan` writes the technical plan from the spec.
 - `breakdown` splits the plan into small tasks, grouped in waves.
@@ -27,7 +27,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (28 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (29 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
@@ -40,7 +40,7 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.
 - `_multi-task-continuation` runs the next task of a wave.
-- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes.
+- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_research-report` holds the form of the research report.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.

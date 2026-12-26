@@ -18,7 +18,7 @@ CHAIN = ("the first that resolves (`git rev-parse --verify -q`): the binding's `
 SOURCE_CHAIN = CHAIN.replace("`integrationRef`,", "`integrationRef` (wrapper mode, in the Source Root: its "
                              "`sourceIntegrationRef` first),")
 COPIES = {"frg/review.md": SOURCE_CHAIN, "_intent-check.md": SOURCE_CHAIN, "_plan-checks.md": SOURCE_CHAIN,
-          "frg/research.md": SOURCE_CHAIN, "frg/specify.md": SOURCE_CHAIN, "frg/audit.md": CHAIN}
+          "_research-report.md": SOURCE_CHAIN, "frg/specify.md": SOURCE_CHAIN, "frg/audit.md": CHAIN}
 OLD_FORM = "else `origin/[DEFAULT_BRANCH]`"
 
 

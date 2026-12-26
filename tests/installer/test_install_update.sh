@@ -69,6 +69,7 @@ check "intent check partial installed" '[ -f "$P2/.claude/commands/_intent-check
 check "writing partial installed" '[ -f "$P2/.claude/commands/_writing.md" ]'
 check "plan checks partial installed" '[ -f "$P2/.claude/commands/_plan-checks.md" ]'
 check "plan templates partial installed" '[ -f "$P2/.claude/commands/_plan-templates.md" ]'
+check "research report partial installed" '[ -f "$P2/.claude/commands/_research-report.md" ]'
 check "specify checks partial installed" '[ -f "$P2/.claude/commands/_specify-checks.md" ]'
 check "test rules partial installed" '[ -f "$P2/.claude/commands/_test-rules.md" ]'
 check "decompose parts partial installed" '[ -f "$P2/.claude/commands/_decompose-parts.md" ]'

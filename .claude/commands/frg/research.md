@@ -1,6 +1,6 @@
 # /frg:research — Find What Exists for a Request
 
-The first step of every spec: `/frg:specify` starts none without this report. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension. The report holds no verdict, no recommended approach and no advice (the Size Check's recommended split is about scope, not approach) to reuse, extend, replace or extract (an agreement leaf's Proposed interface excepted). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
+The first step of every spec: `/frg:specify` starts none without this report. It finds all the code a request touches, with each concept's registered definition and its copies, and reports what exists and which points such work leaves open. It decides nothing: `/frg:specify` decides what must be done, from the request and this report; `/frg:plan` decides how, including whether copies are extracted or a pattern replaces a plain extension. The report holds no verdict, no recommended approach and no advice (the Size Check's recommended split is about scope, not approach) to reuse, extend, replace or extract (an agreement leaf's Proposed interface excepted). It changes no code; its only writes are the report, its directory, the spec branch and one commit (Phase 5).
 
 ## Usage
 ```
@@ -43,9 +43,17 @@ Stop at once, before any search, where no spec can follow:
 
 The `**Depends on**` field (Phase 1 step 9), when present, is constraints this work must meet (an interface it consumes or provides, a result it builds on): weigh it here with the codebase, never as scope to deliver.
 
-### Step 1: Keyword Extraction
+### Step 1: The Points of Such Work, Then the Search Terms
 
-From the request (with the issue folded into it), extract the search terms. A term belongs when the code it finds could change the result; add one whenever the search finds a concept the first terms missed:
+Before you open any code, write out a numbered list of the points of this request, from what you know of such work:
+- **Always comes with it**: what has to change, be set up or run together with it
+- **Variants**: the forms such work comes in, each by its name
+- **Often forgotten**: a part of it succeeds, it is repeated, the answer never comes, input is not saved yet, two records tie, nothing is there on the first open
+- **Somebody has to decide** it, or arrange it with others
+
+A point names a thing of this request (its screen, record, job, outside service) and the case in question. It belongs when leaving it out could change the result, the size of the work or what somebody has to arrange; stop when a further one would change none of these. A line that would fit any request does not belong, nor does a case that the request or what Phase 1 read names and settles. Treat every domain as unfamiliar: what you know of it is a claim until the code or a source shows it.
+
+From the request (with the issue folded into it) and the points, extract the search terms. A term belongs when the code it finds could change the result; add one whenever the search finds a concept the first terms missed:
 - Technical terms (e.g., "cache", "WebSocket", "auth")
 - Domain concepts (e.g., "payment", "notification", "user role")
 - Library/tool names (e.g., "Redis", "Socket.io", "JWT")
@@ -60,7 +68,7 @@ For each keyword:
 - Use Glob to find files with related names
 - Read each file only as far as needed to say what it does
 
-**Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop); the code a new piece would sit beside or copy (**Patterns in use**); for each concept found (a rule, calculation, check, query or repeated block), its registered definition and every copy of it; and the last three points of the list below. It stops when each concept of the request has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.
+**Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop); the code a new piece would sit beside or copy (**Patterns in use**); for each concept found (a rule, calculation, check, query or repeated block), its registered definition and every copy of it; and the last three points of the list below. It stops when each concept of the request has its definition and copies located, or "none found" with the searches that found nothing; the points of Step 1 are Step 3's. There is no file count limit.
 
 Map what you find:
 - **Existing infrastructure**: What code already relates to this idea?
@@ -73,18 +81,32 @@ Map what you find:
 - **Page, session, build**, only what the request concerns: what leaving or reloading the page does to the state it touches; what the end of the session or a sign-out does; which variables it uses are fixed at build time. A topic it does not concern gets one line with the reason.
 - **Facts in the documents**: what a project document says about a touched file goes into the report once the code confirms it. Where they differ, report the code and name the document. The document joins the Scoped paths (not in wrapper mode: they are paths of the Source Root).
 
-### Step 3: Constitution Check
+### Step 3: Go Through the Points
+
+Look for each point of Step 1 in the code of Step 2 and in code that already does such work (a sibling screen, handler, job or migration); in configuration, infrastructure and CI also outside the search scopes. Open the place: a name in a search result is no answer. A file only this step read joins the Scoped paths when the report cites it, with the exceptions of Step 2. Each point ends as one of:
+- **Exists**: `file:line`, what it does there, and whether on this request's path or only in a sibling
+- **Differs**: the code does it in another way than you know of such work. The point stays open and names both sides
+- **Missing**: the searches that found nothing
+- **Not concerned**: this project has no such case
+
+Add a point that the code raises and the list lacks. The report's Open Points are all of them except those that are:
+- not concerned;
+- settled: the request, `constitution.md` or `CLAUDE.md` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into Codebase Findings);
+- empty: no answer would change what the user gets, what is built or what somebody has to arrange.
+
+### Step 4: Constitution Check
 
 Cross-reference the request against the constitution, as facts; the report's Constitution Constraints names every one of them:
 - The architecture rules (layer boundaries, dependency rules) that govern the code the request touches
 - The NON-NEGOTIABLE rules that apply to that code
 - The constitution patterns that govern code of this kind
+- The Domain Rules (Section 5) the request meets
 
 ## PHASE 3: External Research (Signal-Based)
 
 ### Step 1: Signal Scan
 
-Check if the idea involves any of these signals:
+Check the request, the findings and the Open Points for these signals:
 
 | Signal | Example |
 |--------|---------|
@@ -93,6 +115,7 @@ Check if the idea involves any of these signals:
 | Architectural pattern not present in codebase | "add event sourcing", "implement CQRS" |
 | Technology the project has never used | "add GraphQL", "use gRPC" |
 | Performance technique requiring benchmarks | "server-side rendering", "lazy loading" |
+| A claim that a decision will rest on and that comes from your knowledge, not from the code | a rule of a trade or of law, how an outside service or a library behaves, a limit or price that may have changed |
 
 **No signals found** → Skip this phase entirely. The codebase analysis is sufficient.
 
@@ -111,101 +134,23 @@ For each signal detected, choose the appropriate tool:
 - List each alternative a reasonable team would choose here, with facts about it (the checks below), without picking one
 - Check: maintenance status, community adoption, compatibility with project stack
 
+**For a claim that a decision will rest on**, an Open Point's or another finding's:
+- Read the primary source: the law's or authority's own text (for the project's country; one nobody named is an Open Point itself), the service's documentation, Context7 for a library in the installed version. Stop when it answers
+- Confirmed: the report cites it (`checked: <link>`)
+- Refuted: correct the point and what rested on it; drop it when the case cannot arise
+- No source answers, or sources disagree: `unverified`
+
 Keep it concise: facts about each alternative, not an evaluation
 
 ## PHASE 4: Generate Research Report
 
-Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full report and **render it directly in the console** so the user can read it immediately, and run the **Size Check** below. Do NOT save to a file yet — saving happens in Phase 5 after user confirmation.
-
-### Report Format
-
-```markdown
-# Research: [Topic Name]
-
-**Date**: [YYYY-MM-DD]
-**Investigated at**: [`git merge-base HEAD <ref>`: the last commit of `<ref>` in the code the search read (wrapper mode: both in the Source Root); `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`; the report is valid only for the code at this commit]
-**Scoped paths**: [the paths Phase 2 searched and the documents whose facts it uses, so staleness can be checked against them; wrapper mode: relative to the Source Root, where that check runs]
-**Issue**: [KEY — summary; `KEY — not read (<reason>)`; omit this line when the topic names no issue]
-**Audit gate**: [only after "start anyway" in Phase 1 step 10: `started while blocked (<the printed reasons>) — <user's reason>`; omit otherwise]
-**This part**: [after a split (Phase 4, Size Check): the part this report covers; omit otherwise]
-**Request (verbatim)**:
-> [the request kept in Phase 1 step 5, word for word; every line prefixed `> `, a blank line as `>`]
->
-> Issue [KEY] — [title]:
-> [the issue's description from step 8, quoted the same way; omit these lines when no issue was read]
-
-**Depends on**:
-> [KEY] — [title]:
-> [that issue's description from step 9, quoted the same way; one such block per issue read, in the order written, a blank line between blocks]
-
-[KEY — not read (<reason>), one line per key step 9 did not read; omit the whole field when step 9 found no keys. Never part of the Request (verbatim) block]
-
-## Summary
-
-[What the request touches, what already exists for it (definitions and copies), and the constitution rules that apply; no direction]
-
-## Codebase Findings
-
-### Existing Related Code
-| Area | Files | Relevance |
-|------|-------|-----------|
-| [module/area] | [file paths] | [how it relates; a documented fact with its document] |
-
-### Patterns Available
-- [Pattern]: [where it is used, file paths]
-
-### Definitions and Copies
-| Concept | Definition (symbol, path; registry row or "not registered") | Copies (count, paths) | What it does |
-|---------|-------------------------------------------------------------|-----------------------|--------------|
-| [concept] | [symbol, path; registry row] | [N: paths, or "none"] | [behaviour] |
-
-"None found" is valid only with the searches that found nothing (scopes and terms).
-
-### Package Checks
-| Package | Test runner | CI runs its tests | Lint rules switched off |
-|---------|-------------|-------------------|-------------------------|
-| [path] | [runner, or "none"] | [yes: file and command, or "no"] | [rule: where or count, or "none"] |
-
-### Page, Session, Build
-- Leaving or reloading the page: [what happens today, file paths; or "not concerned: <reason>"]
-- Session and sign-out: [the same]
-- Build-time variables: [the same]
-
-### Gaps
-- [What infrastructure or patterns are missing]
-
-## Constitution Constraints
-
-| Rule | What it requires of the code the request touches |
-|------|--------------------------------------------------|
-| [rule reference] | [the requirement] |
-
-## Proposed interface
-
-[Only for an agreement leaf of `/frg:decompose` (`_decompose-parts.md` → "Where it stops"): the proposed interface for each boundary its `Outcome:` lists, from the provider's side. Omit this section for every other request.]
-
-## External Research
-
-[Only if Phase 3 ran. Otherwise omit this section entirely.]
-
-### Libraries/Tools Found
-| Library | Status | Compatibility | Notes |
-|---------|--------|---------------|-------|
-| [name] | Active/Maintained | Yes/No | [brief] |
-
-### References
-- [links to docs or articles consulted]
-
-## Split
-
-[Only when a size signal fired (Phase 4, Size Check): the signals and numbers; the question and answer word for word, dated, the (Recommended) mark and its reason kept; after a split, each other request of the split as written in the answer (the recommended option has one), one per line; omit the section otherwise]
-```
+Read `.claude/commands/_writing.md` → "Reports" first. Then generate the full report in the form of `.claude/commands/_research-report.md` (read it now) and **render it directly in the console** so the user can read it immediately, and run the **Size Check** below. Do NOT save to a file yet — saving happens in Phase 5 after user confirmation.
 
 ### Size Check
 
 Read `.claude/storage-rules.md` → "Feature Size" now and apply it on your estimate of the spec's parts, criteria and Affected Areas rows.
 
-- **The parts** come from the request (its Request (verbatim) block, issue description included, in the order written): its listed items, or, when it lists none, its stated behaviours, in that order. What a part is, the options, the recommended option and autonomous mode: "Feature Size".
+- **The parts** come from the request (its Request (verbatim) block, issue description included, in the order written): its listed items, or, when it lists none, its stated behaviours, in that order; an Open Point is no part. What a part is, the options, the recommended option and autonomous mode: "Feature Size".
 - **After the answer**: print the `**This part**:` line (after a split) and the `## Split` section: the saved report is the report above plus these lines; nothing else is rewritten.
 
 ## PHASE 5: Ask to Save

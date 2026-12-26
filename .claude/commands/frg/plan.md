@@ -22,7 +22,7 @@ Turns an approved spec into a technical plan, between `/frg:specify` and `/frg:b
 
 **Guard**: Read `constitution.md`. If it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:plan`."
 
-Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first.
+Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first. The report's Open Points settle nothing: one that the spec does not answer and that concerns only how the feature is built is a candidate for 1.5.
 
 **Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, resolve all source file references relative to that path.
 

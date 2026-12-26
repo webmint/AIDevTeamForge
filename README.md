@@ -45,7 +45,7 @@ In manual mode, run the steps yourself, starting with `/frg:research "what you w
 
 | Command | What it does |
 |---------|--------------|
-| `/frg:research "idea"` | Finds what already exists: code, definitions, copies, a linked issue. Every spec starts from its report. |
+| `/frg:research "idea"` | Finds what already exists (code, definitions, copies, a linked issue) and the points such work leaves open. Every spec starts from its report. |
 | `/frg:specify` | Writes the spec with acceptance criteria. Asks you the decisions no source answers. **You approve.** |
 | `/frg:plan` | Technical plan: architecture, data, contracts. Asks you the open technical choices. **You approve.** |
 | `/frg:breakdown` | Ordered small tasks, each with an agent and what it expects and produces. **You approve.** |

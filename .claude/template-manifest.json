@@ -40,6 +40,7 @@
       ".claude/commands/_writing.md",
       ".claude/commands/_plan-checks.md",
       ".claude/commands/_plan-templates.md",
+      ".claude/commands/_research-report.md",
       ".claude/commands/_specify-checks.md",
       ".claude/commands/_test-rules.md",
       ".claude/commands/_verify-issues.md",
