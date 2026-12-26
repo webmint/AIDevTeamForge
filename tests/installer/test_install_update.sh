@@ -246,6 +246,26 @@ check "forge and project SessionStart hooks each once after two updates" '[ "$(j
 check ".gitignore unchanged by a second update" '[ "$(wc -l < "$P1/.gitignore")" = "$gi_lines" ]'
 check "update keeps an existing research/" '[ -d "$P1/research" ]'
 
+if [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" = false ]; then
+  echo "== a checklist item that resembles one of the project's own"
+  TH="$WORK/template-with-history"; PC="$WORK/close-items"
+  git clone -q --no-checkout "$REPO" "$TH" && cp -R "$TPL/." "$TH/" && cp -R "$P1" "$PC"
+  rm -f "$PC/.claude/checklists/.delivered"
+  # the project has given TR-31 to a rule of its own, and has the first half of Forge's text under TR-40
+  awk '/^- \*\*TR-31\*\* /{n=split($0,w," "); s="- **TR-40**"; for(i=3;i<=n/2;i++) s=s" "w[i]; print "- **TR-31** Ledger totals add up. — escape PROJ-1/E1"; print s" — escape PROJ-1/E2"; next} {print}' \
+    "$TPL/.claude/checklists/task-review.md" > "$PC/.claude/checklists/task-review.md"
+  cp "$PC/.claude/checklists/task-review.md" "$WORK/close-before.md"
+  "$TH/update.sh" --force "$PC" < /dev/null > "$WORK/close.txt" 2>&1; rc=$?
+  NOTE_PATH="$(sed -n 's/.*say in Claude Code: Follow //p' "$WORK/close.txt")"
+  check "update exits 0 and adds neither text" '[ $rc -eq 0 ] && cmp -s "$WORK/close-before.md" "$PC/.claude/checklists/task-review.md"'
+  check "one line points to the note, which holds the pair" '[ "$(printf "%s\n" "$NOTE_PATH" | wc -l | tr -d " ")" = 1 ] && grep -q "^## task-review.md: your TR-40, Forge.s TR-31" "$PC/$NOTE_PATH"'
+  check "the marker for update.sh is not shown" '! grep -q "NOTE|" "$WORK/close.txt"'
+  echo "TR-31 TR-40" >> "$PC/.claude/checklists/.delivered"
+  sleep 1
+  "$TH/update.sh" --force "$PC" < /dev/null > "$WORK/close2.txt" 2>&1
+  check "an answered pair does not come back" '! grep -q "say in Claude Code: Follow" "$WORK/close2.txt"'
+fi
+
 echo "== agents: project notes after the template's last line, and a real conflict"
 P5="$WORK/agents"; mkdir -p "$P5"
 "$TPL/install.sh" "$P5" >/dev/null

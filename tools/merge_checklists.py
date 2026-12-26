@@ -12,8 +12,9 @@ A template item the project does not have is added. When the project has given i
 an id in the 900s (`TR-31` as `TR-931`) and the project's item keeps its id. `.delivered` beside the checklists records
 each delivered item: its template id, and after it the project's id when that is another. Later updates find it by that
 record, and one the project deletes does not come back. An item not in the record is looked for by its words, since a
-project may hold it under a number of its own; on that first run a deleted item cannot be told from one never delivered,
-and it is added and named.
+project may hold it under a number of its own; one that only resembles an item of the project is not added: both texts go
+into a note in the backup folder (`NOTE|<path>` is printed), and the answer is a line in `.delivered`. On that first run a
+deleted item cannot be told from one never delivered, and it is added and named.
 
 "Shipped once" is read from the template repository's git history; without it (an archive, a shallow clone) nothing is
 changed. Runs from `update.sh`; not installed into projects. Exit 1 when a file could not be handled; the others are.
@@ -33,8 +34,23 @@ FOLDER = ".claude/checklists"
 DELIVERED = ".delivered"
 OWN_RANGE = 900  # a template item whose number the project has given away; the project's own items stay below
 # likeness() from which an unrecorded item is the template's in other words: under its id, and under another id, where
-# only the words speak for it. From CLOSE on both stand in the file and the report names the pair.
+# only the words speak for it. From CLOSE on it only resembles it, and the user decides.
 SAME_ID, OTHER_ID, CLOSE = 0.4, 0.75, 0.3
+NOTE = "checklists-to-finish.md"
+INTRO = f"""# Checklists: finish the update
+
+Each item of Forge below resembles an item this project wrote. The update added none of them and left the decision to you.
+
+Compare the two texts of each pair, choose one of the three answers, and show the user all of them as one list, with what
+the item would check that the other does not. Write only what the user confirms:
+
+- **The same thing**: yours stays as it is.
+- **Yours lacks something**: add what is missing to your item; its id and its origin stay.
+- **Different**: add Forge's line, as it stands below, to the same checklist, beside the items with the same letters.
+
+For each answer add the line named under the pair to `{FOLDER}/{DELIVERED}`, one per line, in any order. A pair without its
+line is named again by the next update. Commit the checklists and `{DELIVERED}` together.
+"""
 
 
 def lines_of(text):
@@ -118,7 +134,7 @@ def likeness(one, other):
 
 
 def place(mine, wanted, bodies, record):
-    """({template id: id in the project}, {template id: the project's item that says something close}).
+    """({template id: id in the project}, {template id: the item of the project's own that it resembles}).
 
     The record decides first, then the template's own words, then words close to them; each project item stands for one
     template item only.
@@ -132,16 +148,16 @@ def place(mine, wanted, bodies, record):
             score = 1.0 if body in shipped else max(likeness(body, text) for text in shipped)
             pairs.append((score, key == at, key, at))
     pairs.sort(key=lambda pair: pair[:2], reverse=True)
-    close = {}
     for score, same_id, key, at in pairs:
-        if key in held:
-            continue
-        if at not in used and score >= (SAME_ID if same_id else OTHER_ID):
+        if key not in held and at not in used and score >= (SAME_ID if same_id else OTHER_ID):
             held[key] = at
             used.add(at)
-        elif score >= CLOSE:
+    close = {}
+    for score, _, key, at in pairs:
+        forges = at in used or mine[at][0] in bodies.get(at, ())   # another item of Forge's, a removed one included
+        if key not in held and not forges and score >= CLOSE:
             close.setdefault(key, at)
-    return held, {key: at for key, at in close.items() if key not in held}
+    return held, close
 
 
 def free_id(key, taken):
@@ -156,13 +172,16 @@ def free_id(key, taken):
 
 
 def merge(current, new, shipped, record):
-    """(merged text, the new record, {what was done: ids})."""
+    """(merged text, the new record, {what was done: ids}, [pairs left to the user, as `note` takes them])."""
     bodies, origins, header_lines = shipped
     wanted, wanted_headers, mine = items(new), headers(new), items(current)
     held, close = place(mine, wanted, bodies, record)
-    template_id = {at: key for key, at in held.items()}
+    template_id = {}
+    for key, at in held.items():   # an item kept for a second one of the template still follows the one whose words it has
+        if at not in template_id or mine[at][0] in bodies.get(key, ()):
+            template_id[at] = key
     end = "\r" if current.count("\r\n") * 2 > current.count("\n") else ""
-    done = {what: [] for what in ("updated", "added", "removed", "kept", "elsewhere", "close")}
+    done = {what: [] for what in ("updated", "added", "removed", "kept", "elsewhere")}
     out = []
     name = lambda key, at: at if key == at else f"{key} as {at}"
     for raw in current.split("\n"):
@@ -196,6 +215,8 @@ def merge(current, new, shipped, record):
             out.append(f"- **{at}** {wanted[key][0]}" + (f" — {origin}" if origin else "") + end)
     now, previous = {**record, **held}, None
     for key, (body, origin) in wanted.items():
+        if key in close:
+            continue
         if key not in now:
             now[key] = free_id(key, set(mine) | set(now.values()))
             ids = [(i, m.group(1)) for i, m in enumerate(ITEM.match(l.rstrip("\r")) for l in out) if m]
@@ -206,11 +227,25 @@ def merge(current, new, shipped, record):
                 out[after] += end
             out.insert(after + 1, f"- **{now[key]}** {body}" + (f" — {origin}" if origin else "") + end)
             done["added"].append(name(key, now[key]))
-            if key in close:
-                done["close"].append(f"{now[key]} and your {close[key]}")
         previous = now[key]
+    pairs, taken = [], set(mine) | set(now.values())
+    for key, at in close.items():
+        new_id = free_id(key, taken)
+        taken.add(new_id)
+        pairs.append((key, at, new_id, *(f"- **{one}** {body}" + (f" — {origin}" if origin else "")
+                                         for one, (body, origin) in ((at, mine[at]), (new_id, wanted[key])))))
     text = "\n".join(out)
-    return text if text.endswith("\n") or not current.endswith("\n") else text + "\n", now, done
+    return text if text.endswith("\n") or not current.endswith("\n") else text + "\n", now, done, pairs
+
+
+def note(open_pairs):
+    """The text of NOTE from {file name: pairs}."""
+    out = [INTRO]
+    for name, pairs in open_pairs.items():
+        for key, at, new_id, yours, forges in pairs:
+            out += [f"\n## {name}: your {at}, Forge's {key}\n", f"Yours:\n\n    {yours}\n", f"Forge's:\n\n    {forges}\n",
+                    f"Record: the same or extended `{key} {at}`; different `{key if key == new_id else f'{key} {new_id}'}`"]
+    return "\n".join(out) + "\n"
 
 
 def read_record(text):
@@ -228,7 +263,7 @@ def main(argv):
         return 0
     path_of_record = os.path.join(folder, DELIVERED)
     old_text = read(path_of_record) if os.path.exists(path_of_record) else ""
-    record = read_record(old_text)
+    record, open_pairs = read_record(old_text), {}
     for name in sorted(os.listdir(os.path.join(template, FOLDER))):
         path = os.path.join(folder, name)
         if not name.endswith(".md") or not os.path.exists(path):
@@ -239,7 +274,7 @@ def main(argv):
             return 0
         try:
             current, new = read(path), read(os.path.join(template, FOLDER, name))
-            text, now, done = merge(current, new, shipped, record)
+            text, now, done, pairs = merge(current, new, shipped, record)
             if text != current and not dry:
                 if backup:
                     os.makedirs(os.path.join(backup, FOLDER), exist_ok=True)
@@ -250,11 +285,14 @@ def main(argv):
             failed = True
             continue
         record = now
+        if pairs:
+            open_pairs[name] = pairs
         facts = [f"{label} {', '.join(done[what])}" for label, what in
                  (("updated", "updated"), ("added", "added"), ("removed", "removed"),
                   ("yours kept, the template's text differs:", "kept"),
-                  ("you already have, under another id:", "elsewhere"),
-                  ("may say the same (delete one; it does not come back):", "close")) if done[what]]
+                  ("you already have, under another id:", "elsewhere")) if done[what]]
+        if pairs:
+            facts.append(f"not added, resemble yours: {len(pairs)}")
         if facts or text != current:
             print(f"{name}: {'; '.join(facts) or 'header lines updated'}")
     new_text = "".join(f"{key}\n" if key == at else f"{key} {at}\n" for key, at in sorted(record.items()))
@@ -263,6 +301,15 @@ def main(argv):
             write(path_of_record, new_text)
         except OSError as error:
             print(f"{DELIVERED}: not written ({error})")
+            failed = True
+    if open_pairs and backup and not dry:
+        path = os.path.join(backup, NOTE)
+        try:
+            os.makedirs(backup, exist_ok=True)
+            write(path, note(open_pairs))
+            print(f"NOTE|{os.path.relpath(path, project)}")
+        except OSError as error:
+            print(f"{NOTE}: not written ({error})")
             failed = True
     return 1 if failed else 0
 

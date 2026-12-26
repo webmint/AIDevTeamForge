@@ -152,13 +152,64 @@ class MergeChecklistsTest(unittest.TestCase):
         from_forge = text.replace("— escape PROJ-1/E9", "— field (from Forge)")
         self.assertIn("- **TR-40** Fifth rule, reworded. — field (from Forge)", self.run_tool(from_forge)[0])
 
-    def test_an_item_that_says_something_close_is_named_not_merged(self):
-        self.release(NEW.replace("Fifth rule.", "Every lock is given back when the job ends, fails or is stopped."))
-        ours = "- **TR-05** Every lock is given back when the import ends. — escape PROJ-1/E3\n- **TR-40** Every lock is given back when the nightly export of the ledger ends. — escape PROJ-1/E3\n"
-        text, report = self.run_tool(OLD + "- **TR-05** Our own check of the ledger totals. — escape PROJ-1/E3\n" + ours.split("\n")[1] + "\n")
-        self.assertIn(ours.split("\n")[1], text)
-        self.assertIn("- **TR-905** Every lock is given back when the job ends, fails or is stopped.", text)
-        self.assertIn("may say the same (delete one; it does not come back): TR-905 and your TR-40", report)
+    FORGES = "Every lock is given back when the job ends, fails or is stopped."
+    CLOSE = "- **TR-40** Every lock is given back when the nightly export of the ledger ends. — escape PROJ-1/E3\n"
+
+    def close_pair(self):
+        """(the project's file after an update that found a pair, the report, the note)."""
+        self.release(NEW.replace("Fifth rule.", self.FORGES))
+        text, report = self.run_tool(OLD + self.OWN + self.CLOSE, "--backup", self.backup())
+        return text, report, self.note()
+
+    def backup(self):
+        return os.path.join(self.project, "backup")
+
+    def note(self):
+        path = os.path.join(self.backup(), "checklists-to-finish.md")
+        if not os.path.exists(path):
+            return None
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        os.unlink(path)
+        return text
+
+    def test_an_item_that_resembles_one_of_the_project_waits_for_a_decision(self):
+        text, report, note = self.close_pair()
+        self.assertNotIn(self.FORGES, text)
+        self.assertIn(self.CLOSE, text)
+        self.assertNotIn("TR-05", self.record())
+        self.assertIn("not added, resemble yours: 1", report)
+        self.assertIn(f"NOTE|{os.path.join('backup', 'checklists-to-finish.md')}", report)
+        for sign in (self.CLOSE.strip(), f"- **TR-905** {self.FORGES} — field", "`TR-05 TR-40`", "`TR-05 TR-905`", "task-review.md"):
+            self.assertIn(sign, note)
+
+    def test_a_pair_comes_back_until_it_is_answered(self):
+        text, _, _ = self.close_pair()
+        self.assertEqual(self.run_tool(text, "--backup", self.backup())[0], text)
+        self.assertIn("TR-40", self.note())
+        for answer, more in (("TR-05 TR-40", ""), ("TR-05 TR-905", f"- **TR-905** {self.FORGES} — field\n")):
+            before = self.record()
+            self.record(before + answer + "\n")
+            after, report = self.run_tool(text + more, "--backup", self.backup())
+            self.assertEqual((after, self.note()), (text + more, None))
+            self.assertNotIn("NOTE", report)
+            self.record(before)
+
+    def test_an_item_answered_as_kept_still_follows_its_own_template_item(self):
+        """One project item may stand for two of the template: its own, and one it was found to cover."""
+        self.record("TR-01\nTR-02\nTR-04\nTR-05 TR-01\nTR-06\n")
+        self.assertIn("- **TR-01** First rule, reworded.", self.run_tool(OLD)[0])
+
+    def test_a_new_item_that_resembles_another_of_forge_is_added(self):
+        self.release(NEW.replace("Fifth rule.", "Sixth rule for the other half."))
+        text, _ = self.run_tool(NEW.replace("- **TR-05** Fifth rule. — field\n", ""))
+        self.assertIn("- **TR-05** Sixth rule for the other half.", text)
+
+    def test_a_dry_run_leaves_no_note(self):
+        self.release(NEW.replace("Fifth rule.", self.FORGES))
+        _, report = self.run_tool(OLD + self.OWN + self.CLOSE, "--dry-run", "--backup", self.backup())
+        self.assertIn("not added, resemble yours: 1", report)
+        self.assertIsNone(self.note())
 
     def test_an_item_of_a_lens_goes_to_its_lens(self):
         import importlib.util

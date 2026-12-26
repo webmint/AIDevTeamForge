@@ -1207,13 +1207,15 @@ if [ "$checklist_rc" -ne 0 ]; then
   warn "Checklists: not all were updated (their items are unchanged):"
   printf '%s\n' "$CHECKLIST_CHANGES" | tail -6 | sed 's/^/    /'
 elif [ -n "$CHECKLIST_CHANGES" ]; then
-  while IFS= read -r line; do merged "Checklist $line"; done <<< "$CHECKLIST_CHANGES"
+  while IFS= read -r line; do case "$line" in "NOTE|"*) ;; *) merged "Checklist $line" ;; esac; done <<< "$CHECKLIST_CHANGES"
 fi
 
 APPLYING=false
 header "Update complete"
 info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Run 'git diff' in your project to review all changes."
+checklist_note="$(sed -n 's/^NOTE|//p' <<< "$CHECKLIST_CHANGES")"
+[ -z "$checklist_note" ] || info "Some of Forge's checklist items resemble yours and were not added. To finish, say in Claude Code: Follow $checklist_note"
 if [ "$NAME_MOVES" != "{}" ]; then
   header "Renamed commands"
   jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
