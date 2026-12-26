@@ -2,7 +2,6 @@
 
 Run: python3 -m unittest discover -s tests/tools -v
 """
-import json
 import os
 import subprocess
 import sys
@@ -10,7 +9,8 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TOOL = os.path.join(REPO, "tools", "move_forge_rules.py")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import move_forge_rules  # noqa: E402  (path set above)
 TEMPLATE = ".claude/templates/CLAUDE.template.md"
 BASELINE = ".claude/.baseline/CLAUDE.md"
 RULES = ".claude/rules/forge.md"
@@ -56,7 +56,6 @@ class MoveForgeRulesTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.template, self.project = os.path.join(temp.name, "template"), os.path.join(temp.name, "project")
-        self.backup = os.path.join(temp.name, "backup")
         os.makedirs(self.template)
         self.git("init", "-q")
         for text in (OLDER, OLD, NEW):
@@ -82,10 +81,13 @@ class MoveForgeRulesTest(unittest.TestCase):
         with open(os.path.join(root, name), encoding="utf-8", newline="") as handle:
             return handle.read()
 
-    def move(self, *flags, code=0):
-        done = subprocess.run([sys.executable, TOOL, self.template, self.project, *flags], capture_output=True, text=True)
-        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-        return done.stdout.splitlines()
+    def move(self):
+        """What would be printed; the project's file gets the new text, `self.records` what goes to the user."""
+        path = os.path.join(self.project, "CLAUDE.md")
+        base = self.read(self.project, BASELINE) if os.path.exists(os.path.join(self.project, BASELINE)) else ""
+        text, self.records, said = move_forge_rules.move(self.template, self.project, self.read(self.project, "CLAUDE.md"), base)
+        self.write(self.project, "CLAUDE.md", text)
+        return said
 
     def given(self, claude, baseline=None):
         self.write(self.project, "CLAUDE.md", claude)
@@ -97,10 +99,9 @@ class MoveForgeRulesTest(unittest.TestCase):
 
     def test_a_clean_file_becomes_the_new_template(self):
         self.given(filled(OLD), filled(OLD))
-        self.assertEqual(self.move("--backup", self.backup), ["MOVED|Key Rules → Always", "MOVED|Key Rules → Never", "MOVED|Storage"])
+        self.assertEqual(self.move(), ["MOVED|Key Rules → Always", "MOVED|Key Rules → Never", "MOVED|Storage"])
         self.assertEqual(self.claude(), filled(NEW))
         self.assertEqual(self.read(self.project, BASELINE), filled(OLD), "the merge that follows needs it")
-        self.assertEqual(self.read(self.backup, "CLAUDE.md"), filled(OLD))
 
     def test_an_older_shipped_text_and_no_baseline(self):
         self.given(filled(OLDER))
@@ -110,12 +111,7 @@ class MoveForgeRulesTest(unittest.TestCase):
 
     def moved(self):
         """(what is printed, the project's lines with Forge's present rule on the same thing, rules that come back)."""
-        path = os.path.join(self.backup, "choices")
-        os.makedirs(self.backup, exist_ok=True)
-        if os.path.exists(path):
-            os.remove(path)
-        said = self.move("--backup", self.backup, "--choices", path)
-        found = [json.loads(line) for line in self.read(self.backup, "choices").splitlines()]
+        said, found = self.move(), self.records
         return said, [(one["yours"], one["forges"]) for one in found if one["kind"] == "rule"], [one["forges"] for one in found if one["kind"] == "back"]
 
     def test_own_lines_stay_and_forges_leave(self):
@@ -166,13 +162,16 @@ class MoveForgeRulesTest(unittest.TestCase):
         self.write(self.project, BASELINE, filled(NEW))
         self.assertEqual(self.moved(), ([], [], []))
 
+    def test_a_baseline_left_behind_by_a_stop_deletes_nothing(self):
+        self.given(filled(NEW), filled(OLD))
+        self.assertEqual(self.moved(), ([], [], []))
+
     def test_a_section_of_the_project_that_shares_a_name_is_passed_over(self):
         own = filled(NEW).replace("## References", "## Storage\n\nBuild artifacts go to the bucket.\n\n## Key Rules\n\nTwo facts.\n\n## References")
         for baseline in (filled(NEW), None):
             self.given(own, baseline)
-            self.assertEqual(self.move("--backup", self.backup), [])
+            self.assertEqual(self.move(), [])
             self.assertEqual(self.claude(), own)
-            self.assertFalse(os.path.exists(self.backup))
 
     def test_own_text_that_got_into_the_baseline_stays(self):
         own = filled(OLD).replace("## Commit", "8. **OUR RULE** never merge on Friday\n\n## Commit")
@@ -206,7 +205,8 @@ class MoveForgeRulesTest(unittest.TestCase):
     def test_without_a_git_history_nothing_is_moved(self):
         os.rename(os.path.join(self.template, ".git"), os.path.join(self.template, "gone"))
         self.given(filled(OLD), filled(OLD))
-        self.assertIn("no full git history", self.move(code=1)[0])
+        with self.assertRaisesRegex(ValueError, "no full git history"):
+            self.move()
         self.assertEqual((self.claude(), self.read(self.project, BASELINE)), (filled(OLD), filled(OLD)))
 
     def test_a_code_block_of_ours_in_a_moved_section_stays_whole(self):
@@ -226,24 +226,21 @@ class MoveForgeRulesTest(unittest.TestCase):
         """The heading is ours too, so neither the baseline nor Forge's old texts have this part."""
         ours = "1. **Never guess** here"
         self.given(filled(OLD).replace("### Never\n1. **Never guess** — if unsure how code works, read it", "### Forbidden\n" + ours), filled(OLD))
-        choices = self.backup + "-choices"
-        self.move("--choices", choices)
+        self.move()
         self.assertIn(ours, self.claude())
-        with open(choices, encoding="utf-8") as handle:
-            self.assertIn(ours, [json.loads(line).get("yours") for line in handle])
+        self.assertIn(ours, [one.get("yours") for one in self.records])
 
     def test_left_alone(self):
         for text in ("# Demo\n\nMine.\n", filled(NEW)):
             self.given(text)
             self.assertEqual(self.move(), [])
             self.assertEqual(self.claude(), text)
-        os.remove(os.path.join(self.project, "CLAUDE.md"))
-        self.assertEqual(self.move(), [])
 
     def test_nothing_leaves_before_the_rules_file_is_there(self):
         self.given(filled(OLD), filled(OLD))
         self.write(self.project, RULES, "")
-        self.move(code=1)
+        with self.assertRaisesRegex(ValueError, "not in the project"):
+            self.move()
         self.assertEqual(self.claude(), filled(OLD))
 
 

@@ -884,22 +884,10 @@ echo ""
 # text. $1: the project, or a copy of these files for the dry run; $2: where to save a file before it changes. A file that
 # cannot be merged stays as it is and is named, among them one with an unresolved {{PLACEHOLDER}}.
 merge_templates() {
-  local root="$1" backup="$2" said part src tgt new baseline refused=""
-  if said="$(python3 "$TEMPLATE_DIR/tools/move_forge_rules.py" "$TEMPLATE_DIR" "$root" --backup "$backup" --choices "$LEFT" 2>&1)"; then
-    while IFS='|' read -r st part; do
-      case "$st" in
-        MOVED) each merged "MOVE (now in .claude/rules/forge.md)  CLAUDE.md: $part" ;;
-        KEPT)  each merged "MOVE (your own lines stay)  CLAUDE.md: $part" ;;
-        BACK)  each warn "BACK (you had deleted a rule, .claude/rules/forge.md has it)  CLAUDE.md: $part" ;;
-      esac
-    done <<< "$said"
-  else
-    refused=CLAUDE.md
-    undone CLAUDE.md "$(tail -1 <<< "$said")"
-  fi
+  local root="$1" backup="$2" said src tgt new baseline
   new="$(mktemp)"
   while IFS="$(printf '\t')" read -r src tgt _; do
-    [ -n "$src" ] && [ "$tgt" != "$refused" ] || continue
+    [ -n "$src" ] || continue
     cp "$TEMPLATE_DIR/$src" "$new"
     [ "$HAS_CONFIG" != true ] || substitute_placeholders "$new" "$WORK_CONFIG"
     if grep -q '{{[A-Z_]*}}' "$new"; then
@@ -916,10 +904,15 @@ merge_templates() {
       each merged "MERGE (the template's changes, around your text)  $tgt"
       case "$tgt" in .claude/agents/*) left sessions ;; esac
     fi
+    if grep -q '^OLDER|' <<< "$said"; then
+      warn "$tgt still held an older text of Forge than its saved starting text said, and has the present one now. If you had put the old one back on purpose, take it from the backup"
+    fi
     if grep -q '^VALUE|' <<< "$said"; then
       warn "$tgt follows .claude/project-config.json, which gives another value than these lines had:"
       sed -n 's/^VALUE|/    /p' <<< "$said" | cut -c1-160
     fi
+    each sed -nE -e 's/^MOVED\|/   MOVE (now in .claude\/rules\/forge.md)  CLAUDE.md: /p' -e 's/^KEPT\|/   MOVE (your own lines stay)  CLAUDE.md: /p' \
+      -e 's/^BACK\|/   BACK (you had deleted a rule, .claude\/rules\/forge.md has it)  CLAUDE.md: /p' <<< "$said"
   done <<< "$DERIVED_UPDATE"
   rm -f "$new"
 }
@@ -936,7 +929,7 @@ if [ "$DRY_RUN" = true ]; then
   done
   merge_templates "$PREVIEW" "$PREVIEW/backup"
   merge_checklists --dry-run || true
-  jq -rs 'map(select(.kind == "line" or .kind == "value" or .kind == "rule" or .kind == "item" or .kind == "combined")) | group_by(.file)[]
+  jq -rs 'map(select(.kind == "line" or .kind == "value" or .kind == "rule" or .kind == "item")) | group_by(.file)[]
     | "\(length) text(s) of yours stay where Forge has another, and you will be asked: \(.[0].file)"' "$LEFT" | while IFS= read -r line; do info "$line"; done
   info "Dry run complete — no files were modified."
   exit 0
@@ -997,8 +990,16 @@ if [ -f "$OPEN_FILE" ]; then
   RESUMED=true
   info "Going on with an update that stopped before it finished"
   # Each line by itself: a kill may have cut the last one. What was not done is found again.
-  jq -cR 'fromjson? | select(.kind != "undone")' "$OPEN_FILE" > "$PREVIEW/open"
-  cp "$PREVIEW/open" "$OPEN_FILE"
+  jq -cR '{line: ["file", "yours", "forges"], value: ["file", "yours", "forges"], rule: ["file", "yours", "forges"], back: ["forges"],
+      item: ["file", "key", "at", "new_id", "yours", "forges"], replaced: ["file", "at"], conflict: ["file", "at"], unmerged: ["file", "at"],
+      hook: ["file", "text"], setting: ["text"], map: ["text"], name: ["old", "new"], path: ["old", "new"], moved: ["name"], sessions: [],
+      undone: []} as $needs | fromjson? | select(type == "object") | . as $one | $needs[.kind | strings]
+    | select(. != null and all(.[]; $one[.] | type == "string")) | $one' "$OPEN_FILE" > "$PREVIEW/open"
+  if [ "$(grep -c . "$PREVIEW/open")" != "$(grep -c . "$OPEN_FILE")" ]; then
+    cp "$OPEN_FILE" "${OPEN_FILE%.jsonl}-damaged.jsonl"
+    warn "A part of what the stopped update had noted cannot be read. The whole is set aside as .claude/.update-backup/open-damaged.jsonl, and the readable rest is used"
+  fi
+  jq -c 'select(.kind != "undone")' "$PREVIEW/open" > "$OPEN_FILE"
 fi
 cat "$PLAN_LEFT" >> "$OPEN_FILE"
 LEFT="$OPEN_FILE"
@@ -1154,7 +1155,8 @@ merge_json_union_keys() {
   jq -s --arg key "$merge_key" '
     .[0] as $template | .[1] as $project |
     $project | .[$key] = ($template[$key] * ($project[$key] // {}))
-  ' "$template_file" "$target_file" 2>/dev/null > "$RESULT"
+  ' "$template_file" "$target_file" 2>/dev/null > "$RESULT" || return 1
+  ! jq -en --slurpfile a "$RESULT" --slurpfile b "$target_file" '$a == $b' >/dev/null || cp "$target_file" "$RESULT"   # its layout is the project's
 }
 
 # Merge files using union_lines strategy:
@@ -1225,6 +1227,7 @@ while IFS='|' read -r rp rby rto; do
     "|.claude/commands/"*.md) left name --arg old "$(basename "$rp" .md)" --arg new "" ;;
   esac
 done <<< "$REMOVED_ENTRIES"
+EARLIER="$(cd "$TARGET_DIR" && find .claude/.update-backup -mindepth 2 -maxdepth 2 -name to-finish.md ! -path "${BACKUP_DIR#$TARGET_DIR/}/*" | sort | paste -sd, - | sed 's/,/, /g')"
 FINISH="$(python3 "$TEMPLATE_DIR/tools/finish_update.py" "$TEMPLATE_DIR" "$TARGET_DIR" "$BACKUP_DIR" "$LEFT")"
 UNDONE="$(jq -rs 'map(select(.kind == "undone")) | group_by(.text)[] | "\([.[].file] | unique | join(", ")): \(.[0].text)"' "$LEFT")"
 UNREAD="$(sed -n 's/^UNREAD|//p' <<< "$FINISH")"
@@ -1247,7 +1250,7 @@ trust_needed() {
 
 STEPS=()
 if [ -n "$UNDONE" ]; then
-  STEPS+=("These files were not updated and work as before. Repair the reason, then run this command again and say yes:
+  STEPS+=("These files were not updated: they still have the text of before, beside this version's commands and rules, and may lack or contradict what those say. Repair the reason, then run this command again and say yes:
 $(sed 's/^/       - /' <<< "$UNDONE")")
 fi
 if [ -n "$UNREAD" ]; then
@@ -1273,6 +1276,7 @@ if grep -q '^LEFT|' <<< "$FINISH"; then
        Follow $note
     $why")
 fi
+[ -z "$EARLIER" ] || STEPS+=("What an earlier update left is not finished: $EARLIER. Give Claude the same sentence with it, or delete it.")
 STEPS+=("Look at the changes with 'git diff' and commit them.")
 
 header "Update complete: $TARGET_VERSION → $TEMPLATE_VERSION"

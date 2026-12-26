@@ -9,7 +9,7 @@ where the other text is a value of project-config.json), `back` (a rule
 the project had deleted), `replaced` (a Forge file the project had edited), `hook` (the same for an entry of
 settings.json), `setting` (an advice), `conflict` and `unmerged` (a file of `.claude/forge-local-edits`), `name` and `path`
 (a command Forge renamed or removed: `old`, `new`), `moved` (a heading that left CLAUDE.md for `forge.md`), `map` (what the
-enforcement map check said before the update), `combined` (a list of tools with both changes: ours, the result). A record
+enforcement map check said before the update). A record
 that a stopped update left and the next one wrote again counts once. Other kinds are `update.sh`'s own.
 
 Looks itself for the places where the project's own files still use an old name, and for gates of the enforcement map that
@@ -38,7 +38,8 @@ INTRO = """# Finish the Forge update
 
 The update is in place and works. Every text of the project's own stayed as it was. What is below needs somebody who reads:
 do the parts in order. Write to the user in their language and in plain words: what a rule or check does, never its id,
-heading or file alone. Ask only what this file tells you to ask. At the end say in one or two sentences what you changed.
+heading or file alone. Ask only what this file tells you to ask. At the end say in one or two sentences what you changed, and
+delete this file: the next update names one that is still there.
 """
 
 
@@ -160,12 +161,14 @@ def compose(records, places, plain, gates):
                        f"\n  `<<<<<<<`, `=======` or `>>>>>>>` left, then copy `{one['at']}.baseline` to `.claude/.baseline/{one['file']}`"
                        + (f" and delete `.claude/.baseline/{one['file']}.unmerged`." if one["kind"] == "unmerged" else "."))
     pairs, back = some("rule", "line", "value", "item"), some("back")
-    lost, settings, combined = some("replaced", "hook"), some("setting"), some("combined")
-    if pairs or back or lost or settings or combined:
+    lost, settings = some("replaced", "hook"), some("setting")
+    if pairs or back or lost or settings:
         heading("One question")
         out.append("Ours stands in every pair below. Read all of it, then drop what needs no decision: both say the same, ours asks for more,"
                    "\nor the difference has no effect in this project. Ask about the rest in one message, as one list: what Forge's text asks for"
                    "\nthat ours does not, or where the two contradict (first those: Claude reads both), each with your recommendation."
+                   "\nOnly texts at the same place are paired: read each kept text against the new text of its whole file too, for a rule elsewhere"
+                   "\nthat contradicts it."
                    "\nEnd with one question: which of these to take over; no answer means none. Nothing left to ask: say so.\n"
                    "\nTaken over: add what is missing to our text, or replace it; its id and the words after its last dash stay.")
     items = some("item")
@@ -176,7 +179,7 @@ def compose(records, places, plain, gates):
             out.append(f"\n### {title}\n")
             for one in these:
                 ours, forges = (one[side].strip("\n") or "(deleted)" for side in ("yours", "forges"))
-                out.append(f"`{one['file']}`\n- ours: {ours}\n- {"the config's" if one["kind"] == "value" else "Forge's"}: {forges}\n")
+                out.append(f"`{one['file']}`\n- ours: {ours}\n- {"the config's" if one["kind"] == "value" else "Forge's"}: {forges}\n" + (f"- {one['note']}\n" if one.get("note") else ""))
     if some("rule"):
         out.append("`forge.md` belongs to Forge: never edit it. A rule of ours that stays and contradicts it goes into `.claude/rules/project.md`"
                    "\nand names the rule it replaces; one that is not needed any more leaves `CLAUDE.md`.")
@@ -194,18 +197,15 @@ def compose(records, places, plain, gates):
                    " rule goes into `.claude/rules/project.md`;\nan edit that must stay in the file is carried over, and the path goes into"
                    " `.claude/forge-local-edits`.\n")
         out += [f"- `{one['file']}`" + (f", our copy: `{one['at']}`" if one["kind"] == "replaced" else f": {one['text']}") for one in lost]
-    if combined:
-        out.append("\n### Lists of tools that both sides changed: the update put both changes in\n")
-        out += [f"- `{one['file']}`: ours was `{one['yours']}`, now `{one['forges']}`" for one in combined]
     if settings:
         out.append("\n### Settings that no longer fit\n")
         out += [f"- {one['text']}" for one in settings]
-    return "\n".join(out) + "\n", len(pairs) + len(back) + len(lost) + len(settings) + len(combined)
+    return "\n".join(out) + "\n", len(pairs) + len(back) + len(lost) + len(settings)
 
 
 def main(argv):
     template, project, backup, bus = argv
-    records = [json.loads(line) for line in dict.fromkeys(read(bus).splitlines()) if line.strip()]
+    records = [json.loads(line) for line in dict.fromkeys(read(bus).split("\n")) if line.strip()]
     records = [one for one in records if one["kind"] not in ("undone", "sessions")]
     records = [one for one in records if one["kind"] != "replaced" or not shipped_before(template, one.get("old", one["file"]), os.path.join(project, one["at"]))]
     owned = json.loads(read(os.path.join(template, ".claude/template-manifest.json")))["templateOwned"]["patterns"]
@@ -220,7 +220,7 @@ def main(argv):
     os.makedirs(backup, exist_ok=True)
     path = os.path.join(backup, FILE)
     write(path, text)
-    about = dict.fromkeys(one["file"] for one in records if one["kind"] in ("rule", "line", "value", "item", "replaced", "hook", "combined"))
+    about = dict.fromkeys(one["file"] for one in records if one["kind"] in ("rule", "line", "value", "item", "replaced", "hook"))
     print(f"LEFT|{pairs}|{len(set(places) | set(plain)) + len(gates)}|{os.path.relpath(path, project)}|{', '.join(about)}")
     return 0
 

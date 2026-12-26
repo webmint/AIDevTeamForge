@@ -335,7 +335,7 @@ check "agents: update exits 0" '[ $rc -eq 0 ]'
 check "agents: a changed last line arrives under project notes" 'grep -q "CHANGED-LAST-LINE" "$AG/devops-engineer.md" && [ "$(tail -1 "$AG/devops-engineer.md")" = "- Deploys go through the release job." ]'
 check "agents: a changed last line arrives without notes" 'grep -q "CHANGED-LAST-LINE" "$AG/migration-engineer.md"'
 check "agents: no conflict marker in an installed agent" '! grep -lE "^(<<<<<<<|>>>>>>>)" "$AG"/*.md | grep -q .'
-check "agents: a tools line that both changed takes both, and the baseline moves on" 'grep -q "^tools: Read, ProjectTool, TemplateTool$" "$AG/design-auditor.md" && grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
+check "agents: a tools line that both changed stays the project'\''s, and the baseline moves on" 'grep -q "^tools: Read, ProjectTool$" "$AG/design-auditor.md" && grep -q TemplateTool "$AG/.baseline/design-auditor.md"'
 check "agents: no attempt with conflict marks is left behind" '[ -z "$(find "$P5/.claude/.update-backup" -name conflicts 2>/dev/null)" ]'
 sed -n '/^merge_kept() {/,/^}/p' "$TPL/update.sh" > "$WORK/merge.sh"
 merge_case() { printf "$1" > "$WORK/c"; printf "$2" > "$WORK/b"; printf "$3" > "$WORK/n"; rm -f "$WORK/x"; rc=0; (. "$WORK/merge.sh"; merge_kept "$WORK/c" "$WORK/b" "$WORK/n" "$WORK/x") || rc=$?; }
@@ -389,10 +389,13 @@ if [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" = false ]
   grep -v "wip.md" "$PS/.gitignore" > "$WORK/no-wip"; cp "$WORK/no-wip" "$PS/.gitignore"; chmod 444 "$PS/.gitignore"
   "$TW/update.sh" --force "$PS" < /dev/null > "$WORK/stop1.txt" 2>&1; rc=$?
   check "an update that cannot write a file stops, and what is open is kept" '[ $rc -ne 0 ] && [ "$(cat "$PS/.claude/template-version")" = 1.72.0 ] && [ -s "$PS/.claude/.update-backup/open.jsonl" ]'
-  chmod 644 "$PS/.gitignore"; printf '{"kind": "cut' >> "$PS/.claude/.update-backup/open.jsonl"; echo "/run" > "$PS/closed.md"; chmod 000 "$PS/closed.md"; sleep 1
+  chmod 644 "$PS/.gitignore"; printf '{"no": "kind"}\n{"kind": "line", "file": "x"}\n{"kind": "setting", "text": "one\342\200\250two"}\n{"kind": "cut' >> "$PS/.claude/.update-backup/open.jsonl"; echo "/run" > "$PS/closed.md"; chmod 000 "$PS/closed.md"; sleep 1
   "$TW/update.sh" --force "$PS" < /dev/null > "$WORK/stop2.txt" 2>&1; rc=$?; chmod 644 "$PS/closed.md"
   NOTE_S="$PS/$(sed -n 's/.*Follow \(.*to-finish.md\)$/\1/p' "$WORK/stop2.txt")"
   check "the second run asks what the first one had found" '[ $rc -eq 0 ] && grep -q "OUR WORDS" "$NOTE_S" && grep -q "rules/forge.md., our copy" "$NOTE_S" && grep -q "Close every Claude Code session" "$WORK/stop2.txt" && [ ! -e "$PS/.claude/.update-backup/open.jsonl" ]'
+  check "what cannot be read of the first run is set aside and named" 'grep -q "\"no\": \"kind\"" "$PS/.claude/.update-backup/open-damaged.jsonl" && grep -q "open-damaged.jsonl" "$WORK/stop2.txt" && grep -q "^- one" "$NOTE_S"'
+  "$TW/update.sh" --force "$PS" < /dev/null > "$WORK/stop3.txt" 2>&1; rm "$NOTE_S"; "$TW/update.sh" --force "$PS" < /dev/null > "$WORK/stop4.txt" 2>&1
+  check "the next update names an unfinished file once, until it is deleted" '[ "$(grep -c "earlier update left is not finished: ${NOTE_S#$PS/}" "$WORK/stop3.txt")" = 1 ] && ! grep -q "left is not finished:.*${NOTE_S#$PS/}" "$WORK/stop4.txt"'
   [ "$(id -u)" = 0 ] || check "a file that cannot be read is named and hides nothing" 'grep -q "closed.md: Permission denied" "$WORK/stop2.txt"'
   check "an agent whose template did not change stays byte for byte" '[ "$(sha "$PS/.claude/agents/architect.md")" = "$sum" ] && grep -qxF "$(printf "\140\140\140json")" "$PS/.claude/agents/architect.md"'
   check "a changed agent is backed up" 'ls "$PS"/.claude/.update-backup/*/.claude/agents/db-engineer.md > /dev/null 2>&1 && ! cmp -s "$PS"/.claude/.update-backup/*/.claude/agents/db-engineer.md "$PS/.claude/agents/db-engineer.md"'
@@ -553,6 +556,15 @@ check "an unedited CLAUDE.md becomes the new template, its baseline too" \
 check "nothing is left to do by hand, and the old file is backed up" '! grep -qE "to-finish.md" "$WORK/rules-up.txt" && grep -q "^## Key Rules" "$PR"/.claude/.update-backup/*/CLAUDE.md'
 sumR="$(sha "$PR/CLAUDE.md")"; "$TH/update.sh" --force "$PR" < /dev/null > "$WORK/rules-up2.txt" 2>&1
 check "a second update changes nothing" '[ "$(sha "$PR/CLAUDE.md")" = "$sumR" ] && ! grep -q "rules moved from CLAUDE.md" "$WORK/rules-up2.txt"'
+PH="$WORK/rules-refused"; rules_project "$PH"; sumH="$(sha "$PH/CLAUDE.md")"; cp "$PH/.claude/project-config.json" "$WORK/whole.json"
+jq 'del(.PROJECT_NAME)' "$WORK/whole.json" > "$PH/.claude/project-config.json"
+"$TH/update.sh" --force "$PH" < /dev/null > "$WORK/refused1.txt" 2>&1
+check "a CLAUDE.md refused for a missing value is not half done" '[ "$(sha "$PH/CLAUDE.md")" = "$sumH" ] && grep -q "CLAUDE.md: unresolved placeholders" "$WORK/refused1.txt"'
+cp "$WORK/whole.json" "$PH/.claude/project-config.json"; "$TH/update.sh" --force "$PH" < /dev/null > "$WORK/refused2.txt" 2>&1
+check "after the repair no rule counts as deleted by the project" '[ "$(cat "$PH/CLAUDE.md")" = "$(cat "$PR/CLAUDE.md")" ] && ! grep -q "Follow .*to-finish.md" "$WORK/refused2.txt"'
+# a stop after the file and before its baseline
+fill_claude "$OLDT" "$PH" > "$PH/.claude/.baseline/CLAUDE.md"; "$TH/update.sh" --force "$PH" < /dev/null > "$WORK/refused3.txt" 2>&1
+check "nor after a stop between the file and its baseline" '[ "$(cat "$PH/CLAUDE.md")" = "$(cat "$PR/CLAUDE.md")" ] && ! grep -q "Follow .*to-finish.md" "$WORK/refused3.txt"'
 PE="$WORK/rules-edited"; rules_project "$PE"
 perl -i -pe 's/^5\. \*\*Never guess\*\*.*/5. **Never guess** OUR WORDS/; s/^## References/## Deploy\n\nOUR SECTION\n\n## References/' "$PE/CLAUDE.md"
 perl -0 -i -pe 's/## Prompts for Agents.*?(?=\n## )//s' "$PE/CLAUDE.md"

@@ -95,13 +95,13 @@ class FinishUpdateTest(unittest.TestCase):
             {"kind": "item", "file": ".claude/checklists/c.md", "key": "TR-05", "at": "TR-40", "new_id": "TR-905", "yours": "- ours i", "forges": "- theirs i"},
             {"kind": "back", "part": "P", "forges": "2. Lint"}, {"kind": "setting", "text": "S1"}, {"kind": "setting", "text": "S1"},
             {"kind": "value", "file": "CLAUDE.md", "yours": "pnpm e2e", "forges": "npm e2e"},
-            {"kind": "combined", "file": ".claude/agents/a.md", "yours": "tools: A", "forges": "tools: A, B"})
+            {"kind": "line", "file": ".claude/agents/a.md", "yours": "tools: A", "forges": "tools: A, B", "note": "Forge's list also has B"})
         self.assertEqual(said.split("|")[1:3], ["7", "0"])
         self.assertTrue(said.endswith("|CLAUDE.md, .claude/agents/a.md, .claude/checklists/c.md"), said)
         self.assertEqual(text.count("One question"), 1)
         self.assertIn("no answer means none", text)
         for sign in ("- ours: - The plan approves itself\n- Forge's: - The user approves the plan", "- ours: ours a\n- Forge's: theirs a",
-                     "```\nTR-05 TR-40\n```", "Beside ours: `TR-05 TR-905`", "- 2. Lint", "- S1", "- ours: pnpm e2e\n- the config's: npm e2e", "ours was `tools: A`, now `tools: A, B`"):
+                     "```\nTR-05 TR-40\n```", "Beside ours: `TR-05 TR-905`", "- 2. Lint", "- S1", "- ours: pnpm e2e\n- the config's: npm e2e", "- Forge's: tools: A, B\n- Forge's list also has B"):
             self.assertIn(sign, text)
 
     def test_a_replaced_file_counts_only_when_somebody_had_edited_it(self):

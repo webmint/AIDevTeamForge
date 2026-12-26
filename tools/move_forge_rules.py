@@ -1,29 +1,25 @@
-#!/usr/bin/env python3
 """Take Forge's rules out of a project's CLAUDE.md; they are in `.claude/rules/forge.md` now.
 
-    move_forge_rules.py <template dir> <project dir> [--backup <dir>] [--choices <jsonl file>]
+`move()` changes the text only; `merge_derived.py` calls it and writes the result, merged, with the baseline: a file that
+cannot be merged keeps its rules.
 
 The sections that moved are the `##` headings of the template's `forge.md`. CLAUDE.md is judged part by part: the text
-under a `##` heading, and each `###` part. One line is printed for each part that is Forge's:
+under a `##` heading, and each `###` part. One line is to be printed for each part that is Forge's:
 
     MOVED|<part>   its text is one the template once shipped: it leaves CLAUDE.md
     KEPT|<part>    the project has lines of its own in it: they stay under its heading, Forge's lines leave
     BACK|<part>    the project had deleted rules of it from CLAUDE.md, and forge.md has them
 
-Two things only the user can settle go into `--choices`, for the one question at the end of the update: a line that stays
+Two things only the user can settle become records, for the one question at the end of the update: a line that stays
 although forge.md has a rule on the same thing (Claude would read both), and a rule in forge.md that the project had
 deleted. A line of the project's own that forge.md says nothing about is no question.
 
 A section of the project's own that only shares a name with Forge's is passed over. "Once shipped" is read from the git
 history of CLAUDE.template.md; without a full one nothing is changed, for the project's baseline may hold its own words
 too. The baseline stays: the merge that follows leaves these parts out of it.
-
-Runs from `update.sh`; not installed into projects. Exit 1 on an error; run it again then.
 """
-import json
 import os
 import re
-import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +30,7 @@ RULES = ".claude/rules/forge.md"
 HEADING = re.compile(r"^(##|###) (.+?)\s*$")
 FENCE = re.compile(r"^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$")   # CommonMark: no backtick after an opening backtick fence
 SOURCE_ROOT = re.compile(r"NOT inside `[^`]*`")   # the only project value the moved sections ever had
+NO_HISTORY = "this copy of Forge has no full git history (an archive or a shallow clone): use a full clone"
 RULE_LENGTH = 40   # a shorter line of an old template ("docs/", "This file is:") is no sign of Forge's text
 ALIKE = 0.45   # likeness() from which two rules are about the same thing
 SAME_RULE = 0.6   # the same, in a part that Forge never wrote as it stands
@@ -62,13 +59,17 @@ def body(lines):
     return tuple(lines[1:] if lines and HEADING.match(lines[0]) else lines)
 
 
-def shipped(template):
-    """Every text CLAUDE.template.md had; [] without a full git history."""
-    status, shallow = git(template, "rev-parse", "--is-shallow-repository")
-    if status or shallow.strip() != "false":
-        return []
-    texts = [git(template, "show", f"{commit}:{TEMPLATE}") for commit in git(template, "log", "--format=%H", "--", TEMPLATE)[1].split()]
-    return [text for status, text in texts if not status]
+def versions(template, path, moved=()):
+    """Every text the template file had, newest first; none when the history is cut off (a shallow clone, an archive)."""
+    texts = []
+    if git(template, "rev-parse", "--is-shallow-repository")[1].strip() != "false":
+        return texts
+    for commit in git(template, "log", "--format=%H", "--", path)[1].split():
+        status, text = git(template, "show", f"{commit}:{path}")
+        text = without(text.replace("\r\n", "\n"), moved).rstrip("\n")
+        if not status and text not in texts:
+            texts.append(text)
+    return texts
 
 
 def title(section, sub):
@@ -183,53 +184,25 @@ def point(text, line, after):
     return "\n".join(lines[:at + 1] + ["", line] + lines[at + 1:])
 
 
-def main(argv):
-    backup = argv[argv.index("--backup") + 1] if "--backup" in argv else None
-    choices = argv[argv.index("--choices") + 1] if "--choices" in argv else None
-    template, project = [a for a in argv if not a.startswith("--") and a not in (backup, choices)][:2]
-    path = os.path.join(project, "CLAUDE.md")
-    base_path = os.path.join(project, ".claude", ".baseline", "CLAUDE.md")
-    if not os.path.isfile(path):
-        return 0
+def move(template, project, text, base):
+    """(CLAUDE.md without Forge's rules, the records for the user, what to print). `base`: its saved baseline, or ""."""
     if not (os.path.isfile(os.path.join(project, RULES)) and read(os.path.join(project, RULES)).strip()):
-        print(f"{RULES} is not in the project")
-        return 1
+        raise ValueError(f"{RULES} is not in the project")
+    texts = versions(template, TEMPLATE)
+    if not texts:
+        raise ValueError(NO_HISTORY)
+    if RULES in text:   # moved before; a baseline that still has the rules missed that, and none of them counts as deleted
+        base = ""
     forge_md = parts(read(os.path.join(template, RULES)))
     moved = {section for section, _, _ in forge_md if section}
     now = [line for _, _, lines in forge_md for line in body(lines) if len(line) >= RULE_LENGTH or lead(line)]
     fresh = [line for line in read(os.path.join(template, TEMPLATE)).split("\n") if line.strip()]
     at = next(i for i, line in enumerate(fresh) if RULES in line)
-    text, base = read(path), read(base_path) if os.path.isfile(base_path) else ""
-    texts = shipped(template)
-    if not texts:
-        print("this copy of Forge has no full git history (an archive or a shallow clone): use a full clone")
-        return 1
     new, gone, kept, back = judge(text, base, moved, texts, now)
     if base or gone:
         new = point(new, fresh[at], fresh[at - 1])
-    if choices:   # before the files change: a stop in between loses no question
-        with open(choices, "a", encoding="utf-8", errors="surrogateescape") as out:
-            records = [{"kind": "rule", "file": "CLAUDE.md", "part": part, "yours": line, "forges": rule}
-                       for part, pairs in kept.items() for line, rule in pairs if rule]
-            records += [{"kind": "back", "part": part, "forges": rule} for part, rules in back.items() for rule in rules]
-            sections = {name for part in [*gone, *kept] for name in part.split(" → ")}
-            records += [{"kind": "moved", "name": name} for name in sorted(sections)]
-            out.writelines(json.dumps(one) + "\n" for one in records)
-    if new != text:
-        if backup:
-            os.makedirs(backup, exist_ok=True)
-            shutil.copy2(path, os.path.join(backup, "CLAUDE.md"))
-        write(path, new)
-    for label, names in (("MOVED", gone), ("KEPT", kept), ("BACK", back)):
-        for name in names:
-            print(f"{label}|{name}")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.stdout.reconfigure(errors="replace")
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except (OSError, UnicodeError) as error:
-        print(error)
-        sys.exit(1)
+    records = [{"kind": "rule", "file": "CLAUDE.md", "part": part, "yours": line, "forges": rule}
+               for part, pairs in kept.items() for line, rule in pairs if rule]
+    records += [{"kind": "back", "part": part, "forges": rule} for part, rules in back.items() for rule in rules]
+    records += [{"kind": "moved", "name": name} for name in sorted({name for part in [*gone, *kept] for name in part.split(" → ")})]
+    return new, records, [f"{label}|{name}" for label, names in (("MOVED", gone), ("KEPT", kept), ("BACK", back)) for name in names]

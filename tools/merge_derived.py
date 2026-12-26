@@ -8,7 +8,7 @@
 A three-way merge, line by line: what only the project changed stays, what only the template changed arrives. Where both
 changed a place the project's text stays, and the pair goes into `--choices` for the one question at the end of the
 update. The same where the template's change would move a project line under another heading or list item. No line is ever
-composed of both sides, but for a list of tools in the frontmatter; that one is named in `--choices` too.
+composed of both sides. The frontmatter is judged by key: each stands once, and `tools:` is a key like the others.
 
 The middle of the merge is a text the template really shipped, read from its git history. The saved baseline says which
 one and which values stood in the placeholders. It is not used itself: a change made to the whole repository at once
@@ -19,7 +19,8 @@ everything a file without a saved baseline lacks: it starts from the shipped tex
 The values of `project-config.json` are merged in a second step. `VALUE|<old line>` is printed for a line that got another.
 
 `lost()` then compares the project's lines before and after. When it finds one missing or moved, nothing is written.
-`CHANGED|` is printed when the file got another text.
+Forge's rules leave CLAUDE.md in the same step (`move_forge_rules.py`). `CHANGED|` is printed when the file got another text,
+`OLDER|` when it held an older Forge text than its baseline said.
 Runs from `update.sh`; not installed into projects. Exit 0: merged. 1: nothing written, the reason is printed.
 """
 import argparse
@@ -36,7 +37,6 @@ import move_forge_rules  # noqa: E402  (sibling modules; path set above)
 from merge_checklists import git, likeness, read, write  # noqa: E402
 
 SLOT = re.compile(r"\{\{([A-Z_]+)\}\}")
-LIST_FIELD = re.compile(r"^(tools|disallowedTools): (?!\[)(.+)$")
 Change = collections.namedtuple("Change", "start end lines")   # base[start:end] became `lines`
 
 
@@ -173,68 +173,99 @@ def old_values(text, baseline, config):
     return values
 
 
-def versions(template, path, moved=()):
-    """Every text the template file had, newest first; none when the history is cut off (a shallow clone, an archive)."""
-    texts = []
-    if git(template, "rev-parse", "--is-shallow-repository")[1].strip() != "false":
-        return texts
-    for commit in git(template, "log", "--format=%H", "--", path)[1].split():
-        status, text = git(template, "show", f"{commit}:{path}")
-        text = move_forge_rules.without(text.replace("\r\n", "\n"), moved).rstrip("\n")
-        if not status and text not in texts:
-            texts.append(text)
-    return texts
-
-
 def start(texts, mine, baseline, config):
-    """(the shipped text the file started from, the values of then, the baseline is that text, its lines that the file
-    lacks and may never have had)."""
+    """(the shipped text the file started from, the values of then, the baseline is a shipped text, the start is an older
+    one than the baseline says, its lines that the file lacks and may never have had)."""
     at = max(range(len(texts)), key=lambda i: (ratio(render(texts[i], old_values(texts[i], baseline, config)), baseline), -i))
     values = old_values(texts[at], baseline, config)
     first = render(texts[at], values)
-    # the line that points to forge.md came a step before, and is no sign of a later version
-    later = [text for text in texts[:at] if any(says(line) and line in mine and move_forge_rules.RULES not in line
-                                                for line in set(render(text, values)) - set(first))]
-    best = max([texts[at], *later], key=lambda text: ratio(render(text, values), mine))
-    known = set(first) & set(baseline)
-    return best, values, first == baseline, {line for line in render(best, config) if says(line) and line not in known
-                                             and (line not in mine or LIST_FIELD.match(line) and line not in first)}
+    # another version whose words the file has: a later one carried over by hand, or an older one, where an updater saved
+    # the new baseline and left the file. The line that points to forge.md came a step before and is no sign.
+    others = [text for text in texts if any(says(line) and line in mine and move_forge_rules.RULES not in line
+                                            for line in set(render(text, values)) - set(first))]
+    best = max([texts[at], *others], key=lambda text: ratio(render(text, values), mine))
+    known, older = set(first) & set(baseline), texts.index(best) > at
+    if older and len(changes(render(best, values), first)) == 1:   # one place: the project may have put the old text back
+        best, known, older = texts[at], known & set(render(best, values)), False
+    return best, values, first == baseline, older, {line for line in render(best, config) if says(line) and line not in known and line not in mine}
 
 
-def tools_line(mine, base, new):
-    """The project's line with the list of tools, with Forge's changes to that list in it; (index, line), or None."""
-    found = [next(((i, LIST_FIELD.match(line)) for i, line in enumerate(text[:20]) if LIST_FIELD.match(line)), None) for text in (mine, base, new)]
-    if not found[0] or not found[2] or found[0][1][1] != found[2][1][1]:
-        return None
-    ours, old, now = ([one.strip() for one in one[1][2].split(",")] if one else [] for one in found)
-    if set(old) in (set(ours), set(now)):
-        return None
-    both = [one for one in ours if one in now or one not in old] + [one for one in now if one not in old and one not in ours]
-    return found[0][0], f"{found[0][1][1]}: {', '.join(both)}" if both != ours else mine[found[0][0]]
+def fields(text):
+    """({key: its lines} of the frontmatter, the lines after it); a file without one has no keys."""
+    end = text.index("---", 1) if text[0] == "---" and "---" in text[1:] else 0
+    out, key = {}, ""
+    for line in text[1:end]:
+        key = re.match(r"([\w-]*):|", line)[1] or key
+        out.setdefault(key, []).append(line)
+    return {key: "\n".join(lines) for key, lines in out.items()}, text[end + 1:] if end else text
+
+
+def listed(text):
+    """The entries of a list of tools; `Agent(worker, tester)` is one."""
+    return re.findall(r"[\w*][^\s,()\[\]\"']*(?:\([^)]*\))?", (text or "").split(":", 1)[-1])
+
+
+def tools_note(ours, forges, shipped, body):
+    """What a difference between two lists of tools means; "" when ours has all of Forge's and nothing that Forge dropped."""
+    lacks, dropped = [one for one in listed(forges) if one not in listed(ours)], [one for one in listed(ours) if one in shipped and one not in listed(forges)]
+    used = lambda one: re.search(rf"\b{one.split('__')[1]}\b" if "__" in one else rf"`{re.escape(one)}`|\b{re.escape(one)} tool", body, re.IGNORECASE)
+    needs = list(filter(used, lacks))
+    return " ".join([f"Forge's list also has {', '.join(lacks)}: recommended, unless it was left out on purpose."] * bool(lacks)
+                    + [f"Forge's text of this agent works with {', '.join(needs)}: without it those steps cannot be done."] * bool(needs)
+                    + [f"Forge no longer lists {', '.join(dropped)}: taking it out is recommended, unless the project needs it."] * bool(dropped))
+
+
+def merge_fields(ours, then, base, new, sure, unsure):
+    """The frontmatter, key by key: ({key: lines}, [(ours, Forge's, only the value differs)], [values that went])."""
+    out, pairs, gone = {}, [], []
+    for key, mine in ours.items():
+        old, was, now = then.get(key), base.get(key), new.get(key)
+        out[key] = mine
+        if mine != now and mine in (old, was) and (sure or old == was):
+            out[key] = now
+            gone += [mine] if old != was else []
+        elif mine != now and (mine == old or now != was or set((was or "").split("\n")) & unsure):
+            pairs.append((mine, now or "", mine == old))
+    order = list(new)
+    for key in [key for key in order if key not in ours]:
+        if key in base:
+            if new[key] != base[key] or set(new[key].split("\n")) & unsure:
+                pairs.append(("", new[key], False))
+            continue
+        after = [one for one in order[:order.index(key)] if one in out]
+        at = list(out).index(after[-1]) + 1 if after else 0
+        out = dict([*list(out.items())[:at], (key, new[key]), *list(out.items())[at:]])
+    return {key: lines for key, lines in out.items() if lines is not None}, pairs, gone
 
 
 def merge(template, source, target, mine_text, baseline_text, new_text, config):
-    """(the merged text, the records for the user, [lines that got another value])."""
+    """(the merged text, the records for the user, what to print)."""
     clean = lambda text: text.replace("\r\n", "\n").rstrip("\n")
     moved = {name for name, _, _ in move_forge_rules.parts(read(os.path.join(template, move_forge_rules.RULES))) if name} if target == "CLAUDE.md" else ()
-    texts = versions(template, source, moved)
+    texts = move_forge_rules.versions(template, source, moved)
     if not texts:
-        raise ValueError("this copy of Forge has no full git history (an archive or a shallow clone): use a full clone")
+        raise ValueError(move_forge_rules.NO_HISTORY)
     mine, end = clean(mine_text).split("\n"), "\r\n" if mine_text.count("\r\n") * 2 > mine_text.count("\n") else "\n"
     baseline = mine if baseline_text is None else move_forge_rules.without(clean(baseline_text), moved).rstrip("\n").split("\n")
-    text, values, sure, unsure = start(texts, mine, baseline, config)
+    text, values, sure, older, unsure = start(texts, mine, baseline, config)
     if baseline_text is None and ratio(render(text, values), mine) < 0.5:
-        raise ValueError("no starting text is saved for it, and it is like none that Forge shipped")
-    then, base, new = render(text, values), render(text, config), clean(new_text).split("\n")
+        raise ValueError("no starting text is saved for it, and it is like none that Forge shipped: if it is your own, there is nothing to do")
+    (head, mine), (head_then, then), (head_base, base), (head_new, new) = map(
+        fields, (mine, render(text, values), render(text, config), clean(new_text).split("\n")))
     records = []
-    record = lambda kind, yours, forges: records.append({"kind": kind, "file": target, "yours": yours, "forges": forges})
-    tools = tools_line(mine, base, new)
-    if tools:
-        at, line = tools
-        if line != mine[at]:
-            record("combined", mine[at], line)
-        mine = mine[:at] + [line] + mine[at + 1:]
-        base, new = ([line if LIST_FIELD.match(one) else one for one in text] for text in (base, new))
+    def record(kind, yours, forges, **more):
+        if (yours, forges) not in [(one["yours"], one["forges"]) for one in records]:
+            records.append({"kind": kind, "file": target, "yours": yours, "forges": forges, **more})
+
+    merged, pairs, gone = merge_fields(head, head_then, head_base, head_new, sure, unsure) if head else ({}, [], [])
+    for yours, forges, value in pairs:
+        note = ""
+        if yours and re.match("tools|disallowedTools", forges):
+            shipped = {one for text in texts for one in listed(fields(text.split("\n"))[0].get(forges.split(":")[0]))}
+            note = tools_note(yours, forges, shipped, "\n".join(new))
+            if not note:
+                continue   # ours has all of Forge's, and more
+        record("value" if value else "line", yours, forges, note=note)
     valued, _ = merge_lines(mine, then, base)
     if not sure:   # the values of then are a guess: the file keeps its own
         for one in changes(mine, valued):
@@ -242,22 +273,19 @@ def merge(template, source, target, mine_text, baseline_text, new_text, config):
         valued = mine
     out, pairs = merge_lines(valued, base, new)
     for one in changes(base, valued):
-        missed = [line for line in base[one.start:one.end] if line in unsure and line in new and not LIST_FIELD.match(line)]
+        missed = [line for line in base[one.start:one.end] if line in unsure and line in new]
         if missed:
             pairs.append(("\n".join(one.lines), "\n".join(missed)))
-    if any(map(LIST_FIELD.match, unsure)):   # the project wrote its list before Forge had one: an entry Forge dropped may be either's
-        listed = lambda line: set(re.split(r", *", LIST_FIELD.match(line)[2])) if LIST_FIELD.match(line) else set()
-        ours, now = (next(filter(listed, text[:20]), "") for text in (out, new))
-        if (listed(ours) - listed(now)) & {one for text in texts for line in text.split("\n")[:20] for one in listed(line)}:
-            pairs.append((ours, now))
     config_lines = {line for value in config.values() for line in value.split("\n")}
     for pair in pairs:
-        if pair not in [(one["yours"], one["forges"]) for one in records]:
-            record("value" if pair[1] and set(pair[1].split("\n")) <= config_lines else "line", *pair)
-    values_gone = [line for one in changes(mine, valued) for line in mine[one.start:one.end] if says(line)]
+        record("value" if pair[1] and set(pair[1].split("\n")) <= config_lines else "line", *pair)
+    gone += [line for one in changes(mine, valued) for line in mine[one.start:one.end] if says(line)]
+    if head:
+        out = ["---", *"\n".join(merged.values()).split("\n"), "---", *out]
+    said = ["OLDER|"] * older + [f"VALUE|{line.strip()}" for line in gone]
     if "\n".join(out) == clean(mine_text):
-        return mine_text, records, values_gone
-    return end.join(out) + mine_text[len(mine_text.rstrip("\r\n")):], records, values_gone
+        return mine_text, records, said
+    return end.join(out) + mine_text[len(mine_text.rstrip("\r\n")):], records, said
 
 
 def main(argv):
@@ -277,22 +305,21 @@ def main(argv):
     config = {key: value if isinstance(value, str) else json.dumps(value) for key, value in json.loads(read(args.config) or "{}").items()}
     old = read(path)
     baseline, new = read(args.baseline) if os.path.exists(args.baseline) else None, read(args.new)
-    text, records, values_gone = merge(args.template, args.source, args.target, old, baseline, new, config)
+    text, moves, said = move_forge_rules.move(args.template, args.project, old, baseline or "") if args.target == "CLAUDE.md" else (old, [], [])
+    text, records, more = merge(args.template, args.source, args.target, text, baseline, new, config)
     with open(args.choices, "a", encoding="utf-8", errors="surrogateescape") as out:
-        out.writelines(json.dumps(one) + "\n" for one in records)
+        out.writelines(json.dumps(one) + "\n" for one in moves + records)
     for file, before, after in ((path, old, text), (args.baseline, baseline, new)):
         if before is not None and before != after:
             copy = os.path.join(args.backup, os.path.relpath(file, args.project))
             os.makedirs(os.path.dirname(copy), exist_ok=True)
-            if not os.path.exists(copy):   # the step before may have saved it already
-                shutil.copy2(file, copy)
+            shutil.copy2(file, copy)
         if before != after:
             os.makedirs(os.path.dirname(file), exist_ok=True)
             write(file, after)
     if text != old:
         print("CHANGED|")
-    for line in values_gone:
-        print(f"VALUE|{line.strip()}")
+    print("\n".join(said + more))
     return 0
 
 

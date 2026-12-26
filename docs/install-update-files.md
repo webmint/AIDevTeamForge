@@ -86,7 +86,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (Step 0, "Wrapper Mode", 3.7), `.
 ./update.sh --force /path/to/project      # apply without asking
 ```
 
-Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat. What the first run had found for you is kept in `.claude/.update-backup/open.jsonl` until a run finishes, so no question is lost.
+Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat. What the first run had found for you is kept in `.claude/.update-backup/open.jsonl` until a run finishes, so no question is lost. A part of it that cannot be read is set aside as `open-damaged.jsonl` and named.
 
 ### What it shows before changing anything
 
@@ -160,11 +160,15 @@ Agents and `CLAUDE.md` are generated from templates and then extended for your p
 - **Both changed it:** your text stays whole, and the pair is put to you in the one question at the end. The same when Forge's change would leave a line of yours under another heading or list item, for example when Forge drops a section you added a line to.
 - **A value** changed only in `project-config.json` arrives, and the report shows the lines it replaced; one you changed in the file stays.
 
-No line is ever put together from both sides, with one exception: a `tools:` line gets the additions and removals of both, and is shown to you. No conflict mark is ever written.
+No line is ever put together from both sides, and no conflict mark is written. Only texts at the same place are compared: that a line you keep contradicts a new Forge rule elsewhere in the file, a script cannot see, so Claude is told to read for it.
+
+**The frontmatter** of an agent is compared key by key, and each key stands once. Where your value and Forge's change differ, yours stays and the difference goes into the question; for `tools:` with what Forge's list has more or dropped, and whether Forge's text of the agent works with the missing tool.
+
+**A file older than its baseline.** An earlier updater could save a new baseline and leave the file. When the file is most like an older text of Forge than the baseline says, the merge starts from that one, what the file missed arrives, and the update says so. When only one place is older, you may have put it back on purpose: it stays and is asked about.
 
 **The last check.** Before it writes, the merge compares every line of yours with the result: how often it is there, its order, the heading, list item and code block it stands in, braces, fences and blank lines included. If one is missing or moved, nothing is written and the file is named in the list at the end.
 
-**From an archive or a shallow clone** of Forge there is no history to compare with: agents, `CLAUDE.md` and checklists stay as they are and are named at the end. Run the update again from a full clone.
+**From an archive or a shallow clone** of Forge there is no history to compare with: agents, `CLAUDE.md` and checklists keep the text of before and are named at the end. Forge's commands and `forge.md` are the new ones by then, so the old rules in `CLAUDE.md` stand beside them. Run the update again from a full clone.
 
 ### Forge's rules move out of `CLAUDE.md`
 
@@ -174,7 +178,7 @@ No line is ever put together from both sides, with one exception: a `tools:` lin
 - **Your own lines stay** where they are, under their heading. When `forge.md` has a rule on the same thing, both texts are put to you side by side in the one question at the end: Claude would read both, and they may contradict each other. This is asked once.
 - **You had deleted a rule** that `forge.md` still has: it is named once in the same place.
 
-A section of your own that only shares a name with one of these ("Artifact Storage", say) is left alone. `CLAUDE.md` is backed up first, and gets one line that points to `forge.md`. "Shipped" is read from the Forge repository's git history, so run `update.sh` from a clone; from an archive or a shallow clone nothing moves. Running the update again changes nothing more.
+A section of your own that only shares a name with one of these ("Artifact Storage", say) is left alone. `CLAUDE.md` is backed up first, and gets one line that points to `forge.md`. "Shipped" is read from the Forge repository's git history, so run `update.sh` from a clone; from an archive or a shallow clone nothing moves. The rules leave in the same step in which the file is merged: a `CLAUDE.md` that cannot be merged keeps them. Running the update again changes nothing more.
 
 When git ignores `.claude/rules/forge.md` in your project, `install.sh` and the update that adds the file say so: a teammate's clone and a new worktree would not have the rules.
 
@@ -190,7 +194,7 @@ That sentence points to `to-finish.md` in the backup folder, written only when s
 
 1. **Repairs, without a question.** The places in your own files that still use a command, a path or a heading that Forge renamed or removed, by file and line, and rows of your enforcement map whose text is gone from Forge's files. The update lists them and does not change them, because the text is yours. Finished work (specs, bugs, audits, decisions, change logs) and `.claude/memory/` are not searched; a file that cannot be read is named.
 2. **Files of `.claude/forge-local-edits` that did not merge**, with what to do.
-3. **One question** over everything where your text and Forge's are about the same thing: rules, lines of agents, checklist items, edits of yours in Forge's own files, settings that no longer fit. Yours stays everywhere. Claude reads the pairs, drops those that need no decision and asks about the rest in one message; without an answer nothing changes. Only checklist pairs without an answer are named again by the next update.
+3. **One question** over everything where your text and Forge's are about the same thing: rules, lines of agents, checklist items, edits of yours in Forge's own files, settings that no longer fit. Yours stays everywhere. Claude reads the pairs, drops those that need no decision and asks about the rest in one message; without an answer nothing changes. Only checklist pairs without an answer are asked again by the next update. When all is done Claude deletes the file; the next update names one that is still there.
 
 Source: `update.sh`, `tools/merge_derived.py`, `tools/move_forge_rules.py`, `tools/merge_checklists.py`, `tools/finish_update.py`, `.claude/template-manifest.json`, `.claude/template-checksums`
 
