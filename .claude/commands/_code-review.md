@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # The Code Review of a Task or a Fix
 
-Read by `_implement-pipeline.md` → "Code Review"; its values (`<checkpoint>`, `<ASKED>`, `<SCOPE>`, `<AGENT>`, `<OPEN>`, `<RECORD>`, `<RERUN>`) hold here.
+Read by `_implement-pipeline.md` → "Code Review" and, for some inputs of "The Review", by `_final-review.md`; its values (`<checkpoint>`, `<ASKED>`, `<SCOPE>`, `<AGENT>`, `<OPEN>`, `<RECORD>`, `<RERUN>`) hold here.
 
 ## The Review
 

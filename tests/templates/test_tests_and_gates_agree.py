@@ -118,7 +118,7 @@ class WhatGetsATest(unittest.TestCase):
         for sign in ("a test, a guard that exists, or a reason", self.MARK, '"none" the user approved'):
             self.assertIn(sign, enough)
         self.assertIn('"Enough" finds no reason', line(text, "**An unguarded behaviour.**"))
-        for reader in (line(read(CHECKLISTS, "test-lens.md"), "- Severity follows"), read(COMMANDS, "frg", "review.md"),
+        for reader in (line(read(CHECKLISTS, "test-lens.md"), "- Severity follows"), read(COMMANDS, "_final-review.md"),
                        read(COMMANDS, "frg", "review-pr.md"), read(REPO, ".claude", "templates", "agents", "qa-engineer.template.md")):
             self.assertRegex(reader, r"no test, guard or reason")
         self.assertIn('that the reason of a "none" decision holds', read(COMMANDS, "frg", "fix.md"))
@@ -132,7 +132,7 @@ class WhatGetsATest(unittest.TestCase):
         """A script counts these lines, and an unshown one is an excuse nobody checks."""
         for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-templates.md"):
             self.assertIn(self.MARK, read(COMMANDS, name), name)
-        for name in ("_approval.md", "_code-review.md", "_review-report.md", "frg/plan.md", "frg/breakdown.md", "frg/implement.md", "frg/review.md"):
+        for name in ("_approval.md", "_code-review.md", "_review-report.md", "frg/plan.md", "frg/breakdown.md", "frg/implement.md", "_final-review.md"):
             self.assertIn("`Not tested:`", read(COMMANDS, name), name)
 
     def test_the_planning_commands_point_to_it(self):
@@ -179,7 +179,7 @@ class BetterAlternative(unittest.TestCase):
 
     def test_the_final_review_asks_it_without_a_new_agent(self):
         """The rule stands in Forge's own file: a project may have given the checklist's number to an item of its own."""
-        self.assertIn('"A Better Alternative" of `.claude/commands/_review-report.md`', line(read(COMMANDS, "frg", "review.md"), '3. "A Better Alternative"'))
+        self.assertIn('"A Better Alternative" of `.claude/commands/_review-report.md`', line(read(COMMANDS, "_final-review.md"), '3. "A Better Alternative"'))
         rule = read(COMMANDS, "_review-report.md").split("## A Better Alternative\n", 1)[1].split("\n## ", 1)[0]
         for sign in ("the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands", "only different is no finding"):
             self.assertIn(sign, rule)
@@ -230,7 +230,7 @@ class LayersOwnType(unittest.TestCase):
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
         for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md",
-                     "_implement-pipeline.md", "frg/implement.md", "frg/review.md", "frg/verify.md", "_fix-findings.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
+                     "_implement-pipeline.md", "frg/implement.md", "_final-review.md", "frg/verify.md", "_fix-findings.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
             self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
 
 

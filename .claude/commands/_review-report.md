@@ -4,19 +4,19 @@ user-invocable: false
 ---
 # The Review Report: Ids, What Is Fixed Now, Format
 
-Read by `/frg:review` PHASE 5, before it writes `specs/<feature>/review.md`.
+Read by `_final-review.md` before `specs/<feature>/review.md` is written; its values (`<base>`, `<DOCS>`, `<NOT TESTED>`) hold here.
 
 A constitution violation from any agent is Critical, never lowered. A finding that the user chose to leave (`_serious-defect.md`) is listed as `known, left by the user (Q-N)` and stands in neither list below.
 
 ## Whose Code
 
-**The feature's code** is what it added or changed (`<base>`: `frg/review.md` PHASE 1; a fix without a feature: its checkpoint): `git blame -s -L <from>,<to> ^<base> -- <file>` on the finding's lines (wrapper mode: in the Source Root) prints a commit without a leading `^`; `00000000` is an uncommitted line, the feature's too, and so is a file git does not know. All lines with `^`: **older code**, unless a line that `git diff <base> -- <file>` shows as removed causes the finding: then it is the feature's. For something that is missing, blame the lines where it belongs. In doubt it is the feature's.
+**The feature's code** is what it added or changed (a fix without a feature: `<base>` is its checkpoint): `git blame -s -L <from>,<to> ^<base> -- <file>` on the finding's lines (wrapper mode: in the Source Root) prints a commit without a leading `^`; `00000000` is an uncommitted line, the feature's too, and so is a file git does not know. All lines with `^`: **older code**, unless a line that `git diff <base> -- <file>` shows as removed causes the finding: then it is the feature's. For something that is missing, blame the lines where it belongs. In doubt it is the feature's.
 
 A defect in older code counts as the feature's only when the feature makes it reachable, makes it worse, or relies on it for a criterion; the finding says which, with the file:line of the feature. Every other one stands under "In older code" with its severity and id: never on **Fix now** or **Ask**, no issue for `/frg:verify`, and in a fix round only when the user names it. It is named to the user in the closing message, security and data first; a runner puts it under `## For the register`, a Critical, High or data defect also on `follow-ups:`.
 
 ## A Better Alternative
 
-Read the change as a whole once for a choice of place, structure or reuse that leads to a result an alternative avoids: a wrong or lost value, a state the user cannot leave, a second place that has to be edited, a call that fails at the scale the project has. A finding names the alternative, that consequence, and what shows it (file:line, a documented fact, a criterion); its severity follows the consequence. Read the recorded decisions first (the spec, `plan.md`, `history.md`): one the user took knowing the consequence stands. An alternative that is only different is no finding.
+Read the change as a whole once for a choice of place, structure or reuse that leads to a result an alternative avoids: a wrong or lost value, a state the user cannot leave, a second place that has to be edited, a call that fails at the scale the project has. A finding names the alternative, that consequence, and what shows it (file:line, a documented fact, a criterion); its severity follows the consequence. Read the recorded decisions first (the spec or light plan, `plan.md`, `history.md`): one the user took knowing the consequence stands. An alternative that is only different is no finding.
 
 ## Ids and Lists
 
@@ -28,9 +28,9 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 # Review Report: [<KEY|NNN>-feature-name]
 
 **Date**: [date]
-**Spec**: [spec file path]
+**Spec**: [path of the spec or light plan]
 **Changed files**: [count]
-**Reviewed**: [the line of PHASE 1 step 7: `commit …, base …, code …`, whole]
+**Reviewed**: [the line of `code-state.py mark`: `commit …, base …, code …`, whole]
 **Scope**: [full | what `_second-pass.md` says]
 **Fix now**: [ids | none]
 **Ask**: [ids | none]
@@ -55,7 +55,7 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 
 - AC items with test coverage: [N] of [M]
 - Verdict: ADEQUATE / GAPS FOUND
-- Not tested: [each `Not tested:` line of the plan and the tasks, or "none"]
+- Not tested: [each `Not tested:` line of `<NOT TESTED>`, or "none"]
 
 [For each gap or weak test:]
 - **REV-[N] [Severity]** — [AC-N or file:line]: [what is missing or what the test would not notice]
@@ -65,7 +65,7 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 - Concepts matched to the diff: [N] | Registry rows checked: [N] | Reuse Map rows confirmed: [N of M] | New exports: [N]
 - Bypasses in this spec: [N] (Critical) | in older code: [N] (follow-ups)
 - Better alternatives and the project's own checklist items: [each: **REV-[N] [severity]** — [checklist id, if any] [file:line]: [what fails, or the alternative and the consequence it avoids]; "none"]
-- Outside facts nobody confirmed: [each `Docs:` line of the plan and the tasks marked `unverified`, with what goes wrong when it is not so; "none"]
+- Outside facts nobody confirmed: [each `Docs:` line of `<DOCS>` marked `unverified`, with what goes wrong when it is not so; "none"]
 
 [For each bypass:]
 - **REV-[N] [Critical / follow-up]** — [file:line]: [concept] derived outside `[single definition]`
@@ -83,6 +83,10 @@ Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole repor
 
 [For each false sentence:]
 - **REV-[N] Warning** — [file:line]: "[the claim]" — the code: [what it does, file]
+
+## Code Review
+
+[Only when Phase 4.8 ran; each finding: **REV-[N] [Severity]** — [checklist id, if any] [file:line]: [the input or state and the wrong result, or the rule broken]]
 
 ## In older code
 

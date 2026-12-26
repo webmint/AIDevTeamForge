@@ -98,7 +98,7 @@ class SeveralFindingsOneRun(unittest.TestCase):
 
 class SecondPass(unittest.TestCase):
     def test_both_commands_read_it_and_note_the_code_they_saw(self):
-        for name, field, report in (("frg/review.md", "Reviewed", "_review-report.md"), ("frg/verify.md", "Verified", "frg/verify.md")):
+        for name, field, report in (("_final-review.md", "Reviewed", "_review-report.md"), ("frg/verify.md", "Verified", "frg/verify.md")):
             self.assertRegex(command(name), r"exists, read `\.claude/commands/_second-pass\.md` now", name)
             self.assertIn("code-state.py mark --base <base>", command(name), name)
             self.assertRegex(command(report), rf"(?m)^\*\*{field}\*\*: \[the line of", name)
@@ -134,11 +134,11 @@ class SecondPass(unittest.TestCase):
 
 class OpenClaims(unittest.TestCase):
     def test_an_agent_decides_them_in_both_kinds_of_pass_and_is_told_nothing(self):
-        rule = line(command("frg/review.md"), "**Open claims**")
+        rule = line(command("_final-review.md"), "**Open claims**")
         for sign in ("never by you", "a full review: every Critical, High, Medium and Warning", "a second pass: `_second-pass.md` names them",
                      "`<id>: confirmed`", "not that a claim was fixed, refused or disputed, nor by whom", "a claim without an answer stays open"):
             self.assertIn(sign, rule)
-        self.assertIn("and its **open claims**", command("frg/review.md"))
+        self.assertIn("and its **open claims**", command("_final-review.md"))
         self.assertRegex(line(command("_second-pass.md"), "2. **Open claims**"), r"those that `reviews/accepted\.md` names.*also when it has nothing else")
 
 
@@ -155,13 +155,13 @@ class WhoRunsWhichTests(unittest.TestCase):
 
     def test_reviewers_run_no_suite(self):
         self.assertRegex(command("_code-review.md"), r"Run no tests, type check, lint or build: they passed on this code: \[the result lines")
-        self.assertRegex(command("frg/review.md"), r"Run no test suite, type check, lint or build")
-        self.assertRegex(section("frg/review.md", "## PHASE 4: Test Assessment"), r"run that one test file with .*never the full suite, never a coverage run")
+        self.assertRegex(command("_final-review.md"), r"Run no test suite, type check, lint or build")
+        self.assertRegex(section("_final-review.md", "## PHASE 4: Test Assessment"), r"run that one test file with .*never the full suite, never a coverage run")
 
 
 class RepetitionInTests(unittest.TestCase):
     def test_every_place_that_rates_a_copy_says_warning(self):
-        for name, sign in (("commands/_code-review.md", "at most a Warning"), ("commands/frg/review.md", "test files are a **Warning**"),
+        for name, sign in (("commands/_code-review.md", "at most a Warning"), ("commands/_final-review.md", "test files are a **Warning**"),
                            ("checklists/test-lens.md", "a Warning, never more, when the new test adds its second occurrence"),
                            ("checklists/task-review.md", "all the copies lie in test files (a Warning)"), ("commands/_plan-checks.md", "a Warning when all the copies lie in test files"),
                            ("commands/_independent-gate.md", "all copies in test files: a Warning"), ("templates/constitution.template.md", "Inside test files a copy that is left is a Warning"),

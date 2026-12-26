@@ -390,7 +390,7 @@ Source: `scripts/forge/pr-tree.py`
 
 ### check-enforcement-map.py
 
-The enforcement map is a table that, for every rule of the constitution, names what enforces it: a lint rule, a test file, a checklist item or harness rule, a ratchet, or `review-only`. The script confirms every rule has a row and that every named mechanism exists (the lint rule id is in the lint configuration and not switched off, the test file exists, the checklist is on, and so on). `/frg:constitute` runs it after filling the binding; `/frg:audit` runs it and treats each problem as a structural finding, and proposes a machine check for a `review-only` rule that was violated in two audits in a row.
+The enforcement map is a table that, for every rule of the constitution, names what enforces it: a lint rule, a test file, a checklist item or harness rule, a ratchet, or `review-only`. The script confirms every rule has a row and that every named mechanism exists (the lint rule id is in the lint configuration and not switched off, the test file exists, the checklist is on, and so on). `/frg:constitute` runs it after filling the binding; `/frg:audit` runs it and treats each problem as a structural finding, and proposes a machine check for a `review-only` rule that was violated in two audits in a row. A gate file that is a command of `.claude/commands/frg/` counts together with the shared parts `_*.md`, since a release may move a step from a command into a part.
 
 Source: `scripts/forge/check-enforcement-map.py`
 

@@ -31,6 +31,7 @@
       ".claude/commands/_review-after-pr.md",
       ".claude/commands/_review-pr-config.md",
       ".claude/commands/_review-report.md",
+      ".claude/commands/_final-review.md",
       ".claude/commands/_second-pass.md",
       ".claude/commands/_serious-defect.md",
       ".claude/commands/_project-docs.md",

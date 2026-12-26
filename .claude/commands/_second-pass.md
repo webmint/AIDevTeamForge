@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # A Second Review or Verify: Only What Changed
 
-Read by `/frg:review` and `/frg:verify` when their report on this feature is there already. The rules here say how much of the command runs again; what does not run again is carried over from the earlier report, and the new report says so.
+Read by `_final-review.md` and `/frg:verify` when their report on this feature is there already. The rules here say how much of the command runs again; what does not run again is carried over from the earlier report, and the new report says so.
 
 ## What Changed
 
@@ -24,8 +24,8 @@ A full run is the command as written; from the earlier report it takes only the 
 
 ## Review
 
-1. **Phases 2–4**: the same agents, with `<fix files>` in place of the changed files and the line: "Review the change `git diff <since> -- <these files>` and what it touches: the callers of the changed code and what it calls." The **qa-engineer** judges only the criteria that the fixes touch ("Verify" step 2 says which) and gets every test file of those criteria, changed by a fix or not; the prompt names these criteria and says that the others were judged before. With `same`, no agent is launched for new findings.
-2. **Open claims** (`frg/review.md`): the findings of the earlier report that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` names. An agent that has claims is launched also when it has nothing else to review, and with `same`.
+1. **Phases 2–4** and 4.8, when it runs: the same agents, with `<fix files>` in place of the changed files and the line: "Review the change `git diff <since> -- <these files>` and what it touches: the callers of the changed code and what it calls." The **qa-engineer** judges only the criteria that the fixes touch ("Verify" step 2 says which) and gets every test file of those criteria, changed by a fix or not; the prompt names these criteria and says that the others were judged before. With `same`, no agent is launched for new findings.
+2. **Open claims** (`_final-review.md`): the findings of the earlier report that the fix diff may have closed (its file, the code it names or its test changed), and those that `reviews/accepted.md` names. An agent that has claims is launched also when it has nothing else to review, and with `same`.
 3. **Phases 4.5–4.7** run on the whole change, as in a full run. With `same`, the scripts of 4.6 and `comment-claims.py` run, and the agents of 4.5 and 4.7 are not launched again, except for their open claims (step 2) and for what did not run then (above). The scripts of 4.5 do not run: they only prepare its agent's prompt.
 4. Every other finding stays in the report word for word, with its id. A finding that an agent reports again (the same defect at the same place, also one under "Fixed since an earlier review") keeps its earlier id; only a new one takes the next free id.
 

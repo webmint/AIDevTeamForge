@@ -5,7 +5,8 @@ The map is a markdown table under a heading of the rules document (`enforcementM
 `| Rule | Enforcement | Notes |`. The Enforcement cell holds one or more tags, each in backticks:
   `lint:<rule id>`      the id appears in one of the lint configuration files (`lintConfigs`)
   `test:<path>`         the file exists (a glob is allowed)
-  `gate:<text>`         the text appears in one of the gate files (`gateFiles`): a checklist item, a harness rule
+  `gate:<text>`         the text appears in one of the gate files (`gateFiles`): a checklist item, a harness rule;
+                        a command of `.claude/commands/frg/` counts with the shared parts beside it
   `ratchet:<name>`      the name is one of the profile's `ratchets` (a rule with legacy violations, counted down by
                         `scripts/forge/ratchet.py`)
   `review-only`         no machine check; must stand alone. An audit proposes a check for a review-only rule that is
@@ -156,8 +157,11 @@ def run(profile_path: str) -> int:
         print(f"enforcement-map: rulePattern {section['rulePattern']!r} matches no line of "
               f"{section.get('rulesDoc') or section['doc']}, so no missing rule can be found")
         return 1
+    gates = section["gateFiles"]
+    if any(entry.startswith(".claude/commands/frg/") for entry in gates):
+        gates = gates + [".claude/commands/_*.md"]
     problems = check(
-        rows, declared, repo, read_all(repo, section["lintConfigs"]), read_all(repo, section["gateFiles"]),
+        rows, declared, repo, read_all(repo, section["lintConfigs"]), read_all(repo, gates),
         {r.get("name") for r in profile.get("ratchets") or [] if isinstance(r, dict)},
     )
     for problem in problems:

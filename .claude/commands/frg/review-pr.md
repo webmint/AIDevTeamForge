@@ -96,7 +96,7 @@ Launch the **code-reviewer** agent (when it does not exist, do the pass yourself
 
 ## PHASE 2.5: Comment and Document Truth
 
-Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names (its "Report only" line included), not the list above. Read `.claude/commands/frg/review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head <head>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it in `<tree>` (without one: `git show <head>:<path>`), not in the working tree." Each false sentence is a **Warning** under Constitution & Architecture.
+Needs the PR head; without it: _Skipped — comment and document truth: the PR head was not fetched._ This launch gets only what PHASE 4.7 names (its "Report only" line included), not the list above. Read `.claude/commands/_final-review.md` → PHASE 4.7 and run it (its own code-reviewer launch) with `python3 scripts/forge/comment-claims.py --base <merge-base> --head <head>`. In its instruction, replace "The code in this checkout is the final code." with "The final code is the PR head: read it in `<tree>` (without one: `git show <head>:<path>`), not in the working tree." Each false sentence is a **Warning** under Constitution & Architecture.
 
 ## PHASE 3: Security Review
 
@@ -104,7 +104,7 @@ Launch the **security-reviewer** agent with the path `constitution.md` (its secu
 
 ## PHASE 4: Performance Review
 
-Launch the **performance-analyst** agent with the scale questions of `/frg:review` PHASE 3 item 5, pasted verbatim from `.claude/commands/frg/review.md` (there is no Runtime section). No such agent: launch the **code-reviewer** with the same inputs and "Answer only the scale questions"; its `### Performance` findings fill the section (_Covered by the code reviewer; no performance-analyst agent configured._). Neither: _Skipped — no performance-analyst or code-reviewer agent configured._
+Launch the **performance-analyst** agent with the scale questions of `.claude/commands/_final-review.md` PHASE 3 item 5, pasted verbatim (there is no Runtime section). No such agent: launch the **code-reviewer** with the same inputs and "Answer only the scale questions"; its `### Performance` findings fill the section (_Covered by the code reviewer; no performance-analyst agent configured._). Neither: _Skipped — no performance-analyst or code-reviewer agent configured._
 
 ## PHASE 5: Test Assessment
 

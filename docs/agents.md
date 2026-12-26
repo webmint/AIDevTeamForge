@@ -222,7 +222,7 @@ Source: `.claude/templates/agents/runtime-debugger.template.md`, `.claude/comman
 
 Measures before and after and fixes the biggest bottleneck first: bundle size and code splitting, N+1 queries, independent remote calls made one after another, caching, Core Web Vitals, and mobile startup, memory, battery and frame rate. It stops when targets are met. In a review it reads code only: it measures nothing and changes no file. In `/frg:review` it receives the plan's "Runtime" section and a fixed list of scale questions (N+1 queries, sequential independent calls, write paths with no Runtime row, what happens on a retry) and rates findings High, Medium or Low. `/frg:review-pr` gives it the same questions. Without a performance-analyst, `/frg:review` and `/frg:review-pr` give the questions to the code-reviewer instead.
 
-Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/frg/review.md` (Phase 3), `.claude/commands/frg/review-pr.md` (Phase 4)
+Source: `.claude/templates/agents/performance-analyst.template.md`, `.claude/commands/_final-review.md` (Phase 3), `.claude/commands/frg/review-pr.md` (Phase 4)
 
 ### design-auditor
 
