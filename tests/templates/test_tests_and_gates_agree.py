@@ -164,8 +164,9 @@ class RulesFromTheCode(unittest.TestCase):
         text = read(COMMANDS, "_specify-checks.md")
         rule = text.split("**Rules from the code.**", 1)[1].split("**Revision.**", 1)[0]
         self.assertIn(self.MARK, rule)
-        for case in ("- the code contradicts itself", "- a document, an answer, a rule of the constitution or an Open Point", "- the request changes it"):
+        for case in ("- the code contradicts itself", "- a document, an answer, a rule of the constitution or an Open Point", "- the request needs another outcome"):
             line(rule, case)
+        self.assertIn("also when a rule happens to refuse the second try", rule)
         self.assertIn('a business rule as "Rules from the code" says', text)
         self.assertIn("or a business rule in the code decides it", line(text, "2. **Existing behaviour**"))
 

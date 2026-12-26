@@ -30,9 +30,9 @@ A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing co
 **Rules from the code.** A business rule that only the code states (a condition, a limit, a calculation, a permission on the project's own data) is used as it stands for each case it decides, also when the feature reaches it on a new path. The criterion that rests on it gets a `DEC` line whose why is `from code, not confirmed: <file:line>`: the user sees it at approval and can correct it. It is asked only when
 - the code contradicts itself: two places decide the same case in two ways;
 - a document, an answer, a rule of the constitution or an Open Point of the report contradicts it;
-- the request changes it, or needs an outcome it does not give.
+- the request needs another outcome and does not name it, or leaves open which cases its change covers.
 
-The question names both sides, each with its source and what follows from it. A case the rule does not decide is open like any other. What a called function does without stating a rule (a default, a fallback, an order) is a fact, not a rule: category 2. A rule that the constitution marks `from code, not confirmed` is used in the same way, `DEC` line included.
+The question names both sides, each with its source and what follows from it. A case the rule does not decide is open like any other; so is what the user sees after a lost answer, a repeat or a half-finished action (categories 5 and 6), also when a rule happens to refuse the second try. What a called function does without stating a rule (a default, a fallback, an order) is a fact, not a rule: category 2. A rule that the constitution marks `from code, not confirmed` is used in the same way, `DEC` line included.
 
 **Revision.** When the feature directory already has a `spec.md` (Phase 4, "An existing spec keeps its format"; not a change request at this run's HARD GATE), the scan covers only what the change touches; the rest of the spec stands.
 
