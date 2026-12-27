@@ -182,7 +182,7 @@ class RulesInNoDocument(unittest.TestCase):
     def test_a_runner_hands_them_to_the_conductor(self):
         self.assertIn("each rule left in no document (the rule, its document) goes under `## For the register`", command("_autonomous-mode.md"))
         self.assertIn("a runner's Phase 2", line(command("frg/finalize.md"), "**Open items**: collect"))
-        self.assertIn("a rule left in no document with its document", line(command("frg/conduct.md"), "- **Open items** (`## For the register`"))
+        self.assertIn("One added after the closing: tell the user at once", line(command("frg/conduct.md"), "- **Open items** (`## For the register`"))
 
 
 class RepetitionInTests(unittest.TestCase):
