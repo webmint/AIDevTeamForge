@@ -470,6 +470,86 @@ class ConfirmedRules(RulesCase):
         code, out, _ = self.asked()
         self.assertEqual((code, f"read constitution.md:7, {DOC}:" in out), (0, True), out)
 
+    def test_only_the_copy_in_the_constitution_ends(self):
+        rule = "A name has a letter"
+        with_it, without = f"## 5. Domain Rules\n\n- {rule}.\n- A cart is kept.\n", "## 5. Domain Rules\n\n- A cart is kept.\n"
+        self.write("constitution.md", with_it)
+        self.rules(f"- [confirmed] {rule}" + self.PLACE)
+        self.commit("twice")
+        self.agreed("- drop, `constitution.md`", f"  - today: {rule}.")
+        code, out, _ = self.asked()
+        self.assertEqual((code, f"`drop, `constitution.md` (stays in `{DOC}`)`" in out), (1, True), out)
+        stays = (f"- drop, `constitution.md` (stays in `{DOC}`)", f"  - today: {rule}.")
+        self.agreed(*stays)
+        self.assertEqual(self.asked()[0], 0, self.asked()[1])
+        self.assertEqual(self.asked("--base", "HEAD")[0], 1, "it still stands in the constitution")
+        self.write("constitution.md", without)
+        self.assertEqual(self.asked("--base", "HEAD")[0], 0, self.asked("--base", "HEAD")[1])
+        for line in ("- A name is short", "- [confirmed] A name has two letters", f"- {rule}"):
+            self.rules(line + self.PLACE)
+            code, out, _ = self.asked("--base", "HEAD")
+            self.assertEqual((code, "now gone or in other words: " + rule in out), (1, True), out)
+
+    def test_what_stays_in_a_document_is_the_whole_rule_and_the_only_wording(self):
+        rule, other = "A name has a letter after a sign", "docs/features/cart.md"
+        self.write("constitution.md", f"## 5. Domain Rules\n\n- {rule}.\n")
+        self.rules(f"- [confirmed] {rule}" + self.PLACE)
+        stays = f"(stays in `{DOC}`)"
+        for entries, said in (((f"- drop, `constitution.md` {stays}", "  - today: after a sign"), f"no marked rule of {DOC} has these words"),
+                              ((f"- drop, `constitution.md` (stays in `{other}`)", f"  - today: {rule}"), f"no marked rule of {other} has these words"),
+                              ((f"- change, `constitution.md` {stays}", f"  - today: {rule}", "  - new: A name has a sign"), "only an entry `drop` can say `stays in`"),
+                              ((f"- drop, `constitution.md` {stays}", f"  - today: {rule}", f"- drop, `{DOC}`", f"  - today: {rule}"), "an entry of its own changes or ends it there"),
+                              (("- change, `constitution.md`", f"  - today: {rule}", "  - new: A name has a sign",
+                                f"- change, `{DOC}`", f"  - today: {rule}", f"  - new: {rule}"), "the words are the same")):
+            self.agreed(*entries)
+            code, out, _ = self.asked()
+            self.assertEqual((code, said in out), (1, True), f"{said}\n{out}")
+        self.rules(f"- {rule}" + self.PLACE)
+        self.agreed(f"- drop, `constitution.md` {stays}", f"  - today: {rule}")
+        self.assertIn(f"no marked rule of {DOC} has these words", self.asked()[1])
+
+    def test_a_part_of_a_line_is_compared_as_the_whole_line(self):
+        rule = "An order can be cancelled by the customer within 24 hours after payment"
+        old = f"## 5. Domain Rules\n\n- **BR-1**: {rule}. A cart is kept. [convention]\n- A name has a letter.\n"
+        change = ("- change, `constitution.md`", "  - today: within 24 hours", "  - new: within 48 hours")
+        said = f"{DOC}:%d has this rule too, marked"
+        self.write("constitution.md", old)
+        self.rules(f"- [confirmed] {rule}" + self.PLACE, "- [confirmed] A cart is kept" + self.PLACE, "- [confirmed] A name has a letter" + self.PLACE)
+        self.commit("old")
+        number = self.text().split("\n").index(f"- [confirmed] {rule}" + self.PLACE) + 1
+        for entries in (change, ("- drop, `constitution.md`", "  - today: within 24 hours")):
+            self.agreed(*entries)
+            code, out, _ = self.asked()
+            self.assertEqual((code, said % number in out, out.count("has this rule too")), (1, True, 1), out)
+        self.agreed(*change)
+        self.write("constitution.md", old.replace("24", "48"))
+        code, out, _ = self.asked("--base", "HEAD")
+        self.assertEqual((code, f"{DOC}:{number}: the old rule still stands there, marked, and binds" in out, out.count("still stands")), (1, True, 1), out)
+        self.write("constitution.md", old)
+        both = (*change, f"- change, `{DOC}`", f"  - today: {rule}", f"  - new: {rule.replace('24', '48')}")
+        self.agreed(*both)
+        self.assertEqual(self.asked()[0], 0, self.asked()[1])
+        self.write("constitution.md", old.replace("24", "48"))
+        self.write(DOC, self.text().replace("24", "48"))
+        self.assertEqual(self.asked("--base", "HEAD")[0], 0, self.asked("--base", "HEAD")[1])
+
+    def test_a_part_that_stands_in_two_lines_names_the_rules_of_both(self):
+        lines = ("An order is paid within 24 hours", "An order is packed within 24 hours")
+        self.write("constitution.md", "## 5. Domain Rules\n\n" + "".join(f"- {line}.\n" for line in lines))
+        self.rules(*(f"- [confirmed] {line}{self.PLACE}" for line in lines))
+        self.agreed("- change, `constitution.md`", "  - today: within 24 hours", "  - new: within 48 hours")
+        code, out, _ = self.asked()
+        self.assertEqual((code, out.count("has this rule too, marked")), (1, 2), out)
+        self.assertIn("stands in lines 3, 4", out)
+        self.agreed("- change, `constitution.md`", f"  - today: {lines[0]}", "  - new: An order is paid within 48 hours")
+        self.assertEqual(self.asked()[1].count("has this rule too, marked"), 1)
+
+    def test_lines_like_the_whole_line_of_a_part_are_named(self):
+        self.write("constitution.md", "## 5. Domain Rules\n\n- An order can be cancelled by the customer within 24 hours after payment.\n")
+        self.rules("- The customer sees an order cancelled within 24 hours after payment" + self.PLACE)
+        self.agreed("- change, `constitution.md`", "  - today: within 24 hours", "  - new: within 48 hours")
+        self.assertIn(f"read {DOC}:", self.asked()[1])
+
     def test_a_marked_rule_that_the_new_words_keep_needs_no_entry(self):
         self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter. It is at most ten signs long.\n")
         self.rules("- [confirmed] A name has a letter" + self.PLACE)
