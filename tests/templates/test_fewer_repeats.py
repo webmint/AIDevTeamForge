@@ -162,14 +162,27 @@ class WhoRunsWhichTests(unittest.TestCase):
 class FixesAfterAPullRequest(unittest.TestCase):
     def test_a_second_review_reads_only_the_fixes(self):
         text = section("_review-after-pr.md", "## Another Review")
-        for sign in ("`<from>` the commit before the first fix", "Only this range is under review", "a public contract, what is stored or who has access", "Never offer a third review"):
+        self.assertIn("-fixes.txt", command("_review-after-pr.md").split("## Another Review")[0], "noted before the fixes are squashed away")
+        for sign in ("`<from>` the commit before the first fix", "Never the branch", "Only this range is under review", "a public contract, what is stored or who has access", "Never offer a third review"):
             self.assertIn(sign, text)
 
     def test_fixes_go_into_the_same_pull_request_when_it_is_squashed(self):
         text = section("_autonomous-mode.md", "## Pull Requests")
-        self.assertRegex(text, r"\*\*In the same pull request\*\* when it has no conflict .*squashMergeAllowed.*`git push <PUSH_REMOTE> <branch>`.*\*\*In a new one\*\* otherwise")
+        same = text[text.index("**In the same pull request** when `gh repo view"):text.index("**In a new one** otherwise")]
+        steps = ("git fetch", "squash workspace --feature specs/<directory> --base <PUSH_REMOTE>/<branch> --again", "git merge -q --no-edit <PUSH_REMOTE>/<DEFAULT_BRANCH>",
+                 "git merge --abort", "The checks `/frg:verify` ran", "`git push <PUSH_REMOTE> <branch>`; `gh pr edit <n> --body-file <the body path>`")
+        places = [text.index(step) for step in steps]
+        self.assertEqual(places, sorted(places))
+        self.assertIn(steps[-1], same)
         self.assertIn("never force-pushed", text)
         self.assertNotIn("gets no new commit", text)
+
+
+class RulesInNoDocument(unittest.TestCase):
+    def test_a_runner_hands_them_to_the_conductor(self):
+        self.assertIn("each rule left in no document (the rule, its document) goes under `## For the register`", command("_autonomous-mode.md"))
+        self.assertIn("a runner's Phase 2", line(command("frg/finalize.md"), "**Open items**: collect"))
+        self.assertIn("a rule left in no document with its document", line(command("frg/conduct.md"), "- **Open items** (`## For the register`"))
 
 
 class RepetitionInTests(unittest.TestCase):
