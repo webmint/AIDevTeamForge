@@ -211,6 +211,181 @@ class RuleSources(Case):
         self.assertNotIn("no source", self.run_docs("check")[1])
 
 
+class RulesCase(Case):
+    PLACE = " \u2014 `login` (`src/auth/service.ts`)"
+    SPEC = "specs/001-x/light-plan.md"
+
+    def rules(self, *lines, doc=DOC):
+        header = HEADER if doc == DOC else HEADER.replace("src/auth/", "src/cart/").replace("service.ts", "cart.ts").replace("`login`", "`cart`")
+        self.write(doc, (header + BODY).replace("## Rules\n\nNone found.", "## Rules\n\n" + "\n".join(lines or ["None found."])))
+
+
+class ConfirmedRules(RulesCase):
+    """The mark `[confirmed]`: where it may stand, and the comparison with the text the user approved."""
+
+    def agreed(self, *entries):
+        self.write(self.SPEC, "# T\n\n## Acceptance criteria\n- AC-1 x\n\n## Business Rules\n" + "\n".join(entries) + "\n\n## Choices\n- none\n")
+
+    def asked(self, *args):
+        return self.run_docs("rules", "specs/001-x", *args)
+
+    def test_the_mark_stands_only_before_a_rule_of_an_area(self):
+        self.rules("- [confirmed] A name has a letter" + self.PLACE)
+        self.assertEqual(self.run_docs("check")[0], 0)
+        for line in ("- A name has a letter [confirmed]", "- **[confirmed]** A name has a letter", "- [Confirmed] A name has a letter", "[confirmed] A name"):
+            self.rules(line)
+            code, out, _ = self.run_docs("check")
+            self.assertEqual(code, 1, line)
+            self.assertIn(f"{DOC}:17: the mark stands only", out)
+        self.rules()
+        self.write(DOC, self.text().replace("## Pitfalls\n\nNone found.", "## Pitfalls\n\n- [confirmed] x, `[confirmed]`"))
+        self.assertIn("the mark stands only", self.run_docs("check")[1])
+
+    def test_a_confirmed_rule_that_stands_twice_is_named(self):
+        self.rules("- [confirmed] A name has a letter" + self.PLACE)
+        self.rules("- A name has a letter", doc="docs/features/cart.md")
+        self.write("constitution.md", "## 5. Domain\n\n- **A name** has a letter. [convention]\n")
+        code, out, _ = self.run_docs("check")
+        self.assertEqual(code, 0, "information")
+        self.assertIn(f"{DOC}:17: rule twice: also in constitution.md:3, docs/features/cart.md:17", out)
+
+    def test_the_entries_are_shown_with_what_needs_a_question(self):
+        self.rules("- [confirmed] A name has a letter" + self.PLACE, "- A name is trimmed" + self.PLACE)
+        self.agreed(f"- change, `{DOC}`", "  - today: A name has a letter", "  - new: A name has two letters",
+                    f"- drop, `{DOC}`", "  - today: A name is trimmed", "- add, `docs/features/cart.md`", "  - new: A cart holds one kind")
+        code, out, _ = self.asked()
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"change, {DOC}: confirmed before, so it needs a question of its own", out)
+        self.assertIn(f"drop, {DOC}: read from the code, not confirmed", out)
+        self.assertIn("add, docs/features/cart.md: a new document", out)
+
+    def test_none_and_what_cannot_be_right(self):
+        self.agreed("none")
+        self.assertEqual(self.asked()[:2], (0, "project-docs: no business rule is added, changed or ended\n"))
+        self.rules("- A name is trimmed" + self.PLACE)
+        self.write("docs/features/free.md", "# Free\n\nText.\n")
+        for entry, said in ((["- change, `%s`" % DOC, "  - today: A name is cut", "  - new: x"], "no rule there has these words"),
+                            (["- add, `docs/features/free.md`", "  - new: x y"], "in free form"),
+                            (["- add, `docs/architecture.md`", "  - new: x y"], "gives no rules of an area"),
+                            (["- add, `%s`" % DOC], "no line `new:`"), (["- A name is short"], "cannot read")):
+            self.agreed(*entry)
+            code, out, _ = self.asked()
+            self.assertEqual((code, said in out), (1, True), out)
+        self.write(self.SPEC, "# T\n")
+        self.assertIn("no section Business Rules", self.asked()[1])
+        self.assertEqual(self.asked("--base", "HEAD")[0], 0, "a page from before the section")
+
+    def test_a_rule_that_still_stands_in_the_constitution(self):
+        self.write("constitution.md", "## 5. Domain Rules\n\n- **BR-1**: A name has a letter. [convention]\n")
+        self.agreed("- change, `constitution.md`", "  - today: A name has a letter.", "  - new: A name has two letters.")
+        self.commit("spec")
+        code, out, _ = self.asked()
+        self.assertEqual(code, 0, out)
+        self.assertIn("change, constitution.md: confirmed before", out)
+        self.assertEqual(self.asked("--base", "HEAD")[0], 1)
+        self.write("constitution.md", "## 5. Domain Rules\n\n- **BR-1**: A name has two letters. [convention]\n")
+        self.assertEqual(self.asked("--base", "HEAD")[0], 0)
+
+    def built(self, *lines):
+        """The close: base has two rules, the change and a new one are agreed, then the document holds `lines`."""
+        self.rules("- [confirmed] A name has a letter" + self.PLACE, "- [confirmed] A name is kept" + self.PLACE)
+        self.commit("base of the work")
+        self.agreed(f"- change, `{DOC}`", "  - today: A name has a letter", "  - new: A name has two letters", f"- add, `{DOC}`", "  - new: A name is `unique`.")
+        self.commit("[WIP] plan")
+        self.rules(*lines)
+        return self.asked("--base", "HEAD~1")
+
+    def test_the_document_holds_exactly_what_was_approved(self):
+        kept, new, two = (f"- [confirmed] {words}{self.PLACE}" for words in ("A name is kept", "A name is unique", "A name has two letters"))
+        code, out, _ = self.built(new, two, kept.replace("`login`", "`src/auth/`"))
+        self.assertEqual(code, 0, out)
+        for lines, said in (((two, kept), "add: not in the document: A name is `unique`."),
+                            ((two, kept, new.replace("[confirmed] ", "")), "add: in line 19 without the mark"),
+                            ((two, kept, new, "- A name has a letter"), "change: the old rule still stands in line 20"),
+                            ((two, new), "confirmed before, now gone or in other words: A name is kept"),
+                            ((two, new, kept, "- [confirmed] A name is short"), f"{DOC}:20: marked, but nobody approved these words: A name is short")):
+            code, out, _ = self.built(*lines)
+            self.assertEqual((code, said in out), (1, True), f"{said}\n{out}")
+
+    def test_without_a_plan_no_confirmed_rule_may_change(self):
+        self.rules("- [confirmed] A name has a letter" + self.PLACE, "- A name is trimmed")
+        self.commit("rules")
+        self.rules("- A name is cut", "- [confirmed] A name has a letter")
+        self.assertEqual(self.run_docs("rules", "--base", "HEAD")[0], 0)
+        self.rules("- [confirmed] A name has two letters")
+        code, out, _ = self.run_docs("rules", "--base", "HEAD")
+        self.assertEqual((code, out.count("- docs/")), (1, 2), out)
+
+
+class Moved(RulesCase):
+    """Every sentence that leaves the constitution stands in one document."""
+    OLD = ("# C\n\n## 5. Domain Rules\n\n### 5.2 Business Rules\n- **BR-1 Names** [convention \u2014 agreed in S9]:\n"
+           "  - A name has a letter. It is never sold to anybody.\n  - Until spec 7 ships, a name is short.\n"
+           "- Carts are kept for a day [extracted] (`src/cart/cart.ts`), `from code, not confirmed`.\n\n| Term | Meaning |\n|---|---|\n| cart | What a person wants to buy |\n")
+
+    def setUp(self):
+        super().setUp()
+        self.write("constitution.md", self.OLD)
+        self.rules("- [confirmed] A name was there before")
+        self.commit("old")
+
+    def leave(self, *gone):
+        text = self.OLD
+        for part in gone:
+            self.assertIn(part, text)
+            text = text.replace(part, "")
+        self.write("constitution.md", text)
+
+    def test_nothing_moved(self):
+        self.assertEqual(self.run_docs("moved")[:2], (0, "project-docs: no sentence left constitution.md\n"))
+
+    def test_a_constitution_nobody_touched_lost_nothing(self):
+        self.write("constitution.md", "# C\n\n- See the reader (`src/a/reader.ts`), the `api/` folder, and .claude/x (`a.md`). It (x) is `a \\| b`!\n"
+                   "| `x \\| y` (`src/b.ts`) | A , b . C |\n\n```ts\nconst a = 1; // Why. Because\n```\n")
+        self.commit("odd")
+        self.assertEqual(self.run_docs("moved")[:2], (0, "project-docs: no sentence left constitution.md\n"))
+
+    def test_moved_word_for_word(self):
+        self.leave("- **BR-1 Names** [convention \u2014 agreed in S9]:\n  - A name has a letter. It is never sold to anybody.\n",
+                   "- Carts are kept for a day [extracted] (`src/cart/cart.ts`), `from code, not confirmed`.\n", "| cart | What a person wants to buy |\n")
+        self.rules("- [confirmed] BR-1 Names: A name has a letter" + self.PLACE, "- [confirmed] It is never sold to anybody.",
+                   "- [confirmed] cart: What a person wants to buy", "- Carts are kept for a day \u2014 `cart` (`src/cart/cart.ts`)")
+        code, out, _ = self.run_docs("moved")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"6 sentences left constitution.md; {DOC}: 6", out)
+        self.assertIn("left behind, a tag: [convention \u2014 agreed in S9]", out)
+
+    def test_lost_reworded_doubled_and_wrongly_marked(self):
+        self.leave("  - A name has a letter. It is never sold to anybody.\n", "- Carts are kept for a day [extracted] (`src/cart/cart.ts`), `from code, not confirmed`.\n")
+        self.rules("- [confirmed] A name has at least a letter", "- [confirmed] It is never sold to anybody", "- [confirmed] Carts are kept for a day")
+        self.rules("- [confirmed] It is never sold to anybody", doc="docs/features/cart.md")
+        code, out, _ = self.run_docs("moved")
+        self.assertEqual(code, 1)
+        for said in ("in no document: A name has a letter (constitution.md:7 before)", f"twice: It is never sold to anybody: {DOC}:18, docs/features/cart.md:17",
+                     f"marked, but it was `from code, not confirmed`: {DOC}:19"):
+            self.assertIn(said, out)
+
+    def test_copied_but_not_taken_out_and_without_its_mark(self):
+        self.leave("  - Until spec 7 ships, a name is short.\n")
+        self.rules("- [confirmed] A name has a letter", "- Until spec 7 ships, a name is short")
+        code, out, _ = self.run_docs("moved")
+        self.assertEqual(code, 1)
+        self.assertIn(f"twice: A name has a letter: constitution.md, {DOC}:17", out)
+        self.assertIn(f"without the mark: {DOC}:18", out)
+
+    def test_a_sentence_that_is_no_rule_may_stand_in_another_document(self):
+        self.leave("  - Until spec 7 ships, a name is short.\n")
+        self.write("docs/roadmap.md", "# Roadmap\n\n- Until spec 7 ships, a name is short.\n")
+        code, out, _ = self.run_docs("moved")
+        self.assertEqual(code, 0, out)
+        self.assertIn("outside Rules: Until spec 7 ships, a name is short: docs/roadmap.md:3", out)
+
+    def test_the_moved_rules_are_no_marks_without_a_yes(self):
+        self.leave("  - A name has a letter. It is never sold to anybody.\n")
+        self.rules("- [confirmed] A name was there before", "- [confirmed] A name has a letter. It is never sold to anybody.")
+        self.assertEqual(self.run_docs("rules", "--base", "HEAD")[0], 0)
+
+
 class LinksBetweenDocuments(Case):
     """Documents written together link to each other before all of them are there."""
 
