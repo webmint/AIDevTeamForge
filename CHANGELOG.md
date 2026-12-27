@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 A task now runs in one session. You name it; an agent reads the code; Forge asks what only you can decide, one question at a time, tells the task back and recommends a way; you say yes to one page; then it builds, reviews and reports. The long way over spec, plan and task list stays for very large work, for work that runs while nobody is there, and whenever you ask for it.
 
-**After the update**: follow the one sentence that `update.sh` prints last (it names a file with everything left to do and one question), then close the open sessions and start new ones. The update needs `python3` and, for a full merge, a Forge copy with its whole git history.
+**After the update**: do the steps that `update.sh` lists at the end; one of them may be a sentence to paste into Claude Code. Close the open sessions and start new ones. The update needs `python3` and, for a full merge, a Forge copy with its whole git history.
 
 **What behaves differently without being asked for**: a named task goes to the light path in both delivery modes; agents that write or review code start with your constitution's rules in their context; the context guard counts from 250k tokens; Forge's rules stand in `.claude/rules/forge.md`, no longer in `CLAUDE.md`; `/frg:fix` takes bugs only.
 
@@ -31,7 +31,7 @@ What was tried: four finished runs of the light path, with earlier drafts of its
 - **What gets a test is decided by what would be lost.** Data, money, access and contracts are always guarded; a break that loses nothing is tested only when it is likely. A behaviour left without a test is listed with its reason (`Not tested:`), and you see the list.
 - **`/frg:fix` takes bugs with one cause, in however many files**; the limit of five files is gone. A repair that touches a contract, stored data, a permission or another module becomes a task of its own. A small change goes to `/frg:light`. Specs of the type "change" are no longer written.
 - **`/frg:research` uses the scout, forms the task with you and always commits its report**, except when you only wanted to know something. It lists open points with their source.
-- **`/frg:specify` and `/frg:plan` ask by what a wrong choice would cost.** What is costly to get wrong is asked; other choices stand under "Chosen without asking you". A business rule that only the code states is used and marked `from code, not confirmed`. A question names what follows from each option instead of asking whether you know the subject.
+- **`/frg:specify` and `/frg:plan` ask by what a wrong choice would cost.** What is costly to get wrong is asked; other choices stand under "Chosen without asking you". A business rule that only the code states is used and marked `from code, not confirmed`; a costly one that your request touches is asked, once. A question names what follows from each option instead of asking whether you know the subject.
 - **Your own choice is no finding.** The plan-gate no longer reports a decision that is put to you with its facts and costs. A breach of the constitution, lost data and missing access control still are.
 - **Too large work is offered to `/frg:decompose` or kept whole**; it is no longer cut into a first part and a rest.
 - **`/frg:decompose` can be started by the session** where a command says so, and creates issues on GitHub too, after your yes. Only your "accept" divides the work.

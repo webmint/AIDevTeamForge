@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # A Serious Defect That No Criterion Forbids: Ask, Never Close
 
-Read by `/frg:review`, `/frg:verify`, `/frg:fix` and `/frg:conduct` when a finding would be closed because the spec asks for the behaviour or does not mention it.
+Read by `/frg:light`, `/frg:review`, `/frg:verify`, `/frg:fix` and `/frg:conduct` when a finding would be closed because the spec asks for the behaviour or does not mention it.
 
 **Serious** is only one of these, for a user of the product:
 - data is lost, or stored, sent or paid twice;
