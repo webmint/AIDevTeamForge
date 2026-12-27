@@ -206,7 +206,7 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 
 ## PHASE 4: Present Results
 
-**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phases 1.5 and 1.6, a runner's Phase 2, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are and drop what a later step fixed; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
+**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phases 1.5 and 1.6, a runner's Phase 2, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against today's code and documents and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report.
 
 **Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
 - `verification.md` says APPROVED, and `review.md` exists and its **Fix now** line is `none` (a report without the line: no Critical, no High security finding, no false sentence), and so is its **Ask** line.
