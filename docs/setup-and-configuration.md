@@ -166,8 +166,8 @@ Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/
 `.claude/settings.json` is generated from `.claude/templates/settings.template.json`. It contains:
 
 - **Permissions**: the usual tools are pre-allowed (edit, write, read, search, shell, agents, web), plus the Chrome DevTools and Context7 tools, so routine work does not stop for prompts. Two exceptions:
-  - Claude does not read `.env` and `.env.*` files, in any folder, and so cannot write them either; `.env.example`, `.env.sample`, `.env.template` and the like stay open. A further exception is a `Read(!<name>)` line after them in `deny`.
-  - A force push (`--force`, `--force-with-lease`, `-f`, `+branch`) asks you first, also in auto mode. In autonomous mode the push guard refuses it.
+  - Claude does not read `.env` and `.env.*` files, in any folder, and so cannot write them either; only names that end in `.example`, `.sample` or `.template` stay open. A further exception is a `Read(!<name>)` line after them in `deny`.
+  - A force push (`--force`, `--force-with-lease`, `-f`, `-uf`, `+branch`) asks you first, also in auto mode; `-f` behind other joined letters (`-qf`) does not. In autonomous mode the push guard refuses it.
 
   These rules match the text of a call and are no security boundary: a script that opens `.env` itself, `grep -r` over its folder, or `sh -c "git push --force"` passes. What must not leak does not belong in the working copy; for a real limit use Claude Code's [sandbox](https://code.claude.com/docs/en/sandboxing).
 - **The two MCP servers Forge brings** (`enabledMcpjsonServers`: `context7`, `chrome-devtools`), so they start without a question, and the `claude-code-setup` plugin. When somebody adds another server to `.mcp.json`, Claude Code asks each person once; to spare the team that, add its name to the list. A `claude -p` run cannot ask and starts every server of the file.

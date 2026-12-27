@@ -882,7 +882,7 @@ if version_lt "$TARGET_VERSION" 1.85.0 && jq -e 'type == "object"' "$TARGET_DIR/
          + ([$ours[0], $theirs[0]] | map(.mcpServers // {} | keys) | add | unique | tojson)
          + ", all servers of .mcp.json, so that one added later is asked about" else empty end),
       (if any(rules(["deny", "ask"])[]; contains(".env")) then empty else "add to \"permissions\" \"deny\": " + ($new[0].permissions.deny | tojson)
-         + ", so that Claude reads no file with secrets" end),
+         + ", so that Claude does not read .env and .env.* files" end),
       (if any(rules(["deny", "ask"])[]; contains("git push")) then empty else "add to \"permissions\" \"ask\": " + ($new[0].permissions.ask | tojson)
          + ", so that a force push asks you" end) ] | join("; ")' 2>/dev/null || true)"
   [ -z "$offer" ] || advise "NEW DEFAULTS  .claude/settings.json stays as it is. What new projects get, for you to take or leave, each by itself: $offer"

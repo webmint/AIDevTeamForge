@@ -113,7 +113,7 @@ check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dr
 check "autoCompactWindow is suggested, not written" 'grep -q "SUGGESTION.*autoCompactWindow" "$WORK/dup-no-hooks.txt"'
 check "new installs compact by themselves only near 250k" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 285000 ] && grep -q "SUGGESTION.*285000" "$WORK/dup-no-hooks.txt"'
 # the permission rules of new projects: offered once with the project's own servers in them, never written
-check "new installs name their MCP servers, refuse secrets and ask before a force push" 'jq -e "(has(\"enableAllProjectMcpServers\") | not) and .enabledMcpjsonServers == [\"context7\", \"chrome-devtools\"] and .permissions.deny[0:3] == [\"Read(.env)\", \"Read(.env.*)\", \"Read(!.env*.example)\"] and (.permissions.ask | index(\"Bash(git push* --force*)\"))" "$TPL/.claude/templates/settings.template.json" >/dev/null'
+check "new installs name their MCP servers, refuse secrets and ask before a force push" 'jq -e "(has(\"enableAllProjectMcpServers\") | not) and .enabledMcpjsonServers == [\"context7\", \"chrome-devtools\"] and .permissions.deny[0:3] == [\"Read(.env)\", \"Read(.env.*)\", \"Read(!.env*.example)\"] and ([\"Bash(git push* --force*)\", \"Bash(git push* -uf*)\"] - .permissions.ask == [])" "$TPL/.claude/templates/settings.template.json" >/dev/null'
 check "every MCP server Forge ships is named" '[ "$(jq -r ".mcpServers | keys[]" "$TPL/.mcp.json")" = context7 ]'
 cp "$P2/.claude/template-version" "$WORK/version"; cp "$P2/.mcp.json" "$WORK/mcp.json"
 echo 1.84.0 > "$P2/.claude/template-version"

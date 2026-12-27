@@ -15,9 +15,11 @@
     "ask": [
       "Bash(git push* --force*)",
       "Bash(git push* -f*)",
+      "Bash(git push* -uf*)",
       "Bash(git push* +*)",
       "Bash(git -C * push* --force*)",
       "Bash(git -C * push* -f*)",
+      "Bash(git -C * push* -uf*)",
       "Bash(git -C * push* +*)"
     ],
     "allow": [
