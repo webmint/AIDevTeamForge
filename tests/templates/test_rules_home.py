@@ -113,7 +113,7 @@ class RulesOfTheConstitution(unittest.TestCase):
     def test_they_change_where_they_stand(self):
         rules = read(".claude", "storage-rules.md").split("### Where a Rule Goes\n", 1)[1]
         self.assertRegex(rules, r"stays there and binds as before\. It changes or ends where it stands, .* it is not carried into a document on the way")
-        self.assertRegex(WRITING, r"it changes or ends there, and the document gets no entry for it")
+        self.assertRegex(WRITING, r"stands in `constitution\.md`\*\* changes or ends there, and the document gets no entry for it")
         self.assertRegex(command("_project-docs.md"), r"An entry for `constitution\.md` you write yourself, .* the approved words in place of the old ones, nothing else of the line changed, no mark")
         self.assertRegex(command("frg/constitute.md"), r"\*\*Business rules of areas\*\* .* Move none, reword none")
         self.assertIn("git add docs/ constitution.md", command("frg/finalize.md"))

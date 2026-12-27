@@ -171,7 +171,7 @@ _APART_RE = re.compile(r"(?:^|[—–:;.|]|\s-)[\s(]*$")
 _ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.) +(?P<mark>\[confirmed\] +)?(?P<text>\S.*?)\s*$")
 _MARK_RE = re.compile(r"\[confirmed\]", re.I)
 _AGREED_RE = re.compile(r"^(#{2,4}) (?:\d+[a-z]?\. )?Business Rules\b.*$", re.M)
-_ENTRY_RE = re.compile(r"[-*] (add|change|drop), `?([^`\s]+\.md)`?(?:\s*\([^()]*\))?\s*$")
+_ENTRY_RE = re.compile(r"[-*] (add|change|drop), `?([^`\s]+\.md)`?(?:\s*\(([^()]*)\))?\s*$")
 _WORDS_RE = re.compile(r"\s+[-*] (today|new): (\S.*?)\s*$")
 MIN_WORDS = 4  # a shorter piece ("draft", "none") stands in many places by chance
 _LOCK_RE = re.compile(r"(?:^|[.-])lock(?:b|file)?(?:\.(?:json|ya?ml|hcl))?$|^go\.sum$|^npm-shrinkwrap\.json$")
@@ -285,6 +285,7 @@ class Entry(NamedTuple):
     path: str
     today: str
     new: str
+    note: str = ""  # in brackets behind the document
 
 
 def agreed_text(text: str) -> Optional[str]:
@@ -308,7 +309,7 @@ def agreed(text: str) -> Tuple[List[Entry], List[str]]:
     for line in text.splitlines():
         head, words = _ENTRY_RE.match(line), _WORDS_RE.match(line)
         if head:
-            entries.append(Entry(head.group(1), head.group(2), "", ""))
+            entries.append(Entry(head.group(1), head.group(2), "", "", (head.group(3) or "").strip()))
         elif words and entries and not getattr(entries[-1], words.group(1)):
             entries[-1] = entries[-1]._replace(**{words.group(1): words.group(2)})
         elif last and re.match(r"\s{2,}[^\s*+-]", line):
@@ -1244,6 +1245,9 @@ def standing(project: Project, entry: Entry, places: Set[str], added: Sequence[s
             return "no rule there has these words", True
         if entry.kind == "drop" and rule_text.alike(bare(entry.today), [(1, bare(new)) for new in added]):
             return f"a rule that goes on in other words changes where it stands: `change, `{CONSTITUTION}``, and no entry for a document", True
+        if entry.kind == "add" and not entry.note:
+            return ("a new rule goes into the document of its area, also when its like stands here: `index --for <files>` names it. Here only when that document "
+                    f"is in free form, or when code of every area must keep the rule: `add, `{CONSTITUTION}` (<which of the two>)`"), True
         return "confirmed before, so it needs a question of its own" if entry.today else "a new rule there needs a question of its own", False
     path = os.path.normpath(entry.path)
     if not path.startswith("docs" + os.sep):

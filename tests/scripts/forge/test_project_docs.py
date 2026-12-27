@@ -415,6 +415,16 @@ class ConfirmedRules(RulesCase):
         self.assertEqual(self.asked("--base", "HEAD")[0], 0)
         self.assertEqual(self.run_docs("check")[0], 0)
 
+    def test_a_new_rule_does_not_go_into_the_constitution_unsaid(self):
+        self.rules()
+        self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter.\n")
+        self.agreed("- add, `constitution.md`", "  - new: A name is unique.")
+        code, out, _ = self.asked()
+        self.assertEqual((code, "a new rule goes into the document of its area" in out), (1, True), out)
+        self.agreed("- add, `constitution.md` (docs/names.md is in free form)", "  - new: A name is unique.")
+        code, out, _ = self.asked()
+        self.assertEqual((code, "a new rule there needs a question of its own" in out), (0, True), out)
+
     def test_an_old_rule_is_not_carried_over_by_two_entries(self):
         self.rules()
         self.write("constitution.md", "## 5. Domain Rules\n\n- An order that a customer places names one delivery address.\n")
