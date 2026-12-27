@@ -41,7 +41,7 @@ Usage:
       Report"): the files that go back to the writer (no answer, not read, a line that is not there, a document without
       the file in its Sources, a rule of a document of this run), then the rules for the user, which belong to a
       document outside the run or to none. It sees that a file has an answer, never whether the answer is true.
-  python3 scripts/forge/project-docs.py rules [specs/<dir> | <file>] [--base <commit>] [--root <dir>]
+  python3 scripts/forge/project-docs.py rules [specs/<dir> | <file> | -] [--base <commit>] [--root <dir>]
       The section "Business Rules" of the spec, the light plan or the file named, against the documents. Without `--base`,
       before the user is asked: each entry can be read, the words of today are a rule of its document (or stand in
       constitution.md), and which entries touch a confirmed rule, so that they need a question of their own. With it, at the
@@ -1211,7 +1211,10 @@ def rules(project: Project, name: str, base: str) -> int:
         folder = os.path.join(project.root, name)
         path = next((one for one in (f"{name}/spec.md", f"{name}/light-plan.md") if os.path.isfile(os.path.join(project.root, one))), name) \
             if os.path.isdir(folder) else name
-        section = agreed_text(project.read(path).text)
+        text = sys.stdin.read() if name == "-" else project.read(path).text
+        section = agreed_text(text)
+        if section is None and name == "-":
+            section = text.strip() or None
         if section is None and not base:
             print(f"{path}: no section Business Rules; write it, `none` when the work adds, changes and ends no rule")
             return 1
@@ -1396,7 +1399,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.base and args.verb != "rules":
         parser.error("--base goes with rules")
     if args.verb == "rules" and (len(args.docs) > 1 or not args.docs and not args.base):
-        parser.error("rules takes specs/<directory> or a file, --base <commit>, or both")
+        parser.error("rules takes specs/<directory>, a file or - (the entries come on stdin), --base <commit>, or both")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # a document may hold bytes that are no text
     try:

@@ -118,8 +118,13 @@ class RulesOfTheConstitution(unittest.TestCase):
         self.assertRegex(command("frg/constitute.md"), r"\*\*Business rules of areas\*\* .* Move none, reword none")
         self.assertIn("git add docs/ constitution.md", command("frg/finalize.md"))
 
+    def test_a_fix_checks_and_asks_before_its_gate(self):
+        text = command("_fix-change.md")
+        self.assertLess(text.index("## Business Rules First"), text.index("## Gate"))
+        self.assertRegex(text, r"rules - <<'EOF'`.* in a message without the Gate and without any other question; the Gate follows the answer")
+
     def test_a_fix_inside_a_feature_hands_its_rules_on(self):
-        self.assertRegex(command("_fix-change.md"), r"PHASE 7\.5 is skipped .*add these entries to \"Business Rules\" of the feature's `spec\.md` or `light-plan\.md`")
+        self.assertRegex(command("_fix-change.md"), r"Where `fix\.md` PHASE 7\.5 is skipped .*add these entries to \"Business Rules\" of the feature's `spec\.md` or `light-plan\.md`")
 
 
 class NothingLost(unittest.TestCase):

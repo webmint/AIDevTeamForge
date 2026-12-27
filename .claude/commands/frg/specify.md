@@ -87,7 +87,7 @@ No tasks executed yet. This file is updated automatically after each `/frg:imple
 Read the request: the report's Request block, and what `$ARGUMENTS` adds to it. It is recorded verbatim: read `.claude/commands/_intent-check.md` → "The Request Record".
 
 Before doing ANY analysis, read these files for context:
-1. `constitution.md` — project rules and patterns; the business rules are in the Rules of the area documents (item 4)
+1. `constitution.md` — project rules and patterns; business rules stand in it too in older projects, and in the Rules of the area documents (item 4)
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:specify`."
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands

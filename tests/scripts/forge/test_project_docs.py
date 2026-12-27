@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -424,6 +425,17 @@ class ConfirmedRules(RulesCase):
         self.agreed("- add, `constitution.md` (docs/names.md is in free form)", "  - new: A name is unique.")
         code, out, _ = self.asked()
         self.assertEqual((code, "a new rule there needs a question of its own" in out), (0, True), out)
+
+    def test_entries_that_stand_in_no_file_yet_are_checked_too(self):
+        self.rules()
+        self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter.\n")
+        run = lambda text: subprocess.run([sys.executable, SCRIPT, "rules", "-", "--root", self.root], input=text, capture_output=True, text=True)
+        entry = "- change, `constitution.md`\n  - today: A name has a letter.\n  - new: A name has two letters.\n"
+        for text in (entry, "## Fix\n### Business Rules\n" + entry):
+            done = run(text)
+            self.assertEqual((done.returncode, "needs a question of its own" in done.stdout), (0, True), done.stdout + done.stderr)
+        self.assertEqual(run(entry.replace("has a letter", "has a sign")).returncode, 1)
+        self.assertEqual(run("").returncode, 1)
 
     def test_an_old_rule_is_not_carried_over_by_two_entries(self):
         self.rules()
