@@ -82,7 +82,7 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 4. Filter out non-source files from the combined list: remove `node_modules/`, `dist/`, `build/`, `.git/`, lock files, binary files, `.claude/`, `specs/`, `docs/`.
 
-5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop. A problem `check` printed (a path or symbol that is gone, a missing section) and a `no source:` line are a change to make too: its document joins the scope.
+5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop. A problem `check` printed (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope.
 
 ### 1.3: Map to Documents
 

@@ -39,13 +39,14 @@ Usage:
       command that prints its text. Placeholders are left out.
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
       The problems of every document (or of those named), then the stale ones with the source files that changed, and
-      the lines of a Rules section whose deciding file is in no source of the document (`no source: `, information).
+      the notes on its Rules (information): `no source: `, the file that decides a rule is in no source of the document;
+      `rule not read: `, a rule names what a `Not read: ` line of Not here says nobody has read.
   python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
       Checks each document and writes its `**Checked**` line; a document with a problem is not written, and one that is
       not under `docs/` is refused. A link to a document that does not exist is printed and does not hold the line back:
       documents written together link to each other before all of them are there. `check` counts it as a problem.
-      A `no source: ` line does hold it back: whoever stamps can add the file to Sources. In `check` it is information, so
-      that a document stamped before this rule stays valid.
+      A note on the Rules does hold it back: whoever stamps can add the file to Sources, or read it. In `check` it is
+      information, so that a document stamped before these notes existed stays valid.
 
 The document of an area is every one with the header except the overview and the architecture; `rules-for.py` delivers
 its Rules to the agents that change its sources. A line there names what decides the rule as `` `symbol` (`path`) `` or
@@ -69,7 +70,7 @@ formats Forge wrote before is printed as `free form, by an older Forge`; any oth
 Paths in a document are relative to the project root. In a wrapper project (`SOURCE_ROOT` in project-config.json) a path
 relative to the source root is accepted too, and git runs in the repository the source belongs to.
 
-Exit codes: 0 no problems (stale, `no source` and free form are information), 1 problems, 2 a usage or git error.
+Exit codes: 0 no problems (stale, notes on Rules and free form are information), 1 problems, 2 a usage or git error.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -130,6 +131,7 @@ _EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 _SYMBOL_RE = re.compile(r"^(?:[\w$]+(?:\.|::|#))*([A-Za-z_$][\w$]*[?!]?)(?:[(<].*)?$")
 _LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 _NAMED_RE = re.compile(r"[\w@+.-]+(?:/[\w@+.-]+)*")  # what may be a path in prose
+_NOT_READ_RE = re.compile(r"[ \t]*(?:[-*+] )?\**Not read\b", re.I)  # a line of Not here
 _PLANNED_RE = re.compile(r"([\w@+./-]+\.md)[`)\]]* \(planned\b", re.I)
 
 
@@ -550,18 +552,26 @@ class Project:
         return [doc.path for doc in self.documents() if self.is_area(doc) and any(
             os.path.isfile(source) and os.path.dirname(source) == os.path.dirname(full) for source in map(self.absolute, doc.sources))]
 
-    def unsourced(self, doc: Doc) -> List[str]:
-        """A line for each file that decides a rule and is in no source of the document."""
-        rules = next((s for s in spec_refs.split_sections(doc.text) if s.title == "Rules"), None)
-        if not rules or not self.is_area(doc):
+    def rule_notes(self, doc: Doc) -> List[str]:
+        """A line for each file that decides a rule and is in no source of the document, and for each thing that a rule
+        names and Not here calls not read."""
+        if not self.is_area(doc):
             return []
+        lines = {s.title: range(s.first, s.first + len(s.body)) for s in spec_refs.split_sections(doc.text)}
         sources = [self.absolute(source) for source in doc.sources]
         found: Dict[str, str] = {}
+        named: Dict[str, int] = {}
         for number, line in self._prose(doc):
-            if not rules.first <= number < rules.first + len(rules.body):
-                continue
             code = spec_refs.code_spans(line)
+            if number in lines.get("Not here", ()) and _NOT_READ_RE.match(line):
+                for name in (content.strip() for _, _, content in code):
+                    if name in named:
+                        found.setdefault(name, f"{doc.path}:{number}: rule not read: {name} is not read, but the rule in line "
+                                               f"{named[name]} names it; read it and say there what it decides")
+            if number not in lines.get("Rules", ()):
+                continue
             for i, (start, _, content) in enumerate(code):
+                named.setdefault(content.strip(), number)
                 cited = _PATH_RE.match(content.strip())
                 path = cited.group("path") if cited else ""
                 of_symbol = i and line[code[i - 1][1]:start] == " ("
@@ -756,7 +766,7 @@ def check(project: Project, names: List[str]) -> int:
         for line in project.problems(doc) + project.unwritten(doc):
             problems += 1
             print(line)
-        for line in project.unsourced(doc):
+        for line in project.rule_notes(doc):
             print(line)
         if project.stale(doc):
             stale += 1
@@ -775,7 +785,7 @@ def stamp(project: Project, names: List[str]) -> int:
     code = 0
     for name in names:
         doc = project.read(name)
-        problems = [f"{doc.path}: free form, not stamped"] if doc.free_form else project.problems(doc) + project.unsourced(doc)
+        problems = [f"{doc.path}: free form, not stamped"] if doc.free_form else project.problems(doc) + project.rule_notes(doc)
         if problems:
             code = 1
             print("\n".join(problems))

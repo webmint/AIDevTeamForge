@@ -51,7 +51,7 @@ Every document has this header and these seven sections, in this order.
 | Flow | the main path from entry to result, one step per line with its symbol, and where an error goes |
 | Extend and reuse | where a new variant goes (the files, the registration), which helpers and types already exist for it, and a real caller to copy a call from |
 | Pitfalls | what a change here breaks unexpectedly: hidden coupling, order dependence, copies that must stay equal, code that departs from `constitution.md` |
-| Not here | what a reader would look for and not find: behaviour the code does not have, `Not known: <what could not be established>`, files not read, and the document that has it when another one does |
+| Not here | what a reader would look for and not find: behaviour the code does not have, `Not known: <what could not be established>`, `Not read: <files or symbols>`, and the document that has it when another one does |
 
 After these a document may keep sections of its own: the canonical sources registry of `docs/architecture.md`, or a passage of a converted document that fits none of the seven. Add no others.
 
@@ -68,10 +68,10 @@ Forge gives this section, without the rest of the document, to every agent that 
 
 A **business rule** says what the product does and refuses, whoever writes the code: what must always or never hold, how a figure is calculated, what is refused and when, who may do what.
 
-- **Every business rule of the area stands here as a full sentence** in the words of the product, which somebody can check a change against. That holds too when the code shows it only as an error code, a constraint or a condition, and when Behaviour or Contracts mentions it or `constitution.md` states it. The name of a method, a function or an error is no rule: say what it does, in which case.
+- **Every business rule of the area stands here as a full sentence** in the words of the product, which somebody can check a change against. That holds too when the code shows it only as an error code, a constraint or a condition, and when Behaviour or Contracts mentions it or `constitution.md` states it. The name of a method, a function or an error is no rule, nor is a line that only says who calculates or checks something: say what comes out, in which case.
 - **One rule per line**: the sentence, then the symbol and the file that decide it, as "Writing" says. Business rules first; after them the technical boundaries: invariants of the code, limits, allowed dependency directions.
 - **Where rules hide**: in each refusal (an error raised, an input rejected, an action not offered), each constraint of the stored data, each calculation, each change of state and what prevents it, each permission check, each limit and default. Go through the area once for each of these kinds. Follow every call from the entry points to the place where the decision is made and open that file: the caller shows that there is a rule, not what it says.
-- **The deciding file is one of the Sources**, or nobody notices when the rule changes. `stamp` refuses a document in which it is missing.
+- **The deciding file is one of the Sources**, or nobody notices when the rule changes, and it has been read, not only its comment or signature. `stamp` refuses a document in which it is missing from Sources, or in which a rule names what Not here calls not read.
 - A rule that another area decides stands in the document of that area; link to it here.
 
 ## Where a Document Goes
@@ -118,7 +118,7 @@ For each document you create or convert, and for every one when your prompt says
 
 ## Finishing
 
-`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths, the symbols and that Sources covers the file of each rule, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. A file that another agent of the run read counts only when its report names it or its directory and says what there concerns other areas or the architecture, and you have compared that with your document. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
+`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths, the symbols and the files behind the rules, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. A file that another agent of the run read counts only when its report names it or its directory and says what there concerns other areas or the architecture, and you have compared that with your document. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
 
 ## A Document in Free Form
 

@@ -173,6 +173,16 @@ class RuleSources(Case):
         self.with_rules("- A limit — `src/cart/cart.ts:1`")
         self.assertIn("no source: src/cart/cart.ts", self.run_docs("check")[1])
 
+    def test_what_a_rule_names_is_not_called_unread(self):
+        self.with_rules("- A name is trimmed — `login` (`src/auth/service.ts`)")
+        ruled = self.text()
+        self.write(DOC, ruled.replace("## Not here\n\nNone found.", "## Not here\n\n- Not read: `other`, `login` beyond its comment"))
+        code, out, _ = self.run_docs("check")
+        self.assertEqual((code, out.count("rule not read: login is not read, but the rule in line 17 names it")), (0, 1), out)
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 1)
+        self.write(DOC, ruled.replace("## Not here\n\nNone found.", "## Not here\n\n- Not read: `other`\n- No lockout: `login` never counts"))
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+
     def test_other_sections_and_the_architecture_may_name_any_file(self):
         rule = "`cart` (`src/cart/cart.ts`)"
         self.write(DOC, self.text().replace("## Flow\n\nNone found.", f"## Flow\n\n{rule}"))
