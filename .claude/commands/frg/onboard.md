@@ -91,7 +91,7 @@ By `_docs-run.md` → "The Launch", step by step; after a compaction read it aga
 
 ### 3.1: Check the Documents
 
-Run `python3 scripts/forge/project-docs.py check` and compare it with the plan. A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines (several agents: that is done, in "The Launch"); what remains is named in the summary.
+Run `python3 scripts/forge/project-docs.py check` and compare it with the plan, then `python3 scripts/forge/project-docs.py rules --base HEAD`: what it prints, and each `differs:` line of the reports, is handled as `_project-docs.md` → "The Report" says under "What the session does". A planned document that is missing, has a problem or is `stale` goes back once to the agent that wrote it, with the printed lines (several agents: that is done, in "The Launch"); what remains is named in the summary.
 
 ### 3.2: Update Memory
 

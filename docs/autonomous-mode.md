@@ -202,7 +202,7 @@ Source: `.claude/commands/_approval.md` ("Conductor Mode"), `.claude/commands/fr
 
 ## Sources of truth and decisions
 
-When a runner decides something, it looks in this order, and earlier entries win on a conflict: your instructions; `constitution.md`; the planning sources (the `planningSources` set in `.claude/quality-profile.json`, otherwise the roadmap and `docs/`); `docs/architecture.md`; the existing code and docs.
+When a runner decides something, it looks in this order, and earlier entries win on a conflict: your instructions; `constitution.md` and the rules marked `[confirmed]` in the documents; the planning sources (the `planningSources` set in `.claude/quality-profile.json`, otherwise the roadmap and `docs/`); `docs/architecture.md`; the existing code and docs.
 
 Every autonomous decision is recorded where it is made: the spec's Decisions, the plan's design decisions, or the fix report. Projects that keep one decision file per unit of work (the `decisionRecords` setting) also get a row there. A decision never contradicts a constitution rule; needing to change one is a STOP.
 

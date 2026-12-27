@@ -39,7 +39,7 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48098 ;; setup-wizard.md) echo 39891 ;;
+    audit.md) echo 48096 ;; setup-wizard.md) echo 39891 ;;
     conduct.md) echo 23912 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
@@ -595,7 +595,10 @@ check "an edited forge.md is replaced, with a backup" 'cmp -s "$TH/.claude/rules
 rm "$PE/.claude/rules/forge.md"; git -C "$PE" init -q; echo ".claude/rules/" >> "$PE/.gitignore"
 "$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ign.txt" 2>&1
 check "a missing forge.md comes back, and an ignore rule over it is named" '[ -s "$PE/.claude/rules/forge.md" ] && grep -q "Git ignores .claude/rules/forge.md" "$WORK/rules-ign.txt"'
+keptC="$(cat "$PE/constitution.md" 2>/dev/null || true)"; printf '# C\n\n## 5. Domain Rules [project-specific]\n\n- An order has one owner.\n' > "$PE/constitution.md"; echo 1.83.0 > "$PE/.claude/template-version"; sumC="$(sha "$PE/constitution.md")"
 "$TH/update.sh" --force "$PE" < /dev/null > "$WORK/rules-ign2.txt" 2>&1
+check "a constitution with business rules is left alone, and nothing is asked for them" '[ "$(sha "$PE/constitution.md")" = "$sumC" ] && ! grep -qi "move-rules\|business rules\|constitution.md" "$WORK/rules-ign2.txt"'
+printf '%s\n' "$keptC" > "$PE/constitution.md"
 check "the ignore rule is named once, not on every update" '! grep -q "Git ignores" "$WORK/rules-ign2.txt"'
 # every part of the rules delivery is registered once after an update
 P15="$WORK/parts"; mkdir -p "$P15"; "$TH/install.sh" "$P15" > /dev/null

@@ -1,6 +1,6 @@
 # /frg:constitute — Generate Project Constitution
 
-You are generating the project's constitution — a persistent document that captures non-negotiable rules, architecture decisions, quality standards, and domain knowledge. This document is referenced by ALL other commands and agents.
+You are generating the project's constitution — a persistent document that captures non-negotiable rules, architecture decisions, quality standards, and the invariants of the product. This document is referenced by ALL other commands and agents.
 
 ## Prerequisites
 
@@ -15,6 +15,7 @@ If any prerequisite is missing, inform the user and suggest running `/frg:setup-
 On a re-run also look for what the constitution should not hold (`.claude/storage-rules.md` → "Constitution and CLAUDE.md") and propose, one question per section, never done silently:
 - **Amendment history** (dated notes, "amended by", a change log) leaves the file. A rule or a limit that stands only in such a note moves into its section first. An exception that stands only there ("X may import the data layer") is shown by itself: the user generalises it into the rule, drops it or keeps it. Git keeps the old text; the commit message names the last commit that holds it.
 - **A list of files, functions, tables or types** becomes the principle that admits them. Show the principle beside the list, with each entry it would no longer admit: the user changes the principle, lets the entry go, or keeps the list.
+- **Business rules of areas** (a chapter 5 called "Domain Rules"): they stay and stay in force, title and words. Move none, reword none, and do not count them as something to repair.
 
 A no keeps the text as it is.
 
@@ -153,7 +154,7 @@ Draft the constitution (PHASE 3 says when the file is written) using:
 - Proposed directory structure
 - Strictness level preferences
 
-No rule without one of these sources.
+No rule without one of these sources. A business rule that the user names goes into the planning source, or waits for the spec of its feature: say which.
 
 **Key difference from Existing Codebase mode**: Instead of code examples from the project, use **framework-idiomatic examples** for the ALWAYS/NEVER/PREFER rules.
 
@@ -246,14 +247,9 @@ Read representative source files across different parts of the codebase, in each
 - **Testing patterns**: Test file location, naming, setup/teardown patterns
 - **Component patterns**: How are UI components structured? Props, events, slots?
 
-#### 1.3: Domain Knowledge
+#### 1.3: Product Invariants
 
-Identify domain-specific concepts:
-- **Key entities**: What are the core business objects?
-- **Workflows**: What are the main user/system workflows?
-- **Business rules**: Any validation rules, calculations, or constraints visible in code? Two places that decide the same case in two ways, or a document that says otherwise: ask the user which holds, with both sources
-- **External integrations**: Third-party services, APIs, SDKs
-- **Authentication/Authorization**: How is auth handled?
+What the code keeps in every area: between its main things, towards outside services, in who may do anything at all. Business rules of one area are not collected here: `/frg:onboard` writes them into the documents. Two places that decide the same case in two ways, or a document that says otherwise: ask the user which holds, with both sources.
 
 #### 1.4: Existing Rules
 
@@ -296,7 +292,7 @@ Write principles, not inventories: a rule tells the reader what to do with code 
 | 3.1–3.3 | Type strictness and its rules; how errors are created, propagated and shown; every naming rule |
 | 3.4 | What must be tested, where tests live, the patterns |
 | 4.1.1, 4.2.1, 4.3.1 | The project's own ALWAYS, NEVER and PREFER rules |
-| 5 | `### 5.1 Key Entities` (the terms of the domain and what always holds between them; no list of tables or types), `### 5.2 Business Rules` (logic, validation and calculations that hold beyond one feature; one read only from the code is `[extracted]` with its file and the mark `from code, not confirmed`, until the user confirms that rule in the review; approving the draft as a whole confirms none), `### 5.3 External Contracts` (what every change must respect: third-party constraints, auth; no list of endpoints) |
+| 5 | By `.claude/storage-rules.md` → "Where a Rule Goes": what always holds between the main things of the product, what a law or a contract asks of every area, what every connection to the outside keeps. No business rule of one area, no glossary, no list. "None found." is a good content |
 | 6.5, 6.6 | How deprecated code is marked, what new code uses instead and when it is removed, not a list of every deprecated item; the project's own workflow rules |
 
 A section with nothing to say reads "None found." No `to populate_` line may remain: the other commands refuse to run while one does.
@@ -308,7 +304,7 @@ Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existin
 "I've drafted the project constitution (`constitution.md`; on a re-run: the changes to it, below). Please review it, especially:
 - **Section 2**: NON-NEGOTIABLE architecture rules
 - **Section 4.2.1**: the project's own NEVER DO list
-- **Section 5.2**: the business rules, above all those read only from the code: are they rules, or how it happens to work today? Name the ones you confirm; the others stay marked `from code, not confirmed`
+- **Section 5**: the product invariants: does each hold in every area, and in the next one too?
 - **[Re-run only]**: the rules added, changed and removed, listed below
 - **[Greenfield only] Section 7**: Scaffolding guide and directory structure
 

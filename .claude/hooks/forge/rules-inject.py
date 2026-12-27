@@ -161,7 +161,7 @@ def record(data, env, project):
     # a gate prompt pastes example paths, so its spec folder goes first; any other prompt's own files do
     gate = reviews and GATE.search(prompt) and module.spec_files(prompt, project)
     files = gate or module.code_files(prompt, project) or (module.spec_files(prompt, project) if reviews else [])
-    note = {"type": agent, "files": files,
+    note = {"type": agent, "files": files, "work": module.work_in(prompt),
             "until": time.time() + NOTE_SECONDS, "prompt": data.get("prompt_id")}
     os.replace(save(path, note), path)
 
@@ -183,28 +183,29 @@ def done(data, env):
 
 
 def noted_files(folder, agent_type, prompt_id):
-    """(whether a launch of this type is noted under this user prompt, the files of all of them). An interrupted
+    """(whether a launch of this type is noted under this user prompt, the files and the `specs/` directories of all of them). An interrupted
     launch sends no event that would remove its note, so a note does not outlive its prompt."""
-    found, files = False, []
+    found, files, work = False, [], []
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         note = load(os.path.join(folder, name)) if name.startswith("note-") else None
         if note and note.get("type") == agent_type and note.get("prompt") == prompt_id \
                 and note.get("until", 0) > time.time():
             found = True
             files += [f for f in note.get("files", []) if f not in files]
-    return found, files
+            work += [w for w in note.get("work", []) if w not in work]
+    return found, files, work
 
 
 def build(data, env, project):
     """{"parts": [...], "failed": ""} for a starting agent, from the notes of its type."""
-    found, files = noted_files(session_dir(data, env), data.get("agent_type"), data.get("prompt_id"))
+    found, files, work = noted_files(session_dir(data, env), data.get("agent_type"), data.get("prompt_id"))
     if not found:
         return {"parts": [], "failed": ""}
     try:
         module = rules_for()
         with open(os.path.join(project, "constitution.md"), encoding="utf-8") as handle:
             sections = module.parse(handle.read(), project)
-        return {"parts": module.parts_for(sections, files, module.token_limit(env), project, PARTS), "failed": ""}
+        return {"parts": module.parts_for(sections, files, module.token_limit(env), project, PARTS, work), "failed": ""}
     except Exception as error:  # whatever breaks, the agent is told to read the file
         failed = type(error).__name__
     return {"parts": [f"## Project rules (not added)\n\nForge could not add the constitution's rules: {failed}. Read "

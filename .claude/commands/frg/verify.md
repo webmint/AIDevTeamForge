@@ -29,7 +29,7 @@ These take the longest and need no document, so they run while your context is s
 1. Read the spec file of the feature resolved under Arguments
 2. Read the feature's `plan.md`
 3. Read all task files in `specs/<KEY|NNN>-feature/tasks/`
-4. Read `constitution.md`
+4. Read `constitution.md`, and the Rules of the documents of the changed files (`project-docs.py index --for <files>` names them)
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:verify`."
 5. Read `.claude/memory/MEMORY.md`
 6. The changed files: `/frg:review` Phase 1 step 6 (its `<base>` and exclusions; in the Source Root in wrapper mode)

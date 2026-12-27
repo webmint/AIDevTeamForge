@@ -87,7 +87,7 @@ Candidates, not requirements: nothing here is decided or recommended.
 
 | Rule | What it requires of the code the request touches |
 |------|--------------------------------------------------|
-| [rule reference; its mark `from code, not confirmed`, when it has one] | [the requirement] |
+| [rule reference, for a business rule its document; its mark `from code, not confirmed`, when it has one, as every unmarked line of a document does] | [the requirement] |
 
 ## Proposed interface
 

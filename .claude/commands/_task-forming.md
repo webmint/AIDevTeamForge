@@ -8,7 +8,7 @@ Nothing is planned, specified or divided before the task is confirmed; a confirm
 
 ## 1. Who Decides What
 
-- **Asked**, never assumed, however good the recommendation: what the work is for, for whom, when it counts as done, what is left out, what is given up for what; and what is costly to get wrong: data lost, doubled or given another meaning, money, a contract, a new dependency, behaviour that stops somebody, and **who may see, edit or start something**, also when the code has a rule for its like.
+- **Asked**, never assumed, however good the recommendation: what the work is for, for whom, when it counts as done, what is left out, what is given up for what; and what is costly to get wrong: data lost, doubled or given another meaning, money, a contract, a new dependency, behaviour that stops somebody, and **who may see, edit or start something**, also when the code has a rule for its like. So is the change or the end of a business rule marked `[confirmed]` or standing in `constitution.md`, with its words of today and the new ones.
 - **Shown**, not asked: any other difference that somebody will notice, chosen by you, as a numbered line ("say the number to change one").
 - **Yours**: what nobody outside notices.
 

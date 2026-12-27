@@ -14,7 +14,7 @@
 
 ## Items
 
-- **TR-01** Every changed file complies with `CLAUDE.md`, the rules in `.claude/rules/` and `constitution.md` (the reviewer's standard pass). — seed
+- **TR-01** Every changed file complies with `CLAUDE.md`, the rules in `.claude/rules/` and `constitution.md`, and keeps the `[confirmed]` rules of the area documents, except those the task's spec changes (the reviewer's standard pass). — seed
 - **TR-02** Both paths of every fallible operation are handled: no error is swallowed, no catch block is empty, a secondary read after a write surfaces its own failure, and every caller consumes the result it returns. A success signal (message, close, navigation, event) fires only after the state it reports has settled. — seed
 - **TR-03** Every user-visible text, message payload and ordered list matches the spec place by place: the exact text, every part of a message (title, detail, action), the form of an entity the spec names for each place (full name, short name, code), and an explicit sort by the rule the spec states rather than the order an API returned. — seed
 - **TR-04** Docs and comments state the code's actual values (defaults, limits, names, return values, the empty and zero case); every path, key or guarantee that prose names exists and holds, superseded names are searched for rather than only the new text read, and a comment copied from a sibling is corrected to what the code now does. A docs-only task gets the same review. — seed

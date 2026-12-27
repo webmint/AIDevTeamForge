@@ -92,7 +92,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Code quality: `ratchet.py`, `count-tools.py`, `hub-files.py`, `new-exports.py`, `check-canonical-sources.py`, `check-enforcement-map.py`, `check-decision-records.py`.
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
 - Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
-- Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, and checks and stamps documents.
+- Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, checks and stamps documents, and compares their confirmed business rules with the words the user approved; `rule_text.py` reads the sentences for it.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
 - Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review.
 - Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
@@ -146,9 +146,12 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 19. **A rule that fails as text becomes a hook.** The guards check from the transcript or the tree what an instruction could not make certain.
 20. **Pipeline commands defer, standalone commands finish.** `implement` leaves squash and feature docs to `finalize`; `fix` does its own, but on a feature still being built it leaves the docs to `finalize`.
 21. **The task is formed first, then the way is chosen.** Intent and what is costly to get wrong are the user's. The number of product files decides the way (`_door.md`, "The Scale"); no command holds a rule of its own.
+22. **The user confirms business rules word for word.** A new one goes into the document of its area, marked `[confirmed]`; one that stands in `constitution.md` changes or ends there. Nothing else rewords either.
 
 ## Open list
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
 - `/frg:light`: one finished run of nearly the released text ($45, 142 minutes, closed under a budget ceiling with open findings); the repairs that followed it have no finished run. Two reviewers who did not know the makers compared the results on that ticket: a short text of one page ($25, 105 minutes) came first, this command a close second, the delivered work of the full cycle third; no serious defect in any. On an earlier ticket the short text and an earlier long one were level. So for a well-described ticket the extra cost is not yet justified by better code; the trial project decides which parts stay. Limits: one run each, and the runs did not get identical answers. Four more finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
+- Business rules of older projects stay in the constitution, in whatever form they were written. Moving them into the documents waits until the constitution has one form for a rule.
+- The questions and the close of business rules ran live on the light path and in `/frg:fix`, not in `/frg:specify`, `/frg:finalize`, `/frg:onboard` and `/frg:constitute`.
 - No end-to-end run of the whole flow is recorded for each project type.

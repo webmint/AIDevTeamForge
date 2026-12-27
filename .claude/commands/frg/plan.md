@@ -31,7 +31,7 @@ Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first. Th
 - Read the source files the spec's Current State and Affected Areas and a fresh report's findings name, and how a similar feature already does what the spec asks (where it lives, when it runs, how it retries and is tested); the reuse search is 1.3
 - Greenfield: follow the constitution's scaffolding guide (or the document it points to) for patterns and where things go
 - Read `.claude/memory/MEMORY.md` for lessons in this area
-- Docs context comes from the spec's "Current State" and "Affected Areas"; do not re-read `docs/` (excepted: 1.3 for a spec without Prior art; the document the scaffolding guide points to). Stale or missing docs the spec notes become a Risk Assessment row
+- Docs context comes from the spec's "Current State" and "Affected Areas"; do not re-read `docs/` (excepted: the Rules of the documents of the files you will change; 1.3 for a spec without Prior art; the scaffolding guide's document). Stale or missing docs the spec notes become a Risk Assessment row
 
 ### Step 2: Signal Scan
 

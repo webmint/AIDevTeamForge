@@ -41,6 +41,12 @@ Usage:
       Report"): the files that go back to the writer (no answer, not read, a line that is not there, a document without
       the file in its Sources, a rule of a document of this run), then the rules for the user, which belong to a
       document outside the run or to none. It sees that a file has an answer, never whether the answer is true.
+  python3 scripts/forge/project-docs.py rules [specs/<dir> | <file> | -] [--base <commit>] [--root <dir>]
+      The section "Business Rules" of the spec, the light plan or the file named, against the documents. Without `--base`,
+      before the user is asked: each entry can be read, the words of today are a rule of its document (or stand in
+      constitution.md), and which entries touch a confirmed rule, so that they need a question of their own. With it, at the
+      close: each new rule stands in its document, marked and in the approved words, each old one is gone, and no other
+      confirmed rule differs from that commit. Without a file: only the last point.
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
       for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
@@ -54,7 +60,8 @@ Usage:
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
       The problems of every document (or of those named), then the stale ones with the source files that changed, and
       the notes on its Rules (information): `no source: `, the file that decides a rule is in no source of the document;
-      `rule not read: `, a rule names what a `Not read: ` line of Not here says nobody has read.
+      `rule not read: `, a rule names what a `Not read: ` line of Not here says nobody has read; `rule twice: `, a confirmed
+      rule that also stands in constitution.md or in another document, so that agents get it twice.
   python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
       Checks each document and writes its `**Checked**` line; a document with a problem is not written, and one that is
       not under `docs/` is refused. A link to a document that does not exist is printed and does not hold the line back:
@@ -66,6 +73,10 @@ The document of an area is every one with the header except the overview and the
 its Rules to the agents that change its sources. A line there ends with what decides the rule, after a dash:
 `` — `symbol` (`path`) `` or `` — `path:12` ``. When that file is in no source, neither the delivery nor `stale` would
 notice a change of it. What the sentence before the dash names decides nothing.
+
+`- [confirmed] <the rule>`: the user approved these words. The mark is written at the close of the work that agreed the rule;
+`rules` compares. Anywhere else it is a problem. Lines and items below a marked line belong to its words.
+A business rule that stands in the constitution binds there, without a mark, and changes or ends there.
 
 Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
 does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
@@ -107,11 +118,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comment_lint  # noqa: E402
 import git_read  # noqa: E402
 import quality_profile  # noqa: E402  (sibling module; path set above)
+import rule_text  # noqa: E402
 import spec_refs  # noqa: E402
+from rule_text import bare, holds, plain  # noqa: E402
 
 FIELDS = ("Covers", "Sources", "Entry points", "Checked")
 SECTIONS = ("Behaviour", "Contracts", "Rules", "Flow", "Extend and reuse", "Pitfalls", "Not here")
 EMPTY_SECTION = "None found."
+CONFIRMED = "[confirmed]"  # before a rule whose words the user approved
+CONSTITUTION = "constitution.md"
 STRUCTURE = ".claude/commands/_project-docs.md"
 LAYOUT = {"overview": "docs/overview.md", "architecture": "docs/architecture.md", "features": "docs/features/<area>.md",
           "api": "docs/api/<resource>.md", "guides": "docs/guides/<topic>.md"}
@@ -153,6 +168,12 @@ _NOT_READ_RE = re.compile(r"[ \t]*(?:[-*+] )?\**Not read\b", re.I)  # a line of 
 # What stands between the code spans at the end of a rule, and what separates them from its sentence.
 _GLUE_RE = re.compile(r"[\s,;()+&/]*(?:(?:and|in|or)\b[\s,;()]*)?")
 _APART_RE = re.compile(r"(?:^|[—–:;.|]|\s-)[\s(]*$")
+_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.) +(?P<mark>\[confirmed\] +)?(?P<text>\S.*?)\s*$")
+_MARK_RE = re.compile(r"\[confirmed\]", re.I)
+_AGREED_RE = re.compile(r"^(#{2,4}) (?:\d+[a-z]?\. )?Business Rules\b.*$", re.M)
+_ENTRY_RE = re.compile(r"[-*] (add|change|drop), `?([^`\s]+\.md)`?(?:\s*\(([^()]*)\))?\s*$")
+_WORDS_RE = re.compile(r"\s+[-*] (today|new): (\S.*?)\s*$")
+MIN_WORDS = 4  # a shorter piece ("draft", "none") stands in many places by chance
 _LOCK_RE = re.compile(r"(?:^|[.-])lock(?:b|file)?(?:\.(?:json|ya?ml|hcl))?$|^go\.sum$|^npm-shrinkwrap\.json$")
 _PLANNED_RE = re.compile(r"([\w@+./-]+\.md)[`)\]]* \(planned\b", re.I)
 
@@ -237,6 +258,78 @@ def overlap(full: str, sources: Iterable[str]) -> bool:
     """The same, or it holds one."""
     sources = list(sources)
     return inside(full, sources) or any(s.startswith(full + os.sep) for s in sources)
+
+
+def rule_words(line: str, form: Callable[[str], str] = plain) -> str:
+    """The words of a rule, without its item marker, its mark and the place that decides it."""
+    item = _ITEM_RE.match(line)
+    text = item.group("text") if item else line
+    places = deciding(text)
+    if any(is_place for _, is_place in places):  # code words without a place are values, a part of the rule
+        text = text[:spec_refs.code_spans(text)[-len(places)][0]]
+    return form(text)
+
+
+class Rule(NamedTuple):
+    path: str
+    number: int
+    marked: bool
+    words: str   # as compared
+    line: str    # the whole line, as compared
+    bare: str    # the words without tags and file references
+
+
+class Entry(NamedTuple):
+    """One line of a section "Business Rules" with the words below it, as they are written there."""
+    kind: str    # add, change, drop
+    path: str
+    today: str
+    new: str
+    note: str = ""  # in brackets behind the document
+
+
+def agreed_text(text: str) -> Optional[str]:
+    """The section "Business Rules" of a spec, a light plan or a marker; None without one. The last one counts: a request
+    quoted above it may have the same heading."""
+    found = None
+    for found in _AGREED_RE.finditer(text):
+        pass
+    if not found:
+        return None
+    rest = text[found.end():]
+    end = re.search(r"^#{1,%d} " % len(found.group(1)), rest, re.M)
+    return (rest[:end.start()] if end else rest).strip()
+
+
+def agreed(text: str) -> Tuple[List[Entry], List[str]]:
+    """(the entries of such a section, what is wrong with it). The words of a rule may go on in the next lines."""
+    entries: List[Entry] = []
+    wrong: List[str] = []
+    last = ""
+    for line in text.splitlines():
+        head, words = _ENTRY_RE.match(line), _WORDS_RE.match(line)
+        if head:
+            entries.append(Entry(head.group(1), head.group(2), "", "", (head.group(3) or "").strip()))
+        elif words and entries and not getattr(entries[-1], words.group(1)):
+            entries[-1] = entries[-1]._replace(**{words.group(1): words.group(2)})
+        elif last and re.match(r"\s{2,}[^\s*+-]", line):
+            entries[-1] = entries[-1]._replace(**{last: f"{getattr(entries[-1], last)} {line.strip()}"})
+            continue
+        elif line.strip() and not re.fullmatch(r"[-*]?\s*none\.?|-{3,}|\*{3,}|_{3,}", line.strip(), re.I):
+            wrong.append(f"cannot read: {line.strip()} -> `- add, `<document>``, below it `  - new: <the rule>`; change and drop: `  - today: ` too")
+        last = words.group(1) if words and not head else ""
+    for entry in entries:
+        for name, kinds in (("today", ("change", "drop")), ("new", ("add", "change"))):
+            if (entry.kind in kinds) != bool(getattr(entry, name)):
+                wrong.append(f"{entry.kind}, {entry.path}: {'no' if entry.kind in kinds else 'has a'} line `{name}:`")
+            if CONFIRMED in getattr(entry, name).lower():
+                wrong.append(f"{entry.kind}, {entry.path}: `{name}:` without the mark {CONFIRMED}: the close writes it")
+    return entries, wrong
+
+
+def same(rule: Rule, words: str) -> bool:
+    """Whether a rule has exactly these words; a tag or a file reference copied along does not count."""
+    return bool(words) and (plain(words) in (rule.words, rule.line) or bare(words) == rule.bare)
 
 
 def deciding(line: str) -> List[Tuple[str, bool]]:
@@ -733,6 +826,91 @@ class Project:
                     found.setdefault(path, f"{doc.path}:{number}: no source: {path} decides a rule; add it to **Sources**")
         return list(found.values())
 
+    # -- confirmed rules
+
+    def rules_in(self, doc: Doc) -> List[Rule]:
+        """The rules of a document of an area, one per list item. What stands below a marked one is part of it: its further
+        lines, nested items and what they say."""
+        lines = {s.title: range(s.first, s.first + len(s.body)) for s in spec_refs.split_sections(doc.text)}.get("Rules", ())
+        found: List[List] = []  # [number, indent, marked, the lines of the item, the nested items]
+        for number, line in self._prose(doc):
+            if number not in lines:
+                continue
+            item, indent = _ITEM_RE.match(line), len(line) - len(line.lstrip())
+            last = found[-1] if found else None
+            if not line.strip() or line.startswith("#"):
+                continue
+            if item and last and last[2] and indent > last[1] and not item.group("mark"):
+                last[4].append(item.group("text"))
+            elif item:
+                found.append([number, indent, bool(item.group("mark")), [item.group("text")], []])
+            elif last and indent > last[1]:
+                (last[4] or last[3])[-1] += " " + line.strip()
+        return [Rule(doc.path, number, marked, " ".join(filter(None, map(rule_words, [text[0], *below]))),
+                     " ".join(filter(None, map(plain, [text[0], *below]))), " ".join(filter(None, (rule_words(one, bare) for one in [text[0], *below]))))
+                for number, _, marked, text, below in found]
+
+    @functools.cached_property
+    def rules(self) -> List[Rule]:
+        """Those of every document of an area."""
+        return [rule for doc in self.areas() for rule in self.rules_in(doc)]
+
+    @functools.cached_property
+    def constitution(self) -> List[Tuple[int, str]]:
+        """Its items, paragraphs, table rows and headings as compared, each with its line."""
+        full = os.path.join(self.root, CONSTITUTION)
+        text = self.read(CONSTITUTION).text if os.path.isfile(full) else ""
+        return [(block.line, ("# " if block.kind == "heading" else "") + bare(text[block.body:block.end]))
+                for block in rule_text.blocks(text) if block.kind != "other"]
+
+    def in_constitution(self, words: str) -> int:
+        """The first line there that has these words, also as a part of a sentence; 0 when none has."""
+        return next((number for number, line in self.constitution if holds(line, bare(words)) or holds(line, plain(words))), 0)
+
+    @functools.cached_property
+    def _whole(self) -> List[Tuple[int, List[str]]]:
+        full = os.path.join(self.root, CONSTITUTION)
+        found = rule_text.blocks(self.read(CONSTITUTION).text) if os.path.isfile(full) else []
+        return [(block.line, rule_text.whole(found, i)) for i, block in enumerate(found) if block.pieces]
+
+    def rule_in_constitution(self, words: str) -> int:
+        """The first line there that says this rule in whole sentences; 0 when the words are only a part of a longer one."""
+        words = bare(words)
+        for number, parts in self._whole:
+            inside_it = [part for part in parts if part and part in words]
+            if inside_it and not rule_text.cover(words, inside_it)[0]:
+                return number
+        return 0
+
+    @functools.cached_property
+    def rules_there(self) -> bool:
+        """Whether the constitution has a chapter of business rules; they bind like those of the documents."""
+        return any(re.match(r"# (?:\d+\.? )?Domain Rules\b", line) for _, line in self.constitution)
+
+    def confirmed_at(self, base: str) -> Dict[str, str]:
+        """The confirmed rules of that commit: the words, each with its document."""
+        found = git_read.try_text(self.root, "grep", "-l", "-F", CONFIRMED, base, "--", "docs") or ""
+        docs = [parse(path, git_read.text(self.root, "show", f"{base}:./{path}")) for path in (line.split(":", 1)[1] for line in found.splitlines())]
+        return {rule.words: rule.path for doc in docs if self.is_area(doc) for rule in self.rules_in(doc) if rule.marked}
+
+    def _mark_problems(self, doc: Doc) -> List[Tuple[int, str]]:
+        marked = {rule.number for rule in self.rules_in(doc) if rule.marked} if self.is_area(doc) else set()
+        return [(number, f"the mark stands only as `- {CONFIRMED} <the rule>` in the Rules of an area's document")
+                for number, line in self._prose(doc) if CONFIRMED in line.lower()
+                and len(_MARK_RE.findall(re.sub(r"`[^`]*`", "", line))) > (number in marked)]
+
+    def doubles(self, doc: Doc) -> List[str]:
+        """A line for each confirmed rule that agents get from another place too."""
+        found = []
+        for rule in self.rules_in(doc) if self.is_area(doc) else ():
+            if rule.marked and len(rule.words.split()) >= MIN_WORDS:
+                line = self.rule_in_constitution(rule.words)
+                places = [f"{CONSTITUTION}:{line}"] if line else []
+                places += [f"{other.path}:{other.number}" for other in self.rules if other.words == rule.words and (other.path, other.number) != (doc.path, rule.number)]
+                if places:
+                    found.append(f"{doc.path}:{rule.number}: rule twice: also in {', '.join(places)}")
+        return found
+
     # -- what a document covers
 
     def covers(self, doc: Doc, full: str, relation: Callable[[str, Iterable[str]], bool] = overlap) -> bool:
@@ -770,6 +948,7 @@ class Project:
                 found.append((0, f"source is the whole source root: {path}; name the files that can make this wrong"))
         found += self._section_problems(doc)
         found += self._claim_problems(doc)
+        found += self._mark_problems(doc)
         return [f"{doc.path}{':%d' % line if line else ''}: {text}" for line, text in found]
 
     def unwritten(self, doc: Doc) -> List[str]:
@@ -1026,6 +1205,131 @@ def wrong_places(project: Project, path: str, answer: str) -> List[str]:
     return found
 
 
+def rules(project: Project, name: str, base: str) -> int:
+    entries: List[Entry] = []
+    if name:
+        folder = os.path.join(project.root, name)
+        path = next((one for one in (f"{name}/spec.md", f"{name}/light-plan.md") if os.path.isfile(os.path.join(project.root, one))), name) \
+            if os.path.isdir(folder) else name
+        text = sys.stdin.read() if name == "-" else project.read(path).text
+        section = agreed_text(text)
+        if section is None and name == "-":
+            section = text.strip() or None
+        if section is None and not base:
+            print(f"{path}: no section Business Rules; write it, `none` when the work adds, changes and ends no rule")
+            return 1
+        entries, wrong = agreed(section or "none")
+        if wrong:
+            print("\n".join(f"- {line}" for line in wrong))
+            return 1
+    if base:
+        return built(project, entries, git_read.commit(project.root, base))
+    if not entries:
+        print("project-docs: no business rule is added, changed or ended")
+        return 0
+    problems = 0
+    own = {(CONSTITUTION, project.in_constitution(entry.today)) for entry in entries if entry.today and entry.path == CONSTITUTION}
+    own |= {(rule.path, rule.number) for rule in project.rules for entry in entries if entry.path == rule.path and same(rule, entry.today)}
+    others = [((CONSTITUTION, number), line) for number, line in project.constitution] + [((rule.path, rule.number), rule.bare) for rule in project.rules]
+    others = [(place, line) for place, line in others if place not in own]
+    for entry in entries:
+        said, wrong_place = standing(project, entry, {one.path for one in entries})
+        problems += wrong_place
+        print("\n".join([f"- {entry.kind}, {entry.path}: {said}", *(f"  {label}: {words}" for label, words in (("today", entry.today), ("new", entry.new)) if words)]))
+        named = {(rule.path, rule.number): rule for rule in left_behind(project, entry) if (rule.path, rule.number) not in own}
+        for rule in named.values():
+            problems += 1
+            print(f"  {rule.path}:{rule.number} has this rule too, marked; add an entry for it, or the two contradict each other")
+        near = rule_text.alike(bare(entry.today or entry.new), [other for other in others if other[0] not in named])
+        if near:
+            print(f"  read {', '.join(f'{path}:{number}' for path, number in near)}: a line that states this rule in other words, or the opposite, is an entry "
+                  "of its own; an unmarked line of a document only follows the code")
+        if entry.path == CONSTITUTION and entry.kind == "drop" and any(one.new and one.path != CONSTITUTION for one in entries):
+            print(f"  when the rule goes on in other words, it is `change, `{CONSTITUTION}`` and no entry for a document")
+    if project.rules_there and any(entry.path != CONSTITUTION for entry in entries):
+        print(f"- {CONSTITUTION} has business rules too (under \"Domain Rules\"), and they bind. One that this work changes or contradicts is an "
+              f"entry `change, `{CONSTITUTION}``, or `drop`, with a question of its own; it changes or ends there")
+    return 1 if problems else 0
+
+
+def left_behind(project: Project, entry: Entry) -> List[Rule]:
+    """The marked rules of the documents that this entry of the constitution changes or ends there, and only there."""
+    if entry.path != CONSTITUTION or not entry.today:
+        return []
+    return [rule for rule in project.rules if rule.marked and holds(bare(entry.today), rule.bare) and not holds(bare(entry.new), rule.bare)]
+
+
+def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, bool]:
+    """(what to say about the place of an entry before the user is asked, whether it is a problem)."""
+    if entry.path == CONSTITUTION:
+        if entry.today and not project.in_constitution(entry.today):
+            return "no rule there has these words", True
+        if entry.kind == "add" and not entry.note:
+            return ("a new rule goes into the document of its area, also when its like stands here: `index --for <files>` names it. Here only when that document "
+                    f"is in free form, or when code of every area must keep the rule: `add, `{CONSTITUTION}` (<which of the two>)`"), True
+        return "confirmed before, so it needs a question of its own" if entry.today else "a new rule there needs a question of its own", False
+    path = os.path.normpath(entry.path)
+    if not path.startswith("docs" + os.sep):
+        return "no document under docs/, nor constitution.md", True
+    if project.kind(entry.path) in ("overview", "architecture"):
+        return "gives no rules of an area to the agents; name the document of the area", True
+    if not os.path.isfile(os.path.join(project.root, path)):
+        return ("no such document, so no rule there", True) if entry.today else ("a new document", False)
+    if not project.is_area(project.read(entry.path)):
+        return "in free form, so its rules reach no agent; convert it first (`/frg:refresh-docs --convert`), or name constitution.md", True
+    there = [rule for rule in project.rules if rule.path == entry.path]
+    line = project.rule_in_constitution(entry.today or entry.new)
+    if line and not any(rule.marked for rule in there if same(rule, entry.today)):
+        return (f"{CONSTITUTION}:{line} has this rule, and it changes or ends there: `{entry.kind}, `{CONSTITUTION}``, and no entry for the document; its "
+                "unmarked line follows the code" if entry.today else f"{CONSTITUTION}:{line} has this rule already, and it binds; no entry"), True
+    if line and CONSTITUTION not in places:
+        return f"{CONSTITUTION}:{line} has this rule too; add an entry for it, or the two contradict each other", True
+    if entry.today:
+        rule = next((rule for rule in there if same(rule, entry.today)), None)
+        if not rule:
+            return "no rule there has these words; copy the line as it stands", True
+        return ("confirmed before, so it needs a question of its own" if rule.marked else "read from the code, not confirmed"), False
+    return "a new rule", False
+
+
+def built(project: Project, entries: List[Entry], base: str) -> int:
+    """The close: do the documents hold the approved words, and is every other confirmed rule as it was?"""
+    lines, marked = [], [rule for rule in project.rules if rule.marked]
+    before_it = git_read.try_text(project.root, "show", f"{base}:./{CONSTITUTION}") or ""
+    old_lines = [bare(before_it[block.body:block.end]) for block in rule_text.blocks(before_it) if block.kind != "other"]
+    for entry in entries:
+        old_line = project.rule_in_constitution(entry.today) if entry.today and not holds(bare(entry.new), bare(entry.today)) else 0
+        if entry.path == CONSTITUTION and entry.today and not holds(bare(entry.new), bare(entry.today)):  # a part of a line may be the entry
+            stood = sum(holds(line, bare(entry.today)) for line in old_lines)
+            if 0 < stood <= sum(holds(line, bare(entry.today)) for _, line in project.constitution):
+                old_line = project.in_constitution(entry.today)
+        if old_line:
+            lines.append(f"{CONSTITUTION}: {entry.kind}: the old rule still stands in line {old_line}, and binds: {entry.today}")
+        lines += [f"{rule.path}:{rule.number}: the old rule still stands there, marked, and binds: {rule.words}" for rule in left_behind(project, entry)]
+        if entry.path == CONSTITUTION:
+            if entry.new and not project.in_constitution(entry.new):
+                lines.append(f"{entry.path}: {entry.kind}: not there: {entry.new}")
+            continue
+        there = [rule for rule in project.rules if rule.path == entry.path]
+        new = [rule for rule in there if same(rule, entry.new)]
+        if entry.new and not new:
+            lines.append(f"{entry.path}: {entry.kind}: not in the document: {entry.new}")
+        elif new and not any(rule.marked for rule in new):
+            lines.append(f"{entry.path}: {entry.kind}: in line {new[0].number} without the mark {CONFIRMED}: {entry.new}")
+        lines += [f"{entry.path}: {entry.kind}: the old rule still stands in line {rule.number}: {entry.today}"
+                  for rule in there if same(rule, entry.today) and rule not in new]
+    before = project.confirmed_at(base)
+    ended = {form(entry.today) for entry in entries for form in (plain, bare, rule_words)}
+    lines += [f"{path}: confirmed before, now gone or in other words: {words}" for words, path in before.items()
+              if words not in {rule.words for rule in marked} and not {words, bare(words)} & ended]
+    lines += [f"{rule.path}:{rule.number}: marked, but nobody approved these words: {rule.words}" for rule in marked
+              if rule.words not in before and not any(same(rule, entry.new) for entry in entries)]
+    if lines:
+        print("\n".join(f"- {line}" for line in lines))
+    print(f"project-docs: {len(entries)} agreed, {len(marked)} confirmed rules in the documents, {len(lines)} to repair")
+    return 1 if lines else 0
+
+
 def removed(project: Project) -> int:
     documents = project.removed()
     for doc, parent in documents:
@@ -1046,7 +1350,7 @@ def check(project: Project, names: List[str]) -> int:
         for line in project.problems(doc) + project.unwritten(doc):
             problems += 1
             print(line)
-        for line in project.rule_notes(doc):
+        for line in project.rule_notes(doc) + project.doubles(doc):
             print(line)
         if project.stale(doc):
             stale += 1
@@ -1091,11 +1395,12 @@ def stamp(project: Project, names: List[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices=("index", "changed", "answered", "place", "places", "removed", "check", "stamp"))
+    parser.add_argument("verb", choices=("index", "changed", "answered", "place", "places", "removed", "rules", "check", "stamp"))
     parser.add_argument("docs", nargs="*", help="documents (check, stamp, changed), a list and its reports (answered), or the sources of one area (place)")
     parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH",
                         help="index: only what covers these; changed: these instead of what changed")
     parser.add_argument("--since", metavar="COMMIT", help="changed: compare with this commit")
+    parser.add_argument("--base", metavar="COMMIT", help="rules: compare with this commit")
     parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
     args = parser.parse_args(argv)
     if args.verb == "answered" and len(args.docs) < 2:
@@ -1108,6 +1413,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("--for goes with index and changed")
     if args.since and (args.verb != "changed" or args.paths):
         parser.error("--since goes with changed, without --for")
+    if args.base and args.verb != "rules":
+        parser.error("--base goes with rules")
+    if args.verb == "rules" and (len(args.docs) > 1 or not args.docs and not args.base):
+        parser.error("rules takes specs/<directory>, a file or - (the entries come on stdin), --base <commit>, or both")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # a document may hold bytes that are no text
     try:
@@ -1120,6 +1429,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return changed(project, args.docs, args.since, args.paths)
         if args.verb == "answered":
             return answered(project, args.docs[0], args.docs[1:])
+        if args.verb == "rules":
+            return rules(project, args.docs[0].rstrip("/") if args.docs else "", args.base or "")
         if args.verb == "removed":
             return removed(project)
         if args.verb == "place":

@@ -21,19 +21,19 @@ No choice is asked by both commands.
 
 **Settled, not asked.** A choice that one of these decides. The first three decide it only by naming the case, not by implying it or allowing two readings:
 - the whole request record (`_intent-check.md` → "The Request Record", items 1–6): the request, the task as confirmed and every answer recorded so far;
-- `constitution.md`, `CLAUDE.md` and `.claude/rules/`;
+- `constitution.md`, `CLAUDE.md`, `.claude/rules/` and the `[confirmed]` rules of the area documents;
 - a fresh `/frg:research` report (Phase 1 step 5): its Request block, its `**This part**:` field and `## Split` answer (before 1.82.0), and its Constitution Constraints; its `**Depends on**` field settles the constraints it names. Its Codebase Findings (the Definitions and Copies table included) are facts, as below, and its Open Points settle nothing ("The report's Open Points");
 - an existing convention, only for a new instance of itself (the form of a new message, error, exit status or output format: its wording pattern and where it appears, not what a message for a new case names), when it applies with one outcome.
 
 A choice settled by `constitution.md`, `CLAUDE.md`, the report or an existing convention gets no `DEC` line of its own; answers and stated or picked numbers are recorded as "Answers" and "One number, not a range" say. Facts about what exists (the code, Prior art, the report's Codebase Findings) are read, not asked: they state what exists today and never decide an outcome, except an existing convention as above and a business rule as "Rules from the code" says.
 
-**Rules from the code.** A business rule that only the code states (a condition, a limit, a calculation, a permission) is used as it stands for each case it decides, also when the feature reaches it on a new path. The criterion that rests on it gets a `DEC` line whose why is `from code, not confirmed: <file:line>`: the approval shows it. It is asked only when
+**Rules from the code.** A business rule that only the code or an unmarked line of an area document states (a condition, a limit, a calculation, a permission) is used as it stands for each case it decides, also when the feature reaches it on a new path. The criterion that rests on it gets a `DEC` line whose why is `from code, not confirmed: <file:line>`: the approval shows it. It is asked only when
 - the code contradicts itself: two places decide the same case in two ways;
-- a document, an answer, a rule of the constitution or an Open Point of the report contradicts it;
+- a document, an answer, a rule of the constitution or a `[confirmed]` one, or an Open Point of the report contradicts it;
 - `_task-forming.md` section 1 asks it and neither the confirmed task nor an answer settles it;
 - the request needs another outcome and does not name it, or leaves open which cases its change covers.
 
-The question names both sides with their sources. A case the rule does not decide is open like any other; so is what the user sees after a lost answer, a repeat or a half-finished action (categories 5 and 6), also when a rule happens to refuse the second try. What a called function does without stating a rule (a default, a fallback, an order) is a fact, not a rule: category 2. A rule that the constitution marks `from code, not confirmed` is used the same way.
+The question names both sides with their sources. A case the rule does not decide is open like any other; so is what the user sees after a lost answer, a repeat or a half-finished action (categories 5 and 6), also when a rule happens to refuse the second try. A `[confirmed]` rule that the request contradicts changes only by the user's answer, with both wordings shown. What a called function does without stating a rule (a default, a fallback, an order) is a fact, not a rule: category 2. A rule that the constitution marks `from code, not confirmed` is used the same way.
 
 **Revision.** When the feature directory already has a `spec.md` (Phase 4, "An existing spec keeps its format"; not a change request at this run's HARD GATE), the scan covers only what the change touches; the rest of the spec stands.
 

@@ -5,6 +5,35 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.84.0] - 2026-12-27
+
+You now confirm your business rules word for word, and what you confirmed changes only with your answer.
+
+**After the update**: do the steps that `update.sh` lists at the end, close the open sessions and start new ones. For the business rules that stand in your constitution there is nothing to do.
+
+**Known limits**
+- The script compares words, not meaning. A line that shares at least four longer words, and half of those of the rule, is named to the session as one to read; whether it says the same is the session's judgement. A line with fewer common words is not named, and at most five are named for one rule. For an entry that gives only a part of a line, the same words in another document are not found.
+- The new questions and the close were tried live on the light path and in `/frg:fix`. `/frg:specify`, `/frg:finalize`, `/frg:onboard` and `/frg:constitute` have the same texts and were not run live with them.
+
+### You confirm the words
+- **A spec, a light plan and a fix that changes behaviour have a section "Business Rules"**: each rule that the work adds, changes or ends, in the words that will be kept, with the words of today beside them. You read them in the message you approve, and your yes confirms them.
+- **A rule that was confirmed before, or stands in the constitution, changes only after a question of its own**: a message that asks nothing else, with both wordings and what the change means for what works today.
+- **A script checks the entries before you are asked**: that the old words really stand there, that no confirmed line elsewhere keeps the whole old rule in the same words, and that a new rule goes to the right place. It also names lines of the constitution and of the documents with similar words, to be read for the same rule or its opposite.
+- **No rule is confirmed for you.** In autonomous mode a rule without your recorded answer is put to you and stays as it is until then.
+
+### Where a rule stands
+- **A new business rule goes into the document of its area**, marked `[confirmed]`. At the close a script checks that it stands there in exactly your words, and that no other confirmed rule changed, ended or appeared.
+- **A `[confirmed]` line binds like the constitution**: a review that finds it broken reports a Critical. When the code no longer does what the line says, the line stays and you are asked which of the two is right.
+- **`constitution.md` is for how code is built and for what every area must keep.** The new storage rules say in six questions where a sentence belongs. For a new project chapter 5 is called "Product Invariants".
+- **Agents get the rules you just approved**, also in a fix, before the older ones: they no longer build by words that this very work replaces.
+- **`/frg:review-pr` lists each confirmed rule that a pull request changes**, with both wordings, as a question whether you agreed.
+
+### For existing projects
+- **The business rules in your constitution stay there and bind as before.** Nothing moves them. One that a task changes gets its new words where it stands; one that a task ends goes there. Each is asked.
+- **Lines in your documents have no mark yet.** They count as before: read from the code, confirmed by nobody. A rule gets the mark when a task adds or changes it, or when you confirm it as it is.
+- **A document in free form** still gives its rules to no agent. A new rule of its area stands in the constitution, chapter 5, until you convert the document with `/frg:refresh-docs --convert`.
+- Template version: 1.83.0 → 1.84.0
+
 ## [1.83.0] - 2026-12-27
 
 The independent review now comes before the pull request. Forge also asks its questions more clearly, and keeps your business rules in the documents of their area and gives them to the agents.

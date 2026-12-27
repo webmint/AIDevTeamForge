@@ -112,9 +112,11 @@ _Run `/frg:constitute` to populate with project-specific preferences_
 
 ---
 
-## 5. Domain Rules [project-specific]
+## 5. Product Invariants [project-specific]
 
-_Run `/frg:constitute` to populate with business domain terms, rules, and constraints_
+> What holds in every area, also in one that does not exist yet, and what no ordinary feature changes. The business rules of an area are in the Rules section of its document under `docs/` (`.claude/storage-rules.md` → "Where a Rule Goes").
+
+_Run `/frg:constitute` to populate_
 
 ---
 
@@ -159,7 +161,6 @@ Rules use these tags to indicate their origin:
 - `[universal]` — Applies to all projects. Pre-populated in template.
 - `[convention]` — Team convention discovered or decided during `/frg:constitute`.
 - `[extracted]` — Pattern extracted from existing codebase during `/frg:constitute`.
-- `from code, not confirmed` — A business rule read from the code that nobody has confirmed: used as it stands, asked about when something contradicts it.
 - `[enforced]` — Hard rule with automated checking (linting, type checking, hooks).
 - `[recommended]` — Best practice suggestion. Can be overridden with good reason.
 - `[greenfield-only]` — Only applies during initial project scaffolding.

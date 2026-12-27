@@ -12,6 +12,12 @@ Read by `/frg:fix` when a finding or a bug file asks for behaviour that the spec
 - **Copies** (replaces prompt rule 1's consolidation sentence): when the logic being changed is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; a search when `ratchets` has no `groupsCommand`), ask which copies change as a reading, recommended "every copy that implements the same rule". When every copy changes, the two forms of `fix.md` rule 1's consolidation sentence apply, the Gate's **Answers** standing for the diagnosis's **Copies** line.
 - No class sweep: it searches for a defect class.
 
+## Business Rules First
+
+After the readings and before the Gate, each in its own message: write the entries by `_writing.md` → "Business Rules" with the words you propose, and check them; no file holds them yet, so they go in on stdin: `python3 scripts/forge/project-docs.py rules - <<'EOF'`, the entries, `EOF`. Repair what it calls wrong. Then ask about those that it calls `a question of its own`, in a message without the Gate and without any other question; the Gate follows the answer. An answer that already has these words is not asked again.
+
+**The rule stands only in "Business Rules" of the unfinished feature's `spec.md` or `light-plan.md`**: no document has it yet, so the fix changes that entry instead of adding one beside it. An `add` keeps its kind and gets the new words, or goes when the rule ends; a `change` or `drop` keeps its `today:`. Check the entry in this form, and ask with the words approved in the feature and the new ones, whatever the script calls it.
+
 ## Gate (replaces "Present Diagnosis")
 
 ```
@@ -24,10 +30,11 @@ Read by `/frg:fix` when a finding or a bug file asks for behaviour that the spec
 **Test**: [the tests asserting Now that change, and After's test, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says)]
 **Agent**: [selected agent]
 **Risk**: [what could go wrong]
+**Business rules**: [the entries, as "Business Rules First" settled them, or "none"; the user's confirmation is the yes to them]
 **Answers**: [each reading with the user's answer]
 ```
 
-HARD GATE: the user's confirmation is the approval. Autonomous mode, After from the user's answer with no reading left open: self-confirm (point `fix`) and record it in the report.
+HARD GATE: the user's confirmation is the approval. Autonomous mode, After from the user's answer with no reading left open: self-confirm (point `fix`) and record it in the report. **Business rules** are never self-confirmed: an entry holds only when a recorded answer of the user has its exact words; otherwise change nothing and return the finding as `ask`, with the words of today and the new ones.
 
 ## WIP Marker (replaces the `## Fix` block of "WIP Marker Block")
 
@@ -41,7 +48,11 @@ Answers: [each reading and answer]
 Approach: …
 Test: …
 Agent: …
+### Business Rules
+[the entries in the words the user confirmed, or none; several findings: one such section for all, last under `## Fix`]
 ```
+
+Where `fix.md` PHASE 7.5 is skipped (it says when: the feature is not finished), put these entries into "Business Rules" of the feature's `spec.md` or `light-plan.md` as well, right after the marker is written and before an agent starts: one that changes an entry there replaces it, any other is added. The marker is deleted, and the close of the feature writes only what stands there.
 
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")
 

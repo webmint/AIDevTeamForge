@@ -76,6 +76,8 @@ class RareChanges(unittest.TestCase):
 
     def test_each_file_lists_its_cases_and_what_never_goes_in(self):
         constitution, claude = self.rules().split("**`CLAUDE.md`** holds", 1)
+        constitution, where = constitution.split("### Where a Rule Goes\n", 1)
+        self.assertEqual(re.findall(r"^(\d)\. ", where, re.M), list("123456"))
         self.assertEqual(re.findall(r"^(\d)\. ", constitution, re.M), list("12345"))
         self.assertEqual(re.findall(r"^(\d)\. ", claude, re.M), list("1234"))
         self.assertRegex(constitution, r"the user's yes to the exact text")

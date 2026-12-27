@@ -25,7 +25,7 @@ Run in 1.5, after 1.4 and before Phase 2. `_task-forming.md` section 1 says whic
 
 **Settled, not asked.** A choice that one of these decides. The spec, `constitution.md`, `CLAUDE.md` and the report decide it only by naming the case (a crash mid-send, a missing file), not by implying it or allowing two readings; a rule of 1.3 or an existing pattern decides it when it applies with one outcome. When the choice has a Key Design Decisions row, the row names the source as its why:
 - the spec: its criteria, Out of Scope and Decisions;
-- `constitution.md`, `CLAUDE.md` and `.claude/rules/`;
+- `constitution.md`, `CLAUDE.md`, `.claude/rules/`, `[confirmed]` rules of documents;
 - a fresh `/frg:research` report (above);
 - an existing pattern in the code (`/frg:plan` Phase 1);
 - `plan.md` itself: 1.3 (the owner by Information Expert, the layer directions, no abstraction without a confirmed axis, the extraction threshold, a seam task before a second copy) and 1.4, whose deferral keeps its own question;
@@ -53,7 +53,7 @@ A value within what the spec allows (a timeout, an interval, the pause between r
 **Answers.**
 - Each is a Key Design Decisions row whose why names the user's answer: a `DEC` row in a `**Format**: 2` plan (`_writing.md` → "Plans"), a row without an id in an older one. It is not a request-record entry.
 - One that picks an option `research.md` did not recommend leaves its comparison as is; the row names the option it overrides. One that changes `data-model.md` or `contracts.md` updates them; one that changes File Impact re-runs 1.3 step 5 and 1.4 for the changed files.
-- One that changes what an acceptance criterion, an Out of Scope line or a spec decision says, or adds what the request did not ask for (a new feature, channel or flow), is not a plan decision. Filling a case the criteria leave open (an error message, the behaviour on an edge case) is. For one that is not a plan decision, say so, list the other answers given so far in the stop message so the user can give them again on the re-run, and stop before Phase 2; `/frg:plan` runs again after `/frg:specify` revises the spec; that run rewrites the files this one saved.
+- One that changes what a criterion, a business rule, an Out of Scope line or a spec decision says, or adds what the request did not ask for (a new feature, channel or flow), is not a plan decision. Filling a case the criteria leave open (an error message, the behaviour on an edge case) is. For one that is not a plan decision, say so, list the other answers given so far in the stop message for the re-run, and stop before Phase 2; `/frg:plan` runs again after `/frg:specify` revises the spec; that run rewrites the files this one saved.
 - **They hold.** A plan-gate fix or a HARD GATE change that would overturn one goes back to the user, never into the fix loop.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `clarify`): answer each open choice from the sources of truth (`_autonomous-mode.md` → "Sources of Truth"). What is still to be asked goes back to the user (never for a value only the user knows, an item at the HARD GATE): `blocked (user gate task)`, the questions in the run report's `## Questions`. A needed constitution change is STOP 2.
