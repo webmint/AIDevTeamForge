@@ -3,7 +3,8 @@
 
 A block is one list item, paragraph, table row or heading, also when it is wrapped over several lines. Its pieces are a
 title (`**BR-1 Names** [tag]:`) or, of an item that ends with a colon and has items below it, the words that open them,
-and its sentences. A piece knows its bytes, so that it can be taken out without touching another.
+and its sentences. A piece knows its bytes, so that it can be taken out without touching another. What is no text of a rule
+(a fenced or indented block, a comment, HTML) is one block of the kind `other`, never skipped.
 Tags (`[convention - why]`) and the mark `from code, not confirmed` are no words of a rule.
 Python 3.9+, standard library only.
 """
@@ -23,6 +24,7 @@ _ITEM = re.compile(r"(?:[-*+]|\d+[.)])\s+")
 _TITLE = re.compile(r"\*\*[^*]+?(?::\*\*|\*\*[\s\0]*:)\s*")
 _HEADING = re.compile(r"(#{1,6})\s+")
 _CELL = re.compile(r"(?<!\\)\|")
+_HTML = re.compile(r"</?(?:table|thead|tbody|tr|td|th|div|details|summary|p|ul|ol|li|dl|pre|img|picture|figure|center|section|hr|h[1-6])(?:[\s>/]|$)", re.I)
 
 
 def plain(text: str) -> str:
@@ -45,7 +47,7 @@ def holds(text: str, words: str) -> bool:
 
 class Piece(NamedTuple):
     address: str              # `<line>.<n>` of a sentence, `<line>` of a row, a title or a heading
-    kind: str                 # sentence, row, title, intro, heading
+    kind: str                 # sentence, row, title, intro, heading, other
     start: int                # its bytes in the text, the space behind it and its tags included
     end: int
     text: str                 # as it is written, on one line, without tags; of a row: `<heading>: <cell>; ...`
@@ -59,12 +61,13 @@ class Block(NamedTuple):
     body: int                 # of its words
     end: int                  # behind its last line
     indent: int
-    kind: str                 # item, text, row, heading
+    kind: str                 # item, text, row, heading, other
     level: int                # of a heading
     pieces: Tuple[Piece, ...]
     owners: Tuple[int, ...]   # the blocks whose title or opening words it stands under, the outermost first
     table: int                # of a row: the offset of the first line of its table
     unconfirmed: bool
+    quote: bool = False
 
     def sentences(self) -> List[Piece]:
         return [piece for piece in self.pieces if piece.kind in ("sentence", "row")]
@@ -85,37 +88,58 @@ def cut(text: str, start: int, end: int, tags: List[Tuple[int, int]]) -> str:
 
 def _raw(text: str) -> Iterable[Tuple[str, int, int, int, int, int]]:
     """(kind, line, start, body, end, indent) of each block, in order."""
-    fence, offset, open_block = None, 0, None
+    fence, offset, listed = None, 0, False
+    now: Optional[Tuple] = None  # the block that the next line may go on
+    other = ""                   # what kind of `other` it is: fence, comment, html, alone
     for number, line in enumerate(text.splitlines(keepends=True), 1):
         start, offset = offset, offset + len(line)
-        before, fence = fence, spec_refs.fence_update(fence, line.rstrip("\r\n"))
-        words = line.strip()
-        indent = len(line) - len(line.lstrip())
-        item = _ITEM.match(words)
-        heading = _HEADING.match(line)
-        if before is not None or fence is not None or not words or "to populate_" in words or words.startswith("<!--"):
-            kind = ""
+        before, fence = fence, spec_refs.fence_update(fence, line.rstrip("\r\n")) if other != "comment" else None
+        words, indent = line.strip(), len(line) - len(line.lstrip())
+        if other == "fence" and before is not None or other == "comment" or other == "html" and words:
+            now = (*now[:4], offset, now[5])
+            if other == "fence" and fence is None or other == "comment" and "-->" in words:
+                yield now
+                now, other = None, ""
+            continue
+        item, heading, sort = _ITEM.match(words), _HEADING.match(line), ""
+        if fence is not None:
+            sort = "fence"
+        elif words.startswith("<!--"):
+            sort = "comment"
+        elif _HTML.match(words):
+            sort = "html"
+        elif "to populate_" in words or words and indent >= 4 and not now and not listed and not item:
+            sort = "alone"
+        if sort or not words:
+            kind = "other" if sort else ""
         elif heading:
             kind, item = "heading", heading
         elif words.startswith("|"):
             kind = "row"
         elif item:
             kind = "item"
-        elif open_block and not words.startswith(">"):
-            open_block = (*open_block[:4], offset, open_block[5])
+        elif now and not other and not words.startswith(">"):
+            now = (*now[:4], offset, now[5])
             continue
         else:
             kind = "text"
-        if open_block:
-            yield open_block
-        open_block = None
-        if kind in ("item", "text"):
+        if now:
+            yield now
+        now, other = None, sort
+        if kind:
+            listed = kind == "item" or listed and (indent > 0 or kind == "other")
+        if kind == "other":
+            now = (kind, number, start, start + indent, offset, indent)
+            if sort == "comment" and "-->" in words:
+                yield now
+                now, other = None, ""
+        elif kind in ("item", "text"):
             quote = re.match(r">\s*", words) if kind == "text" else None
-            open_block = (kind, number, start, start + indent + len((item or quote).group() if item or quote else ""), offset, indent)
+            now = (kind, number, start, start + indent + len((item or quote).group() if item or quote else ""), offset, indent)
         elif kind:
             yield (kind, number, start, start + (item.end() if kind == "heading" else indent), offset, indent)
-    if open_block:
-        yield open_block
+    if now:
+        yield now
 
 
 def blocks(text: str) -> List[Block]:
@@ -138,9 +162,12 @@ def blocks(text: str) -> List[Block]:
         if kind == "heading":
             level = len(_HEADING.match(text[start:end]).group(1))
             owners = []
-        while owners and (found[owners[-1]].indent > indent or found[owners[-1]].indent == indent and (kind == "text" or found[owners[-1]].kind != "text")):
+        while owners and kind != "other" and (found[owners[-1]].indent > indent or found[owners[-1]].indent == indent and (kind == "text" or found[owners[-1]].kind != "text")):
             owners.pop()
-        if kind == "heading":
+        if kind == "other":
+            words = " ".join(text[start:end].split())
+            pieces = [Piece(str(line), "other", start, end, words, plain(words), ())]
+        elif kind == "heading":
             pieces = [piece(str(line), "heading", body, end)]
         elif kind == "row":
             cells = [cut(text, body + a, body + b, tags) for a, b in _cells(flat)]
@@ -169,7 +196,8 @@ def blocks(text: str) -> List[Block]:
                 elif pieces and one.tags:  # a tag behind the last sentence belongs to it
                     pieces[-1] = pieces[-1]._replace(end=b, tags=pieces[-1].tags + one.tags)
         found.append(Block(line, start, body, end, indent, kind, level, tuple(pieces), tuple(owners), table,
-                           bool(UNCONFIRMED.search(text, body, end)) or any(found[o].unconfirmed and not found[o].sentences() for o in owners)))
+                           bool(UNCONFIRMED.search(text, body, end)) or any(found[o].unconfirmed and not found[o].sentences() for o in owners),
+                           kind == "text" and text[start:end].lstrip().startswith(">")))
         if any(p.kind in ("title", "intro") for p in pieces):
             owners = owners + [len(found) - 1]
     return found
@@ -180,6 +208,19 @@ def _cells(flat: str) -> List[Tuple[int, int]]:
     if not flat.rstrip().endswith("|"):
         edges.append(len(flat))
     return [(a + 1, b) for a, b in zip(edges, edges[1:])]
+
+
+def whole(found: List[Block], i: int) -> List[str]:
+    """What stands whole in a block, bare: its sentences and title, the cells of a row and their sentences; last, what a title
+    or opening words above it say."""
+    block, own = found[i], []
+    for piece in block.pieces if block.kind != "other" else ():
+        own.append(piece.text)
+        if piece.kind == "row":
+            for cell in piece.text.split("; "):
+                cell = cell.split(": ", 1)[-1]
+                own += [cell, *re.split(_END, cell)]
+    return [bare(one) for one in own + [found[o].lead().text for o in block.owners]]
 
 
 def cover(words: str, pool: Iterable[str]) -> Tuple[str, List[str]]:

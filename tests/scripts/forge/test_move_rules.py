@@ -185,6 +185,9 @@ class Moving(Case):
 
     def test_sources_and_an_empty_section(self):
         self.listed(DOC, f"28.1 | {CART_PLACE}")
+        self.refused("26 is a heading that nothing is left below")
+        self.listed(DOC, f"28.1 | {CART_PLACE}", "26 | drops: only a name")
+        self.assertIn("leaves and stands nowhere, constitution.md:26: 5.3 Notes (only a name)", self.ok("show"))
         self.ok("move")
         self.assertIn("**Sources**: `src/auth/`, `src/cart/cart.ts`\n", self.text())
         self.assertNotIn("5.3 Notes", self.text("constitution.md"))
@@ -218,6 +221,180 @@ class Moving(Case):
         self.ok("move")
         for path in ("constitution.md", DOC):
             self.assertEqual(self.text(path).count("\n"), self.text(path).count("\r\n"), path)
+
+
+class Whole(Case):
+    """Nothing leaves, changes or is left alone unsaid."""
+
+    HEAD = "## 5. Domain Rules\n\n"
+    PAID = "### BR-7 No order is closed while a line is unpaid [convention \u2014 agreed in S4]\n\n"
+
+    def old(self, text):
+        self.write("constitution.md", self.HEAD + text)
+        self.commit("old text")
+
+    def test_a_heading_that_is_a_rule(self):
+        self.old(self.PAID + "The clerk sees the lines.\n\n### Other\n\nA note.\n")
+        self.assertIn("\n3 heading | ### BR-7 No order is closed while a line is unpaid [convention \u2014 agreed in S4]", self.ok("sentences"))
+        self.listed(DOC, f"5.1 | {PLACE}")
+        self.refused("3 is a heading that nothing is left below")
+        self.listed(DOC, f"3 5.1 | {PLACE}")
+        self.assertIn("1 rule from 1 sentence:", self.ok("show"))
+        self.ok("move")
+        self.assertIn(f"- [confirmed] **BR-7 No order is closed while a line is unpaid**: The clerk sees the lines. \u2014 {PLACE}\n"
+                      "  Agreed: [convention \u2014 agreed in S4]\n", self.text())
+        self.assertEqual(self.text("constitution.md"), self.HEAD + "### Other\n\nA note.\n")
+        self.ok("check")
+
+    def test_a_heading_may_stay_or_be_a_rule_alone(self):
+        self.old(self.PAID + "The clerk sees the lines.\n")
+        self.listed(DOC, f"5.1 | {PLACE}", "3 | stays: the code does something else")
+        self.ok("move")
+        self.assertEqual(self.text("constitution.md"), self.HEAD + self.PAID)
+        self.ok("check")
+        self.commit("one")
+        self.listed(DOC, f"3 | {PLACE}")
+        self.ok("move")
+        self.assertIn(f"- [confirmed] BR-7 No order is closed while a line is unpaid \u2014 {PLACE}\n", self.text())
+        self.assertEqual(self.text("constitution.md").strip(), self.HEAD.strip())
+        self.ok("check")
+
+    def test_the_check_misses_a_heading_without_a_list(self):
+        self.old(self.PAID + "The clerk sees the lines.\n")
+        self.write("constitution.md", self.HEAD)
+        self.rules("- [confirmed] The clerk sees the lines" + self.PLACE)
+        code, out = self.run_move("check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("in no document: BR-7 No order is closed while a line is unpaid (constitution.md:3 before)", out)
+        self.assertIn("a tag is gone: [convention \u2014 agreed in S4]", out)
+
+    def test_a_cited_heading_says_where_the_rule_is(self):
+        self.old(self.PAID + "The clerk sees the lines.\n\n### Other\n\nSee BR-7.\n")
+        self.listed(DOC, f"3 5.1 | {PLACE}")
+        self.ok("move")
+        self.assertEqual(self.text("constitution.md"), self.HEAD + self.PAID + f"Now in `{DOC}`.\n\n### Other\n\nSee BR-7.\n")
+        self.ok("check")
+
+    def test_a_line_between_chapters_is_no_content(self):
+        self.old(self.PAID + "The clerk sees the lines.\n\n---\n\n## 6. More\n\nx y\n")
+        self.listed(DOC, f"3 5.1 | {PLACE}")
+        self.ok("move")
+        self.assertEqual(self.text("constitution.md"), self.HEAD + "---\n\n## 6. More\n\nx y\n")
+
+    def test_what_cannot_move_is_not_left_alone(self):
+        for what, line in (("```\na = b\n\nc\n```", 7), ("  ~~~\n  x\n  ~~~", 7), ("<!-- why:\nlong -->", 7), ("<table>\n<tr>\n</table>", 7)):
+            for sentence in ("The price is as below.", "- The price is as below."):
+                self.old("### 5.1 Prices\n\n" + sentence + "\n\n" + what + "\n\nA note.\n")
+                self.assertIn(f"\n{line} block | {what.split()[0]}", self.ok("sentences"))
+                self.listed(DOC, f"5.1 | {PLACE}")
+                self.refused(f"{line} belongs to 5")
+                self.listed(DOC, f"5.1 | {PLACE}", "5-99 | stays: a range decides sentences only")
+                self.refused(f"{line} belongs to 5")
+                self.listed(DOC, f"5.1 {line} | {PLACE}")
+                self.refused(f"{line} cannot be moved")
+                held = self.text()
+                self.listed(DOC, f"5.1 | {PLACE}", f"{line} | stays: it shows something else")
+                self.ok("move")
+                self.assertEqual(self.text("constitution.md"), self.HEAD + "### 5.1 Prices\n\n" + what + "\n\nA note.\n")
+                self.ok("check")
+                os.remove(os.path.join(self.root, mr.LIST))
+                code, out = self.run_move("check")
+                self.assertEqual((code, f"left alone: constitution.md:{line} before" in out), (1, True), out)
+                self.write(DOC, held)
+
+    def test_a_deleted_block_is_missed(self):
+        self.old("The price is as below.\n\n```\na = b\n```\n")
+        self.write("constitution.md", self.HEAD + "The price is as below.\n")
+        code, out = self.run_move("check")
+        self.assertEqual((code, "in no document: ``` a = b ``` (constitution.md:5 before)" in out), (1, True), out)
+
+    def test_what_a_colon_opens_goes_along(self):
+        for below in ("- red;\n- blue.", "| Kind |\n|---|\n| red |", "> red and blue"):
+            self.old("The kinds are:\n\n" + below + "\n")
+            self.listed(DOC, f"3.1 | {PLACE}")
+            self.refused("3 ends with a colon")
+        self.old("The kinds are:\n\n- red;\n- blue.\n")
+        self.listed(DOC, f"3.1 5.1 6.1 | {PLACE}")
+        self.ok("move")
+        self.assertIn(f"- [confirmed] The kinds are: red; blue. \u2014 {PLACE}\n", self.text())
+
+    def test_what_belongs_together_is_named_when_it_parts(self):
+        self.old("- An order is paid. It is closed.\n  - A clerk does it.\n\n  A further word.\n- **Kinds**: A kind is red.\n  - It is dark.\n")
+        self.listed(DOC, f"4 | {PLACE}")
+        self.assertIn("- constitution.md:4 goes, constitution.md:3, to which it belongs, does not", self.ok("show"))
+        self.listed(DOC, f"3 4 | {PLACE}")
+        self.refused("6 is nested below 3, which goes")
+        self.listed(DOC, f"3.2 | {PLACE}")
+        self.assertIn("- constitution.md:4, 6 belongs to constitution.md:3, which goes, and stays", self.ok("show"))
+        self.listed(DOC, f"7.1 | {PLACE}")
+        self.assertIn("- constitution.md:8 belongs to constitution.md:7, which goes, and stays", self.ok("show"))
+
+    def test_a_note_at_the_foot_does_not_lose_its_sentence(self):
+        self.old("A price is net[^1].\n\n[^1]: Without tax.\n")
+        self.listed(DOC, f"3.1 | {PLACE}")
+        self.refused("3.1 needs [^1], which line 5 explains")
+
+    def test_a_rule_moved_in_two_runs(self):
+        self.listed(DOC, f"11 | {PLACE}")
+        self.ok("move")
+        self.commit("first run")
+        self.listed(DOC, f"11 | {PLACE}")
+        self.ok("move")
+        self.assertIn(f"- [confirmed] Until spec 7 ships, a name is short. \u2014 {PLACE}\n", self.text())
+        self.ok("check")
+
+    def test_a_title_that_stood_there_keeps_its_tag(self):
+        self.rules("- **BR-1 Names**: A name is trimmed" + self.PLACE)
+        self.commit("title")
+        self.listed(DOC, f"11 | {PLACE}", f"12 | {PLACE}")
+        self.ok("move")
+        self.assertIn(f"- [confirmed] A name has a letter. It is never sold to anybody. \u2014 {PLACE}\n  Agreed: [convention \u2014 agreed in S9. See spec 3.] [convention: Q1]\n", self.text())
+        self.assertEqual(self.text().count("agreed in S9"), 1)
+        self.ok("check")
+
+    def test_a_stop_in_a_document_of_windows(self):
+        self.write(DOC, self.text().replace("\n", "\r\n"))
+        self.commit("windows")
+        self.listed(DOC, f"11 | {PLACE}")
+        self.ok("move")
+        whole = self.text("constitution.md"), self.text()
+        self.write("constitution.md", OLD)
+        self.ok("move")
+        self.assertEqual((self.text("constitution.md"), self.text()), whole)
+        self.write("constitution.md", OLD)
+        self.git("commit", "-qm", "only the document", "--", DOC)
+        self.ok("move")
+        self.assertEqual((self.text("constitution.md"), self.text()), whole)
+
+    def test_a_repeat_adds_only_what_is_missing(self):
+        self.listed(DOC, f"11 | {PLACE}", f"12 | {PLACE}")
+        self.ok("move")
+        whole = self.text()
+        self.write("constitution.md", OLD)
+        self.write(DOC, "".join(line for line in whole.splitlines(True) if "Until spec 7" not in line and "Agreed" not in line))
+        self.commit("half")
+        self.ok("move")
+        self.assertEqual(sorted(self.text().splitlines()), sorted(whole.splitlines()))
+
+    def test_a_later_change_of_the_user_is_not_ours(self):
+        self.listed(DOC, f"11 | {PLACE}", CART, f"13.1 13.2 13.3 | {CART_PLACE}")
+        self.ok("move")
+        self.commit("one")
+        self.write(DOC, self.text() + "\nMine.\n")
+        out = self.ok("move")
+        self.assertIn(f"-- constitution.md {CART}\n", out)
+        self.assertNotIn(f"{DOC}: ", out)
+
+    def test_one_other_line_end_is_no_change(self):
+        self.write("constitution.md", OLD.replace("## 2. Layers\n", "## 2. Layers\r\n"))
+        self.git("config", "core.autocrlf", "false")
+        self.commit("mixed")
+        self.ok("sentences")
+        self.listed(DOC, f"11 | {PLACE}", CART, f"13.1 13.2 13.3 | {CART_PLACE}")
+        self.ok("move")
+        self.commit("one")
+        self.ok("move")
+        self.assertEqual(self.text("constitution.md").count("\r\n"), 1)
 
 
 class Check(Case):
