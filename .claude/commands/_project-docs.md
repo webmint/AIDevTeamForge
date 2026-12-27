@@ -131,7 +131,7 @@ How whoever documents a change answers for it, and what the session does with th
 
 Every criterion and every answer appears in one of these lines, by its id when it has one.
 
-**Changed files**, when your prompt names a list that `project-docs.py changed` printed. Each file of it that is yours is opened and answered, whether or not your documents cover it; its name does not show what it decides:
+**Changed files**, only in `/frg:refresh-docs`, whose prompt names a list that `project-docs.py changed` printed; a finished feature or fix is answered by its agreed rules alone. Each file of it that is yours is opened and answered, whether or not your documents cover it; its name does not show what it decides:
 - `file: <path> | docs/billing.md:41, 44`: these lines say what it decides, and it is in the Sources.
 - `file: <path>, <path> | nothing`: read; no document has to say anything about them.
 - `file: <path> | belongs to <document, or "no document">: <the rule, one sentence>`: it decides something for a document you do not write; one line per rule.
