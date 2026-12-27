@@ -59,16 +59,18 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **If `--convert` flag**: Skip delta detection. The scope is the documents `python3 scripts/forge/project-docs.py check` prints as `free form`; none: say so and stop. The source files are those each one describes.
 
-**Every other run**: one command prints the changed files under the documents that cover them, then those in no document. Never put this list together from other commands, `check` included:
+**Every other run**: one command prints the changed files under the documents that cover them, then those in no document. It goes to a file, which the writers read and their reports are compared with. Never put this list together from other commands, `check` included, and never retell it:
 ```
-python3 scripts/forge/project-docs.py changed [<documents>] [--since <commit> | --for <directory>]
+mkdir -p .docs-run && echo '*' > .docs-run/.gitignore
+python3 scripts/forge/project-docs.py changed [<documents>] [--since <commit> | --for <directory>] > .docs-run/changed.txt
 ```
+Read the file.
 - No arguments: everything since the last commit that touched `docs/`, and since the check of each stale document.
 - `--since <commit>`: from that commit; wrapper mode: a commit of the source repository.
 - `--module <name>`: `--for` with the module's directory.
-- The user limits the run to some documents: name them, here or after the answer in PHASE 2. The others get one line each; the files in no document are still all printed.
+- The user limits the run to some documents: name them; when they say it in PHASE 2, run the command again. The others get one line each; the files in no document are still all printed.
 
-Then `python3 scripts/forge/project-docs.py check`: a problem (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope. No changed file and no such line: tell the user "Documentation is up to date: no source file changed since [the `base:` line]." and stop.
+Then `python3 scripts/forge/project-docs.py check`: a problem (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope. No changed file and no such line: tell the user "Documentation is up to date: no source file changed since [the `base:` line].", delete `.docs-run/` and stop.
 
 ### 1.3: Map to Documents
 
@@ -89,7 +91,7 @@ Count the changed files (a run limited to some documents: those under them and b
 | Files | Strategy |
 |---|---|
 | **Up to 20 to read** | Single tech-writer invocation with all files |
-| **More to read, up to 50 changed** | Batched — one tech-writer invocation per affected document, new area or guide |
+| **More to read, up to 50 changed** | Batched — one tech-writer invocation per affected document, new area or guide; documents that share most of their files share one |
 | **51+ changed** | Recommend `/frg:refresh-docs --all` instead (too many changes for a delta); the user decides; going on anyway: batched |
 
 ## PHASE 2: Scope Review
@@ -119,7 +121,7 @@ Present the detected scope to the user:
 Proceed with refresh?
 ```
 
-Wait for user confirmation before proceeding. With `--convert`, list the free-form documents with what the tech-writer will do instead (every statement the code bears out moves to its section, passages that are not about the code stay word for word) and ask which to convert: only those are touched. Recommend it for those the script prints as `by an older Forge`, not for the others, which were written by hand.
+Wait for user confirmation before proceeding; a no: delete `.docs-run/`. With `--convert`, list the free-form documents with what the tech-writer will do instead (every statement the code bears out moves to its section, passages that are not about the code stay word for word) and ask which to convert: only those are touched. Recommend it for those the script prints as `by an older Forge`, not for the others, which were written by hand.
 
 ## PHASE 3: Refresh Documentation
 
@@ -136,7 +138,8 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [Project name, framework, Source Root from CLAUDE.md]
 
 ## Changed Files
-[What `project-docs.py changed` printed, whole, `In no document` included. After a line there what 1.3 decided: "→ <document>, add to its Sources", "→ new area <area>, at <place>" or "→ too small, a line in <document>"]
+`.docs-run/changed.txt`: read it whole. Every file on it is yours to answer for, those in no document too.
+[What 1.3 decided, one line per file it placed: "<file> → <document>, add to its Sources", "→ new area <area>, at <place>" or "→ too small, a line in <document>"; "none placed" otherwise. With `--convert`, without a list: the source files]
 
 ## Documents
 [The `index` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
@@ -148,24 +151,25 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [The lines `project-docs.py removed` printed for the areas of your new documents, or "none"]
 
 ## Instructions
-1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file under it. Of the files in no document: each beside the sources of your documents, and each that their code calls or that calls it
+1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each file of the list
 2. Correct what the changes made false in the document, add what they brought (rules, public APIs, flows, pitfalls), and remove what is gone, as `_project-docs.md` → "An Update After a Change" says; what is still accurate stays as it is
 3. Create each new document that is yours as `_project-docs.md` → "A New Document" says. An area too small for one gets only its line
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
 6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change, once you have compared it with every file on its `stale:` line (files unknown: every source)
-7. Report what you updated, what you created, and what you skipped (with reasons); the files or directories you read, and what there concerns other areas or the architecture; each file in no document that decides something and that you added to no Sources: what it decides, and the document it belongs to (`project-docs.py index` lists them all), also one out of this run or in free form
+7. Write the file lines of `_project-docs.md` → "The Report" to `.docs-run/agent-1.md`, under `## Files`, when your documents are finished (`project-docs.py index` lists the documents a rule may belong to)
+8. Answer with what you updated, what you created, and what you skipped (with reasons), and what concerns other areas or the architecture
 ```
 
 ### 3.2: Batched Invocation
 
 By `.claude/commands/_docs-run.md` → "The Launch", step by step: read it now, and again after a compaction, to go on at its "Continuing a Run". Each affected document, new area or guide has a tech-writer agent of its own; a new API document goes to the agent of its area. Run up to 3 in parallel. The message that ends the launching turn is the text of step 2 there.
-- **The run file** gets, for all agents, `## Project Context` with the base commit and its date, and `## Instructions` of 3.1 without 7. Two differ:
-  - 1: "Read each document and each changed file of your section. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
+- **The run file** gets, for all agents, `## Project Context` with the base commit and its date, and `## Instructions` of 3.1 without 7 and 8. Two differ:
+  - 1: "Read each document of your section, and each file that `.docs-run/changed.txt` lists under one of them or that your section names: these are yours to answer for. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
   - 4 begins with "The last agent:".
-- **Each agent's section** gets `### Changed Files`, `### Documents`, `### New Documents` (what each covers) and `### Prior Notes`, filled as in 3.1 with only what is its own; a line of `In no document` that 1.3 gave to nobody stands in every section; the last agent's own changed files are those of areas too small for a document, or "none". Its prompt names REFRESH MODE.
+- **Each agent's section** gets `### Changed Files`, `### Documents`, `### New Documents` (what each covers) and `### Prior Notes`, filled as in 3.1 with only what is its own. `### Changed Files` names its documents in `.docs-run/changed.txt`, and by path its files in no document: each of those stands in exactly one section, with the agent of the area 1.3 placed it in, else of a document it is beside or whose code calls it, else with the last agent. Its prompt names REFRESH MODE.
 - **The baseline** taken above goes to `.docs-run/baseline.txt`, one `<hash> <path>` line per file, before `plan.md` is written. It is not changed later: about a file the user edits during the run, 4.1 asks.
-- **The last agent** has its section in the run file in any case. It is needed when `docs/architecture.md` or `docs/overview.md` is in scope, a document was created or an area gets only a line; otherwise print that section, `For the overview and the architecture`, of the reports: it is needed only when one of them is not `None.`
+- **The last agent** has its section in the run file in any case. It is needed when `docs/architecture.md` or `docs/overview.md` is in scope, a document was created, an area gets only a line or its section names files; otherwise print that section, `For the overview and the architecture`, of the reports: it is needed only when one of them is not `None.`
 - **From the reports** you read `Documents` and what follows it, `Not covered` and `For the project memory` (Phases 5 and 6).
 
 ## PHASE 4: Verify & Commit
@@ -174,7 +178,7 @@ By `.claude/commands/_docs-run.md` → "The Launch", step by step: read it now, 
 
 After the tech-writer completes:
 
-1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. In a batched run, a changed file, source or under `docs/`, that no `Documents` section of the reports names may be the user's: ask before you touch or commit it. Nothing changed: no updates were needed; report this and skip to Phase 5.
+1. **What the tech-writer changed**: from `git status --porcelain -uall` (wrapper mode: also `git -C [SOURCE_ROOT] status --porcelain -uall`, each path prefixed with `[SOURCE_ROOT]/`), every file under `docs/` and every source file that is not in the baseline. A baseline file whose hash, taken with the command of 1.2, changed was edited against the rule: show the user the difference to the content kept under the old hash and restore that only when they say so (`git cat-file blob <old hash> > <path>`, into the existing file, which keeps its mode); never stage or revert it. In a batched run, a changed file, source or under `docs/`, that no `Documents` section of the reports names may be the user's: ask before you touch or commit it. Nothing changed: no updates were needed; go on at step 5, then report this.
 
 2. **Verify no logic changes**: run the Type Check Command and the Lint Command from CLAUDE.md. An error in a source file the tech-writer changed: revert that file (wrapper mode: `git -C [SOURCE_ROOT] checkout -- <path>`, the path without its `[SOURCE_ROOT]/` prefix) and re-invoke the tech-writer for it once; failing again, leave it reverted and report it. Never revert a baseline file.
 
@@ -183,6 +187,8 @@ After the tech-writer completes:
    - Only doc comments were changed (no logic modifications)
 
 4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once (batched run: that is done, in "The Launch"; only a new area's missing line goes back now); what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
+
+5. **Every file answered** (not with `--convert`): `_project-docs.md` → "The Report", "What the session does", with `.docs-run/changed.txt` and every report. In a batched run a line goes back to the agent of the document it names, else to the one whose section has the file; the agent corrects its lines in its report. What it changes under `docs/` passes steps 1 to 4 again.
 
 ### 4.2: Commit
 
@@ -214,8 +220,8 @@ Follow the **Commit Convention** section in CLAUDE.md (format and attribution ru
 ### Skipped:
 - [module]: [reason — e.g., "Internal refactoring only, no public API changes"]
 
-### Decided in code, in no document's Sources:
-- [file]: [what it decides] — belongs to [document, "out of this run" or "in free form" when it is; or "no document"; every such file of the reports, omit the section when there are none]
+### Rules in no document:
+- [as `_project-docs.md` → "The Report" says: each on its own line; omit the section when there are none]
 
 ### Still stale, broken or in free form:
 - [document]: [the `check` line; omit the section when there are none]
@@ -233,4 +239,4 @@ If anything noteworthy was discovered during the refresh (batched run: what the 
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md` (when the file had uncommitted changes before the entry: leave it uncommitted and say so).
 
-Last of all, when `.docs-run/` exists, delete it (`rm -rf .docs-run`), also after a continued run and when something is left undone.
+Last of all, delete `.docs-run/` (`rm -rf .docs-run`), also after a continued run and when something is left undone.

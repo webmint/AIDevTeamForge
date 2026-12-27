@@ -10,6 +10,7 @@ only the launching session reads, so that neither command passes shared text or 
 
 Run: python3 -m unittest discover -s tests/templates -v
 """
+import importlib.util
 import os
 import re
 import subprocess
@@ -77,8 +78,6 @@ class NewDocumentRulesTest(unittest.TestCase):
             self.assertIn(sign, text)
         for kind in ("refusal", "constraint", "calculation", "change of state", "permission", "limit"):
             self.assertIn(kind, text)
-        self.assertRegex(self.prompts["refresh-docs.md"], r"What `project-docs\.py changed` printed, whole, `In no document` included", "the writer sees new files nobody grouped")
-        self.assertIn("in no document's Sources", read(REFRESH).split("## PHASE 5: Report")[1])
         self.assertIn("which rule did it add, alter or end?", section(read(SHARED), "## An Update After a Change"))
 
     def test_whoever_updates_a_document_points_to_the_question(self):
@@ -224,9 +223,42 @@ class NewDocumentRulesTest(unittest.TestCase):
 
     def test_a_run_with_one_agent_uses_no_run_files(self):
         for name, text in self.prompts.items():
-            self.assertNotIn(".docs-run", text, name)
+            self.assertNotIn(".docs-run/plan.md", text, name)
             self.assertIn("## Instructions", text, name)
         self.assertNotIn("docs-run", read(SHARED))
+
+    def test_every_close_asks_for_the_agreed_rules_and_names_what_is_left(self):
+        for path, source, told in ((FINALIZE, r"agreed in its criteria and decisions and in the answers", "**Rules in no document**"),
+                                   (os.path.join(COMMANDS, "_light-close.md"), r"agreed in the plan's Answers, Assumptions and Acceptance criteria", "**Rules in no document**"),
+                                   (FIX_DOCS, r"the `## Fix` block of `\.claude/wip\.md`", None)):
+            text, name = read(path), os.path.basename(path)
+            self.assertRegex(text, source, name)
+            self.assertRegex(text, r"[Aa]nswer for each agreed rule", name)
+            self.assertIn("What the session does", text, name)
+            if told:
+                self.assertIn(told, text, name)
+        self.assertIn("**Rules in no document**", read(FIX))
+
+    def test_refresh_compares_every_listed_file_with_the_reports(self):
+        text = read(REFRESH)
+        self.assertRegex(text, r"project-docs\.py changed .* > \.docs-run/changed\.txt")
+        self.assertRegex(self.prompts["refresh-docs.md"], r"`\.docs-run/changed\.txt`: read it whole\. Every file on it is yours to answer for")
+        self.assertIn("each of those stands in exactly one section", self.batched["refresh-docs.md"])
+        report = section(read(SHARED), "## The Report")
+        self.assertIn("project-docs.py answered <list> <reports>", report)
+        self.assertIn("not that the answer is true", report)
+        self.assertIn("### Rules in no document:", text)
+        self.assertIn("## Files", self.for_agents())
+
+    def test_the_forms_of_the_report_are_those_the_script_reads(self):
+        spec = importlib.util.spec_from_file_location("project_docs", os.path.join(REPO, "scripts", "forge", "project-docs.py"))
+        docs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(docs)
+        forms = re.findall(r"^- `(file: .*?)`(?:: |\.$)", section(read(SHARED), "## The Report"), re.M)
+        self.assertEqual(len(forms), 4)
+        answers = [docs._ANSWER_RE.match(form).group(2) for form in forms]
+        self.assertTrue(docs._CITED_RE.match(answers[0]))
+        self.assertEqual((answers[1], bool(docs._BELONGS_RE.match(answers[2].replace('<document, or "no document">', "docs/x.md"))), answers[3][:8]), ("nothing", True, "not read"))
 
     def test_the_sections_a_command_reads_are_in_the_report(self):
         form = self.for_agents().split("```")[1]

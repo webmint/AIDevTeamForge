@@ -103,7 +103,7 @@ The documents of areas mirror the source tree, so whoever knows the code knows w
 An edit of a document that exists needs only that document, the files that changed and the files that decide a rule they touch.
 
 1. Ask of each changed file: **which rule did it add, alter or end?** Compare it with the Rules line by line. A new refusal, calculation, condition or limit is a new line, a changed one is rewritten, and a rule the code no longer has goes. When a rule now works in another way, the line says how, not only what the new way is called.
-2. A file in no document (`In no document` of `project-docs.py changed`, a `no document:` line of `index --for`) that decides something about this area belongs to its Sources. `beside sources of:` names the documents it may belong to; who calls it tells which. One that belongs to a document you do not update, or to none: name it in your report with what it decides and that document.
+2. A file in no document (`In no document` of `project-docs.py changed`, a `no document:` line of `index --for`) that decides something about this area belongs to its Sources. `beside sources of:` names the documents it may belong to; who calls it tells which. One that belongs to a document you do not update, or to none: "The Report" says how to name it.
 
 ## A New Document
 
@@ -119,6 +119,28 @@ For each document you create or convert, and for every one when your prompt says
 ## Finishing
 
 `python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths, the symbols and the files behind the rules, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. A file that another agent of the run read counts only when its report names it or its directory and says what there concerns other areas or the architecture, and you have compared that with your document. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
+
+## The Report
+
+How whoever documents a change answers for it, and what the session does with the answers. Each answer is one line in one of these forms; what else your prompt wants reported stays beside them.
+
+**Agreed rules**, when your prompt names the texts in which the change was agreed (criteria, answers, assumptions, a diagnosis). Read them there. Each thing they make the product do, refuse, calculate or allow is a rule; compare it with the code first:
+- `rule: <the rule, one sentence> | docs/billing.md:41`: that line says it now.
+- `rule: <the rule> | not in a document: <why>, belongs to <document, or "no document">`. The code does something else: that is the why, with file and line; the document says what the code does.
+- `no rule: <the criterion or answer>`: a layout, a test, a refactoring.
+
+Every criterion and every answer appears in one of these lines, by its id when it has one.
+
+**Changed files**, when your prompt names a list that `project-docs.py changed` printed. Each file of it that is yours is opened and answered; the name of a file does not show what it decides:
+- `file: <path> | docs/billing.md:41, 44`: these lines say what it decides, and it is in the Sources.
+- `file: <path>, <path> | nothing`: read; no document has to say anything about them.
+- `file: <path> | belongs to <document, or "no document">: <the rule, one sentence>`: it decides something for a document you do not write; one line per rule.
+- `file: <path> | not read: <why>`.
+
+**What the session does.** It sends back once what is missing, and then tells the user what remains:
+- Rule lines: every criterion and answer has one, and each document line named says the rule (read those lines). A missing one, a wrong one, and `not in a document` for a document this change may alter go back.
+- File lines: `python3 scripts/forge/project-docs.py answered <list> <reports>` compares them with the list. What it prints under "Back to the writer" goes back; then run it again. It sees that each file has an answer, not that the answer is true.
+- The closing message has "Rules in no document": every rule left, each on its own line with the file or criterion it comes from, the rule in one sentence, and its document, with "in free form" or "not in this run" when it is. Then the files nobody answered for. Never only a count or a summary.
 
 ## A Document in Free Form
 

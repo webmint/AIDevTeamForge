@@ -353,13 +353,73 @@ class Changed(Case):
 
     def test_what_is_no_source_is_left_out_and_counted(self):
         self.stamped()
-        for path in ("yarn.lock", "package-lock.json", "dist/a.js", "README.md", ".claude/x.py"):
+        for path in ("yarn.lock", "package-lock.json", "dist/a.js", "README.md", ".claude/x.py", "scripts/forge/x.py"):
             self.edit(path)
         with open(os.path.join(self.root, self.prefix, "logo.png"), "wb") as handle:
             handle.write(b"\x89PNG\0\0")
         self.commit_source()
         self.assertEqual(self.groups(), {"In no document": ["none"]})
-        self.assertIn("0 changed source files, 6 left out", self.changed())
+        self.assertIn("0 changed source files, 7 left out", self.changed())
+
+
+    def test_tests_in_no_document_are_only_counted(self):
+        self.stamped()
+        self.edit("src/cart/cart.test.ts")
+        self.edit("src/auth/service.spec.ts")
+        self.commit_source()
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.spec.ts: new"), "In no document": ["none", "and 1 test files, not listed"]})
+
+
+class Answered(Case):
+    """Every file of the list `changed` printed has an answer in the writers' reports."""
+    LIST = ("base: x\n5 changed source files\n\n### docs/features/auth.md (stale)\n- src/auth/service.ts: changed, uncommitted, do not edit\n"
+            "- src/auth/old.ts: deleted\n\n### In no document\n- src/cart/cart.ts: new | beside sources of: docs/features/auth.md\n- src/cart/tax.ts\n"
+            "- src/cart/a b.ts: new\nand 3 test files, not listed\n\n### Documents out of this run\n- docs/cart.md (stale): 2 files\n")
+
+    def answered(self, *reports):
+        self.write("list.txt", self.LIST)
+        for number, report in enumerate(reports):
+            self.write(f"r{number}.md", "## Files\n" + report)
+        code, out, err = self.run_docs("answered", "list.txt", *(f"r{number}.md" for number in range(len(reports))))
+        self.assertEqual(err, "")
+        return code, out
+
+    def test_every_file_is_answered(self):
+        self.write(DOC, self.text().replace("## Rules\n\nNone found.", "## Rules\n\n- A name is trimmed"))
+        code, out = self.answered(f"file: src/auth/service.ts | {DOC}:17\nfile: src/auth/old.ts, src/cart/tax.ts | nothing\n",
+                                  "- `file: src/cart/cart.ts | belongs to docs/cart.md: a cart holds one kind of thing`\nfile: `src/cart/a b.ts` | nothing: a test value\n")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, "For the user:\n- src/cart/cart.ts: a cart holds one kind of thing (belongs to docs/cart.md)\n"
+                              "project-docs: 5 files, 0 to go back, 1 for the user; whether an answer is true is not checked\n")
+
+    def test_what_goes_back(self):
+        self.write("src/cart/tax.ts", "x\n")
+        code, out = self.answered(f"file: src/auth/service.ts | {DOC}:99\nfile: src/auth/old.ts | not read: too long\nfile: src/cart/tax.ts | {DOC}:3\n"
+                                  "file: src/cart/a b.ts | belongs to docs/cart.md\n")
+        self.assertEqual(code, 1, out)
+        for line in (f"- src/auth/service.ts: {DOC}:99 is no line with text", "- src/auth/old.ts: not read: too long", "- src/cart/cart.ts: no answer",
+                     f"- src/cart/tax.ts: in no Sources of {DOC}", "- src/cart/a b.ts: the rule is missing: belongs to docs/cart.md"):
+            self.assertIn(line + "\n", out)
+        self.assertNotIn("For the user", out)
+
+    def test_a_rule_of_a_document_of_the_run_goes_back(self):
+        rest = "file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/a b.ts | nothing\n"
+        self.assertIn(f"- src/cart/cart.ts: belongs to {DOC}, a document of this run: a limit\n",
+                      self.answered(rest + f"file: src/cart/cart.ts | belongs to {DOC}: a limit\n")[1])
+        self.assertIn("- src/cart/cart.ts: unclear answer: seen\n", self.answered(rest + "file: src/cart/cart.ts | seen\n")[1])
+        self.assertIn("(belongs to no document)", self.answered(rest + "file: src/cart/cart.ts | belongs to no document: a limit\n")[1])
+
+    def test_two_rules_of_one_file_and_a_later_correction(self):
+        rest = "file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/a b.ts | nothing\n"
+        code, out = self.answered(rest + "file: src/cart/cart.ts | belongs to docs/cart.md: one\nfile: src/cart/cart.ts | belongs to docs/cart.md: two\n")
+        self.assertEqual((code, out.count("- src/cart/cart.ts: ")), (0, 2))
+        code, out = self.answered("file: src/cart/cart.ts | not read: late\n" + rest, "file: src/cart/cart.ts | nothing\n")
+        self.assertEqual(code, 0, "a real answer replaces `not read`: " + out)
+
+    def test_a_list_that_is_none(self):
+        self.write("list.txt", "nothing here\n")
+        self.assertEqual(self.run_docs("answered", "list.txt", "list.txt")[0], 2)
+        self.assertEqual(self.run_docs("answered", "gone.txt", "list.txt")[0], 2)
 
 
 class ChangedWithoutHistory(Case):

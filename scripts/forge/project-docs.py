@@ -29,12 +29,18 @@ Usage:
       text names one of the paths, or without `--for` only how many there are.
   python3 scripts/forge/project-docs.py changed [<doc> ...] [--since <commit> | --for <path> ...] [--root <dir>]
       The changed source files as a writer needs them: under each document those that changed since it was checked, then
-      those in no document (or only in the overview or the architecture), which are never left out. The base is the last
+      those in no document (or only in the overview or the architecture), also when the run is limited. The base is the last
       commit that touched `docs/`, in a wrapper project the last source commit before it; a stale document counts from
       its own check, and one that is not stale has been compared with its files already. `--since`: every document, from
       that commit (of the source repository). `--for`: no comparison, every file of these paths. With documents named,
       the others get a line with their number of files. A rename is a deleted and a new file. Lock files, `node_modules/`, `dist/`,
-      `build/`, binary files, Markdown and Forge's own folders are only counted.
+      `build/`, binary files, Markdown and Forge's own folders are only counted, and so are tests in no document: a test
+      shows a rule, it decides none.
+  python3 scripts/forge/project-docs.py answered <list> <report> ... [--root <dir>]
+      Compares a saved output of `changed` with the `file:` lines of the writers' reports (`_project-docs.md`, "The
+      Report"): the files that go back to the writer (no answer, not read, a line that is not there, a document without
+      the file in its Sources, a rule of a document of this run), then the rules for the user, which belong to a
+      document outside the run or to none. It sees that a file has an answer, never whether the answer is true.
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
       for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
@@ -250,6 +256,28 @@ def deciding(line: str) -> List[Tuple[str, bool]]:
         cited = _PATH_RE.match(code[i][2].strip())
         found.append((code[i][2].strip(), depth > 0 or between.strip() == "in" or bool(cited and cited.group("start"))))
     return found
+
+
+_LISTED_RE = re.compile(r"- (.+?)(?:: (?:new|changed|deleted|uncommitted)\b.*| \| beside sources of: .*)?$")
+_ANSWER_RE = re.compile(r"\s*(?:[-*] )?`?file: (.+?) \| (.+?)`?\s*$")
+_BELONGS_RE = re.compile(r"belongs to (no document|\S+\.md)`?(?::\s*(.+))?$")
+_CITED_RE = re.compile(r"(\S+\.md):((?:\d+(?:-\d+)?(?:,\s*)?)+)")
+
+
+def listed(text: str) -> Tuple[List[str], Set[str]]:
+    """The files of a saved output of `changed`, and the documents of the run."""
+    files: Dict[str, None] = {}
+    documents, heading = set(), ""
+    for line in text.splitlines():
+        if line.startswith("### "):
+            heading = line[4:].split(" (")[0]
+            documents |= {heading} if heading.endswith(".md") else set()
+        found = _LISTED_RE.match(line)
+        if found and heading and heading != "Documents out of this run":
+            files[found.group(1)] = None
+    if not heading:
+        raise DocsError("the list is no output of `project-docs.py changed`")
+    return list(files), documents
 
 
 class Changes(NamedTuple):
@@ -603,7 +631,7 @@ class Project:
     def _is_source(self, path: str, base: str = "") -> bool:
         """Whether a file of the source tree (relative to its root) is one somebody writes; a deleted one is read in `base`."""
         parts = path.split("/")
-        if parts[0] in NOT_SOURCE or BUILT & set(parts[:-1]) or path.endswith(".md") or _LOCK_RE.search(parts[-1]):
+        if parts[0] in NOT_SOURCE or parts[:2] == ["scripts", "forge"] or BUILT & set(parts[:-1]) or path.endswith(".md") or _LOCK_RE.search(parts[-1]):
             return False
         full = os.path.join(self.source, path)
         if os.path.lexists(full):
@@ -900,16 +928,70 @@ def changed(project: Project, names: List[str], since: Optional[str], paths: Lis
         if not chosen or path in chosen:
             print("\n".join(["", f"### {path} ({state})", *(map(line, ours) if ours else ["none"])]))
     print("\n### In no document")
+    tests = [full for full in uncovered if comment_lint.TEST_PATH.search(project.shown(full))]
+    uncovered = [full for full in uncovered if full not in tests]
     for full in uncovered:
         beside = project.beside(full)
         print(line(full) + (f" | beside sources of: {', '.join(beside)}" if beside else ""))
     if not uncovered:
         print("none")
+    if tests:
+        print(f"and {len(tests)} test files, not listed")
     others = [path for path in groups if chosen and path not in chosen]
     if others:
         print("\n### Documents out of this run")
         print("\n".join(f"- {path} ({groups[path][0].split(',')[0]}): {len(groups[path][1])} files" for path in others))
     return 0
+
+
+def answered(project: Project, source: str, reports: List[str]) -> int:
+    texts = [project.read(name).text for name in (source, *reports)]
+    files, documents = listed(texts[0])
+    answers: Dict[str, List[str]] = {}
+    for line in "\n".join(texts[1:]).splitlines():
+        found = _ANSWER_RE.match(line)
+        for path in found.group(1).split(", ") if found else ():
+            answers.setdefault(path.strip(" `"), []).append(found.group(2).strip())
+    back, for_user = [], []
+    for path in files:
+        given = [answer for answer in answers.get(path, ()) if not answer.startswith("not read")] or answers.get(path, ["no answer"])
+        for answer in given:
+            belongs = _BELONGS_RE.match(answer)
+            if belongs and belongs.group(2) and belongs.group(1) not in documents:
+                for_user.append(f"- {path}: {belongs.group(2)} (belongs to {belongs.group(1)})")
+            elif belongs and belongs.group(2):
+                back.append(f"- {path}: belongs to {belongs.group(1)}, a document of this run: {belongs.group(2)}")
+            elif belongs:
+                back.append(f"- {path}: the rule is missing: {answer}")
+            elif _CITED_RE.match(answer.lstrip("`")):
+                back += [f"- {path}: {problem}" for problem in wrong_places(project, path, answer)]
+            elif answer.startswith(("no answer", "not read")):
+                back.append(f"- {path}: {answer}")
+            elif not re.match(r"nothing\b", answer):
+                back.append(f"- {path}: unclear answer: {answer}")
+    for title, lines in (("Back to the writer:", back), ("For the user:", for_user)):
+        if lines:
+            print("\n".join([title, *lines]))
+    print(f"project-docs: {len(files)} files, {len(back)} to go back, {len(for_user)} for the user; whether an answer is true is not checked")
+    return 1 if back else 0
+
+
+def wrong_places(project: Project, path: str, answer: str) -> List[str]:
+    """What is wrong with the lines of documents an answer names for this file."""
+    found = []
+    for name, numbers in _CITED_RE.findall(answer.replace("`", "")):
+        if not os.path.isfile(os.path.join(project.root, name)):
+            found.append(f"{name} does not exist")
+            continue
+        doc = project.read(name)
+        lines = doc.text.split("\n")
+        for number in map(int, re.findall(r"\d+", numbers)):
+            if not (0 < number <= len(lines) and lines[number - 1].strip()):
+                found.append(f"{name}:{number} is no line with text")
+        full = project.locate(path)
+        if full and project.is_area(doc) and not project.covers(doc, full, inside):
+            found.append(f"in no Sources of {name}")
+    return found
 
 
 def removed(project: Project) -> int:
@@ -977,13 +1059,15 @@ def stamp(project: Project, names: List[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices=("index", "changed", "place", "places", "removed", "check", "stamp"))
-    parser.add_argument("docs", nargs="*", help="documents (check, stamp, changed), or the sources of one area (place)")
+    parser.add_argument("verb", choices=("index", "changed", "answered", "place", "places", "removed", "check", "stamp"))
+    parser.add_argument("docs", nargs="*", help="documents (check, stamp, changed), a list and its reports (answered), or the sources of one area (place)")
     parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH",
                         help="index: only what covers these; changed: these instead of what changed")
     parser.add_argument("--since", metavar="COMMIT", help="changed: compare with this commit")
     parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
     args = parser.parse_args(argv)
+    if args.verb == "answered" and len(args.docs) < 2:
+        parser.error("answered needs the saved list and a report")
     if args.verb in ("stamp", "place") and not args.docs:
         parser.error("stamp needs a document, place a source path")
     if args.verb in ("index", "places", "removed") and args.docs:
@@ -1002,6 +1086,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         if args.verb == "changed":
             return changed(project, args.docs, args.since, args.paths)
+        if args.verb == "answered":
+            return answered(project, args.docs[0], args.docs[1:])
         if args.verb == "removed":
             return removed(project)
         if args.verb == "place":

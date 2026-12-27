@@ -1,6 +1,6 @@
 # /frg:finalize — Feature Finalization
 
-Writes the feature summary, generates feature documentation and squashes all WIP commits into a single clean commit. This is the last step before creating a PR.
+Writes the feature summary and its documentation and squashes all WIP commits into one. The last step before the PR.
 
 ## Usage
 ```
@@ -124,18 +124,16 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 Launch the **tech-writer** agent to bring `docs/` in line with the feature.
 
-Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
+Not installed: a `general-purpose` agent with the same prompt and the Agent tool's `model: sonnet`.
 
 Provide the agent with:
-1. The feature spec
-2. The feature's `plan.md` (architecture decisions and data flow; a change spec has none)
+1. The feature spec and `history.md`: the change was agreed in its criteria and decisions and in the answers there
+2. The feature's `plan.md` (a change spec has none)
 3. The changed files (Phase 1 step 4)
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
-5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature ('An Update After a Change') and create one for an area without ('A New Document'). Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
+5. Instruction: "Read `.claude/commands/_project-docs.md` whole first. Bring these documents in line with the feature ('An Update After a Change') and create one for an area without ('A New Document'). Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow. Answer for each agreed rule ('The Report')."
 
-Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents").
-
-It may justify that no document is needed; those it stamped are still committed.
+Add only facts (`.claude/rules/forge.md` → "Prompts for Agents"). With its rule lines do what 'The Report' says under "What the session does". It may justify that no document is needed; those it stamped are still committed.
 
 If it and a resume (`.claude/rules/forge.md` → "Key Rules") fail, or it hits its context limit:
 ```
@@ -204,7 +202,7 @@ Tasks completed this session: 0
 - [the constraints that outlive this feature; omit the section if there are none]
 ```
 
-Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
+Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file: Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
 
 ## PHASE 4: Present Results
 
@@ -229,6 +227,7 @@ In words (`.claude/rules/forge.md` → "Talking to the User"):
 **Checklists**: [items added / origins added per checklist, or "no escapes"]
 **Ratchets lowered**: [names, or "none"]
 **Structural follow-ups**: [summary.md's "Structural follow-ups", seam first, or "none"]
+**Rules in no document**: [what Phase 2 left, or omit the line]
 **Open items**: [one line each, defects in older code first, security and data before others, or none]
 **Session state**: [closed (no active feature) / skipped (no file) / skipped (autonomous runner)]
 **Pre-scaffolding notes left**: [the hits Phase 2.5 left, or omit the line]

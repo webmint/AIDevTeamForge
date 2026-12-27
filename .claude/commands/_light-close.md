@@ -24,7 +24,7 @@ In this order. Each step that changes a file ends with a `[WIP] Light:` commit. 
    - `### Checks not run`: each one in words, with the reason; a second review that did not take place too.
 4. Something the next task must know: `_implement-pipeline.md` → "Memory".
 5. `.claude/quality-profile.json` sets `ratchets`: `python3 scripts/forge/ratchet.py check`. `LOWER`: run the command it prints. `GREW`: `frg/finalize.md` PHASE 1.6.
-6. The documents: `python3 scripts/forge/project-docs.py index --for <the changed files>`. Launch `tech-writer` (not installed: `general-purpose`, `model: sonnet`) with the plan file, the changed files, that output and: "Read `.claude/commands/_project-docs.md` whole first. Bring these documents in line with the change, as its section "An Update After a Change" says, and create one for an area that has none, as "A New Document" says. In source files correct only a doc comment that the change made wrong." Then `python3 scripts/forge/project-docs.py check <the documents it changed>`; what that prints, except `free form`, goes back to it once. It failed: a line under "Checks not run".
+6. The documents: `python3 scripts/forge/project-docs.py index --for <the changed files>`. Launch `tech-writer` (not installed: `general-purpose`, `model: sonnet`) with the plan file, the changed files, that output and: "Read `.claude/commands/_project-docs.md` whole first. The change was agreed in the plan's Answers, Assumptions and Acceptance criteria. Bring these documents in line with the change, as its section "An Update After a Change" says, and create one for an area that has none, as "A New Document" says. In source files correct only a doc comment that the change made wrong. Answer for each agreed rule as "The Report" says." With its rule lines do what that section says under "What the session does". Then `python3 scripts/forge/project-docs.py check <the documents it changed>`; what that prints, except `free form`, goes back to it once. It failed: a line under "Checks not run".
 7. `grep -rl "default, update after scaffolding" CLAUDE.md .claude/project-config.json .claude/agents` finds something: `frg/finalize.md` PHASE 2.5.
 8. **Status** `Complete`, **Next** `the report and the pull request`; a change spec that this task built: its `**Status**` `Complete` too. Commit both: the squash takes only what is committed.
 9. The squash, never by hand: `python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat(<name>): <what it does>"`, the message by the Commit Convention of `CLAUDE.md`. `pushed`: the commits stay as they are; tell the user. Exit 1 or 2: show its lines and stop. Wrapper mode: then `_source-repo.md` → "Squash".
@@ -40,6 +40,7 @@ From the plan file, `review.md` and the last checks, not from memory:
 - **Size**, one line: the files the scout named beside the product files changed in the end (the script's first line).
 - **Not checked**: each criterion, case, script and "Not tested" line, with the reason; a check of the plan that did not happen; what changed after the last review; what has to be checked at delivery.
 - **Try by hand**: the steps, and what should be seen.
+- **Rules in no document**: as the documents' step left them; none: leave it out.
 - **Open**: values still to be given, defects in older code, suggestions.
 
 ## 3. Hand Over
