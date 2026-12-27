@@ -159,6 +159,19 @@ class WhoRunsWhichTests(unittest.TestCase):
         self.assertRegex(section("_final-review.md", "## PHASE 4: Test Assessment"), r"run that one test file with .*never the full suite, never a coverage run")
 
 
+class FixesAfterAPullRequest(unittest.TestCase):
+    def test_a_second_review_reads_only_the_fixes(self):
+        text = section("_review-after-pr.md", "## Another Review")
+        for sign in ("`<from>` the commit before the first fix", "Only this range is under review", "a public contract, what is stored or who has access", "Never offer a third review"):
+            self.assertIn(sign, text)
+
+    def test_fixes_go_into_the_same_pull_request_when_it_is_squashed(self):
+        text = section("_autonomous-mode.md", "## Pull Requests")
+        self.assertRegex(text, r"\*\*In the same pull request\*\* when it has no conflict .*squashMergeAllowed.*`git push <PUSH_REMOTE> <branch>`.*\*\*In a new one\*\* otherwise")
+        self.assertIn("never force-pushed", text)
+        self.assertNotIn("gets no new commit", text)
+
+
 class RepetitionInTests(unittest.TestCase):
     def test_every_place_that_rates_a_copy_says_warning(self):
         for name, sign in (("commands/_code-review.md", "at most a Warning"), ("commands/_final-review.md", "test files are a **Warning**"),

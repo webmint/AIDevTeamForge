@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # The Independent Review of a Finished Feature
 
-Read by the `/frg:conduct` conductor at the point its "Merge" section names, and for a check in the running app; by `/frg:light` at its end ("On the Light Path"). `/frg:review-pr` runs in a separate session that did not see the work, in a temporary tree without the feature's spec, plan and run reports. Once per spec, unless the user asks for another: fixes and a PR update do not repeat it.
+Read by the `/frg:conduct` conductor at the point its "Merge" section names, and for a check in the running app; by `/frg:light` at its end ("On the Light Path"). `/frg:review-pr` runs in a separate session that did not see the work, in a temporary tree without the feature's spec, plan and run reports. Once per spec, unless the user asks for another ("Another Review"): fixes and a PR update do not repeat it.
 
 | | Before the push | After the pull request |
 |---|---|---|
@@ -73,6 +73,15 @@ cd "<dir>" && FORGE_CONDUCTOR=0 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "/fr
 When nothing is fixed, the conductor writes the lines itself: `git add` of that file, then `git commit -q --amend --no-edit` when HEAD is the closing runner's squash commit and on no remote (`git branch -r --contains HEAD` is empty), otherwise a commit of its own.
 
 Then **Current** goes on: before the push with "Merge", after the pull request `none`: the task run ends.
+
+## Another Review
+
+Asked for after fixes, it reads the fixes, not the whole change again. The steps above with these differences, also after a pull request:
+- `<change>` is `<from>...<branch>`: `<from>` the commit before the first fix, `<branch>` the branch that holds the fixes before an update squashes them. `<start>` stays that of the first review; `<report>` ends in `-2.md`.
+- The request file ends with: "Only this range is under review: fixes made after an earlier review. Check that each does what it says and breaks nothing: the callers of what it changes, and what it calls. Code it leaves as it is is no finding."
+- The whole change is read again when the fixes change a public contract, what is stored or who has access, or when the user asks for that: say which in one line.
+
+What it finds is shown as in step 4, with a recommendation: fix what a user would notice, what touches data or access, and a test that cannot fail; the rest goes to the Open items. Never offer a third review yourself.
 
 ## On the Light Path
 
