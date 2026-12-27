@@ -5,7 +5,8 @@
    tool result, several calls in one message still run in parallel, and there is nothing left to wait for.
 2. `SubagentHandback`: refused while work the runner launched is pending, as below. What can still be pending is a
    background shell (`run_in_background`, or a command that outlasted its timeout) or an agent the harness moved to the
-   background. Claude Code stops such a shell when the runner hands back, so its result would be lost.
+   background. After the hand-back nobody reads its result: Claude Code stops the shell of a foreground subagent and
+   lets that of a background one run on (code.claude.com/docs/en/tools-reference, "When a background command stops").
 
 A runner (a subagent) hands its result back with the tool `SubagentHandback`; the call ends its run. When the runner
 launched an agent or a background shell and has not yet seen its final completion notification, handing back early

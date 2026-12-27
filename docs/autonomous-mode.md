@@ -262,7 +262,7 @@ Source: `.claude/commands/frg/conduct.md` ("Runner Outcomes")
 
 Runners share one working tree. If a runner hands back while one of its own nested agents is still editing files, the next runner's commit or squash would fold those edits into the wrong task. Three mechanisms prevent this.
 
-**Runners launch in the foreground.** A runner starts its agents without `run_in_background`, several in one message when they can run in parallel, so each report comes back as a tool result and there is nothing to wait for. A background command must have ended before the runner hands back, because Claude Code stops it at that moment. The result block states `nested: all completed (n)`.
+**Runners launch in the foreground.** A runner starts its agents without `run_in_background`, several in one message when they can run in parallel, so each report comes back as a tool result and there is nothing to wait for. A background command must have ended before the runner hands back, because nobody reads its result afterwards: Claude Code stops it when the runner itself was started in the foreground, and lets it run on, in the tree of the next runner, when it was started in the background. The result block states `nested: all completed (n)`.
 
 **The hand-back guard** (`.claude/hooks/forge/nested-wait-guard.py`) enforces both. When it cannot check, or lets a runner through, it writes a line to a log, and the conductor treats that runner as unverified. How it decides is in [machine checks](machine-checks.md#hand-back-guard-autonomous-mode).
 

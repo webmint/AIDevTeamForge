@@ -27,7 +27,8 @@ class SpecReviewerTest(unittest.TestCase):
 
     def test_the_definition(self):
         _, head, body = text(".claude", "agents", "spec-reviewer.md").split("---\n", 2)
-        self.assertEqual(re.findall(r"(?m)^([A-Za-z]+):", head), ["name", "description"])  # the gate sets the model
+        self.assertEqual(re.findall(r"(?m)^([A-Za-z]+):", head), ["name", "description", "disallowedTools"])  # the gate sets the model
+        self.assertRegex(head, r"(?m)^disallowedTools: Edit, NotebookEdit, Agent$")  # Write stays: the report
         self.assertRegex(head, r"(?m)^name: spec-reviewer$")
         self.assertIn("`## Project rules`", body)
         self.assertRegex(body, r"No such block: read `constitution\.md` whole")
