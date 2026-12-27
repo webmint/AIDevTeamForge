@@ -24,11 +24,11 @@ Read by `/frg:fix` when a finding or a bug file asks for behaviour that the spec
 **Test**: [the tests asserting Now that change, and After's test, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says)]
 **Agent**: [selected agent]
 **Risk**: [what could go wrong]
-**Business rules**: [by `_writing.md` → "Business Rules", the words of today and the new ones, or "none"; this confirmation is the yes to them]
+**Business rules**: [by `_writing.md` → "Business Rules", the words of today and the new ones, or "none"; the user's confirmation is the yes to them]
 **Answers**: [each reading with the user's answer]
 ```
 
-HARD GATE: the user's confirmation is the approval. Autonomous mode, After from the user's answer with no reading left open: self-confirm (point `fix`) and record it in the report.
+HARD GATE: the user's confirmation is the approval. Autonomous mode, After from the user's answer with no reading left open: self-confirm (point `fix`) and record it in the report. **Business rules** are never self-confirmed: an entry holds only when a recorded answer of the user has its exact words; otherwise change nothing and return the finding as `ask`, with the words of today and the new ones.
 
 ## WIP Marker (replaces the `## Fix` block of "WIP Marker Block")
 
@@ -43,7 +43,7 @@ Approach: …
 Test: …
 Agent: …
 ### Business Rules
-[the entries as confirmed, or none]
+[the entries in the words the user confirmed, or none; several findings: one such section for all, last under `## Fix`]
 ```
 
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")

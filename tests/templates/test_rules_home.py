@@ -71,7 +71,7 @@ class TheMark(unittest.TestCase):
 
     def test_breaking_one_weighs_as_much_as_breaking_the_constitution(self):
         law = re.search(r"^1\. \*\*Constitution is law\*\*.*$", read(".claude", "rules", "forge.md"), re.M).group(0)
-        self.assertRegex(law, r"`\[confirmed\]` .*breaking it is a constitution violation, unless the approved spec or plan")
+        self.assertRegex(law, r"`\[confirmed\]` .*breaking it is a constitution violation, unless the approved spec, plan or fix")
         for path in ((".claude", "checklists", "spec-gate.md"), (".claude", "checklists", "plan-gate.md"), (".claude", "checklists", "task-review.md"),
                      (".claude", "templates", "agents", "code-reviewer.template.md"), (".claude", "commands", "_light-plan.md")):
             self.assertIn("`[confirmed]`", read(*path), path[-1])
@@ -105,16 +105,51 @@ class TheMove(unittest.TestCase):
         self.assertRegex(command("frg/constitute.md"), r"`\$ARGUMENTS` is `--move-rules`\*\*: read `\.claude/commands/_move-rules\.md` and do that alone")
         self.assertIn('"Domain Rules"', command("frg/constitute.md"))
 
-    def test_word_for_word_with_a_yes_compared_and_safe_to_stop(self):
-        for sign in ("word for word", "a rule stands in one of the two places at every commit", "Then one question", "Commit the two together",
-                     "project-docs.py moved --base <start>` exits 0", "Tags in square brackets do not go along", "Waits for its document", "True only for now, or not decided"):
+    def test_the_session_decides_and_the_script_moves(self):
+        script = read("scripts", "forge", "move-rules.py")
+        for sign in ("Never copy, cut or delete a sentence of `constitution.md` by hand, also not to satisfy a check", ".move-rules/list.txt", "**and the code does all of what it says**",
+                     "Waits for its document", "Only for now, or not decided", "nothing is deleted or added to make it pass"):
             self.assertIn(sign, MOVE)
-        for verb in re.findall(r"project-docs\.py (\w+)", MOVE):
-            self.assertIn(f"project-docs.py {verb}", docs.__doc__)
+        for verb in ("sentences", "show", "move"):
+            self.assertIn(f"`{verb}`", MOVE)
+            self.assertIn(f"move-rules.py {verb}", script)
+        self.assertIn("move-rules.py check --base", MOVE)
+
+    def test_the_question_is_for_somebody_who_does_not_know_forge(self):
+        question = MOVE.split("## 3. The Question", 1)[1].split("\n## ", 1)[0]
+        for sign in ("nothing of Forge", "no numbers of rules, no tags", "word for word", "must keep them; a change of one is asked first", "the counts as `show` prints them",
+                     "What stays", "One question"):
+            self.assertIn(sign, question)
 
     def test_afterwards_no_rule_is_delivered_twice(self):
-        self.assertRegex(MOVE, r"\*\*Once only\*\*: go through the unmarked lines there, one by one. One that says the same as a moved rule, or as one that stays in the constitution, goes")
+        self.assertIn("One that says the same as a moved rule goes, also in other words; of one that says more, the rest stays", MOVE)
         self.assertIn('(chapter 5 is then called "Domain Rules") stands in Rules too, unmarked', command("_project-docs.md"))
+
+    def test_a_rule_that_waits_for_its_document_is_found_again(self):
+        rules = read(".claude", "storage-rules.md").split("### Where a Rule Goes\n", 1)[1]
+        self.assertIn('under a heading "Domain Rules", by which `/frg:constitute --move-rules` finds it later', rules)
+        self.assertRegex(command("frg/refresh-docs.md"), r"After `--convert`, .*\"Domain Rules\".*--move-rules")
+
+
+class NoSilentYes(unittest.TestCase):
+    def test_a_fix_never_confirms_a_rule_by_itself(self):
+        self.assertRegex(command("_fix-change.md"), r"\*\*Business rules\*\* are never self-confirmed: an entry holds only when a recorded answer of the user has its exact words; otherwise .*`ask`")
+
+    def test_a_question_about_a_rule_is_a_message_of_its_own_before_the_approval(self):
+        self.assertRegex(WRITING, r"asked before that, in a message that asks nothing else, and answered before the approval is asked for")
+        light = command("frg/light.md")
+        self.assertIn("this message asks only for the approval", light)
+        self.assertRegex(light, r"asked in a message of its own, before the plan's approval is asked for")
+
+    def test_a_line_of_the_constitution_in_other_words_is_an_entry_too(self):
+        self.assertRegex(WRITING, r"\(a row of the glossary too\) states in other words, gets an entry for each")
+
+    def test_a_pull_request_is_judged_by_its_own_words(self):
+        self.assertRegex(command("frg/review-pr.md"), r"marked `\[confirmed\]` that the PR adds, changes or removes: judge the code by the PR's words, and list the line .*Open questions")
+
+    def test_the_exception_names_the_fix(self):
+        for path in ((".claude", "rules", "forge.md"), ("scripts", "forge", "rules-for.py")):
+            self.assertIn("unless the approved spec, plan or fix of this work changes it", read(*path))
 
 
 if __name__ == "__main__":

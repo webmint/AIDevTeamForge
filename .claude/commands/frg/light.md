@@ -21,7 +21,7 @@ The way of every task that `.claude/commands/_door.md` does not send elsewhere. 
 - **The context fills up**: Claude Code compacts by itself. Keep the page up to date and work on. Never ask for a compaction or a new session.
 - **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first), so what the user staged stays out. The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` first; its "Clean Start" comes before step 1, its "WIP Commit" with every commit, its "Isolation" with every check.
 - **Nothing is decided in silence.** `_task-forming.md` section 1 says what is asked and what is shown, at every step.
-- **`constitution.md`, `CLAUDE.md` and other rule documents** change only after the user's yes to the exact new words, asked as a question of its own. The approval of the plan is not that yes.
+- **`constitution.md`, `CLAUDE.md` and other rule documents** change only after the user's yes to the exact new words, asked in a message of its own, before the plan's approval is asked for. The approval of the plan is not that yes.
 - To the user you write as `.claude/rules/forge.md` → "Talking to the User" says.
 
 ## Step 1: Look
@@ -39,11 +39,11 @@ Do `_task-forming.md` to its end, with the plan file as the record. The way is n
 ## Step 3: Plan
 
 1. Write **Files**, by steps, and do what the **Before code** line says, without a step: these rules hold for the plan. Where one says stop, ask the user.
-2. Write the rest of the plan file; **Business Rules** by `.claude/commands/_writing.md` → "Business Rules", with its check and its question. Before each choice: how is this usually built, how is it done here, does it exist already?
+2. Write the rest of the plan file; **Business Rules** by `.claude/commands/_writing.md` → "Business Rules", with its check. Each of its questions, and the new words of any other rule document, is a message that asks only this; write the answer down before the next step. Before each choice: how is this usually built, how is it done here, does it exist already?
 3. The plan's files make another class of it than **Way** says, with another way: `_task-forming.md` section 3 again.
 4. Commit. Launch `spec-reviewer` (`model`: `sonnet` when this session runs Opus, otherwise `opus`) and `security-reviewer` in one message (missing, or a `spec-reviewer` of the project's own: `general-purpose`). The prompt, with nothing added: "Read `.claude/commands/_light-plan.md` → "The Check" in full and do it. The plan: specs/<directory>/light-plan.md. The code: <Source Root>. You are the <ordinary reviewer | security reviewer>."
 5. Open the source of each finding before you act on it. Correct the plan where the finding is right; what `_task-forming.md` section 1 asks becomes a question. Each finding gets its line under Findings, what the answers to question 8 name one under At delivery. A reader that failed twice is a check that did not happen.
-6. **HARD GATE**: no code before the user's yes. **Next** names the approval. Two parts, in words:
+6. **HARD GATE**: no code before the user's yes. A question that is still open (new words of a rule, a finding) is asked and answered first: this message asks only for the approval. **Next** names the approval. Two parts, in words:
    - **What the user decides**, short: what is done and what it reaches, in which steps; what is not done, and what stays as it is today although the request touches it or its like changes; what is given up, and what is hard to undo; last the business rules, each word for word as in the plan, a changed or ended one with its words of today, or that there are none.
    - **Details** below, for whoever wants them: every assumption as a numbered list ("say the number to change one"); what gets no test; what only shows after delivery; new dependencies and kept copies, with the reason; findings you rejected, with the reason; a check that did not happen. An assumption that somebody will notice and that the user has not seen yet stands in the first part.
 

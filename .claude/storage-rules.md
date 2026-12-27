@@ -408,7 +408,7 @@ Ask of the sentence, not of its subject, in this order; the first yes decides.
 
 That every entry checks the caller's right is an invariant; who has which right is a business rule.
 
-- **The area has no document, or no code yet**: the rule stands in the spec or the light plan that agrees it, and the close writes the document together with the code. Agreed before any ticket: the planning source. No empty document, and not the constitution. A document in free form gives its rules to no agent: until it is converted (`/frg:refresh-docs --convert`), a confirmed rule of its area stands in chapter 5.
+- **The area has no document, or no code yet**: the rule stands in the spec or the light plan that agrees it, and the close writes the document together with the code. Agreed before any ticket: the planning source. No empty document, and not the constitution. A document in free form gives its rules to no agent: until it is converted (`/frg:refresh-docs --convert`), a confirmed rule of its area stands in chapter 5, under a heading "Domain Rules", by which `/frg:constitute --move-rules` finds it later.
 - **Business rules in the constitution of an older project** stay in force there and change there, with the user's yes to the words. `/frg:constitute --move-rules` moves them into the documents.
 - **How one changes**: `.claude/commands/_writing.md` → "Business Rules".
 

@@ -240,4 +240,6 @@ If anything noteworthy was discovered during the refresh (batched run: what the 
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md` (when the file had uncommitted changes before the entry: leave it uncommitted and say so).
 
+After `--convert`, when `constitution.md` has a heading "Domain Rules": tell the user that `/frg:constitute --move-rules` can now move the rules of these areas.
+
 Last of all, when no agent of this run is at work any more, delete `.docs-run/` (`rm -rf .docs-run`), also after a continued run and when something is left undone.

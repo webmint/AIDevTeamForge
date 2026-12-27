@@ -199,7 +199,7 @@ class RulesFromTheCode(unittest.TestCase):
         self.assertIn("or a business rule in the code decides it", line(text, "2. **Existing behaviour**"))
 
     def test_the_mark_is_the_same_where_a_rule_is_written_and_shown(self):
-        for path in ((COMMANDS, "_move-rules.md"), (COMMANDS, "_approval.md")):
+        for path in ((REPO, "scripts", "forge", "move-rules.py"), (COMMANDS, "_approval.md")):
             self.assertIn(self.MARK, read(*path), path[-1])
 
 

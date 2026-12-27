@@ -38,7 +38,7 @@ The keys (`PR_*`, `ISSUE_*`, `JIRA_*` in `.claude/project-config.json`), their d
 2. **Constitution**: the agents read it; here only the guard. When `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:review-pr`."
 3. **Resolve the PR number** from `$ARGUMENTS`:
    - A number or a URL: use the number.
-   - An issue key: when `PR_SEARCH_COMMAND` is unset, ask for the PR number. Otherwise run it with `<KEY>` replaced by the key (never by other text of the argument). One PR: use it. Several: list them and ask which one. None: say so and stop. It cannot run: ask for the PR number. Never guess a number.
+   - An issue key: when `PR_SEARCH_COMMAND` is unset, ask for the PR number. Otherwise run it with `<KEY>` replaced by the key (never by other text of the argument). One PR: use it. Several: list them and ask which one. None: say so and stop. It cannot run: ask for the PR number.
 4. **Load the PR**: run `PR_VIEW_COMMAND` with `<N>` replaced. Take the title, description, author, head branch, base branch, URL and head commit.
    - No author in the output: the author is unknown; say so under "Not reviewed", with the remedy when `PR_VIEW_COMMAND` does not ask for it (add `author`; the presets show it). Never infer the author from the issue's assignee, a commenter or a commit.
    - A URL argument: when the view's URL is not the argument's URL (host and path up to the number), stop: the URL belongs to another repository, and the commands review this project's repository only.
@@ -89,10 +89,10 @@ PHASES 2–5 are independent: launch them together, for every pull request, howe
 ## PHASE 2: Constitution & Architecture Review
 
 Launch the **code-reviewer** agent (when it does not exist, do the pass yourself: _Covered by the main session; no code-reviewer agent configured._). Give it:
-1. The path `constitution.md`, to read whole.
+1. The path `constitution.md`, to read whole. A document line marked `[confirmed]` that the PR adds, changes or removes: judge the code by the PR's words, and list the line with both wordings under "Open questions": did the user agree?
 2. The checklist `.claude/checklists/task-review.md`, when it exists and its `**Gate**:` line does not say `off`: report every failed item by its id.
 3. With the PR head, the output of `python3 scripts/forge/comment_lint.py --base <merge-base> --head <head>` (a `C` line is Critical, also with the checklist off); without it, the reviewer reads the added comments in the diff.
-4. Instruction: "Run your whole checklist at maximum strictness. For architecture and patterns, search the rest of the repository (`<tree>`; not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds; find the PR's new exports in the diff. A new way of doing something the repository already has a pattern for is at least a Warning, even when the new code works and even in a small bug fix: a minimal-change framing does not excuse leaving the codebase less consistent. A hand-written type that overlaps a generated or shared type is Critical. A fix that reads a value from another field or source names each place that writes that source and what it writes there; a fix not checked that way says 'unverified'."
+4. Instruction: "Run your whole checklist at maximum strictness. For architecture and patterns, search the rest of the repository (`<tree>`; not only the changed files) for existing code that does the same or a structurally similar thing as anything this PR adds. A new way of doing something the repository already has a pattern for is at least a Warning, also in a small bug fix. A hand-written type that overlaps a generated or shared type is Critical. A fix that reads a value from another field or source names each place that writes that source and what it writes there; a fix not checked that way says 'unverified'."
 
 ## PHASE 2.5: Comment and Document Truth
 
