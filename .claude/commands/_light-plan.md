@@ -51,7 +51,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 ## Files
 ### Step 1: <what works once it is done>
 - <path, or several with commas between them> (new | changed) — <what changes>
-<no file under `docs/`: the `tech-writer` writes them at the close (`_light-close.md` step 6), not a step>
+<no file under `docs/`: the `tech-writer` writes them at the close (except a document the request itself asks for, and the registry of canonical sources) (`_light-close.md` step 6), not a step>
 
 ## Tests
 - AC-1: <test file> — <what it proves | how it is checked by hand, and why>

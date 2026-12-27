@@ -12,13 +12,13 @@ You now confirm your business rules word for word, and what you confirmed change
 **After the update**: do the steps that `update.sh` lists at the end, close the open sessions and start new ones. For the business rules that stand in your constitution there is nothing to do.
 
 **Known limits**
-- The script compares words, not meaning. A line that shares at least four longer words, and half of those of the rule, is named to the session as one to read; whether it says the same is the session's judgement. A line with fewer common words is not named.
+- The script compares words, not meaning. A line that shares at least four longer words, and half of those of the rule, is named to the session as one to read; whether it says the same is the session's judgement. A line with fewer common words is not named, and at most five are named for one rule. For an entry that gives only a part of a line, the same words in another document are not found.
 - The new questions and the close were tried live on the light path and in `/frg:fix`. `/frg:specify`, `/frg:finalize`, `/frg:onboard` and `/frg:constitute` have the same texts and were not run live with them.
 
 ### You confirm the words
 - **A spec, a light plan and a fix that changes behaviour have a section "Business Rules"**: each rule that the work adds, changes or ends, in the words that will be kept, with the words of today beside them. You read them in the message you approve, and your yes confirms them.
 - **A rule that was confirmed before, or stands in the constitution, changes only after a question of its own**: a message that asks nothing else, with both wordings and what the change means for what works today.
-- **A script checks the entries before you are asked**: that the old words really stand there, that no confirmed line elsewhere keeps the same old words, and that a new rule goes to the right place. It also names lines of the constitution and of the documents with similar words, to be read for the same rule or its opposite.
+- **A script checks the entries before you are asked**: that the old words really stand there, that no confirmed line elsewhere keeps the whole old rule in the same words, and that a new rule goes to the right place. It also names lines of the constitution and of the documents with similar words, to be read for the same rule or its opposite.
 - **No rule is confirmed for you.** In autonomous mode a rule without your recorded answer is put to you and stays as it is until then.
 
 ### Where a rule stands

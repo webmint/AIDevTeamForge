@@ -131,7 +131,8 @@ class RulesOfTheConstitution(unittest.TestCase):
         self.assertIn("an entry for `constitution.md` is the session's, never yours", command("_project-docs.md"))
 
     def test_a_light_plan_has_no_step_for_documents(self):
-        self.assertIn("no file under `docs/`: the `tech-writer` writes them at the close", command("_light-plan.md"))
+        self.assertIn("no file under `docs/`: the `tech-writer` writes them at the close (except a document the request itself asks for, "
+                      "and the registry of canonical sources)", command("_light-plan.md"))
 
 
 class NothingLost(unittest.TestCase):
