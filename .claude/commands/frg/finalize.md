@@ -124,21 +124,21 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 Launch the **tech-writer** agent to bring `docs/` in line with the feature.
 
-Not installed: a `general-purpose` agent with the same prompt and the Agent tool's `model: sonnet`.
+Not installed: `general-purpose`, `model: sonnet`, same prompt.
 
-Provide the agent with:
-1. The feature spec and `history.md`: the change was agreed in its criteria and decisions and in the answers there; its Business Rules go into the documents word for word, marked
+Give it:
+1. The feature spec and `history.md`: the change was agreed in its criteria and decisions and in the answers there
 2. The feature's `plan.md` (a change spec has none)
 3. The changed files (Phase 1 step 4)
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
-5. Instruction: "Read `.claude/commands/_project-docs.md` whole first. Bring these documents in line with the feature ('An Update After a Change') and create one for an area without ('A New Document'). Do not add doc comments to source files (correct one only if the feature made it wrong). Answer for each agreed rule ('The Report')."
+5. Instruction: "Read `.claude/commands/_project-docs.md` whole first. Bring these documents in line with the feature ('An Update After a Change') and create one for an area without ('A New Document'). Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow. Answer for each agreed rule ('The Report')."
 
-Add only facts (`.claude/rules/forge.md` → "Prompts for Agents"). With its rule lines do what 'The Report' says under "What the session does" (`rules specs/<directory> --base <feature base>`). It may justify that no document is needed.
+Add only facts (`.claude/rules/forge.md` → "Prompts for Agents"). With its rule lines do what 'The Report' says under "What the session does" (`rules specs/<directory> --base <feature base>`). It may justify that no document is needed; those it stamped are still committed.
 
 If it and a resume (`.claude/rules/forge.md` → "Key Rules") fail, or it hits its context limit:
 ```
 ⚠️ Tech-writer failed: [error]. Feature docs may be incomplete.
-Going on: check the docs by hand after the PR.
+Going on with the squash: check the docs by hand after the PR.
 ```
 
 If documentation was created, updated or only stamped, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.

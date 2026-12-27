@@ -131,6 +131,17 @@ class TheMove(unittest.TestCase):
         self.assertRegex(command("frg/refresh-docs.md"), r"After `--convert`, .*\"Domain Rules\".*--move-rules")
 
 
+class NothingLost(unittest.TestCase):
+    """Sentences that have nothing to do with the rules, and once went to make room for them."""
+
+    def test_they_stand(self):
+        for name, signs in (("frg/review-pr.md", ("Never guess a number.", "find the PR's new exports in the diff", "a minimal-change framing does not excuse leaving the codebase less consistent")),
+                            ("frg/finalize.md", ("Use the document-when/skip-when criteria from your workflow.", "those it stamped are still committed", "Going on with the squash")),
+                            ("frg/constitute.md", ("or a document that says otherwise: ask the user which holds",))):
+            for sign in signs:
+                self.assertIn(sign, command(name), name)
+
+
 class NoSilentYes(unittest.TestCase):
     def test_a_fix_never_confirms_a_rule_by_itself(self):
         self.assertRegex(command("_fix-change.md"), r"\*\*Business rules\*\* are never self-confirmed: an entry holds only when a recorded answer of the user has its exact words; otherwise .*`ask`")
@@ -145,7 +156,8 @@ class NoSilentYes(unittest.TestCase):
         self.assertRegex(WRITING, r"\(a row of the glossary too\) states in other words, gets an entry for each")
 
     def test_a_pull_request_is_judged_by_its_own_words(self):
-        self.assertRegex(command("frg/review-pr.md"), r"marked `\[confirmed\]` that the PR adds, changes or removes: judge the code by the PR's words, and list the line .*Open questions")
+        self.assertIn('"Confirmed Rules" of the configuration file', command("frg/review-pr.md"))
+        self.assertRegex(command("_review-pr-config.md"), r"marked `\[confirmed\]` in a document under `docs/` that the PR adds, changes or removes: judge the code by the PR's words, not by the old ones, and list the line .*Open questions")
 
     def test_the_exception_names_the_fix(self):
         for path in ((".claude", "rules", "forge.md"), ("scripts", "forge", "rules-for.py")):

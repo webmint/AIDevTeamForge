@@ -398,10 +398,12 @@ Source: `scripts/forge/project-docs.py`, `.claude/commands/_project-docs.md`
 
 Moves business rules from `constitution.md` into the documents of their areas, for `/frg:constitute --move-rules`. The session decides which sentence goes where and writes a list (`.move-rules/list.txt`, ignored by git); the script takes the bytes, so no sentence is copied or deleted by hand.
 
-- **`sentences`**: the business rules of the constitution, each sentence with its address.
-- **`show`**: checks the list and prints each rule as it will stand, the counts, what stays of the lines they are taken from, and lines that may say the same. It refuses a list it cannot carry out and names the reason: an unknown sentence, a place that does not decide anything, a document in free form.
-- **`move`**: one document at a time. It writes the document first, then the constitution, and moves the next one only after the commit; after a stop it goes on where it was. Reasons and dates in square brackets follow the rule as a line `Agreed: …`, which agents do not get. When the constitution still cites the number of a rule that left, a line stays there that names the document.
-- **`check [--base <commit>]`**: knows no list. It compares the constitution and the documents with that commit: each sentence, title and tag that left stands in one document, and the marked lines hold nothing else.
+- **`sentences`**: the business rules of the constitution, each sentence, heading and block with its address.
+- **`show`**: checks the list and prints each rule as it will stand, the counts, what stays of the lines they are taken from, what is parted from the line it belonged to, headings that go nowhere, and lines that may say the same. It refuses a list it cannot carry out and names the reason, for example: a sentence without a decision, a place that does not decide anything, a document in free form.
+- **`move`**: one document at a time. It writes the document first, then the constitution, and moves the next one only after the commit; after a stop it goes on where it was, and writes no line twice. What you change in a document after its commit is not taken along. Reasons and dates in square brackets follow the rule as a line `Agreed: …`, which agents do not get; a tag that is only a name (`[convention]`) is not taken over. When the constitution still cites the number of a rule that left, a line stays there that names the document.
+- **`check [--base <commit>]`**: compares the whole constitution and the documents with that commit: each sentence, title, heading, block and tag that left stands in one document, the marked lines hold nothing else, and no block was left alone. From the list it takes only which headings and blocks were decided on purpose; without the list it names those too.
+
+**Nothing leaves unsaid.** A heading below which nothing is left becomes the title of its rule, stays, or is dropped by name. A code block, a comment or HTML cannot be moved: its sentence is refused until the block is decided. The words behind a colon go with what they open. As a last net, which knows no kinds of text, a list is refused when a word of the constitution would stand nowhere afterwards.
 
 It compares words, not meaning: whether a line in other words says the same is for the reader.
 

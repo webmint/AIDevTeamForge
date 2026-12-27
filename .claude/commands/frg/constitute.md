@@ -251,7 +251,7 @@ Read representative source files across different parts of the codebase, in each
 
 #### 1.3: Product Invariants
 
-What the code keeps in every area: between its main things, towards outside services, in who may do anything at all. Business rules of one area are not collected here: `/frg:onboard` writes them into the documents. Two places that decide the same case in two ways: ask the user which holds, with both sources.
+What the code keeps in every area: between its main things, towards outside services, in who may do anything at all. Business rules of one area are not collected here: `/frg:onboard` writes them into the documents. Two places that decide the same case in two ways, or a document that says otherwise: ask the user which holds, with both sources.
 
 #### 1.4: Existing Rules
 

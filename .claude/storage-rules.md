@@ -387,7 +387,7 @@ Every run pays for both files, so they change rarely; an ordinary feature change
 **`constitution.md`** holds principles a reader applies to code not yet written, never an inventory of what exists. It changes only when:
 1. the user decides that a rule is added, changed or dropped (also on `/frg:constitute`);
 2. an approved direction contradicts a rule: the user chooses between changing the rule and changing the plan (autonomous mode: STOP 2);
-3. a business rule is confirmed that "Where a Rule Goes" sends here, or whose area has only a document in free form so far;
+3. a business rule is confirmed, by the user or by a binding source (law, contract), that "Where a Rule Goes" sends here, or whose area has only a document in free form so far;
 4. a layer, a technology or a structural decision of the project is replaced;
 5. the same defect has escaped in two or more features and no lint rule, type, test or script can catch it: propose the rule to the user.
 

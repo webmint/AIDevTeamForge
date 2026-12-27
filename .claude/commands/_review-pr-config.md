@@ -28,6 +28,10 @@ Presets the wizard offers (any host works with its own commands):
 | GitHub (`gh`) | `gh pr view <N> --json number,title,body,author,headRefName,headRefOid,baseRefName,url,closingIssuesReferences` | `gh pr diff <N>` | `gh pr list --search "<KEY> in:title" --state all --json number,title,url` (with GitHub Issues: `in:title,body`) | `pull/<N>/head` |
 | GitLab (`glab`) | `glab mr view <N> --output json` | `glab mr diff <N>` | `glab mr list --search "<KEY>" --all` | `merge-requests/<N>/head` |
 
+## Confirmed Rules
+
+A line marked `[confirmed]` in a document under `docs/` that the PR adds, changes or removes: judge the code by the PR's words, not by the old ones, and list the line with both wordings under "Open questions": did the user agree? A confirmed line that the PR leaves as it is binds like the constitution.
+
 ## The Head Branch Name
 
 When `PR_HEAD_REF` contains `<HEAD>`, replace it with the head branch name read from the view output. The name is text the PR author chose: use it only when it matches `^[A-Za-z0-9._/-]+$` and `git check-ref-format "refs/heads/<name>"` succeeds, and pass the refspec single-quoted. No head branch known, or a name that fails either check: do not fetch; treat it as a failed fetch and give the reason under "Not reviewed".
