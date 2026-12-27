@@ -88,6 +88,14 @@ class RulesInjectTest(unittest.TestCase):
         said = self.start()
         self.assertLess(said.index("RULE-LINE"), said.index("AREA-LINE"))
 
+    def test_the_rules_the_work_changes_come_along(self):
+        write(os.path.join(self.proj, "specs", "001-x", "light-plan.md"),
+              "# T\n**Status**: Approved by user (2026-01-02)\n\n## Business Rules\n- add, `docs/x.md`\n  - new: NEW-RULE\n")
+        self.launch(prompt=PROMPT)
+        self.assertNotIn("NEW-RULE", self.all_parts(agent_id="a"))
+        self.launch(prompt="Feature: specs/001-x\n" + PROMPT, call="t2")
+        self.assertIn("NEW-RULE", self.all_parts(agent_id="b"))
+
     def test_other_agents_get_nothing(self):
         for agent in ("ac-verifier", "tech-writer", "general-purpose", "Explore", "../x"):
             self.launch(agent)

@@ -27,7 +27,11 @@ After them come the `## Rules` sections of the area documents (`project-docs.py`
 the overview and the architecture) whose **Sources** cover one of the files, and of those these sections link to. They
 have AREA_TOKENS of their own and what the constitution leaves of its limit; where it does not fit, whole documents are
 left out and named, those with fewer of the files first. Files that no such document covers are named too, tests apart.
-A project without area documents gets the constitution's block and nothing else. Exit 0, or 2 with one line on stderr when the constitution cannot be
+A project without area documents gets the constitution's block and nothing else.
+
+A line of them marked `[confirmed]` holds the words a user approved and binds like the constitution; the block says so. When
+the prompt names a directory of `specs/` whose spec or light plan is approved and not finished, its section "Business
+Rules" comes before them: it replaces what it names. Exit 0, or 2 with one line on stderr when the constitution cannot be
 read.
 """
 import argparse
@@ -41,7 +45,10 @@ DEFAULT_LIMIT = 16000
 AREA_TOKENS = 4000
 AREA_HEAD = """### Rules of the area documents
 
-Read from the code when each document was last checked, not confirmed by a person; the code may be newer. They say what \
+"""
+AGREED_LINES = """A line marked `[confirmed]` was approved by the user and binds like a rule of the constitution: breaking it is a \
+violation of the constitution, unless the approved spec or plan of this work changes it. The other lines are read """
+READ_LINES = """from the code when each document was last checked, not confirmed by a person; the code may be newer. They say what \
 holds today: where your task does not ask for it, departing from one is a question to the user, not a violation.
 """
 PART_CHARS = 9800  # a hook's additionalContext above 10,000 characters is replaced by a file path and a preview
@@ -276,7 +283,7 @@ def code_files(prompt, root):
 def spec_files(prompt, root):
     """The code files named by the documents of the spec folders the prompt names."""
     text = ""
-    for folder in dict.fromkeys(re.findall(r"\bspecs/[\w-]+(?:\.[\w-]+)*", prompt)):
+    for folder in work_in(prompt):
         base = os.path.join(root, folder)
         tasks = os.path.join(base, "tasks")
         names = sorted(os.listdir(tasks)) if os.path.isdir(tasks) else []
@@ -319,6 +326,39 @@ def fill(ordered, limit):
     return included, [s for s in ordered if s not in included]
 
 
+def docs_module():
+    folder = os.path.dirname(os.path.abspath(__file__))
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    return importlib.import_module("project-docs")
+
+
+def work_in(prompt):
+    """The directories of `specs/` that a prompt names."""
+    return list(dict.fromkeys(re.findall(r"\bspecs/[\w-]+(?:\.[\w-]+)*", prompt)))
+
+
+def work_rules(root, work):
+    """What the approved specs and light plans of these directories say about business rules, as one text; "" for nothing."""
+    texts = []
+    for path in (f"{folder}/{name}" for folder in work for name in ("spec.md", "light-plan.md")):
+        full = os.path.join(root, path)
+        if not os.path.isfile(full):
+            continue
+        with open(full, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        if not re.search(r"(?m)^\*\*Status\*\*: (Approved|In Progress)", text):
+            continue
+        try:
+            section = docs_module().agreed_text(text)
+        except Exception as error:  # must not cost an agent the constitution
+            section = f"- change, unread ({type(error).__name__}): read the section \"Business Rules\" there yourself."
+        if section and re.search(r"(?m)^[-*] (add|change|drop),", section):
+            texts.append(f"### Business rules this work adds, changes or ends\n\nApproved by the user, `{path}`. They win over the "
+                         f"words they name as today's, below and in constitution.md.\n\n{section}\n")
+    return "\n".join(texts)
+
+
 class Areas:
     """The rules of the area documents: `chosen` for the files, `every` one there is, the files `uncovered`, the
     documents `unread` because they cannot be, and what `failed` for all of them."""
@@ -333,10 +373,7 @@ def areas_for(root, paths):
     if not os.path.isdir(os.path.join(root, "docs")):
         return Areas()
     try:
-        folder = os.path.dirname(os.path.abspath(__file__))
-        if folder not in sys.path:
-            sys.path.insert(0, folder)
-        return read_areas(importlib.import_module("project-docs"), root, paths)
+        return read_areas(docs_module(), root, paths)
     except Exception as error:
         return Areas(failed=f"{type(error).__name__}: {error}")
 
@@ -404,13 +441,20 @@ def area_room(sections, paths, limit):
     return AREA_TOKENS + limit - sum(s.tokens() for s in select(sections, paths, limit)[0])
 
 
-def render(sections, paths, limit, root, areas=None, room=None):
+def area_head(documents):
+    """What weight the lines below have."""
+    marked = any(re.match(r"\s*(?:[-*+]|\d+\.) +\[confirmed\] ", line) for s in documents for line in s.body)
+    return AREA_HEAD + (AGREED_LINES if marked else "Read ") + READ_LINES
+
+
+def render(sections, paths, limit, root, areas=None, room=None, work=()):
     areas = areas_for(root, paths) if areas is None else areas
     told, documents = area_lines(areas, paths, area_room(sections, paths, limit) if room is None else room, root)
-    rules = [AREA_HEAD] + [s.text() for s in documents] if documents else []
+    agreed = work_rules(root, work)
+    rules = ([agreed] if agreed else []) + ([area_head(documents)] + [s.text() for s in documents] if documents else [])
     included, left, other = select(sections, paths, limit)
     if not included and not left and not (other and not paths):
-        return "\n".join([MARKER, *told, "", *rules]).rstrip() + "\n" if told else ""
+        return "\n".join([MARKER, *told, "", *rules]).rstrip() + "\n" if told or rules else ""
     total = len(included) + len(left) + len(other)
     about = "copied for the files of this task" if paths else "the general ones: the task names no code file"
     lines = [MARKER, "",
@@ -469,18 +513,18 @@ def split_parts(block, size=PART_CHARS):
     return [f"{MARKER}, part {i} of {len(parts)}\n{part}" for i, part in enumerate(parts, 1)]
 
 
-def parts_for(sections, paths, limit, root, count):
+def parts_for(sections, paths, limit, root, count, work=()):
     """The block in at most `count` parts: a limit larger than they carry is lowered until it fits, first the room of the
     area documents, then the constitution's."""
     areas = areas_for(root, paths)
     room = area_room(sections, paths, limit) if areas.chosen else 0
-    parts = split_parts(render(sections, paths, limit, root, areas, room))
+    parts = split_parts(render(sections, paths, limit, root, areas, room, work))
     while len(parts) > count and (room or limit > 1000):
         if room:
             room = max(0, room - 1000)
         else:
             limit -= 1000
-        parts = split_parts(render(sections, paths, limit, root, areas, room))
+        parts = split_parts(render(sections, paths, limit, root, areas, room, work))
     if len(parts) > count:
         parts = parts[:count]
         parts[-1] += "(The rest did not fit: read `constitution.md`.)\n"
@@ -561,9 +605,11 @@ def main(argv=None):
             return 2
         print("\n".join(s.text() for s in found), end="")
     else:
+        work = []
         if args.mode == "prompt":
-            paths = code_files(sys.stdin.read(), root)
-        print(render(sections, paths, limit, root), end="")
+            prompt = sys.stdin.read()
+            paths, work = code_files(prompt, root), work_in(prompt)
+        print(render(sections, paths, limit, root, work=work), end="")
     return 0
 
 
