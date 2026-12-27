@@ -48,6 +48,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
 | `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate` | Informational; no finished ticket is said |
 | `spec-cost.py` + `model-prices.json` | Token cost and wall time of a spec | `/frg:conduct` after a merge; by hand | n/a |
+| `agents-md.py` | The team's `AGENTS.md` files reach the sessions although the project has a `CLAUDE.md` ([how](setup-and-configuration.md#your-teams-agentsmd)) | `/frg:setup-wizard`, `update.sh` | Informational: names each file with what loads it |
 | `chrome-devtools-mcp.sh` | Finds a Chrome debugging port for the browser MCP server | When Claude Code starts the MCP server | Prints how to start Chrome |
 
 Where the table names `/frg:review`, the same step runs in the final review of a light task: both paths share its text (`_final-review.md`).
