@@ -382,12 +382,12 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ## Constitution and CLAUDE.md
 
-Every run pays for both files, so they change rarely; an ordinary feature changes neither.
+Every run pays for both files, so they change rarely; an ordinary feature changes neither: its business rules go into the documents of their areas.
 
 **`constitution.md`** holds principles a reader applies to code not yet written, never an inventory of what exists. It changes only when:
 1. the user decides that a rule is added, changed or dropped (also on `/frg:constitute`);
 2. an approved direction contradicts a rule: the user chooses between changing the rule and changing the plan (autonomous mode: STOP 2);
-3. a business rule is confirmed by the user or by a binding source (law, contract), and it holds beyond the feature at hand;
+3. a business rule is confirmed that "Where a Rule Goes" sends here, or whose area has only a document in free form so far;
 4. a layer, a technology or a structural decision of the project is replaced;
 5. the same defect has escaped in two or more features and no lint rule, type, test or script can catch it: propose the rule to the user.
 
@@ -395,6 +395,22 @@ Every run pays for both files, so they change rarely; an ordinary feature change
 - **Never for**: a permission for one file; a list of files, functions, tables or types; a record of what a feature did; history, dates, ticket or spec ids; what a tool already checks (the Enforcement Map names the tool); general advice.
 - **An ordinary feature seems to need an amendment**: either the rule is too detailed (propose the principle behind it) or the plan breaks it (the user decides).
 - **Reason and date** go into the feature's `history.md`, when it has one, and the commit message, not into the constitution.
+
+### Where a Rule Goes
+
+Ask of the sentence, not of its subject, in this order; the first yes decides.
+1. Is it true only for now, or not decided yet? It is no rule: the ticket, the spec or the planning source has it.
+2. Does it say what exists? It is no rule: the code, `docs/` or the registry has it.
+3. Does it say how code is built, placed, named or tested, whatever the product does? `constitution.md`.
+4. Would an ordinary next feature add to it, change it or end it? It is a business rule: the Rules section of the document of the area that decides it (`.claude/commands/_project-docs.md`).
+5. Would code of an area that does not exist yet break the product by ignoring it? It is an invariant of the product: `constitution.md`, chapter 5.
+6. Otherwise it belongs to one area: its document.
+
+That every entry checks the caller's right is an invariant; who has which right is a business rule.
+
+- **The area has no document, or no code yet**: the rule stands in the spec or the light plan that agrees it, and the close writes the document together with the code. Agreed before any ticket: the planning source. No empty document, and not the constitution. A document in free form gives its rules to no agent: until it is converted (`/frg:refresh-docs --convert`), a confirmed rule of its area stands in chapter 5.
+- **Business rules in the constitution of an older project** stay in force there and change there, with the user's yes to the words. `/frg:constitute --move-rules` moves them into the documents.
+- **How one changes**: `.claude/commands/_writing.md` → "Business Rules".
 
 **`CLAUDE.md`** holds the facts that only this project knows and every session needs. It changes only when:
 1. such a fact changed: the name, the stack, a build, test, lint or type-check command, the source root, the top-level structure (`.claude/project-config.json` gets the same value where it has the key);

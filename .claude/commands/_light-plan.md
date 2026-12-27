@@ -40,6 +40,9 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 ## Acceptance criteria
 - AC-1 <what the user sees or gets; the empty, failing and repeated cases too; one number, never a range>
 
+## Business Rules
+<the rules that the work adds, changes or ends, by `_writing.md` → "Business Rules" | none>
+
 ## Choices
 - <design choice> — <reason>
 - Docs: <as Implementer Rule 10 says, for each outside fact a choice rests on>
@@ -80,7 +83,7 @@ You check a plan before code is written. You did not write it. Change no file; r
 4. Search the plan for decisions that Task and Answers do not contain. Read `.claude/commands/_task-forming.md` section 1, it sorts them: one that is asked and that nothing settles is a finding, also under Assumptions; one that is shown is a finding only when it does not stand there.
 5. Each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. What does the user then see, what does the client still send, and what is lost or doubled? A protection elsewhere counts only when you have followed it that far.
 6. Each criterion's test would fail if the criterion were broken; `.claude/commands/_test-rules.md` → "What gets a test" and "The real boundary" hold.
-7. No project rule is broken, and nothing is built that exists (`.claude/commands/_plan-checks.md` → "Existing types" too).
+7. No project rule is broken, a `[confirmed]` one of an area document included; Business Rules names, by `_writing.md` → "Business Rules", each rule that the plan adds, changes or ends, and nothing is built that exists (`.claude/commands/_plan-checks.md` → "Existing types" too).
 8. After delivery, does the correct result depend on something that no run in this working copy can show? Yes: name the thing and who controls it. No: name the run or test that shows the whole effect. What the plan does not settle or list under "At delivery" is a finding.
 9. Who can reach each new or changed entry, and what can they do with an input it allows?
 10. **Way** fits the files the plan now names, by `_door.md` → "The Scale".

@@ -164,6 +164,7 @@ The agent prompt:
 You are executing Task [N] from an approved task breakdown.
 
 ## Task
+Feature: specs/<directory>
 [Full task description from breakdown]
 
 ## Acceptance Criteria

@@ -33,7 +33,7 @@ Every STOP report gives what is blocked, the options with a recommendation, and 
 
 When sources conflict, earlier entries win:
 1. the user's instructions;
-2. `constitution.md`;
+2. `constitution.md` and `[confirmed]` rules;
 3. the planning sources (`.claude/quality-profile.json` → `planningSources`, when set; otherwise `ROADMAP_FILE` and `docs/`);
 4. `docs/architecture.md`;
 5. the existing code and docs.

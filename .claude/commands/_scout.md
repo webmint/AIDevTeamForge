@@ -18,7 +18,7 @@ A point names a thing of this request (its screen, record, job, outside service)
 
 ## 2. Search
 
-Read what `constitution.md` rules for this area (`python3 scripts/forge/rules-for.py index`, then `section <number>`). Start from the terms of the request and the points, technical and of the domain, and from the documents whose line in `python3 scripts/forge/project-docs.py index` touches them; add a term whenever the search finds a concept the first ones missed. When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); the last three points of the list below also read outside them. Read each file as far as needed to say what it does; count places by a search.
+Read what `constitution.md` rules for this area (`python3 scripts/forge/rules-for.py index`, then `section <number>`) and the Rules of its documents (`section <document>`). Start from the terms of the request and the points, technical and of the domain, and from the documents whose line in `python3 scripts/forge/project-docs.py index` touches them; add a term whenever the search finds a concept the first ones missed. When `.claude/quality-profile.json` sets `searchScopes`, search only inside them, never the repository root (`python3 scripts/forge/quality_profile.py scopes` prints them minus `generatedDirs`); the last three points of the list below also read outside them. Read each file as far as needed to say what it does; count places by a search.
 
 **Where the search stops.** It covers the code the request's behaviour lives in and its direct callers and callees (one hop), the nearest finished thing of the same kind, and for each concept found (a rule, calculation, check, query or repeated block) its registered definition and every copy. It stops when each concept has its definition and copies located, or "none found" with the searches that found nothing. There is no file count limit.
 
@@ -45,7 +45,7 @@ Look for each point in the code found and in code that already does such work (a
 
 Add a point that the code raises and the list lacks. What stops the changed action, and the request does not say whether it goes on, is always an Open Point; so is each difference between the design source and the request. The others are too, except those that are:
 - not concerned;
-- settled: the request, `constitution.md`, `CLAUDE.md` or `.claude/rules/` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into the findings);
+- settled: the request, a `[confirmed]` rule, `constitution.md`, `CLAUDE.md` or `.claude/rules/` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into the findings);
 - empty: no answer would change what the user gets, what is built or what somebody has to arrange.
 
 ## 4. Report

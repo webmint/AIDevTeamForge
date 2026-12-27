@@ -187,7 +187,7 @@ After the tech-writer completes:
    - Every corrected doc comment matches the actual signature, and none was added
    - Only doc comments were changed (no logic modifications)
 
-4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>`. Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once (batched run: that is done, in "The Launch"; only a new area's missing line goes back now); what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
+4. **Verify `docs/` updates**: `python3 scripts/forge/project-docs.py check <the documents in scope and those of step 1>` and `project-docs.py rules --base HEAD` (no confirmed rule changed). Printed problems, and a new area without its line in `docs/overview.md`, go back to the tech-writer once (batched run: that is done, in "The Launch"; only a new area's missing line goes back now); what remains is reported in Phase 5. A document in free form is read for references to files or functions that do not exist.
 
 5. **Every file answered** (not with `--convert`): `_project-docs.md` → "The Report", "What the session does", with `.docs-run/changed.txt` and every report. In a batched run a line goes back to the agent of the document it names, else to the one whose section has the file; the agent corrects its lines in its report. What it changes under `docs/` passes steps 1 to 4 again.
 

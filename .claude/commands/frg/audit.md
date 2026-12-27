@@ -249,7 +249,7 @@ S2 Concept inventory. List the concepts that must have exactly one definition:
    b. the concepts behind the S1 duplicate clusters;
    c. derived figures and business rules: values computed from other data (totals,
       remaining or open quantities, balances, states derived from other records) and
-      rules the constitution, the architecture doc or the planning sources state;
+      rules the constitution, a document's Rules or the planning sources state;
    d. closed sets: every field or parameter that holds a kind, type, status, mode or
       role, found by its declaration (enum, union type, check constraint, literal list);
    e. cross-cutting technical concerns every feature module needs: reading and

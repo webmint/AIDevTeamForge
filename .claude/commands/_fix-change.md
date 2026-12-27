@@ -24,6 +24,7 @@ Read by `/frg:fix` when a finding or a bug file asks for behaviour that the spec
 **Test**: [the tests asserting Now that change, and After's test, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says)]
 **Agent**: [selected agent]
 **Risk**: [what could go wrong]
+**Business rules**: [by `_writing.md` → "Business Rules", the words of today and the new ones, or "none"; this confirmation is the yes to them]
 **Answers**: [each reading with the user's answer]
 ```
 
@@ -41,6 +42,8 @@ Answers: [each reading and answer]
 Approach: …
 Test: …
 Agent: …
+### Business Rules
+[the entries as confirmed, or none]
 ```
 
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")

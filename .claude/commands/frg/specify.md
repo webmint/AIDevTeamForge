@@ -87,7 +87,7 @@ No tasks executed yet. This file is updated automatically after each `/frg:imple
 Read the request: the report's Request block, and what `$ARGUMENTS` adds to it. It is recorded verbatim: read `.claude/commands/_intent-check.md` → "The Request Record".
 
 Before doing ANY analysis, read these files for context:
-1. `constitution.md` — project rules and patterns
+1. `constitution.md` — project rules and patterns; the business rules are in the Rules of the area documents (item 4)
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:specify`."
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
@@ -154,7 +154,7 @@ When the directory already has a `spec.md` (a revision, for example when `/frg:p
 
 ### Spec Format:
 
-A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" and "Specs" now: each section holds what it says. Before a new or a revised spec is saved, apply `_specify-checks.md` → "Decision Points": points found later, one number, which Open Questions may stay. Save the request record to a new `specs/<KEY|NNN>-feature-name/history.md` (`_intent-check.md` → "The Request Record").
+A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules", "Specs" and "Business Rules" now: each section holds what it says. Before a new or a revised spec is saved, apply `_specify-checks.md` → "Decision Points": points found later, one number, which Open Questions may stay. Save the request record to a new `specs/<KEY|NNN>-feature-name/history.md` (`_intent-check.md` → "The Request Record").
 
 ```markdown
 # Spec: [Feature Name]
@@ -189,6 +189,10 @@ A new spec takes this template. Read `.claude/commands/_writing.md` → "Rules" 
 [A few lines of behaviour]
 
 - [ ] **AC-1**: [Specific, testable criterion]
+
+## 3a. Business Rules
+
+[`_writing.md` → "Business Rules": the rules the work adds, changes or ends, or `none`]
 
 ## 4. Affected Areas
 
@@ -243,6 +247,7 @@ Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs
 
 Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/frg:conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
 - the spec's path and, for a `**Format**: 2` spec, its `## 1. Summary`;
+- its business rules, as `_writing.md` → "Business Rules", **The yes**, says;
 - each value the run picked within an answer or the request, with the answer it came from (its `Q-N` in brackets) or "the request";
 
 Once approved, the user runs `/frg:plan`.

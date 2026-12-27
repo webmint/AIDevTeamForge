@@ -36,7 +36,7 @@ Use the document-when/skip-when criteria from the tech-writer workflow.
 
 **Different behaviour** (`_fix-change.md`): the first line reads "A change of behaviour changed these files", `## Change Context` with Now and After stands in place of Bug Context, and step 4 reads: "If the change touches no documented behaviour or public API: report "No doc update needed" with justification." Documented Now is updated to After.
 
-With its rule lines do what "The Report" says under "What the session does".
+With its rule lines do what "The Report" says under "What the session does" (`rules .claude/wip.md --base <the commit of its Rollback Point>`).
 
 ## Commit
 

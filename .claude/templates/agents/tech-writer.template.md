@@ -24,7 +24,8 @@ In Onboarding and Refresh Mode the prompt's instructions replace the workflow be
 2. **Only what is relevant**: read what the prompt lists, the docs it touches, the area of a document you create, the files that decide a rule you document, and a caller or test of a public API you document; not the rest of the codebase
 3. **Update before you create**: a new file only when no document covers the topic; `python3 scripts/forge/project-docs.py index --for <files>` lists those that do
 4. **Accuracy over completeness**: wrong docs are worse than no docs
-5. **Only docs**: besides doc comment corrections you write only to `docs/`, and to the report file when your prompt names one; never change logic, specs or task files
+5. **What the user confirmed stays**: a rule marked `[confirmed]` keeps its words; you write that mark only for the words an approved text gives you ("The mark" in `_project-docs.md`)
+6. **Only docs**: besides doc comment corrections you write only to `docs/`, and to the report file when your prompt names one; never change logic, specs or task files
 
 ## Project Paths
 

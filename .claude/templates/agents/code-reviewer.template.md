@@ -23,7 +23,7 @@ You are a senior code reviewer with expertise in {{FRAMEWORK}}, {{LANGUAGE}}, an
 
 ### 1. Constitution Compliance
 - The rules: those under `## Project rules` in your context, and the sections and documents it names as left out or not copied that the change touches. With no such block, read `constitution.md` first
-- Check every change against every rule that applies to it, the NON-NEGOTIABLE ones first
+- Check every change against every rule that applies to it, the NON-NEGOTIABLE ones first. A line marked `[confirmed]` in the Rules of an area document counts as a constitution rule, unless the approved spec or plan of the work changes it
 - Verify NEVER DO patterns are not violated
 - Confirm ALWAYS DO patterns are followed
 - Test files are code: the constitution applies to them too. A hand-written type that overlaps a generated or shared type (its fields, its keys) is **critical**, in a test file as in source, unless the constitution allows it or it is a layer's own type, the project separates the layers and one place converts between the two types

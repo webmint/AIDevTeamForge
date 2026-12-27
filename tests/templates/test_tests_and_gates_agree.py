@@ -192,16 +192,15 @@ class RulesFromTheCode(unittest.TestCase):
         text = read(COMMANDS, "_specify-checks.md")
         rule = text.split("**Rules from the code.**", 1)[1].split("**Revision.**", 1)[0]
         self.assertIn(self.MARK, rule)
-        for case in ("- the code contradicts itself", "- a document, an answer, a rule of the constitution or an Open Point", "- the request needs another outcome"):
+        for case in ("- the code contradicts itself", "- a document, an answer, a rule of the constitution or a `[confirmed]` one, or an Open Point", "- the request needs another outcome"):
             line(rule, case)
         self.assertIn("also when a rule happens to refuse the second try", rule)
         self.assertIn('a business rule as "Rules from the code" says', text)
         self.assertIn("or a business rule in the code decides it", line(text, "2. **Existing behaviour**"))
 
     def test_the_mark_is_the_same_where_a_rule_is_written_and_shown(self):
-        for path in ((COMMANDS, "frg", "constitute.md"), (COMMANDS, "_approval.md"), (REPO, ".claude", "templates", "constitution.template.md")):
+        for path in ((COMMANDS, "_move-rules.md"), (COMMANDS, "_approval.md")):
             self.assertIn(self.MARK, read(*path), path[-1])
-        self.assertIn("approving the draft as a whole confirms none", read(COMMANDS, "frg", "constitute.md"))
 
 
 class EveryDomainIsUnfamiliar(unittest.TestCase):
