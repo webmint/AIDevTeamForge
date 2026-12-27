@@ -399,6 +399,14 @@ if [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" = false ]
   [ "$(id -u)" = 0 ] || check "a file that cannot be read is named and hides nothing" 'grep -q "closed.md: Permission denied" "$WORK/stop2.txt"'
   check "an agent whose template did not change stays byte for byte" '[ "$(sha "$PS/.claude/agents/architect.md")" = "$sum" ] && grep -qxF "$(printf "\140\140\140json")" "$PS/.claude/agents/architect.md"'
   check "a changed agent is backed up" 'ls "$PS"/.claude/.update-backup/*/.claude/agents/db-engineer.md > /dev/null 2>&1 && ! cmp -s "$PS"/.claude/.update-backup/*/.claude/agents/db-engineer.md "$PS/.claude/agents/db-engineer.md"'
+  # an agent older than its baseline, as an earlier updater left it
+  PO="$WORK/older-project"; cp -R "$P5" "$PO"; echo 1.72.0 > "$PO/.claude/template-version"
+  git -C "$TW" show "$(git -C "$TW" log --format=%H -- "$T_DB" | tail -1):$T_DB" | fill /dev/stdin | sed 's/{{[A-Z_]*}}/x/g' > "$PO/.claude/agents/db-engineer.md"
+  cp "$PO/.claude/agents/db-engineer.md" "$WORK/older.md"; fill "$TW/$T_DB" > "$PO/.claude/agents/.baseline/db-engineer.md"
+  "$TW/update.sh" --force "$PO" < /dev/null > "$WORK/older.txt" 2>&1
+  OLDER_AT="$(sed -n '/What is left/,$p' "$WORK/older.txt" | sed -n 's/^ *- \.claude\/agents\/db-engineer\.md, as it was before: //p')"
+  check "the list at the end names a file whose older Forge text was replaced, with its copy" \
+    '[ -n "$OLDER_AT" ] && cmp -s "$WORK/older.md" "$PO/$OLDER_AT" && ! cmp -s "$WORK/older.md" "$PO/.claude/agents/db-engineer.md" && ! grep -q "Your own texts stayed" "$WORK/older.txt"'
   # Forge from an archive: nothing to compare with
   PA="$WORK/archive-project"; cp -R "$P5" "$PA"; echo 1.72.0 > "$PA/.claude/template-version"; sumA="$(cat "$PA"/.claude/agents/*.md | sha /dev/stdin)"
   "$TPL/update.sh" --force "$PA" < /dev/null > "$WORK/archive.txt" 2>&1; rc=$?

@@ -307,6 +307,8 @@ def main(argv):
     baseline, new = read(args.baseline) if os.path.exists(args.baseline) else None, read(args.new)
     text, moves, said = move_forge_rules.move(args.template, args.project, old, baseline or "") if args.target == "CLAUDE.md" else (old, [], [])
     text, records, more = merge(args.template, args.source, args.target, text, baseline, new, config)
+    if "OLDER|" in more:
+        records.append({"kind": "older", "file": args.target, "at": os.path.relpath(os.path.join(args.backup, args.target), args.project)})
     with open(args.choices, "a", encoding="utf-8", errors="surrogateescape") as out:
         out.writelines(json.dumps(one) + "\n" for one in moves + records)
     for file, before, after in ((path, old, text), (args.baseline, baseline, new)):

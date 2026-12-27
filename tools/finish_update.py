@@ -205,8 +205,8 @@ def compose(records, places, plain, gates):
 
 def main(argv):
     template, project, backup, bus = argv
-    records = [json.loads(line) for line in dict.fromkeys(read(bus).split("\n")) if line.strip()]
-    records = [one for one in records if one["kind"] not in ("undone", "sessions")]
+    records = [json.loads(line) for line in read(bus).split("\n") if line.strip()]
+    records = [one for i, one in enumerate(records) if one["kind"] not in ("undone", "sessions", "older") and one not in records[:i]]
     records = [one for one in records if one["kind"] != "replaced" or not shipped_before(template, one.get("old", one["file"]), os.path.join(project, one["at"]))]
     owned = json.loads(read(os.path.join(template, ".claude/template-manifest.json")))["templateOwned"]["patterns"]
     renamed = [one for one in records if one["kind"] in ("name", "path", "moved")]

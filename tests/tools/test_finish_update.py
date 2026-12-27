@@ -88,6 +88,15 @@ class FinishUpdateTest(unittest.TestCase):
         self.assertIn("`docs/a.md`", text)
         self.assertNotIn("client/", text)
 
+    def test_a_pair_written_again_after_a_stop_stands_once(self):
+        one = {"kind": "line", "file": "a.md", "yours": "ours — a", "forges": "theirs"}
+        self.finish(one)
+        with open(os.path.join(self.root, "bus"), "a", encoding="utf-8") as bus:   # as jq writes it when it carries it over
+            bus.write(json.dumps(one, ensure_ascii=False, separators=(",", ":")) + "\n")
+        backup = os.path.join(self.project, ".claude/.update-backup/x")
+        done = subprocess.run([sys.executable, TOOL, self.template, self.project, backup, os.path.join(self.root, "bus")], capture_output=True, text=True)
+        self.assertEqual(done.stdout.split("|")[1], "1")
+
     def test_all_pairs_stand_under_one_question(self):
         said, text = self.finish(
             {"kind": "rule", "file": "CLAUDE.md", "part": "P", "yours": "- The plan approves itself", "forges": "- The user approves the plan"},
