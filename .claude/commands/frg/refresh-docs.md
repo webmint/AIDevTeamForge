@@ -153,6 +153,8 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 ### [document, or "<area>: new at <place>", or "<area>: too small, a line in <document>"]
 - [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is; "add to its Sources" when 1.3 marked it]
 - [file2]: [brief]
+### In no document
+[Every `no document:` line of 1.3 whose `beside sources of:` names a document in scope, as printed, also when the user limited the scope to some documents; "none" when there are none]
 
 ## Documents
 [The `index` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
