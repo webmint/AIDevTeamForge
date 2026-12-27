@@ -122,6 +122,75 @@ class LightStep(unittest.TestCase):
             done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), "check", "specs/001-a", "--project", project], capture_output=True, text=True)
             self.assertNotIn("outside", done.stdout, mine)
 
+    def files(self, *lines, **page):
+        """The check with these lines as the plan's files."""
+        whole = globals()["PAGE"]
+        self.addCleanup(globals().__setitem__, "PAGE", whole)
+        globals()["PAGE"] = whole[:whole.index("### Step 1")] + "\n".join(lines).replace("{", "{{").replace("}", "}}") + "\n\n" + whole[whole.index("## Departures"):]
+        try:
+            return self.run_it("check", "specs/001-a", **page)
+        finally:
+            globals()["PAGE"] = whole
+
+    def test_every_path_of_a_line_is_read(self):
+        for rel in ("a/1.vue", "a/2.vue", "a/3.vue", "b/x.md", "b/y.md", "c/one/z.ts", "db/20260101_new.sql", "Makefile", "app/(shop)/[id]/page.tsx", "with space/a b.ts"):
+            self.write(rel, "x\n")
+        done = self.files("- a/1.vue, a/2.vue and `a/3.vue` (changed) \u2014 the forms", "- b/{x,y}.md (new, by hand)", "- c/{one,two}/*.ts (new),",
+                          "  db/<timestamp>_new.sql (new) \u2014 made by a command", "- Makefile (changed): a target", "- app/(shop)/[id]/page.tsx (new) - x", "- `with space/a b.ts` \u2014 x")
+        self.assertEqual((done.returncode, "outside" in done.stdout, "cannot read" in done.stdout), (0, False, False), done.stdout + done.stderr)
+
+    def test_a_line_that_cannot_be_read_whole_is_named(self):
+        self.write("src/orders.ts", "two\n")
+        for line in ("- src/orders.ts and the tests of every file above (changed) \u2014 x", "- the two forms \u2014 x", "- src/orders.ts, other.ts (changed) \u2014 x",
+                     "- src/orders.ts (changed) \u2014 x; src/other.ts (changed) \u2014 y", "Also src/other.ts."):
+            done = self.files("- src/orders.ts (changed) \u2014 x", line)
+            self.assertEqual((done.returncode, done.stdout.count("cannot read")), (1, 1), line + done.stdout)
+            self.assertIn(line.lstrip("- "), done.stdout)
+        done = self.files("- src/orders.ts (changed) \u2014 as `src/other.ts` does", "The generated ones are not listed.")
+        self.assertEqual((done.returncode, "cannot read" in done.stdout), (0, False), done.stdout)
+
+    def commit_page(self, **page):
+        self.run_it("check", "specs/001-a", **page)
+        self.git(self.root, "add", "specs")
+        self.git(self.root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "page")
+        return self.git(self.root, "rev-parse", "--short", "HEAD").strip()
+
+    def with_page(self, old, new, call):
+        whole = globals()["PAGE"]
+        globals()["PAGE"] = whole.replace(old, new)
+        try:
+            return call()
+        finally:
+            globals()["PAGE"] = whole
+
+    def test_the_border_is_the_approved_plan_not_the_present_one(self):
+        self.with_page("Approved by user (2026-01-01)", "Open", lambda: self.commit_page())
+        approved = self.commit_page()
+        for rel in ("src/other.ts", "src/more.ts", "src/new/a.ts"):
+            self.write(rel, "two\n")
+        grown = ("- src/orders.ts (changed) \u2014 x", "- src/orders.ts (changed) \u2014 x\n- src/other.ts, src/more.ts (changed) \u2014 x")
+        self.with_page(*grown, lambda: self.commit_page())  # the page follows the change, committed
+        done = self.with_page(*grown, lambda: self.run_it("check", "specs/001-a", departures="- src/other.ts \u2014 the reader needs it"))
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn(f"compared with the plan approved in {approved}", done.stdout)
+        self.assertIn("\nadded since the approval: src/other.ts \u2014 the reader needs it\n", done.stdout)
+        self.assertIn("\noutside the plan: src/more.ts\n", done.stdout)
+        self.assertNotIn("src/new/a.ts", done.stdout)
+        closed = self.with_page("Approved by user (2026-01-01)", "Complete", lambda: self.with_page(*grown, lambda: self.run_it("check", "specs/001-a", departures="- src/{other,more}.ts \u2014 both read it")))
+        self.assertEqual((closed.returncode, "added since the approval: src/more.ts, src/other.ts <- src/{other,more}.ts \u2014 both read it" in closed.stdout), (0, True), closed.stdout)
+
+    def test_a_second_approval_draws_the_border_again(self):
+        self.commit_page()
+        self.with_page("Approved by user (2026-01-01)", "Open", lambda: self.commit_page())
+        self.write("src/other.ts", "two\n")
+        grown = ("- src/orders.ts (changed) \u2014 x", "- src/orders.ts (changed) \u2014 x\n- src/other.ts (changed) \u2014 x")
+        second = self.with_page(*grown, lambda: self.commit_page())
+        done = self.with_page(*grown, lambda: self.run_it("check", "specs/001-a"))
+        self.assertEqual((done.returncode, second in done.stdout, "added since" in done.stdout), (0, True, False), done.stdout)
+
+    def test_without_an_approval_in_git_it_says_what_it_compared_with(self):
+        self.assertIn("no approved plan is committed: compared with the page as it stands", self.run_it("check", "specs/001-a").stdout)
+
     def test_bad_input_is_said(self):
         done = self.run_it("check", "specs/001-a", base="nothing")
         self.assertEqual((done.returncode, "**Base**" in done.stderr), (2, True))
@@ -136,7 +205,10 @@ class LightStep(unittest.TestCase):
         done = self.run_it("rules", "specs/001-a", "2")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertRegex(done.stdout, r"^\.claude/\.gate-logs/001-a-rules-2\.md: .*; read it to its end\n$")
-        self.assertRegex(self.run_it("rules", "specs/001-a", "1").stdout, r"; held by the whole plan's rules\n$")
+        self.assertIn("it holds every rule for step 1 and has new ones: read it to its end\n", self.run_it("rules", "specs/001-a", "1").stdout)
+        held = self.run_it("rules", "specs/001-a", "1").stdout  # one file for every step that the whole plan's rules hold
+        self.assertRegex(held, r"^\.claude/\.gate-logs/001-a-rules\.md: .*; it holds every rule for step 1: read it to its end, unless you have done so in this session since the last compaction\n$")
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules-1.md")))
         with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules-2.md"), encoding="utf-8") as handle:
             rules = handle.read()
         self.assertIn("RULES FOR web/**/*.vue\n", rules)
@@ -146,6 +218,19 @@ class LightStep(unittest.TestCase):
         self.run_it("rules", "specs/001-a")
         with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
             self.assertIn("RULES FOR src/orders.ts src/new/ web/**/*.vue\n", handle.read())
+        long = "print('## 4 Long')\nfor n in range(1000):\n    print('rule', n, 'x' * 90)\n"
+        with open(os.path.join(self.root, "scripts", "forge", "rules-for.py"), "a", encoding="utf-8") as handle:
+            handle.write(long)
+        said = self.run_it("rules", "specs/001-a", "1").stdout
+        self.assertRegex(said, r"; it holds every rule for step 1 and has new ones: read it to its end\n")
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn(f"about {round(len(text) / 2500)}k tokens", said)
+        parts = [tuple(map(int, part.split("-"))) for part in said.split("in parts, by line: ")[1].strip().split(", ")]
+        lines = text.splitlines(keepends=True)
+        self.assertEqual((parts[0][0], parts[-1][1]), (1, len(lines)))
+        self.assertTrue(all(before[1] + 1 == after[0] for before, after in zip(parts, parts[1:])))
+        self.assertTrue(all(len("".join(lines[a - 1:b])) <= 50000 for a, b in parts), parts)
 
 
 if __name__ == "__main__":
