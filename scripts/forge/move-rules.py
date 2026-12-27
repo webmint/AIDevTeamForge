@@ -359,7 +359,8 @@ def done(project, plan: Plan) -> int:
 
 
 def counts(moves: List[Move]) -> str:
-    return f"{len(moves)} rules from {sum(len(move.pieces) for move in moves)} sentences"
+    pieces = sum(len(move.pieces) for move in moves)
+    return f"{len(moves)} rule{'s' * (len(moves) != 1)} from {pieces} sentence{'s' * (pieces != 1)}"
 
 
 def show(project, plan: Plan) -> int:
@@ -417,7 +418,7 @@ def finish(project, plan: Plan, path: str, left: int) -> int:
     old = docs.parse(path, at(project.root, "HEAD", path) or "")
     print(f"- python3 scripts/forge/project-docs.py {'check' if project.stale(old) else 'stamp'} {path}"
           + (" (it was stale before, so it is not stamped)" if project.stale(old) else ""))
-    print(f'- git commit -m "docs: move {len(plan.moves[path])} rules from the constitution to {path}" -- {CONSTITUTION} {path}')
+    print(f'- git commit -m "docs: move {counts(plan.moves[path]).split(" from")[0]} from the constitution to {path}" -- {CONSTITUTION} {path}')
     print(f"- then `move` again: {left} more documents" if left else "- then it is the end: no document is left in the list")
     return 0
 

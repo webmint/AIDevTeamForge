@@ -20,7 +20,7 @@ FILE_REF = re.compile(r"\(\s*(?:`[\w@.+*\[\]-]*[/.][\w@.+*/\[\]-]*(?::[\d-]+)?`[
 NUMBER = re.compile(r"(?<![\w-])[A-Z]{1,5}-\d+(?![\w-])")  # what other texts cite a rule by
 _END = re.compile(r"(?<=[.!?])[\"\u201d\u00bb)*]*\s+(?=[^\sa-z])")
 _ITEM = re.compile(r"(?:[-*+]|\d+[.)])\s+")
-_TITLE = re.compile(r"\*\*[^*]+?(?::\*\*|\*\*[\s\0]*:)")
+_TITLE = re.compile(r"\*\*[^*]+?(?::\*\*|\*\*[\s\0]*:)\s*")
 _HEADING = re.compile(r"(#{1,6})\s+")
 _CELL = re.compile(r"(?<!\\)\|")
 

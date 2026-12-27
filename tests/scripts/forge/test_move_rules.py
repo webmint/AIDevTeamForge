@@ -185,6 +185,11 @@ class Moving(Case):
         self.assertNotIn("5.3 Notes", self.text("constitution.md"))
         self.ok("check")
 
+    def test_what_stays_behind_a_title_keeps_its_space(self):
+        self.listed(DOC, f"13.1 | {PLACE}", f"19.1 | {PLACE}")
+        self.ok("move")
+        self.assertIn("- **BR-2 Carts**: It is\n  kept for a day. **Never** longer.\n- Carts", self.text("constitution.md"))
+
     def test_a_title_leaves_with_its_table(self):
         self.write("constitution.md", "## 5. Domain Rules\n\n**Kinds:**\n\n| Kind | Days |\n|---|---|\n| red | 3 |\n\nA note.\n")
         self.commit("table")
