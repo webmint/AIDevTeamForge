@@ -72,7 +72,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `defect` | `_serious-defect.md` (`/frg:review`, `/frg:verify`, `/frg:fix`) | A serious defect that no criterion forbids: an `ask` line; the user answers |
 | `bugs` | `_verify-issues.md` (`/frg:verify` Phase 9) | "Yes": file every Critical issue (Warnings go to `## For the register`); fix no product code |
 | `fix-scope` | `/frg:fix` 1.3 | A far-reaching repair: the user is asked; larger: STOP 1 |
-| `fix` | `/frg:fix` 2.4 HARD GATE; `_fix-change.md` | Self-confirm on evidence; else STOP 6 |
+| `fix` | `/frg:fix` 2.4; `_fix-change.md` | Self-confirm on evidence (no rule); else STOP 6 |
 | `commit` | `_source-repo.md` → "Squash" (`/frg:finalize`, `/frg:fix`, wrapper mode) | Use the proposed message |
 | `research-save` | `/frg:research` Phase 2 | Reuse the directory without asking |
 
