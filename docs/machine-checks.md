@@ -17,12 +17,12 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `task-review-guard.py` | A task is reviewed before its "complete" commit; a light task commits no code before your yes | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
-| `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; never blocks |
+| `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; after a compaction it tells a light task to read its page and rules again; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the constitution's rules for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute` and by hand | You see a `rules-inject:` line; never blocks |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
-| `light-step.py` | A light task touches only the files its plan names | `/frg:light`, after each step | Lists the files outside; each is explained in the plan or asked about |
+| `light-step.py` | A light task touches only the files of the plan you approved | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
@@ -110,7 +110,7 @@ Source: `.claude/hooks/forge/task-review-guard.py`
 
 ### Rules check
 
-A `SessionStart` hook. Forge's rules are in `.claude/rules/forge.md`; without that file a session works without them and nobody notices. When it is missing or empty, the hook shows you a warning with the command that restores it (`git checkout` when the last commit has the file, else `update.sh`), and tells Claude. It prints nothing otherwise and never blocks a session.
+A `SessionStart` hook. Forge's rules are in `.claude/rules/forge.md`; without that file a session works without them and nobody notices. When it is missing or empty, the hook shows you a warning with the command that restores it (`git checkout` when the last commit has the file, else `update.sh`), and tells Claude. After a compaction it also tells a session with a light task under way (`Open` or `Approved`) to read `light-plan.md` and the rules file again, because files read before a compaction are gone from the context. It prints nothing otherwise and never blocks a session.
 
 Source: `.claude/hooks/forge/rules-check.py`
 

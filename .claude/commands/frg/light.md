@@ -17,8 +17,8 @@ The way of every task that `.claude/commands/_door.md` does not send elsewhere. 
 ## What Holds to the End
 
 - **The plan file is the memory of the work**: `specs/<directory>/light-plan.md`. A fact, an answer, a departure or the outcome of a finding is written there when it comes, not at the end. Its **Next** line names the step to do; bring it up to date with every commit. The page is read whole again and again: one line each, and what is done and decides nothing more is cut to its outcome.
-- **Going on**, in a new session or after a compaction: read the plan file whole, `git status` and `git diff --stat <Base>`. From Step 3 on do what its **Before code** line says before anything else: a summary of the rules is not the rules. Then read what the step at **Next** names. Nothing under Answers is asked again; uncommitted files of the plan's list are the interrupted step's, those under **Not mine** the user's.
-- **The context fills up**: Claude Code compacts by itself. Keep the page up to date and work on; a context warning from before a compaction no longer holds. Never ask for a compaction or a new session.
+- **Going on**, in a new session or after a compaction: read the plan file whole, `git status` and `git diff --stat <Base>`. From Step 3 on do what its **Before code** line says before anything else. Then read what the step at **Next** names. Nothing under Answers is asked again; uncommitted files of the plan's list are the interrupted step's, those under **Not mine** the user's.
+- **The context fills up**: Claude Code compacts by itself. Keep the page up to date and work on. Never ask for a compaction or a new session.
 - **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first), so what the user staged stays out. The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` first; its "Clean Start" comes before step 1, its "WIP Commit" with every commit, its "Isolation" with every check.
 - **Nothing is decided in silence.** `_task-forming.md` section 1 says what is asked and what is shown, at every step.
 - **`constitution.md`, `CLAUDE.md` and other rule documents** change only after the user's yes to the exact new words, asked as a question of its own. The approval of the plan is not that yes.
@@ -55,7 +55,7 @@ For each step of the plan, one after the other; **Status** is `Approved by user`
 1. Do what **Before code** says, with the number of the step. Write the code criterion by criterion, each with its test, which you see fail first. Where the code proves the plan wrong, correct the plan and note it under Departures.
 2. Run through `scripts/forge/gate.sh <name> -- <command>`: the type check, the lint, the build when `CLAUDE.md` names one, the tests of every package you touched, and the check scripts the project's rules name. After 3 failed attempts on one error stop and show it. An error in code that your change does not touch is reported, not repaired.
 3. Does the change show in a running application? Start it as the project's documents say and go through the criteria there, the empty and failing cases too. In a shared environment send, pay and delete nothing without the user's yes. What you cannot reach goes into the report. Stop what you started before you end your turn.
-4. **The borders**: `python3 scripts/forge/light-step.py check specs/<directory>`. A file outside the plan is needed for the agreed behaviour: say why under Departures. It changes behaviour that nobody agreed to: ask, or take it back.
+4. **The borders**: `python3 scripts/forge/light-step.py check specs/<directory>`; they are those of the approved plan. A file outside is needed for the agreed behaviour: name it under Departures, with the reason. It changes behaviour that nobody agreed to: ask, or take it back.
 5. Commit, and name the next step in **Next**.
 
 **The user changes the request** after the yes: commit what is done, write it under Answers, change the page, and have the two readers check the changed part. **Status** is `Open` again until the user has said yes to the difference.
@@ -63,7 +63,7 @@ For each step of the plan, one after the other; **Status** is `Approved by user`
 ## Step 5: The Final Review
 
 Read `.claude/commands/_final-review.md` and run it whole, with the values of its column "Light path", for every task, also a small one; commit `review.md`. Then for each finding:
-- Open the code first. It is right: repair it, whatever its severity, unless it is a Suggestion or an Info that you would leave.
+- Open the code first. It is right: repair it, whatever its severity, unless it is a Suggestion or an Info that you would leave. Another check forbids the repair: find one that satisfies both. None: the finding stays open and is the user's to decide, with both checks named.
 - It is not true: say so with the `file:line` that shows it, also as a line in `reviews/accepted.md` (`_fix-findings.md` → "Outcomes in the Records").
 - **Ask**, or you would close it because the plan asks for it or is silent: `.claude/commands/_serious-defect.md`; the answer goes under Answers.
 
@@ -77,4 +77,4 @@ Each gets its outcome under Findings.
 
 ## Step 6: Close and Report
 
-Read `.claude/commands/_light-close.md` and do what it says: `summary.md`, the documents and one commit; the report, from the files; the independent review; the pull request, only on the user's yes.
+Read `.claude/commands/_light-close.md` and do it to its end. The pull request: only on the user's yes.

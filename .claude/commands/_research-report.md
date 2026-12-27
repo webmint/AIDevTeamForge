@@ -57,6 +57,9 @@ The one report on what the code says about a request. **S** marks what the agent
 |------|-------------------------------------------|------------|
 | [area] | [n: ...] | [the same change; or its own judgement: what differs] |
 
+### What Stops It
+- [each check or state that today refuses, disables or hides the action that the request changes, in every place the change reaches]: [`file:line`; what the user then sees]; [the request says: goes on | ends | silent]; "none" with the searches
+
 **Count**: [n] product files to change, [n] to create (as `_door.md` → "The Scale" counts)
 
 ### From Outside

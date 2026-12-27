@@ -14,10 +14,10 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 # <title>
 **Status**: Open | Approved by user (<date>) | Complete | Declined (<date>): <reason> | Full path (<date>)
 **Next**: <step of /frg:light, and what in it>
-**Way**: <the way taken> — <class, the scout's count, the reason given for the recommendation>; <recommended | another way than recommended: the user's words and reason>
+**Way**: <the way taken> — <class, the files the scout named, the reason given for the recommendation>; <recommended | another way than recommended: the user's words and reason>
 **Base**: <commit the work started from, in the repository of the code; before the `[WIP]` commits that an interrupted run left on the branch>
 **Not mine**: <the files `git status` named before the start, staged or not | none>
-**Before code**, in every session, after every compaction and at every step: `python3 scripts/forge/light-step.py rules specs/<directory> <step>`, then read the file it names to its end; only what it says is held by the whole plan's rules is not read again when you have read those since the last compaction.
+**Before code**, in every session, after every compaction and at every step: `python3 scripts/forge/light-step.py rules specs/<directory> <step>`, then read the file it names to its end, in the line ranges it gives; one that you have read since the last compaction only when it has new rules.
 <the `Audit gate: …` line, verbatim; none when the project has no gate>
 
 ## Ticket
@@ -47,7 +47,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 
 ## Files
 ### Step 1: <what works once it is done>
-- <path> (new | changed) — <what changes>
+- <path, or several with commas between them> (new | changed) — <what changes>
 
 ## Tests
 - AC-1: <test file> — <what it proves | how it is checked by hand, and why>
@@ -63,11 +63,11 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 - <plan check or REV-n>: <what> — <fixed: how | not true: file:line | left: reason>
 
 ## Departures
-- <from what in the plan> — <why>
+- <the files added since the approval, or from what in the plan> — <why>
 ```
 
 - What the user would notice stands under Assumptions, never only under Choices or Files.
-- Files is the agreed area: callers, registrations, settings, texts and tests too; a change "everywhere" as a folder or a pattern with the number of hits. As many steps as the work needs, a small one has one. After each the whole works, is tested and can be committed.
+- Files is the agreed area: callers, registrations, settings, texts and tests too; a change "everywhere" as a folder or a pattern with the number of hits. A script compares the change with this list as it was approved: each file by its whole path, none in words. As many steps as the work needs, a small one has one. After each the whole works, is tested and can be committed.
 - A kept copy, a hub file (`hubFiles` in `.claude/quality-profile.json`) and a new dependency are Choices with their reason; for a copy also its count, or `not a copy: <reason>`.
 
 ## The Check
@@ -76,7 +76,7 @@ You check a plan before code is written. You did not write it. Change no file; r
 
 1. Everything the ticket, the task and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for.
 2. Each fact is true: open its `file:line`.
-3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md` is in it or out of scope, and each Open Point marked `check in the plan` is answered. After each step the whole works.
+3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md` is in it or out of scope, each line of its What Stops It is settled in Task or Answers, and each Open Point marked `check in the plan` is answered. After each step the whole works.
 4. Search the plan for decisions that Task and Answers do not contain. Read `.claude/commands/_task-forming.md` section 1, it sorts them: one that is asked and that nothing settles is a finding, also under Assumptions; one that is shown is a finding only when it does not stand there.
 5. Each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. What does the user then see, what does the client still send, and what is lost or doubled? A protection elsewhere counts only when you have followed it that far.
 6. Each criterion's test would fail if the criterion were broken; `.claude/commands/_test-rules.md` → "What gets a test" and "The real boundary" hold.

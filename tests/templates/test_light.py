@@ -132,17 +132,17 @@ class TheCommand(unittest.TestCase):
         self.assertRegex(asking, r"An answer brings in an area that nobody has read: the scout reads it alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`")
         self.assertRegex(way, r"The user takes another than you recommend: ask why")
         self.assertIn("\n**Way**: <", PLAN)
-        self.assertRegex(section(CLOSE, "1. Close"), r"another way than the recommended one: that line, with the reason, is the first of `summary\.md`")
+        self.assertRegex(section(CLOSE, "1. Close"), r"`### Key decisions`: first the user's reason when \*\*Way\*\* says that the user took another way than the recommended one")
 
     def test_the_scale_stands_in_one_place(self):
         scale = DOOR.split("\n## 4. The Scale\n")[1]
         for row_text in ("| small | up to 5 | light |", "| middle | up to 25 | light |", "| large | up to 60 | light |", "| very large | more | the foundation exists: the full path; it is missing: divide"):
             self.assertIn(row_text, scale)
-        self.assertRegex(scale, r"\*\*A scout's count\*\* .*from 30 named files on the task is very large")
+        self.assertRegex(scale, r"\| Class \| Changed in the end \| Way \|(?s:.*)\*\*The files a scout names\*\* are a lower number, not in the table: from 30 named on the task is very large.*A plan's files count as changed")
         for text in (FORMING, PLAN, read(".claude", "commands", "frg", "decompose.md"), read(".claude", "commands", "frg", "evaluate.md"), read(".claude", "commands", "_research-report.md")):
             self.assertRegex(text, r"_door\.md` → \"The Scale\"")
             self.assertNotRegex(text, r"up to (5|25|60)\b")
-        self.assertIn("the scout's count beside the product files changed in the end", CLOSE)
+        self.assertIn("the files the scout named beside the product files changed in the end", CLOSE)
 
     def test_very_large_work_shows_both_ways_whatever_is_recommended(self):
         self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Very large\*\*: name the missing parts and what builds on each, and set the full path and dividing side by side")
@@ -172,10 +172,25 @@ class TheCommand(unittest.TestCase):
         self.assertIn("run the final review once more", once)
 
     def test_the_report_leaves_nothing_out(self):
-        self.assertIn("Read `.claude/commands/_light-close.md` and do what it says", section(LIGHT, "Step 6: Close and Report"))
+        self.assertIn("Read `.claude/commands/_light-close.md` and do it to its end", section(LIGHT, "Step 6: Close and Report"))
         report = section(CLOSE, "2. Report")
         for sign in ("every finding of the final review and what became of it", "every departure", "**Not checked**", "not from memory"):
             self.assertIn(sign, report)
+
+    def test_the_border_is_the_approved_plan(self):
+        self.assertRegex(section(LIGHT, "Step 4: Build"), r"those of the approved plan\. A file outside is needed for the agreed behaviour: name it under Departures, with the reason")
+        self.assertRegex(PLAN, r"compares the change with this list as it was approved: each file by its whole path, none in words")
+        self.assertRegex(section(CLOSE, "2. Report"), r"every file added since the approval, by the script's lines")
+
+    def test_a_repair_that_another_check_forbids_is_the_users_to_decide(self):
+        self.assertRegex(section(LIGHT, "Step 5: The Final Review"), r"Another check forbids the repair: find one that satisfies both\. None: the finding stays open and is the user's to decide, with both checks named")
+
+    def test_what_stops_the_changed_action_has_its_place_from_the_scout_to_the_retelling(self):
+        self.assertIn("\n### What Stops It\n", read(".claude", "commands", "_research-report.md"))
+        self.assertIn("\n- **What stops it**: ", SCOUT)
+        self.assertRegex(section(SCOUT, "3. Go Through the Points"), r"What stops the changed action, and the request does not say whether it goes on, is always an Open Point")
+        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Numbered lines\*\*\. First, always: what stops the changed action today \(What Stops It\), and what still will")
+        self.assertRegex(section(PLAN, "The Check"), r"each line of its What Stops It is settled in Task or Answers")
 
     def test_the_pull_request_is_asked_and_the_review_after_it_follows_the_settings(self):
         hand_over = section(CLOSE, "3. Hand Over")
@@ -185,7 +200,14 @@ class TheCommand(unittest.TestCase):
 
     def test_the_end_is_committed_before_the_squash(self):
         close = section(CLOSE, "1. Close")
-        self.assertRegex(close, r"(?s)Between 2\.5 and 3:.*\*\*Status\*\* `Complete`.*a change spec that this task built.*Commit both")
+        self.assertRegex(close, r"(?s)light-step\.py check .*### Checks not run.*\*\*Status\*\* `Complete`.*a change spec that this task built.*Commit both.*wip-commits\.py squash workspace")
+
+    def test_the_summary_has_the_headings_of_the_full_path(self):
+        """Later work and the pull request read them; the close names them itself, so that nothing has to be opened for it."""
+        form = read(".claude", "commands", "frg", "finalize.md").split("## PHASE 1.4", 1)[1].split("## PHASE 1.5", 1)[0]
+        headings = re.findall(r"(?m)^   (### .+)$", form)
+        self.assertGreaterEqual(len(headings), 9)
+        self.assertEqual([h for h in headings if f"`{h}`" not in section(CLOSE, "1. Close")], [])
 
     def test_the_state_stands_in_the_file(self):
         rules = section(LIGHT, "What Holds to the End")

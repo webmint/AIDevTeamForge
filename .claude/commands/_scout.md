@@ -26,6 +26,7 @@ Find:
 - **What exists** and how it works today; each value and each write that the request touches is followed to where it ends: who calls it, what stores it, what shows it, what leaves the system with it
 - **What is missing**, and what would have to know it once it exists: that is where most of the work hides
 - **What must change**, by area: the same change at every place, or each its own judgement
+- **What stops it**: each check or state that today refuses, disables or hides the action that the request changes; for each, whether the request says that it goes on
 - **Registered definitions**: when `canonicalSources` is set in `.claude/quality-profile.json`, the registry row of each concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`; never read whole); when unset, say there is no registry
 - **Near duplicates**: code that already does the same under another name or in another layer. Name each one: a spec that builds it again is the defect this search exists to prevent
 - **Repeated blocks**: several statements, in the same order and doing the same logic, repeated inside the functions of a file whose functions the new code would sit beside or copy, with no shared definition of the whole block (a shared helper for one step does not count). Count the copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files <that file>`, or a search for the block's most distinctive line when that command lists no group for it or fails. A one-line idiom and a one-entry registration are not blocks
@@ -41,7 +42,7 @@ Look for each point in the code found and in code that already does such work (a
 - **Missing**: the searches that found nothing
 - **Not concerned**: this project has no such case
 
-Add a point that the code raises and the list lacks. Open Points are all of them except those that are:
+Add a point that the code raises and the list lacks. What stops the changed action, and the request does not say whether it goes on, is always an Open Point. The others are too, except those that are:
 - not concerned;
 - settled: the request, `constitution.md`, `CLAUDE.md` or `.claude/rules/` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into the findings);
 - empty: no answer would change what the user gets, what is built or what somebody has to arrange.

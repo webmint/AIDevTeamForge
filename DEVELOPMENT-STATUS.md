@@ -85,7 +85,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
 - `rules-for.py` picks the constitution's sections for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them.
-- `light-step.py` writes the rules for the files of a light task's step and compares the changed files with its plan.
+- `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
@@ -110,7 +110,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
 - `rules-inject.py` gives writing and reviewing agents the constitution's rules for their files when they start.
-- `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty.
+- `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty; after a compaction it tells a light task to read its page and rules again.
 - `forge_config.py` reads the project config for the others, `light_task.py` the page of the light task under way, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
 
@@ -150,5 +150,5 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 ## Open list
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
-- `/frg:light` as released: no finished run is recorded yet; the finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
+- `/frg:light`: one finished run of nearly the released text ($45, 142 minutes, closed under a budget ceiling with open findings); the repairs that followed it have no finished run. Four more finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
 - No end-to-end run of the whole flow is recorded for each project type.

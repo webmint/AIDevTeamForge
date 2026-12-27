@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # The Door: Where Work Starts
 
-Read by the main session when somebody names work to be done (a ticket, a request in words, a part of a divided one, going on), and by `/frg:light` for a directory it is given. Say in one line which way it is and why, then go.
+Read when somebody names work to be done (a ticket, a request in words, a part of a divided one, going on), and by `/frg:light` for a directory. Say in a line which way and why, then go.
 
 ## 1. What Is There Already
 
@@ -36,7 +36,7 @@ The first line that fits decides. The branch holds a light plan without the user
 3. **Something does not do what it was built to do**: `/frg:fix`.
 4. **Everything else**, large or small: `/frg:light "<the user's words>"`.
 
-Start a command with the Skill tool, not by reading its file: only an invoked command comes back after a compaction. A question is answered and starts nothing; when it is unclear whether work is wanted, ask once.
+Start a command with the Skill tool, not by reading its file: only an invoked command comes back after a compaction. A question starts nothing; when it is unclear whether work is wanted, ask once.
 
 ## 3. The Full Path
 
@@ -45,9 +45,9 @@ Start a command with the Skill tool, not by reading its file: only an invoked co
 
 ## 4. The Scale
 
-By the product files that a task changes or creates, without tests, documents, generated files, migrations and scripts.
+By the product files changed or created, without tests, documents, generated files, migrations and scripts.
 
-| Class | Files | Way |
+| Class | Changed in the end | Way |
 |---|---|---|
 | small | up to 5 | light |
 | middle | up to 25 | light |
@@ -56,4 +56,4 @@ By the product files that a task changes or creates, without tests, documents, g
 
 **A foundation is missing** when the code has it in no form, not even one that the request changes, and most of the rest of the request builds on it; it comes first. A part usable alone, for which the rest need not wait, is none: a task of its own; the scale judges the rest.
 
-**A scout's count** names fewer files than are changed in the end: from 30 named files on the task is very large.
+**The files a scout names** are a lower number, not in the table: from 30 named on the task is very large, below it the way is light. A plan's files count as changed.
