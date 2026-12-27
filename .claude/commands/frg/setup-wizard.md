@@ -291,7 +291,7 @@ Used by `/frg:decompose`. "Does work in this workspace span other repositories (
 
 ## STEP 3: Generate Configuration Files
 
-Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, an agent in `.claude/agents/` that differs from its baseline (one question for all of them), `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it, and its baseline (3.1.1, 3.2.1). An existing `.claude/settings.json` is merged, never replaced: the user's keys stay, and what 3.3 names is added (without the Forge hooks the push and review guards do not run). An existing `.claude/project-config.json` gives the defaults of the questions (`PROJECT_MODE` comes from 0.5 again), and its other keys stay; an existing `.claude/quality-profile.json` is kept.
+Based on detection + user answers, generate ALL of the following files. Read each template from `.claude/templates/`, fill in the placeholders, and write the output files. When any of these already exists — `CLAUDE.md`, an agent in `.claude/agents/` that differs from its baseline (one question for all of them), `.claude/memory/MEMORY.md`, a `constitution.md` with no `to populate_` line — warn and ask before overwriting it; a no keeps it, and its baseline (3.1.1, 3.2.1). `CLAUDE.md` and `AGENTS.md` are one file through a link: ask too, then leave the team's text in `AGENTS.md` as a plain file and write `CLAUDE.md` as another. An existing `.claude/settings.json` is merged, never replaced: the user's keys stay, and what 3.3 names is added (without the Forge hooks the push and review guards do not run). An existing `.claude/project-config.json` gives the defaults of the questions (`PROJECT_MODE` comes from 0.5 again), and its other keys stay; an existing `.claude/quality-profile.json` is kept.
 
 ### 3.1: Generate CLAUDE.md
 
@@ -315,7 +315,7 @@ Replace ALL placeholders:
 - `{{SOURCE_ROOT}}` — `.` for standalone projects, or the inner folder name for wrapper mode (e.g., `client-project`)
 - `{{WRAPPER_MODE_SECTION}}` — for wrapper projects, include the Wrapper Mode section (see below). For standalone projects, replace with empty string.
 - `{{PROJECT_STRUCTURE}}` — generate a tree of the actual project structure (scanning SOURCE_ROOT)
-- `{{DEV_COMMANDS}}` — actual dev/build/test/lint commands from package.json scripts (from SOURCE_ROOT)
+- `{{DEV_COMMANDS}}` — actual dev/build/test/lint commands from `package.json` scripts, `Makefile`, `pyproject.toml` (from SOURCE_ROOT), no placeholders
 - `{{AGENT_LIST}}` — list of agents generated for this project
 - `{{COMMIT_ATTRIBUTION}}` — commit attribution rule based on Question 6 answer:
   - **If No (default)**: replace with:
@@ -349,13 +349,15 @@ This workspace wraps a client-owned project. Claude artifacts live here; source 
 4. **File paths** in specs and tasks use workspace-relative paths (e.g., `{{SOURCE_ROOT}}/src/components/Button.tsx`)
 ```
 
-Fill the commands section with REAL commands from the project's `package.json` scripts (or `Makefile`, `pyproject.toml`, etc.). Do NOT use placeholder commands.
-
 **Greenfield note**: If no scripts exist yet (empty `package.json`), generate sensible defaults based on the chosen framework and build tool (e.g., `vite dev`, `vitest`, `eslint .`). Mark them with a comment: `<!-- default, update after scaffolding -->`. Use this same token on **every** text that describes something the scaffolding feature has not created yet: planned paths and structure in `PROJECT_PATHS` and `PROJECT_STRUCTURE` (in `project-config.json` and wherever they are substituted: `CLAUDE.md`, the agents' Project Paths), and planned commands in `DEV_COMMANDS`. One token everywhere lets `/frg:finalize` find and replace all of them once the scaffolding has landed (Phase 2.5).
 
 ### 3.1.1: Save CLAUDE.md Baseline
 
 For the three-way merge of `update.sh`, save the template with all placeholders substituted (the values of 3.1), **without** project-specific sections, to `.claude/.baseline/CLAUDE.md`.
+
+### 3.1.2: The Team's AGENTS.md
+
+Claude Code reads no `AGENTS.md` beside a `CLAUDE.md`. Run `python3 scripts/forge/agents-md.py` and write what it prints: a line for `CLAUDE.md` at its end, under `## Project Instructions` (not into the baseline; into a kept `CLAUDE.md` after a yes), the new files as printed. Read each `AGENTS.md` against `CLAUDE.md` and `.claude/rules/forge.md`; the summary lists every contradiction, and you change neither side.
 
 ### 3.2: Generate Agents
 
@@ -403,10 +405,7 @@ For each agent:
 
 ### 3.2.1: Save Agent Baselines
 
-Save a **baseline** of each generated agent: the template with placeholders filled, without project-specific additions:
-1. Read the original template from `.claude/templates/agents/[name].template.md`
-2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.2)
-3. Save the result to `.claude/agents/.baseline/[name].md`
+Save each agent's **baseline**, its template with the values of 3.2 and without project-specific additions, to `.claude/agents/.baseline/[name].md`.
 
 ### 3.3: Generate settings.json
 
@@ -461,19 +460,13 @@ For **greenfield projects**: Create the stubs. The tech-writer agent will popula
 
 ### 3.7: Wrapper Mode Setup (wrapper only)
 
-If wrapper mode is active, perform these additional steps:
+1. **Add inner folder to .gitignore**: append the line `[SOURCE_ROOT]/` to the wrapper's `.gitignore` (create it when missing), so that the wrapper repo does not track it.
 
-1. **Add inner folder to .gitignore**: Append `[SOURCE_ROOT]/` to the wrapper's `.gitignore` file (create `.gitignore` if it doesn't exist). This prevents the wrapper repo from tracking the inner project's files.
-   ```
-   # Inner project (separate git repo)
-   [SOURCE_ROOT]/
-   ```
-
-2. **Check for inner project's .claude/**: If the inner project already has a `.claude/` directory, warn the user: "The inner project at `[SOURCE_ROOT]/` already has its own `.claude/` directory. This wrapper's `.claude/` will take precedence for Claude Code running in the wrapper root."
+2. **Check for inner project's .claude/**: when it has one, tell the user that in a session started in the wrapper root this wrapper's `.claude/` takes precedence.
 
 ### 3.8: Write Project Config
 
-Write `.claude/project-config.json` containing **all** template variable values used during generation. This file is read by `update.sh` to apply placeholder substitution when updating agents and CLAUDE.md in future template updates.
+Write `.claude/project-config.json` containing **all** template variable values used during generation. `update.sh` fills the placeholders of agents and `CLAUDE.md` from it.
 
 The keys must be the exact placeholder names (without `{{ }}`). Example:
 
@@ -524,10 +517,8 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
 
 **Detecting DEFAULT_BRANCH**: Use this cascade during Step 1:
 1. `git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null` → parse branch name
-2. Check if `main` exists: `git show-ref --verify --quiet refs/heads/main`
-3. Check if `master` exists: `git show-ref --verify --quiet refs/heads/master`
-4. Check if `develop` exists: `git show-ref --verify --quiet refs/heads/develop`
-5. If none found, default to `main`
+2. The first of `main`, `master`, `develop` that `git show-ref --verify --quiet refs/heads/<name>` finds
+3. None: `main`
 
 **Required keys**: `PROJECT_NAME`, `PROJECT_TYPE`, `FRAMEWORK`, `LANGUAGE`, `BUILD_TOOL`, `BUILD_COMMAND`, `TYPE_CHECK_COMMAND`, `LINT_COMMAND`, `SOURCE_ROOT`, `PROJECT_MODE`, `ARCHITECTURE`, `ERROR_HANDLING`, `API_LAYER`, `STATE_MANAGEMENT`, `STYLING`, `MONOREPO_TOOL`, `TESTING`, `PROJECT_PATHS`, `PROJECT_STRUCTURE`, `DEV_COMMANDS`, `AGENT_LIST`, `WRAPPER_MODE_SECTION`, `COMMIT_ATTRIBUTION`, `MODEL_THINK`, `MODEL_DO`, `MODEL_VERIFY`, `AC_VERIFICATION`, `AC_VERIFICATION_URL`, `AC_VERIFICATION_API_BASE`, `DEFAULT_BRANCH`, `TYPE_SAFETY_RULES`.
 
@@ -578,6 +569,10 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 - Inner project added to .gitignore
 - Both repositories get commits: the workflow's in the wrapper, WIP commits in the inner one, squashed into `[TICKET-ID] - Description` at the end
 - You push both
+
+### AGENTS.md (when there is one):
+- Loaded through: [the lines and files of 3.1.2]
+- Contradicts Forge's rules: [both texts with their files; Claude may follow either until you decide which holds | none]
 
 ### Next Steps:
 1. Review the generated files, adjust if needed, and commit them with the installed .claude/ and scripts/forge/ (the audit counts code older than that commit as old)

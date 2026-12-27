@@ -122,8 +122,13 @@
     "files": {
       ".mcp.json": {
         "strategy": "union_keys",
-        "description": "Union of mcpServers keys — add new template servers, keep existing project servers",
-        "mergeKey": "mcpServers"
+        "description": "Union of mcpServers keys — add new template servers, keep existing project servers; an entry that is one of `replaces`, which Forge wrote earlier, becomes the template's",
+        "mergeKey": "mcpServers",
+        "replaces": {
+          "context7": [
+            { "command": "npx", "args": ["-y", "@upstash/context7-mcp@latest"] }
+          ]
+        }
       },
       ".gitignore": {
         "strategy": "union_lines",
