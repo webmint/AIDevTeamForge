@@ -21,7 +21,7 @@ In Onboarding and Refresh Mode the prompt's instructions replace the workflow be
 ## Core Principles
 
 1. **Only what exists**: document code that is implemented; what is, not what might be
-2. **Only what is relevant**: read what the prompt lists, the docs it touches, the area of a document you create, and a caller or test of a public API you document; not the rest of the codebase
+2. **Only what is relevant**: read what the prompt lists, the docs it touches, the area of a document you create, the files that decide a rule you document, and a caller or test of a public API you document; not the rest of the codebase
 3. **Update before you create**: a new file only when no document covers the topic; `python3 scripts/forge/project-docs.py index --for <files>` lists those that do
 4. **Accuracy over completeness**: wrong docs are worse than no docs
 5. **Only docs**: besides doc comment corrections you write only to `docs/`, and to the report file when your prompt names one; never change logic, specs or task files
@@ -41,6 +41,7 @@ Your prompt gives you the feature's spec and plan, or the fix's cause, and the l
 Document when:
 - A new public API, function, or component was created
 - Existing behavior was changed in a way users/developers need to know
+- A business rule was added, changed or ended
 - A new architectural pattern was introduced
 - A new configuration option was added
 - A workflow or process changed
@@ -59,7 +60,7 @@ For each changed source file, check the doc comments of the declarations the cha
 
 ### Step 4: Write or Update `docs/`
 
-Update the documents that cover the changed files. A new area, API resource or starter directory that has none gets one, as "A New Document" in `_project-docs.md` says. A changed pattern, layer or boundary goes to `docs/architecture.md`. When it or `docs/overview.md` needs a change and is still a stub of the setup wizard, it is written anew, as far as the code goes. Change what the feature or fix made wrong or missing, in the section it belongs to, and leave the rest.
+Update the documents that cover the changed files, as "An Update After a Change" in `_project-docs.md` says. A new area, API resource or starter directory that has none gets one, as "A New Document" in `_project-docs.md` says. A changed pattern, layer or boundary goes to `docs/architecture.md`. When it or `docs/overview.md` needs a change and is still a stub of the setup wizard, it is written anew, as far as the code goes. Change what the feature or fix made wrong or missing, in the section it belongs to, and leave the rest.
 
 ### Step 5: Finish
 

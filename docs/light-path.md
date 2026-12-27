@@ -63,7 +63,7 @@ For very large work you always see the missing parts, what builds on each, and b
 
 `specs/<directory>/light-plan.md` holds the request, the facts found, your answers, the plan, how far the work is (**Next**) and the outcome of each finding. It also names the rules that are read again before any code. After a compaction a hook tells the session to read the page and the rules again before anything else ([machine checks](machine-checks.md#rules-check)).
 
-Those rules cost context. In one project they were 51,000 tokens, read again after each compaction, because no section of its constitution said which folders it is for. `Applies to:` lines (`/frg:constitute` proposes them) make each step read only what holds for its plan; `python3 scripts/forge/rules-for.py sizes` shows what each section weighs.
+They are the constitution's rules and those of the [area documents](machine-checks.md#rules-delivery) for the files of the plan. They cost context. In one project they were 51,000 tokens, read again after each compaction, because no section of its constitution said which folders it is for. `Applies to:` lines (`/frg:constitute` proposes them) make each step read only what holds for its plan; `python3 scripts/forge/rules-for.py sizes` shows what each section weighs.
 
 After a compaction or in a new session the work goes on from the page: name the task again, or type `/frg:light specs/<directory>`. When it came from a ticket, the ticket is read again; what changed there since is put to you. When the context fills up, Claude Code compacts it by itself and the session goes on; you are not asked for anything (see [machine checks](machine-checks.md#context-guard)).
 

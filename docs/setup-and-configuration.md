@@ -260,7 +260,7 @@ From 50 source files on, `/frg:onboard` keeps the run in files, so that the prom
 
 ### How a new document is written
 
-`/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize` and `/frg:fix` create a document in the same way. The agent reads the area's types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided, and searches for the callers. Then it goes through the earlier documents of the area, deleted ones included: each pitfall, reason and constraint whose code still exists is checked in the code and kept, a false one is dropped, and one that the code neither confirms nor refutes becomes a "Not known" line. For a pinned dependency or a rule switched off it looks for the reason there and in the git history. What it did not read, it names in the document. A new area gets a line in `docs/overview.md`, a shared library also a link from `docs/architecture.md`, and a new API resource a document of its own.
+`/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize` and `/frg:fix` create a document in the same way. The agent reads the area's types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided, also outside the area's own folder, and searches for the callers. Then it goes through the earlier documents of the area, deleted ones included: each pitfall, reason and constraint whose code still exists is checked in the code and kept, a false one is dropped, and one that the code neither confirms nor refutes becomes a "Not known" line. For a pinned dependency or a rule switched off it looks for the reason there and in the git history. What it did not read, it names in the document. A new area gets a line in `docs/overview.md`, a shared library also a link from `docs/architecture.md`, and a new API resource a document of its own.
 
 ### Where a document goes
 
@@ -272,8 +272,10 @@ Documents you already have stay where they are: an area that has one gets no sec
 
 Every document Forge writes under `docs/` (overview, architecture, features, API, guides) has the same shape, so that an agent finds the right one and the right section without reading the rest:
 
-- **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
+- **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes, the file that decides each of its rules among them. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
 - **Seven sections, always in this order**: Behaviour, Contracts, Rules, Flow, Extend and reuse, Pitfalls, Not here. An empty one says `None found.` "Not here" lists what the code does not do and what the writer could not establish, so look there for questions to answer yourself.
+
+**Rules** holds the business rules of the area, one sentence each with the place in the code that decides it: what must always or never hold, how a figure is calculated, what is refused and when, who may do what. The technical boundaries follow. The writer looks for them in every refusal, constraint, calculation, change of state, permission check and limit, and after a change asks which rule it added, altered or ended. Agents that change or review a file of the area [get this section when they start](machine-checks.md#rules-delivery). It says what the code does, not what somebody has confirmed, so read it once: a mistake in the code stands there as a rule.
 
 A document without the header is in free form and stays valid: every command still finds and reads it, by its name, title and the file names in it. `/frg:refresh-docs --convert` rewrites such documents in the structure after asking you which.
 

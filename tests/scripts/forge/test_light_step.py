@@ -228,6 +228,24 @@ class LightStep(unittest.TestCase):
         self.assertEqual((done.returncode, "**Base**" in done.stderr), (2, True))
         self.assertEqual(self.run_it("rules", "specs/001-a", "7").returncode, 2)
 
+    def test_the_rules_of_area_documents_are_among_them_and_need_no_file_per_step(self):
+        for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-checks.md"):
+            self.write(f".claude/commands/{name}", "x\n")
+        self.write("constitution.md", "## 2. A\n\n- GENERAL\n")
+        for name, source in (("orders", "src/orders.ts"), ("web", "web/a/b.vue")):
+            self.write(f"docs/{name}.md", f"# T\n\n**Covers**: x\n**Sources**: `{source}`\n**Entry points**: none\n\n## Rules\n\n- {name}-RULE\n")
+        folder = os.path.join(self.root, "scripts", "forge")
+        os.makedirs(folder)
+        for name in os.listdir(os.path.join(REPO, "scripts", "forge")):
+            if name.endswith(".py"):
+                shutil.copy(os.path.join(REPO, "scripts", "forge", name), folder)
+        for step in ("1", "2"):
+            self.assertIn(f"it holds every rule for step {step}", self.run_it("rules", "specs/001-a", step).stdout)
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
+            rules = handle.read()
+        self.assertLess(rules.index("GENERAL"), rules.index("- orders-RULE"))
+        self.assertIn("- web-RULE", rules)
+
     def test_the_rules_are_those_of_the_step_and_every_shared_part(self):
         os.makedirs(os.path.join(self.root, ".claude", "commands"))
         for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-checks.md", "_source-repo.md"):

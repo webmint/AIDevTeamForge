@@ -84,7 +84,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
-- `rules-for.py` picks the constitution's sections for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them.
+- `rules-for.py` picks the constitution's sections and the rules of the area documents for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them.
 - `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
@@ -109,7 +109,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
 - `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
-- `rules-inject.py` gives writing and reviewing agents the constitution's rules for their files when they start.
+- `rules-inject.py` gives writing and reviewing agents the rules of the constitution and of the area documents for their files when they start.
 - `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty; after a compaction it tells a light task to read its page and rules again.
 - `forge_config.py` reads the project config for the others, `light_task.py` the page of the light task under way, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.

@@ -143,6 +143,43 @@ class Claims(Case):
             self.assertEqual(code, 0, f"{line}: {out}")
 
 
+class RuleSources(Case):
+    """The file that decides a rule is one of the document's sources."""
+
+    def with_rules(self, *lines, sources="`src/auth/`"):
+        text = (HEADER + BODY).replace("## Rules\n\nNone found.", "## Rules\n\n" + "\n".join(lines))
+        self.write(DOC, text.replace("`src/auth/`", sources, 1))
+
+    def test_check_tells_and_stamp_refuses_until_the_file_is_a_source(self):
+        rule = "- A cart holds one kind of thing — `cart` (`src/cart/cart.ts`)"
+        self.with_rules(rule, rule)
+        line = f"{DOC}:17: no source: src/cart/cart.ts decides a rule; add it to **Sources**\n"
+        code, out, _ = self.run_docs("check")
+        self.assertEqual((code, out.count("no source:")), (0, 1), "an older document stays valid")
+        self.assertIn(line, out)
+        self.assertIn(" 0 problems", out)
+        code, out, _ = self.run_docs("stamp", DOC)
+        self.assertEqual(code, 1)
+        self.assertIn(line, out)
+        self.assertNotIn("**Checked**", self.text())
+        self.with_rules(rule, sources="`src/auth/`, `src/cart/cart.ts`")
+        self.assertEqual(self.run_docs("stamp", DOC)[:2], (0, f"{DOC}: checked\n"))
+
+    def test_what_decides_no_rule_is_no_source(self):
+        self.with_rules("- A name is trimmed — `login` (`src/auth/service.ts`)", "- A rule without a place",
+                        "- `src/auth/` never imports `src/cart/cart.ts`", "- Money: [cart](cart.md)")
+        self.write("docs/features/cart.md", "# Cart\n")
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+        self.with_rules("- A limit — `src/cart/cart.ts:1`")
+        self.assertIn("no source: src/cart/cart.ts", self.run_docs("check")[1])
+
+    def test_other_sections_and_the_architecture_may_name_any_file(self):
+        rule = "`cart` (`src/cart/cart.ts`)"
+        self.write(DOC, self.text().replace("## Flow\n\nNone found.", f"## Flow\n\n{rule}"))
+        self.write("docs/architecture.md", HEADER + BODY.replace("## Rules\n\nNone found.", f"## Rules\n\n{rule}"))
+        self.assertNotIn("no source", self.run_docs("check")[1])
+
+
 class LinksBetweenDocuments(Case):
     """Documents written together link to each other before all of them are there."""
 
@@ -282,6 +319,15 @@ class Index(Case):
         self.assertTrue(self.run_docs("index", "--for", "src/auth/deleted.ts")[1].startswith(DOC))
         self.assertTrue(self.run_docs("index", "--for", "src")[1].startswith(DOC))
         self.assertEqual(self.run_docs("index", "--for", "src/authority.ts")[1], "no document: src/authority.ts\n")
+
+    def test_an_uncovered_file_is_shown_beside_the_documents_with_a_source_there(self):
+        self.write("src/cart/tax.ts", "export const tax = 1;\n")
+        header = HEADER.replace("`src/auth/`", "`src/cart/cart.ts`")
+        for name in ("docs/features/cart.md", "docs/api/cart.md", "docs/architecture.md"):
+            self.write(name, header + BODY)
+        self.assertEqual(self.run_docs("index", "--for", "src/cart/tax.ts")[1],
+                         "no document: src/cart/tax.ts | beside sources of: docs/features/cart.md, docs/api/cart.md\n")
+        self.assertEqual(self.run_docs("index", "--for", "src/new/a.ts")[1], "no document: src/new/a.ts\n")
 
     def test_free_form_documents_still_work(self):
         old = "# Cart\n\n## Overview\nKeeps the lines of an order.\n\nSee `totals.ts` and `gone/x.ts`.\n"

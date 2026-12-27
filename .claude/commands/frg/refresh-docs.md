@@ -82,11 +82,11 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 4. Filter out non-source files from the combined list: remove `node_modules/`, `dist/`, `build/`, `.git/`, lock files, binary files, `.claude/`, `specs/`, `docs/`.
 
-5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop. A problem `check` printed (a path or symbol that is gone, a missing section) is a change to make too: its document joins the scope.
+5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop. A problem `check` printed (a path or symbol that is gone, a missing section) and a `no source:` line are a change to make too: its document joins the scope.
 
 ### 1.3: Map to Documents
 
-`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document, and the uncovered ones by module or area; a file for which it prints only the overview or the architecture is uncovered too, without such a line. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
+`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document. An uncovered file with `beside sources of:` goes to the document there whose area it works for (look who calls it), marked "add to its Sources"; group the others by module or area; a file for which it prints only the overview or the architecture is uncovered too, without such a line. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
 - It holds a behaviour or an API that others use: a new document, at the place that `python3 scripts/forge/project-docs.py place <its files>` prints (a part in `<>`: name it). `exists: <document>` below it: group the files under that document instead, marked "add to its Sources".
 - It is too small for a document: a line in the document that the section names.
 
@@ -165,7 +165,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 
 ## Instructions
 1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
-2. Correct what the changes made false in the document, add what they brought (public APIs, rules, flows, pitfalls), and remove what is gone; what is still accurate stays as it is
+2. Correct what the changes made false in the document, add what they brought (rules, public APIs, flows, pitfalls), and remove what is gone, as `_project-docs.md` → "An Update After a Change" says; what is still accurate stays as it is
 3. Create each new document that is yours as `_project-docs.md` → "A New Document" says. An area too small for one gets only its line
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead

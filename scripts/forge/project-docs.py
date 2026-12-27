@@ -24,8 +24,9 @@ Usage:
   python3 scripts/forge/project-docs.py index [--for <path> ...] [--root <dir>]
       One line per document: path, what it covers, sources, entry points, and `stale` when a source changed after the
       document was last checked. With `--for`: only the documents that cover one of the paths (a file or a directory),
-      then one `no document: <path>` line per path that none covers. The project's other documents come last: those
-      whose text names one of the paths, or without `--for` only how many there are.
+      then one `no document: <path>` line per path that none covers, with the documents of areas that have a source file
+      in the same directory (`| beside sources of: <doc>, ...`). The project's other documents come last: those whose
+      text names one of the paths, or without `--for` only how many there are.
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
       for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
@@ -37,11 +38,18 @@ Usage:
       The documents deleted from `docs/` within the last year, newest first, each with its title, its length and the
       command that prints its text. Placeholders are left out.
   python3 scripts/forge/project-docs.py check [<doc> ...] [--root <dir>]
-      The problems of every document (or of those named), then the stale ones with the source files that changed.
+      The problems of every document (or of those named), then the stale ones with the source files that changed, and
+      the lines of a Rules section whose deciding file is in no source of the document (`no source: `, information).
   python3 scripts/forge/project-docs.py stamp <doc> ... [--root <dir>]
       Checks each document and writes its `**Checked**` line; a document with a problem is not written, and one that is
       not under `docs/` is refused. A link to a document that does not exist is printed and does not hold the line back:
       documents written together link to each other before all of them are there. `check` counts it as a problem.
+      A `no source: ` line does hold it back: whoever stamps can add the file to Sources. In `check` it is information, so
+      that a document stamped before this rule stays valid.
+
+The document of an area is every one with the header except the overview and the architecture; `rules-for.py` delivers
+its Rules to the agents that change its sources. A line there names what decides the rule as `` `symbol` (`path`) `` or
+`` `path:12` ``; when that file is in no source, neither the delivery nor `stale` would notice a change of it.
 
 Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
 does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
@@ -61,13 +69,14 @@ formats Forge wrote before is printed as `free form, by an older Forge`; any oth
 Paths in a document are relative to the project root. In a wrapper project (`SOURCE_ROOT` in project-config.json) a path
 relative to the source root is accepted too, and git runs in the repository the source belongs to.
 
-Exit codes: 0 no problems (stale and free form are information), 1 problems, 2 a usage or git error.
+Exit codes: 0 no problems (stale, `no source` and free form are information), 1 problems, 2 a usage or git error.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
 import argparse
 import datetime
+import fnmatch
 import functools
 import hashlib
 import itertools
@@ -214,6 +223,7 @@ class Project:
         except quality_profile.ProfileError as exc:
             raise DocsError(str(exc)) from exc
         self._blobs: Dict[str, str] = {}
+        self._absolute: Dict[str, str] = {}
 
     # -- where documents are
 
@@ -226,12 +236,17 @@ class Project:
         """The project's own documents: every other one under `docs/`."""
         return self._scan[1]
 
-    @functools.cached_property
-    def _scan(self) -> Tuple[List[Doc], List[Doc]]:
+    def _pages(self) -> List[str]:
+        """The `.md` files under `docs/`."""
         found = []
         for folder, dirs, files in os.walk(os.path.join(self.root, "docs")):
             dirs[:] = [d for d in dirs if d != "node_modules" and not d.startswith(".")]
             found += [self.shown(os.path.join(folder, f)) for f in files if f.endswith(".md") and not f.startswith(".")]
+        return sorted(found)
+
+    @functools.cached_property
+    def _scan(self) -> Tuple[List[Doc], List[Doc]]:
+        found = self._pages()
         placed = [path for kind in self.places for path in sorted(found) if self.kind(path) == kind]
         ours, others = [self.read(path) for path in placed], []
         for path in sorted(set(found) - set(placed)):
@@ -426,9 +441,11 @@ class Project:
     def absolute(self, path: str) -> str:
         """As `locate`; a path that does not exist (a deleted file) is taken from the base that still has the longest
         part of it, the project root when both have none."""
-        found = self.locate(path)
-        if found:
-            return found
+        if path not in self._absolute:
+            self._absolute[path] = self.locate(path) or self._planned(path)
+        return self._absolute[path]
+
+    def _planned(self, path: str) -> str:
         def known(base: str) -> int:
             parts = os.path.normpath(path).split(os.sep)
             return max((n for n in range(len(parts)) if n and os.path.isdir(os.path.join(base, *parts[:n]))), default=0)
@@ -498,6 +515,60 @@ class Project:
             changed.update(self.shown(os.path.join(repo, name))
                            for name in git_read.changed_paths(repo, base, "--", rel) + git_read.untracked(repo, rel))
         return sorted(changed)
+
+    # -- documents of areas and their rules
+
+    def is_area(self, doc: Doc) -> bool:
+        kind = self.kind(doc.path)
+        return len(doc.fields) > (0 if kind else 1) and bool(doc.sources) and kind not in ("overview", "architecture")
+
+    def areas(self) -> List[Doc]:
+        """The documents of areas, by path. Runs no git: the rules delivery calls it in a hook."""
+        found = []
+        for path in self._pages():
+            doc = self.read(path)
+            if self.is_area(doc):
+                found.append(doc)
+        return found
+
+    def touches(self, doc: Doc, path: str) -> bool:
+        """Whether work on this path is work on the document's sources: a file must be one of them or lie in one; a folder
+        or a pattern (`src/**/*.ts`), as a plan may name them, may also hold one."""
+        fixed = re.split(r"[*?{]", path)[0]
+        full = self.absolute(path if fixed == path else os.path.dirname(fixed) or ".")
+        sources = [self.absolute(source) for source in doc.sources]
+        if inside(full, sources):
+            return True
+        if fixed == path:
+            return os.path.isdir(full) and overlap(full, sources)
+        ending = path[len(os.path.dirname(fixed)):].lstrip("/").replace("**/", "*")
+        return any(source.startswith(full + os.sep) and (os.path.isdir(source) or fnmatch.fnmatch(source[len(full) + 1:], ending))
+                   for source in sources)
+
+    def beside(self, full: str) -> List[str]:
+        """The documents of areas with a source file in the directory of this one."""
+        return [doc.path for doc in self.documents() if self.is_area(doc) and any(
+            os.path.isfile(source) and os.path.dirname(source) == os.path.dirname(full) for source in map(self.absolute, doc.sources))]
+
+    def unsourced(self, doc: Doc) -> List[str]:
+        """A line for each file that decides a rule and is in no source of the document."""
+        rules = next((s for s in spec_refs.split_sections(doc.text) if s.title == "Rules"), None)
+        if not rules or not self.is_area(doc):
+            return []
+        sources = [self.absolute(source) for source in doc.sources]
+        found: Dict[str, str] = {}
+        for number, line in self._prose(doc):
+            if not rules.first <= number < rules.first + len(rules.body):
+                continue
+            code = spec_refs.code_spans(line)
+            for i, (start, _, content) in enumerate(code):
+                cited = _PATH_RE.match(content.strip())
+                path = cited.group("path") if cited else ""
+                of_symbol = i and line[code[i - 1][1]:start] == " ("
+                full = self.locate(path) if path and (of_symbol or cited.group("start")) else None
+                if full and os.path.isfile(full) and not full.endswith(".md") and not inside(full, sources):
+                    found.setdefault(full, f"{doc.path}:{number}: no source: {path} decides a rule; add it to **Sources**")
+        return list(found.values())
 
     # -- what a document covers
 
@@ -652,7 +723,8 @@ def index(project: Project, wanted: List[str]) -> int:
         print(" | ".join(parts + (["stale"] if project.stale(doc) else [])))
     for path, full in targets.items():
         if not any(project.covers(doc, full) for doc in documents):
-            print(f"no document: {path}")
+            beside = project.beside(full)
+            print(f"no document: {path}" + (f" | beside sources of: {', '.join(beside)}" if beside else ""))
     others = project.others()
     for doc in others if targets else []:
         if any(project.names(doc, full) for full in targets.values()):
@@ -684,6 +756,8 @@ def check(project: Project, names: List[str]) -> int:
         for line in project.problems(doc) + project.unwritten(doc):
             problems += 1
             print(line)
+        for line in project.unsourced(doc):
+            print(line)
         if project.stale(doc):
             stale += 1
             changed = project.changed_files(doc)
@@ -701,7 +775,7 @@ def stamp(project: Project, names: List[str]) -> int:
     code = 0
     for name in names:
         doc = project.read(name)
-        problems = [f"{doc.path}: free form, not stamped"] if doc.free_form else project.problems(doc)
+        problems = [f"{doc.path}: free form, not stamped"] if doc.free_form else project.problems(doc) + project.unsourced(doc)
         if problems:
             code = 1
             print("\n".join(problems))

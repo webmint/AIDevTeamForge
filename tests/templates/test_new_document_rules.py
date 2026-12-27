@@ -71,6 +71,18 @@ class NewDocumentRulesTest(unittest.TestCase):
             found = [step for step in steps if all(sign in step for sign in signs)]
             self.assertEqual(len(found), 1, f"{name}: one step with {signs}")
 
+    def test_the_rules_section_asks_for_business_rules_as_sentences(self):
+        text = section(read(SHARED), "## The Rules Section")
+        for sign in ("full sentence", "One rule per line", "the symbol and the file that decide it", "Where rules hide", "one of the Sources"):
+            self.assertIn(sign, text)
+        for kind in ("refusal", "constraint", "calculation", "change of state", "permission", "limit"):
+            self.assertIn(kind, text)
+        self.assertIn("which rule did it add, alter or end?", section(read(SHARED), "## An Update After a Change"))
+
+    def test_whoever_updates_a_document_points_to_the_question(self):
+        for path in (REFRESH, FINALIZE, FIX_DOCS, TECH_WRITER, os.path.join(COMMANDS, "_light-close.md")):
+            self.assertIn("An Update After a Change", read(path), os.path.basename(path))
+
     def test_whoever_creates_a_document_points_to_the_section(self):
         for name, text in {**self.prompts, "finalize.md": section(read(FINALIZE), "## PHASE 2: Feature Documentation"),
                            "tech-writer.template.md": read(TECH_WRITER)}.items():

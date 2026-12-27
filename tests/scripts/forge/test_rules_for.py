@@ -273,6 +273,153 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(rules_for.code_files("Use Node.js and read https://x.dev/a.js", root), [])
 
 
+def document(rules, *sources):
+    header = "# T\n\n**Covers**: x\n**Sources**: " + ", ".join(f"`{s}`" for s in sources) + "\n**Entry points**: none\n"
+    return header + f"\n## Behaviour\n\nBEHAVIOUR-LINE\n\n## Rules\n\n{rules}\n\n## Flow\n\nSTEP-LINE\n"
+
+
+class AreaDocumentsTest(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        self.write("constitution.md", TEXT)
+        for path in ("src/orders/close.ts", "src/orders/lines.ts", "src/stock/count.ts", "src/new.ts", "src/orders/close.test.ts"):
+            self.write(path, "x\n")
+        self.sections = rules_for.parse(TEXT)
+
+    def write(self, rel, text):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def two_areas(self):
+        self.write("docs/orders.md", document("- An order is closed when paid \u2014 `close` (`src/orders/close.ts`)\n- ORDER-RULE without a place",
+                                              "src/orders/"))
+        self.write("docs/api/stock.md", document("- STOCK-RULE", "src/stock/count.ts"))
+
+    def block(self, *paths, **given):
+        return rules_for.render(self.sections, list(paths), given.pop("limit", 10000), self.root, **given)
+
+    def script(self, *args):
+        return subprocess.run([sys.executable, SCRIPT, *args, "--root", self.root], capture_output=True, text=True)
+
+    def test_without_an_area_document_nothing_changes(self):
+        before = self.block("src/new.ts")
+        self.assertNotIn("area", before)
+        self.write("docs/orders.md", "# Orders\n\n## Rules\n\n- FREE-FORM in `close.ts`\n")
+        self.write("docs/architecture.md", document("- LAYERS", "src/new.ts"))
+        self.write("docs/overview.md", document("- PRODUCT", "src/new.ts"))
+        self.assertEqual(self.block("src/new.ts"), before)
+        self.assertEqual(rules_for.parts_for(self.sections, ["src/new.ts"], 10000, self.root, 15), rules_for.split_parts(before))
+
+    def test_the_rules_of_the_touched_areas_follow_the_constitution(self):
+        self.two_areas()
+        out = self.block("src/orders/close.ts")
+        self.assertIn("ORDER-RULE without a place", out)
+        for absent in ("STOCK-RULE", "BEHAVIOUR-LINE", "STEP-LINE"):
+            self.assertNotIn(absent, out)
+        self.assertLess(out.index("UNIVERSAL-LINE"), out.index(rules_for.AREA_HEAD))
+        self.assertLess(out.index(rules_for.AREA_HEAD), out.index("#### docs/orders.md\n"))
+        for said in ("not confirmed by a person", "the code may be newer", "a question to the user, not a violation"):
+            self.assertIn(said, out)
+        self.assertIn("STOCK-RULE", self.block("src/stock/count.ts"), "an API document counts")
+
+    def test_uncovered_files_are_named_and_a_document_without_rules_covers(self):
+        self.two_areas()
+        self.write("docs/none.md", document("None found.", "src/new.ts"))
+        out = self.block("src/orders/close.test.ts", "src/new.ts", "src/other/a.ts", "README.md", "test/b.ts")
+        self.assertIn("In no area document, so look for their rules in the code: src/other/a.ts.\n", out)
+        self.assertNotIn("docs/none.md", out)
+
+    def test_a_file_in_two_documents_brings_both_and_a_link_one_step(self):
+        self.two_areas()
+        self.write("docs/closing.md", document("- CLOSING-RULE, see [stock](api/stock.md)", "src/orders/close.ts"))
+        self.write("docs/api/stock.md", document("- STOCK-RULE, see [far](../far.md)", "src/stock/count.ts"))
+        self.write("docs/far.md", document("- FAR-RULE", "src/far.ts"))
+        out = self.block("src/orders/close.ts", "src/orders/lines.ts")
+        order = [out.index(sign) for sign in ("- ORDER-RULE", "- CLOSING-RULE", "- STOCK-RULE")]
+        self.assertEqual(order, sorted(order), "the one with more of the files first, a linked one last")
+        self.assertNotIn("FAR-RULE", out)
+
+    def test_folders_and_patterns_of_a_plan(self):
+        self.two_areas()
+        for path, found in (("src/orders/", {"ORDER"}), ("src/", {"ORDER", "STOCK"}), ("src/stock/*.ts", {"STOCK"}),
+                            ("src/**/*.ts", {"ORDER", "STOCK"}), ("src/stock/*.sql", set()), ("src/orders/new.ts", {"ORDER"}),
+                            ("src/stock/new.ts", set())):
+            out = self.block(path)
+            self.assertEqual({name for name in ("ORDER", "STOCK") if f"- {name}-RULE" in out}, found, path)
+
+    def test_areas_have_their_own_room_and_whole_documents_are_left_out(self):
+        self.two_areas()
+        need = sum(s.tokens() for s in rules_for.select(self.sections, ["src/orders/close.ts"], 10000)[0])
+        self.assertIn("- ORDER-RULE", self.block("src/orders/close.ts", limit=need), "a full constitution leaves them their room")
+        self.write("docs/orders.md", document("- BIG " + "x" * 4 * rules_for.AREA_TOKENS, "src/orders/"))
+        out = self.block("src/orders/close.ts", "src/stock/count.ts", limit=need)
+        self.assertNotIn("- BIG", out)
+        self.assertIn("- STOCK-RULE", out)
+        self.assertIn('rules-for.py" section <document>`:\n- docs/orders.md (about', out)
+        self.assertIn("- BIG", self.block("src/orders/close.ts", limit=need + 100), "what the constitution leaves is theirs too")
+
+    def test_too_many_parts_cost_the_areas_first(self):
+        text = "## 2. A\n\n" + "".join(f"### 2.{n} S\n\n- C{n}-LINE " + "word " * 700 + "\n\n" for n in range(1, 11))
+        self.write("docs/orders.md", document("- ORDER-RULE " + "word " * 2000, "src/orders/"))
+        sections = rules_for.parse(text)
+        whole = rules_for.parts_for(sections, ["src/new.ts"], 16000, self.root, 15)
+        out = "".join(rules_for.parts_for(sections, ["src/orders/close.ts"], 16000, self.root, len(whole)))
+        self.assertNotIn("- ORDER-RULE", out)
+        self.assertIn("- docs/orders.md (about", out)
+        for n in range(1, 11):
+            self.assertIn(f"C{n}-LINE", out)
+
+    def test_a_prompt_without_files_lists_the_documents(self):
+        self.two_areas()
+        out = self.block()
+        self.assertIn("section <document>`: docs/api/stock.md, docs/orders.md.\n", out)
+        self.assertNotIn("ORDER-RULE", out)
+
+    def test_wrapper_mode_finds_a_file_named_from_both_roots_once(self):
+        shutil.rmtree(os.path.join(self.root, "src"))
+        self.write("app/.git/HEAD", "")
+        self.write("app/src/pay/a.ts", "x\n")
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "app"}))
+        self.write("docs/pay.md", document("- PAY-RULE", "app/src/pay/"))
+        for path in ("app/src/pay/a.ts", "src/pay/a.ts", "app/src/pay/new.ts"):
+            self.assertIn("- PAY-RULE", self.script("select", "--files", path).stdout, path)
+        out = self.script("select", "--files", "app/src/gone/b.ts").stdout
+        self.assertIn("in the code: app/src/gone/b.ts.\n", out)
+
+    def test_unreadable_documents_cost_no_rule_of_the_constitution(self):
+        self.two_areas()
+        self.write(".claude/project-config.json", "{")
+        out = self.block("src/orders/close.ts")
+        self.assertIn("TYPES-LINE", out)
+        self.assertIn("could not be read (", out)
+
+    def test_no_section_of_the_constitution_and_still_the_areas(self):
+        self.two_areas()
+        out = rules_for.render([], ["src/orders/close.ts"], 10000, self.root)
+        self.assertTrue(out.startswith(rules_for.MARKER + "\n"))
+        self.assertIn("- ORDER-RULE", "".join(rules_for.split_parts(out)))
+
+    def test_section_and_sizes_know_the_documents(self):
+        self.two_areas()
+        done = self.script("section", "docs/orders.md", "2.0")
+        self.assertEqual((done.returncode, "ORDER-RULE" in done.stdout, "INVARIANT-LINE" in done.stdout), (0, True, True))
+        self.assertEqual(self.script("section", "docs/gone.md").returncode, 2)
+        self.assertIn("docs/orders.md", self.script("sizes").stdout.splitlines()[-1])
+        self.assertNotIn("stock", self.script("sizes", "--files", "src/orders/close.ts").stdout)
+
+    def test_arrival_of_a_document(self):
+        self.two_areas()
+        path = os.path.join(self.root, "t.jsonl")
+        self.write("t.jsonl", json.dumps({"type": "user", "message": {"content": self.block("src/orders/close.ts")}}))
+        for name, code in (("docs/orders.md", 0), ("docs/api/stock.md", 1), ("docs/gone.md", 1)):
+            done = subprocess.run([sys.executable, ARRIVED, path, "--section", name, "--root", self.root], capture_output=True, text=True)
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+            self.assertIn("1 of 2 area documents (docs/orders.md)", done.stdout)
+
+
 class CliTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()

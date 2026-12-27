@@ -92,7 +92,7 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 - **Automatic checks**: type check, lint and affected tests after every task, the build and the full test suite once per wave. Failures go to a repair agent (up to 3 tries).
 - **Code review per task** on the full path, with a recorded review; a task cannot be committed without it. A light task is reviewed whole at its end.
 - **No code before your yes** in a light task: a hook refuses it.
-- **Rules that arrive**: an agent that writes or reviews code starts with the constitution's rules for its files.
+- **Rules that arrive**: an agent that writes or reviews code starts with the rules of the constitution and of the area documents for its files.
 - **Independent gates**: a fresh agent reviews each spec, plan and task list against `.claude/checklists/`.
 - **Reuse check**: agents look for existing code before writing new code; a duplicate is a Critical review finding.
 - **Test rules**: every test must fail if the feature were broken.

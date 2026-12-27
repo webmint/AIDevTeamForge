@@ -37,7 +37,7 @@ Every document has this header and these seven sections, in this order.
 
 **The header** answers a search, one line per field:
 - **Covers**: one sentence in the words a request would use: the domain concepts, their other names in the project, the screens and roles.
-- **Sources**: the files and directories (ending in `/`) whose change can make the document wrong, as few and as narrow as that allows; never the whole source root.
+- **Sources**: the files and directories (ending in `/`) whose change can make the document wrong, the file that decides each rule among them; as few and as narrow as that allows, never the whole source root.
 - **Entry points**: the symbols, routes or commands other code or people start from, or `none`.
 - **Checked**: written only by the script (below).
 
@@ -47,7 +47,7 @@ Every document has this header and these seven sections, in this order.
 |---|---|
 | Behaviour | what it does as seen from outside: per action or state the result, the defaults, the failure cases, who may do it |
 | Contracts | what others may call, send or store: exported signatures, endpoints (method, path, access, request, response, errors), events, entities and their fields, configuration keys with defaults |
-| Rules | what must stay true: invariants, business rules, limits, allowed dependency directions |
+| Rules | what must stay true: every business rule of the area, then the technical boundaries ("The Rules Section" below) |
 | Flow | the main path from entry to result, one step per line with its symbol, and where an error goes |
 | Extend and reuse | where a new variant goes (the files, the registration), which helpers and types already exist for it, and a real caller to copy a call from |
 | Pitfalls | what a change here breaks unexpectedly: hidden coupling, order dependence, copies that must stay equal, code that departs from `constitution.md` |
@@ -61,6 +61,18 @@ After these a document may keep sections of its own: the canonical sources regis
 - **features** (the document of an area): one per area of behaviour, not per class and not per task. A shared library (a package or folder that other areas import through a public entry: an index, a package export) is an area. Its Contracts has one row per export that others use, with what a caller cannot guess: parameters, defaults, result. Other documents copy no list of signatures: it goes stale.
 - **api**: one per resource. An endpoint's contract is only here; the area's document links to it.
 - **guides**: a procedure people or agents repeat; Flow is its steps. A starter or template directory has one: how to make a new thing from it, step by step, with every place to change.
+
+## The Rules Section
+
+Forge gives this section, without the rest of the document, to every agent that changes or reviews a file of the Sources. So it must be complete and make sense alone.
+
+A **business rule** says what the product does and refuses, whoever writes the code: what must always or never hold, how a figure is calculated, what is refused and when, who may do what.
+
+- **Every business rule of the area stands here as a full sentence** in the words of the product, which somebody can check a change against. That holds too when the code shows it only as an error code, a constraint or a condition, and when Behaviour or Contracts mentions it or `constitution.md` states it. The name of a method, a function or an error is no rule: say what it does, in which case.
+- **One rule per line**: the sentence, then the symbol and the file that decide it, as "Writing" says. Business rules first; after them the technical boundaries: invariants of the code, limits, allowed dependency directions.
+- **Where rules hide**: in each refusal (an error raised, an input rejected, an action not offered), each constraint of the stored data, each calculation, each change of state and what prevents it, each permission check, each limit and default. Go through the area once for each of these kinds. Follow every call from the entry points to the place where the decision is made and open that file: the caller shows that there is a rule, not what it says.
+- **The deciding file is one of the Sources**, or nobody notices when the rule changes. `stamp` refuses a document in which it is missing.
+- A rule that another area decides stands in the document of that area; link to it here.
 
 ## Where a Document Goes
 
@@ -82,24 +94,31 @@ The documents of areas mirror the source tree, so whoever knows the code knows w
 - An earlier text of the area (a document you convert, prior notes) shows where to look, not what is true. Carry over each pitfall, reason and constraint whose code still exists, checked in the code. The reason for something in the code ("pinned, because …") stays while that thing is there. A claim the code refutes is dropped without a mention. One it neither confirms nor refutes, such as what a person or another system does, stands only in Not here, as `Not known: <the claim> (earlier document)`; for a decision, a procedure or a contact in a document you convert, see the last section.
 - A section with nothing to say holds exactly `None found.`
 - One fact per line, a table for a set of like things. A code block holds a signature, a payload or a diagram, never a copied body.
-- A fact is in one document, the others link to it. What `CLAUDE.md` or `constitution.md` says is not repeated.
-- A document stays under about 150 lines, the Contracts of a shared library not counted: longer means two areas.
+- A fact is in one document, the others link to it. What `CLAUDE.md` or `constitution.md` says is not repeated, except a business rule in Rules.
+- A document stays under about 150 lines, Rules and the Contracts of a shared library not counted: longer means two areas. No rule is left out for length.
 - File names are lowercase kebab-case, by area or topic, never by date or ticket.
+
+## An Update After a Change
+
+An edit of a document that exists needs only that document, the files that changed and the files that decide a rule they touch.
+
+1. Ask of each changed file: **which rule did it add, alter or end?** Compare it with the Rules line by line. A new refusal, calculation, condition or limit is a new line, a changed one is rewritten, and a rule the code no longer has goes. When a rule now works in another way, the line says how, not only what the new way is called.
+2. A file on a `no document:` line of `project-docs.py index --for` that decides something about this area belongs to its Sources. `beside sources of:` names the documents it may belong to; who calls it tells which. One that belongs to none and is no new area: name it in your report.
 
 ## A New Document
 
-For each document you create, and for every one when your prompt says so. An edit of a document that exists needs only that document and the files that changed; a new one needs its whole area, also the files that did not change.
+For each document you create or convert, and for every one when your prompt says so: it needs its whole area, also the files that did not change.
 
-1. Read the area's types, public entries (index files, routes, commands, events), schemas and configuration whole, never `.env`; then the bodies of the functions where a rule, a limit, an error or a side effect is decided: a signature does not show them. Test names state intended behaviour. Skip generated code, styles and assets.
+1. Read the area's types, public entries (index files, routes, commands, events), schemas and configuration whole, never `.env`; then the bodies of the functions where a rule, a limit, an error or a side effect is decided, wherever they lie ("The Rules Section" says how to find them): a signature does not show them. Test names state intended behaviour. Skip generated code, styles and assets.
 2. Search the source for the callers of the area's entry points: they show who depends on it and which call to point to.
 3. Then go through the earlier texts of the area: the documents you convert, and the prior notes, each printed by the command on its line. A prompt without a "Prior Notes" section: take the lines about the area from `python3 scripts/forge/project-docs.py removed`, which lists the documents deleted from `docs/` within a year. Up to about 400 lines together: whole. More: their headings first (`<command> | grep -n "^#"`), then the sections on pitfalls, rules, limits, decisions and dependencies. "Writing" says what is carried over.
 4. For an exact dependency pin, a rule switched off, a field deliberately left out or a "do not" comment, look for the reason: in the earlier texts, then `git log -S"<the text>" --oneline -- <file>` (wrapper mode: `git -C <Source Root>`) and the message of the commit it names. Write it under Pitfalls.
-5. Write the document at its place ("Where a Document Goes"). Name under "Not here" the files of the area you did not read.
+5. Write the document at its place ("Where a Document Goes"). Name under "Not here" the files of the area you did not read; one that decides a rule is read, not named there.
 6. Make it known: a new area gets its line in `docs/overview.md`, a shared library also a link from `docs/architecture.md`, a new API resource its `docs/api/<resource>.md` with a link from the area's document. One of these that another agent writes is left alone: name in your report what belongs in it.
 
 ## Finishing
 
-`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths and the symbols, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. A file that another agent of the run read counts only when its report names it or its directory and says what there concerns other areas or the architecture, and you have compared that with your document. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
+`python3 scripts/forge/project-docs.py stamp <documents>` checks the structure, the paths, the symbols and that Sources covers the file of each rule, then writes each `**Checked**` line; until the script has written it, a new document has none. Fix what it prints and run it again; only a link to a document that somebody else is about to write may stay. The line says that the document holds for its sources as they are now. So stamp an existing document only when you have compared it with every file that `project-docs.py check <document>` names on its `stale:` line, and a new one when you have read its sources, except the files you list under Not here. A file that another agent of the run read counts only when its report names it or its directory and says what there concerns other areas or the architecture, and you have compared that with your document. Otherwise leave the line as it is: the document stays listed as stale, and `/frg:refresh-docs` picks it up.
 
 ## A Document in Free Form
 
