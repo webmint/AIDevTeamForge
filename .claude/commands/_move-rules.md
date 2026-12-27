@@ -23,7 +23,7 @@ Take chapter 5 sentence by sentence, then the business rules in the other chapte
 - **The code does something else**, or does not have it yet: it stays, and you name both sides with file and line. Whether the code or the rule is wrong is the user's to decide.
 - **True only for now, or not decided**: a temporary state, an open or closed question, a pending decision, a note on why or when. It stays, unless the user names the document that takes it word for word (a planning source, another section of the area's document). One that the code or a later rule has overtaken: say so, with what shows it.
 
-Sentences that need each other go together: an exception with its rule, a sentence that begins with "it" with the one before. If one of them stays, all stay.
+Sentences that need each other go together: an exception with its rule, a sentence that begins with "it" with the one before, a table with its headings (it moves whole or stays). If one of them stays, all stay.
 
 ## 3. The Yes
 
@@ -31,11 +31,11 @@ One message, in the user's language: per document the rules that move, each by i
 
 ## 4. Move, One Document After the Other
 
-1. **Into the document**: under Rules, before the technical boundaries, a line for each rule: `- [confirmed] <its sentences, unchanged> — ` and the place; without the mark when it was `from code, not confirmed`. A paragraph is cut into rules only between sentences that stand alone. A number or a title that others cite (`BR-4 Cost`) stays in front of the first one. A table row becomes a line with its cells in order. Tags in square brackets stay behind.
-2. **Once only**: an unmarked line there that says the same as a moved rule, or as one that stays in the constitution, goes; of one that says more, the rest stays. Add the deciding files to **Sources**.
+1. **Into the document**: under Rules, among the business rules (not after the technical boundaries), a line for each rule: `- [confirmed] <its sentences, unchanged> — ` and the place; without the mark when it was `from code, not confirmed`. A paragraph is cut into rules only between sentences that stand alone. A number or a title that others cite (`BR-4 Cost`) stays in front of the first one. Tags in square brackets stay behind.
+2. **Once only**: go through the unmarked lines there, one by one. One that says the same as a moved rule, or as one that stays in the constitution, goes, also when its words differ; of one that says more, the rest stays, in the words it has. `moved` (step 4) names those that the same code decides: each gets an answer, gone, shortened or something else. Add the deciding files to **Sources**.
 3. **Out of the constitution**: the same sentences with their tags, and a heading that is left with nothing. No other word changes.
 4. `python3 scripts/forge/project-docs.py moved` until it exits 0, then `python3 scripts/forge/project-docs.py check <document>`: nothing but `stale:` is left. A document that was not stale before is stamped (`_project-docs.md` → "Finishing").
-5. Commit the two together: `git commit -m "docs: move the rules of <area> from the constitution to <document>" -- constitution.md <document>`. Its body quotes the tags left behind that hold a reason or a date.
+5. Commit the two together: `git commit -m "docs: move the rules of <area> from the constitution to <document>" -- constitution.md <document>`. Its body quotes the tags left behind that hold a reason or a date, and the unmarked lines that went.
 
 ## 5. End
 

@@ -373,6 +373,23 @@ class Moved(RulesCase):
         self.assertIn(f"twice: A name has a letter: constitution.md, {DOC}:17", out)
         self.assertIn(f"without the mark: {DOC}:18", out)
 
+    def test_a_sentence_that_stood_twice_leaves_once(self):
+        self.write("constitution.md", self.OLD + "\nIt is never sold to anybody.\n")
+        self.commit("twice")
+        self.write("constitution.md", self.OLD)
+        self.rules("- [confirmed] It is never sold to anybody")
+        self.assertEqual(self.run_docs("moved")[0], 0)
+        self.rules("- [confirmed] It is never sold to anybody", doc="docs/features/cart.md")
+        self.assertIn("twice: It is never sold to anybody", self.run_docs("moved")[1])
+
+    def test_an_unmarked_rule_of_the_same_place_is_named(self):
+        self.leave("  - A name has a letter. It is never sold to anybody.\n")
+        self.rules("- An empty name is refused" + self.PLACE, "- [confirmed] A name has a letter. It is never sold to anybody." + self.PLACE, "- Carts go \u2014 `cart` (`src/cart/cart.ts`)")
+        code, out, _ = self.run_docs("moved")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"decided in the same place as the confirmed {DOC}:18, does it say the same? {DOC}:17\n", out)
+        self.assertEqual(out.count("in the same place"), 1)
+
     def test_a_sentence_that_is_no_rule_may_stand_in_another_document(self):
         self.leave("  - Until spec 7 ships, a name is short.\n")
         self.write("docs/roadmap.md", "# Roadmap\n\n- Until spec 7 ships, a name is short.\n")

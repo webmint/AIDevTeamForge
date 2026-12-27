@@ -105,6 +105,7 @@ Python 3.9+, standard library only.
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime
 import fnmatch
 import functools
@@ -1298,13 +1299,29 @@ def was_there(rule: Rule, old: List[Sentence]) -> bool:
     return not re.search(r"\w", rest)
 
 
+def same_place(project: Project, base: str) -> List[str]:
+    """The unmarked rules that the code of a new confirmed one decides too: only a reader sees whether they say the same."""
+    before, found = project.confirmed_at(base), []
+    for path in dict.fromkeys(rule.path for rule in project.rules if rule.marked and rule.words not in before):
+        lines, new = project.read(path).text.split("\n"), {}  # type: List[str], Dict[str, int]
+        own = [rule for rule in project.rules if rule.path == path]
+        for rule in own:
+            if rule.marked and rule.words not in before:
+                new.update((name, rule.number) for name, place in deciding(lines[rule.number - 1]) if not place)
+        for rule in own:
+            match = next((new[name] for name, place in deciding(lines[rule.number - 1]) if not place and name in new), None)
+            if match and not rule.marked:
+                found.append(f"decided in the same place as the confirmed {path}:{match}, does it say the same? {path}:{rule.number}")
+    return found
+
+
 def moved(project: Project, base: str) -> int:
     before = git_read.try_text(project.root, "show", f"{git_read.commit(project.root, base)}:./{CONSTITUTION}")
     if before is None:
         raise DocsError(f"{CONSTITUTION} is not in {base}")
     old, tags = sentences(before)
     now, now_tags = sentences(project.read(CONSTITUTION).text)
-    there = {one.words for one in now}
+    there, was = collections.Counter(one.words for one in now), collections.Counter(one.words for one in old)
     kept = {one for one in old if one.words in there or project.in_constitution(one.words)}
     left_tags = [tag for tag in dict.fromkeys(tags) if tags.count(tag) > now_tags.count(tag)]
     pages = {path: [bare(line) for line in project.read(path).text.split("\n")] for path in project._pages()}
@@ -1314,7 +1331,7 @@ def moved(project: Project, base: str) -> int:
         long = len(one.words.split()) >= MIN_WORDS
         if one in kept:
             hits = [rule for rule in hits if rule.marked]
-            if hits and long:
+            if long and len(hits) > max(0, was[one.words] - max(1, there[one.words])):  # it may have stood there more than once
                 problems.append(f"twice: {one.words}: {CONSTITUTION}, " + ", ".join(f"{rule.path}:{rule.number}" for rule in hits))
             continue
         for rule in hits if long else ():
@@ -1335,7 +1352,7 @@ def moved(project: Project, base: str) -> int:
     if len(kept) == len(set(old)) and not problems:
         print(f"project-docs: no sentence left {CONSTITUTION}")
         return 0
-    for line in problems + notes + [f"left behind, a tag: {tag}" for tag in left_tags]:
+    for line in problems + notes + same_place(project, base) + [f"left behind, a tag: {tag}" for tag in left_tags]:
         print(f"- {line}")
     print(f"project-docs: {len(set(old)) - len(kept)} sentences left {CONSTITUTION}; "
           + "".join(f"{path}: {count}, " for path, count in counts.items()) + f"{len(notes)} outside Rules, {len(problems)} to repair")
