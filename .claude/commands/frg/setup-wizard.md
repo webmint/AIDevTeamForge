@@ -410,9 +410,7 @@ Save a **baseline** of each generated agent: the template with placeholders fill
 
 ### 3.3: Generate settings.json
 
-Read `.claude/templates/settings.template.json` and generate `.claude/settings.json`.
-
-It has no per-edit check: the commands run the type check themselves after each task and fix.
+Read `.claude/templates/settings.template.json` and generate `.claude/settings.json`. On a re-run every server and permission rule already there stays.
 
 **Context limit**: not asked. The template's `autoCompactWindow` backs up the context guard's stop at 212k. On a re-run a value already there stays; beside a `FORGE_CONTEXT_*` value the key is not added. Only a 200k model needs one: `FORGE_CONTEXT_WINDOW` `200000`.
 
