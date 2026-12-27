@@ -132,7 +132,7 @@ Your own work is kept, and every file is copied to `.claude/.update-backup/` bef
 | `project-config.json` | Missing keys are added, only after you confirm. |
 | `quality-profile.json` | Kept, apart from renamed command paths. |
 | Files listed in `.claude/forge-local-edits` (one path per line) | Merged, not replaced. On a conflict your file is kept and the attempt is saved under `.claude/.update-backup/`. |
-| `.mcp.json`, `.gitignore` | New entries added. |
+| `.mcp.json`, `.gitignore` | New entries added; an MCP entry of Forge's that you did not change gets the present version. |
 | `.claude/checklists/` | Items still in the template's words are updated; yours are never touched. |
 | New template files | Copied only if missing. |
 

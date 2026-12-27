@@ -419,6 +419,8 @@ That every entry checks the caller's right is an invariant; who has which right 
 3. `/frg:setup-wizard` runs again, or `update.sh` merges a change of its template (Forge's rules are not in it: they are in `.claude/rules/forge.md`);
 4. the user asks for it.
 
+The team's rules for every AI tool stay in `AGENTS.md`, and `CLAUDE.md` imports that file (`@AGENTS.md`): beside a `CLAUDE.md`, Claude Code does not read it by itself. `python3 scripts/forge/agents-md.py` names each one that no session gets.
+
 Never for: a lesson (`MEMORY.md`), a code rule (`constitution.md`), how Forge works (`.claude/rules/forge.md`), a process rule (below), a feature's result or history (`specs/`, `docs/`).
 
 **`.claude/rules/`** reaches every session and most agents as `CLAUDE.md` does, so it is paid for in the same way.

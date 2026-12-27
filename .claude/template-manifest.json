@@ -1,5 +1,5 @@
 {
-  "version": "1.84.0",
+  "version": "1.84.1",
   "description": "Manifest for AIDevTeamForge update system",
   "templateOwned": {
     "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/, and every other file in .claude/rules/, belongs to the project.",
@@ -122,8 +122,13 @@
     "files": {
       ".mcp.json": {
         "strategy": "union_keys",
-        "description": "Union of mcpServers keys — add new template servers, keep existing project servers",
-        "mergeKey": "mcpServers"
+        "description": "Union of mcpServers keys — add new template servers, keep existing project servers; an entry that is one of `replaces`, which Forge wrote earlier, becomes the template's",
+        "mergeKey": "mcpServers",
+        "replaces": {
+          "context7": [
+            { "command": "npx", "args": ["-y", "@upstash/context7-mcp@latest"] }
+          ]
+        }
       },
       ".gitignore": {
         "strategy": "union_lines",

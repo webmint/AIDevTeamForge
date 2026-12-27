@@ -74,4 +74,5 @@ if [ -z "$PORT" ] || [ "$PORT" = "0" ]; then
 fi
 
 # ── Launch MCP server ─────────────────────────────────────────────────────
-exec npx -y --registry https://registry.npmjs.org chrome-devtools-mcp@latest --browserUrl "http://127.0.0.1:$PORT"
+# An exact version: a new one arrives with a Forge release, never by itself.
+exec npx -y --registry https://registry.npmjs.org chrome-devtools-mcp@1.17.0 --browserUrl "http://127.0.0.1:$PORT"
