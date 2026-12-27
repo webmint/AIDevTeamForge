@@ -85,7 +85,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
 - `rules-for.py` picks the constitution's sections and the rules of the area documents for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them.
-- `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved.
+- `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved; the squash asks it whether the final review and the checks cover the code.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.

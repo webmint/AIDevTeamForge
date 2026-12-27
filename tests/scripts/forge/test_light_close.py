@@ -1,0 +1,268 @@
+"""The squash of a light task asks for its final review and its checks (wip-commits.py, `unproven` of light-step.py, the
+code that gate.sh writes beside each run). Every legitimate way to a close passes, some only with a word in the summary.
+
+Run: python3 tests/scripts/forge/test_light_close.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+WORK = "specs/001-a"
+ENV = {**{k: v for k, v in os.environ.items() if k != "FORGE_LOG_DIR"}, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+
+class Fixture(unittest.TestCase):
+    source = "."
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.root = os.path.join(self.tmp, "work space")
+        shutil.copytree(os.path.join(REPO, "scripts", "forge"), os.path.join(self.root, "scripts", "forge"), ignore=shutil.ignore_patterns("__pycache__"))
+        self.code = os.path.normpath(os.path.join(self.root, self.source))
+        self.write(".gitignore", ".claude/.gate-logs/\n__pycache__/\napp/\n", self.root)
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": self.source}), self.root)
+        self.git("init", "-q", "-b", "main", repo=self.root)
+        if self.code != self.root:
+            os.makedirs(self.code)
+            self.git("init", "-q", "-b", "main")
+        self.write("src/a.ts", "one\n")
+        self.write("src/[id].ts", "one\n")
+        self.write("src/theirs.ts", "one\n")
+        self.commit("base")
+        self.base = self.git("rev-parse", "HEAD")
+        for repo in {self.root, self.code}:
+            self.git("switch", "-q", "-c", "spec/001-a", repo=repo)
+        self.page("Complete")
+        self.write("src/a.ts", "two\n")
+        self.commit("[WIP] Light: 001-a \u2014 step 1")
+
+    def git(self, *args, repo=None, ok=True):
+        done = subprocess.run(["git", *args], cwd=repo or self.code, capture_output=True, text=True, env=ENV)
+        if ok:
+            self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.strip()
+
+    def write(self, rel, text, base=None):
+        path = os.path.join(base or self.code, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def commit(self, message):
+        for repo in dict.fromkeys((self.root, self.code)):
+            self.git("add", "-A", repo=repo)
+            self.git("commit", "-q", "--allow-empty", "-m", message, repo=repo)
+
+    def page(self, status, more=""):
+        self.write(f"{WORK}/light-plan.md", f"# a\n**Status**: {status}\n**Base**: {self.base} (start)\n**Not mine**: `src/theirs.ts`\n{more}", self.root)
+
+    def review(self):
+        mark = subprocess.run([sys.executable, "scripts/forge/code-state.py", "mark", "--base", self.base], cwd=self.root, capture_output=True, text=True, env=ENV)
+        self.assertEqual(mark.returncode, 0, mark.stdout + mark.stderr)
+        self.write(f"{WORK}/review.md", f"# Review Report\n\n**Reviewed**: {mark.stdout.strip()}\n", self.root)
+        self.commit("[WIP] Light: 001-a \u2014 review")
+
+    def gate(self, name, passes=True, env=ENV):
+        subprocess.run(["bash", "scripts/forge/gate.sh", name, "--", "true" if passes else "false"], cwd=self.root, capture_output=True, env=env)
+
+    def summary(self, *lines):
+        self.write(f"{WORK}/summary.md", "## Feature Summary\n\n### Checks not run\n" + "".join(f"- {line}\n" for line in lines), self.root)
+        self.commit("[WIP] Light: 001-a \u2014 closed")
+
+    def run_it(self, verb="squash", *args):
+        more = ["workspace", "-m", "feat: a"] if verb == "squash" else []
+        done = subprocess.run([sys.executable, "scripts/forge/wip-commits.py", verb, *more, "--feature", WORK, *args], cwd=self.root,
+                              capture_output=True, text=True, env=ENV)
+        return done.returncode, done.stdout + done.stderr
+
+    def refused(self, *says):
+        head = self.git("rev-parse", "HEAD", repo=self.root)
+        code, out = self.run_it()
+        self.assertEqual(code, 1, out)
+        for sign in says:
+            self.assertIn(sign, out)
+        self.assertEqual(self.git("rev-parse", "HEAD", repo=self.root), head)
+        return out
+
+    def closes(self):
+        code, out = self.run_it()
+        self.assertEqual(code, 0, out)
+        self.assertIn("squashed into", out)
+
+
+class LightClose(Fixture):
+    def test_reviewed_and_checked_it_closes_and_documents_after_that_need_nothing(self):
+        self.gate("test")
+        self.review()
+        self.write("docs/a.md", "new\n", self.root)
+        self.write("CLAUDE.md", "new\n", self.root)
+        self.write("README.md", "new\n")
+        self.write(".claude/memory/MEMORY.md", "new\n", self.root)
+        self.summary()
+        self.closes()
+
+    def test_nothing_done_is_refused_and_the_message_says_what_to_do(self):
+        out = self.refused("there is no review.md. Run it", "`- Final review: <not run, and why>`", "no check has passed", "scripts/forge/gate.sh")
+        code, status = self.run_it("status")
+        self.assertEqual(code, 0)
+        self.assertIn("before the squash: the final review does not cover", status)
+        self.assertNotIn("before the squash", out)
+
+    def test_a_review_that_did_not_take_place_is_named_in_the_committed_summary(self):
+        self.gate("test")
+        self.summary("Final review:")
+        self.refused("no review.md")
+        self.write(f"{WORK}/summary.md", "### Checks not run\n- Final review: not run, no agent could be started\n", self.root)
+        self.refused("no review.md")  # not committed
+        self.commit("[WIP] Light: x")
+        self.closes()
+
+    def test_code_changed_after_the_review_is_reviewed_again_or_named(self):
+        self.review()
+        self.write("src/a.ts", "three\n")
+        self.write("src/[id].ts", "two\n")
+        self.commit("[WIP] Light: 001-a \u2014 repair")
+        self.gate("test")
+        self.summary("After the review: `src/a.ts`: a text")
+        self.assertNotIn("src/a.ts", self.refused("changed after the final review: src/[id].ts"))
+        self.summary("**After the review**: src/a.ts, `src/[id].ts`: a text, read by nobody else")
+        self.closes()
+
+    def test_a_second_review_covers_the_repairs(self):
+        self.review()
+        self.write("src/a.ts", "three\n")
+        self.commit("[WIP] Light: 001-a \u2014 repair")
+        self.gate("test")
+        self.review()
+        self.closes()
+
+    def test_a_check_counts_for_the_code_it_saw(self):
+        self.gate("red", passes=False)
+        self.gate("test")
+        self.write("src/a.ts", "three\n")
+        self.gate("lint")  # before its commit
+        self.write("src/new.ts", "new\n")
+        self.gate("types")
+        self.commit("[WIP] Light: 001-a \u2014 more")
+        self.review()
+        self.assertIn("checks on the code as it stands: types passed; last run on earlier code: red (failed), test (passed), lint (passed)",
+                      self.run_it("status")[1])
+        self.closes()
+
+    def test_a_check_that_ran_only_before_the_last_change_is_not_enough(self):
+        self.gate("test")
+        self.write("src/a.ts", "three\n")
+        self.commit("[WIP] Light: 001-a \u2014 more")
+        self.review()
+        self.refused("no check has passed on the code as it stands")
+
+    def test_a_failed_check_is_repaired_or_named(self):
+        self.review()
+        self.gate("test")
+        self.gate("lint", passes=False)
+        self.refused("failed on the code as it stands: lint")
+        self.gate("lint")
+        self.assertNotIn("before the squash", self.run_it("status")[1])
+        self.gate("lint", passes=False)
+        self.summary("Checks: linting does not work")
+        self.refused("failed on the code as it stands: lint")
+        self.summary("Checks: lint: fails the same way on the start, reported")
+        self.closes()
+
+    def test_a_project_without_checks_says_so(self):
+        self.review()
+        self.gate("ratchet")  # the final review's own
+        self.refused("no check has passed")
+        self.summary("Checks: the project has no test and no lint command")
+        self.closes()
+
+    def test_a_change_of_documents_only_needs_no_check(self):
+        self.git("reset", "-q", "--hard", self.base) if self.code == self.root else self.git("reset", "-q", "--hard", "HEAD~1")
+        self.page("Complete")
+        self.write("README.md", "new\n")
+        self.commit("[WIP] Light: 001-a \u2014 text")
+        self.review()
+        self.closes()
+
+    def test_a_task_begun_with_an_older_forge(self):
+        """Its review may lack the line, and its runs hold no code: both are done again, or named."""
+        self.write(f"{WORK}/review.md", "# Review Report\n", self.root)
+        self.write(".claude/.gate-logs/gate-timing.tsv", "2026-01-01T00:00:00Z\t/x\ttest\t1\t0\t2\t0\n", self.root)
+        self.commit("[WIP] Light: 001-a \u2014 review")
+        self.refused("it does not say which code it saw", "no check has passed")
+        self.gate("test")
+        self.review()
+        self.closes()
+
+    def test_the_users_own_uncommitted_file_is_no_change_of_the_task(self):
+        self.gate("test")
+        self.review()
+        self.write("src/theirs.ts", "theirs\n")
+        self.closes()
+
+    def test_after_the_squash_repairs_need_their_line_and_the_rest_stays_covered(self):
+        self.gate("test")
+        self.review()
+        self.closes()
+        self.write("src/[id].ts", "two\n")
+        self.commit("[WIP] Light: 001-a \u2014 repair")
+        self.gate("test")
+        code, out = self.run_it("squash", "--again")
+        self.assertEqual(code, 1, out)
+        self.assertIn("changed after the final review: src/[id].ts.", out)
+
+    def test_what_a_merge_brings_in_is_no_change_of_the_task(self):
+        self.review()
+        self.git("switch", "-q", "main")
+        self.write("src/theirs.ts", "merged\n")
+        self.git("commit", "-qam", "other work")
+        self.git("switch", "-q", "spec/001-a")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.assertIn("no check has passed", self.run_it("status")[1])  # they ran on other code
+        self.gate("test")
+        self.assertNotIn("before the squash", self.run_it("status")[1])
+
+    def test_only_a_light_task_is_asked(self):
+        for status, more in (("Full path (2026-01-01)", ""), ("Declined (2026-01-01): no", ""), ("Open", "**Scope**: divided\n")):
+            self.page(status, more)
+            self.commit("[WIP] Light: 001-a \u2014 page")
+            self.assertNotIn("before the squash", self.run_it("status")[1], status)
+        self.page("Open")
+        self.commit("[WIP] Light: 001-a \u2014 page")
+        self.assertIn("before the squash", self.run_it("status")[1])
+        self.write(f"{WORK}/tasks/001-x.md", "x\n", self.root)
+        self.commit("[WIP] Task 1: x")
+        self.closes()
+
+    def test_nothing_left_to_squash_asks_for_nothing(self):
+        self.gate("test")
+        self.review()
+        self.closes()
+        self.write(".claude/.gate-logs/gate-timing.tsv", "", self.root)
+        code, out = self.run_it()
+        self.assertEqual((code, "nothing to squash" in out), (0, True), out)
+
+
+class LightCloseInAWrapper(Fixture):
+    source = "app"
+    test_reviewed = LightClose.test_reviewed_and_checked_it_closes_and_documents_after_that_need_nothing
+    test_changed_after = LightClose.test_code_changed_after_the_review_is_reviewed_again_or_named
+    test_which_code = LightClose.test_a_check_counts_for_the_code_it_saw
+    test_merged = LightClose.test_what_a_merge_brings_in_is_no_change_of_the_task
+
+    def test_the_squash_of_the_source_is_asked_too(self):
+        done = subprocess.run([sys.executable, "scripts/forge/wip-commits.py", "squash", "source", "-m", "x", "--feature", WORK], cwd=self.root,
+                              capture_output=True, text=True, env=ENV)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("cannot be closed yet", done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

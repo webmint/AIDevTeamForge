@@ -18,6 +18,12 @@ Usage:
       and scripts, `docs/`, and the files under **Not mine**. The squash takes the approved page out of the history: run
       it before.
 
+`unproven` is what the close still lacks; `wip-commits.py` asks for it before the squash (`status` shows it). `review.md` has to
+cover the product code of HEAD, and of the checks that ran through `gate.sh` on the code as it stands at least one, and the last
+one of each name, has to have passed. What cannot be so, or the user does not want, is said in the committed `summary.md` under
+"### Checks not run", in one of three lines, each with its reason: `- Final review: ...`, `- After the review: <files>: ...`,
+`- Checks: <names of failed ones>: ...`. It cannot see which checks the project needs, nor whether a reason is true.
+
 The plan's files stand under `## Files`, in a plan of several steps below headings `### Step <n>: ...`: `- `, one or more
 whole paths with commas between them, `(new | changed)`, ` - ` and what changes. A path may be a folder (`src/x/`), a
 pattern (`src/**/*.ts`), a choice (`src/{a,b}.ts`) or hold a part not known yet (`<timestamp>_x.sql`). In a wrapper project
@@ -33,7 +39,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import List, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import git_read  # noqa: E402  (sibling modules; path set above)
@@ -49,6 +55,8 @@ MARK = re.compile(r"\s\((?:new|changed|deleted|removed|moved|renamed|generated)\
 SECOND = re.compile(r"(?:\w\.\w+|/|\*)`?" + MARK.pattern)  # a path with its mark, where only words are expected
 PIECE = re.compile(r"`([^`]+)`|((?:\{[^{}]*\}|[^\s,;`{}])+)")
 PART_CHARS = 50000  # one call of Read takes 25,000 tokens
+WORD = re.compile(r"(?i)^(?:\*\*)?(final review|after the review|checks)(?:\*\*)?[ \t]*:(?:\*\*)?(.*)$", re.S)
+NO_CHECKS = ("ratchet", "pr-ci", "pr-check")  # names that `gate.sh` gets for something else than a check of this code
 TOKEN_CHARS = 2.5  # measured on such a file: 130,000 characters were 51,000 tokens
 
 
@@ -224,12 +232,7 @@ def check(project: str, directory: str, page: str) -> int:
     names = {*git_read.changed_paths(repo, base, "--", *paths), *git_read.untracked(repo, *paths)}
     changed = {in_source(name, root) for name in names}
     changed |= beside(repo, base) if repo == project else set()
-    theirs, inside = field(page, "Not mine"), git_read.text(project, "rev-parse", "--show-prefix").strip()
-    folders = [in_source(quoted or plain, root) for quoted, plain in re.findall(r"[\"`]([^\"`]+/)[\"`]|([^\s,;`\"']+/)(?=[\s,;`\"']|$)", theirs)]
-    for name in sorted(changed):  # the user's: named from the project, or from the top of the repository as `git status` does
-        names = {name, os.path.normpath(os.path.join(inside, name)).replace(os.sep, "/")} if inside else {name}
-        if any(is_named(theirs, each, root) or each.startswith(tuple(folders)) for each in names):
-            changed.discard(name)
+    changed -= not_mine(project, page, root, changed)
     commit, agreed = approved(project, directory)
     plan = [in_source(path, root) for path in planned(agreed or page)]
     more = sorted(name for name in changed if not rules_for.matches(plan, [name]))
@@ -251,6 +254,102 @@ def check(project: str, directory: str, page: str) -> int:
     lines = unread(page)
     print(*lines, sep="\n", end="\n" if lines else "")
     return 1 if outside or lines else 0
+
+
+def not_mine(project: str, page: str, root: str, changed: "Iterable[str]") -> "set[str]":
+    """Those of these files that the page calls the user's: named from the project, or from the top of the repository as
+    `git status` does."""
+    theirs, inside, found = field(page, "Not mine"), git_read.text(project, "rev-parse", "--show-prefix").strip(), set()
+    folders = [in_source(quoted or plain, root) for quoted, plain in re.findall(r"[\"`]([^\"`]+/)[\"`]|([^\s,;`\"']+/)(?=[\s,;`\"']|$)", theirs)]
+    for name in changed:
+        names = {name, os.path.normpath(os.path.join(inside, name)).replace(os.sep, "/")} if inside else {name}
+        if any(is_named(theirs, each, root) or each.startswith(tuple(folders)) for each in names):
+            found.add(name)
+    return found
+
+
+def is_light(project: str, directory: str) -> bool:
+    """Whether the directory is a task that `/frg:light` closes: not handed over to the full path, declined or divided."""
+    folder = os.path.join(project, directory)
+    if not os.path.isfile(os.path.join(folder, "light-plan.md")) or os.path.exists(os.path.join(folder, "tasks")):
+        return False
+    page = read(os.path.join(folder, "light-plan.md"))
+    return not field(page, "Status").startswith(("Full path", "Declined")) and not field(page, "Scope").startswith("divided")
+
+
+def words(project: str, directory: str) -> "Dict[str, List[str]]":
+    """What the committed summary says about checks that did not run: the kind of line -> what follows its colon."""
+    path = f"{directory}/summary.md"
+    text = git_read.try_text(project, "show", f"HEAD:./{path}") or ""
+    found: "Dict[str, List[str]]" = {}
+    for item in re.split(r"(?m)^[-*+] +", section(text, "Checks not run", "###"))[1:]:
+        said = WORD.match(item.strip())
+        if said and re.search(r"[^\W\d_]{2}", said.group(2)):
+            found.setdefault(said.group(1).lower(), []).append(" ".join(said.group(2).split()))
+    return found
+
+
+def last_runs(project: str, base: str) -> "Dict[str, Tuple[bool, Optional[List[str]]]]":
+    """name of a check -> (its last run passed, the product files changed since; None: unknown), of the runs since `base`."""
+    repo, seen, runs = quality_profile.source_root(project), {}, {}
+    try:
+        with open(os.path.join(os.environ.get("FORGE_LOG_DIR") or os.path.join(project, ".claude", ".gate-logs"), "gate-timing.tsv"),
+                  encoding="utf-8", errors="replace") as handle:
+            rows = [line.rstrip("\n").split("\t") for line in handle]
+    except OSError:
+        return {}
+    for row in rows:
+        if len(row) == 9 and row[7] != "-" and row[2] not in NO_CHECKS:
+            runs[row[2]] = row
+    found = {}
+    for name, row in runs.items():
+        if base and git_read.try_text(repo, "merge-base", "--is-ancestor", base, row[7]) is None:
+            continue
+        key = (row[7], row[8])
+        if key not in seen:
+            seen[key] = code_state.changed_since_snapshot(project, *key)
+        found[name] = (row[6] == "0", seen[key])
+    return found
+
+
+def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
+    """(what the close still lacks, what to know about the checks) of a light task."""
+    page = read(os.path.join(project, directory, "light-plan.md"))
+    repo = quality_profile.source_root(project)
+    root = os.path.relpath(repo, project).replace(os.sep, "/")
+    base = field(page, "Base").strip("`").split(" ")[0]
+    base = base if base and git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is not None else ""
+    said, lacks, notes = words(project, directory), [], []
+    place = f'under "### Checks not run" of {directory}/summary.md'
+    review = os.path.join(project, directory, "review.md")
+    if "final review" not in said:
+        why, names = code_state.changed_after_review(project, review, base) if os.path.isfile(review) else ("there is no review.md", [])
+        for text in said.get("after the review", []):
+            some = [in_source(path, root) for _, paths, _ in entries("- " + text) for path in paths]
+            names = [name for name in names if not is_named(text, name, root) and not (some and rules_for.matches(some, [name]))]
+        if why:
+            lacks.append(f"the final review does not cover this code: {why}. Run it (`/frg:light` Step 5). Only when it cannot run, or the user said "
+                         f"that it is not wanted: `- Final review: <not run, and why>` {place}")
+        elif names:
+            lacks.append(f"changed after the final review: {', '.join(names)}. `/frg:light` Step 5 says when the review runs once more. No review is "
+                         f"due any more: `- After the review: <these files>: <what changed; nobody else has read it>` {place}")
+    runs = last_runs(project, base)
+    fresh = {name: passed for name, (passed, changed) in runs.items()
+             if changed is not None and not set(changed) - not_mine(project, page, root, changed)}
+    stale = [f"{name} ({'passed' if passed else 'failed'})" for name, (passed, _) in runs.items() if name not in fresh]
+    checks = " ".join(said.get("checks", []))
+    failed = [name for name, passed in fresh.items() if not passed and not re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", checks)]
+    touched = git_read.changed_paths(repo, base, "HEAD", "--", *code_state.product_paths(project, repo)) if base else True
+    if failed:
+        lacks.append(f"failed on the code as it stands: {', '.join(failed)}. Repair it and run it again under the same name; it cannot pass, for a "
+                     f"reason outside this change: `- Checks: {', '.join(failed)}: <why>` {place}")
+    elif touched and not any(fresh.values()) and not checks:
+        lacks.append("no check has passed on the code as it stands. Run those of `/frg:light` Step 4 through `scripts/forge/gate.sh`. The project has "
+                     f"none, or they cannot run here: `- Checks: <why none ran>` {place}")
+    passed = [name for name, good in fresh.items() if good]
+    if passed or stale:
+        notes.append(f"checks on the code as it stands: {', '.join(passed) or 'none'} passed" + (f"; last run on earlier code: {', '.join(stale)}" if stale else ""))
+    return lacks, notes
 
 
 def beside(project: str, base: str) -> "set[str]":
