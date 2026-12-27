@@ -258,7 +258,7 @@ Check for existing code quality rules:
 - TypeScript strict settings
 - Pre-commit hooks (`.husky/`, `.githooks/`)
 - CI/CD checks (`.github/workflows/`)
-- Existing `CONTRIBUTING.md` or `CODE_OF_CONDUCT.md`
+- Existing `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and every `AGENTS.md` (in subfolders too): the team wrote these rules down. Take those on how code is built, tagged `[extracted]` with the file; one that the code or another rule contradicts is a question to the user
 
 ### E-PHASE 2: Draft Constitution
 

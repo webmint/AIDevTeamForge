@@ -39,7 +39,7 @@ echo "== command file size budget"
 CMD_BUDGET=20000
 cmd_ceiling() {
   case "$1" in
-    audit.md) echo 48096 ;; setup-wizard.md) echo 39891 ;;
+    audit.md) echo 48096 ;; setup-wizard.md) echo 39889 ;;
     conduct.md) echo 23912 ;;
     *) echo "$CMD_BUDGET" ;;
   esac
@@ -475,6 +475,33 @@ for body in '{}' '{"mcpServers":null}' 'not json'; do
   check "update finishes with .mcp.json = $body" '[ $rc -eq 0 ] && [ "$(cat "$P11/.claude/template-version")" = "$(cat "$TPL/.claude/template-version")" ]'
 done
 check "an unreadable .mcp.json is left and named by update" '[ "$(cat "$P11/.mcp.json")" = "not json" ] && [ "$(grep -c ".mcp.json: invalid JSON" "$WORK/mcp.txt")" = 2 ]'
+
+echo "== an update names the AGENTS.md files that no session reads, and writes nothing into CLAUDE.md"
+mkdir -p "$P11/pkg"; echo "Rule." | tee "$P11/AGENTS.md" "$P11/pkg/AGENTS.md" >/dev/null
+printf '{"PROJECT_NAME":"P","SOURCE_ROOT":".","DEFAULT_BRANCH":"main"}\n' > "$P11/.claude/project-config.json"
+agents_update() { rm -rf "$P11/.claude/.update-backup"; echo "1.84.0" > "$P11/.claude/template-version"; "$TPL/update.sh" --force "$P11" < /dev/null > "$WORK/agents.txt" 2>&1; }
+agents_update
+check "no CLAUDE.md: Claude Code reads AGENTS.md by itself, nothing is said" '! grep -q "AGENTS.md  " "$WORK/agents.txt"'
+echo "# Mine" > "$P11/CLAUDE.md"; cp "$P11/CLAUDE.md" "$WORK/mine.md"; agents_update
+check "the case and the line are named, in the plan and in what is left" '[ "$(grep -c "on a line of its own: @AGENTS.md$" "$WORK/agents.txt")" = 1 ] && grep -q "does not read 1 such file(s) in folders" "$WORK/agents.txt" && grep -q "on a line of its own: @AGENTS.md$" "$P11"/.claude/.update-backup/*/to-finish.md'
+check "CLAUDE.md gets no import by itself" '! grep -q "@AGENTS.md" "$P11/CLAUDE.md" && [ ! -e "$P11/pkg/CLAUDE.md" ]'
+printf '\n## Project Instructions\n\n@AGENTS.md\n' >> "$P11/CLAUDE.md"; echo "@AGENTS.md" > "$P11/pkg/CLAUDE.md"; agents_update
+check "once imported nothing is said, and the update keeps the line" '! grep -q "AGENTS.md  " "$WORK/agents.txt" && [ "$(grep -c "^@AGENTS.md$" "$P11/CLAUDE.md")" = 1 ]'
+rm -rf "$P11/CLAUDE.md" "$P11/AGENTS.md" "$P11/pkg" "$P11/.claude/project-config.json"
+
+echo "== the MCP servers Forge starts have exact versions, and an update raises only Forge's own entry"
+check "no server of .mcp.json and no script starts a package without an exact version" \
+  '[ -z "$(jq -r ".mcpServers[].args[]" "$TPL/.mcp.json" | grep "^[^-]" | grep -vE "@[0-9]+\.[0-9]+\.[0-9]+$")" ] && grep -qE "chrome-devtools-mcp@[0-9]+\.[0-9]+\.[0-9]+ " "$TPL/scripts/chrome-devtools-mcp.sh" && ! git -C "$REPO" grep -nE "@latest" -- .mcp.json scripts .claude ":!.claude/template-manifest.json" ":!.claude/commands/release.md"'
+check "the manifest lists every entry of .mcp.json that an earlier commit shipped" \
+  '(cd "$REPO" && for c in $(git log --format=%h -- .mcp.json); do git show "$c:.mcp.json"; done) | jq -es --slurpfile now "$TPL/.mcp.json" --slurpfile m "$TPL/.claude/template-manifest.json" "[.[].mcpServers.context7 | select(. != \$now[0].mcpServers.context7)] - \$m[0].mergeFiles.files[\".mcp.json\"].replaces.context7 == []" >/dev/null'
+now7="$(jq -Sc .mcpServers.context7 "$TPL/.mcp.json")"
+mcp_update() { echo "$1" > "$P11/.mcp.json"; echo "1.84.0" > "$P11/.claude/template-version"; "$TPL/update.sh" --force "$P11" < /dev/null > "$WORK/mcp.txt" 2>&1; }
+mcp_update '{"mcpServers":{"own":{"command":"x"},"context7":{"args":["-y","@upstash/context7-mcp@latest"],"command":"npx"}},"other":1}'
+check "Forge's old entry is replaced, the project's others stay" '[ "$(jq -Sc .mcpServers.context7 "$P11/.mcp.json")" = "$now7" ] && [ "$(jq -c "[.mcpServers.own.command, .other]" "$P11/.mcp.json")" = "[\"x\",1]" ] && ! grep -q "MCP SERVER" "$WORK/mcp.txt"'
+for own7 in '{"command":"npx","args":["-y","@upstash/context7-mcp@3.0.0"]}' '{"type":"http","url":"https://mcp.example.com"}' '{"command":"npx","args":["-y","@upstash/context7-mcp@latest"],"env":{"A":"b"}}'; do
+  mcp_update "{\"mcpServers\":{\"context7\":$own7}}"
+  check "an entry the project changed is left and named: $own7" '[ "$(jq -Sc .mcpServers.context7 "$P11/.mcp.json")" = "$(jq -Sc . <<< "$own7")" ] && [ "$(grep -c "MCP SERVER  .mcp.json has its own entry .context7" "$WORK/mcp.txt")" = 1 ]'
+done
 echo "99.0.0" > "$P11/.claude/template-version"; before11="$(tree_sum "$P11")"
 "$TPL/update.sh" "$P11" < /dev/null > "$WORK/back.txt" 2>&1; rc=$?
 check "an older checkout does not take a newer project back" '[ $rc -eq 1 ] && [ "$(tree_sum "$P11")" = "$before11" ] && grep -q "git pull" "$WORK/back.txt"'

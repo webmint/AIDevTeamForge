@@ -31,7 +31,7 @@ Suggest the appropriate level based on the changes detected in Phase 1. Default 
 Update the version string in:
 1. `.claude/template-version`
 2. `.claude/template-manifest.json` (`"version"` field)
-3. Regenerate `.claude/template-checksums` last, in Phase 5.8, after every other edit of this release. `update.sh` uses it to tell a project's local edits from older template versions; a stale file makes it back up or overwrite the wrong files. Do not run it here and forget it: Phase 5 edits owned files too.
+3. Regenerate `.claude/template-checksums` last, in Phase 5.9, after every other edit of this release. `update.sh` uses it to tell a project's local edits from older template versions; a stale file makes it back up or overwrite the wrong files. Do not run it here and forget it: Phase 5 edits owned files too.
 
 ## PHASE 4: Update CHANGELOG.md
 
@@ -111,7 +111,18 @@ When the release changes a rule, search every tracked file except `CHANGELOG.md`
 
 Skip if no rule changed.
 
-### 5.8: Checksums
+### 5.8: Versions of the MCP servers
+
+Forge starts `@upstash/context7-mcp` (`.mcp.json`) and `chrome-devtools-mcp` (`scripts/chrome-devtools-mcp.sh`) in exact versions, never `@latest`. Compare each with `npm view <package> version`. When there is a newer one, read what changed, and start it once:
+
+```bash
+python3 tools/mcp_answers.py context7 -- npx -y @upstash/context7-mcp@<version>
+CHROME_DEBUG_PORT=9 python3 tools/mcp_answers.py chrome-devtools -- ./scripts/chrome-devtools-mcp.sh   # after the edit
+```
+
+It answers and lacks no tool: write the version. The entry of `.mcp.json` that you replace goes into `mergeFiles.files[".mcp.json"].replaces` of `.claude/template-manifest.json`, or `update.sh` takes it for the project's own and leaves it. Any other package that Forge starts to download gets an exact version and a line here.
+
+### 5.9: Checksums
 
 Run `./update.sh --write-checksums` now, after the last edit of any owned file (including 5.6), then run `tests/installer/test_install_update.sh`.
 
@@ -147,4 +158,4 @@ Present what was done:
 5. **Today's date** — use the current date for the changelog entry
 6. **Be concise** — changelog entries should be scannable, not essays
 7. **Skip unchanged README/DEVELOPMENT-STATUS** — update them only when the changes affect them. `docs/` is checked on every release (5.3)
-8. **Checksums last** — if any template-owned file changes after Phase 5.8, run `./update.sh --write-checksums` again; `tests/installer/test_install_update.sh` fails on a stale checksums file
+8. **Checksums last** — if any template-owned file changes after Phase 5.9, run `./update.sh --write-checksums` again; `tests/installer/test_install_update.sh` fails on a stale checksums file

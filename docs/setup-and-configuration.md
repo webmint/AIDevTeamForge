@@ -90,7 +90,21 @@ Each agent file is the full template plus the filled placeholders plus project-s
 
 After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}` is left. If `CLAUDE.md`, an agent, `MEMORY.md` or a filled-in `constitution.md` already exists, it asks before overwriting it; a no keeps the file. An existing `settings.json` is merged: your keys stay and the Forge hooks are added, because the push and review guards do not run without them. It keeps `.claude/templates/`, which `/frg:constitute` reads next. Commit the generated files: `/frg:audit` treats code older than the commit that installed Forge as old code, which never blocks.
 
-Source: `.claude/commands/frg/setup-wizard.md`
+### Your team's AGENTS.md
+
+By default, Claude Code reads `AGENTS.md` by itself only where no `CLAUDE.md` stands in the working directory or above it ([memory](https://code.claude.com/docs/en/memory.md), "AGENTS.md"). Forge needs a `CLAUDE.md`, so without a line for it the rules in `AGENTS.md` would reach no session. (Whoever sets "Project instructions" to `claude-md-and-agents-md` in their own `/config` gets both files, each once; a project's settings cannot set it for the team.) The file stays the one place of these rules for every tool; `scripts/forge/agents-md.py` names each one that is not loaded, with what loads it, and the wizard writes that:
+
+| Where the `AGENTS.md` is | What loads it |
+|---|---|
+| At the top of the project, in its `.claude/`, or above it in the same git repository | The line `@AGENTS.md` (with its path) at the end of `CLAUDE.md`. For one above the project, Claude Code asks once whether it may load a file from outside |
+| In a folder below | A `CLAUDE.md` beside it that holds only `@AGENTS.md`; Claude Code loads it when it works in that folder |
+| At the top of a wrapper's source repository | The line `@<source>/AGENTS.md` in the wrapper's `CLAUDE.md` |
+| In a folder of a wrapper's source repository, where no file of Claude's may be | A rule file in the wrapper's `.claude/rules/` with `paths:` for that folder, which imports it |
+| Beside or below a `CLAUDE.md` of the team's own in the source repository | Nothing: Claude Code reads that `CLAUDE.md` there, as it did before Forge |
+
+One that `CLAUDE.md` imports already is left as it is. When `CLAUDE.md` and `AGENTS.md` are one file through a link, the wizard asks, then leaves your text in `AGENTS.md` as a plain file and writes `CLAUDE.md` as another. Where `AGENTS.md` contradicts Forge's rules, the wizard's summary shows both texts and changes neither: Claude may follow either of them until you decide. `/frg:constitute` reads the files as a source of existing rules.
+
+Source: `.claude/commands/frg/setup-wizard.md` (3.1.2), `scripts/forge/agents-md.py`
 
 ---
 
@@ -191,7 +205,7 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 `/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, a universal section that differs from the current template is offered in its new form (an update never changes `constitution.md`, so this is how an existing project gets the shorter text), and the review lists every rule added, changed and removed. A re-run also offers to take amendment history out of the file and to replace a list of files, functions, tables or types by the principle behind it; each is a question, and a no keeps the text. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
 
-- **Existing codebase**: it maps the architecture, reads representative files of each layer and kind until a further one shows no new pattern, to extract naming, imports, error handling, state, API and test patterns, notes what every area keeps, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
+- **Existing codebase**: it maps the architecture, reads representative files of each layer and kind until a further one shows no new pattern, to extract naming, imports, error handling, state, API and test patterns, notes what every area keeps, and reads existing lint, TypeScript, pre-commit and CI rules and what the team wrote down in `CONTRIBUTING.md`, a code of conduct or `AGENTS.md`. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
 - **Greenfield**: it interviews you in rounds, while an answer still changes a rule (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a replaced layer or technology, or a changed convention).
 
 The project sections hold principles for code not yet written, not lists of what exists. A business rule that you name in the interview goes into the planning source, or waits for the spec of its feature.
@@ -350,11 +364,13 @@ Source: `.claude/templates/memory.template.md`, `.claude/storage-rules.md` ("Mem
 
 | Server | Installed | Used for |
 |--------|-----------|----------|
-| **Context7** | Always: `.mcp.json` runs it with `npx` | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; implementing agents use it once per task for the library features they touch |
+| **Context7** | Always: `.mcp.json` runs it with `npx`, in an exact version | Current library documentation. `/frg:research` and `/frg:plan` try it first and fall back to web search; implementing agents use it once per task for the library features they touch |
 | **Chrome DevTools** | Only when acceptance criteria are checked in the browser (question 8 Auto or Browser only) | `/frg:verify` and `ac-verifier` drive the running app: navigate, click, fill forms, read console and network |
 | **Jira (or another tracker)** | Not installed by Forge; you connect your own | `/frg:research`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate` read issues, `/frg:decompose` also creates them, through it when `ISSUE_TRACKER` is `jira` (GitHub issues: through `gh`) |
 
 The Chrome DevTools server starts through `scripts/chrome-devtools-mcp.sh`, which looks for a Chrome or Chromium debugging port (including browsers started by JetBrains IDEs and VS Code) on macOS, Linux and WSL. Set `CHROME_DEBUG_PORT` to point it at a specific port.
+
+Both packages start in an exact version, which only a Forge release raises, so a new version on npm never reaches your sessions by itself. What a package itself depends on is not pinned: npm resolves that at the first start of a version.
 
 Source: `.mcp.json`, `.claude/commands/frg/setup-wizard.md` (question 8), `scripts/chrome-devtools-mcp.sh`
 

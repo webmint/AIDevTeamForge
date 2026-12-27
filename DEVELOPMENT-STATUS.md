@@ -99,6 +99,8 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
+- `agents-md.py` names the `AGENTS.md` files that no session reads beside a `CLAUDE.md`, with what loads each.
+- `tools/mcp_answers.py` starts an MCP server once for a release and checks that it answers with the tools Forge uses.
 - `tools/merge_checklists.py` is called by `update.sh` to bring gate checklists up to the template.
 - `tools/merge_derived.py` merges agents and `CLAUDE.md`, `tools/move_forge_rules.py` takes Forge's rules out of an older project's `CLAUDE.md`, and `tools/finish_update.py` writes what an update leaves to a person; all are called by `update.sh`.
 

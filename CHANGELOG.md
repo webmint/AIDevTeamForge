@@ -5,6 +5,35 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.84.1] - 2026-12-27
+
+The rules in your team's `AGENTS.md` reach Claude in a project with Forge, and Forge's MCP servers start in fixed versions.
+
+**After the update**: when `update.sh` names an `AGENTS.md`, add the line it prints to your `CLAUDE.md`. It does not write there itself.
+
+**Known limits**
+- The setup, a session and a subagent were tried live in one small standalone project; a wrapper with the lines set by hand. `/frg:constitute` with the new text was not run live, nor was an `AGENTS.md` above the project or one linked to `CLAUDE.md`.
+- That a rule file in `.claude/rules/` imports another file is not in Claude Code's documentation; it worked in Claude Code 2.1.358. Only `AGENTS.md` files in folders of a wrapper's source repository depend on it.
+- Fixed is the version of the two MCP packages, not that of the packages they depend on.
+
+### Added
+- **`/frg:setup-wizard` brings in `AGENTS.md`.** By default, Claude Code does not read that file beside a `CLAUDE.md`, and Forge writes one. The wizard now adds the import, also for files in folders and for the source repository of a wrapper, where it writes nothing. What contradicts Forge's rules it shows you with both texts and changes neither.
+- **`/frg:constitute` reads `AGENTS.md`** as a source of existing rules.
+- `scripts/forge/agents-md.py` names each `AGENTS.md` that no session reads, with what loads it.
+
+### Changed
+- **Context7 starts as 4.9.20 and Chrome DevTools as 1.17.0**, no longer as the latest version of the day. A Forge release raises them.
+- Template version: 1.84.0 → 1.84.1
+
+### Fixed
+- **A business rule that stands in the constitution and, confirmed, in a document can end in the constitution alone.** Before, no entry for it passed both the check and the close.
+- **An entry that gives only a part of a line of the constitution is compared as the whole line**, so a confirmed copy of the old rule in a document is found.
+- `update.sh` no longer mixes parts of Forge's entry into an MCP entry you changed.
+
+### For existing projects
+- Forge's old Context7 entry in `.mcp.json` gets the fixed version. An entry you changed stays, and the update names it.
+- An edit of yours in `scripts/chrome-devtools-mcp.sh` is replaced and named, with a copy, as for every file of Forge.
+
 ## [1.84.0] - 2026-12-27
 
 You now confirm your business rules word for word, and what you confirmed changes only with your answer.

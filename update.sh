@@ -787,6 +787,16 @@ echo "$MERGE_ACTUAL" | while IFS= read -r f; do
   strategy="$(jq -r --arg f "$f" '.mergeFiles.files[$f].strategy' "$MANIFEST")"
   each merged "MERGE ($strategy)  $f"
 done
+# A server of Forge's that the project starts in its own way: it stays, so no update raises its version.
+if [ -f "$TARGET_DIR/.mcp.json" ]; then
+  jq -r --slurpfile now "$TEMPLATE_DIR/.mcp.json" --slurpfile m "$MANIFEST" '
+      ($m[0].mergeFiles.files[".mcp.json"].replaces // {}) as $old | (.mcpServers // {}) | to_entries[] | .key as $name | .value as $value
+      | $now[0].mcpServers[$name] | select(. != null and . != $value and (any($old[$name][]?; . == $value) | not))
+      | "\($name)\t\(.command) \(.args | join(" "))"' "$TARGET_DIR/.mcp.json" 2>/dev/null \
+    | while IFS="$(printf '\t')" read -r server start; do
+        warn "MCP SERVER  .mcp.json has its own entry \`$server\`, which stays; Forge's now starts: $start"
+      done || true
+fi
 
 # Merge files that don't exist in target yet — just copy
 echo "$MERGE_ADD" | while IFS= read -r f; do
@@ -861,6 +871,16 @@ for settings in settings.json settings.local.json; do
 done
 if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
   info "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens, above the context guard's stop at 212k"
+fi
+# AGENTS.md files that Claude Code does not read, because the project has a CLAUDE.md: named, never written into CLAUDE.md
+unread="$(python3 -B "$TEMPLATE_DIR/scripts/forge/agents-md.py" --root "$TARGET_DIR" 2>/dev/null | grep -E '^[^ ].* -> ' || true)"
+if [ -n "$unread" ]; then
+  while IFS= read -r line; do
+    [ -z "$line" ] || advise "AGENTS.md  Claude Code does not read ${line%% -> *}, because the project has a CLAUDE.md (Claude Code's default). Add to CLAUDE.md, on a line of its own: ${line##*CLAUDE.md: }"
+  done <<< "$(grep -F ' -> CLAUDE.md: ' <<< "$unread" || true)"
+  below="$(grep -cF ' -> new file ' <<< "$unread" || true)"
+  [ "$below" -eq 0 ] || advise "AGENTS.md  Claude Code does not read $below such file(s) in folders either: 'python3 scripts/forge/agents-md.py' names each one with the small file that loads it (this too is Claude Code's default)"
+  advise "AGENTS.md  Where one of these files contradicts CLAUDE.md or .claude/rules/forge.md, Claude may follow either: the user decides which holds"
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
   for local_script in "$TARGET_DIR"/scripts/*; do
@@ -1143,18 +1163,17 @@ merge_templates "$TARGET_DIR" "$BACKUP_DIR"
 
 # Merge JSON files using union_keys strategy:
 # For each top-level key specified by mergeKey, add keys from template that
-# are missing in project. Project's existing keys are never touched.
+# are missing in project. A project's key stays as it is, unless its value is one that Forge wrote earlier (`replaces`).
 merge_json_union_keys() {
   local template_file="$1"
   local target_file="$2"
   local merge_key="$3"
 
-  # Merge: template * target, with target taking precedence.
-  # jq's * (multiply/merge) recursively merges objects. By putting template
-  # first and project second, project values win on conflicts.
-  jq -s --arg key "$merge_key" '
+  # `+`, not `*`: a project's entry stays whole, and gets no part of the template's.
+  jq -s --arg key "$merge_key" --argjson old "$4" '
     .[0] as $template | .[1] as $project |
-    $project | .[$key] = ($template[$key] * ($project[$key] // {}))
+    $project | .[$key] = ($template[$key] + (($project[$key] // {})
+      | with_entries(select(.key as $name | .value as $value | any($old[$name][]?; . == $value) | not))))
   ' "$template_file" "$target_file" 2>/dev/null > "$RESULT" || return 1
   ! jq -en --slurpfile a "$RESULT" --slurpfile b "$target_file" '$a == $b' >/dev/null || cp "$target_file" "$RESULT"   # its layout is the project's
 }
@@ -1185,7 +1204,8 @@ echo "$MERGE_ACTUAL" | while IFS= read -r f; do
   case "$strategy" in
     union_keys)
       merge_key="$(jq -r --arg f "$f" '.mergeFiles.files[$f].mergeKey' "$MANIFEST")"
-      if merge_json_union_keys "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f" "$merge_key"; then
+      if merge_json_union_keys "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f" "$merge_key" \
+          "$(jq -c --arg f "$f" '.mergeFiles.files[$f].replaces // {}' "$MANIFEST")"; then
         put "$f" "$RESULT"
       else
         undone "$f" "invalid JSON? Add the template's $merge_key by hand"

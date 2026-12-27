@@ -46,7 +46,8 @@ Usage:
       before the user is asked: each entry can be read, the words of today are a rule of its document (or stand in
       constitution.md), and which entries touch a confirmed rule, so that they need a question of their own. With it, at the
       close: each new rule stands in its document, marked and in the approved words, each old one is gone, and no other
-      confirmed rule differs from that commit. Without a file: only the last point.
+      confirmed rule differs from that commit. Without a file: only the last point. An entry for a part of a line of the
+      constitution is compared as the whole line; ``drop, `constitution.md` (stays in `<doc>`)`` ends only the copy there.
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
       for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
@@ -172,6 +173,7 @@ _ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+\.) +(?P<mark>\[confirmed\] +)?(?P<text>
 _MARK_RE = re.compile(r"\[confirmed\]", re.I)
 _AGREED_RE = re.compile(r"^(#{2,4}) (?:\d+[a-z]?\. )?Business Rules\b.*$", re.M)
 _ENTRY_RE = re.compile(r"[-*] (add|change|drop), `?([^`\s]+\.md)`?(?:\s*\(([^()]*)\))?\s*$")
+_STAYS_RE = re.compile(r"\bstays in `?([^`\s,]+\.md)`?")
 _WORDS_RE = re.compile(r"\s+[-*] (today|new): (\S.*?)\s*$")
 MIN_WORDS = 4  # a shorter piece ("draft", "none") stands in many places by chance
 _LOCK_RE = re.compile(r"(?:^|[.-])lock(?:b|file)?(?:\.(?:json|ya?ml|hcl))?$|^go\.sum$|^npm-shrinkwrap\.json$")
@@ -287,6 +289,12 @@ class Entry(NamedTuple):
     new: str
     note: str = ""  # in brackets behind the document
 
+    @property
+    def stays(self) -> str:
+        """The document in which a rule goes on that ends in the constitution only."""
+        found = _STAYS_RE.search(self.note)
+        return found.group(1) if found else ""
+
 
 def agreed_text(text: str) -> Optional[str]:
     """The section "Business Rules" of a spec, a light plan or a marker; None without one. The last one counts: a request
@@ -324,12 +332,29 @@ def agreed(text: str) -> Tuple[List[Entry], List[str]]:
                 wrong.append(f"{entry.kind}, {entry.path}: {'no' if entry.kind in kinds else 'has a'} line `{name}:`")
             if CONFIRMED in getattr(entry, name).lower():
                 wrong.append(f"{entry.kind}, {entry.path}: `{name}:` without the mark {CONFIRMED}: the close writes it")
+        if entry.stays and (entry.kind, entry.path) != ("drop", CONSTITUTION):
+            wrong.append(f"{entry.kind}, {entry.path}: only an entry `drop` can say `stays in`, and only that of {CONSTITUTION}")
     return entries, wrong
 
 
 def same(rule: Rule, words: str) -> bool:
     """Whether a rule has exactly these words; a tag or a file reference copied along does not count."""
     return bool(words) and (plain(words) in (rule.words, rule.line) or bare(words) == rule.bare)
+
+
+def says(words: str, parts: List[str]) -> bool:
+    """Whether the words, bare, are whole sentences of these (`rule_text.whole`), not a part of a longer one."""
+    inside_it = [part for part in parts if part and part in words]
+    return bool(inside_it) and not rule_text.cover(words, inside_it)[0]
+
+
+def lines_of(text: str, words: str) -> List[Tuple[int, str]]:
+    """The lines of a constitution that an entry with these words is about, whole and bare: those that say them in whole
+    sentences, else each one that has them as a part."""
+    found, words = rule_text.blocks(text), bare(words)
+    held = [(i, block.line, bare(text[block.body:block.end])) for i, block in enumerate(found) if block.kind != "other"]
+    held = [one for one in held if holds(one[2], words)]
+    return [(number, line) for _, number, line in [one for one in held if says(words, rule_text.whole(found, one[0]))] or held]
 
 
 def deciding(line: str) -> List[Tuple[str, bool]]:
@@ -856,10 +881,13 @@ class Project:
         return [rule for doc in self.areas() for rule in self.rules_in(doc)]
 
     @functools.cached_property
+    def constitution_text(self) -> str:
+        return self.read(CONSTITUTION).text if os.path.isfile(os.path.join(self.root, CONSTITUTION)) else ""
+
+    @functools.cached_property
     def constitution(self) -> List[Tuple[int, str]]:
         """Its items, paragraphs, table rows and headings as compared, each with its line."""
-        full = os.path.join(self.root, CONSTITUTION)
-        text = self.read(CONSTITUTION).text if os.path.isfile(full) else ""
+        text = self.constitution_text
         return [(block.line, ("# " if block.kind == "heading" else "") + bare(text[block.body:block.end]))
                 for block in rule_text.blocks(text) if block.kind != "other"]
 
@@ -869,18 +897,13 @@ class Project:
 
     @functools.cached_property
     def _whole(self) -> List[Tuple[int, List[str]]]:
-        full = os.path.join(self.root, CONSTITUTION)
-        found = rule_text.blocks(self.read(CONSTITUTION).text) if os.path.isfile(full) else []
+        found = rule_text.blocks(self.constitution_text)
         return [(block.line, rule_text.whole(found, i)) for i, block in enumerate(found) if block.pieces]
 
     def rule_in_constitution(self, words: str) -> int:
         """The first line there that says this rule in whole sentences; 0 when the words are only a part of a longer one."""
         words = bare(words)
-        for number, parts in self._whole:
-            inside_it = [part for part in parts if part and part in words]
-            if inside_it and not rule_text.cover(words, inside_it)[0]:
-                return number
-        return 0
+        return next((number for number, parts in self._whole if says(words, parts)), 0)
 
     @functools.cached_property
     def rules_there(self) -> bool:
@@ -1228,19 +1251,24 @@ def rules(project: Project, name: str, base: str) -> int:
         print("project-docs: no business rule is added, changed or ended")
         return 0
     problems = 0
-    own = {(CONSTITUTION, project.in_constitution(entry.today)) for entry in entries if entry.today and entry.path == CONSTITUTION}
+    text = project.constitution_text
+    own = {(CONSTITUTION, number) for entry in entries if entry.today and entry.path == CONSTITUTION for number, _ in lines_of(text, entry.today)}
     own |= {(rule.path, rule.number) for rule in project.rules for entry in entries if entry.path == rule.path and same(rule, entry.today)}
     others = [((CONSTITUTION, number), line) for number, line in project.constitution] + [((rule.path, rule.number), rule.bare) for rule in project.rules]
     others = [(place, line) for place, line in others if place not in own]
     for entry in entries:
-        said, wrong_place = standing(project, entry, {one.path for one in entries})
+        said, wrong_place = standing(project, entry, entries)
         problems += wrong_place
         print("\n".join([f"- {entry.kind}, {entry.path}: {said}", *(f"  {label}: {words}" for label, words in (("today", entry.today), ("new", entry.new)) if words)]))
-        named = {(rule.path, rule.number): rule for rule in left_behind(project, entry) if (rule.path, rule.number) not in own}
+        named = {(rule.path, rule.number): rule for rule in left_behind(project, entry, text) if (rule.path, rule.number) not in own}
         for rule in named.values():
             problems += 1
-            print(f"  {rule.path}:{rule.number} has this rule too, marked; add an entry for it, or the two contradict each other")
-        near = rule_text.alike(bare(entry.today or entry.new), [other for other in others if other[0] not in named])
+            goes_on = f"; when it goes on there: `drop, `{CONSTITUTION}` (stays in `{rule.path}`)`" if entry.kind == "drop" and holds(bare(entry.today), rule.bare) else ""
+            print(f"  {rule.path}:{rule.number} has this rule too, marked; add an entry for it, or the two contradict each other{goes_on}")
+        words = bare(entry.today or entry.new)
+        if entry.path == CONSTITUTION and entry.today and not project.rule_in_constitution(words):  # a part says too little
+            words = " ".join(line for _, line in lines_of(text, words)) or words
+        near = rule_text.alike(words, [other for other in others if other[0] not in named])
         if near:
             print(f"  read {', '.join(f'{path}:{number}' for path, number in near)}: a line that states this rule in other words, or the opposite, is an entry "
                   "of its own; an unmarked line of a document only follows the code")
@@ -1252,22 +1280,42 @@ def rules(project: Project, name: str, base: str) -> int:
     return 1 if problems else 0
 
 
-def left_behind(project: Project, entry: Entry) -> List[Rule]:
-    """The marked rules of the documents that this entry of the constitution changes or ends there, and only there."""
+def left_behind(project: Project, entry: Entry, text: str) -> List[Rule]:
+    """The marked rules of the documents that this entry changes or ends in the constitution, and only there. `text` is the
+    constitution before the change: an entry may give a part of a line, and the rule is the whole one."""
     if entry.path != CONSTITUTION or not entry.today:
         return []
-    return [rule for rule in project.rules if rule.marked and holds(bare(entry.today), rule.bare) and not holds(bare(entry.new), rule.bare)]
+    today, new = bare(entry.today), bare(entry.new)
+    lines = [(line, re.sub(r"(?<!\w)%s(?!\w)" % re.escape(today), lambda _: new, line)) for _, line in lines_of(text, today)] or [(today, new)]
+    return [rule for rule in project.rules if rule.marked and not (rule.path == entry.stays and holds(today, rule.bare))
+            and any(holds(was, rule.bare) and not holds(becomes, rule.bare) for was, becomes in lines)]
 
 
-def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, bool]:
+def staying(project: Project, entry: Entry) -> Tuple[List[Rule], str]:
+    """(the marked rules of the document in which this entry's rule goes on, which of its words none of them has)."""
+    there = [rule for rule in project.rules if rule.path == entry.stays and rule.marked and holds(bare(entry.today), rule.bare)]
+    return there, rule_text.cover(bare(entry.today), [rule.bare for rule in there])[0].replace("\0", " ").strip(" .,;:")
+
+
+def standing(project: Project, entry: Entry, entries: List[Entry]) -> Tuple[str, bool]:
     """(what to say about the place of an entry before the user is asked, whether it is a problem)."""
+    if entry.kind == "change" and plain(entry.today) == plain(entry.new):
+        return "the words are the same, so nothing changes: no entry; `add` confirms an unmarked rule in its present words", True
     if entry.path == CONSTITUTION:
         if entry.today and not project.in_constitution(entry.today):
             return "no rule there has these words", True
+        if entry.stays:
+            there, rest = staying(project, entry)
+            if rest:
+                return f"no marked rule of {entry.stays} has these words, so they would end: {rest}", True
+            if any(one.path == entry.stays and same(rule, one.today) for one in entries for rule in there):
+                return f"it cannot stay in {entry.stays}: an entry of its own changes or ends it there", True
         if entry.kind == "add" and not entry.note:
             return ("a new rule goes into the document of its area, also when its like stands here: `index --for <files>` names it. Here only when that document "
                     f"is in free form, or when code of every area must keep the rule: `add, `{CONSTITUTION}` (<which of the two>)`"), True
-        return "confirmed before, so it needs a question of its own" if entry.today else "a new rule there needs a question of its own", False
+        several = [str(number) for number, _ in lines_of(project.constitution_text, entry.today)] if entry.today else []
+        return ("confirmed before, so it needs a question of its own" if entry.today else "a new rule there needs a question of its own") + (
+            f"; it stands in lines {', '.join(several)}: when only one is meant, give its whole sentence" if len(several) > 1 else ""), False
     path = os.path.normpath(entry.path)
     if not path.startswith("docs" + os.sep):
         return "no document under docs/, nor constitution.md", True
@@ -1282,7 +1330,7 @@ def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, boo
     if line and not any(rule.marked for rule in there if same(rule, entry.today)):
         return (f"{CONSTITUTION}:{line} has this rule, and it changes or ends there: `{entry.kind}, `{CONSTITUTION}``, and no entry for the document; its "
                 "unmarked line follows the code" if entry.today else f"{CONSTITUTION}:{line} has this rule already, and it binds; no entry"), True
-    if line and CONSTITUTION not in places:
+    if line and not any(one.path == CONSTITUTION for one in entries):
         return f"{CONSTITUTION}:{line} has this rule too; add an entry for it, or the two contradict each other", True
     if entry.today:
         rule = next((rule for rule in there if same(rule, entry.today)), None)
@@ -1303,12 +1351,17 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
             stood = sum(holds(line, bare(entry.today)) for line in old_lines)
             if 0 < stood <= sum(holds(line, bare(entry.today)) for _, line in project.constitution):
                 old_line = project.in_constitution(entry.today)
+            meant = {line for _, line in lines_of(before_it, entry.today)}
+            old_line = old_line or next((number for number, line in project.constitution if line in meant), 0)
         if old_line:
             lines.append(f"{CONSTITUTION}: {entry.kind}: the old rule still stands in line {old_line}, and binds: {entry.today}")
-        lines += [f"{rule.path}:{rule.number}: the old rule still stands there, marked, and binds: {rule.words}" for rule in left_behind(project, entry)]
+        lines += [f"{rule.path}:{rule.number}: the old rule still stands there, marked, and binds: {rule.words}" for rule in left_behind(project, entry, before_it or project.constitution_text)]
         if entry.path == CONSTITUTION:
             if entry.new and not project.in_constitution(entry.new):
                 lines.append(f"{entry.path}: {entry.kind}: not there: {entry.new}")
+            rest = staying(project, entry)[1] if entry.stays else ""
+            if rest:
+                lines.append(f"{entry.stays}: {entry.kind}: the rule that stays there is gone, or without its mark: {rest}")
             continue
         there = [rule for rule in project.rules if rule.path == entry.path]
         new = [rule for rule in there if same(rule, entry.new)]
