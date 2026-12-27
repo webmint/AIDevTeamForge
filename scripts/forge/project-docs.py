@@ -35,7 +35,7 @@ Usage:
       that commit (of the source repository). `--for`: no comparison, every file of these paths. With documents named,
       the others get a line with their number of files. A rename is a deleted and a new file. Lock files, `node_modules/`, `dist/`,
       `build/`, binary files, Markdown and Forge's own folders are only counted, and so are tests in no document: a test
-      shows a rule, it decides none.
+      shows a rule, it decides none. A document that is stale by such files alone says so and names them.
   python3 scripts/forge/project-docs.py answered <list> <report> ... [--root <dir>]
       Compares a saved output of `changed` with the `file:` lines of the writers' reports (`_project-docs.md`, "The
       Report"): the files that go back to the writer (no answer, not read, a line that is not there, a document without
@@ -285,7 +285,7 @@ def listed(text: str) -> Tuple[List[str], Set[str]]:
 class Changes(NamedTuple):
     about: str                       # what was compared
     files: Dict[str, str]            # absolute path -> `new`, `changed`, `deleted`, `uncommitted, do not edit`
-    left_out: int                    # changed files that are no source
+    left_out: Set[str]               # changed files that are no source, absolute
 
 
 class Project:
@@ -577,12 +577,18 @@ class Project:
         return found is None or found.group(1) != self.stamp(doc)
 
     def changed_files(self, doc: Doc) -> Optional[List[str]]:
-        """The source files that differ from the commit that last changed the `**Checked**` line; None when there is
-        no such commit. A wrapper's source repository is compared from its last commit before that one."""
+        """The files of its sources that changed since its check, as shown to the user; None as below."""
+        changed = self.changed_since_check(doc)
+        return None if changed is None else sorted(map(self.shown, changed))
+
+    def changed_since_check(self, doc: Doc) -> Optional[Dict[str, bool]]:
+        """The files of its sources, absolute, that differ from the commit that last changed the `**Checked**` line, each
+        with whether it is one somebody writes; None when there is no such commit. A wrapper's source repository is
+        compared from its last commit before that one."""
         last = git_read.text(self.root, "log", "-1", "--format=%H %cI", r"-G^\*\*Checked\*\*", "--", doc.path).split()
         if not last:
             return None
-        changed = set()
+        changed: Dict[str, bool] = {}
         for path in doc.sources:
             full = self.absolute(path)
             repo = self.repository(full)
@@ -590,9 +596,9 @@ class Project:
             if not base:
                 return None
             rel = os.path.relpath(full, repo)
-            changed.update(self.shown(os.path.join(repo, name))
+            changed.update((os.path.join(repo, name), repo != self.source or self._is_source(name, base))
                            for name in git_read.changed_paths(repo, base, "--", rel) + git_read.untracked(repo, rel))
-        return sorted(changed)
+        return changed
 
     # -- what changed
 
@@ -620,7 +626,7 @@ class Project:
         sources = {path for path in listed if self._is_source(path, base)}
         files = {os.path.join(repo, path): "new" if path not in before else
                  "changed" if os.path.lexists(os.path.join(repo, path)) else "deleted" for path in sources}
-        return Changes(about, files, len(listed) - len(sources))
+        return Changes(about, files, {os.path.join(repo, path) for path in listed - sources})
 
     def _toplevel(self, folder: str) -> str:
         return (git_read.try_text(folder, "rev-parse", "--show-toplevel") or folder).strip()
@@ -899,12 +905,12 @@ def changed(project: Project, names: List[str], since: Optional[str], paths: Lis
     for name in chosen:
         if name not in documents:
             raise DocsError(f"no document of an area, nor the overview or the architecture: {name}")
+    what = "changed source files"
     if paths:
         files = dict.fromkeys(project.files_of(paths), "")
-        head = [f"files of: {', '.join(paths)}", "{} source files"]
+        about, what, left_out = f"files of: {', '.join(paths)}", "source files", set()
     else:
         about, files, left_out = project.changes(since)
-        head = [about, "{} changed source files" + (f", {left_out} left out: locks, built, binary, Markdown or Forge's own" if left_out else "")]
     unfinished = project.uncommitted()
     general = {path for path in documents if project.kind(path) in ("overview", "architecture")}
     covering = {full: [path for path, doc in documents.items() if project.covers(doc, full)] for full in files}
@@ -919,13 +925,19 @@ def changed(project: Project, names: List[str], since: Optional[str], paths: Lis
         state = form(doc) if doc.free_form else "stale" if project.stale(doc) else "current"
         ours = [full for full in files if path in covering[full]]
         if not since and not paths and not doc.free_form:  # its own check says what it has been compared with
-            ours = [os.path.join(project.root, name) for name in project.changed_files(doc) or ()] if state == "stale" else []
-            if state == "stale" and not ours:
+            theirs = (project.changed_since_check(doc) or {}) if state == "stale" else {}
+            ours = [full for full, is_source in theirs.items() if is_source]
+            others = sorted(set(theirs) - set(ours))
+            left_out.update(others)
+            if theirs and not ours:
+                state = f"stale, changed are only files that need no answer: {', '.join(map(project.shown, others))}"
+            elif state == "stale" and not ours:
                 state, ours = "stale, changed files unknown: compare it with every source", project.source_files(doc)
-        if ours or path in chosen:
+        if ours or path in chosen or state.startswith("stale, "):
             groups[path] = state, sorted(ours)
     uncovered = sorted(full for full in files if not set(covering[full]) - general)
-    print("\n".join(head).replace("{}", str(len({*uncovered, *(full for _, ours in groups.values() for full in ours)})), 1))
+    count = len({*uncovered, *(full for _, ours in groups.values() for full in ours)})
+    print(f"{about}\n{count} {what}" + (f", {len(left_out)} left out: locks, built, binary, Markdown or Forge's own" if left_out else ""))
     if uncovered or groups:
         print(LIST_HEAD)
     for path, (state, ours) in groups.items():
@@ -948,14 +960,23 @@ def changed(project: Project, names: List[str], since: Optional[str], paths: Lis
     return 0
 
 
+def named(text: str, files: List[str]) -> List[str]:
+    """The paths of a `file:` line. One that is on the list may hold `, ` itself: the longest that is there wins."""
+    parts, found = text.split(", "), []
+    while parts:
+        size = next((n for n in range(len(parts), 1, -1) if ", ".join(parts[:n]).strip(" `") in files), 1)
+        found.append(", ".join(parts[:size]).strip(" `"))
+        parts = parts[size:]
+    return found
+
+
 def answered(project: Project, source: str, reports: List[str]) -> int:
     texts = [project.read(name).text for name in (source, *reports)]
     files, documents = listed(texts[0])
     answers: Dict[str, List[str]] = {}
     for line in "\n".join(texts[1:]).splitlines():
         found = _ANSWER_RE.match(line)
-        for path in found.group(1).split(", ") if found else ():
-            name = path.strip(" `")
+        for name in named(found.group(1), files) if found else ():
             meant = [name] if name in files else [file for file in files if file.endswith("/" + name)]
             if len(meant) == 1:  # a shortened path counts when only one file of the list ends so
                 answers.setdefault(meant[0], []).append(found.group(2).strip())

@@ -361,6 +361,25 @@ class Changed(Case):
         self.assertEqual(self.groups(), {"In no document": ["none"]})
         self.assertIn("0 changed source files, 7 left out", self.changed())
 
+    def test_what_is_no_source_is_not_listed_under_a_stale_document(self):
+        with open(os.path.join(self.root, self.prefix, "src/auth/old.png"), "wb") as handle:
+            handle.write(b"\x89PNG\0\0")
+        self.commit_source()
+        self.write(DOC, self.text().replace("src/auth/service.ts`", "src/auth/`", 1))
+        self.stamped()
+        os.remove(os.path.join(self.root, self.prefix, "src/auth/old.png"))
+        self.edit("src/auth/README.md")
+        self.edit("src/auth/yarn.lock")
+        self.commit_source()
+        out = self.changed()
+        self.assertIn(f"### {DOC} (stale, changed are only files that need no answer: ", out)
+        for name in ("old.png", "README.md", "yarn.lock"):
+            self.assertIn(self.prefix + "src/auth/" + name, out)
+        self.assertEqual(self.groups(), {DOC: ["none"], "In no document": ["none"]})
+        self.assertIn("0 changed source files, 3 left out", out)
+        self.edit("src/auth/new.ts")
+        self.commit_source()
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/new.ts: new"), "In no document": ["none"]})
 
     def test_tests_in_no_document_are_only_counted(self):
         self.stamped()
@@ -427,6 +446,11 @@ class Answered(Case):
         rest = "file: src/auth/service.ts, old.ts, tax.ts, a b.ts, src/other/cart.ts | nothing\n"
         self.assertEqual(self.answered(rest + "file: cart/cart.ts | nothing\n")[0], 0)
         self.assertIn("- src/cart/cart.ts: no answer\n", self.answered(rest + "file: cart.ts | nothing\n")[1])
+
+    def test_a_path_that_holds_a_comma_and_a_space(self):
+        self.LIST = self.LIST.replace("src/cart/a b.ts", "src/cart/a, b.ts")
+        self.assertEqual(self.answered("file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/cart.ts | nothing\nfile: src/cart/a, b.ts | nothing\n")[0], 0)
+        self.assertEqual(self.answered("file: src/auth/service.ts, `src/cart/a, b.ts`, src/auth/old.ts, src/cart/tax.ts, src/cart/cart.ts | nothing\n")[0], 0)
 
     def test_a_list_that_is_none(self):
         self.write("list.txt", "nothing here\n")
