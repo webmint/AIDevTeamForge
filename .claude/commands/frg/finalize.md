@@ -118,7 +118,7 @@ Records where each defect of this feature came from and which gate should have s
 
 Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
-**Baselines** (a catch-up: a structural spec lowers its own in its last task; any feature may lower one): when the binding sets `ratchets`, run `python3 scripts/forge/ratchet.py check`; for each ratchet it reports `LOWER`, run `python3 scripts/forge/ratchet.py update <name>`. For each `GREW` that `review.md` lists as kept by the user's answer or as repetition in test files that no shared helper takes out, write the new count into the baseline file by hand (no script raises one) and name the reason in the commit message. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
+**Baselines**: run `python3 scripts/forge/ratchet.py check`; for each `LOWER`, `python3 scripts/forge/ratchet.py update <name>`. For each `GREW` that `review.md` lists as kept by the user's answer or as repetition in test files, write the new count into the baseline file by hand (no script raises one) and name the reason in the commit message; repetition that one shared helper would take out, as its finding says, is an open item too. Any other `GREW` keeps its baseline and is an open item. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
 
 ## PHASE 2: Feature Documentation
 
@@ -208,7 +208,7 @@ Write only facts read in this run (the Phase 3 commit hashes, the follow-ups fro
 
 ## PHASE 4: Present Results
 
-**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phase 1.5, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
+**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phases 1.5 and 1.6, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
 
 **Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
 - `verification.md` says APPROVED, and `review.md` exists and its **Fix now** line is `none` (a report without the line: no Critical, no High security finding, no false sentence), and so is its **Ask** line.

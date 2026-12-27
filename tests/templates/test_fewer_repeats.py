@@ -162,23 +162,27 @@ class WhoRunsWhichTests(unittest.TestCase):
 class RepetitionInTests(unittest.TestCase):
     def test_every_place_that_rates_a_copy_says_warning(self):
         for name, sign in (("commands/_code-review.md", "at most a Warning"), ("commands/_final-review.md", "test files are a **Warning**"),
-                           ("checklists/test-lens.md", "a Warning, never more, when the new test adds its second occurrence"),
-                           ("checklists/task-review.md", "all the copies lie in test files (a Warning)"), ("commands/_plan-checks.md", "a Warning when all the copies lie in test files"),
+                           ("checklists/test-lens.md", "is a Warning from its second occurrence"),
+                           ("checklists/task-review.md", "all the copies lie in test files (a Warning, unless"), ("commands/_plan-checks.md", "all copies in test files: a Warning"),
                            ("commands/_independent-gate.md", "all copies in test files: a Warning"), ("templates/constitution.template.md", "Inside test files a copy that is left is a Warning"),
-                           ("templates/agents/code-reviewer.template.md", "is a **warning**, never more")):
+                           ("templates/agents/code-reviewer.template.md", "is a **warning**, unless")):
             self.assertIn(sign, read(REPO, ".claude", name), name)
 
     def test_a_stricter_rule_of_the_project_wins(self):
-        for name in ("commands/_code-review.md", "commands/_final-review.md", "checklists/test-lens.md", "templates/agents/code-reviewer.template.md"):
-            self.assertRegex(read(REPO, ".claude", name), r"stricter rule of the project|rule of the project \(constitution or a checklist item\) (that )?is stricter", name)
+        for name in ("commands/_code-review.md", "commands/_final-review.md", "commands/_plan-checks.md", "commands/_independent-gate.md",
+                     "checklists/test-lens.md", "checklists/task-review.md", "templates/agents/code-reviewer.template.md"):
+            self.assertRegex(read(REPO, ".claude", name), r"unless a project rule (\(constitution or a checklist item\) )?that names test code is stricter.{1,3}the general extraction rule does not count", name)
 
-    def test_a_baseline_rises_only_for_what_no_helper_takes_out(self):
-        self.assertIn("repetition in test files that no shared helper takes out", command("frg/finalize.md"))
+    def test_no_grown_baseline_is_left_unreported(self):
+        rule = line(command("frg/finalize.md"), "**Baselines**")
+        for sign in ("as repetition in test files, write the new count", "that one shared helper would take out, as its finding says, is an open item too", "Any other `GREW` keeps its baseline and is an open item"):
+            self.assertIn(sign, rule)
+        self.assertIn("with whether one shared helper takes it out", command("_final-review.md"))
         self.assertIn("made a ratchet grow and one shared helper takes it out", line(command("_review-report.md"), "- **Fix now**"))
 
     def test_it_starts_no_repair_and_takes_no_fix_back(self):
         self.assertIn("never starts a repair on its own", line(command("_code-review.md"), "**Repetition in test files**"))
-        self.assertIn("repetition in test files never takes a fix back", command("_fix-findings.md"))
+        self.assertIn("repetition in test files takes a fix back only when", command("_fix-findings.md"))
 
     def test_the_re_review_records_what_it_may_block_on(self):
         text = command("_code-review.md")

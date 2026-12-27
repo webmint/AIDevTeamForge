@@ -21,7 +21,7 @@ Read the change as a whole once for a choice of place, structure or reuse that l
 ## Ids and Lists
 
 Each finding gets an id, `REV-1`, `REV-2`, …, one sequence for the whole report; the lists at its top name them:
-- **Fix now**, of the feature's code: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion or a behaviour that no test would fail for. Repetition in test files stands here only when a rule of the project makes it Critical, or when it made a ratchet grow and one shared helper takes it out. The other Warnings are open items.
+- **Fix now**, of the feature's code: every Critical, every High and Medium security finding, every false sentence of PHASE 4.7, every Warning or High about behaviour the user sees or about data, and every Warning about a criterion or a behaviour that no test would fail for. Repetition in test files stands here only when a project rule that names test code makes it Critical, or when it made a ratchet grow and one shared helper takes it out. The other Warnings are open items.
 - **Ask**: a finding, or an `ask` line of the Completion Notes, that you would close or leave open because the spec asks for the behaviour or does not mention it, and that is serious: `.claude/commands/_serious-defect.md`, read then. It stays out of **Fix now** until the user has chosen "fix now"; interactive: ask before you write the report.
 
 ```markdown
