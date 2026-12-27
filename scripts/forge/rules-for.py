@@ -43,11 +43,12 @@ import sys
 MARKER = "## Project rules (added by Forge from constitution.md)"
 DEFAULT_LIMIT = 16000
 AREA_TOKENS = 4000
+FIX_MARKER = ".claude/wip.md"  # of /frg:fix
 AREA_HEAD = """### Rules of the area documents
 
 """
 AGREED_LINES = """A line marked `[confirmed]` was approved by the user and binds like a rule of the constitution: breaking it is a \
-violation of the constitution, unless the approved spec or plan of this work changes it. The other lines are read """
+violation of the constitution, unless the approved spec, plan or fix of this work changes it. The other lines are read """
 READ_LINES = """from the code when each document was last checked, not confirmed by a person; the code may be newer. They say what \
 holds today: where your task does not ask for it, departing from one is a question to the user, not a violation.
 """
@@ -339,15 +340,16 @@ def work_in(prompt):
 
 
 def work_rules(root, work):
-    """What the approved specs and light plans of these directories say about business rules, as one text; "" for nothing."""
+    """What the approved specs and light plans of these directories, and a fix under way, say about business rules, as one
+    text; "" for nothing. The marker of a fix is written only after its approval."""
     texts = []
-    for path in (f"{folder}/{name}" for folder in work for name in ("spec.md", "light-plan.md")):
+    for path in [f"{folder}/{name}" for folder in work for name in ("spec.md", "light-plan.md")] + [FIX_MARKER]:
         full = os.path.join(root, path)
         if not os.path.isfile(full):
             continue
         with open(full, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
-        if not re.search(r"(?m)^\*\*Status\*\*: (Approved|In Progress)", text):
+        if not re.search(r"(?m)^## Fix$" if path == FIX_MARKER else r"(?m)^\*\*Status\*\*: (Approved|In Progress)", text):
             continue
         try:
             section = docs_module().agreed_text(text)
@@ -391,7 +393,8 @@ def read_areas(docs, root, paths):
         body = next((s.body for s in docs.spec_refs.split_sections(doc.text) if s.title == "Rules"), [])
         section = Section(4, "", "", doc.path, f"#### {doc.path}", len(rules))
         # A byte that is no UTF-8 becomes a question mark: the block goes through JSON and other programs.
-        section.body = [line.rstrip("\r").encode("utf-8", "replace").decode("utf-8") for line in body]
+        section.body = [line.rstrip("\r").encode("utf-8", "replace").decode("utf-8") for line in body
+                        if not line.strip().startswith(docs.AGREED)]  # when a rule was agreed is for people
         if section.text().split("\n", 1)[1].strip() not in ("", docs.EMPTY_SECTION):
             rules[doc.path] = section
             links[doc.path] = [os.path.normpath(os.path.join(os.path.dirname(doc.path), target)).replace(os.sep, "/")

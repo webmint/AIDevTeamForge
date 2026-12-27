@@ -365,10 +365,20 @@ Not copied, read them in constitution.md when your task touches them: § 1 Proje
         self.assertNotIn("[confirmed]", only_read)
         self.write("docs/orders.md", document("- [confirmed] AGREED-RULE\n- READ-RULE", "src/orders/"))
         block = self.block("src/orders/close.ts")
-        self.assertRegex(block, r"marked `\[confirmed\]` .*binds like a rule of the constitution: breaking it is a violation of the constitution, unless the approved spec or plan of this work changes it")
+        self.assertRegex(block, r"marked `\[confirmed\]` .*binds like a rule of the constitution: breaking it is a violation of the constitution, unless the approved spec, plan or fix of this work changes it")
         self.assertRegex(block, r"other lines are read from the code.*not confirmed by a person.*a question to the user, not a violation")
         self.assertIn("- [confirmed] AGREED-RULE\n- READ-RULE", block)
         self.assertNotIn("[confirmed]", self.block("src/stock/count.ts"))
+
+    def test_the_rules_an_approved_fix_changes_come_first(self):
+        self.addCleanup(lambda: os.path.exists(wip) and os.remove(wip))
+        wip = os.path.join(self.root, ".claude", "wip.md")
+        os.makedirs(os.path.dirname(wip), exist_ok=True)
+        text = "# WIP\n## %s\nType: change\n### Business Rules\n- drop, `docs/orders.md`\n  - today: OLD-WORDS\n"
+        for head, there in (("Fix", True), ("Task", False)):
+            with open(wip, "w", encoding="utf-8") as handle:
+                handle.write(text % head)
+            self.assertEqual("Approved by the user, `.claude/wip.md`" in self.block("src/orders/close.ts"), there)
 
     def test_the_rules_an_approved_work_changes_come_first(self):
         self.two_areas()
