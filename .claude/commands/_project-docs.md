@@ -64,7 +64,7 @@ After these a document may keep sections of its own: the canonical sources regis
 
 ## The Rules Section
 
-Forge gives this section, without the rest of the document, to every agent that changes or reviews a file of the Sources. So it must be complete and make sense alone. It is the home of the area's business rules: `constitution.md` keeps only what no feature changes.
+Forge gives this section, without the rest of the document, to every agent that changes or reviews a file of the Sources. So it must be complete and make sense alone. It is the home of the area's business rules; one that stands in `constitution.md` binds there and changes there ("The Report").
 
 A **business rule** says what the product does and refuses, whoever writes the code: what must always or never hold, how a figure is calculated, what is refused and when, who may do what.
 
@@ -75,7 +75,7 @@ A **business rule** says what the product does and refuses, whoever writes the c
 - A rule that another area decides stands in the document of that area; link to it here.
 
 **The mark `[confirmed]`**: `- [confirmed] <the rule> — …` holds words that the user approved, and binds like the constitution. A line without it is read from the code.
-- **It is written only from an approved text**: at the close of the work, for each rule under "Business Rules" of its spec, light plan or fix, once the code does what the rule says, and by `/frg:constitute --move-rules`. The approved words stand unchanged, on one line; you add only the dash and the place. Items below it are part of it; a line `Agreed: …` below it says when and why, and goes when the rule changes. Never for a rule that you read in the code.
+- **It is written only from an approved text**: at the close of the work, for each rule under "Business Rules" of its spec, light plan or fix, once the code does what the rule says. The approved words stand unchanged, on one line; you add only the dash and the place. Items below it are part of it. Never for a rule that you read in the code.
 - **Nobody rewords or drops a marked line** but as such a text says. What follows the dash is yours to correct. Of an unmarked line that says the same, only what it says beyond the marked one stays.
 - **The code does something else than a marked line says**: change neither, leave the document unstamped, and report it as `differs:` ("The Report"). The user decides which of the two is wrong.
 
@@ -99,7 +99,7 @@ The documents of areas mirror the source tree, so whoever knows the code knows w
 - An earlier text of the area (a document you convert, prior notes) shows where to look, not what is true. Carry over each pitfall, reason and constraint whose code still exists, checked in the code. The reason for something in the code ("pinned, because …") stays while that thing is there. A claim the code refutes is dropped without a mention. One it neither confirms nor refutes, such as what a person or another system does, stands only in Not here, as `Not known: <the claim> (earlier document)`; for a decision, a procedure or a contact in a document you convert, see the last section.
 - A section with nothing to say holds exactly `None found.`
 - One fact per line, a table for a set of like things. A code block holds a signature, a payload or a diagram, never a copied body.
-- A fact is in one document, the others link to it. What `CLAUDE.md` or `constitution.md` says is not repeated. Only a business rule that still waits there for its move (chapter 5 is then called "Domain Rules") stands in Rules too, unmarked.
+- A fact is in one document, the others link to it. What `CLAUDE.md` or `constitution.md` says is not repeated. Only a business rule of the area that the constitution states stands in Rules too, unmarked, in the way the code does it now.
 - A document stays under about 150 lines, Rules and the Contracts of a shared library not counted: longer means two areas. No rule is left out for length.
 - File names are lowercase kebab-case, by area or topic, never by date or ticket.
 
@@ -147,7 +147,7 @@ Before you finish, `python3 scripts/forge/project-docs.py answered <list> <your 
 
 **What the session does.** It gives the writer the list and the texts as they are, without narrowing what is to be read or answered. It sends back once what is missing, waits until the writer has finished, and then tells the user what remains. It never writes or changes an answer itself, and commits only after that:
 - Rule lines: every criterion and answer has one, and each document line named says the rule (read those lines). A missing one, a wrong one, and `not in a document` for a document this change may alter go back.
-- Marked lines: `python3 scripts/forge/project-docs.py rules [<the text with "Business Rules">] --base <the commit before the work>` compares them word for word; what it prints goes back. Each `differs:` line, and what is left of these, is a question to the user: is the code wrong (`/frg:fix`), or does the rule change, in which words? Neither is changed before the answer. While `constitution.md` has "Domain Rules", tell the user also of each line there that an agreed rule contradicts: it stays in force until it has an entry and a yes of its own.
+- Marked lines: `python3 scripts/forge/project-docs.py rules [<the text with "Business Rules">] --base <the commit before the work>` compares them word for word; what it prints goes back. Each `differs:` line, and what is left of these, is a question to the user: is the code wrong (`/frg:fix`), or does the rule change, in which words? Neither is changed before the answer. An entry for `constitution.md` you write yourself, before this command, there: the approved words in place of the old ones, nothing else of the line changed, no mark; an ended rule goes. Commit it with the documents. Any other line there that an agreed rule contradicts, you name to the user: it stays in force until it has an entry and a yes of its own.
 - File lines: the same command with every report compares them with the list. What it prints under "Back to the writer" goes back; then run it again. It sees that each file has an answer, not that the answer is true.
 - The closing message has "Rules in no document": every rule left (rule lines, and each line printed under "For the user"), each on its own line with the file or criterion it comes from, the rule in one sentence, and its document, with "in free form" or "not in this run" when it is. Then the files nobody answered for. Never only a count or a summary.
 

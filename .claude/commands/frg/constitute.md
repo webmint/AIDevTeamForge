@@ -10,14 +10,12 @@ You are generating the project's constitution — a persistent document that cap
 
 If any prerequisite is missing, inform the user and suggest running `/frg:setup-wizard` first.
 
-**`$ARGUMENTS` is `--move-rules`**: read `.claude/commands/_move-rules.md` and do that alone: it moves the business rules of the constitution, word for word, into the documents of their areas.
-
 **A re-run**: when `constitution.md` exists with no `to populate_` line (an earlier run filled it), ask whether to update it; a no ends the run. Update it, never start over: a rule the user wrote or changed stays word for word, rule ids and appendices (the Enforcement Map) stay, a `[convention]` rule the code now shows becomes `[extracted]` (one it does not show stays `[convention]`), a rule the code contradicts is a question to the user, not a silent change, and so is a `[universal]` section that differs from `.claude/templates/constitution.template.md`: show the difference and ask whether to take the template's text (4.2, 6.1 and 6.3 leave text to the "Key Rules" of `.claude/rules/forge.md`: offer them only when those hold it in full). Sections between which the new template moved or merged a rule are one question, so that no answer loses the rule. The review (PHASE 3) lists every rule added, changed and removed.
 
 On a re-run also look for what the constitution should not hold (`.claude/storage-rules.md` → "Constitution and CLAUDE.md") and propose, one question per section, never done silently:
 - **Amendment history** (dated notes, "amended by", a change log) leaves the file. A rule or a limit that stands only in such a note moves into its section first. An exception that stands only there ("X may import the data layer") is shown by itself: the user generalises it into the rule, drops it or keeps it. Git keeps the old text; the commit message names the last commit that holds it.
 - **A list of files, functions, tables or types** becomes the principle that admits them. Show the principle beside the list, with each entry it would no longer admit: the user changes the principle, lets the entry go, or keeps the list.
-- **Business rules of areas** (a chapter 5 called "Domain Rules"): they stay in force, title and words, until `/frg:constitute --move-rules` moves them. Offer that as the next step; move none here.
+- **Business rules of areas** (a chapter 5 called "Domain Rules"): they stay and stay in force, title and words. Move none, reword none, and do not count them as something to repair.
 
 A no keeps the text as it is.
 

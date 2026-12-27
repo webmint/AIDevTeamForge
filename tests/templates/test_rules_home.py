@@ -24,7 +24,6 @@ docs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(docs)
 
 WRITING = command("_writing.md").split("\n## Business Rules\n", 1)[1].split("\n## Plans\n", 1)[0]
-MOVE = command("_move-rules.md")
 
 
 class TheSection(unittest.TestCase):
@@ -88,9 +87,9 @@ class TheHome(unittest.TestCase):
 
     def test_the_place_is_said_once_and_the_others_point_there(self):
         rules = read(".claude", "storage-rules.md").split("### Where a Rule Goes\n", 1)[1].split("**`CLAUDE.md`** holds", 1)[0]
-        for sign in ("the first yes decides", "has no document, or no code yet", "the planning source", "in free form", "older project"):
+        for sign in ("the first yes decides", "has no document, or no code yet", "the planning source", "in free form", "older projects"):
             self.assertIn(sign, rules)
-        for text in (read(".claude", "templates", "constitution.template.md"), command("frg/constitute.md"), MOVE):
+        for text in (read(".claude", "templates", "constitution.template.md"), command("frg/constitute.md")):
             self.assertIn('"Where a Rule Goes"', text)
 
     def test_nothing_looks_for_business_rules_only_in_the_constitution(self):
@@ -100,35 +99,27 @@ class TheHome(unittest.TestCase):
                 self.assertNotRegex(text, r"Domain Rules \(Section 5\)|Section 5\.2|5\.[123] (Key Entities|Business Rules|External Contracts)", name)
 
 
-class TheMove(unittest.TestCase):
-    def test_it_is_an_option_that_does_nothing_else(self):
-        self.assertRegex(command("frg/constitute.md"), r"`\$ARGUMENTS` is `--move-rules`\*\*: read `\.claude/commands/_move-rules\.md` and do that alone")
-        self.assertIn('"Domain Rules"', command("frg/constitute.md"))
+class RulesOfTheConstitution(unittest.TestCase):
+    """The normal state of a project that exists: its business rules stand in the constitution, bind, and change there."""
 
-    def test_the_session_decides_and_the_script_moves(self):
-        script = read("scripts", "forge", "move-rules.py")
-        for sign in ("Never copy, cut or delete a sentence of `constitution.md` by hand, also not to satisfy a check", ".move-rules/list.txt", "**and the code does all of what it says**",
-                     "Waits for its document", "Only for now, or not decided", "nothing is deleted or added to make it pass"):
-            self.assertIn(sign, MOVE)
-        for verb in ("sentences", "show", "move"):
-            self.assertIn(f"`{verb}`", MOVE)
-            self.assertIn(f"move-rules.py {verb}", script)
-        self.assertIn("move-rules.py check --base", MOVE)
+    def test_nothing_names_a_way_to_move_them(self):
+        for base, _, names in os.walk(REPO):
+            if os.sep + ".git" in base[len(REPO):] or os.path.relpath(base, REPO).split(os.sep)[0] == "tests":
+                continue
+            for name in names:
+                if name.endswith((".md", ".py", ".sh", ".json")) and not name.startswith(("CHANGELOG", "PLAN-")):
+                    self.assertNotRegex(read(base, name), r"move-rules|move_rules", os.path.join(base, name))
 
-    def test_the_question_is_for_somebody_who_does_not_know_forge(self):
-        question = MOVE.split("## 3. The Question", 1)[1].split("\n## ", 1)[0]
-        for sign in ("nothing of Forge", "no numbers of rules, no tags", "word for word", "must keep them; a change of one is asked first", "the counts as `show` prints them",
-                     "What stays", "One question"):
-            self.assertIn(sign, question)
-
-    def test_afterwards_no_rule_is_delivered_twice(self):
-        self.assertIn("One that says the same as a moved rule goes, also in other words; of one that says more, the rest stays", MOVE)
-        self.assertIn('(chapter 5 is then called "Domain Rules") stands in Rules too, unmarked', command("_project-docs.md"))
-
-    def test_a_rule_that_waits_for_its_document_is_found_again(self):
+    def test_they_change_where_they_stand(self):
         rules = read(".claude", "storage-rules.md").split("### Where a Rule Goes\n", 1)[1]
-        self.assertIn('under a heading "Domain Rules", by which `/frg:constitute --move-rules` finds it later', rules)
-        self.assertRegex(command("frg/refresh-docs.md"), r"After `--convert`, .*\"Domain Rules\".*--move-rules")
+        self.assertRegex(rules, r"stays there and binds as before\. It changes or ends where it stands, .* it is not carried into a document on the way")
+        self.assertRegex(WRITING, r"it changes or ends there, and the document gets no entry for it")
+        self.assertRegex(command("_project-docs.md"), r"An entry for `constitution\.md` you write yourself, .* the approved words in place of the old ones, nothing else of the line changed, no mark")
+        self.assertRegex(command("frg/constitute.md"), r"\*\*Business rules of areas\*\* .* Move none, reword none")
+        self.assertIn("git add docs/ constitution.md", command("frg/finalize.md"))
+
+    def test_a_fix_inside_a_feature_hands_its_rules_on(self):
+        self.assertRegex(command("_fix-change.md"), r"PHASE 7\.5 is skipped .*add these entries to \"Business Rules\" of the feature's `spec\.md` or `light-plan\.md`")
 
 
 class NothingLost(unittest.TestCase):
@@ -153,7 +144,7 @@ class NoSilentYes(unittest.TestCase):
         self.assertRegex(light, r"asked in a message of its own, before the plan's approval is asked for")
 
     def test_a_line_of_the_constitution_in_other_words_is_an_entry_too(self):
-        self.assertRegex(WRITING, r"\(a row of the glossary too\) states in other words, gets an entry for each")
+        self.assertRegex(WRITING, r"states the rule in other words \(a row of the glossary too\), .* is an entry of its own")
 
     def test_a_pull_request_is_judged_by_its_own_words(self):
         self.assertIn('"Confirmed Rules" of the configuration file', command("frg/review-pr.md"))

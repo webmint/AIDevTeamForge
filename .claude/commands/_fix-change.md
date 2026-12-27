@@ -46,6 +46,8 @@ Agent: …
 [the entries in the words the user confirmed, or none; several findings: one such section for all, last under `## Fix`]
 ```
 
+`fix.md` PHASE 7.5 is skipped (the feature is not finished): add these entries to "Business Rules" of the feature's `spec.md` or `light-plan.md` as well, with the fix. The marker is deleted, and the close of the feature writes only what stands there.
+
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")
 
 Open with "You are making an approved change." Give `## Now`, `## After` and `## Approved Approach`. Rule 1's first sentence: "Make the smallest change that delivers After: no behaviour beyond After, no refactoring of surrounding code, no "while I'm here" improvements." The Do NOT line: "Add behaviour beyond After". The consolidation sentence of rule 1 is replaced by "Copies" above. `## Test` carries the Gate's **Test** line; a test's title names the After behaviour.

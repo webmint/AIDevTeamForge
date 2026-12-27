@@ -124,7 +124,7 @@ Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
 Launch the **tech-writer** agent to bring `docs/` in line with the feature.
 
-Not installed: `general-purpose`, `model: sonnet`, same prompt.
+Not installed: `general-purpose`, `sonnet`, same prompt.
 
 Give it:
 1. The feature spec and `history.md`: the change was agreed in its criteria and decisions and in the answers there
@@ -143,7 +143,7 @@ Going on with the squash: check the docs by hand after the PR.
 
 If documentation was created, updated or only stamped, run `python3 scripts/forge/project-docs.py check <the changed documents>`; what it prints, except `free form`, goes back to the tech-writer once. Then commit. A source file whose doc comment the agent corrected goes with it: run the Type Check and Lint Commands on it first (a failure: revert that file and say so), then add it by path; wrapper mode: `_source-repo.md` → "WIP Commit" with the same message.
 ```
-git add docs/ [corrected source files] && git commit -m "[WIP] Feature docs: [feature-name]"
+git add docs/ constitution.md [corrected sources] && git commit -m "[WIP] Feature docs: [feature-name]"
 ```
 
 ## PHASE 2.5: Pre-Scaffolding Notes

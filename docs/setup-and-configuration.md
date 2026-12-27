@@ -169,7 +169,7 @@ Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-
 
 ## 4. /frg:constitute and the constitution
 
-`constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and the few invariants of the product that no ordinary feature changes. The business rules of an area are not in it: they stand in the area's document ([where a rule goes](#where-a-business-rule-goes)). `.claude/rules/forge.md` calls it law: its rules override everything except your own instructions.
+`constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and the few invariants of the product that no ordinary feature changes. New business rules of an area do not go into it: they stand in the area's document ([where a rule goes](#where-a-business-rule-goes)). `.claude/rules/forge.md` calls it law: its rules override everything except your own instructions.
 
 ### 4.1 What the wizard leaves and what /frg:constitute fills
 
@@ -223,13 +223,13 @@ The plan-gate stops a plan that changes either file outside these cases. The ful
 | Would let code of an area that does not exist yet break the product by ignoring it | `constitution.md`, chapter 5 |
 | Belongs to one area | The area's document |
 
-Before an area has a document or code, its rule waits in the spec or the light plan that agrees it; the document is written with the code. A document in free form gives its rules to no agent, so until it is converted (`/frg:refresh-docs --convert`) a confirmed rule of its area stands in chapter 5, under "Domain Rules".
+Before an area has a document or code, its rule waits in the spec or the light plan that agrees it; the document is written with the code. A document in free form gives its rules to no agent, so until it is converted (`/frg:refresh-docs --convert`) a confirmed rule of its area stands in the constitution, chapter 5.
 
-**How a rule is confirmed.** The spec, the light plan or the diagnosis of a fix has a section "Business Rules": each rule that the work adds, changes or ends, in the words the document will hold, with the words of today for one that changes. You read them in the message you approve, and your yes confirms them. Only when a rule that was confirmed before changes or ends are you asked about it on its own, before the approval. A line of the constitution that says the same rule in other words changes with it, and is asked too. In autonomous mode no rule is confirmed without your recorded answer. At the end the words go into the document unchanged, marked `[confirmed]`, and a script compares them.
+**How a rule is confirmed.** The spec, the light plan or the diagnosis of a fix has a section "Business Rules": each rule that the work adds, changes or ends, in the words the document will hold, with the words of today for one that changes. You read them in the message you approve, and your yes confirms them. Only when a rule that was confirmed before changes or ends are you asked about it on its own, before the approval. A line of the constitution that says the same rule in other words changes with it, and is asked too. In autonomous mode no rule is confirmed without your recorded answer. At the end the words go unchanged into the document, marked `[confirmed]`, or into the constitution, unmarked, for a rule that stands there; a script compares them.
 
 **What the mark means.** A `[confirmed]` rule binds like the constitution: a review that finds it broken reports a Critical. Nobody rewords it outside this way. When the code no longer does what it says, the line stays, the document counts as stale, and you are asked which of the two is right. A rule without the mark says what the code does; nobody has confirmed it.
 
-**Moving the rules of an older project.** `/frg:constitute --move-rules` takes the business rules out of the constitution and puts them, word for word, into the documents of their areas. It shows first which rules go where and which stay: those whose area has no document in the structure, those the code does not keep, and temporary states and open questions. Nothing moves before your yes. A [script](machine-checks.md#move-rulespy) moves the sentences, so none is retyped. Each document is one commit together with the constitution, so you can stop and go on later. Until you run it, the rules stay in force where they are.
+**Business rules that stand in your constitution** stay there and bind as before; an update changes nothing about them, and there is nothing to do. When a task changes one, you are asked with both wordings, and it changes where it stands; when a task ends one, it goes there. New rules go into the documents.
 
 ### 4.4 Rules for how work runs
 

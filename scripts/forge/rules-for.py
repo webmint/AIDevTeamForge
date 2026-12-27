@@ -393,8 +393,7 @@ def read_areas(docs, root, paths):
         body = next((s.body for s in docs.spec_refs.split_sections(doc.text) if s.title == "Rules"), [])
         section = Section(4, "", "", doc.path, f"#### {doc.path}", len(rules))
         # A byte that is no UTF-8 becomes a question mark: the block goes through JSON and other programs.
-        section.body = [line.rstrip("\r").encode("utf-8", "replace").decode("utf-8") for line in body
-                        if not line.strip().startswith(docs.AGREED)]  # when a rule was agreed is for people
+        section.body = [line.rstrip("\r").encode("utf-8", "replace").decode("utf-8") for line in body]
         if section.text().split("\n", 1)[1].strip() not in ("", docs.EMPTY_SECTION):
             rules[doc.path] = section
             links[doc.path] = [os.path.normpath(os.path.join(os.path.dirname(doc.path), target)).replace(os.sep, "/")

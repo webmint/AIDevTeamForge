@@ -1281,9 +1281,6 @@ if grep -q '^LEFT|' <<< "$FINISH"; then
        Follow $note
     $why")
 fi
-if version_lt "$TARGET_VERSION" "1.84.0" && [ -f "$TARGET_DIR/constitution.md" ] && grep -qE '^##+ .*Domain Rules' "$TARGET_DIR/constitution.md" && ! grep -q 'to populate_' "$TARGET_DIR/constitution.md"; then
-  STEPS+=("When it suits you: /frg:constitute --move-rules moves the business rules of constitution.md, word for word, into the documents of their areas. It asks first. Until then they stay in force where they are.")
-fi
 [ -z "$EARLIER" ] || STEPS+=("What an earlier update left is not finished: $EARLIER. Give Claude the same sentence with it, or delete it.")
 STEPS+=("Look at the changes with 'git diff' and commit them.")
 

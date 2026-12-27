@@ -74,9 +74,9 @@ its Rules to the agents that change its sources. A line there ends with what dec
 `` — `symbol` (`path`) `` or `` — `path:12` ``. When that file is in no source, neither the delivery nor `stale` would
 notice a change of it. What the sentence before the dash names decides nothing.
 
-`- [confirmed] <the rule>`: the user approved these words. The mark is written at the close of the work that agreed the rule,
-or when the rule moves out of the constitution (`move-rules.py`); `rules` compares. Anywhere else it is a problem.
-Lines and items below a marked line belong to its words; one that begins with `Agreed:` only says when and why.
+`- [confirmed] <the rule>`: the user approved these words. The mark is written at the close of the work that agreed the rule;
+`rules` compares. Anywhere else it is a problem. Lines and items below a marked line belong to its words.
+A business rule that stands in the constitution binds there, without a mark, and changes or ends there.
 
 Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
 does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
@@ -112,7 +112,7 @@ import os
 import re
 import shlex
 import sys
-from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Pattern, Set, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Pattern, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comment_lint  # noqa: E402
@@ -127,7 +127,6 @@ SECTIONS = ("Behaviour", "Contracts", "Rules", "Flow", "Extend and reuse", "Pitf
 EMPTY_SECTION = "None found."
 CONFIRMED = "[confirmed]"  # before a rule whose words the user approved
 CONSTITUTION = "constitution.md"
-AGREED = "Agreed:"  # opens the line below a rule that says when and why it was agreed
 STRUCTURE = ".claude/commands/_project-docs.md"
 LAYOUT = {"overview": "docs/overview.md", "architecture": "docs/architecture.md", "features": "docs/features/<area>.md",
           "api": "docs/api/<resource>.md", "guides": "docs/guides/<topic>.md"}
@@ -830,7 +829,7 @@ class Project:
 
     def rules_in(self, doc: Doc) -> List[Rule]:
         """The rules of a document of an area, one per list item. What stands below a marked one is part of it: its further
-        lines, nested items and what they say; not the line that says when it was agreed."""
+        lines, nested items and what they say."""
         lines = {s.title: range(s.first, s.first + len(s.body)) for s in spec_refs.split_sections(doc.text)}.get("Rules", ())
         found: List[List] = []  # [number, indent, marked, the lines of the item, the nested items]
         for number, line in self._prose(doc):
@@ -838,7 +837,7 @@ class Project:
                 continue
             item, indent = _ITEM_RE.match(line), len(line) - len(line.lstrip())
             last = found[-1] if found else None
-            if not line.strip() or line.startswith("#") or line.strip().startswith(AGREED):
+            if not line.strip() or line.startswith("#"):
                 continue
             if item and last and last[2] and indent > last[1] and not item.group("mark"):
                 last[4].append(item.group("text"))
@@ -883,8 +882,8 @@ class Project:
         return 0
 
     @functools.cached_property
-    def unmoved(self) -> bool:
-        """Whether the constitution still has business rules that belong into the documents."""
+    def rules_there(self) -> bool:
+        """Whether the constitution has a chapter of business rules; they bind like those of the documents."""
         return any(re.match(r"# (?:\d+\.? )?Domain Rules\b", line) for _, line in self.constitution)
 
     def confirmed_at(self, base: str) -> Dict[str, str]:
@@ -993,8 +992,6 @@ class Project:
         found: List[Tuple[int, str]] = [(number, f"link to a missing file: {target}")
                                         for number, target in self._dead_links(doc) if not self._is_document(doc, target)]
         for number, line in self._prose(doc):
-            if line.strip().startswith(AGREED):  # history, quoted
-                continue
             code = spec_refs.code_spans(line)
             for i, (_, end, content) in enumerate(code):
                 follows = code[i + 1] if i + 1 < len(code) else None
@@ -1228,23 +1225,25 @@ def rules(project: Project, name: str, base: str) -> int:
         return 0
     problems = 0
     for entry in entries:
-        said, wrong_place = standing(project, entry, {one.path for one in entries})
+        said, wrong_place = standing(project, entry, {one.path for one in entries}, [one.new for one in entries if one.new and one.path != CONSTITUTION])
         problems += wrong_place
         print("\n".join([f"- {entry.kind}, {entry.path}: {said}", *(f"  {label}: {words}" for label, words in (("today", entry.today), ("new", entry.new)) if words)]))
         near = rule_text.alike(bare(entry.today or entry.new), project.constitution)
         if near and entry.path != CONSTITUTION:
             print(f"  read {CONSTITUTION}:{', '.join(map(str, near))}: a line that states this rule in other words, or the opposite, is an entry of its own")
-    if project.unmoved and any(entry.path != CONSTITUTION for entry in entries):
-        print(f"- {CONSTITUTION} still holds business rules of areas (under \"Domain Rules\"). One that these entries change or contradict is an "
-              f"entry `change, `{CONSTITUTION}``, with a question of its own; otherwise the old rule stays in force beside the new one")
+    if project.rules_there and any(entry.path != CONSTITUTION for entry in entries):
+        print(f"- {CONSTITUTION} has business rules too (under \"Domain Rules\"), and they bind. One that this work changes or contradicts is an "
+              f"entry `change, `{CONSTITUTION}``, or `drop`, with a question of its own; it changes or ends there")
     return 1 if problems else 0
 
 
-def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, bool]:
+def standing(project: Project, entry: Entry, places: Set[str], added: Sequence[str] = ()) -> Tuple[str, bool]:
     """(what to say about the place of an entry before the user is asked, whether it is a problem)."""
     if entry.path == CONSTITUTION:
         if entry.today and not project.in_constitution(entry.today):
             return "no rule there has these words", True
+        if entry.kind == "drop" and rule_text.alike(bare(entry.today), [(1, bare(new)) for new in added]):
+            return f"a rule that goes on in other words changes where it stands: `change, `{CONSTITUTION}``, and no entry for a document", True
         return "confirmed before, so it needs a question of its own" if entry.today else "a new rule there needs a question of its own", False
     path = os.path.normpath(entry.path)
     if not path.startswith("docs" + os.sep):
@@ -1256,8 +1255,12 @@ def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, boo
     if not project.is_area(project.read(entry.path)):
         return "in free form, so its rules reach no agent; convert it first (`/frg:refresh-docs --convert`), or name constitution.md", True
     there = [rule for rule in project.rules if rule.path == entry.path]
-    if entry.today and project.rule_in_constitution(entry.today) and CONSTITUTION not in places:
-        return f"{CONSTITUTION}:{project.rule_in_constitution(entry.today)} has this rule too; add an entry for it, or the two contradict each other", True
+    line = project.rule_in_constitution(entry.today or entry.new)
+    if line and not any(rule.marked for rule in there if same(rule, entry.today)):
+        return (f"{CONSTITUTION}:{line} has this rule, and it changes or ends there: `{entry.kind}, `{CONSTITUTION}``, and no entry for the document; its "
+                "unmarked line follows the code" if entry.today else f"{CONSTITUTION}:{line} has this rule already, and it binds; no entry"), True
+    if line and CONSTITUTION not in places:
+        return f"{CONSTITUTION}:{line} has this rule too; add an entry for it, or the two contradict each other", True
     if entry.today:
         rule = next((rule for rule in there if same(rule, entry.today)), None)
         if not rule:
@@ -1270,8 +1273,7 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
     """The close: do the documents hold the approved words, and is every other confirmed rule as it was?"""
     lines, marked = [], [rule for rule in project.rules if rule.marked]
     before_it = git_read.try_text(project.root, "show", f"{base}:./{CONSTITUTION}") or ""
-    old_blocks = rule_text.blocks(before_it)
-    old_lines = [bare(before_it[block.body:block.end]) for block in old_blocks if block.kind != "other"]
+    old_lines = [bare(before_it[block.body:block.end]) for block in rule_text.blocks(before_it) if block.kind != "other"]
     for entry in entries:
         old_line = project.rule_in_constitution(entry.today) if entry.today and not holds(bare(entry.new), bare(entry.today)) else 0
         if entry.path == CONSTITUTION and entry.today and not holds(bare(entry.new), bare(entry.today)):  # a part of a line may be the entry
@@ -1296,9 +1298,8 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
     ended = {form(entry.today) for entry in entries for form in (plain, bare, rule_words)}
     lines += [f"{path}: confirmed before, now gone or in other words: {words}" for words, path in before.items()
               if words not in {rule.words for rule in marked} and not {words, bare(words)} & ended]
-    old = [piece.words for block in old_blocks for piece in block.pieces if block.kind != "other"]
     lines += [f"{rule.path}:{rule.number}: marked, but nobody approved these words: {rule.words}" for rule in marked
-              if rule.words not in before and not any(same(rule, entry.new) for entry in entries) and rule_text.cover(rule.words, old)[0]]
+              if rule.words not in before and not any(same(rule, entry.new) for entry in entries)]
     if lines:
         print("\n".join(f"- {line}" for line in lines))
     print(f"project-docs: {len(entries)} agreed, {len(marked)} confirmed rules in the documents, {len(lines)} to repair")

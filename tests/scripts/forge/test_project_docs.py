@@ -308,15 +308,13 @@ class ConfirmedRules(RulesCase):
             self.assertEqual((code, said in out), (1, True), f"{said}\n{out}")
 
     def test_what_stands_below_a_confirmed_rule_is_part_of_it(self):
-        full = ["- [confirmed] A name has a letter and", "  a digit" + self.PLACE, "  Agreed: [convention: spec 3, `/gone/x.ts`]", "  - except the first"]
+        full = ["- [confirmed] A name has a letter and", "  a digit" + self.PLACE, "  - except the first"]
         self.rules(*full)
         self.assertEqual(self.run_docs("check")[0], 0)
         self.commit("rules")
-        for lines in ([full[0], "  a sign" + self.PLACE, full[3]], full[:3], full[:3] + ["  - except the last"]):
+        for lines in ([full[0], "  a sign" + self.PLACE, full[2]], full[:2], full[:2] + ["  - except the last"]):
             self.rules(*lines)
             self.assertIn("now gone or in other words: A name has a letter and a digit except the first", self.run_docs("rules", "--base", "HEAD")[1])
-        self.rules(full[0], full[1], full[3])
-        self.assertEqual(self.run_docs("rules", "--base", "HEAD")[0], 0, "when it was agreed is no word of the rule")
 
     def test_a_copy_of_the_rule_is_accepted_as_it_was_copied(self):
         self.rules("- [confirmed] A name has a letter (`src/auth/service.ts`), always" + self.PLACE)
@@ -377,7 +375,7 @@ class ConfirmedRules(RulesCase):
         self.assertEqual((code, "`new:` without the mark [confirmed]" in out), (1, True), out)
 
     def test_the_constitution_cannot_keep_the_old_rule_unseen(self):
-        self.rules("- A name has a letter" + self.PLACE)
+        self.rules("- [confirmed] A name has a letter" + self.PLACE)
         self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter. [convention]\n- Every order that a customer places names its delivery address.\n")
         change = [f"- change, `{DOC}`", "  - today: A name has a letter", "  - new: A name has two letters"]
         self.agreed(*change)
@@ -386,14 +384,44 @@ class ConfirmedRules(RulesCase):
         self.assertEqual((code, "constitution.md:3 has this rule too; add an entry" in out), (1, True), out)
         self.rules("- [confirmed] A name has two letters" + self.PLACE)
         self.assertIn("the old rule still stands in line 3, and binds", self.asked("--base", "HEAD")[1])
-        self.rules("- A name has a letter" + self.PLACE)
+        self.rules("- [confirmed] A name has a letter" + self.PLACE)
         self.agreed(*change, "- change, `constitution.md`", "  - today: A name has a letter.", "  - new: A name has two letters.")
         self.assertEqual(self.asked()[0], 0)
         self.agreed(f"- add, `{DOC}`", "  - new: A customer places orders without a delivery address")
         code, out, _ = self.asked()
         self.assertEqual(code, 0)
         self.assertIn("read constitution.md:4: a line that states this rule in other words", out)
-        self.assertIn("still holds business rules of areas", out)
+        self.assertIn("has business rules too", out)
+
+    def test_a_rule_of_the_constitution_changes_and_ends_there(self):
+        self.rules("- A name has a letter" + self.PLACE)
+        old = "## 5. Domain Rules\n\n- **BR-1**: A name has a letter. [convention]\n"
+        self.write("constitution.md", old)
+        self.commit("old")
+        there = ("- change, `constitution.md`", "  - today: A name has a letter.", "  - new: A name has two letters.")
+        here = (f"- change, `{DOC}`", "  - today: A name has a letter", "  - new: A name has two letters")
+        for entries, said in ((here, "it changes or ends there: `change, `constitution.md``"), ((*there, *here), "no entry for the document"),
+                              ((f"- drop, `{DOC}`", "  - today: A name has a letter"), "`drop, `constitution.md``"),
+                              ((f"- add, `{DOC}`", "  - new: A name has a letter"), "has this rule already, and it binds")):
+            self.agreed(*entries)
+            code, out, _ = self.asked()
+            self.assertEqual((code, said in out), (1, True), out)
+        self.agreed(*there)
+        self.assertEqual(self.asked()[0], 0)
+        self.rules("- A name has two letters" + self.PLACE)
+        code, out, _ = self.asked("--base", "HEAD")
+        self.assertEqual((code, "constitution.md: change: not there: A name has two letters." in out), (1, True), out)
+        self.write("constitution.md", old.replace("has a letter", "has two letters"))
+        self.assertEqual(self.asked("--base", "HEAD")[0], 0)
+        self.assertEqual(self.run_docs("check")[0], 0)
+
+    def test_an_old_rule_is_not_carried_over_by_two_entries(self):
+        self.rules()
+        self.write("constitution.md", "## 5. Domain Rules\n\n- An order that a customer places names one delivery address.\n")
+        self.agreed("- drop, `constitution.md`", "  - today: An order that a customer places names one delivery address.",
+                    f"- add, `{DOC}`", "  - new: An order that a customer places names two delivery addresses.")
+        code, out, _ = self.asked()
+        self.assertEqual((code, "changes where it stands" in out), (1, True), out)
 
     def test_without_a_plan_no_confirmed_rule_may_change(self):
         self.rules("- [confirmed] A name has a letter" + self.PLACE, "- A name is trimmed")
