@@ -21,8 +21,10 @@ The list, `.move-rules/list.txt` (`sentences` makes the folder, git ignores it):
   from: <commit>
   docs/<area>.md
   <address> [<address> ...] | `<symbol>` (`<path>`)
+  <address>[-<address>] ... | stays: <why>
 
-One line for each rule: the sentences it is made of, then what decides it. An address without `.n` is every sentence of
+One line for each rule: the sentences it is made of, then what decides it. Every other sentence of the chapter has its
+reason to stay, several with one reason on one line, `1071-1093` for all from line to line. An address without `.n` is every sentence of
 that line; a table row has only that one and becomes `<column>: <cell>; ...`. A title goes along with the first of its
 rules, the words before a nested list with each of its items. A tag with more than its name follows the rule as
 `  Agreed: ...`. Files that decide a rule are added to **Sources**. A title without rules leaves the constitution; when its
@@ -117,6 +119,7 @@ def load(project) -> Plan:
     wrong: List[str] = []
     wanted: Dict[str, List[Tuple[List[Tuple[int, Piece]], str]]] = {}
     taken: Set[str] = set()
+    staying: Set[str] = set()
     path = ""
     for row in rows[1:]:
         if "|" not in row:
@@ -130,6 +133,15 @@ def load(project) -> Plan:
                 wrong.append(f"{path}: no document of an area in the structure, so its rules reach no agent")
             continue
         addresses, place = (part.strip() for part in row.split("|", 1))
+        if place.startswith("stays:"):
+            for one in addresses.split():
+                ends = re.fullmatch(r"(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)", one)
+                some = [a for a in where if ends and _order(ends.group(1)) <= _order(a) <= _order(ends.group(2), 9999)] or \
+                    [piece.address for piece in where.get(one, (0, []))[1]]
+                if not some or not place[6:].strip():
+                    wrong.append(f"{one}: no sentence there, or no reason behind `stays:`")
+                staying.update(some)
+            continue
         if not path:
             wrong.append(f"no document above: {row}")
             continue
@@ -150,6 +162,10 @@ def load(project) -> Plan:
             wrong.append(f"{addresses}: what decides it is written `symbol` (`path from the project root`): {place or 'nothing there'}")
         if pieces:
             wanted[path].append((pieces, place))
+    wrong += [f"{address} is moved and stays" for address in sorted(taken & staying, key=_order) if "." in address or where[address][1][0].kind == "row"]
+    open_ = [piece.address for block in chapter(found) for piece in block.sentences() if piece.address not in taken | staying]
+    if open_:
+        wrong.append(f"not decided, sentence by sentence: {' '.join(open_)}")
     wrong += [f"{name}: no rule below it" for name, rules in wanted.items() if not rules]
     for i, block in enumerate(found):  # an item that goes must not leave what is nested in it to its neighbour
         if block.kind == "item" and block.sentences() and all(piece.address in taken for piece in block.sentences()) and not block.lead():
@@ -191,6 +207,22 @@ def rendered(root: str, base: str, path: str, found: List[Block], rules) -> List
         said = " ".join(dict.fromkeys(tag for tag in tags if not re.fullmatch(r"\[[\w-]+\]", tag)))
         moves.append(Move(words, place, [f"- {mark}{words} \u2014 {place}"] + ([f"  {AGREED} {said}"] if said else []), [piece for _, piece in pieces]))
     return moves
+
+
+def _order(address: str, last: int = 0) -> Tuple[int, int]:
+    line, _, number = address.partition(".")
+    return int(line), int(number or last)
+
+
+def chapter(found: List[Block]) -> List[Block]:
+    """The blocks below "Domain Rules", its headings included."""
+    inside, level, some = False, 0, []
+    for block in found:
+        if block.kind == "heading" and (not inside or block.level <= level):
+            inside, level = bool(CHAPTER.match(block.pieces[0].words)), block.level
+        if inside:
+            some.append(block)
+    return some
 
 
 # -- the two files
@@ -297,15 +329,12 @@ def sentences(project, whole: bool) -> int:
     if dirty(project.root, CONSTITUTION):
         raise Refused(f"{CONSTITUTION} has uncommitted changes; the user commits them first")
     text = read(project.root, CONSTITUTION)
-    inside, shown, level = whole, 0, 0
-    for block in rule_text.blocks(text):
+    shown, found = 0, rule_text.blocks(text)
+    for block in found if whole else chapter(found):
         if block.kind == "heading":
-            if not whole and (not inside or block.level <= level):
-                inside, level = bool(CHAPTER.match(block.pieces[0].words)), block.level
-            if inside:
-                print(f"\n{'#' * block.level} {block.pieces[0].text}")
+            print(f"\n{'#' * block.level} {block.pieces[0].text}")
             continue
-        for piece in block.pieces if inside else ():
+        for piece in block.pieces:
             shown += piece.kind in ("sentence", "row")
             note = " | `from code, not confirmed`" if block.unconfirmed else ""
             print(f"{'  ' * len(block.owners)}{piece.address}{'' if piece.kind == 'sentence' else ' ' + piece.kind} | {piece.text}{note}"

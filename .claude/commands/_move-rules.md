@@ -15,7 +15,7 @@ Read by `/frg:constitute --move-rules`, in a project whose `constitution.md` sti
 
 ## 2. Decide
 
-Each sentence and table row goes to one of these:
+Sentence by sentence, not title by title: under one title some move and others stay. Each sentence and table row goes to one of these:
 
 - **Moves**: a business rule of an area whose document has the structure, **and the code does all of what it says**. Open the file that decides it and compare word by word: when it applies, in which cases, on which record. A comment, the document or another rule proves nothing.
 - **The code does something else**, does only a part, or not yet: stays, with both sides and file and line. Which of the two is wrong is the user's to decide.
@@ -25,7 +25,7 @@ Each sentence and table row goes to one of these:
 
 A sentence goes with the one it needs: an exception with its rule, a sentence that points back with the one it points to, a second sentence that a title explains with the title's first. One of them stays: all stay.
 
-Write `.move-rules/list.txt` as `python3 scripts/forge/move-rules.py --help` shows: a line per rule. Then run `show`. It refuses what cannot be carried out. Correct the list until you can answer for:
+Write `.move-rules/list.txt` as `python3 scripts/forge/move-rules.py --help` shows: a line per rule, and the reason for all that stays. Then run `show`. It refuses what cannot be carried out and names what you have not decided. Correct the list until you can answer for:
 - **What stays** of a line: does each sentence there still make sense, and is it still true?
 - **Each line it names as alike**, and each term in the glossary that a moved rule is about: does it say the same, or the opposite? A line of the constitution that contradicts a moved rule, or repeats it in other words, you name to the user with both wordings; it is no word of this move.
 
@@ -34,7 +34,7 @@ Write `.move-rules/list.txt` as `python3 scripts/forge/move-rules.py --help` sho
 One message in the user's language, for somebody who knows the product and nothing of Forge: no numbers of rules, no tags, no word of this file, no names of files without saying what they are. In this order:
 1. What happens: rules about how the product behaves leave the general rule book for the description of the part they belong to, word for word. Nothing about the product changes.
 2. What it changes for the user: whoever works on that part gets these rules and must keep them; a change of one is asked first, with the old and the new words.
-3. Which rules, by part of the product, each in one plain sentence; the counts as `show` prints them.
+3. Which rules, by part of the product, each in one plain sentence without names from the code; the counts as `show` prints them.
 4. What stays, in a few lines with the reason, and what would let it move. The places where the code does something else than the rule: each with what the rule says and what the code does.
 5. One question: move these, only some parts, or nothing.
 

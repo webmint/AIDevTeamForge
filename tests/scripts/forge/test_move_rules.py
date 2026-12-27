@@ -62,8 +62,13 @@ class Case(RulesCase):
             code = mr.main([*args, "--root", self.root])
         return code, out.getvalue() + err.getvalue()
 
-    def listed(self, *rows):
+    def listed(self, *rows, rest=True):
         commit = mr.git_read.commit(self.root, "HEAD")
+        if rest:  # what a test does not name stays
+            found = mr.chapter(mr.rule_text.blocks(self.text("constitution.md")))
+            taken = {one for row in rows if "|" in row for one in row.split("|")[0].split()}
+            stays = [p.address for b in found for p in b.sentences() if not {p.address, str(b.line)} & taken]
+            rows = (*rows, *([" ".join(stays) + " | stays: later"] if stays else []))
         self.write(mr.LIST, "\n".join([f"from: {commit}", *rows]) + "\n")
 
     def ok(self, *args):
@@ -101,6 +106,16 @@ class Listing(Case):
         self.write("docs/free.md", "# Free\n")
         self.listed("docs/free.md", good)
         self.refused("no document of an area")
+
+    def test_every_sentence_is_decided(self):
+        self.listed(DOC, f"11.1 | {PLACE}", "12-23 | stays: waits", rest=False)
+        self.refused("not decided, sentence by sentence: 11.2 24 28.1")
+        self.listed(DOC, f"11.1 | {PLACE}", "11.2 | stays: waits", "12.1-28 | stays: waits", rest=False)
+        self.ok("show")
+        self.listed(DOC, f"11.1 | {PLACE}", "11-28 | stays: waits", rest=False)
+        self.refused("11.1 is moved and stays")
+        self.listed(DOC, f"11.1 | {PLACE}", "11.2-28 | stays:", rest=False)
+        self.refused("no reason behind")
 
     def test_a_changed_constitution_is_refused(self):
         self.listed(DOC, f"11.1 | {PLACE}")
