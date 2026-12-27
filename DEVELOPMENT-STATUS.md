@@ -2,15 +2,16 @@
 
 ## What this is
 
-A template for Claude Code that carries a feature from request to merged code: research, specify, plan, breakdown, implement, review, verify, finalize. You approve at each gate. Independent reviewers, agents and machine checks keep each step honest. How it works is in [`docs/`](docs/README.md); this page only lists what the template holds.
+A template for Claude Code that carries a task from request to merged code: normally in one session with one plan page (`light`), or on the full path: research, specify, plan, breakdown, implement, review, verify, finalize. You approve before code is written. Independent reviewers, agents and machine checks keep each step honest. How it works is in [`docs/`](docs/README.md); this page only lists what the template holds.
 
 ## What the template holds
 
-### Commands (19 in `.claude/commands/frg/`, run as `/frg:<name>`)
+### Commands (21 in `.claude/commands/frg/`, run as `/frg:<name>`)
 - `setup-wizard` sets up a project: detects the stack or interviews you, writes the config, agents and hooks.
 - `constitute` writes the project constitution, from the code or from an interview.
 - `onboard` scans an existing codebase and writes `docs/` through the tech-writer agent.
-- `research` finds what already exists for a request and decides nothing.
+- `light` is the normal way of a task: one session, one plan page, the whole final review.
+- `research` finds what already exists for a request and which points such work leaves open; it decides nothing.
 - `specify` writes the feature spec with acceptance criteria and asks the open decisions.
 - `plan` writes the technical plan from the spec.
 - `breakdown` splits the plan into small tasks, grouped in waves.
@@ -18,29 +19,32 @@ A template for Claude Code that carries a feature from request to merged code: r
 - `review` is the expert review of a finished feature.
 - `verify` checks every acceptance criterion and the integration of the tasks.
 - `finalize` closes a feature: squashes commits, writes feature docs, records what to learn.
-- `fix` handles a small bug or a small change without a plan.
+- `fix` repairs a bug without a plan.
 - `review-pr` reviews a pull request or a local range of commits, without a spec.
 - `security` is a security review.
 - `audit` is the adversarial audit of the codebase and keeps a findings register.
-- `decompose` splits a large intent into tracker tickets, each ready for `research`.
+- `decompose` divides a large intent into parts, each a feature of its own, and creates them as Jira or GitHub issues.
+- `evaluate` sizes the tickets of a backlog before anyone starts them and names what is unclear.
 - `conduct` is autonomous delivery: one subagent per phase, run by the user.
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (28 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (36 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
+- `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
-- `_decompose-parts` splits one intent across several repositories.
-- `_fix-change` holds the steps `fix` uses for a change instead of a bug.
+- `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub.
+- `_final-review` holds the phases of the final review for `review` and the light path.
+- `_fix-change` holds the steps `fix` uses when a finding asks for different behaviour.
 - `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.
 - `_implement-pipeline` holds the steps `fix` and `implement` share.
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.
 - `_multi-task-continuation` runs the next task of a wave.
-- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes.
+- `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_scout` says how the code is read for a request, `_task-forming` how the task is formed with the user, `_research-report` holds the form of the report.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
 - `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
@@ -63,10 +67,16 @@ A template for Claude Code that carries a feature from request to merged code: r
 - By detected stack: `db-engineer`, `devops-engineer`, `design-auditor`, `api-designer`, `performance-analyst`, `migration-engineer`.
 - By setting: `ac-verifier`, when acceptance-criteria verification is not off.
 
+Forge's own agents (`.claude/agents/`, replaced by an update, not tailored by the wizard):
+- `runner` runs a whole command for `/frg:conduct`.
+- `spec-reviewer` reviews the spec and the breakdown at their gates.
+- `scout` reads the code for `/frg:light` and `/frg:research` before anything is planned.
+
 Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Other templates
-- `.claude/templates/CLAUDE.template.md`: the project's main config and rules.
+- `.claude/templates/CLAUDE.template.md`: the project's own facts.
+- `.claude/rules/forge.md`: Forge's rules, the same in every project; installed as it is. This repository's own `.claude/settings.json` (never installed) keeps it out of sessions that work on Forge.
 - `.claude/templates/constitution.template.md`: universal rules plus project placeholders.
 - `.claude/templates/memory.template.md`: the lessons file.
 - `.claude/templates/settings.template.json`: default permissions.
@@ -74,6 +84,8 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
+- `rules-for.py` picks the constitution's sections for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them.
+- `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
@@ -83,18 +95,23 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, and checks and stamps documents.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
 - Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review.
+- Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
 - `tools/merge_checklists.py` is called by `update.sh` to bring gate checklists up to the template.
+- `tools/merge_derived.py` merges agents and `CLAUDE.md`, `tools/move_forge_rules.py` takes Forge's rules out of an older project's `CLAUDE.md`, and `tools/finish_update.py` writes what an update leaves to a person; all are called by `update.sh`.
 
 ### Hooks (`.claude/hooks/forge/`)
-- `context-guard.py` warns at 75 % and stops at 85 % of the context window.
-- `task-review-guard.py` refuses a task's completing commit without a review of its final code.
+- `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window); a light task is told to update its page instead.
+- `task-review-guard.py` refuses a task's completing commit without a review of its final code, and a light task's commit of code before the user's yes.
 - `push-guard.py` limits pushes in autonomous mode.
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
+- `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
-- `forge_config.py` reads the project config for the others; it is not a hook.
+- `rules-inject.py` gives writing and reviewing agents the constitution's rules for their files when they start.
+- `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty; after a compaction it tells a light task to read its page and rules again.
+- `forge_config.py` reads the project config for the others, `light_task.py` the page of the light task under way, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
 
 ### Checklists (`.claude/checklists/`, project-owned)
@@ -102,14 +119,14 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ## The update system
 
-`update.sh` is manifest-driven: Forge-owned files are replaced, agents and `CLAUDE.md` are merged three ways against a saved baseline, project files are never touched, and a file listed in `.claude/forge-local-edits` is merged instead of replaced. Every change is shown before it is made, and a file with local edits is backed up first. Details: [docs/install-update-files.md](docs/install-update-files.md), section "Updating with `update.sh`".
+`update.sh` is manifest-driven: Forge-owned files are replaced, agents and `CLAUDE.md` are merged three ways from the text Forge shipped, and where both sides changed a place the project's text stays and the pair is put to the user, project files are never touched, and a file listed in `.claude/forge-local-edits` is merged instead of replaced. Every change is shown before it is made, and a file with local edits is backed up first. Details: [docs/install-update-files.md](docs/install-update-files.md), section "Updating with `update.sh`".
 
 Three command files are over the 20,000-byte budget and may not grow: `audit`, `setup-wizard` and `conduct`. The ceilings are in `tests/installer/test_install_update.sh`.
 
 ## Design decisions that still hold
 
 1. **The user's workflow is primary.** Hard gates and agents come first; borrowed ideas serve them.
-2. **Every phase transition needs approval.** Spec, plan and breakdown are approved by the user.
+2. **Every phase transition needs approval.** Spec, plan and breakdown are approved by the user; on the light path the one plan page.
 3. **One folder per feature.** Everything lives in `specs/<KEY|NNN>-name/`, tasks as numbered files.
 4. **Agents are templates and the wizard picks them.** A project gets only the agents its stack needs.
 5. **Universal rules are built in.** `/frg:constitute` keeps the universal sections verbatim and fills only the project-specific ones.
@@ -121,15 +138,17 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 11. **AI attribution is opt-in.** Commits carry none unless the wizard turned it on.
 12. **Three model tiers.** Think, Do and Verify are set in the wizard.
 13. **Merges, not overwrites.** Updates apply only the template's changes to a project's edited files.
-14. **Per-task review, integration check at the end.** The code reviewer runs after each task; `verify` checks the whole.
+14. **Per-task review, integration check at the end.** On the full path the code reviewer runs after each task and `verify` checks the whole; a light task gets one code review of the whole change. The final review is one text for both paths.
 15. **Waves and a batch gate.** The full build and tests run once per wave, not once per task.
 16. **Hosts and trackers are configuration.** Commands name no host or tracker; an unset key stops the step and says so.
 17. **Autonomy is earned per gate.** `conduct` self-approves a breakdown only after its independent gate ran clean; spec, plan and pull request stay with the user (a project may let a clean feature's pull request open unasked: `PR_APPROVAL`).
 18. **A thin conductor.** The main session reads no sources; one subagent per phase, result blocks only, a local ledger that is never committed.
 19. **A rule that fails as text becomes a hook.** The guards check from the transcript or the tree what an instruction could not make certain.
 20. **Pipeline commands defer, standalone commands finish.** `implement` leaves squash and feature docs to `finalize`; `fix` does its own, but on a feature still being built it leaves the docs to `finalize`.
+21. **The task is formed first, then the way is chosen.** Intent and what is costly to get wrong are the user's. The number of product files decides the way (`_door.md`, "The Scale"); no command holds a rule of its own.
 
 ## Open list
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
+- `/frg:light`: one finished run of nearly the released text ($45, 142 minutes, closed under a budget ceiling with open findings); the repairs that followed it have no finished run. Two reviewers who did not know the makers compared the results on that ticket: a short text of one page ($25, 105 minutes) came first, this command a close second, the delivered work of the full cycle third; no serious defect in any. On an earlier ticket the short text and an earlier long one were level. So for a well-described ticket the extra cost is not yet justified by better code; the trial project decides which parts stay. Limits: one run each, and the runs did not get identical answers. Four more finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
 - No end-to-end run of the whole flow is recorded for each project type.

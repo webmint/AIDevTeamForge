@@ -29,7 +29,7 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 ## Constitution Compliance
 
-[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules; a plan that would violate one is redesigned, or the rule is flagged here]
+[Verify the planned approach doesn't violate any NON-NEGOTIABLE rules; a plan that would violate one is redesigned, unless the user changed the rule (`_plan-checks.md` → "Open Decisions")]
 - Rule X: [compliant / requires attention]
 - Rule Y: [compliant / requires attention]
 
@@ -50,6 +50,10 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 | Id | Decision | Chosen Approach | Why | Alternatives Rejected |
 |----|----------|----------------|-----|----------------------|
 | DEC-[N] | [decision] | [approach] | [rationale] | [alternatives] |
+
+### Outside Facts
+
+`Docs: <feature> @ <version> - <source> - <what it settles>` [one line per fact about a library, service or platform that a decision, a step or a contract rests on, also of one already in the stack. The source is the documentation for the installed version (a service without versions: the date read), or a harmless try: the command and what it printed. Neither found: the source is `unverified`, and the line ends with what goes wrong when the fact is wrong. "None." when nothing rests on one]
 
 ### File Impact
 
@@ -72,7 +76,7 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 
 | Group or hub (from `ratchet.py copies` / `hub-files.py check`) | Copies or edits | Touched by | Decision |
 |----------------------------------------------------------------|-----------------|------------|----------|
-| [ratchet copies=N regions, or hub n/window path] | [N] | [step or file] | seam task before step [N] / reuse [seam] / registration seam [X] / not a copy: [reason] / hub edit stays: [reason] |
+| [ratchet copies=N regions, or hub n/window path] | [N] | [step or file] | seam task before step [N] / reuse [seam] / registration seam [X] / not a copy: [reason] / [N] copies kept, the user decides: [what a change then costs, why the copies change apart]; one definition: [where, its seam task, what stands in the way] / hub edit stays: [reason] |
 
 [Or: "No copy group with a copy in a touched file; no hub touched." with the two command summary lines.]
 
@@ -99,6 +103,8 @@ Read by `/frg:plan` when it writes one of these documents: "plan.md" in Phase 2,
 | Step | Change | Files | Produces | Serves | After |
 |------|--------|-------|----------|--------|-------|
 | 1 | [one logical change, verifiable alone; its boundary test, if any: form and dev dependency; one that deletes stored data says what is lost and which backup is taken first, by whom] | [paths from File Impact] | [every new exported name the step adds: function, type, table, file; or —] | [AC-N (level of its proof), DEC-N, seam, #theme] | [earlier steps, or —] |
+
+`Not tested: <behaviour> - <reason>` [one line per behaviour that `_test-rules.md` → "What gets a test" closes with a reason; or `Not tested: none`]
 
 ## Runtime
 

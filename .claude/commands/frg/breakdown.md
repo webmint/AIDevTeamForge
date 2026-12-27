@@ -15,7 +15,7 @@ Breaks an approved plan into ordered tasks with dependencies and agents.
 
 ## Prerequisites
 
-1. `spec.md` is Approved; otherwise STOP: "Run `/frg:specify` first, then get it approved." A change spec (`**Type**: change`) has no plan and no breakdown: STOP: "Run `/frg:fix specs/<directory>` once the change spec is approved."
+1. `spec.md` is Approved; otherwise STOP: "Run `/frg:specify` first, then get it approved." A change spec (`**Type**: change`) has no plan and no breakdown: STOP: "Run `/frg:light specs/<directory>`."
 2. `plan.md` is Approved; otherwise STOP: "Run `/frg:plan` first, then get it approved."
 3. The spec has not changed since the plan: run `python3 scripts/forge/spec_lint.py hash specs/<directory>`; when its hash differs from the plan's `**Spec hash**:` line, STOP: "spec.md changed after the plan was written: run `/frg:plan specs/<directory>` again." A plan without the line passes. Autonomous mode: return `blocked` with `blockers: STOP 6 (spec changed after plan)`.
 4. `plan.md` has a `## Build Order`; otherwise STOP: "plan.md has no Build Order (a plan written before 1.70.9): run `/frg:plan specs/<directory>` again." Autonomous mode: return `blocked` with `blockers: STOP 6 (plan has no Build Order)`.
@@ -27,14 +27,14 @@ Read these files in order:
 1. The feature's `spec.md` (the directory resolved under Arguments)
 2. The feature's `plan.md`
 3. The feature's supporting docs if they exist: `research.md`, `data-model.md`, `contracts.md`
-4. `constitution.md` — architecture rules and constraints
+4. `constitution.md`
    - **Guard**: If `constitution.md` contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:breakdown`."
-5. `.claude/memory/MEMORY.md` — past lessons
+5. `.claude/memory/MEMORY.md`
 6. `CLAUDE.md` — project structure and available agents
 
 ## PHASE 2: Deep File Analysis
 
-**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, all source file paths are relative to the workspace root (e.g., `SOURCE_ROOT/src/components/...`). Claude artifact paths (`specs/`, `docs/`) remain at the workspace root.
+**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, all source file paths are relative to the workspace root. Claude artifact paths (`specs/`, `docs/`) remain at the workspace root.
 
 For every file in the plan's File Impact, and every file of the spec's Affected Areas that File Impact omits:
 1. **A file that exists**: read it completely; find the change points (functions or blocks, never line numbers); estimate the scope (how many lines; a rename or a logic change).
@@ -63,9 +63,9 @@ Rate each task Low, Med or High with one reason (High: a change many tasks build
 
 ### Task Ordering Rules
 - **Order**: each step of the plan's `## Build Order` becomes a task, in step order, and Depends on names the tasks made from the steps its After lists (the last task of each). A step too large for one task or needing two agents splits along its code files into tasks that depend on each other in order (where neither part uses the other, the higher-risk part first); a step with one code file stays one task; two steps never share a task.
-- **A test stays with the code it tests**: same task, same agent, also when a step is split; a test of several parts goes to the last of them.
+- **A test stays with the code it tests**: same task, same agent, also when a step is split; a test of several parts goes to the last of them. What gets one: `_test-rules.md` → "What gets a test"; the plan's `Not tested:` and `Docs:` lines go into the Change Details of their task.
 - **Structural specs** (spec **Type** `structural`): every task's done conditions include "existing tests pass unchanged". No new end-to-end tests, unless the plan names a gap in the existing ones that the migration needs pinned first.
-- **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag, e.g. `AC-3 [spec-007]: shows the total after a discount`. The tag: `.claude/storage-rules.md` → "Labels". Except an AC the plan's Serves proves by a command (it is a done condition of its task instead) or by hand (its task's Description says "the user checks at `/frg:verify`: …", never a done condition: no session can meet it). The plan's end-to-end test step becomes the end-to-end task (agent: `qa-engineer`); a feature with UI whose plan has none, in a project with an end-to-end runner, is a plan gap. A task adding or changing behaviour across an external boundary has the done condition of `_test-rules.md` → "The real boundary"
+- **AC-titled tests** — every AC with observable behaviour is covered by at least one test whose title starts with its AC id and carries the spec tag (`AC-3 [spec-007]: …`, `.claude/storage-rules.md` → "Labels"). Except an AC the plan's Serves proves by a command (it is a done condition of its task instead) or by hand (its task's Description says "the user checks at `/frg:verify`: …", never a done condition: no session can meet it). The plan's end-to-end test step becomes the end-to-end task (agent: `qa-engineer`); a feature with UI whose plan has none, in a project with an end-to-end runner, is a plan gap. A task adding or changing behaviour across an external boundary has the done condition of `_test-rules.md` → "The real boundary"
 
 ### Agent Assignment Rules
 
@@ -115,7 +115,7 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 - **Produces (postconditions)**: What must be true in the codebase after this task completes. `/frg:implement` checks them.
 
 **Rules**:
-- 2-5 items per section, each verifiable by reading the source file.
+- An item belongs when the task cannot start or is not done without it, and reading the source file proves it.
 - Reference **identifiers that appear literally in the source** (`get cartTotals()`, not "has a getter"), never line numbers.
 - Good contracts:
   - `src/types/Cart.ts` exports interface `CartTotals` with fields `subtotal: number`, `total: number`
@@ -124,7 +124,7 @@ For each task, generate a `## Contracts` section with `### Expects` and `### Pro
 ### Doc Reference Rules
 
 Context docs (what the agent needs beyond the task description) come from the paths the plan, the spec, the constitution or `CLAUDE.md` name (a neighbouring feature's doc, `docs/architecture.md` for a documented pattern, a `docs/api/*.md` file for an endpoint), or from `python3 scripts/forge/project-docs.py index --for <the task's files>` (one marked `stale` is named with that word: the code wins); a self-contained task (new types, isolated logic) needs none.
-- **Maximum 2 doc references per task**, each with the sections the task needs (`docs/features/auth.md` (Contracts, Rules)) or whole; a further one (path and heading) goes in the task description
+- **A doc reference** belongs when the task would go wrong without it, with the sections it needs (`docs/features/auth.md` (Contracts, Rules)) or whole
 
 ### Review Checkpoint Placement
 
@@ -169,9 +169,9 @@ Read `.claude/commands/_independent-gate.md` and run the **breakdown-gate** on `
 
 **HARD GATE**: The task breakdown MUST be approved before execution begins.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `breakdown`): self-approve as that file's "Self-Approval at a HARD GATE" says, instead of waiting, and put the summary below in the run report.
+**Autonomous mode** (`_autonomous-mode.md`, point `breakdown`): self-approve as that file's "Self-Approval at a HARD GATE" says, with the summary below in the run report.
 
-Present (`CLAUDE.md` → "Talking to the User"):
+Present (`.claude/rules/forge.md` → "Talking to the User"):
 
 "I've broken down the spec into **[N] tasks** at `specs/[<KEY|NNN>-feature]/tasks/`:
 

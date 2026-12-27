@@ -1,20 +1,29 @@
 #!/usr/bin/env python3
 """Bring a project's gate checklists up to the template without touching what the project wrote.
 
-    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>]
+    merge_checklists.py <template dir> <project dir> [--dry-run] [--backup <dir>] [--choices <jsonl file>] [--short]
+
+`--short` prints how many items instead of their ids.
 
 Checklists are project-owned: `/frg:finalize` and `/frg:audit` add items to them and people edit them. So only an item
 (or a header line) whose text is still one that the template itself once shipped is brought to the template's current
 text, or removed when the template removed it. An item the project changed, or added an origin to, is never removed or
-reworded; it is named when the template changed it too. Every other byte of the file stays, line endings included.
+reworded, nor is one whose origin is the project's alone (no `seed` or `field`); it is named when the template changed it too. Every other byte of the file stays, line endings included.
 
-A template item the project does not have is added, unless its id is taken. `.delivered` beside the checklists records
-the ids already delivered, so an item the project deletes later does not come back; on the first run, without that
-record, a deleted item cannot be told from one never delivered, and it is added and named.
+A template item the project does not have is added. When the project has given its id to an item of its own, it comes under
+an id in the 900s (`TR-31` as `TR-931`) and the project's item keeps its id. `.delivered` beside the checklists records
+each delivered item: its template id, and after it the project's id when that is another. Later updates find it by that
+record, and one the project deletes does not come back. An item not in the record is looked for by its words, since a
+project may hold it under a number of its own; one that only resembles an item of the project is not added: the project's
+stays, and both texts go into `--choices`, for the one question at the end of the update. The answer is a line in
+`.delivered`, and a pair without one is named again by the next update. On that first run a
+deleted item cannot be told from one never delivered, and it is added and named.
 
 "Shipped once" is read from the template repository's git history; without it (an archive, a shallow clone) nothing is
 changed. Runs from `update.sh`; not installed into projects. Exit 1 when a file could not be handled; the others are.
 """
+import difflib
+import json
 import os
 import re
 import shutil
@@ -22,10 +31,15 @@ import subprocess
 import sys
 import tempfile
 
+ID = re.compile(r"^(?:SG|PG-[ASQ]|BG|TR|TL)-?\d+$")
 ITEM = re.compile(r"^- \*\*((?:SG|PG-[ASQ]|BG|TR|TL)-?\d+)\*\* (.*)$")
 ORIGIN = re.compile(r"^(.*?)(?: — ((?:seed|field|escape|audit)\b[^—]*))?$")
 FOLDER = ".claude/checklists"
 DELIVERED = ".delivered"
+OWN_RANGE = 900  # a template item whose number the project has given away; the project's own items stay below
+# likeness() from which an unrecorded item is the template's in other words: under its id, and under another id, where
+# only the words speak for it. From CLOSE on it only resembles it, and the user decides.
+SAME_ID, OTHER_ID, CLOSE = 0.4, 0.75, 0.3
 
 
 def lines_of(text):
@@ -58,6 +72,10 @@ def split(text):
     """(body, origin) of an item's text."""
     match = ORIGIN.match(text.strip())
     return match.group(1).strip(), (match.group(2) or "").strip()
+
+
+def lens(key):
+    return re.sub(r"-?\d+$", "", key)
 
 
 def items(text):
@@ -98,12 +116,63 @@ def history(template, name):
     return bodies, origins, header_lines
 
 
-def merge(current, new, shipped, delivered):
-    """(merged text, updated ids, added ids, removed ids, kept ids whose template text differs)."""
+def likeness(one, other):
+    """How much of the two texts is the same words in the same order, 0 to 1."""
+    words = [re.findall(r"[\w'-]+", text.lower()) for text in (one, other)]
+    return difflib.SequenceMatcher(None, *words, autojunk=False).ratio()
+
+
+def place(mine, wanted, bodies, record):
+    """({template id: id in the project}, {template id: the item of the project's own that it resembles}).
+
+    The record decides first, then the template's own words, then words close to them; each project item stands for one
+    template item only.
+    """
+    held = {key: at for key, at in record.items() if at in mine}
+    used, open_ids = set(held.values()), [key for key in wanted if key not in record]
+    pairs = []
+    for key in open_ids:
+        shipped = bodies.get(key, set()) | {wanted[key][0]}
+        for at, (body, _origin) in mine.items():
+            score = 1.0 if body in shipped else max(likeness(body, text) for text in shipped)
+            pairs.append((score, key == at, key, at))
+    pairs.sort(key=lambda pair: pair[:2], reverse=True)
+    for score, same_id, key, at in pairs:
+        if key not in held and at not in used and score >= (SAME_ID if same_id else OTHER_ID):
+            held[key] = at
+            used.add(at)
+    close = {}
+    for score, _, key, at in pairs:
+        forges = at in used or mine[at][0] in bodies.get(at, ())   # another item of Forge's, a removed one included
+        if key not in held and not forges and score >= CLOSE:
+            close.setdefault(key, at)
+    return held, close
+
+
+def free_id(key, taken):
+    """The template's number, or when the project has given it away the same one in the 900s, or the next free there."""
+    if key not in taken:
+        return key
+    stem, number = re.match(r"^(.*?)(\d+)$", key).groups()
+    number = int(number) + OWN_RANGE
+    while f"{stem}{number}" in taken:
+        number += 1
+    return f"{stem}{number}"
+
+
+def merge(current, new, shipped, record):
+    """(merged text, the new record, {what was done: ids}, [(Forge's id, the project's, a free id, both lines)] of the pairs left to the user)."""
     bodies, origins, header_lines = shipped
-    wanted, wanted_headers = items(new), headers(new)
+    wanted, wanted_headers, mine = items(new), headers(new), items(current)
+    held, close = place(mine, wanted, bodies, record)
+    template_id = {}
+    for key, at in held.items():   # an item kept for a second one of the template still follows the one whose words it has
+        if at not in template_id or mine[at][0] in bodies.get(key, ()):
+            template_id[at] = key
     end = "\r" if current.count("\r\n") * 2 > current.count("\n") else ""
-    updated, added, removed, kept, out, seen = [], [], [], [], [], set()
+    done = {what: [] for what in ("updated", "added", "removed", "kept", "elsewhere")}
+    out = []
+    name = lambda key, at: at if key == at else f"{key} as {at}"
     for raw in current.split("\n"):
         line = raw[:-1] if raw.endswith("\r") else raw
         match = ITEM.match(line)
@@ -111,86 +180,115 @@ def merge(current, new, shipped, delivered):
             successor = wanted_headers.get(header_key(line))
             out.append(successor + end if successor and successor != line and line in header_lines else raw)
             continue
-        key, (body, origin) = match.group(1), split(match.group(2))
-        seen.add(key)
+        at, (body, origin) = match.group(1), split(match.group(2))
+        key = template_id.get(at)
+        if key is None and at not in wanted and any(likeness(body, text) >= SAME_ID for text in bodies.get(at, ())):
+            key = at  # an item the template no longer has
         if key not in bodies:
             out.append(raw)
-        elif body not in bodies[key] or (key not in wanted and origin not in origins[key]):
+            continue
+        if key != at and key not in record:
+            done["elsewhere"].append(name(key, at))
+        own = origin and not re.search(r"\b(seed|field)\b", origin)  # the project wrote it, also when Forge took the words over
+        if body not in bodies[key] or own or (key not in wanted and origin not in origins[key]):
             out.append(raw)
             if key not in wanted or wanted[key][0] != body:
-                kept.append(key)
+                done["kept"].append(name(key, at))
         elif key not in wanted:
-            removed.append(key)
+            done["removed"].append(name(key, at))
         elif wanted[key][0] == body:
             out.append(raw)
         else:
-            updated.append(key)
+            done["updated"].append(name(key, at))
             origin = origin if origin not in origins[key] else wanted[key][1]
-            out.append(f"- **{key}** {wanted[key][0]}" + (f" — {origin}" if origin else "") + end)
-    previous = None
-    for line in lines_of(new):
-        match = ITEM.match(line)
-        if not match:
+            out.append(f"- **{at}** {wanted[key][0]}" + (f" — {origin}" if origin else "") + end)
+    now, previous = {**record, **held}, None
+    for key, (body, origin) in wanted.items():
+        if key in close:
             continue
-        key = match.group(1)
-        if key not in seen and key not in delivered:
-            at = next((i for i, l in enumerate(out) if previous and l.startswith(f"- **{previous}** ")), None)
-            if at is None:
-                at = max((i for i, l in enumerate(out) if ITEM.match(l.rstrip("\r"))), default=len(out) - 1)
-            if at == len(out) - 1 and at >= 0 and end and not out[at].endswith("\r"):
-                out[at] += end
-            out.insert(at + 1, line + end)
-            added.append(key)
-        previous = key
+        if key not in now:
+            now[key] = free_id(key, set(mine) | set(now.values()))
+            ids = [(i, m.group(1)) for i, m in enumerate(ITEM.match(l.rstrip("\r")) for l in out) if m]
+            after = next((i for i, at in ids if at == previous), None)
+            if after is None:
+                after = max((i for i, at in ids if lens(at) == lens(key)), default=max((i for i, _ in ids), default=len(out) - 1))
+            if after == len(out) - 1 and after >= 0 and end and not out[after].endswith("\r"):
+                out[after] += end
+            out.insert(after + 1, f"- **{now[key]}** {body}" + (f" — {origin}" if origin else "") + end)
+            done["added"].append(name(key, now[key]))
+        previous = now[key]
+    pairs, taken = [], set(mine) | set(now.values())
+    for key, at in close.items():
+        new_id = free_id(key, taken)
+        taken.add(new_id)
+        pairs.append((key, at, new_id, *(f"- **{one}** {body}" + (f" — {origin}" if origin else "")
+                                         for one, (body, origin) in ((at, mine[at]), (new_id, wanted[key])))))
     text = "\n".join(out)
-    return text if text.endswith("\n") or not current.endswith("\n") else text + "\n", updated, added, removed, kept
+    return text if text.endswith("\n") or not current.endswith("\n") else text + "\n", now, done, pairs
+
+
+def read_record(text):
+    """{template id: id in the project}; a line with one id, as older versions wrote them, means the same id."""
+    pairs = (line.split() for line in text.splitlines())
+    return {pair[0]: pair[-1] for pair in pairs if len(pair) in (1, 2) and all(ID.match(one) for one in pair)}
 
 
 def main(argv):
     dry = "--dry-run" in argv
     backup = argv[argv.index("--backup") + 1] if "--backup" in argv else None
-    template, project = [a for a in argv if not a.startswith("--") and a != backup][:2]
+    choices = argv[argv.index("--choices") + 1] if "--choices" in argv else None
+    template, project = [a for a in argv if not a.startswith("--") and a not in (backup, choices)][:2]
     folder, failed = os.path.join(project, FOLDER), False
     if not os.path.isdir(folder):
         return 0
-    record = os.path.join(folder, DELIVERED)
-    delivered = set(read(record).split()) if os.path.exists(record) else set()
-    now = set(delivered)
+    path_of_record = os.path.join(folder, DELIVERED)
+    old_text = read(path_of_record) if os.path.exists(path_of_record) else ""
+    record, open_pairs, undone = read_record(old_text), {}, []
     for name in sorted(os.listdir(os.path.join(template, FOLDER))):
         path = os.path.join(folder, name)
         if not name.endswith(".md") or not os.path.exists(path):
             continue
         shipped = history(template, name)
         if shipped is None:
-            print("not compared: this copy of Forge has no full git history; see CHANGELOG.md for items to copy")
-            return 0
+            undone.append("this copy of Forge has no full git history (an archive or a shallow clone): use a full clone")
+            break
         try:
             current, new = read(path), read(os.path.join(template, FOLDER, name))
-            text, updated, added, removed, kept = merge(current, new, shipped, delivered)
+            text, now, done, pairs = merge(current, new, shipped, record)
             if text != current and not dry:
                 if backup:
                     os.makedirs(os.path.join(backup, FOLDER), exist_ok=True)
                     shutil.copy2(path, os.path.join(backup, FOLDER, name))
                 write(path, text)
         except (OSError, UnicodeError) as error:
-            print(f"{name}: not updated ({error})")
+            undone.append(f"{name}: {error}")
             failed = True
             continue
-        # An id the project gave to an item of its own is not delivered: the template's item comes once the id is free.
-        taken = {key for key in kept if key not in delivered and key not in added}
-        now |= set(items(new)) - taken
-        facts = [f"{label} {', '.join(ids)}" for label, ids in
-                 (("updated", updated), ("added", added), ("removed", removed),
-                  ("yours kept, the template's text differs:", kept),
-                  ("an item of your own under an id the template now uses; give yours another id to get the template's:", sorted(taken))) if ids]
+        record = now
+        if pairs:
+            open_pairs[name] = pairs
+        facts = [f"{label} {len(done[what]) if '--short' in argv else ', '.join(done[what])}" for label, what in
+                 (("updated", "updated"), ("added", "added"), ("removed", "removed"),
+                  ("yours kept, the template's text differs:", "kept"),
+                  ("you already have, under another id:", "elsewhere")) if done[what]]
+        if pairs:
+            facts.append(f"not added, resemble yours: {len(pairs)}")
         if facts or text != current:
             print(f"{name}: {'; '.join(facts) or 'header lines updated'}")
-    if now != delivered and not dry:
+    new_text = "".join(f"{key}\n" if key == at else f"{key} {at}\n" for key, at in sorted(record.items()))
+    if new_text != old_text and not dry:
         try:
-            write(record, "\n".join(sorted(now)) + "\n")
+            write(path_of_record, new_text)
         except OSError as error:
-            print(f"{DELIVERED}: not written ({error})")
+            undone.append(f"{DELIVERED}: {error}")
             failed = True
+    if choices:
+        with open(choices, "a", encoding="utf-8", errors="surrogateescape") as out:
+            out.writelines(json.dumps({"kind": "undone", "file": FOLDER, "text": one}) + "\n" for one in undone)
+            for name, pairs in open_pairs.items():
+                for key, at, new_id, yours, forges in pairs:
+                    out.write(json.dumps({"kind": "item", "file": f"{FOLDER}/{name}", "key": key, "at": at, "new_id": new_id,
+                                          "yours": yours, "forges": forges}) + "\n")
     return 1 if failed else 0
 
 

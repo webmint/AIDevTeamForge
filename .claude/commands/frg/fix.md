@@ -1,6 +1,6 @@
-# /frg:fix — Small Bug Fix or Small Change
+# /frg:fix — Bug Fix
 
-Lightweight workflow for diagnosing and fixing small bugs, and for building small changes. Uses the project's agents and enforces all constitution rules, without the full spec→plan→breakdown pipeline.
+Fixes bugs with the project's agents and all constitution rules, and what the user answered "fix now" to in a review. A new or changed behaviour goes to `/frg:light`.
 
 ## Usage
 ```
@@ -8,29 +8,23 @@ Lightweight workflow for diagnosing and fixing small bugs, and for building smal
 /frg:fix "description" --file path/to/suspected/file.ts
 /frg:fix bugs/NNN-short-description.md
 /frg:fix specs/<KEY|NNN>-*/review.md [REV-1 REV-4]     (several findings; also several bug files)
-/frg:fix specs/<KEY|NNN>-*          (a change spec)
-/frg:fix "a small change"
 ```
 
 ## Arguments
-- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a change spec directory, a report with the ids of its findings (none: those of its **Fix now** line), several bug files, or a description of the bug or change with an optional `--file` flag. If empty, ask the user to describe the bug.
+- `$ARGUMENTS` — A path to a bug file in `bugs/` (e.g., `bugs/003-null-check.md`), a report with the ids of its findings (none: those of its **Fix now** line), several bug files, or a description of the bug with an optional `--file` flag. If empty, ask the user to describe the bug.
 
-## When to Use /frg:fix, and When a Spec
+## When to Use
 
 Use `/frg:fix` when:
-- The bug is small and localized (1-5 files affected)
-- The root cause is likely a single mistake (wrong value, missing check, typo, null reference)
-- No architectural changes are needed
-- Or a small change: different behaviour, at most 5 files and two layers, no new module, table, endpoint or dependency
+- The bug has one cause (wrong value, missing check, typo, null reference), in however many files
+- Its repair needs no design or architecture decision, changes no contract others use, stored data or permission, and stays in the module of the cause (tests aside)
+- Or a finding or bug file asks for different behaviour that the user chose
 
-Start a spec with `/frg:research` when:
-- A change larger than that, or one whose request leaves a product decision open
-- Multiple components need coordinated changes
-- The fix requires architectural decisions or trade-offs
+Everything else is a task of its own: `/frg:light`.
 
 ## Shared Steps
 
-Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase below names the section it runs. Values for it: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change Phase 6's **Change:** line; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt below carries only facts (`CLAUDE.md` → "Prompts for Agents").
+Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase names the section it runs. Its values: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change its Now and After; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` no. Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
 
 Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read again before the next step: `_implement-pipeline.md`, `_code-review.md`, `_source-repo.md` (wrapper mode), `_fix-findings.md` (several findings), `_fix-change.md` (a change).
 
@@ -46,9 +40,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 **Several findings.** The input names a report or more than one finding: read `.claude/commands/_fix-findings.md` now. Its sections replace or add to the steps they name by heading; every other step runs once, for the whole run.
 
-**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour: a spec directory whose `spec.md` says `**Type**: change`, or a request or bug file asking for it. For a change, read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. A conductor runner's input is a bug (a finding or a CI failure), several findings, or a change spec.
-
-**Change:** for a change spec, the description is the spec's Summary, 1.2's files are its Affected Areas, and 1.3 counts them.
+**The kind.** A **bug** restores intended behaviour. A **change** asks for different behaviour. From a finding or a bug file: read `.claude/commands/_fix-change.md` now: its sections replace the steps they name by heading; the **Change:** lines below are the rest. In words that come from neither: start `/frg:light "<the request>"` in its place (autonomous mode: return `blocked`, `blockers: STOP 1 (a change, not a bug: <the request>)`).
 
 **If `$ARGUMENTS` matches a path to an existing file in `bugs/`** (e.g., `bugs/003-null-check.md`):
 1. The bug description is its **Description**, with **Expected Behavior** (what correct means), **Actual Behavior** and **Evidence** when it has them; the files of its **File(s)** table are the `--file` targets (none when "(not specified)")
@@ -57,7 +49,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 **A `bugs/` path that does not exist**: stop: "Bug file not found: [path]", with the open bugs in `bugs/`. (Autonomous: this stop and the next are `blocked (wrong input: <path>)`.)
 
-**A spec directory whose `spec.md` is missing or not `**Type**: change`**: stop: "This is not a change spec. Its tasks are built with `/frg:implement`; for a bug in it, describe the bug."
+**A spec directory**: stop: "`/frg:fix` builds no spec. A change spec that is not built: `/frg:light specs/<directory>`; tasks: `/frg:implement`; for a bug in it, describe the bug."
 
 **Anything else**: parse the description and the optional `--file` flag.
 
@@ -73,30 +65,26 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 Based on the bug description (and `--file` flag if provided):
 
 1. **If `--file` is provided** (or a bug file lists files): read them as the starting point
-2. **If no file specified**: Grep and Glob for code related to the bug description: error messages, function or component names, etc.
-3. Read all files that appear related (up to 10 in the first scan)
-4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user, never block: "Note: Task [N] in feature [X] also targets [file]. Your fix may cause merge conflicts during future task execution."
-5. **Read related documentation**: up to 2 documents that `python3 scripts/forge/project-docs.py index --for <affected files>` prints: what the code did when each was checked. What is correct comes from the bug report, the spec and the tests: a document may describe the bug; `stale`: trust the code. None: skip.
+2. **If no file specified**: search for the description's error messages, function and component names
+3. Read the files that appear related, until the cause is shown or the path from the symptom ends; then say what is missing and ask
+4. **Task overlap check**: Scan `specs/*/tasks/*.md` for any Pending or In Progress tasks that list the same files in their Files section. If found, warn the user, never block: "Note: Task [N] in feature [X] also targets [file]: a merge conflict is possible later."
+5. **Read related documentation**: the documents that cover the affected files (`python3 scripts/forge/project-docs.py index --for <files>`): what the code did when each was checked. What is correct comes from the bug report, the spec and the tests: a document may describe the bug; `stale`: trust the code. None: skip.
 
 ### 1.3: Scope Check
 
-Estimate the scope of the bug: how many files it likely affects, and whether it requires architectural changes. If more than 5 files or architectural changes:
+Judge the bug by "When to Use". When it goes beyond that and no recorded answer of the user allows it, show:
 ```
 This bug appears larger than expected:
-- Estimated files affected: [N]
-- Reason: [why it's complex]
+- Reason: [what goes beyond, and where]
+- Files affected: [N] in [modules]
 
-Recommend a spec instead: `/frg:research "[bug description]"`, then `/frg:specify`.
+Recommend a task of its own instead: `/frg:light "[bug description]"`.
 Proceed with /frg:fix anyway? (not recommended)
 ```
 
 Wait for the user's decision.
 
-Test files the fix adds or updates (its **Test** line) do not count toward the 5-file limit.
-
-**Change:** the prompt also fires when the change adds a module (a new source file), a table, an endpoint or a dependency, or changes more than two layers (database, API, interface, another module). Same prompt, same autonomous point.
-
-**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): STOP 1: return `blocked` with the scope estimate and the recommendation to run `/frg:research`; never proceed.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix-scope`): a contract, stored data, a permission or another module: return `blocked (user gate fix-scope)` with this text; a yes goes on. Else STOP 1: `blocked`; never proceed.
 
 ## PHASE 2: Diagnose
 
@@ -132,7 +120,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Bug**: [user's description]
 **Root cause**: [what is wrong and why]
 **File(s)**: [affected file paths with line numbers]
-**Fix approach**: [1-3 sentences]
+**Fix approach**: [what changes, and how that removes the cause]
 **Copies**: [the copies of the faulty logic (4.1 rule 1's command or search) and which of them the fix changes, their files in **File(s)**, or "none"]
 **Class**: [the class; the count of its siblings, the first 10 (file:line) and which of them this fix covers, their files in **File(s)**, or "no siblings"]
 **Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says); constitution 3.4 says when a test is required]
@@ -140,13 +128,13 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Risk**: [what could go wrong]
 ```
 
-When **File(s)** (tests aside) now lists more than 5 files, run 1.3's scope check again first.
+When the diagnosis goes beyond "When to Use", run 1.3's scope check again first.
 
 A finding you would close because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md` first; a serious one is asked.
 
 Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
-**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and count in 2.4's re-check. The code-review and test-assessment steps stay mandatory.
+**Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and into 1.3's check. The code-review and test-assessment steps stay mandatory.
 
 ## PHASE 3: Pre-Flight Check
 
@@ -175,7 +163,7 @@ Fix agent: …
 
 Use the Agent tool to launch the agent selected in Phase 2.3. You are the orchestrator — delegate the fix, do not write implementation code yourself.
 
-Provide the agent with all context (it reads only `constitution.md` itself; everything else comes from this prompt):
+Provide the agent with all context (its code rules come under `## Project rules`; the rest is all from this prompt):
 
 ```
 You are fixing a diagnosed bug.
@@ -202,12 +190,12 @@ You are fixing a diagnosed bug.
 [As `_implement-pipeline.md` → "Reuse Section" says]
 
 ## Rules
-1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (within the 5-file limit) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
-[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–9, pasted verbatim]
-10. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
+1. Make the smallest possible change that fixes the bug: no refactoring of surrounding code, no feature additions, no "while I'm here" improvements. Consolidation: when the faulty logic is copied elsewhere (`python3 scripts/forge/ratchet.py copies --files <the file> --min-copies 2`; search the codebase for the copies when `ratchets` has no `groupsCommand`), either extract the shared definition and fix it once (when that stays within the files above and their direct consumers) or fix every copy the diagnosis's **Copies** line lists as changed and list them in your report; a copy that line does not list: extract the shared definition, or stop and report it; a fix in one copy only leaves the defect in the others. Fix also every sibling the **Class** line says this fix covers
+[the "Implementer Rules" block of `_implement-pipeline.md`, rules 2–11, pasted verbatim]
+12. Early returns over deep nesting; named constants, no magic values; no debug artifacts (console.log, debugger, etc.); handle both success and error paths
 
 ## Do NOT
-- Change files not listed above, except a shared definition rule 1 extracts (within the 5-file limit) or a file compilation needs
+- Change files not listed above, except a shared definition rule 1 extracts or a file compilation needs
 - Commit (the command commits)
 ```
 
@@ -217,13 +205,13 @@ Update `.claude/wip.md` — change Phase to `5 (Verify)`.
 
 ## PHASE 5: Verify (with Self-Repair)
 
-Run `_implement-pipeline.md` → "Verify", with these checks of its own: the root cause found in 2.4 is addressed; the obvious happy path still works. **Change:** each After criterion holds in the changed code.
+Run `_implement-pipeline.md` → "Verify", with these checks of its own: the root cause found in 2.4 is addressed; the obvious happy path still works. **Change:** After holds in the changed code.
 
 ## PHASE 6: Code Review
 
 Update `.claude/wip.md` — change Phase to `6 (Code Review)`.
 
-Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:** it is the spec's criteria (change spec) or the request with Now and After (direct change). Phase 6 runs for both kinds: `/frg:review` has no general code review.
+Run `_implement-pipeline.md` → "Code Review"; input 2 is `<ASKED>`. **Change:** it is the finding with Now and After.
 
 ## PHASE 7: Test Assessment
 
@@ -231,17 +219,17 @@ Update `.claude/wip.md` — change Phase to `7 (Test Assessment)`.
 
 Every time, launch the **qa-engineer** agent as an independent check, with: the changed files (the fix's tests among them), the diagnosis with its **Test** line, the related test files, `.claude/commands/_test-rules.md`, and "Implementer Rules" 8 with its command (it judges by reading and runs only a test it wrote).
 
-The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that a "none" decision leaves the root cause guarded. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
+The agent checks that the regression test would fail without the fix (read against the root cause), that no existing test still asserts the behaviour the fix changed, and that the reason of a "none" decision holds. It writes a test only for a gap it names, under `_test-rules.md`, commits nothing and never rewrites the fix's tests; otherwise it reports "no gap" with the reason.
 
 If it added or changed a test: write `Re-review pending: since <HEAD>` into the marker unless the line is there, add the files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks.
 
 With that line there, the one re-review (`_code-review.md`) runs now. Phase 6 repaired no Critical: over these tests alone, inputs 1, 2, 3 and 5; a finding is repaired once and confirmed by the checks. Then take the line out.
 
-**Change:** it also checks that the tests asserting Now were updated and that After's test names the criterion it proves (change spec) or the After behaviour (direct change).
+**Change:** it also checks that the tests asserting Now were updated and that After's test names the After behaviour.
 
 ## PHASE 7.5: Documentation Update
 
-Skip this phase when a later `/frg:finalize` of this branch documents the fix: `specs/<directory>/` has no `summary.md`, and the fix is a change spec there, or the current branch, without a `-r<n>` at its end, is `spec/<directory>` or holds the feature's `[WIP]` commits.
+Skip this phase when a later `/frg:finalize` of this branch documents the fix: `specs/<directory>/` has no `summary.md`, and the current branch, without a `-r<n>` at its end, is `spec/<directory>` or holds the feature's `[WIP]` commits.
 
 Otherwise (a standalone fix, a fix on another branch, a fix after the closing): change Phase in `.claude/wip.md` to `7.5 (Documentation)`, read `.claude/commands/_fix-docs.md` and run it.
 
@@ -270,7 +258,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 2. Fill in the **Fixed** date with today's date (YYYY-MM-DD)
 3. Fill in the **Fix Notes** section with:
    - The root cause from Phase 2.4
-   - What was changed, in 1-2 sentences
+   - What was changed
    - The commit reference from Phase 8.1 (wrapper mode: the source commit of 8.1.1, or the source HEAD)
 4. Commit it alone, following the **Commit Convention** in CLAUDE.md: `git add <bug file> && git commit -m "docs: bug — <bug title>"` (the form of the Memory commit, `_implement-pipeline.md` → "Memory")
 
@@ -285,7 +273,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 
 **Bug**: [user's description]
 **Root cause**: [what was wrong]
-**Fix**: [1-2 sentences]
+**Fix**: [what was changed]
 **Class**: [class — siblings found n, fixed n; the rest: file:line each, and their bug files when filed]
 
 [`_implement-pipeline.md` → "Report Block": Changes and Verification]
@@ -301,7 +289,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 
 A bug file whose **Feature** is a spec: end with `Next: /frg:verify specs/<KEY|NNN>-*`.
 
-**Change:** `**Now**`, `**After**`, `**Answers**` (or the spec path) replace Root cause, Fix and Class. The commit line is `feat(...)` (direct change) or "WIP, squashed at /frg:finalize" (change spec). A change spec's report ends with: `Next: /frg:review specs/<KEY|NNN>-*`, then `/frg:verify`, then `/frg:finalize`.
+**Change:** `**Now**`, `**After**`, `**Answers**` replace Root cause, Fix and Class; the commit line is `feat(...)`.
 
 ## PHASE 9: Memory Update
 

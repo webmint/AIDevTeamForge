@@ -145,6 +145,12 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+# ── Check for python3 (Forge's hooks, scripts and this updater) ─────────────
+if ! python3 -c '' >/dev/null 2>&1; then
+  err "python3 is required but was not found, or does not run. Nothing was changed."
+  exit 1
+fi
+
 # ── Check for perl (required for placeholder substitution) ───────────────
 if ! command -v perl >/dev/null 2>&1; then
   err "perl is required for placeholder substitution but was not found."
@@ -191,19 +197,9 @@ if [ "$TARGET_VERSION" != "(unknown)" ] && version_lt "$TEMPLATE_VERSION" "$TARG
   fi
 fi
 
-# Show changelog excerpt if available
-CHANGELOG="$TEMPLATE_DIR/CHANGELOG.md"
-if [ -f "$CHANGELOG" ] && [ "$TARGET_VERSION" != "(unknown)" ] && [ "$TARGET_VERSION" != "$TEMPLATE_VERSION" ]; then
-  header "Changelog (since $TARGET_VERSION)"
-  awk -v from="$TARGET_VERSION" -v to="$TEMPLATE_VERSION" '
-    /^## \[/ {
-      v = $0; gsub(/^## \[|\] .*/, "", v)
-      if (v == to) { printing = 1 }
-      if (v == from) { printing = 0 }
-    }
-    printing { print }
-  ' "$CHANGELOG"
-  echo ""
+if [ -f "$TEMPLATE_DIR/CHANGELOG.md" ] && [ "$TARGET_VERSION" != "(unknown)" ] && version_lt "$TARGET_VERSION" "$TEMPLATE_VERSION"; then
+  info "What changed since $TARGET_VERSION: $TEMPLATE_DIR/CHANGELOG.md"
+  [ "${TARGET_VERSION%%.*}" = "${TEMPLATE_VERSION%%.*}" ] || warn "This is a major version upgrade: read its breaking changes first."
 fi
 
 # ── Project config ────────────────────────────────────────────────────────
@@ -298,7 +294,7 @@ migrate_project_config() {
   # Extract PROJECT_PATHS from an existing agent file (agents have ## Project Paths section)
   local project_paths=""
   local sample_agent
-  sample_agent="$(find "$TARGET_DIR/.claude/agents" -name '*.md' -type f 2>/dev/null | head -1)"
+  sample_agent="$(find "$TARGET_DIR/.claude/agents" -name '*.md' -type f -exec grep -L '^# Forge-owned' {} + 2>/dev/null | head -1 || true)"
   if [ -n "$sample_agent" ]; then
     project_paths="$(awk '/^## Project Paths/{found=1; next} /^## /{found=0} found{print}' "$sample_agent" | sed '/^$/d')"
   fi
@@ -544,12 +540,21 @@ fi
 # path get its new path, on a working copy applied only after the user confirms. No other value is touched.
 QUALITY_PROFILE="$TARGET_DIR/.claude/quality-profile.json"
 WORK_QP="$(mktemp)"
+# What this script cannot settle, one JSON record per line; tools/finish_update.py makes one file with one question of it.
+# While files change the records are in the project ($OPEN_FILE), so that a stop loses none: the next run goes on with them.
+PLAN_LEFT="$(mktemp)"; LEFT="$PLAN_LEFT"
+OPEN_FILE="$TARGET_DIR/.claude/.update-backup/open.jsonl"
+PREVIEW="$(mktemp -d)"
+left() { local kind="$1"; shift; jq -nc --arg kind "$kind" '$ARGS.named' "$@" >> "$LEFT"; }
 APPLYING=false
 finish() {
-  rm -f "$WORK_CONFIG" "$WORK_QP"
+  rm -f "$WORK_CONFIG" "$WORK_QP" "$PLAN_LEFT"
+  [ ! -d "$PREVIEW" ] || rm -rf "$PREVIEW"
   [ "$APPLYING" = false ] || err "The update stopped before it finished, and the project's version marker still says $TARGET_VERSION. Fix the error above and run the same command again: it is safe to repeat."
 }
 trap finish EXIT
+# A file that this run does not bring up to date: said here, and again in the list at the end.
+undone() { warn "Not updated: $1: $2"; left undone --arg file "$1" --arg text "$2"; }
 QP_CHANGED=false
 if [ -f "$QUALITY_PROFILE" ] && [ "$MOVES_JSON" != "{}" ]; then
   if jq --argjson m "$MOVES_JSON" '
@@ -571,6 +576,8 @@ fi
 #   UPDATE     — target matches the checksum its installed version recorded (no local edit)
 #   LOCAL      — target differs from its recorded checksum (local edit) → backup, then overwrite
 #   UNKNOWN    — no checksum recorded (installed before 1.29.0) and target differs → backup, then overwrite
+#   TAKEN      — an agent Forge owns, where the project has an agent of its own with that name → not installed
+#   YIELD      — the same, but Forge's file is installed → backup, then remove: one agent per name
 #   KEEP       — differs, and the project lists it in .claude/forge-local-edits → backup, then a three-way merge
 LOCAL_EDITS_REL=".claude/forge-local-edits"   # one path per line; a line starting with # is a comment
 kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && sed 's/[[:space:]]*$//' "$TARGET_DIR/$LOCAL_EDITS_REL" | grep -xF -- "$1" >/dev/null; }
@@ -580,7 +587,8 @@ kept_edit() { [ -f "$TARGET_DIR/$LOCAL_EDITS_REL" ] && sed 's/[[:space:]]*$//' "
 # the file waits until somebody merges it by hand and saves its baseline.
 local_edit_base() {   # $1 path, $2 output file
   local saved="$TARGET_DIR/.claude/.baseline/$1"
-  if [ -f "$saved" ]; then cp "$saved" "$2"; return 0; fi
+  # A change to the whole repository may have reached the saved text too: take the text Forge shipped that is nearest.
+  if [ -f "$saved" ]; then python3 "$TEMPLATE_DIR/tools/merge_derived.py" --nearest "$TEMPLATE_DIR" "$1" "$saved" > "$2"; return; fi
   [ ! -f "$saved.unmerged" ] || return 1
   git -C "$TEMPLATE_DIR" show "v$TARGET_VERSION:$1" > "$2" 2>/dev/null
 }
@@ -589,8 +597,15 @@ recorded_sum() {
   [ -f "$OLD_CHECKSUMS" ] || return 0
   awk -v f="$1" '$2 == f { print $1; exit }' "$OLD_CHECKSUMS"
 }
+# The project's own agent that has the name of the Forge agent file $1, relative to .claude/agents/; empty without one.
+own_agent() { python3 "$TEMPLATE_DIR/.claude/hooks/forge/own_agent.py" "$TARGET_DIR/.claude/agents" "$(basename "$1" .md)"; }
 OWNED_STATUS="$(echo "$TEMPLATE_OWNED_FILES" | while IFS= read -r f; do
   [ -z "$f" ] && continue
+  if [ "$(dirname "$f")" = ".claude/agents" ] && [ -n "$(own_agent "$f")" ]; then
+    if [ -f "$TARGET_DIR/$f" ] && sed -n 2p "$TARGET_DIR/$f" | grep '^# Forge-owned' >/dev/null; then printf "YIELD\t%s\n" "$f"
+    else printf "TAKEN\t%s\n" "$f"; fi
+    continue
+  fi
   if [ ! -f "$TARGET_DIR/$f" ]; then
     printf "ADD\t%s\n" "$f"; continue
   fi
@@ -715,41 +730,47 @@ done)"
 
 # ── Dry-run report ─────────────────────────────────────────────────────────
 header "Plan"
+# One line per file only in a dry run; the update itself is asked about with the numbers.
+each() { [ "$DRY_RUN" != true ] || "$@"; }
+count_of() { grep -cE "$1" <<< "$2" || true; }
+if [ "$DRY_RUN" != true ]; then
+  info "Forge's own files: $(count_of '^ADD' "$OWNED_STATUS") new, $(count_of '^(UPDATE|LOCAL|UNKNOWN|KEEP)' "$OWNED_STATUS") changed, $(count_of '^REMOVE' "$REMOVED_STATUS") removed"
+  info "Files made from Forge's templates: $(count_of . "$DERIVED_UPDATE"); each takes the update around your own text"
+  info "Every file by name: the same command with --dry-run"
+fi
 
 # templateOwned
 echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   [ -z "$f" ] && continue
   case "$st" in
-    ADD)       added   "ADD (template)  $f" ;;
-    UPDATE)    overwrt "OVERWRITE  $f" ;;
+    ADD)       each added   "ADD (template)  $f" ;;
+    UPDATE)    each overwrt "OVERWRITE  $f" ;;
     LOCAL)     warn    "OVERWRITE (local edit → backup; list it in $LOCAL_EDITS_REL to keep it)  $f" ;;
-    KEEP)      merged  "KEEP (recorded local edit, three-way merge)  $f" ;;
-    UNKNOWN)   warn    "OVERWRITE (no checksum record, differs → backup)  $f" ;;
+    TAKEN)     warn    "NOT INSTALLED  $f: the project has its own agent of that name (.claude/agents/$(own_agent "$f")). It stays, and Forge's commands use a general-purpose agent instead. Rename yours to get Forge's." ;;
+    YIELD)     warn    "REMOVE (→ backup)  $f: the project has its own agent of that name (.claude/agents/$(own_agent "$f")), and Forge's commands use a general-purpose agent instead. Rename yours to get Forge's." ;;
+    KEEP)      each merged  "KEEP (recorded local edit, three-way merge)  $f" ;;
+    UNKNOWN)   each warn    "OVERWRITE (no checksum record, differs → backup)  $f" ;;
   esac
 done
 UNCHANGED_COUNT="$(echo "$OWNED_STATUS" | grep -c '^UNCHANGED' || true)"
-[ "$UNCHANGED_COUNT" -gt 0 ] && skipped "UNCHANGED  $UNCHANGED_COUNT template-owned file(s)"
+[ "$UNCHANGED_COUNT" -eq 0 ] || each skipped "UNCHANGED  $UNCHANGED_COUNT template-owned file(s)"
 # Files Forge removed
 echo "$REMOVED_STATUS" | while IFS='|' read -r st f to; do
   [ -z "$f" ] && continue
   case "$st" in
-    REMOVE)        overwrt "REMOVE  $f${to:+  (now $to)}" ;;
+    REMOVE)        each overwrt "REMOVE  $f${to:+  (now $to)}" ;;
     REMOVE_BACKUP) warn    "REMOVE (local edit → backup)  $f${to:+  (now $to)}" ;;
   esac
 done
 if [ "$QP_CHANGED" = true ]; then
-  merged "MIGRATE (moved command paths → backup)  .claude/quality-profile.json"
+  each merged "MIGRATE (moved command paths)  .claude/quality-profile.json"
 fi
-BACKUP_COUNT="$(( $(echo "$OWNED_STATUS" | grep -cE '^(LOCAL|UNKNOWN|KEEP)' || true) \
-  + $(echo "$REMOVED_STATUS" | grep -c '^REMOVE_BACKUP' || true) + $([ "$QP_CHANGED" = true ] && echo 1 || echo 0) ))"
-if [ "$BACKUP_COUNT" -gt 0 ]; then
-  warn "$BACKUP_COUNT file(s) will be backed up to ${BACKUP_DIR#$TARGET_DIR/}/ before they change"
-fi
+info "Every file is copied to ${BACKUP_DIR#$TARGET_DIR/}/ before it changes"
 
 # Forge hooks
 if [ -n "$HOOK_SRC" ] && [ -f "$TEMPLATE_DIR/$HOOK_SRC" ]; then
   if [ -f "$TARGET_DIR/$HOOK_TGT" ]; then
-    merged "MERGE (forge hooks)  $HOOK_TGT"
+    each merged "MERGE (forge hooks)  $HOOK_TGT"
   else
     skipped "SKIP (forge hooks)  $HOOK_TGT does not exist yet — /frg:setup-wizard merges them"
   fi
@@ -757,57 +778,32 @@ fi
 
 # Attribution
 if [ "$(attribution_action)" = add ]; then
-  merged "MERGE (attribution)  .claude/settings.json"
+  each merged "MERGE (attribution)  .claude/settings.json"
 fi
 
 # Merge
 echo "$MERGE_ACTUAL" | while IFS= read -r f; do
   [ -z "$f" ] && continue
   strategy="$(jq -r --arg f "$f" '.mergeFiles.files[$f].strategy' "$MANIFEST")"
-  merged "MERGE ($strategy)  $f"
+  each merged "MERGE ($strategy)  $f"
 done
 
 # Merge files that don't exist in target yet — just copy
 echo "$MERGE_ADD" | while IFS= read -r f; do
   [ -z "$f" ] && continue
-  added "ADD (new)  $f"
+  each added "ADD (new)  $f"
 done
 
 # Copy if missing
 echo "$COPY_IF_MISSING_ACTUAL" | while IFS= read -r f; do
   [ -z "$f" ] && continue
-  added "ADD (missing)  $f"
-done
-
-# Template-derived (three-way merge)
-echo "$DERIVED_UPDATE" | while IFS= read -r line; do
-  [ -z "$line" ] && continue
-  tgt="$(echo "$line" | cut -f2)"
-  tgt_dirname="$(dirname "$tgt")"
-  if [ "$tgt_dirname" = "." ]; then
-    baseline_dir="$TARGET_DIR/.claude/.baseline"
-  else
-    baseline_dir="$TARGET_DIR/$tgt_dirname/.baseline"
-  fi
-  baseline_name="$(basename "$tgt")"
-  if [ -f "$baseline_dir/$baseline_name" ] && old_text="$(git -C "$TEMPLATE_DIR" show "v$TARGET_VERSION:$(echo "$line" | cut -f1)" 2>/dev/null)"; then
-    # Lines of the installed version's template that the saved baseline lacks (a line with a placeholder says nothing).
-    missing="$(grep -v '{{' <<< "$old_text" | grep '[^[:space:]]' | grep -vxFf "$baseline_dir/$baseline_name" || true)"
-    if [ -n "$missing" ]; then
-      warn "OLD BASELINE  $tgt was not merged by an earlier update (a conflict left unresolved?); changes since then come again and may conflict"
-    fi
-  fi
-  if [ -f "$baseline_dir/$baseline_name" ]; then
-    merged "THREE-WAY MERGE  $tgt (template diff applied, project customizations preserved)"
-  else
-    info "BASELINE INIT  $tgt (agent unchanged — baseline saved for future three-way merges)"
-  fi
+  each added "ADD (missing)  $f"
 done
 
 # Skipped (projectOwned) — just list a summary
 PROJECT_OWNED_FILES="$(echo "$PROJECT_OWNED_PATTERNS" | expand_patterns "$TARGET_DIR" 2>/dev/null || true)"
 SKIP_COUNT="$(echo "$PROJECT_OWNED_FILES" | grep -c . || true)"
-skipped "SKIP  $SKIP_COUNT project-owned file(s)"
+each skipped "SKIP  $SKIP_COUNT project-owned file(s)"
 
 # The tools Forge registers its hook $1 for that the project's matcher $2 leaves out, as the end of a sentence.
 missed_tools() {
@@ -820,6 +816,7 @@ missed_tools() {
   done <<< "$(printf '%s' "$forge_matcher" | tr '|' '\n')"
   [ -z "$missed" ] || printf '; if you keep it, add to its matcher:%s' "$missed"
 }
+advise() { warn "$1"; left setting --arg text "$1"; }
 # Project-local copies of Forge components (hand-ported before Forge shipped them): report only, never removed
 if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
   jq -r '(.hooks // {}) | .[]? | .[]? | ((.matcher // "") | if . == "" then "-" else . end) as $m | .hooks[]? | select(.command? | type == "string") | "\($m)\t\(.command | gsub("\\s+"; " "))"' \
@@ -833,7 +830,7 @@ if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
     | while IFS="$(printf '\t')" read -r hook_path matcher; do
         base="$(basename "$hook_path")"
         if [ -f "$TEMPLATE_DIR/.claude/hooks/forge/$base" ]; then
-          warn "DUPLICATE  settings.json runs $hook_path; Forge ships .claude/hooks/forge/$base and registers it too — remove the local hook entry (move its settings into env) unless it does something else$(missed_tools "$base" "$matcher")"
+          advise "DUPLICATE  settings.json runs $hook_path; Forge ships .claude/hooks/forge/$base and registers it too — remove the local hook entry (move its settings into env) unless it does something else$(missed_tools "$base" "$matcher")"
         fi
       done || true  # no local hook paths: grep finds nothing, which must not end the update (set -e, pipefail)
 fi
@@ -841,36 +838,99 @@ fi
 if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
   while IFS= read -r idle_hook; do
     [ -n "$idle_hook" ] || continue
-    warn "IDLE HOOK  settings.json runs this in the background after every edit, and Claude never sees its output: ${idle_hook:0:100} — if it only checks, remove that PostToolUse entry; the commands run the check themselves"
+    advise "IDLE HOOK  settings.json runs this in the background after every edit, and Claude never sees its output: ${idle_hook:0:100} — if it only checks, remove that PostToolUse entry; the commands run the check themselves"
   done < <(jq -r '(.hooks.PostToolUse // [])[]? | select((.matcher // "") | test("^$|^[*]$|Edit|Write")) | .hooks[]? | select(.async == true and .asyncRewake != true)
       | .command? // empty | select(test("\\btsc\\b|lint|\\bmypy\\b|py_compile|go vet|dart analyze|\\bmvn\\b|check(?!out)"; "i")) | select(test("--fix|--write") | not) | gsub("\\s+"; " ")' \
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
+fi
+# The context limit: named only, never changed. A large window comes from the setup wizard's 1M answer (until 1.81.2).
+own_limit=false
+for settings in settings.json settings.local.json; do
+  [ -f "$TARGET_DIR/.claude/$settings" ] || continue
+  if jq -e 'has("autoCompactWindow") or any((.env // {}) | keys[]; startswith("FORGE_CONTEXT_"))' \
+      "$TARGET_DIR/.claude/$settings" >/dev/null 2>&1; then own_limit=true; fi
+  large="$(jq -r '(.env // {}) as $env | ($env.FORGE_CONTEXT_WINDOW // "" | tostring) as $value
+      | ($value | ascii_downcase | gsub("[_, ]"; "") | capture("^(?<n>[0-9]+)(?<u>[km]?)$")
+         | (.n | tonumber) * ({"": 1, "k": 1000, "m": 1000000}[.u // ""])) as $tokens
+      | select($tokens > 250000)
+      | "\($value): take \([$env | keys[] | select(startswith("FORGE_CONTEXT_"))] | join(" and "))"' \
+      "$TARGET_DIR/.claude/$settings" 2>/dev/null || true)"
+  if [ -n "$large" ]; then
+    advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (stop at 212k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
+  fi
+done
+if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
+  info "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens, above the context guard's stop at 212k"
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then
   for local_script in "$TARGET_DIR"/scripts/*; do
     [ -f "$local_script" ] || continue
     base="$(basename "$local_script")"
     if [ -f "$TEMPLATE_DIR/scripts/forge/$base" ]; then
-      warn "DUPLICATE  scripts/$base next to Forge's scripts/forge/$base — remove the local copy (point its callers at scripts/forge/) unless it does something else"
+      advise "DUPLICATE  scripts/$base next to Forge's scripts/forge/$base — remove the local copy (point its callers at scripts/forge/) unless it does something else"
     fi
   done
 fi
 
 # Meta files
-added "WRITE  .claude/template-version → $TEMPLATE_VERSION"
+each added "WRITE  .claude/template-version → $TEMPLATE_VERSION"
 if [ "$CONFIG_CHANGED" = true ]; then
-  merged "WRITE  .claude/project-config.json (migrated keys, see above)"
+  each merged "WRITE  .claude/project-config.json (migrated keys, see above)"
 fi
 
 echo ""
 
-if CHECKLIST_PLAN="$(python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --dry-run 2>&1)"; then
-  [ -z "$CHECKLIST_PLAN" ] || while IFS= read -r line; do merged "CHECKLIST  $line"; done <<< "$CHECKLIST_PLAN"
-else
-  warn "CHECKLISTS cannot all be updated: $(printf '%s\n' "$CHECKLIST_PLAN" | tail -1)"
-fi
+# Forge's rules out of CLAUDE.md, then the template's changes into CLAUDE.md and the agents, around the project's own
+# text. $1: the project, or a copy of these files for the dry run; $2: where to save a file before it changes. A file that
+# cannot be merged stays as it is and is named, among them one with an unresolved {{PLACEHOLDER}}.
+merge_templates() {
+  local root="$1" backup="$2" said src tgt new baseline
+  new="$(mktemp)"
+  while IFS="$(printf '\t')" read -r src tgt _; do
+    [ -n "$src" ] || continue
+    cp "$TEMPLATE_DIR/$src" "$new"
+    [ "$HAS_CONFIG" != true ] || substitute_placeholders "$new" "$WORK_CONFIG"
+    if grep -q '{{[A-Z_]*}}' "$new"; then
+      undone "$tgt" "unresolved placeholders, check .claude/project-config.json"
+      continue
+    fi
+    case "$tgt" in */*) baseline="$(dirname "$tgt")/.baseline/$(basename "$tgt")" ;; *) baseline=".claude/.baseline/$tgt" ;; esac
+    if ! said="$(python3 "$TEMPLATE_DIR/tools/merge_derived.py" "$TEMPLATE_DIR" "$root" "$src" "$tgt" --config "$WORK_CONFIG" \
+        --baseline "$root/$baseline" --new "$new" --choices "$LEFT" --backup "$backup" 2>&1)"; then
+      undone "$tgt" "$(tail -1 <<< "$said")"
+      continue
+    fi
+    if grep -q '^CHANGED|' <<< "$said"; then
+      each merged "MERGE (the template's changes, around your text)  $tgt"
+      case "$tgt" in .claude/agents/*) left sessions ;; esac
+    fi
+    if grep -q '^OLDER|' <<< "$said"; then
+      warn "$tgt still held an older text of Forge than its saved starting text said; the present one replaces it"
+    fi
+    if grep -q '^VALUE|' <<< "$said"; then
+      warn "$tgt follows .claude/project-config.json, which gives another value than these lines had:"
+      sed -n 's/^VALUE|/    /p' <<< "$said" | cut -c1-160
+    fi
+    each sed -nE -e 's/^MOVED\|/   MOVE (now in .claude\/rules\/forge.md)  CLAUDE.md: /p' -e 's/^KEPT\|/   MOVE (your own lines stay)  CLAUDE.md: /p' \
+      -e 's/^BACK\|/   BACK (you had deleted a rule, .claude\/rules\/forge.md has it)  CLAUDE.md: /p' <<< "$said"
+  done <<< "$DERIVED_UPDATE"
+  rm -f "$new"
+}
+
+# The items that change and the ones that differ on purpose; what was not compared goes into the list at the end.
+merge_checklists() { python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --choices "$LEFT" "$@" 2>&1 | sed 's/^/    CHECKLIST  /'; }
 
 if [ "$DRY_RUN" = true ]; then
+  # The same merge as in the update, on a copy.
+  mkdir -p "$PREVIEW/.claude/rules" "$PREVIEW/.claude/agents"
+  cp "$TEMPLATE_DIR/.claude/rules/forge.md" "$PREVIEW/.claude/rules/"
+  for f in CLAUDE.md .claude/.baseline .claude/agents/.baseline $(cut -f2 <<< "$DERIVED_UPDATE"); do
+    [ ! -e "$TARGET_DIR/$f" ] || cp -R "$TARGET_DIR/$f" "$PREVIEW/$(dirname "$f")/"
+  done
+  merge_templates "$PREVIEW" "$PREVIEW/backup"
+  merge_checklists --dry-run || true
+  jq -rs 'map(select(.kind == "line" or .kind == "value" or .kind == "rule" or .kind == "item")) | group_by(.file)[]
+    | "\(length) text(s) of yours stay where Forge has another, and you will be asked: \(.[0].file)"' "$LEFT" | while IFS= read -r line; do info "$line"; done
   info "Dry run complete — no files were modified."
   exit 0
 fi
@@ -882,13 +942,13 @@ if [ "$FORCE" != true ]; then
   case "$confirm" in [Yy]*) ;; *) info "Aborted."; exit 0 ;; esac
 fi
 
-# Merge the template's change into a project's copy. A plain three-way merge first. When it conflicts, once more with
+# Merge the template's change into a file of `.claude/forge-local-edits`. A plain three-way merge first. When it conflicts, once more with
 # the notes a project appended after the template's last line set aside and put back after it: git merge-file reports
 # a conflict when the template changes the line they follow.
-# Usage: merge_derived <current> <baseline> <new> <conflict-file>
+# Usage: merge_kept <current> <baseline> <new> <conflict-file>
 #   0: <current> holds the merged file.  1: a conflict; <conflict-file> holds the attempt with both sides marked.
 #   2: the merge could not run. <current> is unchanged unless the result is 0.
-merge_derived() {
+merge_kept() {
   local cur="$1" base="$2" new="$3" out="$4" dir last at f rc
   dir="$(mktemp -d)" || return 2
   cp "$cur" "$dir/cur" && cp "$base" "$dir/base" && cp "$new" "$dir/new" || return 2
@@ -924,29 +984,79 @@ merge_derived() {
 # ── Execute: templateOwned (overwrite) ─────────────────────────────────────
 header "Applying updates..."
 APPLYING=true
+mkdir -p "$(dirname "$OPEN_FILE")"
+RESUMED=false
+if [ -f "$OPEN_FILE" ]; then
+  RESUMED=true
+  info "Going on with an update that stopped before it finished"
+  # Each line by itself: a kill may have cut the last one. What was not done is found again.
+  jq -cR '{line: ["file", "yours", "forges"], value: ["file", "yours", "forges"], rule: ["file", "yours", "forges"], back: ["forges"],
+      item: ["file", "key", "at", "new_id", "yours", "forges"], replaced: ["file", "at"], conflict: ["file", "at"], unmerged: ["file", "at"],
+      hook: ["file", "text"], setting: ["text"], map: ["text"], name: ["old", "new"], path: ["old", "new"], moved: ["name"], sessions: [], older: ["file", "at"],
+      undone: []} as $needs | fromjson? | select(type == "object") | . as $one | $needs[.kind | strings]
+    | select(. != null and all(.[]; $one[.] | type == "string")) | $one' "$OPEN_FILE" > "$PREVIEW/open"
+  if [ "$(grep -c . "$PREVIEW/open")" != "$(grep -c . "$OPEN_FILE")" ]; then
+    cp "$OPEN_FILE" "${OPEN_FILE%.jsonl}-damaged.jsonl"
+    warn "A part of what the stopped update had noted cannot be read. The whole is set aside as .claude/.update-backup/open-damaged.jsonl, and the readable rest is used"
+  fi
+  jq -c 'select(.kind != "undone")' "$PREVIEW/open" > "$OPEN_FILE"
+fi
+cat "$PLAN_LEFT" >> "$OPEN_FILE"
+LEFT="$OPEN_FILE"
+
+backup() {   # $1 a path in the project, saved once as it was before this run
+  [ -f "$TARGET_DIR/$1" ] && [ ! -e "$BACKUP_DIR/$1" ] || return 0
+  mkdir -p "$BACKUP_DIR/$(dirname "$1")"
+  cp -p "$TARGET_DIR/$1" "$BACKUP_DIR/$1"
+}
+put() {   # $1 a path in the project, $2 the file with its new text
+  if [ -f "$TARGET_DIR/$1" ] && cmp -s "$2" "$TARGET_DIR/$1"; then return 0; fi
+  backup "$1"
+  mkdir -p "$TARGET_DIR/$(dirname "$1")"
+  cp "$2" "$TARGET_DIR/$1"
+}
+RESULT="$PREVIEW/result"   # the new text of a file that is put together here
+
+# What the enforcement map check says before the update: only what is new afterwards is the update's doing.
+if [ "$RESUMED" = false ] && [ -f "$TARGET_DIR/scripts/forge/check-enforcement-map.py" ]; then
+  (cd "$TARGET_DIR" && python3 -B scripts/forge/check-enforcement-map.py 2>&1 || true) | while IFS= read -r line; do
+    left map --arg text "$line"
+  done
+fi
+# Forge's hook entries in settings.json are replaced below: name those that the project had changed.
+if [ -n "$HOOK_SRC" ] && [ -f "$TARGET_DIR/$HOOK_SRC" ] && [ -f "$TARGET_DIR/$HOOK_TGT" ]; then
+  jq -c --arg p "$HOOK_PREFIX" --arg file "$HOOK_TGT" --slurpfile was "$TARGET_DIR/$HOOK_SRC" --slurpfile now "$TEMPLATE_DIR/$HOOK_SRC" '
+    def entries: [(.hooks // {}) | to_entries[] | .key as $event | .value[]? | (.matcher // "") as $matcher | .hooks[]?
+      | select((.command? // "") | type == "string" and contains($p)) | {event: $event, matcher: $matcher, hook: .}];
+    ($was[0] | entries) as $old | ($now[0] | entries) as $new | (entries - $old - $new)[]
+      | {kind: "hook", file: $file, text: "was \(tojson)"}' "$TARGET_DIR/$HOOK_TGT" >> "$LEFT" 2>/dev/null || true
+fi
 
 if [ "$CONFIG_CHANGED" = true ]; then
-  cp "$WORK_CONFIG" "$PROJECT_CONFIG"
+  put .claude/project-config.json "$WORK_CONFIG"
   merged "Written: .claude/project-config.json (migrated keys)"
 fi
 
 echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
   [ -z "$f" ] && continue
+  [ "$st" != "TAKEN" ] || continue
   # A saved baseline is only true while the file is merged each time: once it follows the template again, drop it.
   [ "$st" = "KEEP" ] || rm -f "$TARGET_DIR/.claude/.baseline/$f" "$TARGET_DIR/.claude/.baseline/$f.unmerged"
   case "$st" in
     UNCHANGED) continue ;;
-    LOCAL|UNKNOWN|KEEP)
-      mkdir -p "$BACKUP_DIR/$(dirname "$f")"
-      cp "$TARGET_DIR/$f" "$BACKUP_DIR/$f"
-      warn "Backed up: $f → ${BACKUP_DIR#$TARGET_DIR/}/$f"
-      ;;
+    LOCAL|UNKNOWN) left replaced --arg file "$f" --arg at "${BACKUP_DIR#$TARGET_DIR/}/$f" ;;
   esac
+  backup "$f"
+  case "$f" in .claude/agents/*) left sessions ;; esac
+  if [ "$st" = "YIELD" ]; then
+    rm -f "$TARGET_DIR/$f"
+    continue
+  fi
   if [ "$st" = "KEEP" ]; then
     edit_base="$(mktemp)"; keep_rc=2; base_known=false
     if local_edit_base "$f" "$edit_base"; then
       base_known=true
-      keep_rc=0; merge_derived "$TARGET_DIR/$f" "$edit_base" "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f" || keep_rc=$?
+      keep_rc=0; merge_kept "$TARGET_DIR/$f" "$edit_base" "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f" || keep_rc=$?
     fi
     mkdir -p "$TARGET_DIR/.claude/.baseline/$(dirname "$f")"
     if [ "$keep_rc" -eq 0 ]; then
@@ -961,38 +1071,29 @@ echo "$OWNED_STATUS" | while IFS="$(printf '\t')" read -r st f; do
       [ -f "$BACKUP_DIR/conflicts/$f" ] || cp "$TARGET_DIR/$f" "$BACKUP_DIR/conflicts/$f"
       cp "$TEMPLATE_DIR/$f" "$BACKUP_DIR/conflicts/$f.baseline"
       if [ "$base_known" = true ] && [ "$keep_rc" -eq 2 ]; then warn "Not merged: $f — git merge-file could not run; your file is unchanged"
-      elif [ "$keep_rc" -eq 1 ]; then warn "Merge conflicts in $f — not updated (see the end of this report)"
-      else warn "Not merged: $f — the template text your edit started from is not known (see the end of this report)"; fi
+      else
+        warn "Not merged: $f, which you keep edited; it works as before, without this release's changes"
+        left "$([ "$base_known" = true ] && echo conflict || echo unmerged)" --arg file "$f" --arg at "${BACKUP_DIR#$TARGET_DIR/}/conflicts/$f"
+      fi
     fi
     rm -f "$edit_base"
     continue
   fi
-  mkdir -p "$TARGET_DIR/$(dirname "$f")"
-  cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
-  if [ "$st" = "ADD" ]; then added "Added: $f"; else overwrt "Overwritten: $f"; fi
+  put "$f" "$TEMPLATE_DIR/$f"
 done
 
 # ── Execute: files Forge removed (after the copy above, so a moved file's new copy is already in place) ─────────
 echo "$REMOVED_STATUS" | while IFS='|' read -r st f to; do
   [ -z "$f" ] && continue
+  backup "$f"
   if [ "$st" = "REMOVE_BACKUP" ]; then
-    mkdir -p "$BACKUP_DIR/$(dirname "$f")"
-    cp "$TARGET_DIR/$f" "$BACKUP_DIR/$f"
-    warn "Backed up: $f → ${BACKUP_DIR#$TARGET_DIR/}/$f"
-    if [ -n "$to" ]; then
-      warn "  Forge moved it to $to; carry your edits over from the backup by hand"
-    else
-      warn "  Forge no longer ships it; your edits stay in the backup"
-    fi
+    left replaced --arg file "${to:-$f}" --arg at "${BACKUP_DIR#$TARGET_DIR/}/$f" --arg old "$f"
   fi
   rm -f "$TARGET_DIR/$f"
-  overwrt "Removed: $f${to:+  (now $to)}"
 done
 
 if [ "$QP_CHANGED" = true ]; then
-  mkdir -p "$BACKUP_DIR/.claude"
-  cp "$QUALITY_PROFILE" "$BACKUP_DIR/.claude/quality-profile.json"
-  cp "$WORK_QP" "$QUALITY_PROFILE"
+  put .claude/quality-profile.json "$WORK_QP"
   merged "Migrated moved command paths in: .claude/quality-profile.json (original in ${BACKUP_DIR#$TARGET_DIR/}/)"
 fi
 
@@ -1001,8 +1102,8 @@ fi
 # group left empty goes too), then append the fragment's groups. Project
 # entries, including non-command hooks in a shared group, are never touched.
 merge_forge_hooks() {
-  local frag="$1" settings="$2" prefix="$3" result
-  result="$(jq -s --arg p "$prefix" '
+  local frag="$1" settings="$2" prefix="$3"
+  jq -s --arg p "$prefix" '
     .[0] as $frag | .[1] as $set |
     def forge_hook: ((.command? // "") | type == "string" and contains($p));
     (($set.hooks // {})
@@ -1013,15 +1114,14 @@ merge_forge_hooks() {
       .[$e.key] = ((.[$e.key] // []) + $e.value))) as $merged |
     if ($merged | length) > 0 then $set | .hooks = $merged
     else $set | del(.hooks) end
-  ' "$frag" "$settings")" || return 1
-  echo "$result" > "$settings"
+  ' "$frag" "$TARGET_DIR/$settings" > "$RESULT" 2>/dev/null && put "$settings" "$RESULT"
 }
 
 if [ -n "$HOOK_SRC" ] && [ -f "$TEMPLATE_DIR/$HOOK_SRC" ] && [ -f "$TARGET_DIR/$HOOK_TGT" ]; then
-  if merge_forge_hooks "$TEMPLATE_DIR/$HOOK_SRC" "$TARGET_DIR/$HOOK_TGT" "$HOOK_PREFIX"; then
+  if merge_forge_hooks "$TEMPLATE_DIR/$HOOK_SRC" "$HOOK_TGT" "$HOOK_PREFIX"; then
     merged "Merged Forge hooks into: $HOOK_TGT"
   else
-    warn "Could not merge Forge hooks into $HOOK_TGT (invalid JSON?) — file unchanged"
+    undone "$HOOK_TGT" "Forge's hooks could not be merged in (invalid JSON?)"
   fi
 fi
 
@@ -1029,85 +1129,15 @@ fi
 # The value /frg:setup-wizard writes on a "No" answer; see attribution_action.
 case "$(attribution_action)" in
   add)
-    if attr_result="$(jq '. + {attribution: {commit: "", pr: "", sessionUrl: false}}' "$ATTR_SETTINGS")"; then
-      echo "$attr_result" > "$ATTR_SETTINGS"
-      merged "Merged: attribution off in .claude/settings.json (CLAUDE.md forbids AI attribution)"
-    else
-      warn "Could not add attribution to .claude/settings.json (invalid JSON?) — file unchanged"
-    fi
+    jq '. + {attribution: {commit: "", pr: "", sessionUrl: false}}' "$ATTR_SETTINGS" > "$RESULT"
+    put .claude/settings.json "$RESULT"
+    merged "Merged: attribution off in .claude/settings.json (CLAUDE.md forbids AI attribution)"
     ;;
-  invalid)
-    warn "Could not add attribution to .claude/settings.json (invalid JSON?) — file unchanged"
-    ;;
+  invalid) undone .claude/settings.json "attribution could not be switched off (invalid JSON?)" ;;
 esac
 
-# ── Execute: templateDerived (update generated files from templates) ───────
-# Three-way merge for template-derived files:
-# - Generates a substituted "new" template
-# - If baseline exists: applies only the template diff (baseline→new) to the current file,
-#   preserving all project customizations (wizard-added items, manual edits)
-# - If no baseline: saves baseline for future merges, leaves current file unchanged
-# - Validates no unresolved {{PLACEHOLDER}} remain before writing
-echo "$DERIVED_UPDATE" | while IFS= read -r line; do
-  [ -z "$line" ] && continue
-  src="$(echo "$line" | cut -f1)"
-  tgt="$(echo "$line" | cut -f2)"
-  mkdir -p "$TARGET_DIR/$(dirname "$tgt")"
-
-  # Generate substituted template ("new" version)
-  new_agent="$(mktemp)"
-  cp "$TEMPLATE_DIR/$src" "$new_agent"
-  if [ "$HAS_CONFIG" = true ]; then
-    substitute_placeholders "$new_agent" "$WORK_CONFIG"
-  fi
-
-  # Validate substitution succeeded
-  if grep -q '{{[A-Z_]*}}' "$new_agent"; then
-    warn "Skipped $tgt — unresolved placeholders (check project-config.json)"
-    rm -f "$new_agent"
-    continue
-  fi
-
-  # Three-way merge with baseline
-  # Baselines stored alongside the target: .claude/agents/.baseline/ for agents,
-  # .claude/.baseline/ for top-level files like CLAUDE.md
-  tgt_dirname="$(dirname "$tgt")"
-  if [ "$tgt_dirname" = "." ]; then
-    baseline_dir="$TARGET_DIR/.claude/.baseline"
-  else
-    baseline_dir="$TARGET_DIR/$tgt_dirname/.baseline"
-  fi
-  mkdir -p "$baseline_dir"
-  baseline_name="$(basename "$tgt")"
-  baseline="$baseline_dir/$baseline_name"
-
-  if [ -f "$baseline" ]; then
-    # Baseline exists → three-way merge
-    tmp_current="$(mktemp)"
-    cp "$TARGET_DIR/$tgt" "$tmp_current"
-    merge_rc=0; merge_derived "$tmp_current" "$baseline" "$new_agent" "$BACKUP_DIR/conflicts/$tgt" || merge_rc=$?
-    if [ "$merge_rc" -eq 0 ]; then
-      mv "$tmp_current" "$TARGET_DIR/$tgt"
-      merged "Three-way merged: $tgt"
-      # Update baseline to new template version (only on successful merge)
-      cp "$new_agent" "$baseline"
-    elif [ "$merge_rc" -eq 2 ]; then
-      rm -f "$tmp_current"
-      warn "Not merged: $tgt — git merge-file could not run; the file and its baseline are unchanged"
-    else
-      # Conflicts — keep current agent AND baseline unchanged so next update retries the merge
-      rm -f "$tmp_current"
-      cp "$new_agent" "$BACKUP_DIR/conflicts/$tgt.baseline"
-      warn "Merge conflicts in $tgt — not updated (see the end of this report)"
-    fi
-  else
-    # No baseline → save it, leave agent unchanged
-    cp "$new_agent" "$baseline"
-    info "Baseline saved for $tgt (agent unchanged — future updates will three-way merge)"
-  fi
-
-  rm -f "$new_agent"
-done
+# ── Execute: CLAUDE.md and the agents, after .claude/rules/forge.md is in place ─
+merge_templates "$TARGET_DIR" "$BACKUP_DIR"
 
 # ── Execute: mergeFiles ────────────────────────────────────────────────────
 
@@ -1122,13 +1152,11 @@ merge_json_union_keys() {
   # Merge: template * target, with target taking precedence.
   # jq's * (multiply/merge) recursively merges objects. By putting template
   # first and project second, project values win on conflicts.
-  local result
-  result="$(jq -s --arg key "$merge_key" '
+  jq -s --arg key "$merge_key" '
     .[0] as $template | .[1] as $project |
     $project | .[$key] = ($template[$key] * ($project[$key] // {}))
-  ' "$template_file" "$target_file" 2>/dev/null)" || return 1
-
-  printf '%s\n' "$result" > "$target_file"
+  ' "$template_file" "$target_file" 2>/dev/null > "$RESULT" || return 1
+  ! jq -en --slurpfile a "$RESULT" --slurpfile b "$target_file" '$a == $b' >/dev/null || cp "$target_file" "$RESULT"   # its layout is the project's
 }
 
 # Merge files using union_lines strategy:
@@ -1136,8 +1164,9 @@ merge_json_union_keys() {
 # A target that does not end in a newline gets one first, or its last line and the first added line would join.
 merge_union_lines() {
   local template_file="$1"
-  local target_file="$2"
+  local target_file="$RESULT"
 
+  cat "$2" > "$RESULT"
   while IFS= read -r line || [ -n "$line" ]; do
     [ -z "$line" ] && continue
     if ! grep -qxF -- "$line" "$target_file" 2>/dev/null; then
@@ -1157,14 +1186,14 @@ echo "$MERGE_ACTUAL" | while IFS= read -r f; do
     union_keys)
       merge_key="$(jq -r --arg f "$f" '.mergeFiles.files[$f].mergeKey' "$MANIFEST")"
       if merge_json_union_keys "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f" "$merge_key"; then
-        merged "Merged (union_keys on $merge_key): $f"
+        put "$f" "$RESULT"
       else
-        warn "Could not merge $f (invalid JSON?) — file unchanged; add the template's $merge_key by hand"
+        undone "$f" "invalid JSON? Add the template's $merge_key by hand"
       fi
       ;;
     union_lines)
       merge_union_lines "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
-      merged "Merged (union_lines): $f"
+      put "$f" "$RESULT"
       ;;
     *)
       warn "Unknown merge strategy '$strategy' for $f — skipping"
@@ -1175,62 +1204,88 @@ done
 # Merge files that don't exist in target — just copy
 echo "$MERGE_ADD" | while IFS= read -r f; do
   [ -z "$f" ] && continue
-  mkdir -p "$TARGET_DIR/$(dirname "$f")"
-  cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
-  added "Added: $f"
+  put "$f" "$TEMPLATE_DIR/$f"
 done
 
 # ── Execute: copyIfMissing ─────────────────────────────────────────────────
 echo "$COPY_IF_MISSING_ACTUAL" | while IFS= read -r f; do
   [ -z "$f" ] && continue
-  mkdir -p "$TARGET_DIR/$(dirname "$f")"
-  cp "$TEMPLATE_DIR/$f" "$TARGET_DIR/$f"
-  added "Added (was missing): $f"
+  put "$f" "$TEMPLATE_DIR/$f"
 done
 
-# ── Write version marker ──────────────────────────────────────────────────
-echo "$TEMPLATE_VERSION" > "$TARGET_VERSION_FILE"
-added "Version marker updated: $TEMPLATE_VERSION"
-
-# ── Report ─────────────────────────────────────────────────────────────────
 # ── Execute: checklists ────────────────────────────────────────────────────
 # Project-owned: only an item the project never changed follows the template (tools/merge_checklists.py).
-checklist_rc=0
-CHECKLIST_CHANGES="$(python3 "$TEMPLATE_DIR/tools/merge_checklists.py" "$TEMPLATE_DIR" "$TARGET_DIR" --backup "$BACKUP_DIR" 2>&1)" || checklist_rc=$?
-if [ "$checklist_rc" -ne 0 ]; then
-  warn "Checklists: not all were updated (their items are unchanged):"
-  printf '%s\n' "$CHECKLIST_CHANGES" | tail -6 | sed 's/^/    /'
-elif [ -n "$CHECKLIST_CHANGES" ]; then
-  while IFS= read -r line; do merged "Checklist $line"; done <<< "$CHECKLIST_CHANGES"
-fi
+merge_checklists --short --backup "$BACKUP_DIR" || true   # what could not be updated is in $LEFT
 
+# ── Report: one message with everything left to the user ───────────────────
+jq -c 'to_entries[] | select(.key | startswith("_") | not) | {kind: "name", old: .key, new: ("/" + .value)}' <<< "$NAME_MOVES" >> "$LEFT"
+while IFS='|' read -r rp rby rto; do
+  [ -n "$rp" ] && version_lt "$TARGET_VERSION" "$rby" || continue
+  left path --arg old "$rp" --arg new "$rto"
+  case "$rto|$rp" in
+    "|.claude/commands/_"*) ;;
+    "|.claude/commands/"*.md) left name --arg old "$(basename "$rp" .md)" --arg new "" ;;
+  esac
+done <<< "$REMOVED_ENTRIES"
+EARLIER="$(cd "$TARGET_DIR" && find .claude/.update-backup -mindepth 2 -maxdepth 2 -name to-finish.md ! -path "${BACKUP_DIR#$TARGET_DIR/}/*" | sort | paste -sd, - | sed 's/,/, /g')"
+FINISH="$(python3 "$TEMPLATE_DIR/tools/finish_update.py" "$TEMPLATE_DIR" "$TARGET_DIR" "$BACKUP_DIR" "$LEFT")"
+UNDONE="$(jq -rs 'map(select(.kind == "undone")) | group_by(.text)[] | "\([.[].file] | unique | join(", ")): \(.[0].text)"' "$LEFT")"
+UNREAD="$(sed -n 's/^UNREAD|//p' <<< "$FINISH")"
+OLDER="$(jq -r 'select(.kind == "older") | "\(.file), as it was before: \(.at)"' "$LEFT" | sort -u)"
+SESSIONS="$(jq -rn 'first(inputs | select(.kind == "sessions") | .kind)' "$LEFT")"
+# Only now is nothing left that a second run would have to find again.
+echo "$TEMPLATE_VERSION" > "$RESULT"; put .claude/template-version "$RESULT"
+rm -f "$OPEN_FILE"
 APPLYING=false
-header "Update complete"
-info "Updated from ${BOLD}$TARGET_VERSION${NC} → ${BOLD}$TEMPLATE_VERSION${NC}"
-info "Run 'git diff' in your project to review all changes."
-if [ "$NAME_MOVES" != "{}" ]; then
-  header "Renamed commands"
-  jq -r 'to_entries[] | "  /\(.key) → /\(.value)"' <<< "$NAME_MOVES"
-  info "Not renamed by update: checklists copied earlier (.claude/checklists/), a CLAUDE.md whose merge stopped on a conflict, and your own notes."
-fi
 
-CONFLICTS_DIR="$BACKUP_DIR/conflicts"
-if [ -d "$CONFLICTS_DIR" ]; then
-  header "Not updated: your edits and the template changed the same lines"
-  (cd "$CONFLICTS_DIR" && find . -type f ! -name '*.baseline' | sed 's#^\./#  #' | sort)
-  info "These files work as before, without this release's changes. To finish, open the project in Claude Code and say:"
-  echo "  Resolve the files in ${CONFLICTS_DIR#$TARGET_DIR/}/: in each marked place keep our text (the 'project'"
-  echo "  side) and take the template's change where they do not contradict; ask me where they do. Check that no line with"
-  echo "  <<<<<<<, ======= or >>>>>>> is left, write the result to the same path in the project, then copy <file>.baseline"
-  echo "  (the new template text) over that file's baseline in .claude/agents/.baseline/ (CLAUDE.md: .claude/.baseline/;"
-  echo "  a file listed in $LOCAL_EDITS_REL: .claude/.baseline/<its path>)."
-fi
+# Claude Code ignores a project's permission rules until its folder is trusted. The key is documented (docs: "What runs
+# before you trust a folder"); where it cannot be read, nothing is said.
+trust_needed() {
+  local root state="$HOME/.claude.json"
+  [ -z "${CLAUDE_CONFIG_DIR:-}" ] && [ -f "$state" ] || return 1
+  jq -e '(.permissions.allow // []) + (.permissions.additionalDirectories // []) | length > 0' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1 || return 1
+  root="$(git -C "$TARGET_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  case "$root" in */.git) root="${root%/.git}" ;; *) root="$(git -C "$TARGET_DIR" rev-parse --show-toplevel 2>/dev/null || echo "$TARGET_DIR")" ;; esac
+  jq -e --arg root "$root" '.projects | type == "object" and (.[$root].hasTrustDialogAccepted != true)' "$state" >/dev/null 2>&1
+}
 
-# Check for major version bump and suggest migration guide
-if [ "$TARGET_VERSION" != "(unknown)" ]; then
-  OLD_MAJOR="${TARGET_VERSION%%.*}"
-  NEW_MAJOR="${TEMPLATE_VERSION%%.*}"
-  if [ "$NEW_MAJOR" -gt "$OLD_MAJOR" ] 2>/dev/null; then
-    warn "This is a major version upgrade. Check CHANGELOG.md for breaking changes."
-  fi
+STEPS=()
+if [ -n "$UNDONE" ]; then
+  STEPS+=("These files were not updated: they still have the text of before, beside this version's commands and rules, and may lack or contradict what those say. Repair the reason, then run this command again and say yes:
+$(sed 's/^/       - /' <<< "$UNDONE")")
 fi
+if [ -n "$OLDER" ]; then
+  STEPS+=("These files held an older text of Forge than their saved starting text said, and the update replaced those places. If you had put the old text back on purpose, take it from the copy:
+$(sed 's/^/       - /' <<< "$OLDER")")
+fi
+if [ -n "$UNREAD" ]; then
+  STEPS+=("These files could not be read, so nobody looked for Forge's old names in them:
+$(sed 's/^/       - /' <<< "$UNREAD")")
+fi
+if [ -n "$SESSIONS" ]; then
+  STEPS+=("Close every Claude Code session that is open in this project: agents changed, and only a new session sees them.")
+fi
+if trust_needed; then
+  STEPS+=("Start Claude Code in the project and say yes when it asks whether you trust the folder. Until then it ignores the project's permission rules.")
+fi
+if grep -q "^ADD.*\.claude/rules/forge\.md$" <<< "$OWNED_STATUS" && git -C "$TARGET_DIR" check-ignore -q .claude/rules/forge.md 2>/dev/null; then
+  STEPS+=("Git ignores .claude/rules/forge.md in this project, so a teammate gets no Forge rules: change the ignore line that covers it.")
+fi
+if grep -q '^LEFT|' <<< "$FINISH"; then
+  IFS='|' read -r _ n_pairs n_places note about <<< "$(grep '^LEFT|' <<< "$FINISH")"
+  why=""
+  [ "$n_places" -eq 0 ] || why=" It repairs old names in $n_places of your files."
+  [ "$n_pairs" -eq 0 ] || why="$why It compares $n_pairs text(s) of yours with Forge's and asks one question; without an answer yours stay.${about:+
+       The texts are in: $about}"
+  STEPS+=("In Claude Code, in the project, write:
+       Follow $note
+    $why")
+fi
+[ -z "$EARLIER" ] || STEPS+=("What an earlier update left is not finished: $EARLIER. Give Claude the same sentence with it, or delete it.")
+STEPS+=("Look at the changes with 'git diff' and commit them.")
+
+header "Update complete: $TARGET_VERSION → $TEMPLATE_VERSION"
+[ ! -d "$BACKUP_DIR" ] || info "$([ -n "$OLDER" ] || echo "Your own texts stayed. ")Copies of the replaced files: ${BACKUP_DIR#$TARGET_DIR/}/"
+echo "  What is left for you:"
+n=0
+for step in "${STEPS[@]}"; do n=$((n + 1)); echo "  $n. $step"; done

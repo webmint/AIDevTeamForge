@@ -72,19 +72,19 @@ class Breakdown(unittest.TestCase):
     def test_a_sound_breakdown_passes_and_the_result_is_kept(self):
         self.tasks(self.sound())
         code, out, _ = self.run_cli()
-        self.assertEqual((code, out), (0, "ok index BG-01 BG-03 BG-04 BG-06\nbreakdown-check: 0 failed, 0 cannot tell\n"))
+        self.assertEqual((code, out), (0, "ok index criteria dependencies waves agents\nbreakdown-check: 0 failed, 0 cannot tell\n"))
         with open(os.path.join(self.tmp.name, FEATURE, "gates", "breakdown-check.txt"), encoding="utf-8") as handle:
             self.assertEqual(handle.read(), out)
 
     def test_a_criterion_without_a_task_and_one_the_spec_lacks(self):
         self.tasks({**self.sound(), 3: dict(criteria="AC-7", depends="001, 002", files=("src/c.ts",))})
-        self.assert_only(1, "FAIL BG-01 task 003 names AC-7, which spec.md does not define",
-                         "FAIL BG-01 AC-3 is in no task's `**Spec criteria**`")
+        self.assert_only(1, "FAIL criteria task 003 names AC-7, which spec.md does not define",
+                         "FAIL criteria AC-3 is in no task's `**Spec criteria**`")
 
     def test_a_part_of_a_criterion_is_for_the_reviewer(self):
         self.tasks({**self.sound(), 1: dict(criteria="AC-1 (server side), AC-3a"), 3: dict(criteria="none (seam from Copies and Hubs)", files=("src/c.ts",))})
-        self.assert_only(0, "cannot tell BG-01 AC-1: the tasks name only parts of it: (server side) in task 001",
-                         "cannot tell BG-01 AC-3: the tasks name only parts of it: a in task 001")
+        self.assert_only(0, "cannot tell criteria AC-1: the tasks name only parts of it: (server side) in task 001",
+                         "cannot tell criteria AC-3: the tasks name only parts of it: a in task 001")
 
     def test_forms_of_criteria(self):
         named = checker.named_criteria
@@ -102,21 +102,21 @@ class Breakdown(unittest.TestCase):
     def test_a_criterion_in_another_form_is_no_guess(self):
         self.write(f"{FEATURE}/spec.md", "# S\n\n## Acceptance Criteria\n\n- [ ] **AC-1**: one\n- [ ] AC-2 two\n- [ ] **AC-3**: three\n")
         self.tasks(self.sound())
-        self.assert_only(0, "cannot tell BG-01 spec.md:6 AC definition not in the `- [ ] **AC-N**:` form")
+        self.assert_only(0, "cannot tell criteria spec.md:6 AC definition not in the `- [ ] **AC-N**:` form")
 
     def test_dependencies(self):
         self.tasks({1: dict(depends="002"), 2: dict(criteria="AC-2", depends="001", files=("src/b.ts",)),
                     3: dict(criteria="AC-3", depends="009", files=("src/c.ts",))})
-        self.assert_only(1, "FAIL BG-03 task 001 depends on task 002, which does not come before it",
-                         "FAIL BG-03 task 003 depends on task 009, which does not exist")
+        self.assert_only(1, "FAIL dependencies task 001 depends on task 002, which does not come before it",
+                         "FAIL dependencies task 003 depends on task 009, which does not exist")
 
     def test_a_dependency_with_a_remark_is_not_read(self):
         self.tasks({**self.sound(), 3: dict(criteria="AC-3", depends="None (task 002 is built)", files=("src/c.ts",))})
-        self.assert_only(0, "cannot tell BG-03 task 003: `**Depends on**` reads `None (task 002 is built)`")
+        self.assert_only(0, "cannot tell dependencies task 003: `**Depends on**` reads `None (task 002 is built)`")
 
     def test_a_task_that_joins_two_others_starts_a_wave(self):
         self.tasks(self.sound() | {3: dict(criteria="AC-3", depends="001, 002", files=("src/c.ts",))}, waves="| W1 | 001-003 | end |\n")
-        self.assert_only(1, "FAIL BG-04 task 003 brings task 001 and task 002 together and does not start W1")
+        self.assert_only(1, "FAIL waves task 003 brings task 001 and task 002 together and does not start W1")
 
     def test_a_chain_that_names_every_link_joins_nothing(self):
         self.tasks({1: {}, 2: dict(criteria="AC-2", depends="001"), 3: dict(criteria="AC-3", depends="001, 002")}, waves="| W1 | 001-003 | end |\n")
@@ -127,23 +127,23 @@ class Breakdown(unittest.TestCase):
         many[1]["depends"] = "None"
         many[2]["depends"] = "001"
         self.tasks(many, waves="| W1 | 002–006 | x |\n| W2 | 001 | x |\n")
-        self.assert_only(1, "FAIL BG-04 W1 holds 5 tasks, more than 4", "FAIL BG-04 W2 holds task 001, which comes before task 006 of an earlier wave",
-                         "FAIL BG-04 task 002 runs in an earlier wave than task 001, on which it depends")
+        self.assert_only(1, "FAIL waves W1 holds 5 tasks, more than 4", "FAIL waves W2 holds task 001, which comes before task 006 of an earlier wave",
+                         "FAIL waves task 002 runs in an earlier wave than task 001, on which it depends")
         self.tasks(many, waves="| W1 | 001, 003 | x |\n| W2 | 003, 004 | x |\n| W3 | 006 | x |\n")
-        self.assert_only(1, "FAIL BG-04 W1: its tasks are not consecutive (`001, 003`)", "FAIL BG-04 task 003 is in two waves",
-                         "FAIL BG-04 task 002 is in no wave", "FAIL BG-04 task 005 is in no wave")
+        self.assert_only(1, "FAIL waves W1: its tasks are not consecutive (`001, 003`)", "FAIL waves task 003 is in two waves",
+                         "FAIL waves task 002 is in no wave", "FAIL waves task 005 is in no wave")
 
     def test_checkpoint_risk_and_size(self):
         tasks = {1: dict(files=("a.ts", "b.ts", "c.ts", "d.ts", "d.test.ts")), 2: dict(criteria="AC-2", files=("e.ts",), checkpoint="Yes"),
                  3: dict(criteria="AC-3", files=("f.ts",))}
         self.tasks(tasks, waves="| W1 | 001–003 | end |\n", risks="| 002 | High | many build on it |\n")
-        self.assert_only(1, "FAIL BG-04 task 002 has a review checkpoint and does not start W1", "FAIL BG-04 task 002 has a High risk and does not end W1",
-                         "cannot tell BG-04 task 001 names 4 files and does not end W1: is it a large task?")
+        self.assert_only(1, "FAIL waves task 002 has a review checkpoint and does not start W1", "FAIL waves task 002 has a High risk and does not end W1",
+                         "cannot tell waves task 001 names 4 files and does not end W1: is it a large task?")
 
     def test_two_tasks_of_a_wave_on_one_file(self):
         tasks = {1: {}, 2: dict(criteria="AC-2", files=("src/a.ts",)), 3: dict(criteria="AC-3", files=("src/c.ts",))}
         self.tasks(tasks)
-        self.assert_only(1, "FAIL BG-04 task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
+        self.assert_only(1, "FAIL waves task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
         self.tasks({**tasks, 2: dict(criteria="AC-2", depends="001", files=("src/a.ts",))})
         self.assert_only(0)
 
@@ -151,25 +151,25 @@ class Breakdown(unittest.TestCase):
         for task_cell, risk in (("002", "High — data loss"), ("002", "High: data"), ("002", "**High** (data)"), ("002 types", "High"), ("Task 002: types", "high")):
             tasks = {1: {}, 2: dict(criteria="AC-2", files=("src/b.ts",)), 3: dict(criteria="AC-3", files=("src/c.ts",))}
             self.tasks(tasks, waves="| W1 | 001–003 | end |\n", risks=f"| {task_cell} | {risk} | why |\n")
-            self.assert_only(1, "FAIL BG-04 task 002 has a High risk and does not end W1")
+            self.assert_only(1, "FAIL waves task 002 has a High risk and does not end W1")
         self.tasks({**tasks, 2: dict(criteria="AC-2", files=("src/b.ts",), checkpoint="Yes — high risk")}, waves="| W1 | 001–003 | end |\n")
-        self.assert_only(1, "FAIL BG-04 task 002 has a review checkpoint and does not start W1")
+        self.assert_only(1, "FAIL waves task 002 has a review checkpoint and does not start W1")
 
     def test_risk_and_checkpoint_cells_that_cannot_be_read(self):
         self.tasks({**self.sound(), 1: dict(checkpoint="when needed")}, risks="| 001, 002 types | High | why |\n| 002 | severe | why |\n| none | - | - |\n")
-        self.assert_only(0, "cannot tell BG-04 the Risk Assessment row `001, 002 types` | `High` could not be read",
-                         "cannot tell BG-04 the Risk Assessment row `002` | `severe` could not be read",
-                         "cannot tell BG-04 task 001: `**Review checkpoint**` reads `when needed`")
+        self.assert_only(0, "cannot tell waves the Risk Assessment row `001, 002 types` | `High` could not be read",
+                         "cannot tell waves the Risk Assessment row `002` | `severe` could not be read",
+                         "cannot tell waves task 001: `**Review checkpoint**` reads `when needed`")
 
     def test_waves_out_of_task_order(self):
         self.tasks({1: {}, 2: dict(criteria="AC-2", files=("src/b.ts",)), 3: dict(criteria="AC-3", files=("src/c.ts",))},
                    waves="| W1 | 002–003 | x |\n| W2 | 001 | x |\n")
-        self.assert_only(1, "FAIL BG-04 W2 holds task 001, which comes before task 003 of an earlier wave")
+        self.assert_only(1, "FAIL waves W2 holds task 001, which comes before task 003 of an earlier wave")
 
     def test_one_file_written_in_three_ways(self):
         for other in ("./src/a.ts", "src/a.ts:10", "src/a.ts:10-20"):
             self.tasks({1: {}, 2: dict(criteria="AC-2", files=(other,)), 3: dict(criteria="AC-3", files=("src/c.ts",))})
-            self.assert_only(1, "FAIL BG-04 task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
+            self.assert_only(1, "FAIL waves task 001 and task 002 both edit src/a.ts in W1, and neither depends on the other")
 
     def test_brackets_inside_a_path_are_part_of_it(self):
         for one, other in (("app/(auth)/page.tsx", "app/(marketing)/page.tsx"), ("app/(tabs)/index.tsx", "app/index.tsx"), ("app/(auth)/page.tsx", "app/page.tsx"),
@@ -192,7 +192,12 @@ class Breakdown(unittest.TestCase):
 
     def test_an_agent_without_a_file(self):
         self.tasks({**self.sound(), 2: dict(criteria="AC-2", files=("src/b.ts",), agent="db-engineer")})
-        self.assert_only(1, "FAIL BG-06 task 002 names the agent `db-engineer`, which has no file in .claude/agents/")
+        self.assert_only(1, "FAIL agents task 002 names the agent `db-engineer`, which has no file in .claude/agents/")
+
+    def test_an_agent_forge_owns_gets_no_task(self):
+        self.write(".claude/agents/runner.md", "---\n# Forge-owned: x\nname: runner\n---\n")
+        self.tasks({**self.sound(), 2: dict(criteria="AC-2", files=("src/b.ts",), agent="runner")})
+        self.assert_only(1, "FAIL agents task 002 names the agent `runner`, which is Forge's own and changes no code")
 
     def test_index_and_files_differ(self):
         self.tasks(self.sound(), index="| [001](001-t1.md) | T1 | `backend-engineer` | None | Pending |\n| 003 | T3 | architect | 001 | Pending |\n"

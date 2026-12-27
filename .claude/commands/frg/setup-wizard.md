@@ -212,8 +212,7 @@ Use AskUserQuestion for each category. Batch related questions. Example flow:
 
 The `tech-writer` agent always runs on `sonnet`.
 
-Then ask both in one call (recorded in `settings.json`, step 3.3):
-- "Which context window does your main session use?" — **200k** (default) or **1M**. The context guard hook (`.claude/hooks/forge/context-guard.py`) warns at 75 % and asks for a stop at 85 % of it: a wrong value stops a 1M session far too early, or warns a 200k session too late.
+Then ask (recorded in `settings.json`, step 3.3):
 - "Keep the main session's prompt cache for one hour instead of five minutes?" — **Yes** when Claude Code is billed by use: you signed in with an Anthropic Console account, your company gave you a key or a gateway, or you use a cloud provider or usage credits. An agent often runs longer than five minutes, and the main session then pays for its whole context again (a one-hour write costs more; on Bedrock some models lack it). **No** on a Claude subscription (Pro, Max, Team) within its plan: it has the hour already. Find the default (print names, never values):
   ```bash
   env | grep -viE '^[^=]*=(0|false|no|off)?$' | sed -nE 's/^(CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY|MANTLE|ANTHROPIC_[A-Z_]+)|ANTHROPIC_(API_KEY|AUTH_TOKEN)|CLAUDE_CODE_PROMPT_CACHE_TTL|ENABLE_PROMPT_CACHING_1H|FORCE_PROMPT_CACHING_5M)=.*/\1/p'
@@ -257,12 +256,12 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 
 ### Question 9: Delivery Mode
 "How should features be delivered?"
-- **Conductor** (recommended, default) — name a task or a ticket and the session runs the whole spec cycle (`/frg:conduct`, one subagent per phase), research first. You approve each spec, plan and pull request before it opens; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes. Writes `DELIVERY_MODE: "autonomous"`.
-- **Manual** — you run each command by hand; every command stops at its gates and questions, and you approve each spec, plan and breakdown. Writes `DELIVERY_MODE: "interactive"`.
+- **Conductor** (recommended, default) — the full path (on request, and for a roadmap) runs by itself (`/frg:conduct`, one subagent per phase). You approve each spec, plan and pull request before it opens; a breakdown self-approves after a clean independent gate; otherwise you are asked only at STOP conditions (`.claude/commands/_autonomous-mode.md`). The push guard hook then limits pushes to feature branches and denies force pushes, merges and settings writes. Writes `DELIVERY_MODE: "autonomous"`.
+- **Manual** — you run each command of the full path by hand; each stops at its gates and questions, and you approve each spec, plan and breakdown. Writes `DELIVERY_MODE: "interactive"`.
 
 **Conditional follow-ups (if Conductor):**
 - "Which points stay interactive?" (multi-select, default none; offer **All** first): `breakdown`, `fix`, the other point ids of `_autonomous-mode.md` → "Interactive Points". Store as `DELIVERY_GATES`, space-separated `<point>=interactive` pairs (empty string for none), or `all` when the user picks **All** (every point except `context`).
-- "How does a finished feature reach the default branch?" — **Pull request** (the branch is pushed and a PR opened after your yes, or unasked when clean: `PR_APPROVAL` `auto`; you merge; needs an authenticated `gh`) or **Local** (the feature is squashed on its branch; you merge). Default: **Pull request** when `git remote get-url origin` is a `github.com` URL and `gh auth status` succeeds, else **Local** (pull requests are GitHub-only). Store as `MERGE_MODE` (`pr` | `local`).
+- "How does a finished feature reach the default branch?" — **Pull request** (the branch is pushed and a PR opened after your yes, or, on the full path, unasked when clean: `PR_APPROVAL` `auto`; you merge; needs a signed-in `gh`) or **Local** (squashed on its branch; you merge). Default: **Pull request** when `git remote get-url origin` is a `github.com` URL and `gh auth status` succeeds, else **Local** (pull requests are GitHub-only). Store as `MERGE_MODE` (`pr` | `local`).
 - "Run an independent /frg:review-pr on each finished feature?" — **Yes** (default; extra cost) or **No**. Store as `REVIEW_PR_AFTER_OPEN` and `REVIEW_BEFORE_PUSH` (`on` | `off`).
 - "Is there a roadmap file listing the features in order?" (optional): a markdown table with `ID`, `Title`, `Depends on` columns. Store its path as `ROADMAP_FILE`, or an empty string.
 - `PUSH_REMOTE` (default `origin`) and `PUSH_BRANCH_PREFIXES` (default `spec/ fix/ refactor/ chore/`) are written with their defaults; mention that they can be edited.
@@ -270,7 +269,7 @@ If AC_VERIFICATION is "off" or "api-only", do NOT add chrome-devtools to `.mcp.j
 (Default to "Conductor" if the user skips. Manual writes `DELIVERY_MODE: "interactive"` and leaves the other delivery keys out.)
 
 ### Question 10: Pull Requests and Issue Tracker
-Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads an issue the topic names) and `/frg:decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/_review-pr-config.md`:
+Used by `/frg:review-pr`, `/frg:research` (reads an issue the topic names) and `/frg:decompose`. In wrapper mode, run its git commands inside the Source Root. Detect the host from `git remote get-url origin` and propose the matching preset from `.claude/commands/_review-pr-config.md`:
 - `github.com` in the URL → the GitHub (`gh`) preset; `gitlab` in the URL → the GitLab (`glab`) preset.
 - Any other host, or no remote → ask for the commands (`<N>` = PR number, `<KEY>` = issue key), or skip them (`/frg:review-pr` then stops with the keys to set). A host without PR refs uses `refs/heads/<HEAD>` as `PR_HEAD_REF` (`<HEAD>`: the head branch in the view output). Credentials (an API token) stay in the environment, referenced as `$VAR`, never in `project-config.json`.
 
@@ -280,8 +279,8 @@ Used by `/frg:review-pr` (review of a PR with no spec), `/frg:research` (reads a
 
 "Which issue tracker does the team use?"
 - **None** (default) — `ISSUE_TRACKER: "none"`.
-- **Jira** — an MCP server with tools that read one issue by key, its reporter and its comments (the Atlassian server's `getJiraIssue`, `listJiraIssueComments`) and, for `/frg:decompose`, tools that create an issue, list a project's issue types, search issues (an epic's children), create an issue link and list link types. Ask for the server name as it appears in its tool names `mcp__<server>__…` (default `atlassian`; propose a connected server with the read tool) → `JIRA_MCP_SERVER`, and for the site when the account has several (`acme.atlassian.net`) → `JIRA_SITE`. Key pattern default `[A-Z][A-Z0-9]+-[0-9]+`.
-- **GitHub Issues** — read with `gh issue view`. Key pattern default `#[0-9]+`; with the GitHub preset, propose `in:title,body` in `PR_SEARCH_COMMAND` (PRs name issues in the description: `Closes #123`).
+- **Jira** — an MCP server with tools that read one issue by key, its reporter and its comments (Atlassian: `getJiraIssue`, `listJiraIssueComments`) and, for `/frg:decompose`, tools that create an issue, list a project's issue types, search issues (an epic's children), create an issue link and list link types. Ask for the server name as it appears in its tool names `mcp__<server>__…` (default `atlassian`; propose a connected server with the read tool) → `JIRA_MCP_SERVER`, and for the site when the account has several (`acme.atlassian.net`) → `JIRA_SITE`. Key pattern default `[A-Z][A-Z0-9]+-[0-9]+`.
+- **GitHub Issues** — read and, by `/frg:decompose`, created with `gh`. Key pattern default `#[0-9]+`; with the GitHub preset, propose `in:title,body` in `PR_SEARCH_COMMAND` (PRs name issues in the description: `Closes #123`).
 
 Show the key pattern default and let the user replace it → `ISSUE_KEY_PATTERN`.
 
@@ -296,7 +295,7 @@ Based on detection + user answers, generate ALL of the following files. Read eac
 
 ### 3.1: Generate CLAUDE.md
 
-Read `.claude/templates/CLAUDE.template.md` and generate `CLAUDE.md` at project root.
+Read `.claude/templates/CLAUDE.template.md` and generate `CLAUDE.md` at project root: only the project's facts. Forge's rules are in `.claude/rules/forge.md` (installed, not generated; missing: stop, `update.sh` restores it); copy none of them here.
 
 Replace ALL placeholders:
 - `{{PROJECT_NAME}}` — project name from package.json or user input
@@ -356,16 +355,11 @@ Fill the commands section with REAL commands from the project's `package.json` s
 
 ### 3.1.1: Save CLAUDE.md Baseline
 
-After generating `CLAUDE.md`, save a baseline for three-way merge support in `update.sh`:
-1. Read `.claude/templates/CLAUDE.template.md`
-2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.1)
-3. Save the result to `.claude/.baseline/CLAUDE.md`
-
-The baseline is the template with placeholders resolved but **without** any project-specific custom sections.
+For the three-way merge of `update.sh`, save the template with all placeholders substituted (the values of 3.1), **without** project-specific sections, to `.claude/.baseline/CLAUDE.md`.
 
 ### 3.2: Generate Agents
 
-Read agent templates from `.claude/templates/agents/` and generate `.claude/agents/`.
+Generate `.claude/agents/` from the templates in `.claude/templates/agents/`. Leave a file marked `# Forge-owned` there, list it nowhere.
 
 **Decide which agents to create based on project type and detected stack:**
 
@@ -403,15 +397,13 @@ Read agent templates from `.claude/templates/agents/` and generate `.claude/agen
 For each agent:
 - **Preserve ALL template content** — do NOT condense, simplify, or remove sections from the template
 - Replace `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{ARCHITECTURE}}`, `{{ERROR_HANDLING}}`, `{{PROJECT_PATHS}}` (the project's actual source directories; greenfield: planned paths, marked as the Greenfield note says), `{{TESTING}}` and `{{STYLING}}` with the actual values
-- Replace `{{TYPE_SAFETY_RULES}}` with 3-5 bullet points for `{{LANGUAGE}}`: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and language-specific type concerns. TypeScript, for example: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." An unfamiliar language gets generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
+- Replace `{{TYPE_SAFETY_RULES}}` with bullet points for `{{LANGUAGE}}`: escape-hatch types to avoid, null/optional safety patterns, unsafe cast/assertion patterns, and language-specific type concerns. TypeScript, for example: "No `any` types without justification, use optional chaining for nullable access, no unsafe type assertions." An unfamiliar language gets generic rules: "Avoid escape-hatch types, handle nullable values explicitly, no unsafe type casts."
 - Add project-specific patterns you discovered during detection (existing projects) or framework best-practice patterns (greenfield) — add these as NEW sections or append to existing sections, never replace template content
 - Replace `{{MODEL_THINK}}`, `{{MODEL_DO}}`, or `{{MODEL_VERIFY}}` with the model chosen for each tier in Question 7 (defaults: opus/sonnet/sonnet). Each template uses the placeholder for its tier.
 
 ### 3.2.1: Save Agent Baselines
 
-After generating all agents, save a **baseline** for each — the template with placeholders substituted but **without** project-specific additions.
-
-For each generated agent:
+Save a **baseline** of each generated agent: the template with placeholders filled, without project-specific additions:
 1. Read the original template from `.claude/templates/agents/[name].template.md`
 2. Substitute all `{{PLACEHOLDER}}` variables (same values used in 3.2)
 3. Save the result to `.claude/agents/.baseline/[name].md`
@@ -422,7 +414,7 @@ Read `.claude/templates/settings.template.json` and generate `.claude/settings.j
 
 It has no per-edit check: the commands run the type check themselves after each task and fix.
 
-**Context window** (Question 7): if the answer is **1M**, add `"env": { "FORGE_CONTEXT_WINDOW": "1000000" }` to `settings.json` (merge into an existing `env` object). For 200k, add nothing.
+**Context limit**: not asked. The template's `autoCompactWindow` backs up the context guard's stop at 212k. On a re-run a value already there stays; beside a `FORGE_CONTEXT_*` value the key is not added. Only a 200k model needs one: `FORGE_CONTEXT_WINDOW` `200000`.
 
 **Prompt cache** (Question 7): on **Yes** add the key `"promptCacheTtl": "1h"` (Claude Code 2.1.242 or later; the main session only). Not `ENABLE_PROMPT_CACHING_1H`: it also makes the subagents' cache writes dearer, and their calls rarely pause for five minutes.
 
@@ -564,7 +556,7 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 ## Setup Complete
 
 ### Generated Files:
-- CLAUDE.md — Project configuration and workflow
+- CLAUDE.md — Project facts (Forge's rules: .claude/rules/forge.md)
 - .claude/settings.json — Hooks and plugins
 - .claude/agents/[list agents].md — Specialized agents
 - .claude/memory/MEMORY.md — Persistent memory (pre-seeded, or kept)
@@ -592,7 +584,7 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 1. Review the generated files, adjust if needed, and commit them with the installed .claude/ and scripts/forge/ (the audit counts code older than that commit as old)
 2. Run /frg:constitute to generate your project's constitution (the conductor will not start without it)
 3. [Existing projects only] Run /frg:onboard to generate comprehensive codebase documentation
-4. Start working: Conductor mode: name your first task or ticket in a new session; Manual mode: /frg:research "your first feature"
+4. Start working: name your first task or ticket in a new session (it runs /frg:light)
 ```
 
 2. After the summary, write `.claude/setup-complete` (a missing one means an interrupted setup):

@@ -1,6 +1,6 @@
 # Autonomous mode and `/frg:conduct`
 
-Autonomous mode is what the setup wizard proposes (its answer "Conductor"). You name a task or a ticket in a session, and that session becomes the conductor: it drives the feature through research, spec, plan, tasks, build, review, verification and finalization, opens the pull request after your yes (or without it, if you choose so), and asks you only for the decisions that must stay yours. The other way of working, manual mode, is still there: you run each command yourself, and every command stops at its gates and questions. A project with no `DELIVERY_MODE` in its config is in manual mode.
+Autonomous mode is what the setup wizard proposes (its answer "Conductor"). A task you name goes [the light way](light-path.md) in one session, with you there to answer. This page is about the **full path** in autonomous mode: it runs when you ask for it, and for a roadmap. Then the session becomes the conductor: it drives the feature through research, spec, plan, tasks, build, review, verification and finalization, opens the pull request after your yes (or without it, if you choose so), and asks you only for the decisions that must stay yours. In manual mode you run each command of the full path yourself, and every command stops at its gates and questions. A project with no `DELIVERY_MODE` in its config is in manual mode.
 
 This page explains how that works, what is decided without you, what still comes back to you, and how to stop, park and resume a run.
 
@@ -29,7 +29,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (Question 9), `.claude/commands/_
 
 ## Starting work: just name the task
 
-In an autonomous project a hook runs when a session starts (`.claude/hooks/forge/conductor-start.py`). It adds a short note to the session: when you ask for something to be built, changed or fixed (a ticket key, an issue link, or a few sentences), the session follows `/frg:conduct` with your words, research first. You do not type the command, though `/frg:conduct "…"` still works.
+In an autonomous project a hook runs when a session starts (`.claude/hooks/forge/conductor-start.py`). It adds a short note to the session: when you ask for something to be built, changed or fixed (a ticket key, an issue link, or a few sentences), the session reads `.claude/commands/_door.md`, which names the way: normally [`/frg:light`](light-path.md). For the conductor say that you want the full path, or type `/frg:conduct "…"`.
 
 - Questions and explanations are answered as usual. During a run the conductor answers briefly, without reading sources, or suggests a second session, so its own context stays small.
 - Commands you type yourself (`/frg:decompose`, `/frg:audit`, `/frg:review-pr`, `/frg:fix`, any other) run as usual, outside the conductor.
@@ -46,7 +46,7 @@ Source: `.claude/hooks/forge/conductor-start.py`, `.claude/commands/frg/conduct.
 A whole feature does not fit in one Claude session. Specs, plans, task files, source code and review reports would fill the context long before the feature is done. `/frg:conduct` solves this by splitting the work:
 
 - **The conductor** is your main session. It only runs a loop: pick the next phase, launch a subagent for it, read the short result the subagent returns, update a status file, repeat. It never reads source code, specs, plans or task files, and it writes no specs, plans, code or reports itself.
-- **A phase runner** is a fresh general-purpose subagent for one phase. It invokes the normal Forge command for that phase (the same `/frg:specify`, `/frg:plan`, `/frg:implement` you would run by hand), runs it to the end, launches the command's specialist agents as usual, commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 9 lines.
+- **A phase runner** is a fresh subagent of the type [`runner`](agents.md#forges-own-agents) for one phase. It invokes the normal Forge command for that phase (the same `/frg:specify`, `/frg:plan`, `/frg:implement` you would run by hand), runs it to the end, launches the command's specialist agents as usual (it changes no source file itself, and a hook refuses it), commits its own output, writes a full run report to the feature folder, and hands back a result block of at most 9 lines.
 
 ```
 You ──► /frg:conduct (conductor, main session)
@@ -85,7 +85,7 @@ Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
 | wave | Runs `/frg:implement W<n>`: one runner per wave of tasks, in order | `MODEL_LIGHT` | medium |
 | review | Runs `/frg:review` | `MODEL_DO` | medium |
 | verify | Runs `/frg:verify` | `MODEL_THINK` | high |
-| fix | Runs `/frg:fix` on all findings of a round (of a review, a verification or the independent review), one CI failure or one change spec | `MODEL_DO` when each cause is already known or for a change spec, otherwise `MODEL_THINK` | medium / high |
+| fix | Runs `/frg:fix` on all findings of a round (of a review, a verification or the independent review) or one CI failure | `MODEL_DO` when each cause is already known, otherwise `MODEL_THINK` | medium / high |
 | closing | Runs `/frg:finalize`; in `pr` mode it then stops for your yes to the pull request | `MODEL_DO` | medium |
 | pr-open | Pushes the branch and opens the pull request (`pr` mode, after your yes or with `PR_APPROVAL` `auto`; in wrapper mode for the wrapper repository only); writes no run report and commits nothing | `MODEL_DO` | low |
 | rebase | Repeats a rebase that hit conflicts and resolves them (see "Rebases and overlapping features") | `MODEL_DO` | medium |
@@ -93,7 +93,7 @@ Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
 
 A wave runner on a light model is enough because it only orchestrates `/frg:implement`: the specialist agents that write and review code (frontend engineer, code reviewer and so on) keep the models set in their own agent files. See [agents](agents.md).
 
-Two kinds of features take shorter paths. A structural spec skips the breakdown-gate. A change spec (a small change approved through `/frg:specify`'s small-change path) runs only specify, fix, review, verify and closing.
+A structural spec takes a shorter path: it skips the breakdown-gate.
 
 **Effort escalation.** When a phase is relaunched after a failure, the new runner runs one effort level higher; the last attempt before giving up runs at `xhigh`. A runner that is resumed rather than relaunched keeps its level. A wave relaunched after a failure runs on `MODEL_DO`.
 
@@ -120,11 +120,12 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 
 **Decided by the runner, and recorded.**
 
-- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, the runner takes the recommended option and records it as a decision in the spec or the plan. A value only you know (an address, an account, the name of a key) is never filled in: it stays open and is asked at the approval.
+- Clarifying questions in `/frg:specify` and `/frg:plan` are answered from the sources of truth (below). When the sources do not answer, a point that [you would be asked](light-path.md#what-happens) comes back to you; of any other the runner takes the recommended option, records it as `assumed, not asked`, and the approval lists it. A value only you know (an address, an account, the name of a key) is never filled in: it stays open and is asked at the approval.
 - Branch handling: the default branch is always `DEFAULT_BRANCH` from the config; the runner never detects or asks. A new spec branch starts from `DEFAULT_BRANCH`.
 - Spec type when unsure: structural only when the request names no behaviour change, otherwise a feature spec.
 - A stale research report in `/frg:specify`: the runner notes it for the approval summary and writes the spec from the request alone.
 - Several Jira sites and no `JIRA_SITE` in `/frg:research`: it proceeds without the issue, and the report's Issue line says why.
+- The task itself: with the user present it is formed with you first, on the [light path](light-path.md#what-happens), and handed over. Without that the runner writes it down from the sources, a source for each sentence, marked `not confirmed`; the spec approval asks you whether it is right.
 - Saving the research report: always yes; this creates the feature folder and its spec branch. A folder of the same ticket with no spec yet is reused without asking when its report is committed and unchanged; an uncommitted or changed report there comes back to you.
 - Code review findings during a task: every Critical and every Warning is fixed, also one the runner thinks is wrong; only a Warning that contradicts a decision recorded with its source is deferred. A Critical finding is fixed and re-reviewed once; still blocked after that is a STOP. Warnings are fixed in one repair run after any Critical repair has passed. If the checks fail after the Warning repair, that repair is rolled back and the Warnings are written into the task's Completion Notes (for `/frg:fix`, the fix report) instead. Suggestions are only recorded.
 - The `/frg:fix` diagnosis gate: the runner confirms the root cause itself once the evidence shows it (a reproduction, a failing test or a quoted code path). Without such evidence, three attempts and then a STOP. The prompts after it call the approach `self-confirmed (autonomous)`, never approved, and a Warning cannot be deferred on the strength of that diagnosis, and it decides no kept copies.
@@ -140,13 +141,14 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 |-------|---------|-------------------|
 | Spec approval and plan approval | `blocked (user gate specify)`, `blocked (user gate plan)` | You approve every spec and plan (next section) |
 | Several ticket keys in one request (a remediation request takes the first issue it names) | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
-| A size signal fired and no split choice is recorded | `blocked (user gate scope)` | Splitting or keeping a feature whole is your call |
+| The request, recorded decisions and planning sources leave open what you would be asked: intent, or what is costly to get wrong | `blocked (user gate task)` | These points are yours. A task run asks you at once and goes on; a roadmap run parks the item with its questions |
+| The work is very large, or a size signal fired, and no choice is recorded | `blocked (user gate scope)` | Dividing a feature or keeping it whole is your call |
 | A boundary test needs a dev dependency that neither the plan nor the package has | `blocked (user gate breakdown)` | A new dependency is your decision |
-| The small-change path applies | `blocked (user gate small-change)` | Whether to take the short path is your call |
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
 | Intent questions from `/frg:verify` | `blocked (intent: <n> questions)` | Behaviour the request record does not answer yet; only you answer these |
 | A serious defect that no criterion forbids: data lost or doubled, a wrong state shown, a dead end | `ask` lines among the blockers (from `/frg:verify`: with the intent questions) | The spec asks for the behaviour or does not mention it, so nobody but you can say whether to fix it now, leave it, or make it its own feature |
-| A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to run `/frg:research` | The conductor parks it; a spec is the better path |
+| A `/frg:fix` whose repair changes a contract, stored data or a permission, or reaches another module | `blocked (user gate fix-scope)`; among several findings an `ask` line | Such a repair can break what others use; your yes goes on |
+| A `/frg:fix` that is larger than expected | `blocked` (STOP 1), with the recommendation to start it as a task of its own | The conductor parks it |
 | An audit is due | `blocked (audit due)` (STOP 8) | An audit and its triage need you |
 
 When research finds that an existing spec already covers the topic, the runner returns that spec and the conductor resumes it instead of starting a duplicate.
@@ -238,7 +240,7 @@ A blocker confined to one feature **parks** it: the conductor adds a row to the 
 
 A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command, and every open pull request.
 
-When a `/frg:research` or `/frg:specify` run splits a large request, the other requests of the split come back as follow-ups. The conductor tells you each one in a line, to be started as its own feature; it never queues or starts them itself.
+When the work is too large and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you accept the parts, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
 
 Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes")
 
@@ -331,9 +333,9 @@ The conductor session can still fill up over several features. The context guard
 
 - At the **wind-down** message (see [machine checks](machine-checks.md#context-guard) for the thresholds), the conductor finishes the current phase and starts nothing new.
 - At the **stop** message, it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- At every phase boundary it also measures the size itself, and above about 250k tokens acts as on the stop message, even when the guard's own threshold is higher (for example in a 1M-token session).
+- At every phase boundary it also measures the size itself, and at the guard's phase boundary or above acts as on the stop message: the wind-down number, but at most 250k tokens unless the project set `FORGE_CONTEXT_WARN` or `FORGE_CONTEXT_STOP`.
 
-After a compaction, the conductor re-reads the phase table before launching the next runner. The `CLAUDE.md` rule "After a Compaction" has the conductor re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
+After a compaction, the conductor re-reads the phase table before launching the next runner. The rule "After a Compaction" in `.claude/rules/forge.md` has the conductor re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
 
 Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 

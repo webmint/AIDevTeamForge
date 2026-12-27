@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Source Repository Steps (Wrapper Mode)
 
-Read by `/frg:fix` and `/frg:implement` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5), by `/frg:review` ("Base Branch") and by `/frg:conduct` ("Rebase", "Push"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so what changes in it until the squash is the run's, except the files the user claimed at a resume (`_recovery.md` 0.2): that is why "WIP Commit" stages everything else (the exception `_autonomous-mode.md` → **Commits** names).
+Read by `/frg:fix`, `/frg:implement` and `/frg:light` at their start in wrapper mode (each `_implement-pipeline.md` step names the section it adds), by `/frg:finalize` ("Squash"), by `/frg:refresh-docs` (the message, "Squash" steps 3–5), by `/frg:review` ("Base Branch") and by `/frg:conduct` ("Rebase", "Push"). Skip it when `SOURCE_ROOT` is `.` (standalone mode). The run starts with the source repository clean ("Clean Start"), so what changes in it until the squash is the run's, except the files the user claimed at a resume (`_recovery.md` 0.2): that is why "WIP Commit" stages everything else (the exception `_autonomous-mode.md` → **Commits** names).
 
 ## Source Root
 
@@ -34,7 +34,7 @@ Verify the run created no Claude artifacts inside the Source Root. Among the fil
 
 ## Squash
 
-Run by `/frg:fix` (a bug or a direct change, 8.1.1) and `/frg:finalize` (Phase 3). `/frg:implement` and a change spec leave the source `[WIP]` commits for `/frg:finalize`. The caller gives `<range>` (`/frg:fix`: `--wip`; `/frg:finalize`: `--feature specs/<directory>`, with the options of its Phase 1 (`--source-base`, `--again`), if any) and where the description comes from.
+Run by `/frg:fix` (8.1.1), `/frg:finalize` (Phase 3) and `/frg:light` (as finalize). `/frg:implement` leaves the source `[WIP]` commits for `/frg:finalize`. The caller gives `<range>` (`/frg:fix`: `--wip`; `/frg:finalize`: `--feature specs/<directory>`, with the options of its Phase 1 (`--source-base`, `--again`), if any) and where the description comes from.
 1. `python3 scripts/forge/wip-commits.py squash source <range>` without a message, when no source file changed: it drops empty commits and is done. It answers `nothing to squash`: done. `pushed` (some of the commits are on a remote branch, as last fetched): they stay as they are; warn the user. It asks for `-m`: go on.
 2. Exit 1 at any step: nothing was changed. Show its lines and stop; what they ask for (a base, whether a commit belongs to the work) is the user's to say. Exit 2 (git failed): the same, with its message; run again, it goes on where it stopped. Autonomous mode: STOP 5.
 3. Ticket ID: the first `[A-Z][A-Z0-9]+-[0-9]+` in the source branch name, else in the name of the feature's `specs/` directory (`/frg:fix`: of the bug's **Feature**, when it has one). A `GH-<n>` is written `#<n>`. None: ask for it; autonomous mode, or the user has none: the message is the description alone, without brackets.

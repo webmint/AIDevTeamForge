@@ -12,9 +12,11 @@ Where it is kept follows the spec's format, never mixed:
 - **A `**Format**: 2` spec** (that header line; a new spec takes the format of the template in `/frg:specify`): `specs/<KEY|NNN>-*/history.md`; `/frg:specify` creates it in Phase 4. The request is read from exactly two places: the `**Request (verbatim)**` block of the feature's own `specs/<KEY|NNN>-*/research-report.md`, which item 2 then leaves there (not copied), and `history.md`, which holds every other item, a `research/YYYY-MM-DD-<slug>.md` report's block or Topic line included.
 - **An older spec**: its own `## Request (verbatim)` section, as below.
 
-"The request record" means that place. It holds, each as a quoted or fenced block:
+- **The light path** (`/frg:light`): `## Ticket`, `## Task` and `## Answers` of its `light-plan.md`; an answer to a later question goes under Answers.
+
+"The request record" means that place. For a spec it holds, each as a quoted or fenced block:
 1. `$ARGUMENTS` exactly as `/frg:specify` received it, unless it is only a path.
-2. The `/frg:research` report's `**Request (verbatim)**` block (the run of `>` lines after the field), copied whole, labels included. A report from before this block existed: its `**Topic**:` line, labelled `research Topic line, not verbatim`.
+2. The `/frg:research` report's `**Request (verbatim)**` block (the run of `>` lines after the field), copied whole, labels included; a task in it marked `not confirmed` settles nothing. A report from before this block existed: its `**Topic**:` line, labelled `research Topic line, not verbatim`.
 3. When the request names another file: the part of it that states the request, verbatim.
 4. Each Phase 2 clarification question as asked and the user's answer as given, as Q/A pairs.
 5. At the `/frg:specify` HARD GATE, a change request that adds or excludes scope: the user's words, dated.
@@ -25,10 +27,10 @@ Rules:
 - After the spec is approved, entries are only appended (items 5 and 6); nothing is edited or removed. Entries are written with the Write or Edit tool, never a shell command (`cat >>`, a heredoc, a script).
 - **`history.md` entries** (Format 2), each dated and sourced:
   - The request (items 1–3): `### Request (<source>, YYYY-MM-DD)` over its block; `<source>` is `/frg:specify arguments`, the path of the report or file it comes from, or `research Topic line, not verbatim`.
-  - A question with its answer (items 4–6): `### Q-N <question as asked> (<source>, YYYY-MM-DD)`, then `A: <answer as given>`. `<source>` is `/frg:specify Phase 2`, `/frg:specify Phase 1.6`, `/frg:specify HARD GATE`, `/frg:verify intent`, `/frg:<command> serious defect`, `size check` or `small-change check`. A HARD GATE change request's question is the gate's own. A `/frg:plan HARD GATE` entry in `history.md` is a plan decision (`_plan-checks.md` → "Open Decisions", **Answers**), not a request-record item, unless it changes the spec (`_approval.md` section 4): then it counts like a `/frg:specify HARD GATE` answer.
+  - A question with its answer (items 4–6): `### Q-N <question as asked> (<source>, YYYY-MM-DD)`, then `A: <answer as given>`. `<source>` is `/frg:specify Phase 2`, `/frg:specify Phase 1.6`, `/frg:specify HARD GATE`, `/frg:verify intent`, `/frg:<command> serious defect`, `size check` or (before 1.82.0) `small-change check`. A HARD GATE change request's question is the gate's own. A `/frg:plan HARD GATE` entry in `history.md` is a plan decision (`_plan-checks.md` → "Open Decisions", **Answers**), not a request-record item, unless it changes the spec (`_approval.md` section 4): then it counts like a `/frg:specify HARD GATE` answer.
   - **Numbers**: the command that asks takes the highest `Q-N` in the spec and `history.md`, plus one. An Open Question of the spec (`- **Q-N** …`) keeps its number: once answered, the answer goes under `### Q-N` and the spec drops the open line.
   - **The spec records what was decided**: each answer from Phase 2 or a HARD GATE, change requests included, is reflected in the spec as a `DEC` line, an Out of Scope line or an AC, so the spec hash changes and the gate reviews it; `history.md` keeps the words.
-- **A split**: the request is never rewritten. The user's split answer (source `size check`) is an Exclude answer for the parts it leaves to other features, for every reader of the request record.
+- **A split** (before 1.82.0): the request is never rewritten. The user's split answer (source `size check`) is an Exclude answer for the parts it leaves to other features, for every reader of the request record.
 - **Autonomous mode**: of the runner's Inputs, only the user's answers enter the request record. An answer the runner takes from the sources of truth is a decision, recorded under Decisions (Format 2: a `DEC` line), never a request-record entry.
 
 ## Running the Check
@@ -45,7 +47,7 @@ Rules:
    - Untracked files listed by the status line are not in the diff: say so in the report and to the user. Never `git add` them.
    - When the diff file is empty, stop the check: record the Warning `Intent check could not run: empty diff` in "Issues Found" (not blocking; an autonomous runner also lists it under `## For the register` in its run report) and write that line in the report.
    - `<DIFF_PATH>` is `$D/intent-check.diff` (absolute).
-4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents"). After the prompt block, append:
+4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents"). After the prompt block, append:
    - always: `Do not read specs/, .claude/, bugs/, research/ or docs/.`
    - in wrapper mode: `The repository after the change is <absolute Source Root path, from CLAUDE.md's Source Root>; read its code there.`
 5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, then `history.md` without its `/frg:plan HARD GATE` entries: they are design, and would hide what the design left out), and `<DIFF_PATH>` with the absolute diff path:

@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # Implementer Pipeline: the Steps /frg:fix and /frg:implement Share
 
-Read by `/frg:fix` and `/frg:implement` at their start.
+Read by `/frg:fix` and `/frg:implement` at their start; `/frg:light` takes "Implementer Rules" from here.
 
 ## Values From the Caller
 
@@ -42,7 +42,7 @@ If one fails, stop.
 **Clean start**: nothing staged (`git diff --cached --quiet`); wrapper mode: also `_source-repo.md` → "Clean Start". Otherwise stop: "Staged changes found: [files]. Commit or unstage them, then run `<RERUN>` again." Autonomous mode: return `blocked` with `blockers: STOP 5 (staged changes: <files>)`.
 
 Then:
-0. **The feature's records**: uncommitted files of the task's feature or the change spec under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
+0. **The feature's records**: uncommitted files of the task's feature under its `specs/<feature>/` (hand-run commands commit none): commit them by path, `[WIP] Docs: <feature>`. A rollback then keeps them.
 1. **Snapshot**: keep the output of `git status --porcelain --untracked-files=all` for the WIP marker's last section, `## Changed Before the Run` (the lines as printed, or `none`).
 2. **Checkpoint commit**: `git commit --only --allow-empty -m "[checkpoint] <CHECKPOINT>"`; HEAD already is an empty `[checkpoint]` commit (a run died before its marker): use that one. Wrapper mode: then `_source-repo.md` → "Checkpoint".
 3. Write `.claude/wip.md` and read it back. Only in a later response launch the agent. Refused, or not there: `_recovery.md` → "No Marker" says how to go on. The file:
@@ -85,16 +85,18 @@ Wrapper mode: the workspace part stages only workspace files (`specs/`, `bugs/`,
 
 ## Implementer Rules
 
-Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's template as `CLAUDE.md` → "Prompts for Agents" says: add no rule, permission or judgement of your own.
+Pasted verbatim into the implementer prompt's `## Rules`, after the caller's rule 1. Fill the caller's template as `.claude/rules/forge.md` → "Prompts for Agents" says: add no rule, permission or judgement of your own.
 ```
-2. Read `constitution.md` → [the sections that govern the layers this change touches] and follow them
+2. Follow the constitution's rules under `## Project rules` in your context, and read the sections it names as left out or not copied that your change touches, with the command it prints; with no such block, read `constitution.md` → the sections that govern the layers this change touches. Never change that file, except to the wording your prompt quotes as approved by the user
 3. Known pitfalls for this area: [from MEMORY.md]
 4. Every file you change must pass the project's type checker and linter (commands: CLAUDE.md)
 5. A comment or annotation that switches a check off (lint, types) is tried before it is kept: take out each one you added, run that check on the file, put one back only for an error it then reports (no such command: none). Report each: `Suppression: <file:line> — without it: <the error line>`. Unless the user's answer in your prompt keeps it, also run `python3 scripts/forge/ratchet.py check`: when a count of suppressions `GREW`, stop and report the line
 6. Comments: a doc comment only on exported or public API whose name and types do not say it all, 1–2 lines (about 6 for a contract or invariant); JS keeps typed `@param`/`@returns`, TS puts no types in JSDoc; none on private helpers, constants, fields or constructors; inline comments only for a why, an invariant, a non-obvious decision or a keep-in-step file; never ids (ticket, spec, AC, plan, decision, task, phase), `§`, history, dates, branches, runbooks, dependency internals or line numbers of code (name the symbol; a repair clears every one in the comment); no restating comments or banners; test titles keep AC ids
 7. Reuse check before every new exported symbol: search the scopes under `## Reuse` by name, signature and meaning; consult the registry by concept, never whole; a symbol that a `Reuse` field in your prompt decides keeps that decision. Report one line per new exported symbol: `Reuse check: <symbol> — searched <query / scope>, found <X | nothing> → reused X | extended X | copied <neighbour>'s pattern, <n> copies | new because <reason>`; `reused` means calling X, never repeating its shape. Before you copy a neighbour's pattern (a function, a block, a test setup), count its copies (`python3 scripts/forge/ratchet.py copies --files <the neighbour file> --min-copies 2`; ratchets unset: a search for its most distinctive line); when your code would be the second copy, use or create the seam instead, unless your prompt keeps it by the user's answer (rule 1)
-8. Tests: follow `.claude/commands/_test-rules.md`. Run only this command: `[the test command of "Verify" item 5, written out for the test files of the files listed for this change; none there: the project's command for one test file, for the one you add; no such command or no test runner: "none"]`, extended by a test file you add; a repair also runs the failing test files that its error output names. "none": run no test and say so in your report. Run it once, after your last edit. Before that only to see a new test fail first; after it only when you edited again or it fails or is flaky. Never the full suite: the command that launched you runs it (only a Done When that names the full suite is an exception)
+8. Tests: follow `.claude/commands/_test-rules.md`, first "What gets a test"; report each behaviour you close with a reason, unless your prompt already lists or decides it: `Not tested: <behaviour> - <reason>`. Run only this command: `[the test command of "Verify" item 5, written out for the test files of the files listed for this change; none there: the project's command for one test file, for the one you add; no such command or no test runner: "none"]`, extended by a test file you add; a repair also runs the failing test files that its error output names. "none": run no test and say so in your report. Run it once, after your last edit. Before that only to see a new test fail ("Proof"); after it only when you edited again or it fails or is flaky. Never the full suite: the command that launched you runs it (only a Done When that names the full suite is an exception)
 9. Types: [the "Existing types" section of `.claude/commands/_plan-checks.md`, pasted verbatim]. When your change would spell a shape that an existing type describes, use the existing type and say so in your report; when a `Reuse` field in your prompt decided `new` for that type, stop and report instead
+10. Library documentation: once per task, for each feature of a library, framework or outside service whose behaviour at run time your change relies on, read what its documentation says for the installed version (the lockfile or manifest names it; a service without versions: the date read; Context7, the library's own site, or the documentation in the installed package). Types confirm names and parameters; the documentation settles what happens at run time (defaults, errors, order, limits). Not for one that a `Docs:` line in your prompt settles (`unverified` settles nothing); a repair: only for one it adds or a finding names. It contradicts your approach: change the approach. Report one line per feature: `Docs: <feature> @ <version> - <source> - <what it settles>`; nothing found: the source is `unverified`, and the line ends with what goes wrong when it is not so. No such feature: `Docs: none`
+11. Add no option, parameter, wrapper or helper that no criterion, Done When or existing caller needs. Input checks, protection against data loss and the tests asked for stay
 ```
 
 ## Reuse Section
@@ -118,7 +120,7 @@ After the caller's own checks run these, each through `scripts/forge/gate.sh <GA
 
 **Build caches**: when the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel), use its cache-bypass flag (`--force`, `--skip-nx-cache`, `--rerun-tasks`) when the change touched code other packages import: a cache hit can be green on unchecked code.
 
-All pass → the caller's next phase. **Any fails** → the self-repair loop (max 3 attempts). For each attempt:
+All pass → the caller's next phase. **Any fails** → the self-repair loop (max 3 attempts). You change no source file yourself, also not a comment: the project's rules for code are not in your context. For each attempt:
 1. Collect the error output of every failed check.
 2. Launch a **repair agent**: `<AGENT>`, with `<ASKED>`; `<SCOPE>`; that output; the files changed so far; "Implementer Rules" 5 and 8; the caller's repair inputs; and: **"Fix ONLY these errors. Add no feature, no refactoring. Stay within the files listed. Do not commit."**
 3. Run "WIP Commit" (`repair attempt [M]/3`).
@@ -142,6 +144,9 @@ Read `.claude/commands/_code-review.md` now and follow it: the inputs of the **c
 - Build: PASS [or SKIP: no build command / batch mode]
 - Affected tests: PASS [or SKIP: none found / no runner]
 - Code review: [APPROVE / WARNINGS: (list) / addressed after review]
+
+**Not tested**: [the task's and the agents' `Not tested:` lines, or "none"]
+**Docs**: [the agents' `Docs:` lines, those marked `unverified` first]
 ```
 
 ## Memory

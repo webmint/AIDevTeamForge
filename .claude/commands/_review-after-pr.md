@@ -4,7 +4,7 @@ user-invocable: false
 ---
 # The Independent Review of a Finished Feature
 
-Read by the `/frg:conduct` conductor at the point its "Merge" section names, and for a check in the running app. `/frg:review-pr` runs in a separate session that did not see the work, in a temporary tree without the feature's spec, plan and run reports. Once per spec, unless the user asks for another: fixes and a PR update do not repeat it.
+Read by the `/frg:conduct` conductor at the point its "Merge" section names, and for a check in the running app; by `/frg:light` at its end ("On the Light Path"). `/frg:review-pr` runs in a separate session that did not see the work, in a temporary tree without the feature's spec, plan and run reports. Once per spec, unless the user asks for another: fixes and a PR update do not repeat it.
 
 | | Before the push | After the pull request |
 |---|---|---|
@@ -73,6 +73,14 @@ cd "<dir>" && FORGE_CONDUCTOR=0 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "/fr
 When nothing is fixed, the conductor writes the lines itself: `git add` of that file, then `git commit -q --amend --no-edit` when HEAD is the closing runner's squash commit and on no remote (`git branch -r --contains HEAD` is empty), otherwise a commit of its own.
 
 Then **Current** goes on: before the push with "Merge", after the pull request `none`: the task run ends.
+
+## On the Light Path
+
+The same review, by the same keys. What differs:
+- **No conductor and no runners**: you do their steps. Before the push it runs after the squash; after the pull request there is a CI watch only when the user asks for one.
+- **The request** (before the push): `awk '/^## /{on=($0=="## Ticket"||$0=="## Task")} on&&!/^## /' specs/<feature>/light-plan.md`.
+- **Current** and "Parked": there is no ledger. Nothing is written before the review; after a break `<report>` and "Resume" say where it stands, and findings without an outcome under the plan's Findings are still to be asked.
+- **Fix**: in this session, by `/frg:light` → "After every change from here on". Before the push then `wip-commits.py squash workspace --feature specs/<feature> --again` (wrapper mode: the source too, as the closing runner's Inputs say); after the pull request "Update". The outcomes go under the plan's Findings and, for those left, into `reviews/accepted.md`, before that commit.
 
 ## A Check in the Running App
 

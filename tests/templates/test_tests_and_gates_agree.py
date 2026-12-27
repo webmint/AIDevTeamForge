@@ -98,6 +98,118 @@ class CannotBeTested(unittest.TestCase):
             self.assertIn('"Cannot be tested"', cites)
 
 
+class WhatGetsATest(unittest.TestCase):
+    MARK = "Not tested: <behaviour> - <reason>"
+
+    def test_the_section_says_what_belongs_and_when_to_stop(self):
+        text = read(COMMANDS, "_test-rules.md")
+        rule = text.split("## What gets a test\n", 1)[1].split("\n## ", 1)[0]
+        for item in ("1. **Loss**", "2. **Guard**", "3. **Level**", "4. **Together**", "5. **Proof**", "6. **Enough**"):
+            line(rule, item)
+        self.assertIn("fails when one side changes alone", line(rule, "2. **Guard**"))
+        self.assertIn("could only fail together with an existing one is not written", rule)
+        self.assertRegex(line(text, "**An unguarded behaviour.**"), r"one realistic wrong change .*a Warning .*never a Suggestion")
+
+    def test_enough_means_the_same_for_writer_and_reviewer(self):
+        """A reader that knows only the line repairs what the user decided to leave, or what nobody can miss."""
+        text = read(COMMANDS, "_test-rules.md")
+        self.assertRegex(line(text, "1. **Loss**"), r"the user sees at once needs neither a test nor a line")
+        enough = line(text, "6. **Enough**")
+        for sign in ("a test, a guard that exists, or a reason", self.MARK, '"none" the user approved'):
+            self.assertIn(sign, enough)
+        self.assertIn('"Enough" finds no reason', line(text, "**An unguarded behaviour.**"))
+        for reader in (line(read(CHECKLISTS, "test-lens.md"), "- Severity follows"), read(COMMANDS, "_final-review.md"),
+                       read(COMMANDS, "frg", "review-pr.md"), read(REPO, ".claude", "templates", "agents", "qa-engineer.template.md")):
+            self.assertRegex(reader, r"no test, guard or reason")
+        self.assertIn('that the reason of a "none" decision holds', read(COMMANDS, "frg", "fix.md"))
+
+    def test_a_pull_request_review_gets_the_rules(self):
+        phase = read(COMMANDS, "frg", "review-pr.md").split("## PHASE 5: Test Assessment\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`.claude/commands/_test-rules.md`", phase)
+        self.assertRegex(phase, r"no `Not tested:` lines here.*loses something")
+
+    def test_the_line_has_one_form_and_reaches_the_user(self):
+        """A script counts these lines, and an unshown one is an excuse nobody checks."""
+        for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-templates.md"):
+            self.assertIn(self.MARK, read(COMMANDS, name), name)
+        for name in ("_approval.md", "_code-review.md", "_review-report.md", "frg/plan.md", "frg/breakdown.md", "frg/implement.md", "_final-review.md"):
+            self.assertIn("`Not tested:`", read(COMMANDS, name), name)
+
+    def test_the_planning_commands_point_to_it(self):
+        for name in ("frg/plan.md", "frg/breakdown.md", "_implement-pipeline.md"):
+            self.assertIn('"What gets a test"', read(COMMANDS, name), name)
+
+    def test_no_item_asks_for_a_test_per_message_or_case(self):
+        lens = read(CHECKLISTS, "test-lens.md")
+        self.assertIn("One test may cover several", line(lens, "- **TL-19**"))
+        self.assertIn("one test may cover several", line(lens, "- **TL-20**"))
+        self.assertNotIn("its own committed test", lens)
+        self.assertRegex(line(lens, "- Severity follows"), r'A case that an item wants tested .*"What gets a test".*never a Suggestion')
+
+
+class OutsideFacts(unittest.TestCase):
+    MARK = "`Docs: <feature> @ <version> - <source> - <what it settles>`"
+
+    def test_the_line_has_one_form(self):
+        self.assertIn(self.MARK, read(COMMANDS, "_plan-templates.md"))
+
+    def test_the_plan_looks_a_fact_up_and_the_gate_asks_for_silent_ones(self):
+        rule = line(read(COMMANDS, "frg", "plan.md"), "A fact about a library, service or platform")
+        for sign in ("also of one already in the stack", "Refuted: the approach changes", "Nothing found: `unverified`", "`Docs:` line"):
+            self.assertIn(sign, rule)
+        self.assertRegex(line(read(CHECKLISTS, "plan-gate.md"), "- **PG-A05**"), r"`Docs:` line .*Silent claims count")
+        text = read(COMMANDS, "_approval.md")
+        self.assertIn("each outside fact marked `unverified`", text)
+        self.assertRegex(line(text, "- **Spec sections**"), r"`assumed, not asked`, `from code, not confirmed` or `unverified` marked as that")
+
+    def test_the_reviewers_judge_the_lines(self):
+        self.assertRegex(line(read(COMMANDS, "_code-review.md"), "1. The list of changed files"),
+                         r"no `Docs:` line or one marked `unverified` is a Warning that names what goes wrong")
+        self.assertRegex(line(read(COMMANDS, "_review-report.md"), "- Outside facts nobody confirmed"), r"`Docs:` line .*`unverified`")
+
+
+class BetterAlternative(unittest.TestCase):
+    def test_a_finding_needs_a_consequence_and_its_evidence(self):
+        """Without them the item asks for the reviewer's taste."""
+        for name, item in (("plan-gate.md", "PG-A20"), ("task-review.md", "TR-31")):
+            rule = line(read(CHECKLISTS, name), f"- **{item}**")
+            for sign in ("names the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands",
+                         "only different is no finding", "says `none` under this id"):
+                self.assertIn(sign, rule, item)
+
+    def test_the_final_review_asks_it_without_a_new_agent(self):
+        """The rule stands in Forge's own file: a project may have given the checklist's number to an item of its own."""
+        self.assertIn('"A Better Alternative" of `.claude/commands/_review-report.md`', line(read(COMMANDS, "_final-review.md"), '3. "A Better Alternative"'))
+        rule = read(COMMANDS, "_review-report.md").split("## A Better Alternative\n", 1)[1].split("\n## ", 1)[0]
+        for sign in ("the alternative, that consequence, and what shows it", "one the user took knowing the consequence stands", "only different is no finding"):
+            self.assertIn(sign, rule)
+
+
+class RulesFromTheCode(unittest.TestCase):
+    MARK = "`from code, not confirmed"
+
+    def test_specify_uses_them_marked_and_asks_on_a_contradiction(self):
+        text = read(COMMANDS, "_specify-checks.md")
+        rule = text.split("**Rules from the code.**", 1)[1].split("**Revision.**", 1)[0]
+        self.assertIn(self.MARK, rule)
+        for case in ("- the code contradicts itself", "- a document, an answer, a rule of the constitution or an Open Point", "- the request needs another outcome"):
+            line(rule, case)
+        self.assertIn("also when a rule happens to refuse the second try", rule)
+        self.assertIn('a business rule as "Rules from the code" says', text)
+        self.assertIn("or a business rule in the code decides it", line(text, "2. **Existing behaviour**"))
+
+    def test_the_mark_is_the_same_where_a_rule_is_written_and_shown(self):
+        for path in ((COMMANDS, "frg", "constitute.md"), (COMMANDS, "_approval.md"), (REPO, ".claude", "templates", "constitution.template.md")):
+            self.assertIn(self.MARK, read(*path), path[-1])
+        self.assertIn("approving the draft as a whole confirms none", read(COMMANDS, "frg", "constitute.md"))
+
+
+class EveryDomainIsUnfamiliar(unittest.TestCase):
+    def test_the_question_carries_the_consequence_and_the_source(self):
+        self.assertRegex(line(read(COMMANDS, "_specify-checks.md"), "**Asking.**"),
+                         r"Never ask whether the user knows a domain .*what follows from each option and names the source .*`unverified`")
+
+
 class LayersOwnType(unittest.TestCase):
     def test_the_exception_is_pasted_and_keeps_its_limits(self):
         """Without both limits the exception allows every copy of a type."""
@@ -118,7 +230,7 @@ class LayersOwnType(unittest.TestCase):
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
         for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md",
-                     "_implement-pipeline.md", "frg/implement.md", "frg/review.md", "frg/verify.md", "_fix-findings.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
+                     "_implement-pipeline.md", "frg/implement.md", "_final-review.md", "frg/verify.md", "_fix-findings.md", "frg/research.md", "_approval.md", "_specify-checks.md"):
             self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
 
 

@@ -96,6 +96,16 @@ class MapCase(unittest.TestCase):
 
 
 class EnforcementMapTests(MapCase):
+    def test_a_named_forge_command_counts_with_the_parts_it_reads(self) -> None:
+        """Forge moves steps from a command into a part; the project's map names the command."""
+        self.write(".claude/commands/frg/look.md", "Read _part.md")
+        self.write(".claude/commands/_part.md", "PHASE 4: Moved Check")
+        self.set_doc("| R-1 | `gate:PHASE 4: Moved Check` | |\n| R-2 | review-only | |")
+        section = {"doc": "rules.md", "heading": HEADING, "rulePattern": r"^\*\*(R-\d+)\.", "lintConfigs": ["lint.config"]}
+        for gate_files, found in (([".claude/commands/frg/look.md"], False), (["gates/*.md"], True)):
+            self.write_profile(enforcementMap={**section, "gateFiles": gate_files})
+            self.assertEqual("gate text `PHASE 4: Moved Check`" in self.run_check()[1], found, gate_files)
+
     def test_an_invalid_section_exits_2_without_a_traceback(self) -> None:
         # rulePattern without a capture group used to raise IndexError, a missing lintConfigs KeyError.
         section = {"doc": "rules.md", "heading": HEADING, "rulePattern": r"^\*\*R-\d+"}

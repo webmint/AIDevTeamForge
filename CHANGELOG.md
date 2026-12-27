@@ -5,6 +5,54 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.82.0] - 2026-12-27
+
+A task now runs in one session. You name it; an agent reads the code; Forge asks what only you can decide, one question at a time, tells the task back and recommends a way; you say yes to one page; then it builds, reviews and reports. The long way over spec, plan and task list stays for very large work, for work that runs while nobody is there, and whenever you ask for it.
+
+**After the update**: do the steps that `update.sh` lists at the end; one of them may be a sentence to paste into Claude Code. Close the open sessions and start new ones. The update needs `python3` and, for a full merge, a Forge copy with its whole git history.
+
+**What behaves differently without being asked for**: a named task goes to the light path in both delivery modes; agents that write or review code start with your constitution's rules in their context; the context guard counts from 250k tokens; Forge's rules stand in `.claude/rules/forge.md`, no longer in `CLAUDE.md`; `/frg:fix` takes bugs only.
+
+What was tried: four finished runs of the light path, with earlier drafts of its text, on three tickets of one project ($10 to $23, 55 to 105 minutes; blind readers found no serious defect). And one run of an almost final text to its end, on a large ticket of the same project (31 product files): $45, 142 minutes, 7 answers of a person. Type check, lint, build, interface and database tests passed; one of 1,162 browser tests failed, in a part the change does not touch. It ended under a budget ceiling: two findings rated Critical (a list of names and a rule, each written in two places) and one Warning stayed open, there was no second review, and the session did not repeat the browser tests after its last repairs. Most of what it showed about the path is repaired in this version; no finished run has used the repaired text. Two reviewers who did not know which way had made what put the work of a shorter text ($25, 105 minutes) first on this ticket, this run a close second and the full path third, with no serious defect in any: for a well-described ticket the extra cost is not yet justified by better code. Not tried live at all: the light path in wrapper mode, creating issues on GitHub, and `/frg:evaluate` as a whole command.
+
+### Added
+- **The light path, `/frg:light`.** One task in one session, on one page (`light-plan.md`). Two agents that did not write the plan check it; no code is written before your yes: hooks refuse the edit of a source file and its commit. The whole change then gets the same final review as on the full path, with a code review. It writes no spec and no task list, and runs no gates and no `/frg:verify`. After a compaction or in a new session it goes on from the page; a hook reminds the session after a compaction to read the page and the project's rules again. The changed files are compared with the list of files as you approved it; each file added later is listed with its reason. It always asks before it opens a pull request, also with `PR_APPROVAL` `auto`. See [the light path](docs/light-path.md).
+- **One door for named work.** Forge looks at what the ticket already has and goes on there. New work: text, colour and spacing are done at once; a bug goes to `/frg:fix`; everything else to `/frg:light`.
+- **The task is formed with you before a way is chosen.** You are asked about the purpose, the borders and what is costly to get wrong (data, money, access, contracts); other visible choices are listed by number for you to change; the rest is Forge's. "Do as you think" is an answer. You are told what stops the changed action today and what still will.
+- **One scale, by product files**: small up to 5, middle up to 25, large up to 60, very large above. Up to large the way is light. Very large work takes the full path, or is divided when something is missing that most of the rest builds on. The borders come from 1,024 merged pull requests of three projects. The count made beforehand is another, lower number: it named a median of just under half of the files changed in the end (16 tasks), so from 30 named files on work counts as very large.
+- **`/frg:evaluate`** sizes a list of tickets before anyone starts: S to XL or no size, the reason, what is unclear, what depends on what. Tried by its method, not as a command, on 106 finished tickets: it caught 15 of 20 large ones and called 9 of 64 small ones large. Large tickets described in one short line were missed, so such a ticket now gets no size and a question.
+- **The constitution's rules reach the agents.** When an agent that writes or reviews code starts, a hook adds the sections that govern its files, up to about 16,000 tokens (`FORGE_RULES_TOKENS`; `FORGE_RULES_INJECT=0` turns it off). In 338 earlier runs only 134 implementers had opened the file. In a small test the older of two models kept 25 of 40 rules when only told where they stand and all 40 when they were added; the newer one kept all either way. A section can name its folders with an `Applies to:` line. `rules-arrived.py` shows from a session's record whether the rules came.
+- **Three agents of Forge's own**: `scout` reads the code for a request, `spec-reviewer` checks specs, breakdowns and light plans, `runner` runs a whole phase for the conductor. A runner changes no source file; a hook refuses it. An agent of yours with one of these names stays, and Forge's is not installed.
+- **Library documentation is read once per task** for each library feature whose behaviour at run time the change relies on, and the source is named. A plan does the same for the outside facts it rests on; what could not be confirmed is marked `unverified` and shown to you.
+- **Two new questions for reviewers**: is there an alternative that avoids a named harmful result of the plan or the code? Does a plan change the constitution or `CLAUDE.md` without a permitted reason?
+- **Agents add nothing nobody needs**: no option, wrapper or helper without a criterion or a caller.
+
+### Changed
+- **What gets a test is decided by what would be lost.** Data, money, access and contracts are always guarded; a break that loses nothing is tested only when it is likely. A behaviour left without a test is listed with its reason (`Not tested:`), and you see the list.
+- **`/frg:fix` takes bugs with one cause, in however many files**; the limit of five files is gone. A repair that touches a contract, stored data, a permission or another module becomes a task of its own. A small change goes to `/frg:light`. Specs of the type "change" are no longer written.
+- **`/frg:research` uses the scout, forms the task with you and always commits its report**, except when you only wanted to know something. It lists open points with their source.
+- **`/frg:specify` and `/frg:plan` ask by what a wrong choice would cost.** What is costly to get wrong is asked; other choices stand under "Chosen without asking you". A business rule that only the code states is used and marked `from code, not confirmed`; a costly one that your request touches is asked, once. A question names what follows from each option instead of asking whether you know the subject.
+- **Your own choice is no finding.** The plan-gate no longer reports a decision that is put to you with its facts and costs. A breach of the constitution, lost data and missing access control still are.
+- **Too large work is offered to `/frg:decompose` or kept whole**; it is no longer cut into a first part and a rest.
+- **`/frg:decompose` can be started by the session** where a command says so, and creates issues on GitHub too, after your yes. Only your "accept" divides the work.
+- **The constitution and `CLAUDE.md` change rarely**: with your yes to the exact words, and never for one file or one feature. A list that only describes what exists is an example, so a new module of the same kind is no violation. (In a small test a needless objection came in 3 of 10 reviews before and in none of 10 after; real breaches were found every time.) The general rules of a new constitution are one line each.
+- **The context guard uses one limit, 250k tokens**: it warns at 187k and stops at 212k. Above 200k it used to fall silent. A light task is not stopped; it is told to bring its page up to date. New projects also get `autoCompactWindow` 285000. The setup wizard no longer asks for the window.
+- **`update.sh` compares your files with the text Forge really shipped.** Lines of yours stay and no conflict marks are left. Where both sides changed the same place, yours stays and the pair is put to you. What it changes is backed up, a stopped run can be repeated, and `--dry-run` shows the merge too. At the end there is one list and one question instead of many warnings.
+- **New items reach your checklists** even when their number is taken (they get one from 900 on). An item that resembles one of yours waits for your decision.
+- `spec-cost.py` knows the prices of Opus 5.6 and Sonnet 5.6.
+- Template version: 1.81.2 → 1.82.0
+
+### Fixed
+- **The enforcement-map check finds a rule that moved into a shared part** when the map names the command it belongs to.
+
+### For existing projects
+- **`FORGE_CONTEXT_WINDOW` above 250k** stays, and the update names it. Take it out unless you want the larger, dearer sessions. `autoCompactWindow` is only suggested.
+- **Forge's rules leave `CLAUDE.md`.** What you changed in them stays there and is put to you. Commit `.claude/rules/forge.md`, and write rules of your own into a file beside it.
+- **Your constitution is not touched.** Re-run `/frg:constitute` when you want `Applies to:` lines or shorter general rules; it changes nothing without your yes. Until then every section counts for every file, and a large constitution goes over the limit: the agent is told which sections were left out.
+- **A change spec that is not built** goes on with `/frg:light specs/<directory>`; one that is built goes on to `/frg:review`.
+- **Instructions of your own that name the old way** (a coordinator's text, a guard for certain agents) need a look: they may forbid the light path's agents or send every task to the full path.
+- An enforcement map that points at Forge rules in `CLAUDE.md` may fail its check now: the update's closing list says so.
+
 ## [1.81.2] - 2026-12-25
 
 Seven defects around a `/frg:fix` run over several findings and around the code review: most showed only after a crash, after a taken-back fix or in a batch.

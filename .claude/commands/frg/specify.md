@@ -1,6 +1,6 @@
 # /frg:specify — Feature Specification
 
-Turns a request that `/frg:research` has investigated into an unambiguous, reviewable spec for a feature or change.
+Turns a request that `/frg:research` has investigated into an unambiguous, reviewable spec: the full path (`/frg:light` needs none).
 
 ## Usage
 ```
@@ -28,11 +28,12 @@ A new spec, of any type, size or source, starts from the finished `/frg:research
    - `$ARGUMENTS` starts with a feature directory or its `research-report.md`, or asks to change the spec of a feature it names: that directory;
    - `$ARGUMENTS` is empty: the directory of the current `spec/<directory>` branch;
    - the directory of a ticket the request names (`.claude/storage-rules.md` → "Feature Directories");
-   - a directory without a `spec.md` whose report covers this request: its Request block states it, or after a split its `**This part**:` line does;
+   - a directory without a `spec.md` whose report covers this request: its Request block states it, or in a report from before 1.82.0 its `**This part**:` line does;
    - the directory of the current `spec/<directory>` branch, when it has a `spec.md`: ask whether the request revises that spec. No: a new feature, and it has no directory.
-2. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2.
-3. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in ("none" is an answer), in any language. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
-4. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
+2. **Divided** (a `**Scope**: divided` line in its spec or report; `.claude/storage-rules.md` → "Feature Size"): stop as that section says.
+3. **The directory has a `spec.md`**: this run revises that spec, with or without a report. Go on at 0.2. A change spec (`**Type**: change`, from before 1.82.0) that is not built: stop: "`/frg:light specs/<directory>` builds it."
+4. **It has none**: its `research-report.md` must be finished: a `**Request (verbatim)**` block that quotes a request, and the sections Summary, Codebase Findings and Constitution Constraints, each filled in ("none" is an answer), in any language. A report from before 1.39.0 that `$ARGUMENTS` names (`research/YYYY-MM-DD-<slug>.md`) counts the same way; its `**Topic**:` line may stand for the block.
+5. **No directory, or no finished report**: stop. Write nothing, ask nothing and offer no other way:
    ```
    ⛔ A spec starts from a research report, and there is none for this request. Run:
    /frg:research "<the request as given>"
@@ -51,7 +52,7 @@ Use `DEFAULT_BRANCH` from `.claude/project-config.json`. Only when it is missing
 
 ### 0.3: The Spec Branch
 
-Check out `spec/<directory>`, creating it from the current branch when it is missing. A report outside `specs/`: first name the directory and create its branch as `/frg:research` Phase 5 "If yes" items 1 and 2 say. The branch and the directory share the name, and the later commands find the feature by it.
+Check out `spec/<directory>`, creating it from the current branch when it is missing. A report outside `specs/`: first name the directory and create its branch as `/frg:research` Phase 2 item 1 and Phase 5 item 2 say. The branch and the directory share the name, and the later commands find the feature by it.
 
 ### 0.4: Audit Gate
 
@@ -91,14 +92,14 @@ Before doing ANY analysis, read these files for context:
 2. `.claude/memory/MEMORY.md` — past lessons and known pitfalls
 3. `CLAUDE.md` — project structure and commands
 4. `docs/architecture.md` (`DOCS_LAYOUT` set: where `project-docs.py places` says), and the documents related to the request: `python3 scripts/forge/project-docs.py index` prints one line per document of `docs/` with what it covers, its sources and entry points. `stale` means the code changed since: check it in the code. No documents: rely on the codebase analysis of Phase 3
-5. The research report of 0.1. Its `**This part**:` field, after a split, is the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale: bring the branch up to date (`git rebase <ref>`), then run `/frg:research` again. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
+5. The research report of 0.1; in a new session first `_task-forming.md` section 5. A `**This part**:` field (before 1.82.0) names the part this spec covers. Its `**Depends on**` field, when present, is constraints, not the request. Check it is not stale: after `git fetch origin` (a failed fetch is noted in the HARD GATE summary, and the diff runs against the ref as it is), run `git diff --name-only <Investigated at sha> <ref> -- <scoped paths>`, with `<ref>` = the first that resolves (`git rev-parse --verify -q`): the binding's `integrationRef` (wrapper mode, in the Source Root: its `sourceIntegrationRef` first), `origin/[DEFAULT_BRANCH]`, `[DEFAULT_BRANCH]`. Any output, or an error from the diff, means a merge touched the investigated area: do not use its findings (its Request block is still the request: record it), tell the user it is stale: bring the branch up to date (`git rebase <ref>`), then run `/frg:research` again. A report without an `**Investigated at**:` line counts as stale. **Autonomous mode**: write the stale report under the run report's `## HARD GATE notes` and go on with its Request block only.
 
 ## PHASE 1.5: Prior Art
 
 Answers "does the product already do this, or something that overlaps or contradicts it?" before the questions of Phase 2 are asked, because prior art changes them.
 
 1. **Search.** Start from a fresh research report's "Definitions and Copies" rows. Scan the feature docs related to the request (Phase 1 step 4) and search the search scopes for the request's concepts by name and meaning. The search scopes are `searchScopes` minus `generatedDirs` in `.claude/quality-profile.json` (`python3 scripts/forge/quality_profile.py scopes` prints them; the source directories when unset).
-2. **Pick 0-5 candidates by meaning**: code or documented behaviour that the request needs, extends, re-specifies or may contradict.
+2. **Pick the candidates by meaning**: each piece of code or documented behaviour that the request needs, extends, re-specifies or may contradict.
 3. **Open only the candidates.** Read the entry point's declaration and doc comment, and the candidate's section of its feature doc. When the spec may change shared behaviour, search the scopes for its callers.
 4. **Record** the section "2a. Prior art" (template below): one row per candidate. A candidate that is unrelated after reading is listed as such. "None: no candidate for <need>; searched <scopes and terms>, read <docs>" is a valid entry.
 
@@ -106,13 +107,9 @@ Prior art is behavioural: it records what the product already does and whether t
 
 ## PHASE 1.6: Spec Type
 
-Read `.claude/commands/_specify-checks.md` → "Small Change" and apply it. Then set the type:
+### Spec type: feature or structural
 
-### Spec type: feature, structural or change
-
-A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change goes through a change spec or its own feature spec) or stays a feature spec.
-
-A spec is a **change** spec when the user chose it at the small-change check above. Its Current State is Now, quoted from the code; its acceptance criteria are After; its Affected Areas lists the files. It runs no gate (`_independent-gate.md`), no `/frg:plan` and no `/frg:breakdown`, and no Size Check: once approved, `/frg:fix` builds it, then `/frg:review`, `/frg:verify` and `/frg:finalize` run as for any spec.
+A spec is **structural** when it preserves behaviour: it extracts a single source for a concept, adds a seam, or adds a machine check, and no acceptance criterion describes new or changed user-facing behaviour. Every other spec is a **feature** spec. A change that also alters behaviour is split (the behaviour change is a task of its own) or stays a feature spec.
 
 A structural spec runs a lean pipeline (`_independent-gate.md` → "When It Runs"): fewer plan-gate lenses and no breakdown-gate. Everything else runs as for a feature spec.
 
@@ -230,11 +227,11 @@ The acceptance criteria of a structural spec are invariants, each with the check
 - **Regression**: "the existing tests pass unchanged"; no test is weakened to pass.
 - A binding key that is unset uses the manual form: the AC names the search or the counting command itself, and the spec says so.
 
-Once the criteria are written, check the type again: a criterion that changes user-facing behaviour makes it a feature spec, or a split.
+Once the criteria are written, check the type again: a criterion that changes user-facing behaviour makes it a feature spec.
 
 ### Size Check
 
-A `**Format**: 2` feature or structural spec, once its criteria are written: run `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`, read `.claude/storage-rules.md` → "Feature Size" and apply it. The parts are the spec's behaviours (its `### 3.N` groups), in order.
+A `**Format**: 2` feature or structural spec, once its criteria are written: run `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`, read `.claude/storage-rules.md` → "Feature Size" and apply it. The parts are the spec's behaviours (its `### 3.N` groups). "Divide": as that section says; kept whole after that, go on with PHASE 4.5.
 
 ## PHASE 4.5: Independent Gate (spec-gate)
 
@@ -242,12 +239,11 @@ Read `.claude/commands/_independent-gate.md` and run the **spec-gate** on `specs
 
 ## PHASE 5: User Approval
 
-**HARD GATE**: The spec MUST be approved before proceeding to `/frg:plan` (a change spec: `/frg:fix`).
+**HARD GATE**: The spec MUST be approved before proceeding to `/frg:plan`.
 
 Read `.claude/commands/_approval.md` and run it: the user approves the spec by answering its items, one at a time, in both delivery modes (a `/frg:conduct` runner: its "Conductor Mode"). With the gate result, tell the user in words:
 - the spec's path and, for a `**Format**: 2` spec, its `## 1. Summary`;
 - each value the run picked within an answer or the request, with the answer it came from (its `Q-N` in brackets) or "the request";
-- after a Size Check split, each other request of the split as `/frg:research "<request>"`.
 
-Once approved, the user runs `/frg:plan` (a change spec: `/frg:fix specs/<KEY|NNN>-*`).
+Once approved, the user runs `/frg:plan`.
 

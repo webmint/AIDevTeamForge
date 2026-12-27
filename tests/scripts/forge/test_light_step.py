@@ -1,0 +1,269 @@
+"""Tests for scripts/forge/light-step.py (stdlib unittest; Python 3.9+).
+
+Run: python3 tests/scripts/forge/test_light_step.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+PAGE = """# a
+**Status**: Approved by user (2026-01-01)
+**Base**: {base} (start)
+**Not mine**: {mine}
+
+## Files
+### Step 1: orders can be read
+- src/orders.ts (changed) — x
+- `src/new/` (new) — x
+### Step 2: they are shown
+- web/**/*.vue (changed) — 3 places
+
+## Departures
+{departures}
+"""
+
+
+class LightStep(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        self.code = self.root
+        self.start(self.root)
+
+    def start(self, repo):
+        self.git(repo, "init", "-q")
+        for rel in ("src/orders.ts", "src/other.ts", "web/a/b.vue"):
+            self.write(rel, "one\n", repo)
+        self.git(repo, "add", "-A")
+        self.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+        self.base = self.git(repo, "rev-parse", "--short", "HEAD").strip()
+
+    def git(self, repo, *args):
+        return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True).stdout
+
+    def write(self, rel, text, root=None):
+        path = os.path.join(root or self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def run_it(self, *args, mine="none", departures="none", base=None):
+        self.write("specs/001-a/light-plan.md", PAGE.format(base=base or self.base, mine=mine, departures=departures))
+        os.makedirs(os.path.join(self.root, ".claude"), exist_ok=True)
+        return subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), *args, "--project", self.root],
+                              capture_output=True, text=True)
+
+    def check(self, **page):
+        done = self.run_it("check", "specs/001-a", **page)
+        return done.returncode, [line.split(": ", 1)[1] for line in done.stdout.splitlines() if line.startswith("outside")]
+
+    def test_files_folders_and_patterns_of_the_plan_are_inside(self):
+        for rel in ("src/orders.ts", "src/new/deep/a.ts", "web/a/b.vue", "web/top.vue", "docs/a.md", ".claude/x.md", "scripts/forge/x.py"):
+            self.write(rel, "one\ntwo\n")
+        self.assertEqual(self.check(), (0, []))
+        self.assertIn("planned: 3 files, changed: 4 files (4 product files), 6 added lines", self.run_it("check", "specs/001-a").stdout)
+
+    def test_product_files_are_counted_as_the_scale_does(self):
+        for rel in ("src/orders.ts", "src/new/a.test.ts", "src/new/README.md", "src/new/migrations/1.sql", "src/new/scripts/x.ts"):
+            self.write(rel, "two\n")
+        self.assertIn("changed: 5 files (1 product files)", self.run_it("check", "specs/001-a").stdout)
+
+    def test_a_file_outside_is_named_committed_or_not(self):
+        self.write("src/other.ts", "two\n")
+        self.git(self.root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
+        self.write("src/newer.ts", "x\n")
+        self.assertEqual(self.check(), (1, ["src/newer.ts", "src/other.ts"]))
+
+    def test_the_users_files_and_explained_ones_are_not_named(self):
+        self.write("src/other.ts", "two\n")
+        self.write("src/newer.ts", "x\n")
+        self.assertEqual(self.check(mine="src/other.ts", departures="- `src/newer.ts`: the reader needs it."), (0, []))
+        self.assertEqual(self.check(departures="- src/newer.ts.bak was dropped")[1], ["src/newer.ts", "src/other.ts"])
+
+    def test_in_a_wrapper_project_the_source_repository_is_compared(self):
+        source = os.path.join(self.root, "app")
+        os.makedirs(source)
+        self.start(source)
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "app"}))
+        self.write("src/orders.ts", "two\n", source)
+        self.write("src/other.ts", "two\n", source)
+        self.assertEqual(self.check(), (1, ["src/other.ts"]))
+        self.assertEqual(self.check(departures="- app/src/other.ts: needed"), (0, []))
+
+    def test_a_path_with_brackets_and_two_files_in_one_line_can_be_explained(self):
+        for rel in ("app/(shop)/[id]/page.tsx", "src/x.ts", "src/y.ts"):
+            self.write(rel, "x\n")
+        self.assertEqual(self.check(departures="- app/(shop)/[id]/page.tsx: needed\n- `src/x.ts` and (src/y.ts), both for the reader"), (0, []))
+
+    def test_a_files_heading_in_the_ticket_is_not_the_plan(self):
+        self.write("src/orders.ts", "two\n")
+        page = PAGE
+        try:
+            globals()["PAGE"] = page.replace("## Files", "## Ticket\nwords\n\n## Files\n- src/theirs.ts\n\n## Files", 1)
+            self.assertEqual(self.check(), (0, []))
+        finally:
+            globals()["PAGE"] = page
+
+    def test_a_changed_file_beside_a_project_in_a_larger_repository_is_named(self):
+        project = os.path.join(self.root, "app")
+        self.write("app/src/orders.ts", "x\n")
+        self.write("app/.claude/x", "x")
+        self.write("app/specs/001-a/light-plan.md", PAGE.format(base=self.base, mine="none", departures="none"))
+        self.write("src/other.ts", "two\n")
+        done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), "check", "specs/001-a", "--project", project], capture_output=True, text=True)
+        self.assertEqual((done.returncode, [line for line in done.stdout.splitlines() if line.startswith("outside")]), (1, ["outside the plan: ../src/other.ts"]), done.stderr)
+        for mine in ("../src/other.ts", "`src/other.ts`", "../src/", '"../src/"'):  # from the project, or as git names it
+            self.write("app/specs/001-a/light-plan.md", PAGE.format(base=self.base, mine=mine, departures="none"))
+            done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), "check", "specs/001-a", "--project", project], capture_output=True, text=True)
+            self.assertNotIn("outside", done.stdout, mine)
+
+    def files(self, *lines, **page):
+        """The check with these lines as the plan's files."""
+        whole = globals()["PAGE"]
+        self.addCleanup(globals().__setitem__, "PAGE", whole)
+        globals()["PAGE"] = whole[:whole.index("### Step 1")] + "\n".join(lines).replace("{", "{{").replace("}", "}}") + "\n\n" + whole[whole.index("## Departures"):]
+        try:
+            return self.run_it("check", "specs/001-a", **page)
+        finally:
+            globals()["PAGE"] = whole
+
+    def test_every_path_of_a_line_is_read(self):
+        for rel in ("a/1.vue", "a/2.vue", "a/3.vue", "b/x.md", "b/y.md", "c/one/z.ts", "db/20260101_new.sql", "Makefile", "app/(shop)/[id]/page.tsx", "with space/a b.ts"):
+            self.write(rel, "x\n")
+        done = self.files("- a/1.vue, a/2.vue and `a/3.vue` (changed) \u2014 the forms", "- b/{x,y}.md (new, by hand)", "- c/{one,two}/*.ts (new),",
+                          "  db/<timestamp>_new.sql (new) \u2014 made by a command", "- Makefile (changed): a target", "- app/(shop)/[id]/page.tsx (new) - x", "- `with space/a b.ts` \u2014 x")
+        self.assertEqual((done.returncode, "outside" in done.stdout, "cannot read" in done.stdout), (0, False, False), done.stdout + done.stderr)
+
+    def test_a_line_that_cannot_be_read_whole_is_named(self):
+        self.write("src/orders.ts", "two\n")
+        for line in ("- src/orders.ts and the tests of every file above (changed) \u2014 x", "- the two forms \u2014 x", "- src/orders.ts, other.ts (changed) \u2014 x",
+                     "- src/orders.ts (changed) \u2014 x; src/other.ts (changed) \u2014 y", "Also src/other.ts."):
+            done = self.files("- src/orders.ts (changed) \u2014 x", line)
+            self.assertEqual((done.returncode, done.stdout.count("cannot read")), (1, 1), line + done.stdout)
+            self.assertIn(line.lstrip("- "), done.stdout)
+        done = self.files("- src/orders.ts (changed) \u2014 as `src/other.ts` does", "The generated ones are not listed.")
+        self.assertEqual((done.returncode, "cannot read" in done.stdout), (0, False), done.stdout)
+
+    def test_two_unread_lines_are_two_lines(self):
+        done = self.files("- the first forms \u2014 x", "- the second forms \u2014 x", "- src/orders.ts \u2014 x")
+        said = done.stdout.splitlines()
+        self.assertEqual([line.split("): ")[1].split(" \u2014")[0] for line in said if line.startswith("cannot read")], ["the first forms", "the second forms"])
+        self.assertTrue(done.stdout.endswith("line of its own\n"), done.stdout)
+
+    def test_words_in_brackets_after_the_dash_are_no_second_entry(self):
+        for line in ("- src/orders.ts (changed) \u2014 a field (new), types (generated from the schema)", "* src/orders.ts (changed) \u2014 `read()` (changed)"):
+            done = self.files(line)
+            self.assertEqual((done.returncode, "cannot read" in done.stdout), (0, False), done.stdout)
+        for more in ("`src/other.ts` (new)", "src/deep/ (changed)"):
+            self.assertIn("a second entry", self.files("- src/orders.ts (changed) \u2014 x; " + more).stdout)
+
+    def test_a_star_bullet_is_no_pattern(self):
+        self.write("top.ts", "x\n")
+        self.assertIn("outside the plan: top.ts", self.files("* src/orders.ts (changed) \u2014 x").stdout)
+
+    def test_a_top_file_behind_a_path_gets_its_remedy_said(self):
+        self.assertIn("a file of the top folder on a line of its own", self.files("- src/orders.ts, package.json (changed) \u2014 x").stdout)
+
+    def commit_page(self, **page):
+        self.run_it("check", "specs/001-a", **page)
+        self.git(self.root, "add", "specs")
+        self.git(self.root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "page")
+        return self.git(self.root, "rev-parse", "--short", "HEAD").strip()
+
+    def with_page(self, old, new, call):
+        whole = globals()["PAGE"]
+        globals()["PAGE"] = whole.replace(old, new)
+        try:
+            return call()
+        finally:
+            globals()["PAGE"] = whole
+
+    def test_the_border_is_the_approved_plan_not_the_present_one(self):
+        self.with_page("Approved by user (2026-01-01)", "Open", lambda: self.commit_page())
+        approved = self.commit_page()
+        for rel in ("src/other.ts", "src/more.ts", "src/new/a.ts"):
+            self.write(rel, "two\n")
+        grown = ("- src/orders.ts (changed) \u2014 x", "- src/orders.ts (changed) \u2014 x\n- src/other.ts, src/more.ts (changed) \u2014 x")
+        self.with_page(*grown, lambda: self.commit_page())  # the page follows the change, committed
+        done = self.with_page(*grown, lambda: self.run_it("check", "specs/001-a", departures="- src/other.ts \u2014 the reader needs it"))
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn(f"compared with the plan approved in {approved}", done.stdout)
+        self.assertIn("\nadded since the approval: src/other.ts \u2014 the reader needs it\n", done.stdout)
+        self.assertIn("\noutside the plan: src/more.ts\n", done.stdout)
+        self.assertNotIn("src/new/a.ts", done.stdout)
+        closed = self.with_page("Approved by user (2026-01-01)", "Complete", lambda: self.with_page(*grown, lambda: self.run_it("check", "specs/001-a", departures="- src/{other,more}.ts \u2014 both read it")))
+        self.assertEqual((closed.returncode, "added since the approval: src/more.ts, src/other.ts <- src/{other,more}.ts \u2014 both read it" in closed.stdout), (0, True), closed.stdout)
+
+    def test_a_second_approval_draws_the_border_again(self):
+        self.commit_page()
+        self.with_page("Approved by user (2026-01-01)", "Open", lambda: self.commit_page())
+        self.write("src/other.ts", "two\n")
+        grown = ("- src/orders.ts (changed) \u2014 x", "- src/orders.ts (changed) \u2014 x\n- src/other.ts (changed) \u2014 x")
+        second = self.with_page(*grown, lambda: self.commit_page())
+        done = self.with_page(*grown, lambda: self.run_it("check", "specs/001-a"))
+        self.assertEqual((done.returncode, second in done.stdout, "added since" in done.stdout), (0, True, False), done.stdout)
+
+    def test_a_second_approval_on_another_day_counts_without_an_open_page_between(self):
+        first = self.commit_page()
+        self.write("src/other.ts", "two\n")
+        grown = ("- src/orders.ts (changed) \u2014 x", "- src/orders.ts (changed) \u2014 x\n- src/other.ts (changed) \u2014 x")
+        check = lambda: self.with_page(*grown, lambda: self.run_it("check", "specs/001-a"))
+        self.with_page(*grown, lambda: self.commit_page())  # the same approval: the list alone draws no border
+        self.assertEqual((check().returncode, first in check().stdout), (1, True))
+        second = self.with_page("(2026-01-01)", "(2026-01-02)", lambda: self.with_page(*grown, lambda: self.commit_page()))
+        self.with_page("(2026-01-01)", "(2026-01-02), noted", lambda: self.with_page(*grown, lambda: self.commit_page(departures="- x")))
+        done = check()
+        self.assertEqual((done.returncode, second in done.stdout), (0, True), done.stdout)
+
+    def test_without_an_approval_in_git_it_says_what_it_compared_with(self):
+        self.assertIn("no approved plan is committed: compared with the page as it stands", self.run_it("check", "specs/001-a").stdout)
+
+    def test_bad_input_is_said(self):
+        done = self.run_it("check", "specs/001-a", base="nothing")
+        self.assertEqual((done.returncode, "**Base**" in done.stderr), (2, True))
+        self.assertEqual(self.run_it("rules", "specs/001-a", "7").returncode, 2)
+
+    def test_the_rules_are_those_of_the_step_and_every_shared_part(self):
+        os.makedirs(os.path.join(self.root, ".claude", "commands"))
+        for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-checks.md", "_source-repo.md"):
+            shutil.copy(os.path.join(REPO, ".claude", "commands", name), os.path.join(self.root, ".claude", "commands"))
+        self.write("scripts/forge/rules-for.py", "import sys\nfiles = sys.argv[3:]\nprint('RULES FOR', *files)\nprint('## 2 General')\n"
+                   "if files == ['web/**/*.vue']:\n    print('## 3 Left out of the larger list for size')\n")
+        done = self.run_it("rules", "specs/001-a", "2")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, r"^\.claude/\.gate-logs/001-a-rules-2\.md: .*; read it to its end\n$")
+        self.assertIn("it holds every rule for step 1 and has new ones: read it to its end\n", self.run_it("rules", "specs/001-a", "1").stdout)
+        held = self.run_it("rules", "specs/001-a", "1").stdout  # one file for every step that the whole plan's rules hold
+        self.assertRegex(held, r"^\.claude/\.gate-logs/001-a-rules\.md: .*; it holds every rule for step 1: read it to its end, unless you have done so in this session since the last compaction\n$")
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules-1.md")))
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules-2.md"), encoding="utf-8") as handle:
+            rules = handle.read()
+        self.assertIn("RULES FOR web/**/*.vue\n", rules)
+        for sign in ("# Test Rules: What a Test Must Prove", "## Implementer Rules", "11. Add no option", "## Existing types"):
+            self.assertIn(sign, rules)
+        self.assertNotIn("## Reuse Section", rules)
+        self.run_it("rules", "specs/001-a")
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
+            self.assertIn("RULES FOR src/orders.ts src/new/ web/**/*.vue\n", handle.read())
+        long = "print('## 4 Long')\nfor n in range(1000):\n    print('rule', n, 'x' * 90)\n"
+        with open(os.path.join(self.root, "scripts", "forge", "rules-for.py"), "a", encoding="utf-8") as handle:
+            handle.write(long)
+        said = self.run_it("rules", "specs/001-a", "1").stdout
+        self.assertRegex(said, r"; it holds every rule for step 1 and has new ones: read it to its end\n")
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn(f"about {round(len(text) / 2500)}k tokens", said)
+        parts = [tuple(map(int, part.split("-"))) for part in said.split("in parts, by line: ")[1].strip().split(", ")]
+        lines = text.splitlines(keepends=True)
+        self.assertEqual((parts[0][0], parts[-1][1]), (1, len(lines)))
+        self.assertTrue(all(before[1] + 1 == after[0] for before, after in zip(parts, parts[1:])))
+        self.assertTrue(all(len("".join(lines[a - 1:b])) <= 50000 for a, b in parts), parts)
+
+
+if __name__ == "__main__":
+    unittest.main()

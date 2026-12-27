@@ -8,17 +8,22 @@ its usage (input + cache creation + cache read + output tokens).
 Main session only: a call made inside a subagent (the payload has an `agent_id`) is ignored. Its
 size would be the main session's, and Claude Code compacts a subagent by itself.
 
-Thresholds, as a share of the context window:
+A light task (`/frg:light`, light_task.py) is not stopped: its state stands in files. From the stop threshold on it is told to
+bring its page up to date and to go on; Claude Code compacts by itself. Not told while the page was written in the last ten
+minutes, or where Claude Code's own compaction is switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT, `autoCompactEnabled`): there it stops.
+
+Thresholds, as a share of the window:
 - >= warn (default 75 %): tell Claude to wind down: finish the current task or
   command, start nothing new (see .claude/commands/_multi-task-continuation.md,
   step c, "Context health").
 - >= stop (default 85 %): tell Claude to stop at the nearest safe point.
 
 Configuration (environment, e.g. the "env" block of .claude/settings.json):
-- FORGE_CONTEXT_WINDOW  context window in tokens (default 200000). When the
-  measured context is already larger, a 1,000,000-token window is assumed.
+- FORGE_CONTEXT_WINDOW  window in tokens (default 250000, whatever the model
+  could hold). A larger measured context changes nothing: the stop stays.
 - FORGE_CONTEXT_WARN / FORGE_CONTEXT_STOP  absolute token thresholds; they
-  override the percentages.
+  override the window. With only one set, the other keeps its proportion to it.
+A value may end in k or M (400k, 1M).
 
 Never fails the tool call: any error results in a silent exit 0.
 
@@ -33,32 +38,47 @@ import json
 import os
 import re
 import sys
+import time
 from typing import Optional, Tuple
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from light_task import open_page  # noqa: E402  (sibling module; path set above)
+
 TAIL_BYTES = 8 * 1024 * 1024
-DEFAULT_WINDOW = 200_000
-LARGE_WINDOW = 1_000_000
+DEFAULT_WINDOW = 250_000
+PHASE_BOUNDARY = 250_000
 WARN_SHARE = 0.75
 STOP_SHARE = 0.85
+PAGE_FRESH_SECONDS = 600
 
 
 def _env_int(name: str) -> Optional[int]:
-    value = os.environ.get(name, "").strip()
-    return int(value) if value.isdigit() else None
+    match = re.fullmatch(r"(\d+)([km]?)", os.environ.get(name, "").strip().lower().replace("_", "").replace(",", ""))
+    return int(match.group(1)) * {"": 1, "k": 1_000, "m": 1_000_000}[match.group(2)] if match else None
 
 
-def thresholds(tokens: int) -> Tuple[int, int]:
-    """Return (warn, stop) token thresholds for the measured context size."""
+def thresholds() -> Tuple[int, int]:
+    """Return the (warn, stop) token thresholds."""
     window = _env_int("FORGE_CONTEXT_WINDOW") or DEFAULT_WINDOW
-    if tokens > window:
-        window = max(window, LARGE_WINDOW)
-    warn = _env_int("FORGE_CONTEXT_WARN") or int(window * WARN_SHARE)
-    stop = _env_int("FORGE_CONTEXT_STOP") or int(window * STOP_SHARE)
-    return warn, stop
+    warn, stop = _env_int("FORGE_CONTEXT_WARN"), _env_int("FORGE_CONTEXT_STOP")
+    if not warn:
+        warn = int(stop * WARN_SHARE / STOP_SHARE) if stop else int(window * WARN_SHARE)
+        stop = stop or int(window * STOP_SHARE)
+    return warn, stop or int(warn * STOP_SHARE / WARN_SHARE)
+
+
+def phase_boundary() -> int:
+    """Return the size at which a conductor starts no further phase.
+
+    The warn threshold, but never above 250k for a window alone: older setup wizards wrote a 1M window.
+    """
+    warn = thresholds()[0]
+    own = _env_int("FORGE_CONTEXT_WARN") or _env_int("FORGE_CONTEXT_STOP")
+    return warn if own else min(warn, PHASE_BOUNDARY)
 
 
 def context_tokens(transcript_path: str) -> int:
-    """Return the context size of the latest main-session assistant turn, or 0."""
+    """Return the context size of the latest main-session assistant turn, or 0 (also when none followed a compaction)."""
     size = os.path.getsize(transcript_path)
     with open(transcript_path, "rb") as f:
         f.seek(max(0, size - TAIL_BYTES))
@@ -68,6 +88,8 @@ def context_tokens(transcript_path: str) -> int:
             entry = json.loads(raw)
         except ValueError:
             continue
+        if entry.get("subtype") == "compact_boundary" and not entry.get("isSidechain"):
+            return 0
         message = entry.get("message")
         if entry.get("type") != "assistant" or entry.get("isSidechain") or not isinstance(message, dict):
             continue
@@ -105,35 +127,64 @@ def report() -> int:
         return 1
     tokens = context_tokens(path)
     if not tokens:
-        print("context-guard: no usage entry in %s" % os.path.basename(path))
+        print("context-guard: no usage entry in %s (a new session, or one just compacted)" % os.path.basename(path))
         return 1
-    warn, stop = thresholds(tokens)
-    print("main-session context ~%dk tokens (%s) - transcript %s; warn %dk, stop %dk"
-          % (round(tokens / 1000), format(tokens, ","), os.path.basename(path), warn // 1000, stop // 1000))
+    warn, stop = thresholds()
+    print("main-session context ~%dk tokens (%s) - transcript %s; warn %dk, stop %dk; phase boundary %dk"
+          % (round(tokens / 1000), format(tokens, ","), os.path.basename(path), warn // 1000, stop // 1000, phase_boundary() // 1000))
     return 0
 
 
-def message_for(tokens: int) -> Optional[dict]:
-    """Return the hook output for this context size, or None below the warn threshold."""
-    warn, stop = thresholds(tokens)
+def compacts_by_itself() -> bool:
+    """Whether Claude Code compacts on its own: neither variable switches it off, nor `autoCompactEnabled` in the highest
+    settings file that sets it (local, project, user; managed settings and `--settings` are not seen)."""
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    user = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    for path in (os.path.join(project, ".claude", "settings.local.json"), os.path.join(project, ".claude", "settings.json"),
+                 os.path.join(user, "settings.json")):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                value = json.load(handle).get("autoCompactEnabled")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(value, bool):
+            if not value:
+                return False
+            break
+    return not any(os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on") for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"))
+
+
+def light_message(k: int, page: Tuple[str, str, str]) -> Optional[dict]:
+    """What a light task is told in place of the stop."""
+    closed = "\n**Status**: Complete" in page[2]  # everything is committed
+    if closed or time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS:
+        return None
+    text = ("CONTEXT GUARD: main-session context ~%dk tokens now (void after a compaction); Claude Code compacts it by itself soon. Bring specs/%s/light-plan.md up to "
+            "date now (**Next** with what is half done, Answers, Departures, Findings), commit, and work on. Do not stop, and do not "
+            "ask the user for /compact or a new session." % (k, page[0]))
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+
+
+def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None) -> Optional[dict]:
+    """Return the hook output for this context size, or None below the warn threshold; `page`: the light task under way."""
+    warn, stop = thresholds()
     if tokens < min(warn, stop):
         return None
     k = round(tokens / 1000)
-    assumed = "" if _env_int("FORGE_CONTEXT_WINDOW") or _env_int("FORGE_CONTEXT_STOP") else (
-        " (Window assumed 200k. If this session's window is larger, this threshold is too low: tell the user"
-        " to set FORGE_CONTEXT_WINDOW in the env block of .claude/settings.json and ask whether to continue.)")
+    if page and compacts_by_itself():
+        return light_message(k, page) if tokens >= stop else None
     if tokens >= stop:
         text = ("CONTEXT GUARD: main-session context ~%dk tokens (stop at %dk). "
                 "STOP at the nearest safe point: finish only the current atomic step, leave the tree "
                 "consistent (WIP commit or checkpoint), update .claude/session-state.md (a conductor: "
                 "its ledger, .claude/delivery-status.md), then stop and "
-                "tell the user to run /compact (or /clear) and resume. Do not start a new task or command." % (k, stop // 1000) + assumed)
+                "tell the user to run /compact (or /clear) and resume. Do not start a new task or command." % (k, stop // 1000))
         return {"systemMessage": "Context ~%dk tokens - stop requested (limit %dk)." % (k, stop // 1000),
                 "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
     text = ("CONTEXT GUARD: main-session context ~%dk tokens (stop at %dk). "
             "Wind down: finish the current task or command, do not start a new one, then follow "
             "step c, \"Context health\" in .claude/commands/_multi-task-continuation.md."
-            % (k, stop // 1000) + assumed)
+            % (k, stop // 1000))
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
 
 
@@ -144,7 +195,7 @@ def main() -> None:
     path = payload.get("transcript_path")
     if not path or not os.path.isfile(path):
         return
-    out = message_for(context_tokens(path))
+    out = message_for(context_tokens(path), open_page(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd(), ("Open", "Approved", "Complete")))
     if out:
         print(json.dumps(out, ensure_ascii=False))
 

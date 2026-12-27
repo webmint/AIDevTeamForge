@@ -129,11 +129,13 @@ class PricesTests(SpecCostCase):
         self.assertTrue(prices["source"].startswith("https://"))
 
     def test_shipped_rates_of_the_models_forge_runs(self) -> None:
-        # Pinned from the claude-api skill (2026-11-13). Regression: Sonnet 5.5 cache reads were priced at $0.20.
+        # Pinned from the pricing page (2026-12-26). Regression: Sonnet 5.5 cache reads were priced at $0.20.
         with open(sc.DEFAULT_PRICES, encoding="utf-8") as handle:
             models = json.load(handle)["models"]
         rates = ("input", "output", "cache_write_5m", "cache_write_1h", "cache_read")
         expected = {
+            "claude-sonnet-5-6": (2.0, 10.0, 2.5, 4.0, 0.1),
+            "claude-opus-5-6": (4.0, 20.0, 5.0, 8.0, 0.2),
             "claude-sonnet-5-5": (2.0, 10.0, 2.5, 4.0, 0.1),
             "claude-opus-5-5": (4.0, 20.0, 5.0, 8.0, 0.2),
             "claude-haiku-5-5": (0.1, 0.5, 0.125, 0.2, 0.01),

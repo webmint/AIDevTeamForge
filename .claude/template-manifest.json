@@ -1,8 +1,8 @@
 {
-  "version": "1.81.2",
+  "version": "1.82.0",
   "description": "Manifest for AIDevTeamForge update system",
   "templateOwned": {
-    "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/ belongs to the project.",
+    "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/, and every other file in .claude/rules/, belongs to the project.",
     "patterns": [
       ".claude/commands/frg/breakdown.md",
       ".claude/commands/frg/constitute.md",
@@ -21,6 +21,8 @@
       ".claude/commands/frg/review-pr.md",
       ".claude/commands/frg/audit.md",
       ".claude/commands/frg/decompose.md",
+      ".claude/commands/frg/evaluate.md",
+      ".claude/commands/frg/light.md",
       ".claude/commands/frg/finalize.md",
       ".claude/commands/_recovery.md",
       ".claude/commands/_agent-assignment.md",
@@ -30,6 +32,12 @@
       ".claude/commands/_review-after-pr.md",
       ".claude/commands/_review-pr-config.md",
       ".claude/commands/_review-report.md",
+      ".claude/commands/_final-review.md",
+      ".claude/commands/_door.md",
+      ".claude/commands/_light-plan.md",
+      ".claude/commands/_scout.md",
+      ".claude/commands/_task-forming.md",
+      ".claude/commands/_light-close.md",
       ".claude/commands/_second-pass.md",
       ".claude/commands/_serious-defect.md",
       ".claude/commands/_project-docs.md",
@@ -40,10 +48,12 @@
       ".claude/commands/_writing.md",
       ".claude/commands/_plan-checks.md",
       ".claude/commands/_plan-templates.md",
+      ".claude/commands/_research-report.md",
       ".claude/commands/_specify-checks.md",
       ".claude/commands/_test-rules.md",
       ".claude/commands/_verify-issues.md",
       ".claude/commands/_decompose-parts.md",
+      ".claude/commands/_decompose-tracker.md",
       ".claude/commands/_approval.md",
       ".claude/commands/_fix-change.md",
       ".claude/commands/_fix-docs.md",
@@ -51,8 +61,12 @@
       ".claude/commands/_implement-pipeline.md",
       ".claude/commands/_source-repo.md",
       ".claude/commands/frg/conduct.md",
+      ".claude/agents/runner.md",
+      ".claude/agents/scout.md",
+      ".claude/agents/spec-reviewer.md",
       ".claude/template-manifest.json",
       ".claude/storage-rules.md",
+      ".claude/rules/forge.md",
       ".claude/template-checksums",
       ".claude/hooks/forge/**",
       ".claude/templates/**",
@@ -72,7 +86,7 @@
       {
         "source": ".claude/templates/CLAUDE.template.md",
         "target": "CLAUDE.md",
-        "description": "CLAUDE.md template → project CLAUDE.md. Three-way merge preserves project overview, architecture, custom sections."
+        "description": "CLAUDE.md template → project CLAUDE.md. Three-way merge preserves project overview, architecture, custom sections. Forge's rules are not in it (.claude/rules/forge.md); tools/move_forge_rules.py takes them out of a CLAUDE.md made before they moved."
       }
     ]
   },

@@ -38,7 +38,7 @@ Every document has this header and these seven sections, in this order.
 **The header** answers a search, one line per field:
 - **Covers**: one sentence in the words a request would use: the domain concepts, their other names in the project, the screens and roles.
 - **Sources**: the files and directories (ending in `/`) whose change can make the document wrong, as few and as narrow as that allows; never the whole source root.
-- **Entry points**: the up to eight symbols, routes or commands other code or people start from, or `none`.
+- **Entry points**: the symbols, routes or commands other code or people start from, or `none`.
 - **Checked**: written only by the script (below).
 
 **The sections**:

@@ -44,11 +44,11 @@ These take the longest and need no document, so they run while your context is s
 Check if `specs/[feature]/review.md` exists.
 
 - **If found**: read the review report and extract:
-  `python3 scripts/forge/code-state.py since specs/[feature]/review.md --base <base>`: `same`: its findings hold as written, except as item 4 says. Otherwise read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history. A finding that `reviews/accepted.md` calls not true and that still stands in the report was checked by nobody yet: give it to the **code-reviewer** as an open claim (`frg/review.md` → "Open claims"; `confirmed` stays an issue); never decide it yourself. One `known, left by the user` is no issue, nor is what stands under "In older code".
+  `python3 scripts/forge/code-state.py since specs/[feature]/review.md --base <base>`: `same`: its findings hold as written, except as item 4 says. Otherwise read each finding's code as it is now first. Gone: "fixed after review", not an issue. Its `## Fixed since an earlier review` is history. A finding that `reviews/accepted.md` calls not true and that still stands in the report was checked by nobody yet: give it to the **code-reviewer** as an open claim (`_final-review.md` → "Open claims"; `confirmed` stays an issue); never decide it yourself. One `known, left by the user` is no issue, nor is what stands under "In older code".
   1. **Security findings**: Critical or High → a Critical issue in Phase 5's "Issues Found"; Medium → Warning, Info → Info.
   2. **Performance findings**: in the report's "Review Findings". High → a Warning issue.
   3. **Test assessment**: include verdict (ADEQUATE/GAPS FOUND) in the report. Keep each gap's severity (Suggestion as Info; none given: Warning), after reading the test as it is now: a gap that is closed (the criterion has a test that would fail) is fixed after review.
-  4. **Adoption, Structural Check, Comment and Document Truth** (`/frg:review` 4.5–4.7): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with its `<base>`, also with `same`: `plan.md` or `accepted.md` may have changed. Their result now counts, not the report's: rate it as 4.6 does. One that says its key is unset or `not checked` decides nothing: the report's findings of that step stand (with `same` as written; otherwise read at file:line, as below). For each Critical or Warning listed under Adoption Check or Comment and Document Truth, unless `same`, read its file:line; gone: fixed after review. The others: the same severity under Issues Found, none for what the report or `accepted.md` now lists as accepted or kept by the user's answer. Follow-ups are not issues.
+  4. **Adoption, Structural Check, Comment and Document Truth** (`_final-review.md` 4.5–4.7): re-run the four commands of 4.6 (steps 1, 2, 3, 5) with its `<base>`, also with `same`: `plan.md` or `accepted.md` may have changed. Their result now counts, not the report's: rate it as 4.6 does. One that says its key is unset or `not checked` decides nothing: the report's findings of that step stand (with `same` as written; otherwise read at file:line, as below). For each Critical or Warning listed under Adoption Check or Comment and Document Truth, unless `same`, read its file:line; gone: fixed after review. The others: the same severity under Issues Found, none for what the report or `accepted.md` now lists as accepted or kept by the user's answer. Follow-ups are not issues.
 - **If not found**: warn and proceed:
   ```
   ⚠️ No review report found. Run `/frg:review` first for a complete verdict.
@@ -97,7 +97,7 @@ No `.claude/agents/ac-verifier.md`: code-reading mode (3.3-fallback). Otherwise 
 8. What the user made ready or handed over (their message; a runner's Inputs), verbatim: a sign-in, an account, a running server, "you check it"
 9. Instruction: "Verify each AC item. For items you cannot verify via browser/API, fall back to reading the changed files listed below."
 
-Add only facts to the prompt (`CLAUDE.md` → "Prompts for Agents").
+Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents").
 
 **A value still to be given** (an open question of the spec, or a plan row, that is the user's to give): a criterion that needs the value itself is MANUAL, its reason the value and its setting. An app that does not start without it is no bug: start it with a test value, for the check only, and check the other criteria so.
 
@@ -255,11 +255,11 @@ git add specs/[feature]/verification.md specs/[feature]/spec.md [specs/[feature]
 
 ## PHASE 8: Present Results
 
-Show the user the verification report and recommend next action, in words (`CLAUDE.md` → "Talking to the User"):
+Show the user the verification report and recommend next action, in words (`.claude/rules/forge.md` → "Talking to the User"):
 
 - If APPROVED: "All acceptance criteria are met and integration checks pass. Next: run `/frg:finalize` to write the feature summary, generate docs and squash." Name each defect in older code (security and data first), each Warning left open and each MANUAL criterion ("check by hand: …"), one line each. Autonomous mode: put each under `## For the register` in the run report, with its severity.
 - If NEEDS WORK: "Found [N] issues. Details in the verification report above." Then proceed to Phase 9.
-- If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new feature: `/frg:research` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
+- If REJECTED: "The spec itself needs revisiting: [the fundamental problem, or the included intent surface the spec does not cover]. This feature stays as built and its report says why. Start the rework as a new task: `/frg:light` with a request that names this feature and `specs/<directory>/verification.md`." Its tasks are done, so `/frg:plan` and `/frg:breakdown` are not re-run here. Autonomous mode: return `blocked` with `blockers: STOP 6 (verify rejected: <the problem>)`.
 
 ## PHASE 9: Issue Report (if NEEDS WORK)
 

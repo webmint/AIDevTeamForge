@@ -1,6 +1,6 @@
 # AIDevTeamForge
 
-A development workflow for Claude Code. You install it into your project, and Claude works like a small team: it researches the request, writes a spec, plans, splits the work into tasks, builds each task with a specialised agent, reviews and verifies the result. You approve each spec, plan and task list before work goes on.
+A development workflow for Claude Code. You install it into your project, and Claude works by its rules: it reads the code, asks you what is open, writes a plan, has it checked, builds after your yes and has the result reviewed by specialised agents. Large or unattended work can take a longer path with a spec, a plan and tasks.
 
 It works on existing codebases and on new, empty projects.
 
@@ -28,15 +28,19 @@ Then open the project in Claude Code and run, once (every Forge command starts w
 /frg:onboard       # existing projects only: writes docs/ about your codebase
 ```
 
-Then start your first feature. In conductor mode (the wizard's default), open a new session and just say what you want, or name the ticket:
+Then open a new session and just say what you want, or name the ticket:
 
 ```
 add CSV export to the reports page
 ```
 
-In manual mode, run the steps yourself, starting with `/frg:research "what you want to build"`.
+## How a task goes
 
-## Building a feature
+A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, Forge asks you one question at a time, tells the task back with its reach and the way it recommends, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. For very large work it recommends the full path, or dividing it. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
+
+## The full path
+
+It runs when you ask for it, or when nobody is there to answer:
 
 ```
 /frg:research → /frg:specify → /frg:plan → /frg:breakdown → /frg:implement → /frg:review → /frg:verify → /frg:finalize
@@ -45,7 +49,7 @@ In manual mode, run the steps yourself, starting with `/frg:research "what you w
 
 | Command | What it does |
 |---------|--------------|
-| `/frg:research "idea"` | Finds what already exists: code, definitions, copies, a linked issue. Every spec starts from its report. |
+| `/frg:research "idea"` | Finds what already exists (code, definitions, copies, a linked issue) and the points such work leaves open. Every spec starts from its report. |
 | `/frg:specify` | Writes the spec with acceptance criteria. Asks you the decisions no source answers. **You approve.** |
 | `/frg:plan` | Technical plan: architecture, data, contracts. Asks you the open technical choices. **You approve.** |
 | `/frg:breakdown` | Ordered small tasks, each with an agent and what it expects and produces. **You approve.** |
@@ -56,17 +60,17 @@ In manual mode, run the steps yourself, starting with `/frg:research "what you w
 
 Before you approve a spec or a plan, a separate agent reviews it against a checklist, and you get a plain-language version of it plus a few questions to answer one at a time.
 
-**Small change?** If `/frg:specify` sees that the change is small (up to 5 files and two layers, no new module, table, endpoint or dependency), it offers a short path: `/frg:fix` builds it, then `/frg:review`, `/frg:verify`, `/frg:finalize`.
-
 ## Other commands
 
 | Command | Use it for |
 |---------|------------|
-| `/frg:fix "bug or small change"` | A small bug or change (1–5 files). Also `/frg:fix bugs/003-name.md` from the bug list. |
+| `/frg:light "task"` | New or changed behaviour, in one session. Runs by itself when you name a task. |
+| `/frg:fix "bug"` | A bug with one cause. Also `/frg:fix bugs/003-name.md` from the bug list. |
 | `/frg:review-pr 42` | Strict review of a pull request that had no spec; `main...my-branch` reviews local commits. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |
 | `/frg:audit` | Adversarial review of the whole codebase. With the audit gate on, due after every 3 merged features. In `advisory` mode (`auditGate.mode`) the reasons are printed and no spec is refused. |
-| `/frg:decompose "big idea"` | Splits a request too big for one feature into tickets (optionally in Jira). |
+| `/frg:decompose "big idea"` | Divides a request too big for one piece of work into parts, and creates them as Jira or GitHub issues after your yes. Forge also offers it when a request turns out too large. |
+| `/frg:evaluate PROJ-1 PROJ-2` | Sizes a backlog before anyone starts: size, reason, likely path, open questions, dependencies. Changes nothing. |
 | `/frg:report-bug "description"` | Saves a bug to `bugs/` for later. |
 | `/frg:refresh-docs` | Updates docs that went stale. |
 
@@ -74,10 +78,10 @@ Each command's full behaviour is in `.claude/commands/frg/<name>.md`.
 
 ## Conductor mode (the default)
 
-Choose "Conductor" in `/frg:setup-wizard` (its default). Then a session that is asked for work runs the whole flow above by itself, one agent per step, research first:
+Choose "Conductor" in `/frg:setup-wizard` (its default). Then the full path runs by itself, one agent per step:
 
 ```
-fix the login timeout from issue 42   # any task or ticket: research to pull request
+/frg:conduct "add CSV export"         # one task, research to pull request
 /frg:conduct                          # resume, or take the next roadmap item
 ```
 
@@ -86,23 +90,25 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 ## What keeps the quality up
 
 - **Automatic checks**: type check, lint and affected tests after every task, the build and the full test suite once per wave. Failures go to a repair agent (up to 3 tries).
-- **Code review per task**, with a recorded review; a task cannot be committed without it.
+- **Code review per task** on the full path, with a recorded review; a task cannot be committed without it. A light task is reviewed whole at its end.
+- **No code before your yes** in a light task: a hook refuses it.
+- **Rules that arrive**: an agent that writes or reviews code starts with the constitution's rules for its files.
 - **Independent gates**: a fresh agent reviews each spec, plan and task list against `.claude/checklists/`.
 - **Reuse check**: agents look for existing code before writing new code; a duplicate is a Critical review finding.
 - **Test rules**: every test must fail if the feature were broken.
 - **Constitution**: project rules checked before every task.
 - **Comment truth**: comments and docs that the change made false are reported.
-- **Context guard**: long batches pause safely before Claude's context fills up.
+- **Context guard**: long batches pause safely before Claude's context fills up; a light task goes on by itself.
 
 ## Where things are saved
 
 ```
 specs/<KEY|NNN>-feature-name/   # everything for one feature
-  research-report.md  spec.md  history.md  plan.md  tasks/  gates/  reviews/  review.md
+  light-plan.md  research-report.md  spec.md  history.md  plan.md  tasks/  gates/  reviews/  review.md
   verification.md  summary.md  escapes.md  runs/
 bugs/                           # bug reports
 audits/                         # /frg:audit reports and the open-findings register
-decompositions/                 # /frg:decompose ticket trees
+decompositions/                 # /frg:decompose ticket trees, /frg:evaluate sizes
 ```
 
 A feature directory uses the ticket key when there is one (`PROJ-1305-user-report`, `GH-123-user-report`), otherwise a number (`001-user-report`). Full rules: `.claude/storage-rules.md`.
@@ -116,12 +122,12 @@ When the template gets a new version, update a project that already uses it:
 ./update.sh /path/to/your-project             # apply
 ```
 
-Your own work is kept:
+Your own work is kept, and every file is copied to `.claude/.update-backup/` before it changes:
 
 | Files | On update |
 |-------|-----------|
-| Commands, Forge scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. A file you edited is backed up first to `.claude/.update-backup/`. |
-| `CLAUDE.md`, agents | Merged: template changes applied, your edits kept. |
+| Commands, Forge's rules (`.claude/rules/forge.md`), scripts and hooks (`scripts/forge/`, `.claude/hooks/forge/`) | Replaced. |
+| `CLAUDE.md`, agents | Merged: template changes applied, every line of yours kept. |
 | `constitution.md`, memory, specs, docs | Never touched. |
 | `project-config.json` | Missing keys are added, only after you confirm. |
 | `quality-profile.json` | Kept, apart from renamed command paths. |
@@ -130,7 +136,7 @@ Your own work is kept:
 | `.claude/checklists/` | Items still in the template's words are updated; yours are never touched. |
 | New template files | Copied only if missing. |
 
-Before applying, it shows the CHANGELOG entries between your version (`.claude/template-version`) and the new one. `update.sh` will not take a project back to an older Forge checkout unless you add `--force`.
+It ends with one short list of what is left for you, and one sentence to give Claude when something needs reading. What changed is in `CHANGELOG.md`. `update.sh` will not take a project back to an older Forge checkout unless you add `--force`.
 
 ## Wrapper mode (client projects)
 
@@ -154,7 +160,8 @@ After `/frg:setup-wizard` you can edit:
 - `constitution.md` — your project's rules
 - `.claude/agents/*.md` — what each agent knows about your project
 - `.claude/checklists/*.md` — what the gates check (each can be turned off)
-- `CLAUDE.md` — workflow settings; put your own rule on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
+- `CLAUDE.md` — the facts only your project knows; put your own text on its own line, never inside a Forge line ([why](docs/install-update-files.md#three-way-merge-for-agents-and-claudemd))
+- `.claude/rules/<topic>.md` — your own process rules, in files of your own; `forge.md` beside them is Forge's and is replaced on update
 
 ## More
 

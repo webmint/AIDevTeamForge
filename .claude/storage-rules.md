@@ -21,10 +21,12 @@ audits/
 
 decompositions/
   YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed
+  YYYY-MM-DD-evaluation.md             # Sizes and likely paths of a backlog (/frg:evaluate) — dated, not auto-committed
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
-    research-report.md             # Research report (/frg:research), written when the directory is created
+    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only research-report.md, review.md, reviews/ and summary.md
+    research-report.md             # What the code says about the request, by the agent scout (/frg:light, /frg:research)
     spec.md                        # Feature specification (/frg:specify)
     history.md                     # Request and the user's answers, word for word (Format 2 specs; /frg:specify, /frg:verify); append-only
     plan.md                        # Technical implementation plan (/frg:plan)
@@ -66,7 +68,7 @@ docs/
 - **The ticket**: the key of the request (the arguments, or the roadmap row in autonomous mode), matched with `ISSUE_KEY_PATTERN` from `.claude/project-config.json` when it is set and `ISSUE_TRACKER` is not `none`. A match that names a standard, an algorithm or an encoding (`SHA-256`, `UTF-8`, `ISO-8601`), that the tracker does not know, that only names a built feature to rework, or that stands only inside a file the request names or in its path, is not a key. One feature has exactly one ticket: when the request holds several keys, ask which one names the feature; a remediation request (`/frg:specify` 0.4) takes the first issue it names, unasked. **Autonomous mode** (`_autonomous-mode.md`, point `ticket`): for any other request never chosen: return `blocked (user gate ticket)` with the keys found, before creating anything. No key: the number form.
 - **The key in names**: in directory and branch names a GitHub key `#123` is written `GH-123` (`specs/GH-123-user-report/`): a `#` in a path starts a shell comment. Every other key is written as the tracker writes it. Text keeps the tracker's form (`#123` in a spec, a commit message, a PR description).
 - **The spec branch** is `spec/<directory name>`.
-- **Created by** `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it.
+- **Created by** `/frg:light`, or by `/frg:research` when it saves its report. An existing directory of the same ticket (its name starts with `<KEY>-` in the form above, or, for a directory made before 1.47.0, with the GitHub key as written: `#123-`) is that feature: reuse it, unless it is finished (a `summary.md`): then a new request gets a directory of its own beside it, with another feature name, and names the old one in its request.
 - Existing directories keep their names; both forms are valid everywhere.
 - Feature name part: lowercase kebab-case, 2-4 words
 
@@ -83,28 +85,26 @@ docs/
 
 ## Feature Size
 
-A large spec is a strong signal that the work should be split into several features. There are no word limits and no hard stop.
+The net of `/frg:specify` for a request that came through too large. Before that the way is chosen while the task is formed (`_task-forming.md` section 3), with the same record. No word limits, no hard stop: a signal leads to one question.
 
 | Kind of spec (`**Type**:`) | Signal |
 |---|---|
 | Feature | `SCOPE_MIN_PARTS` (3) or more parts that can be delivered and checked separately, or more than `SCOPE_MAX_CRITERIA` (20) acceptance criteria |
 | Structural | more than `SCOPE_MAX_AREA_ROWS` (15) rows in "Affected Areas" (a row naming many files counts once), or `SCOPE_MIN_LAYERS` (3) or more layers at once (database, API, interface, another module) |
-| Change | none: a change spec has no Size Check (it passed the small-change signal, `_specify-checks.md` → "Small Change") |
 
-The thresholds are starting values, kept as constants in `scripts/forge/spec_lint.py`; the numbers here follow them. The script counts criteria and rows; the agent judges parts and layers.
+The thresholds are constants in `scripts/forge/spec_lint.py`. The script counts criteria and rows; the agent judges parts and layers.
 
-- **Where**: `/frg:research` after it shows its report, before the save question, on its estimate of the spec's parts, criteria and Affected Areas rows; `/frg:specify` once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded (the report's "Split" section, the spec's `**Scope**:` line) is not asked again.
-- **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec (at `/frg:research`, a request that names no behaviour change) whose signal is its layers, the parts are its layers.
-- **When a signal fires**: say which signals fired, with the numbers. With two or more parts, ask with `AskUserQuestion`: one option first, marked (Recommended), with its reason, then 1–2 other splits, and "keep it whole" with what that risks. The user decides; "keep it whole" is a valid answer. With fewer than two parts there is nothing to split along: say so with the signals, and ask whether to keep it whole (Recommended) or name a split.
-- **The recommended option**: two parts. This feature is a part that builds on no other part; among such parts, the one the most other parts build on, directly or through other parts; on a tie, the first in order. Every other part goes, in order, into one second request, which gets its own Size Check when it is researched.
-- **Autonomous mode** (`_autonomous-mode.md`, point `scope`): never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
-- **Recording the choice**: the options as offered, with the (Recommended) mark and its reason, each other request of a split written out, then the user's answer in the user's words. The intent check sees only this record, so a part it names is answered, not a new question.
-  - `/frg:research`: in the report's "Split" section.
-  - `/frg:specify`: a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record"), holding the same, and the header line `**Scope**: whole, <reason>` or `**Scope**: part 1 of <m>`, `<m>` being the number of requests the split makes (2 for the recommended option). A choice the report recorded is copied into that entry the same way, options and requests included.
-- **Split**: one feature directory, for the part kept now (this feature). The request is never rewritten.
-  - `/frg:research` saves the report for the part kept: its `**This part**:` field names that part, and its "Split" section lists the other requests of the split, each without this feature's ticket key.
-  - `/frg:specify` writes the spec for the part kept (the report's `**This part**:`), or cuts an existing spec down to it; the Out of Scope lines for the other requests name the `Q-N` answer. The run goes on.
-  - The run that took the answer returns the other requests to the user: in its final message, or, as an autonomous runner, under `follow-ups:`. Each starts as its own feature, with its own ticket when there is a tracker: `/frg:research "<request>"`.
+- **Where**: `/frg:specify`, once the criteria of a `**Format**: 2` spec are written, with `python3 scripts/forge/spec_lint.py scope specs/<KEY|NNN>-*`. A choice already recorded ("The record") is not asked again.
+- **The parts**: each command says where its parts come from. A part can be delivered and checked alone: a user can use it and see it work on its own (a document a user can create and save, not only create), never one step of a flow. A behaviour that constrains another (a failure case, a limit, a check, what happens when something is down) is not a part: it joins the part it constrains; any other item that cannot be delivered alone joins the part it builds on, or the earliest part when it builds on none. For a Structural spec whose signal is its layers, the parts are its layers.
+- **When a signal fires**: say which, with the numbers. With two or more parts, ask with `AskUserQuestion`: "divide it with `/frg:decompose`", naming the parts, or "keep it whole", each with what it brings and risks. Dividing is (Recommended) when `/frg:decompose` → "When to divide" holds, else keeping it whole; give the reason. The user decides. With fewer than two parts: say so with the signals, record "whole" and go on.
+- **Autonomous mode** (`_autonomous-mode.md`, point `scope`), two or more parts: never chosen: return `blocked (user gate scope)` with the signals that fired, their numbers and the options, the (Recommended) mark and its reason kept.
+- **Recording the answer**: the options as offered, then the user's answer in the user's words, as a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record").
+- **The record** is one line, in the header of the spec or the light plan, or of the report while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
+  - `**Scope**: whole, <reason>`: the request goes on.
+  - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts.
+  - `**Scope**: part 1 of <m>`: from before 1.82.0, also when that report's "Split" section holds the answer; the part goes on.
+- **"Divide"** decides nothing yet. `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
+- **A divided item is finished here; its parts are the work.** No command goes on with it: name the file and its parts, and stop (an autonomous runner returns `blocked (divided: <file>)`). A request for one of its parts is that part's own work. Only the user takes a division back: the line then says `whole`.
 
 ## Task File Format
 
@@ -165,6 +165,8 @@ Each task file (`specs/<KEY|NNN>-feature/tasks/NNN-title.md`) contains:
 **Contract**: Expects [X/Y verified] | Produces [X/Y verified]
 **Reuse checks**: [the agent's `Reuse check:` lines, one per new exported symbol, or "none"]
 **Suppressions**: [the agents' `Suppression:` lines, or "none"]
+**Not tested**: [the task's and the agents' `Not tested:` lines, or "none"]
+**Docs**: [the agents' `Docs:` lines]
 **Notes**: [as `.claude/commands/_writing.md` → "Tasks" says]
 ```
 
@@ -222,7 +224,8 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ## File Lifecycle
 
 ```
-/frg:research  → displays report in console; when saved (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
+/frg:light    → creates specs/<KEY|NNN>-name/ with light-plan.md, research-report.md and its spec branch; writes review.md, reviews/accepted.md and summary.md there, docs/, and squashes its commits
+/frg:research  → forms the task with the user on its report (`/frg:specify` needs it), creates specs/<KEY|NNN>-name/ and its spec branch and commits specs/<KEY|NNN>-name/research-report.md
 /frg:specify  → creates specs/<KEY|NNN>-name/spec.md (+ gates/spec-gate.md, spec-reader.md, spec-items.md; history.md for a Format 2 spec)
 /frg:plan     → creates specs/<KEY|NNN>-name/plan.md (+ research.md, data-model.md, contracts.md if needed; gates/plan-gate-<lens>.md, plan-reader.md, plan-items.md)
 /frg:breakdown    → creates specs/<KEY|NNN>-name/tasks/README.md, 001-xxx.md, 002-xxx.md, ... (+ gates/breakdown-check.txt, breakdown-gate.md)
@@ -231,9 +234,10 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:verify   → writes and commits specs/<KEY|NNN>-name/verification.md (the verify report); updates and commits spec.md's status and MEMORY.md; appends intent-check answers to the request record (history.md for a Format 2 spec); Phase 9 triage may create bugs/NNN-xxx.md
 /frg:finalize  → writes specs/<KEY|NNN>-name/summary.md (PR-ready feature summary, Phase 1.4) and specs/<KEY|NNN>-name/escapes.md and appends learned items to .claude/checklists/; squashes WIP commits, generates feature docs in docs/
 /frg:report-bug   → creates bugs/NNN-description.md
-/frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given); for a change spec (`**Type**: change`, no plan.md, no tasks/), writes the code and sets the spec In Progress
+/frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given)
 /frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
-/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed; standalone, not in workflow chain); with Jira, creates issues and their links after confirmation
+/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed); with a tracker, creates issues and their links after confirmation
+/frg:evaluate     → creates decompositions/YYYY-MM-DD-evaluation.md (not committed; standalone, not in workflow chain); changes nothing in the tracker
 /frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
 ```
 
@@ -242,8 +246,11 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 ### Spec Status (in spec.md header)
 - `Draft` — initial creation, not yet approved
 - `Approved` — user approved, ready for /frg:plan
-- `In Progress` — a change spec that `/frg:fix` has built and `/frg:verify` has not yet accepted; the spec of a feature with tasks stays `Approved` until then, and its task index shows the progress
+- `In Progress` — a change spec (`**Type**: change`, from before 1.82.0) that `/frg:fix` has built and `/frg:verify` has not yet accepted; the spec of a feature with tasks stays `Approved` until then, and its task index shows the progress
 - `Complete` — all acceptance criteria verified
+
+### Light Plan Status (in light-plan.md header)
+- `Open` — being read, asked or planned; `Approved by user (<date>)` — may be built; `Complete` — reviewed and closed, never written over; `Declined (<date>): <reason>` — the user said no; `Full path (<date>)` — `/frg:research` took it over. What follows from each: `.claude/commands/_door.md`. The `**Next**:` line names the step
 
 ### Plan Status (in plan.md header)
 - `Draft` — written or rewritten by /frg:plan, not yet approved
@@ -329,7 +336,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 
 ## Description
 
-[What is wrong — 1-3 sentences. Use behavioral description, not line numbers.]
+[What is wrong. Use behavioral description, not line numbers.]
 
 ## Expected Behavior
 
@@ -373,6 +380,35 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - `/frg:fix bugs/NNN-xxx.md` — reads the bug file, fixes the issue, updates status to Fixed; several bug files in one run too
 - Manual: user can edit the status directly if fixing outside the workflow
 
+## Constitution and CLAUDE.md
+
+Every run pays for both files, so they change rarely; an ordinary feature changes neither.
+
+**`constitution.md`** holds principles a reader applies to code not yet written, never an inventory of what exists. It changes only when:
+1. the user decides that a rule is added, changed or dropped (also on `/frg:constitute`);
+2. an approved direction contradicts a rule: the user chooses between changing the rule and changing the plan (autonomous mode: STOP 2);
+3. a business rule is confirmed by the user or by a binding source (law, contract), and it holds beyond the feature at hand;
+4. a layer, a technology or a structural decision of the project is replaced;
+5. the same defect has escaped in two or more features and no lint rule, type, test or script can catch it: propose the rule to the user.
+
+- **Wording**: always with the user's yes to the exact text. Reword the existing rule instead of adding one beside it; its id stays, and its Enforcement Map row follows.
+- **Never for**: a permission for one file; a list of files, functions, tables or types; a record of what a feature did; history, dates, ticket or spec ids; what a tool already checks (the Enforcement Map names the tool); general advice.
+- **An ordinary feature seems to need an amendment**: either the rule is too detailed (propose the principle behind it) or the plan breaks it (the user decides).
+- **Reason and date** go into the feature's `history.md`, when it has one, and the commit message, not into the constitution.
+
+**`CLAUDE.md`** holds the facts that only this project knows and every session needs. It changes only when:
+1. such a fact changed: the name, the stack, a build, test, lint or type-check command, the source root, the top-level structure (`.claude/project-config.json` gets the same value where it has the key);
+2. a placeholder left for "after scaffolding" can be filled (`/frg:finalize`);
+3. `/frg:setup-wizard` runs again, or `update.sh` merges a change of its template (Forge's rules are not in it: they are in `.claude/rules/forge.md`);
+4. the user asks for it.
+
+Never for: a lesson (`MEMORY.md`), a code rule (`constitution.md`), how Forge works (`.claude/rules/forge.md`), a process rule (below), a feature's result or history (`specs/`, `docs/`).
+
+**`.claude/rules/`** reaches every session and most agents as `CLAUDE.md` does, so it is paid for in the same way.
+- `forge.md` belongs to Forge: `update.sh` replaces it, nobody edits it.
+- A process rule of the project's own (how work runs here, not how code is written) goes, when the user asks for it, into a file of its own there, `.claude/rules/<topic>.md`; `update.sh` never touches that file. It adds to Forge's rules. Where it departs from one, it names the rule it replaces: Claude may follow either of two rules that contradict each other.
+- A rule for some files only starts with `paths:` frontmatter and loads when such a file is read or edited.
+
 ## Memory Entry Rules
 
 `.claude/memory/MEMORY.md` is read by most commands and many agents, so every byte in it is paid on every read. Commands that append to it follow these rules.
@@ -382,14 +418,14 @@ The ids that specs, plans, tasks and gate reports define and cite.
 - **Search before appending**: look for an entry on the same area and subject.
   - If the new observation corrects or supersedes it, rewrite that entry in place, with a new date. Never append a separate "Correction:" entry next to the old one.
   - If it repeats it, do not add it.
-- **No standing rules**: a rule that every run must follow belongs in `CLAUDE.md` or `constitution.md`, not in memory. Memory holds lessons, pitfalls and quirks.
-- **Size budget**: 25 KB. If the file is over budget after the append, say so in the command's final report: `MEMORY.md is N KB (budget 25 KB) — consolidate: merge duplicates, fold corrections, move standing rules out`. Do not consolidate it unasked.
+- **No standing rules**: memory holds lessons, pitfalls and quirks. A rule that every run must follow is proposed to the user, when "Constitution and CLAUDE.md" allows it.
+- **Size budget**: 25 KB. If the file is over budget after the append, say so in the command's final report: `MEMORY.md is N KB (budget 25 KB) — consolidate: merge duplicates, fold corrections, take standing rules to the user`. Do not consolidate it unasked.
 
 ## Checklist Rules
 
 - **Location**: `.claude/checklists/{spec-gate,plan-gate,breakdown-gate,task-review,test-lens}.md`. Installed once, then project-owned: `update.sh` restores a missing one, and brings an item or header line up to date only when its text is still the template's; an item the project wrote or changed is never touched.
 - **Switch**: the header line `**Gate**: on | off`. `off` skips that gate (`.claude/commands/_independent-gate.md`) or that review input.
-- **Item format**: `- **<ID>** <check, worded as a check> — <origin>[; <origin>…]`. Ids are never reused.
+- **Item format**: `- **<ID>** <check, worded as a check> — <origin>[; <origin>…]`. Ids are never reused. New items take the next free id below 900: `update.sh` puts a Forge item whose number the project has given to its own item into the 900s, and `.claude/checklists/.delivered` records which one it is.
 - **Origins**: `seed` / `field` (shipped with Forge), `escape <KEY|NNN>/E<n>` (`/frg:finalize` learning step), `audit YYYY-MM-DD/<theme>` (`/frg:audit`). A new escape that an existing item covers adds its origin to that item.
 
 ## Cleanup Rules
