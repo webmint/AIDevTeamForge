@@ -10,7 +10,8 @@ Usage:
       to be read again, and the line ranges that one call of the Read tool takes. Made anew at every call.
   python3 scripts/forge/light-step.py check specs/<directory>
       Compares what differs from the page's **Base**, committed or not, with the files of the APPROVED plan: the first
-      committed page of the last run of commits whose **Status** is `Approved` or `Complete`. A later entry under Files is
+      committed page of the last run of commits whose **Status** is `Approved` (with one date) or `Complete`. The history is
+      that of the page's present path: after a renaming of the folder the first commit there counts, not the older approval. A later entry under Files is
       an addition; a line under "## Departures" that names it (whole paths, a folder or a pattern) gives its reason. Prints
       `planned: <n> files, changed: <m> files (<p> product files), <k> added lines`, what it compared with, a line for the
       additions of each reason, a line per file outside and per line of Files it cannot read. Not counted: Forge's records
@@ -45,6 +46,7 @@ COMMANDS = os.path.join(".claude", "commands")
 SHARED = (("_test-rules.md", None), ("_implement-pipeline.md", "Implementer Rules"), ("_plan-checks.md", "Existing types"))
 BESIDES = re.compile(r"(^|/)(migrations?|scripts)/", re.IGNORECASE)  # no product files on the scale of `_door.md`
 MARK = re.compile(r"\s\((?:new|changed|deleted|removed|moved|renamed|generated)\b[^)]*\)")
+SECOND = re.compile(r"(?:\w\.\w+|/|\*)`?" + MARK.pattern)  # a path with its mark, where only words are expected
 PIECE = re.compile(r"`([^`]+)`|((?:\{[^{}]*\}|[^\s,;`{}])+)")
 PART_CHARS = 50000  # one call of Read takes 25,000 tokens
 TOKEN_CHARS = 2.5  # measured on such a file: 130,000 characters were 51,000 tokens
@@ -84,7 +86,7 @@ def entries(text: str) -> "List[Tuple[str, List[str], str]]":
     bare name after a whole path, or a second entry after the dash makes the line one that cannot be read whole."""
     items: List[str] = []
     for line in text.splitlines():
-        if re.match(r"\s*- ", line):
+        if re.match(r"\s*[-*+] ", line):
             items.append(line.strip()[2:])
         elif items and line.startswith((" ", "\t")) and line.strip():
             items[-1] += " " + line.strip()
@@ -96,7 +98,7 @@ def entries(text: str) -> "List[Tuple[str, List[str], str]]":
         end = re.search(r"\s(?:\u2014|\u2013|-{1,2})\s|:(?=\s|$)", quoted)
         head, tail = (item[:end.start()], item[end.end():]) if end else (item, "")
         pieces = [(m.group(1) or m.group(2).rstrip(":."), bool(m.group(1))) for m in PIECE.finditer(MARK.sub(" ", " " + head))]
-        paths, rest = [], ["a second entry"] if MARK.search(tail) else []
+        paths, rest = [], ["a second entry"] if SECOND.search(tail) else []
         for piece, in_quotes in pieces:
             looks = "/" in piece or "*" in piece or re.search(r"\w\.\w+$", piece) or in_quotes or len(pieces) == 1
             if looks and piece != "none" and ("/" in piece or not any("/" in path for path in paths)):
@@ -124,18 +126,22 @@ def planned(page: str, step: str = "") -> List[str]:
 
 def unread(page: str) -> List[str]:
     """What to say about each line of Files that is not read whole."""
-    return [f"cannot read under ## Files ({rest}): {line} -> whole paths, then the dash and what changes; one entry a line"
+    return [f"cannot read under ## Files ({rest}): {line} -> whole paths, then the dash and what changes; one entry a line; "
+            "a file of the top folder on a line of its own"
             for line, _, rest in entries(files_of(page)) if rest]
 
 
 def approved(project: str, directory: str) -> "Tuple[str, str]":
-    """(commit, page) of the version the user said yes to: the oldest of the newest unbroken run of approved pages."""
-    found = ("", "")
+    """(commit, page) of the version the user said yes to: the oldest of the newest run of approved pages with one date. A
+    second yes of the same day is seen only when the page was committed as `Open` in between."""
+    found, day = ("", ""), ""
     path = f"./{directory}/light-plan.md"
     for commit in git_read.text(project, "log", "--format=%h", "--", path).split():
         page = git_read.try_text(project, "show", f"{commit}:{path}") or ""
-        if field(page, "Status").startswith(("Approved", "Complete")):
-            found = (commit, page)
+        status = field(page, "Status")
+        dates = re.findall(r"\d{4}-\d\d-\d\d", status)
+        if status.startswith(("Approved", "Complete")) and not (day and dates and dates[-1] != day):
+            found, day = (commit, page), day or (dates[-1] if dates else "")
         elif found[0]:
             break
     return found
@@ -243,7 +249,7 @@ def check(project: str, directory: str, page: str) -> int:
     for name in outside:
         print(f"outside the plan: {name}")
     lines = unread(page)
-    print(*lines, sep="\\n", end="\\n" if lines else "")
+    print(*lines, sep="\n", end="\n" if lines else "")
     return 1 if outside or lines else 0
 
 
@@ -280,7 +286,7 @@ def main() -> int:
         page = read(os.path.join(project, args.directory.rstrip("/"), "light-plan.md"))
         if args.what == "check":
             return check(project, args.directory.rstrip("/"), page)
-        print(write_rules(project, args.directory.rstrip("/"), page, args.step), *unread(page), sep="\\n")
+        print(write_rules(project, args.directory.rstrip("/"), page, args.step), *unread(page), sep="\n")
         return 0
     except (Problem, git_read.GitError, quality_profile.ProfileError) as error:
         print(f"light-step: {error}", file=sys.stderr)

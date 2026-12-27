@@ -53,7 +53,7 @@ class TheCommand(unittest.TestCase):
 
     def test_a_request_changed_after_the_yes_needs_a_yes_to_the_difference(self):
         rule = next(line for line in LIGHT.splitlines() if "**The user changes the request**" in line)
-        self.assertRegex(rule, r"have the two readers check the changed part.*`Open` again until the user has said yes to the difference")
+        self.assertRegex(rule, r"change the page, \*\*Status\*\* `Open`, commit it: .*two readers check that part; no code before the yes to the difference")
 
     def test_the_rules_are_read_before_code_in_every_session_and_step(self):
         """What must hold while building stands once, in the plan page; the start, a new session and a compaction pass there."""
@@ -183,13 +183,13 @@ class TheCommand(unittest.TestCase):
         self.assertRegex(section(CLOSE, "2. Report"), r"every file added since the approval, by the script's lines")
 
     def test_a_repair_that_another_check_forbids_is_the_users_to_decide(self):
-        self.assertRegex(section(LIGHT, "Step 5: The Final Review"), r"Another check forbids the repair: find one that satisfies both\. None: the finding stays open and is the user's to decide, with both checks named")
+        self.assertRegex(section(LIGHT, "Step 5: The Final Review"), r"Another check forbids the repair: find one that satisfies both\. None: it stays open and is the user's to decide, with both checks named")
 
     def test_what_stops_the_changed_action_has_its_place_from_the_scout_to_the_retelling(self):
         self.assertIn("\n### What Stops It\n", read(".claude", "commands", "_research-report.md"))
         self.assertIn("\n- **What stops it**: ", SCOUT)
         self.assertRegex(section(SCOUT, "3. Go Through the Points"), r"What stops the changed action, and the request does not say whether it goes on, is always an Open Point")
-        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Numbered lines\*\*\. First, always: what stops the changed action today \(What Stops It\), and what still will")
+        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Numbered lines\*\*\. First what stops the changed action today \(What Stops It, else look it up\), and what still will; nothing: half a sentence in the task")
         self.assertRegex(section(PLAN, "The Check"), r"each line of its What Stops It is settled in Task or Answers")
 
     def test_the_pull_request_is_asked_and_the_review_after_it_follows_the_settings(self):

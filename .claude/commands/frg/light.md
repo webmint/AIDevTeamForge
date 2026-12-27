@@ -58,12 +58,12 @@ For each step of the plan, one after the other; **Status** is `Approved by user`
 4. **The borders**: `python3 scripts/forge/light-step.py check specs/<directory>`; they are those of the approved plan. A file outside is needed for the agreed behaviour: name it under Departures, with the reason. It changes behaviour that nobody agreed to: ask, or take it back.
 5. Commit, and name the next step in **Next**.
 
-**The user changes the request** after the yes: commit what is done, write it under Answers, change the page, and have the two readers check the changed part. **Status** is `Open` again until the user has said yes to the difference.
+**The user changes the request** after the yes: commit what is done, write it under Answers, change the page, **Status** `Open`, commit it: the next yes draws new borders. The two readers check that part; no code before the yes to the difference.
 
 ## Step 5: The Final Review
 
 Read `.claude/commands/_final-review.md` and run it whole, with the values of its column "Light path", for every task, also a small one; commit `review.md`. Then for each finding:
-- Open the code first. It is right: repair it, whatever its severity, unless it is a Suggestion or an Info that you would leave. Another check forbids the repair: find one that satisfies both. None: the finding stays open and is the user's to decide, with both checks named.
+- Open the code first. It is right: repair it, whatever its severity, unless it is a Suggestion or an Info that you would leave. Another check forbids the repair: find one that satisfies both. None: it stays open and is the user's to decide, with both checks named.
 - It is not true: say so with the `file:line` that shows it, also as a line in `reviews/accepted.md` (`_fix-findings.md` → "Outcomes in the Records").
 - **Ask**, or you would close it because the plan asks for it or is silent: `.claude/commands/_serious-defect.md`; the answer goes under Answers.
 

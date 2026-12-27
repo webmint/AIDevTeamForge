@@ -149,6 +149,26 @@ class LightStep(unittest.TestCase):
         done = self.files("- src/orders.ts (changed) \u2014 as `src/other.ts` does", "The generated ones are not listed.")
         self.assertEqual((done.returncode, "cannot read" in done.stdout), (0, False), done.stdout)
 
+    def test_two_unread_lines_are_two_lines(self):
+        done = self.files("- the first forms \u2014 x", "- the second forms \u2014 x", "- src/orders.ts \u2014 x")
+        said = done.stdout.splitlines()
+        self.assertEqual([line.split("): ")[1].split(" \u2014")[0] for line in said if line.startswith("cannot read")], ["the first forms", "the second forms"])
+        self.assertTrue(done.stdout.endswith("line of its own\n"), done.stdout)
+
+    def test_words_in_brackets_after_the_dash_are_no_second_entry(self):
+        for line in ("- src/orders.ts (changed) \u2014 a field (new), types (generated from the schema)", "* src/orders.ts (changed) \u2014 `read()` (changed)"):
+            done = self.files(line)
+            self.assertEqual((done.returncode, "cannot read" in done.stdout), (0, False), done.stdout)
+        for more in ("`src/other.ts` (new)", "src/deep/ (changed)"):
+            self.assertIn("a second entry", self.files("- src/orders.ts (changed) \u2014 x; " + more).stdout)
+
+    def test_a_star_bullet_is_no_pattern(self):
+        self.write("top.ts", "x\n")
+        self.assertIn("outside the plan: top.ts", self.files("* src/orders.ts (changed) \u2014 x").stdout)
+
+    def test_a_top_file_behind_a_path_gets_its_remedy_said(self):
+        self.assertIn("a file of the top folder on a line of its own", self.files("- src/orders.ts, package.json (changed) \u2014 x").stdout)
+
     def commit_page(self, **page):
         self.run_it("check", "specs/001-a", **page)
         self.git(self.root, "add", "specs")
@@ -187,6 +207,18 @@ class LightStep(unittest.TestCase):
         second = self.with_page(*grown, lambda: self.commit_page())
         done = self.with_page(*grown, lambda: self.run_it("check", "specs/001-a"))
         self.assertEqual((done.returncode, second in done.stdout, "added since" in done.stdout), (0, True, False), done.stdout)
+
+    def test_a_second_approval_on_another_day_counts_without_an_open_page_between(self):
+        first = self.commit_page()
+        self.write("src/other.ts", "two\n")
+        grown = ("- src/orders.ts (changed) \u2014 x", "- src/orders.ts (changed) \u2014 x\n- src/other.ts (changed) \u2014 x")
+        check = lambda: self.with_page(*grown, lambda: self.run_it("check", "specs/001-a"))
+        self.with_page(*grown, lambda: self.commit_page())  # the same approval: the list alone draws no border
+        self.assertEqual((check().returncode, first in check().stdout), (1, True))
+        second = self.with_page("(2026-01-01)", "(2026-01-02)", lambda: self.with_page(*grown, lambda: self.commit_page()))
+        self.with_page("(2026-01-01)", "(2026-01-02), noted", lambda: self.with_page(*grown, lambda: self.commit_page(departures="- x")))
+        done = check()
+        self.assertEqual((done.returncode, second in done.stdout), (0, True), done.stdout)
 
     def test_without_an_approval_in_git_it_says_what_it_compared_with(self):
         self.assertIn("no approved plan is committed: compared with the page as it stands", self.run_it("check", "specs/001-a").stdout)

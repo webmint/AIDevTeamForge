@@ -339,6 +339,7 @@ CONSUMERS: dict[str, list[str]] = {
         "scripts/forge/check-enforcement-map.py",
         ".claude/commands/_code-review.md",
         ".claude/commands/_final-review.md",
+        ".claude/commands/_light-close.md",
         ".claude/commands/frg/audit.md",
         ".claude/commands/frg/finalize.md",
         ".claude/commands/frg/fix.md",
@@ -364,6 +365,7 @@ CONSUMERS: dict[str, list[str]] = {
         "scripts/forge/check-canonical-sources.py",
         ".claude/commands/_implement-pipeline.md",
         ".claude/commands/_final-review.md",
+        ".claude/commands/_scout.md",
         ".claude/commands/frg/audit.md",
         ".claude/commands/frg/plan.md",
         ".claude/commands/frg/specify.md",
@@ -382,6 +384,7 @@ CONSUMERS: dict[str, list[str]] = {
     "hubFiles": [
         "scripts/forge/hub-files.py",
         ".claude/commands/_final-review.md",
+        ".claude/commands/_light-plan.md",
         ".claude/commands/frg/plan.md",
     ],
 }

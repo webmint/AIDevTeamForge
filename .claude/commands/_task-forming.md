@@ -18,7 +18,7 @@ Later steps too: an asked point stops the work with its question, a shown one st
 
 ## 2. The Questions
 
-Too vague to search: one question before the scout. Otherwise ask nothing until it has reported; in the background that is a completion notification: end your turn until it comes.
+Too vague to search: one question before the scout. Otherwise ask nothing until it has reported; in the background a notification says so: end your turn until it comes.
 
 For yourself, first **collect widely**: the report's Open Points, the points of section 1, and
 - existing behaviour that the change reaches, existing records, who else uses what changes;
@@ -41,13 +41,13 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 ## 3. The Retelling and the Way
 
 One message, one answer:
-1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not go through the user's answers again.
+1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not repeat the user's answers.
 2. **What was left to us**, the costly points first, each with its consequence.
-3. **Numbered lines**. First, always: what stops the changed action today (What Stops It), and what still will. Then only those that somebody would plausibly want otherwise. The rest is recorded as not shown, for the plan's approval.
+3. **Numbered lines**. First what stops the changed action today (What Stops It, else look it up), and what still will; nothing: half a sentence in the task. Then only those that somebody would plausibly want otherwise. The rest is recorded as not shown, for the plan's approval.
 4. **The reach**, corrected by the answers, for each part too: what was found so far; in the end more is usually changed.
-5. **ONE recommended way** by `_door.md` → "The Scale", with the class and the reason, and the other way with what it costs: **light** (one sentence), **the full path**, or **divide** (`/frg:decompose specs/<directory>`) into parts that somebody can use by themselves, no layers. **Very large**: name the missing parts and what builds on each, and set the full path and dividing side by side.
+5. **ONE recommended way** by `_door.md` → "The Scale", with the class and the reason, and the other way with what it costs: **light**, **the full path**, or **divide** (`/frg:decompose specs/<directory>`) into parts that somebody can use by themselves, no layers. **Very large**: name the missing parts and what builds on each, and set the full path and dividing side by side.
 
-After a correction show the whole retelling again. A way the user has asked for is a question again only for very large work; if the scale says another, say so once. The user takes another than you recommend: ask why.
+After a correction show the whole retelling again. A way the user asked for is a question again only for very large work; the scale says another: say so once. The user takes another than you recommend: ask why.
 
 **No stop of its own**: nothing had to be asked and the way is light. Say so; the retelling opens the plan's approval, and that yes confirms it.
 
