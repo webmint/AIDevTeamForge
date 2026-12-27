@@ -19,7 +19,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; after a compaction it tells a light task to read its page and rules again; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
-| `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute` and by hand | You see a `rules-inject:` line; never blocks |
+| `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `light-step.py` | A light task touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
@@ -179,6 +179,20 @@ python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what 
 ```
 
 `sizes` first names each code block that is never closed or holds a heading (`code block of line …`): what is inside counts as example text, so rules there reach no agent. `/frg:constitute` shows these lines and offers the repair.
+
+#### The form of a rule
+
+`python3 scripts/forge/rules-for.py check` looks at a constitution with `**Format**: 2` ([the form](setup-and-configuration.md#42-how-it-works)). Problems (exit code 1):
+
+- something in a section that belongs to no rule and is neither its opening paragraph nor a title of a group; a section whose rules have no id. The `[universal]` sections, chapters 1 and 7, the open questions and the appendices are not asked;
+- an id that stands twice, or one that the constitution or the enforcement map cites and no rule has;
+- a numbered section of the template that is missing or renamed: commands cite them by number;
+- an `Applies to:` line that is not the first below its heading: it is not read;
+- a code block that is never closed or holds a heading, and a `rulePattern` of the enforcement map that does not find the ids.
+
+It only notes a pattern after `Applies to:` that matches no file, and a date, a ticket or a spec in a rule. A constitution without that line is in the old form: everything is information, the exit code is 0, and the rules are delivered as they stand. The check cannot see whether a rule is true, stands in the right section or contradicts another, nor a rule written as an opening paragraph.
+
+It runs at the end of `/frg:constitute`, in `/frg:audit`, and in `project-docs.py rules --base` when a task changed the constitution.
 
 **Rules of the area documents.** Every document under `docs/` that has the [structure](setup-and-configuration.md#the-structure-of-a-document), except the overview and the architecture, belongs to an area. Its `Rules` section follows the constitution's sections when one of the files is one of its `Sources` or lies in one; so do the rules of an area document that this section links to. A file in two documents brings both. The block says that a line marked `[confirmed]` binds like the constitution, and that the others were read from the code and confirmed by nobody, that the code may be newer, and that departing from one of those is a question to the user, not a violation. When the prompt names the directory of an approved spec or light plan, or an approved fix is under way, its "Business Rules" come first, so that an agent does not take the old words of a rule for the ones in force. It names the files that no such document covers, test files apart. For a prompt without a code file it only lists the documents.
 

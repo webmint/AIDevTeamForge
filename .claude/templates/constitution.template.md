@@ -1,8 +1,9 @@
 # Project Constitution — {{PROJECT_NAME}}
 
 Generated: {{DATE}}
+**Format**: 2
 
-> Principles for code not yet written: no inventory of what exists, no history. When a rule may change: `.claude/storage-rules.md` → "Constitution and CLAUDE.md". The tags are explained under "Rule Tags" at the end.
+> Principles for code not yet written: no inventory of what exists, no history. When a rule may change: `.claude/storage-rules.md` → "Constitution and CLAUDE.md". The form of a rule and its tags: "Rule Tags" at the end.
 
 ---
 
@@ -36,14 +37,16 @@ _Run `/frg:constitute` to populate_
 _Run `/frg:constitute` to populate with language-specific type rules_
 
 ### 3.2 Error Handling [project-specific]
-- **Pattern**: {{ERROR_HANDLING}}
+**Pattern**: {{ERROR_HANDLING}}
+
 _Details populated by `/frg:constitute`_
 
 ### 3.3 Naming Conventions [project-specific]
 _Run `/frg:constitute` to populate with project naming patterns_
 
 ### 3.4 Testing Requirements [project-specific]
-- **Framework**: {{TESTING}}
+**Framework**: {{TESTING}}
+
 _Details populated by `/frg:constitute`_
 
 ### 3.5 Universal Code Quality [universal]
@@ -88,7 +91,7 @@ Before writing anything reusable (a utility, a helper, a hook or composable, a U
 - **Name what things ARE.** A variable is named for its data, a function for its action: `userData`, not `tempVar`; `calculateTotal`, not `doStuff`.
 
 ### 4.1.1 ALWAYS Do [project-specific]
-_Run `/frg:constitute` to populate with concrete examples from your codebase_
+_Run `/frg:constitute` to populate_
 
 ### 4.2 NEVER Do [universal]
 
@@ -157,11 +160,22 @@ _It contains the recommended directory structure, initial file setup, and bootst
 
 ## Rule Tags
 
-Rules use these tags to indicate their origin:
-- `[universal]` — Applies to all projects. Pre-populated in template.
+`**Format**: 2` above means that every rule of the project has this form (`python3 scripts/forge/rules-for.py check`):
+
+```
+- **R-57.** [convention] <the rule, one or two sentences that say it without the lines around them>
+  - <an exception, a case or a part>
+  <an example or a table, only when the rule is unclear without it>
+```
+
+- **The id** is the next free number, one sequence through the file, never used again. The words stand beside it wherever a rule is cited.
+- **Indented by two** is all that belongs to a rule. At the margin a section holds only, in this order, its ``Applies to: `<pattern>` `` line, an opening paragraph, and its rules with `####` titles for groups of them.
+- **What enforces a rule** stands in the Enforcement Map; why and when it was decided, in the commit message.
+
+The tags say where a rule comes from:
+- `[universal]` — Applies to all projects. Pre-populated in template; no ids.
 - `[convention]` — Team convention discovered or decided during `/frg:constitute`.
 - `[extracted]` — Pattern extracted from existing codebase during `/frg:constitute`.
-- `[enforced]` — Hard rule with automated checking (linting, type checking, hooks).
 - `[recommended]` — Best practice suggestion. Can be overridden with good reason.
 - `[greenfield-only]` — Only applies during initial project scaffolding.
 - `[project-specific]` — Populated by `/frg:constitute` based on your project.

@@ -195,14 +195,23 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 `/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, a universal section that differs from the current template is offered in its new form (an update never changes `constitution.md`, so this is how an existing project gets the shorter text), and the review lists every rule added, changed and removed. A re-run also offers to take amendment history out of the file and to replace a list of files, functions, tables or types by the principle behind it; each is a question, and a no keeps the text. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
 
-- **Existing codebase**: it maps the architecture, reads representative files of each layer and kind until a further one shows no new pattern, to extract naming, imports, error handling, state, API and test patterns, notes what every area keeps, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
+- **Existing codebase**: it maps the architecture, reads representative files of each layer and kind until a further one shows no new pattern, to extract naming, imports, error handling, state, API and test patterns, notes what every area keeps, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference) or `[recommended]` (not in the code yet, but near-misses suggest it).
 - **Greenfield**: it interviews you in rounds, while an answer still changes a rule (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a replaced layer or technology, or a changed convention).
+
+**The form of a rule.** In a constitution written since 1.85.0 (it says `**Format**: 2` above its first section) each rule of the project is one list item with an id that is never used again, and what belongs to it, an exception, a part, an example, stands indented below it:
+
+```markdown
+- **R-57.** [convention] <the rule>
+  - <an exception, a case or a part>
+```
+
+The id lets the enforcement map, a review and a task name the rule. The files a rule holds for stand in the `Applies to:` line of its section, what enforces it in the enforcement map, why and when it was decided in the commit message. `python3 scripts/forge/rules-for.py check` finds what breaks the form ([machine checks](machine-checks.md#the-form-of-a-rule)). An older constitution keeps its form, reaches the agents as before and is never reported as a problem; new rules there look like those around them, and nothing converts it.
 
 The project sections hold principles for code not yet written, not lists of what exists. A business rule that you name in the interview goes into the planning source, or waits for the spec of its feature.
 
 Agents get at most 16,000 tokens of the constitution when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
 
-Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
+The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 
 After approval it links the constitution from memory, tells you what to commit, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/frg:onboard` next.
 

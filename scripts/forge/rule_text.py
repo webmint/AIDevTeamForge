@@ -5,6 +5,8 @@ A block is one list item, paragraph, table row or heading, also when it is wrapp
 title (`**BR-1 Names** [tag]:`) or, of an item that ends with a colon and has items below it, the words that open them,
 and its sentences. What is no text of a rule (a fenced or indented block, a comment, HTML) is one block of the kind `other`.
 Tags (`[convention - why]`) and the mark `from code, not confirmed` are no words of a rule.
+A rule of the constitution (`rules`) is one list item at the margin that opens with its id, `- **R-57.** ...`, with all that
+stands indented below it.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -17,6 +19,7 @@ import spec_refs
 UNCONFIRMED = re.compile(r"[,;(]?\s*`?from code, not confirmed`?\)?", re.I)
 TAG = re.compile(r"\[(?:convention|extracted|enforced|recommended|universal|confirmed|decided|agreed|project-specific|greenfield-only)\b[^\[\]]*\](?!\()", re.I)
 FILE_REF = re.compile(r"\(\s*(?:`[\w@.+*\[\]-]*[/.][\w@.+*/\[\]-]*(?::[\d-]+)?`[,;\s]*)+\)")
+RULE = re.compile(r"\*\*([A-Z]{1,4}-\d+)\.\*\*(?=\s)")
 _END = re.compile(r"(?<=[.!?])[\"\u201d\u00bb)*]*\s+(?=[^\sa-z])")
 _ITEM = re.compile(r"(?:[-*+]|\d+[.)])\s+")
 _TITLE = re.compile(r"\*\*[^*]+?(?::\*\*|\*\*[\s\0]*:)\s*")
@@ -177,6 +180,33 @@ def blocks(text: str) -> List[Block]:
         if found[-1].lead():
             owners = owners + [len(found) - 1]
     return found
+
+
+class Rule(NamedTuple):
+    id: str
+    line: int
+    first: int                # its first and last block
+    last: int
+    start: int                # its bytes in the text, with what is indented below it
+    end: int
+
+
+def rules(text: str, found: List[Block]) -> List[Rule]:
+    """The rules that carry an id, in order. `found`: the blocks of the text."""
+    out, opened, start = [], 0, 0
+    lines = [0]
+    for line in text.splitlines(keepends=True):
+        lines.append(lines[-1] + len(line))
+    for i, block in enumerate(found + [None]):
+        if block and block.indent and block.kind != "heading" and opened:
+            continue
+        if opened:
+            first = found[opened - 1]
+            out.append(Rule(RULE.match(text, first.body).group(1), first.line, opened - 1, i - 1, start, found[i - 1].end))
+            opened = 0
+        if block and block.kind == "item" and not block.indent and RULE.match(text, block.body):
+            opened, start = i + 1, lines[block.line - 1]
+    return out
 
 
 def _cells(flat: str) -> List[Tuple[int, int]]:

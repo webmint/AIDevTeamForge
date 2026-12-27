@@ -156,40 +156,7 @@ Draft the constitution (PHASE 3 says when the file is written) using:
 
 No rule without one of these sources. A business rule that the user names goes into the planning source, or waits for the spec of its feature: say which.
 
-**Key difference from Existing Codebase mode**: Instead of code examples from the project, use **framework-idiomatic examples** for the ALWAYS/NEVER/PREFER rules.
-
-For example, for a Vue 3 + Clean Architecture project at maximum strictness:
-
-```markdown
-### 4.1.1 ALWAYS Do
-- Always use `<script setup lang="ts">` for Vue components
-- Always define props with `defineProps<{...}>()` (TypeScript generic syntax, not runtime)
-- Always use `computed()` for derived state — never compute in template
-- Always return `Either<Error, T>` from repository methods
-- Always handle both Left and Right when consuming Either values
-
-### 4.2.1 NEVER Do
-- Never use `any` type — use `unknown` and type-narrow, or define a proper interface
-- Never import from data layer in presentation layer (go through domain)
-- Never mutate reactive state directly outside Pinia actions
-- Never use `!important` in CSS without documented justification
-- Never commit `.env` files or API keys
-- Never use `// @ts-ignore` — fix the type instead
-
-### 4.3.1 PREFER
-- Prefer `composables` over mixins
-- Prefer named exports over default exports
-- Prefer `const` over `let`
-- Prefer early returns over nested conditionals
-- Prefer template refs over direct DOM manipulation
-```
-
-Mark all rules that come from best practices (not extracted from code) with a `[convention]` tag so the user knows these are chosen standards, not observed patterns:
-
-```markdown
-- [convention] Always use `<script setup lang="ts">` for Vue components
-- [convention] Never use `any` type — use `unknown` and type-narrow
-```
+Where a rule needs an example, it is one in the framework's own style. A rule that comes from a choice or a best practice gets the tag `[convention]`: a chosen standard, not an observed pattern.
 
 ### G-PHASE 5: Include Scaffolding Guidance
 
@@ -262,10 +229,9 @@ Check for existing code quality rules:
 
 ### E-PHASE 2: Draft Constitution
 
-Draft `constitution.md` for the project root (PHASE 3 says when it is written). Every rule must be backed by evidence from the codebase; every project-specific ALWAYS/NEVER/PREFER rule (4.1.1, 4.2.1, 4.3.1) gets a concrete code example from it. Tag rules with their source:
+Draft `constitution.md` for the project root (PHASE 3 says when it is written). Every rule must be backed by evidence from the codebase; an example comes from it too. Tag rules with their source:
 
-- `[extracted]` — observed pattern from existing code (include file reference)
-- `[enforced]` — a principle that ESLint/TSConfig/CI rules already in place enforce; not one rule per lint rule
+- `[extracted]` — observed pattern from existing code (include file reference). A principle that lint, compiler or CI already enforce is one of these: one rule, not one per lint rule
 - `[recommended]` — not currently in code but should be, based on near-misses or inconsistencies you found
 
 Now proceed to **PHASE 3** (User Review) below.
@@ -274,11 +240,13 @@ Now proceed to **PHASE 3** (User Review) below.
 
 ## PHASE 3: User Review (both modes)
 
-The draft starts from the current `constitution.md` (the stub `/frg:setup-wizard` wrote, or on a re-run the filled file). Only when it is missing: from `.claude/templates/constitution.template.md`, with each `{{…}}` filled from `.claude/project-config.json` (`{{DATE}}`: today). Headings, numbers and order stay as they are, since the other commands cite them, and so does every `[universal]` section, **verbatim**. The section's rules replace each `_…populate…_` line and `<!-- -->` comment; the **Pattern** and **Framework** lines of 3.2 and 3.4 stay. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and drop a `Last updated:` line (git has the date).
+The draft starts from the current `constitution.md` (the stub `/frg:setup-wizard` wrote, or on a re-run the filled file). Only when it is missing: from `.claude/templates/constitution.template.md`, with each `{{…}}` filled from `.claude/project-config.json` (`{{DATE}}`: today). Headings, numbers and order stay as they are, since the other commands cite them, and so does every `[universal]` section, **verbatim**. The section's rules replace each `_…populate…_` line and `<!-- -->` comment; the **Pattern** and **Framework** lines of 3.2 and 3.4 stay as their opening. In the header, add `Mode: Greenfield | Existing Codebase`; on a re-run keep `Generated:` and drop a `Last updated:` line (git has the date).
 
 First run: write the file, then ask for approval. Re-run: show the added, changed and removed rules first, and write the file only after approval.
 
-Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, as bullets, tagged with its source.
+Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, tagged with its source.
+
+**The form**: "Rule Tags" at the end of the file shows it; its ids begin with `R-1`. An example, a table or a directory tree is indented below the rule it belongs to, and written only when the rule is unclear without it. Rules for some folders only that share a section with others get a numbered subsection (`#### 4.1.1.1 <title>`) with its `Applies to:` line. A constitution without `**Format**: 2` keeps its own form: a new rule there looks like those around it, and no change of the form is offered.
 
 Write principles, not inventories: a rule tells the reader what to do with code that does not exist yet. "A module moves to `shared/` when a second feature uses it" is a rule; "`shared/` holds `dates.ts` and `money.ts`" is not (the code and `docs/` hold that). One file may stand as the example of a rule, never as its subject.
 
@@ -321,7 +289,7 @@ After approval:
    - `generatedDirs`: optional; generated directories strictly inside a `searchScopes` entry that searches skip (each ending in `/`).
    - `layers`: from "Layer Boundaries": `scope` (the module glob), each layer's `name`, `dirs` and `mayImport`, and `sharedDirs`. Only when the module-boundary lint can enforce them.
    - `planningSources`: the documents that declare future variations (roadmap, brief, open questions).
-   - `enforcementMap`: add an "Enforcement Map" appendix to the constitution, one row per rule with its tags (`lint:<rule id>`, `test:<path>`, `gate:<item>`, `ratchet:<name>` or `review-only`), and point the key at it (`doc`, `heading`, `rulePattern`, `lintConfigs`, `gateFiles`). When the map outgrows the constitution, move it to a document of its own and set `rulesDoc` to the constitution, which still declares the rule ids.
+   - `enforcementMap`: add an "Enforcement Map" appendix to the constitution, one row per rule with its tags (`lint:<rule id>`, `test:<path>`, `gate:<item>`, `ratchet:<name>` or `review-only`), and point the key at it (`doc`, `heading`, `rulePattern`, `lintConfigs`, `gateFiles`; with `**Format**: 2` the pattern is `^- \*\*([A-Z]{1,4}-\d+)\.\*\*`). When the map outgrows the constitution, move it to a document of its own and set `rulesDoc` to the constitution, which still declares the rule ids.
 
-   Then run `python3 scripts/forge/quality_profile.py validate` (and, when `enforcementMap` is set, `python3 scripts/forge/check-enforcement-map.py`) and fix every problem they print.
+   Then run `python3 scripts/forge/quality_profile.py validate` (and, when `enforcementMap` is set, `python3 scripts/forge/check-enforcement-map.py`) and `python3 scripts/forge/rules-for.py check`, and fix every problem they print.
 4. Tell the user the next steps: commit `constitution.md` (on a re-run the message says why each rule changed), `.claude/quality-profile.json` and the memory entry; then, in an existing project, `/frg:onboard` (the documentation all agents read; on a re-run `/frg:refresh-docs`), in a greenfield one the first task, named in a new session

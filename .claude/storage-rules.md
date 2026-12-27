@@ -277,6 +277,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 | `Q-1` | question for the user, open or answered | one sequence per feature |
 | `RISK-1` | risk | the spec's Risks table; the plan continues it when it adds one |
 | `REV-1` | finding of `/frg:review` | one sequence in the feature's `review.md`; a finding keeps its id over the reruns |
+| `R-1` | rule of the project | one sequence in `constitution.md` (its "Rule Tags" shows the form); ids of another shape that stand there stay |
 | `CRIT-1`, `WARN-1`, `NOTE-1` | gate finding: critical, warning, note | in each gate file |
 | `[spec-007]`, `[spec-PROJ-123]` | spec tag in a test title, `AC-3 [spec-007]: …` | the number or ticket key that starts the feature's directory name |
 
