@@ -367,7 +367,7 @@ class Changed(Case):
         self.edit("src/cart/cart.test.ts")
         self.edit("src/auth/service.spec.ts")
         self.commit_source()
-        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.spec.ts: new"), "In no document": ["none", "and 1 test files, not listed"]})
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.spec.ts: new"), "In no document": ["none", "and 1 test files, not listed: they need no answer"]})
 
 
 class Answered(Case):
@@ -406,6 +406,10 @@ class Answered(Case):
         rest = "file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/a b.ts | nothing\n"
         self.assertIn(f"- src/cart/cart.ts: belongs to {DOC}, a document of this run: a limit\n",
                       self.answered(rest + f"file: src/cart/cart.ts | belongs to {DOC}: a limit\n")[1])
+        self.write("docs/guides/cart.md", "# Cart\n\nA limit.\n")
+        self.LIST = self.LIST.replace("### In no document", "### docs/guides/cart.md (free form)\n- src/cart/tax.ts: new\n\n### In no document")
+        code, out = self.answered(rest + "file: src/cart/cart.ts | belongs to docs/guides/cart.md: a limit\n", "file: src/cart/cart.ts | docs/guides/cart.md:3\n")
+        self.assertEqual(code, 0, "the writer of that document has answered: " + out)
         self.assertIn("- src/cart/cart.ts: unclear answer: seen\n", self.answered(rest + "file: src/cart/cart.ts | seen\n")[1])
         self.assertIn("(belongs to no document)", self.answered(rest + "file: src/cart/cart.ts | belongs to no document: a limit\n")[1])
 

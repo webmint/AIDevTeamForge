@@ -940,7 +940,7 @@ def changed(project: Project, names: List[str], since: Optional[str], paths: Lis
     if not uncovered:
         print("none")
     if tests:
-        print(f"and {len(tests)} test files, not listed")
+        print(f"and {len(tests)} test files, not listed: they need no answer")
     others = [path for path in groups if chosen and path not in chosen]
     if others:
         print("\n### Documents out of this run")
@@ -968,6 +968,8 @@ def answered(project: Project, source: str, reports: List[str]) -> int:
             if belongs and belongs.group(2) and belongs.group(1) not in documents:
                 rules.setdefault(f"- {belongs.group(2)} (belongs to {belongs.group(1)})", []).append(path)
             elif belongs and belongs.group(2):
+                if any(re.match(re.escape(belongs.group(1)) + r":\d", other.lstrip("`")) for other in given):
+                    continue  # the writer of that document has answered
                 back.append(f"- {path}: belongs to {belongs.group(1)}, a document of this run: {belongs.group(2)}")
             elif belongs:
                 back.append(f"- {path}: the rule is missing: {answer}")
