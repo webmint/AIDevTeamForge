@@ -107,13 +107,13 @@ class TheMove(unittest.TestCase):
 
     def test_word_for_word_with_a_yes_compared_and_safe_to_stop(self):
         for sign in ("word for word", "a rule stands in one of the two places at every commit", "Then one question", "Commit the two together",
-                     "project-docs.py moved --base <start>` exits 0", "Tags in square brackets stay behind", "Waits for its document", "True only for now, or not decided"):
+                     "project-docs.py moved --base <start>` exits 0", "Tags in square brackets do not go along", "Waits for its document", "True only for now, or not decided"):
             self.assertIn(sign, MOVE)
         for verb in re.findall(r"project-docs\.py (\w+)", MOVE):
             self.assertIn(f"project-docs.py {verb}", docs.__doc__)
 
     def test_afterwards_no_rule_is_delivered_twice(self):
-        self.assertRegex(MOVE, r"\*\*Once only\*\*: an unmarked line there that says the same as a moved rule, or as one that stays in the constitution, goes")
+        self.assertRegex(MOVE, r"\*\*Once only\*\*: go through the unmarked lines there, one by one. One that says the same as a moved rule, or as one that stays in the constitution, goes")
         self.assertIn('(chapter 5 is then called "Domain Rules") stands in Rules too, unmarked', command("_project-docs.md"))
 
 
