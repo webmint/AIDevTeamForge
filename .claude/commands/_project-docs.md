@@ -69,7 +69,7 @@ Forge gives this section, without the rest of the document, to every agent that 
 A **business rule** says what the product does and refuses, whoever writes the code: what must always or never hold, how a figure is calculated, what is refused and when, who may do what.
 
 - **Every business rule of the area stands here as a full sentence** in the words of the product, which somebody can check a change against. That holds too when the code shows it only as an error code, a constraint or a condition, and when Behaviour or Contracts mentions it or `constitution.md` states it. The name of a method, a function or an error is no rule, nor is a line that only says who calculates or checks something: say what comes out, in which case.
-- **One rule per line**: the sentence, then the symbol and the file that decide it, as "Writing" says. Business rules first; after them the technical boundaries: invariants of the code, limits, allowed dependency directions.
+- **One rule per line**: the sentence, a dash, then only the symbol and the file that decide it: `` — `symbol` (`path/to/file`) ``, several with commas. `stamp` takes what follows the dash as deciding. What a rule names for another reason (a place it forbids, a way that does not count) stands in the sentence. Business rules first; after them the technical boundaries: invariants of the code, limits, allowed dependency directions.
 - **Where rules hide**: in each refusal (an error raised, an input rejected, an action not offered), each constraint of the stored data, each calculation, each change of state and what prevents it, each permission check, each limit and default. Go through the area once for each of these kinds. Follow every call from the entry points to the place where the decision is made and open that file: the caller shows that there is a rule, not what it says.
 - **The deciding file is one of the Sources**, or nobody notices when the rule changes, and it has been read, not only its comment or signature. `stamp` refuses a document in which it is missing from Sources, or in which a rule names what Not here calls not read.
 - A rule that another area decides stands in the document of that area; link to it here.
@@ -103,7 +103,7 @@ The documents of areas mirror the source tree, so whoever knows the code knows w
 An edit of a document that exists needs only that document, the files that changed and the files that decide a rule they touch.
 
 1. Ask of each changed file: **which rule did it add, alter or end?** Compare it with the Rules line by line. A new refusal, calculation, condition or limit is a new line, a changed one is rewritten, and a rule the code no longer has goes. When a rule now works in another way, the line says how, not only what the new way is called.
-2. A file on a `no document:` line of `project-docs.py index --for` that decides something about this area belongs to its Sources. `beside sources of:` names the documents it may belong to; who calls it tells which. One that belongs to none and is no new area: name it in your report.
+2. A file in no document (`In no document` of `project-docs.py changed`, a `no document:` line of `index --for`) that decides something about this area belongs to its Sources. `beside sources of:` names the documents it may belong to; who calls it tells which. One that belongs to a document you do not update, or to none: name it in your report with what it decides and that document.
 
 ## A New Document
 

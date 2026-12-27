@@ -77,7 +77,8 @@ class NewDocumentRulesTest(unittest.TestCase):
             self.assertIn(sign, text)
         for kind in ("refusal", "constraint", "calculation", "change of state", "permission", "limit"):
             self.assertIn(kind, text)
-        self.assertIn("beside sources of:", self.prompts["refresh-docs.md"], "the writer sees new files nobody grouped")
+        self.assertRegex(self.prompts["refresh-docs.md"], r"What `project-docs\.py changed` printed, whole, `In no document` included", "the writer sees new files nobody grouped")
+        self.assertIn("in no document's Sources", read(REFRESH).split("## PHASE 5: Report")[1])
         self.assertIn("which rule did it add, alter or end?", section(read(SHARED), "## An Update After a Change"))
 
     def test_whoever_updates_a_document_points_to_the_question(self):

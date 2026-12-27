@@ -27,6 +27,14 @@ Usage:
       then one `no document: <path>` line per path that none covers, with the documents of areas that have a source file
       in the same directory (`| beside sources of: <doc>, ...`). The project's other documents come last: those whose
       text names one of the paths, or without `--for` only how many there are.
+  python3 scripts/forge/project-docs.py changed [<doc> ...] [--since <commit> | --for <path> ...] [--root <dir>]
+      The changed source files as a writer needs them: under each document those that changed since it was checked, then
+      those in no document (or only in the overview or the architecture), which are never left out. The base is the last
+      commit that touched `docs/`, in a wrapper project the last source commit before it; a stale document counts from
+      its own check, and one that is not stale has been compared with its files already. `--since`: every document, from
+      that commit (of the source repository). `--for`: no comparison, every file of these paths. With documents named,
+      the others get a line with their number of files. A rename is a deleted and a new file. Lock files, `node_modules/`, `dist/`,
+      `build/`, binary files, Markdown and Forge's own folders are only counted.
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
       for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
@@ -49,8 +57,9 @@ Usage:
       information, so that a document stamped before these notes existed stays valid.
 
 The document of an area is every one with the header except the overview and the architecture; `rules-for.py` delivers
-its Rules to the agents that change its sources. A line there names what decides the rule as `` `symbol` (`path`) `` or
-`` `path:12` ``; when that file is in no source, neither the delivery nor `stale` would notice a change of it.
+its Rules to the agents that change its sources. A line there ends with what decides the rule, after a dash:
+`` — `symbol` (`path`) `` or `` — `path:12` ``. When that file is in no source, neither the delivery nor `stale` would
+notice a change of it. What the sentence before the dash names decides nothing.
 
 Problems: a missing, empty or unfilled header field; a missing, repeated, empty or misplaced section; a source that
 does not exist or is the whole source root; outside code blocks, a path in backticks that does not exist (a path git
@@ -121,6 +130,7 @@ JVM_LANGUAGES = frozenset(("groovy", "java", "kotlin", "scala"))
 REVERSE_DOMAINS = frozenset(("app", "com", "dev", "io", "net", "org"))
 FILE_ROLES = LAYERS | {"module", "spec", "test"}
 NOT_SOURCE = (".claude", "docs", "specs")  # at the top of the source tree
+BUILT = frozenset(("node_modules", "dist", "build"))
 MAX_SUMMARY = 160
 STUB_LINES = 15  # a longer document with a TODO in it is somebody's text
 
@@ -132,6 +142,10 @@ _SYMBOL_RE = re.compile(r"^(?:[\w$]+(?:\.|::|#))*([A-Za-z_$][\w$]*[?!]?)(?:[(<].
 _LINK_RE = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 _NAMED_RE = re.compile(r"[\w@+.-]+(?:/[\w@+.-]+)*")  # what may be a path in prose
 _NOT_READ_RE = re.compile(r"[ \t]*(?:[-*+] )?\**Not read\b", re.I)  # a line of Not here
+# What stands between the code spans at the end of a rule, and what separates them from its sentence.
+_GLUE_RE = re.compile(r"[\s,;()+&/]*(?:(?:and|in|or)\b[\s,;()]*)?")
+_APART_RE = re.compile(r"(?:^|[—–:;.|]|\s-)[\s(]*$")
+_LOCK_RE = re.compile(r"(?:^|[.-])lock(?:b|file)?(?:\.(?:json|ya?ml|hcl))?$|^go\.sum$|^npm-shrinkwrap\.json$")
 _PLANNED_RE = re.compile(r"([\w@+./-]+\.md)[`)\]]* \(planned\b", re.I)
 
 
@@ -217,15 +231,47 @@ def overlap(full: str, sources: Iterable[str]) -> bool:
     return inside(full, sources) or any(s.startswith(full + os.sep) for s in sources)
 
 
+def deciding(line: str) -> List[Tuple[str, bool]]:
+    """The code spans that end a rule after a dash or another separator, each with whether it is written as a place:
+    in parentheses, after `in`, or with a line number. None when words join the last one to the sentence."""
+    code = spec_refs.code_spans(line)
+    if not code or line[code[-1][1]:].strip(" \t\r).|"):
+        return []
+    first = len(code)
+    for i in range(len(code) - 1, -1, -1):
+        if _APART_RE.search(line[code[i - 1][1] if i else 0:code[i][0]]):
+            first = i
+        if not i or not _GLUE_RE.fullmatch(line[code[i - 1][1]:code[i][0]]):
+            break
+    found, depth = [], 0
+    for i in range(first, len(code)):
+        between = line[code[i - 1][1]:code[i][0]] if i > first else ""
+        depth += between.count("(") - between.count(")")
+        cited = _PATH_RE.match(code[i][2].strip())
+        found.append((code[i][2].strip(), depth > 0 or between.strip() == "in" or bool(cited and cited.group("start"))))
+    return found
+
+
+class Changes(NamedTuple):
+    about: str                       # what was compared
+    files: Dict[str, str]            # absolute path -> `new`, `changed`, `deleted`, `uncommitted, do not edit`
+    left_out: int                    # changed files that are no source
+
+
 class Project:
     def __init__(self, root: str):
         self.root = os.path.abspath(root)
-        try:
-            self.source = quality_profile.source_root(self.root)
-        except quality_profile.ProfileError as exc:
-            raise DocsError(str(exc)) from exc
+        self.unread: List[str] = []  # the documents `areas` could not read
         self._blobs: Dict[str, str] = {}
         self._absolute: Dict[str, str] = {}
+
+    @functools.cached_property
+    def source(self) -> str:
+        """The absolute source root."""
+        try:
+            return quality_profile.source_root(self.root)
+        except quality_profile.ProfileError as exc:
+            raise DocsError(str(exc)) from exc
 
     # -- where documents are
 
@@ -518,6 +564,64 @@ class Project:
                            for name in git_read.changed_paths(repo, base, "--", rel) + git_read.untracked(repo, rel))
         return sorted(changed)
 
+    # -- what changed
+
+    def changes(self, since: Optional[str]) -> Changes:
+        """The source files that differ from the base, uncommitted and untracked ones included."""
+        repo, shared = self.source, self._toplevel(self.root) == self._toplevel(self.source)
+        last = (git_read.try_text(self.root, "log", "-1", "--format=%H %cI", "--", "docs") or "").split()
+        if since:
+            base, why = git_read.commit(repo, since), "the commit given"
+        elif not last:
+            base, why = "", "no commit has touched docs/"
+        elif shared:
+            base, why = last[0], "the last commit that touched docs/"
+        else:
+            base = git_read.text(repo, "rev-list", "-1", f"--before={last[1]}", "HEAD").strip()
+            why = f"{'the last' if base else 'no'} commit of {self.shown(repo)}/ before {last[0][:12]}, which touched docs/ last"
+        if base:
+            about = f"base: {base[:12]} ({git_read.text(repo, 'log', '-1', '--format=%cs', base).strip()}), {why}"
+        else:
+            base = git_read.run(repo, "hash-object", "-t", "tree", "--stdin", data=b"").decode().strip()  # the empty tree
+            about = f"base: none, {why}: every file is new"
+        before = set(git_read.paths(repo, "ls-tree", "-r", "--name-only", base))
+        untracked = git_read.untracked(repo)
+        listed = set(git_read.changed_paths(repo, base) + untracked)
+        sources = {path for path in listed if self._is_source(path, base)}
+        files = {os.path.join(repo, path): "new" if path not in before else
+                 "changed" if os.path.lexists(os.path.join(repo, path)) else "deleted" for path in sources}
+        return Changes(about, files, len(listed) - len(sources))
+
+    def _toplevel(self, folder: str) -> str:
+        return (git_read.try_text(folder, "rev-parse", "--show-toplevel") or folder).strip()
+
+    def uncommitted(self) -> Set[str]:
+        """The files with unfinished work of the user, absolute."""
+        return {os.path.join(repo, path) for repo in {self.root, self.source} if git_read.try_text(repo, "rev-parse", "--verify", "HEAD")
+                for path in git_read.changed_paths(repo, "HEAD") + git_read.untracked(repo)}
+
+    def _is_source(self, path: str, base: str = "") -> bool:
+        """Whether a file of the source tree (relative to its root) is one somebody writes; a deleted one is read in `base`."""
+        parts = path.split("/")
+        if parts[0] in NOT_SOURCE or BUILT & set(parts[:-1]) or path.endswith(".md") or _LOCK_RE.search(parts[-1]):
+            return False
+        full = os.path.join(self.source, path)
+        if os.path.lexists(full):
+            return git_read.file_lines(full) is not None
+        return b"\0" not in git_read.run(self.source, "show", f"{base}:./{path}")[:8000]
+
+    def files_of(self, paths: List[str]) -> List[str]:
+        """The source files at these paths, absolute."""
+        found = []
+        for path in paths:
+            full = self.locate(path)
+            if not full:
+                raise DocsError(f"no such file or directory: {path}")
+            repo = self.repository(full)
+            found += [os.path.join(repo, rel) for rel in git_read.paths(repo, "ls-files", "-c", "-o", "--exclude-standard", "--", os.path.relpath(full, repo))
+                      if os.path.lexists(os.path.join(repo, rel)) and (repo != self.source or self._is_source(rel))]
+        return found
+
     # -- documents of areas and their rules
 
     def is_area(self, doc: Doc) -> bool:
@@ -525,13 +629,23 @@ class Project:
         return len(doc.fields) > (0 if kind else 1) and bool(doc.sources) and kind not in ("overview", "architecture")
 
     def areas(self) -> List[Doc]:
-        """The documents of areas, by path. Runs no git: the rules delivery calls it in a hook."""
-        found = []
+        """The documents of areas, by path; one that cannot be read goes to `unread`. Runs no git: the rules delivery
+        calls it in a hook."""
+        return [doc for doc in self._readable() if self.is_area(doc)]
+
+    def _readable(self) -> List[Doc]:
+        found, self.unread = [], []
         for path in self._pages():
-            doc = self.read(path)
-            if self.is_area(doc):
-                found.append(doc)
+            try:
+                found.append(self.read(path))
+            except DocsError:
+                self.unread.append(path)
         return found
+
+    def has_areas(self) -> bool:
+        """Whether a document of an area is there, asked when the project's configuration cannot be read."""
+        return any(len(doc.fields) > 1 and doc.sources and doc.path not in (LAYOUT["overview"], LAYOUT["architecture"])
+                   for doc in self._readable())
 
     def touches(self, doc: Doc, path: str) -> bool:
         """Whether work on this path is work on the document's sources: a file must be one of them or lie in one; a folder
@@ -553,8 +667,8 @@ class Project:
             os.path.isfile(source) and os.path.dirname(source) == os.path.dirname(full) for source in map(self.absolute, doc.sources))]
 
     def rule_notes(self, doc: Doc) -> List[str]:
-        """A line for each file that decides a rule and is in no source of the document, and for each thing that a rule
-        names and Not here calls not read."""
+        """A line for each file that decides a rule and is in no source of the document, and for each thing that decides
+        a rule and that Not here calls not read."""
         if not self.is_area(doc):
             return []
         lines = {s.title: range(s.first, s.first + len(s.body)) for s in spec_refs.split_sections(doc.text)}
@@ -562,20 +676,19 @@ class Project:
         found: Dict[str, str] = {}
         named: Dict[str, int] = {}
         for number, line in self._prose(doc):
-            code = spec_refs.code_spans(line)
             if number in lines.get("Not here", ()) and _NOT_READ_RE.match(line):
-                for name in (content.strip() for _, _, content in code):
+                for name in spans(line):
                     if name in named:
                         found.setdefault(name, f"{doc.path}:{number}: rule not read: {name} is not read, but the rule in line "
                                                f"{named[name]} names it; read it and say there what it decides")
             if number not in lines.get("Rules", ()):
                 continue
-            for i, (start, _, content) in enumerate(code):
-                named.setdefault(content.strip(), number)
-                cited = _PATH_RE.match(content.strip())
+            for content, is_place in deciding(line):
+                if not content.endswith("/"):
+                    named.setdefault(content, number)
+                cited = _PATH_RE.match(content)
                 path = cited.group("path") if cited else ""
-                of_symbol = i and line[code[i - 1][1]:start] == " ("
-                if not path or path.endswith(".md") or not (of_symbol or cited.group("start")):
+                if not is_place or not path or path.endswith(".md"):
                     continue
                 full = self.locate(path)
                 files = {full} if full else self._by_name.get(path, set())  # a name without its folder: any file called so
@@ -750,6 +863,55 @@ def index(project: Project, wanted: List[str]) -> int:
     return 0
 
 
+def changed(project: Project, names: List[str], since: Optional[str], paths: List[str]) -> int:
+    documents = {doc.path: doc for doc in project.documents()}
+    chosen = [os.path.relpath(os.path.join(project.root, name), project.root).replace(os.sep, "/") for name in names]
+    for name in chosen:
+        if name not in documents:
+            raise DocsError(f"no document of an area, nor the overview or the architecture: {name}")
+    if paths:
+        files = dict.fromkeys(project.files_of(paths), "")
+        head = [f"files of: {', '.join(paths)}", "{} source files"]
+    else:
+        about, files, left_out = project.changes(since)
+        head = [about, "{} changed source files" + (f", {left_out} left out: locks, built, binary, Markdown or Forge's own" if left_out else "")]
+    unfinished = project.uncommitted()
+    general = {path for path in documents if project.kind(path) in ("overview", "architecture")}
+    covering = {full: [path for path, doc in documents.items() if project.covers(doc, full)] for full in files}
+
+    def line(full: str) -> str:
+        said = files.get(full, "changed" if os.path.lexists(full) else "deleted")
+        return f"- {project.shown(full)}" + "".join(
+            f"{': ' if i == 0 else ', '}{word}" for i, word in enumerate(filter(None, (said, "uncommitted, do not edit" if full in unfinished else ""))))
+
+    groups: Dict[str, Tuple[str, List[str]]] = {}
+    for path, doc in documents.items():
+        state = form(doc) if doc.free_form else "stale" if project.stale(doc) else "current"
+        ours = [full for full in files if path in covering[full]]
+        if not since and not paths and not doc.free_form:  # its own check says what it has been compared with
+            ours = [os.path.join(project.root, name) for name in project.changed_files(doc) or ()] if state == "stale" else []
+            if state == "stale" and not ours:
+                state, ours = "stale, changed files unknown: compare it with every source", project.source_files(doc)
+        if ours or path in chosen:
+            groups[path] = state, sorted(ours)
+    uncovered = sorted(full for full in files if not set(covering[full]) - general)
+    print("\n".join(head).replace("{}", str(len({*uncovered, *(full for _, ours in groups.values() for full in ours)})), 1))
+    for path, (state, ours) in groups.items():
+        if not chosen or path in chosen:
+            print("\n".join(["", f"### {path} ({state})", *(map(line, ours) if ours else ["none"])]))
+    print("\n### In no document")
+    for full in uncovered:
+        beside = project.beside(full)
+        print(line(full) + (f" | beside sources of: {', '.join(beside)}" if beside else ""))
+    if not uncovered:
+        print("none")
+    others = [path for path in groups if chosen and path not in chosen]
+    if others:
+        print("\n### Documents out of this run")
+        print("\n".join(f"- {path} ({groups[path][0].split(',')[0]}): {len(groups[path][1])} files" for path in others))
+    return 0
+
+
 def removed(project: Project) -> int:
     documents = project.removed()
     for doc, parent in documents:
@@ -815,23 +977,31 @@ def stamp(project: Project, names: List[str]) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("verb", choices=("index", "place", "places", "removed", "check", "stamp"))
-    parser.add_argument("docs", nargs="*", help="documents (check, stamp), or the sources of one area (place)")
-    parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH", help="index: only what covers these")
+    parser.add_argument("verb", choices=("index", "changed", "place", "places", "removed", "check", "stamp"))
+    parser.add_argument("docs", nargs="*", help="documents (check, stamp, changed), or the sources of one area (place)")
+    parser.add_argument("--for", dest="paths", nargs="+", default=[], metavar="PATH",
+                        help="index: only what covers these; changed: these instead of what changed")
+    parser.add_argument("--since", metavar="COMMIT", help="changed: compare with this commit")
     parser.add_argument("--root", default=quality_profile.REPO, help="project root (default: this script's project)")
     args = parser.parse_args(argv)
     if args.verb in ("stamp", "place") and not args.docs:
         parser.error("stamp needs a document, place a source path")
     if args.verb in ("index", "places", "removed") and args.docs:
         parser.error("index takes paths with --for, places and removed take none")
-    if args.paths and args.verb != "index":
-        parser.error("--for goes with index")
+    if args.paths and args.verb not in ("index", "changed"):
+        parser.error("--for goes with index and changed")
+    if args.since and (args.verb != "changed" or args.paths):
+        parser.error("--since goes with changed, without --for")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")  # a document may hold bytes that are no text
     try:
         project = Project(args.root)
         if args.verb == "places":
             places = {**LAYOUT, "features": BY_SOURCE, **project.own_layout()}
             print("\n".join(f"{kind}: {place}" for kind, place in places.items()))
             return 0
+        if args.verb == "changed":
+            return changed(project, args.docs, args.since, args.paths)
         if args.verb == "removed":
             return removed(project)
         if args.verb == "place":

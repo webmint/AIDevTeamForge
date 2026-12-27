@@ -57,36 +57,22 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **The baseline** (every form below): the source files with uncommitted changes, new ones included, each with its hash: `git diff HEAD --name-only` and `git ls-files --others --exclude-standard`, then `git hash-object -w --no-filters <path>` for each: git keeps the content too, `git cat-file blob <hash>` prints it (wrapper mode: all with `git -C [SOURCE_ROOT]`). Every file of the scope that is in the baseline is marked "uncommitted, do not edit" (3.1): the user's unfinished work is read, never edited, staged or reverted. A deleted file has no hash and is not recreated.
 
-**If `--module <name>` flag**: Skip delta detection. Set the changed files list to all source files in the specified module directory.
-
 **If `--convert` flag**: Skip delta detection. The scope is the documents `python3 scripts/forge/project-docs.py check` prints as `free form`; none: say so and stop. The source files are those each one describes.
 
-**If `--since <commit>` flag**: Use the provided commit as the base; steps 2–5 below apply.
+**Every other run**: one command prints the changed files under the documents that cover them, then those in no document. Never put this list together from other commands, `check` included:
+```
+python3 scripts/forge/project-docs.py changed [<documents>] [--since <commit> | --for <directory>]
+```
+- No arguments: everything since the last commit that touched `docs/`, and since the check of each stale document.
+- `--since <commit>`: from that commit; wrapper mode: a commit of the source repository.
+- `--module <name>`: `--for` with the module's directory.
+- The user limits the run to some documents: name them, here or after the answer in PHASE 2. The others get one line each; the files in no document are still all printed.
 
-**If no arguments** (auto-detect):
-
-1. Find the last commit that touched `docs/`:
-   ```
-   git log -1 --format=%H -- docs/
-   ```
-   If no commit found (docs/ has never been committed), use the initial commit: `git rev-list --max-parents=0 HEAD`
-
-   **Wrapper mode** (Source Root not `.`): the source is its own repository, which the workspace repository ignores, so steps 2 and 3 run there. Its base is the last source commit before the step 1 commit: `git -C [SOURCE_ROOT] rev-list -1 --before=<date> HEAD`, `<date>` from `git log -1 --format=%cI -- docs/` (no docs commit, or no earlier source commit: the source's first commit). Run `git -C [SOURCE_ROOT] diff <base>..HEAD --name-only`, add the baseline, and prefix each path with `[SOURCE_ROOT]/`. A `--since` commit is a source-repository commit.
-
-2. Get source files changed since that commit (committed changes):
-   ```
-   git diff [base-commit]..HEAD --name-only -- [SOURCE_ROOT]
-   ```
-
-3. Add the baseline's files to the list (deduplicate). With no arguments, also the files on the `stale:` lines of `python3 scripts/forge/project-docs.py check`: a commit that touched `docs/` for another area hides them from step 1. A line that says the changed files are unknown: every source of that document. Then drop, with no arguments, every file whose covering documents `check` does not call stale: `/frg:finalize` or `/frg:fix` has already checked them against it.
-
-4. Filter out non-source files from the combined list: remove `node_modules/`, `dist/`, `build/`, `.git/`, lock files, binary files, `.claude/`, `specs/`, `docs/`.
-
-5. If no changed files found, inform the user: "Documentation is up to date — no source files changed since the last docs update ([commit hash], [date])." and stop. A problem `check` printed (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope.
+Then `python3 scripts/forge/project-docs.py check`: a problem (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope. No changed file and no such line: tell the user "Documentation is up to date: no source file changed since [the `base:` line]." and stop.
 
 ### 1.3: Map to Documents
 
-`python3 scripts/forge/project-docs.py index --for <changed files>` prints the documents that cover them, then one `no document:` line per file none covers. Group the files by document. An uncovered file with `beside sources of:` goes to the document there whose area it works for (look who calls it), marked "add to its Sources"; group the others by module or area; a file for which it prints only the overview or the architecture is uncovered too, without such a line. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
+The files under `In no document` are left to place. One with `beside sources of:` goes to the document there whose area it works for (look who calls it), marked "add to its Sources"; group the others by module or area. In a run limited to some documents, a file that belongs to none of them stays where it is printed. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
 - It holds a behaviour or an API that others use: a new document, at the place that `python3 scripts/forge/project-docs.py place <its files>` prints (a part in `<>`: name it). `exists: <document>` below it: group the files under that document instead, marked "add to its Sources".
 - It is too small for a document: a line in the document that the section names.
 
@@ -98,7 +84,7 @@ With a new document on the list, run `python3 scripts/forge/project-docs.py remo
 
 ### 1.4: Assess Scale
 
-Count the changed files, and the files to read: the changed ones and, for each area that gets a new document, all its source files.
+Count the changed files (a run limited to some documents: those under them and beside their sources), and the files to read: these and, for each area that gets a new document, all its source files.
 
 | Files | Strategy |
 |---|---|
@@ -149,12 +135,8 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 ## Project Context
 [Project name, framework, Source Root from CLAUDE.md]
 
-## Changed Files (grouped by document)
-### [document, or "<area>: new at <place>", or "<area>: too small, a line in <document>"]
-- [file1]: [brief — new/modified/deleted since the document was last checked; "uncommitted, do not edit" when it is; "add to its Sources" when 1.3 marked it]
-- [file2]: [brief]
-### In no document
-[Every `no document:` line of 1.3 whose `beside sources of:` names a document in scope, as printed, also when the user limited the scope to some documents; "none" when there are none]
+## Changed Files
+[What `project-docs.py changed` printed, whole, `In no document` included. After a line there what 1.3 decided: "→ <document>, add to its Sources", "→ new area <area>, at <place>" or "→ too small, a line in <document>"]
 
 ## Documents
 [The `index` lines and the `check` lines of the documents in scope. With `--convert`: "Convert to the structure, the user agreed:" and the documents chosen]
@@ -166,13 +148,13 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [The lines `project-docs.py removed` printed for the areas of your new documents, or "none"]
 
 ## Instructions
-1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file listed above
+1. Read `.claude/commands/_project-docs.md` whole, each document in scope and each changed file under it. Of the files in no document: each beside the sources of your documents, and each that their code calls or that calls it
 2. Correct what the changes made false in the document, add what they brought (rules, public APIs, flows, pitfalls), and remove what is gone, as `_project-docs.md` → "An Update After a Change" says; what is still accurate stays as it is
 3. Create each new document that is yours as `_project-docs.md` → "A New Document" says. An area too small for one gets only its line
 4. If architecture or cross-module patterns changed, update `docs/architecture.md`
 5. Correct a doc comment in a source file only when the change made it wrong (a renamed or removed parameter, a changed return); add no doc comments. Never edit a file listed as uncommitted: report its wrong doc comment instead
 6. Stamp the documents (`_project-docs.md` → "Finishing"), also one that needed no change, once you have compared it with every file on its `stale:` line (files unknown: every source)
-7. Report what you updated, what you created, and what you skipped (with reasons); the files or directories you read, and what there concerns other areas or the architecture
+7. Report what you updated, what you created, and what you skipped (with reasons); the files or directories you read, and what there concerns other areas or the architecture; each file in no document that decides something and that you added to no Sources: what it decides, and the document it belongs to (`project-docs.py index` lists them all), also one out of this run or in free form
 ```
 
 ### 3.2: Batched Invocation
@@ -181,7 +163,7 @@ By `.claude/commands/_docs-run.md` → "The Launch", step by step: read it now, 
 - **The run file** gets, for all agents, `## Project Context` with the base commit and its date, and `## Instructions` of 3.1 without 7. Two differ:
   - 1: "Read each document and each changed file of your section. The last agent reads the reports in place of the changed files of the other agents, and opens the code only to confirm what holds across areas."
   - 4 begins with "The last agent:".
-- **Each agent's section** gets `### Changed Files`, `### Documents`, `### New Documents` (what each covers) and `### Prior Notes`, filled as in 3.1 with only what is its own; the last agent's changed files are those of areas too small for a document, or "none". Its prompt names REFRESH MODE.
+- **Each agent's section** gets `### Changed Files`, `### Documents`, `### New Documents` (what each covers) and `### Prior Notes`, filled as in 3.1 with only what is its own; a line of `In no document` that 1.3 gave to nobody stands in every section; the last agent's own changed files are those of areas too small for a document, or "none". Its prompt names REFRESH MODE.
 - **The baseline** taken above goes to `.docs-run/baseline.txt`, one `<hash> <path>` line per file, before `plan.md` is written. It is not changed later: about a file the user edits during the run, 4.1 asks.
 - **The last agent** has its section in the run file in any case. It is needed when `docs/architecture.md` or `docs/overview.md` is in scope, a document was created or an area gets only a line; otherwise print that section, `For the overview and the architecture`, of the reports: it is needed only when one of them is not `None.`
 - **From the reports** you read `Documents` and what follows it, `Not covered` and `For the project memory` (Phases 5 and 6).
@@ -231,6 +213,9 @@ Follow the **Commit Convention** section in CLAUDE.md (format and attribution ru
 
 ### Skipped:
 - [module]: [reason — e.g., "Internal refactoring only, no public API changes"]
+
+### Decided in code, in no document's Sources:
+- [file]: [what it decides] — belongs to [document, "out of this run" or "in free form" when it is; or "no document"; every such file of the reports, omit the section when there are none]
 
 ### Still stale, broken or in free form:
 - [document]: [the `check` line; omit the section when there are none]

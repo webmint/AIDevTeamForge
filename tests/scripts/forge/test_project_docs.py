@@ -176,6 +176,24 @@ class RuleSources(Case):
         self.with_rules("- A name is trimmed — `login` (`service.ts`), `gone` (`gone.ts`)")
         self.assertNotIn("no source", self.run_docs("check")[1])
 
+    def test_only_the_places_after_the_dash_decide(self):
+        self.write("src/cart/tax.ts", "export const tax = 1;\n")
+        login, cart, tax = "`login` (`src/auth/service.ts`)", "`cart` (`src/cart/cart.ts`)", "`tax` (`src/cart/tax.ts`)"
+        for rule, missing in ((f"A name is made by {login}, never by {cart}", []), (f"Unlike {cart} it trims — {login}", []),
+                              (f"No order after sign-out: {cart}", ["cart"]), (f"A limit. {login}, {cart}.", ["cart"]),
+                              (f"One kind — {cart} and {tax}", ["cart", "tax"]), (f"See {login} — not in {cart}", []),
+                              ("One kind — `cart` (`src/cart/cart.ts`, `src/cart/tax.ts:1`)", ["cart", "tax"]),
+                              ("One kind — `login` (`src/auth/service.ts`), `cart` in `src/cart/cart.ts`", ["cart"]),
+                              ("| One kind | `cart` (`cart.ts`) |", ["cart"]), ("Kinds are `a`, `b` — `src/cart/`", [])):
+            self.with_rules("- " + rule)
+            out = self.run_docs("check")[1]
+            self.assertEqual(re.findall(r"no source: (?:src/cart/)?(\w+)\.ts", out), missing, rule)
+
+    def test_a_directory_a_rule_forbids_may_be_unread(self):
+        self.with_rules("- Sign-in never imports `src/cart/` — `login` (`src/auth/service.ts`)")
+        self.write(DOC, self.text().replace("## Not here\n\nNone found.", "## Not here\n\n- Not read: `src/cart/`"))
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+
     def test_what_a_rule_names_is_not_called_unread(self):
         self.with_rules("- A name is trimmed — `login` (`src/auth/service.ts`)")
         ruled = self.text()
@@ -219,6 +237,141 @@ class LinksBetweenDocuments(Case):
                 self.write(DOC, HEADER + BODY.replace("None found.", line, 1))
                 self.assertIs("called planned, but it exists; link to it:" in self.run_docs("check")[1], exists, line)
             self.write("docs/cart.md", "# Cart\n")
+
+
+class Changed(Case):
+    """What `changed` prints is the list of changed files a writer gets: by document, then those in none."""
+
+    def changed(self, *args):
+        code, out, err = self.run_docs("changed", *args)
+        self.assertEqual(code, 0, err)
+        return out
+
+    def groups(self, *args):
+        """{heading without its note: its lines}"""
+        out = self.changed(*args)
+        return {block.split("\n")[0].split(" (")[0]: [line for line in block.split("\n")[1:] if line]
+                for block in out.split("### ")[1:]}
+
+    def edit(self, path, text="changed\n"):
+        self.write(self.prefix + path, text)
+
+    def commit_source(self, message="source"):
+        self.commit(message)
+
+    def shown(self, *lines):
+        return ["- " + self.prefix + line for line in lines]
+
+    def test_covered_files_by_document_then_the_uncovered(self):
+        self.stamped()
+        self.edit("src/auth/service.ts")
+        self.edit("src/cart/cart.ts")
+        self.edit("src/cart/tax.ts")
+        self.commit_source()
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.ts: changed"),
+                                         "In no document": self.shown("src/cart/cart.ts: changed", "src/cart/tax.ts: new")})
+        self.assertRegex(self.changed(), r"\Abase: [0-9a-f]{12} \(\d{4}-\d\d-\d\d\).*\n3 changed source files\n")
+
+    def test_nothing_changed(self):
+        self.stamped()
+        self.assertIn("0 changed source files\n", self.changed())
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+
+    def test_a_limited_run_still_shows_every_uncovered_file_and_what_it_leaves(self):
+        self.write("docs/cart.md", HEADER.replace("`src/auth/`", f"`{self.prefix}src/cart/cart.ts`") + BODY)
+        self.stamped()
+        for path in ("src/auth/service.ts", "src/cart/cart.ts", "src/cart/tax.ts"):
+            self.edit(path)
+        self.commit_source()
+        uncovered = self.shown("src/cart/tax.ts: new | beside sources of: docs/cart.md")
+        self.assertEqual(self.groups(DOC), {DOC: self.shown("src/auth/service.ts: changed"), "In no document": uncovered,
+                                            "Documents out of this run": ["- docs/cart.md (stale): 1 files"]})
+
+    def test_a_file_only_the_overview_covers_is_uncovered_too(self):
+        self.write("docs/overview.md", HEADER.replace("`src/auth/`", f"`{self.prefix}src/cart/cart.ts`") + BODY)
+        self.run_docs("stamp", "docs/overview.md")
+        self.stamped()
+        self.edit("src/cart/cart.ts")
+        self.commit_source()
+        line = self.shown("src/cart/cart.ts: changed")
+        self.assertEqual(self.groups(), {"docs/overview.md": line, "In no document": line})
+        self.run_docs("stamp", "docs/overview.md")
+        self.assertEqual(self.groups(), {"In no document": line})
+
+    def test_deleted_and_renamed_files(self):
+        self.edit("src/auth/old.ts", "export const old = 1;\n")
+        self.edit("src/cart/old.ts", "export const older = 1;\n")
+        self.commit_source()
+        self.stamped()
+        for path in ("src/auth/", "src/cart/"):
+            os.rename(os.path.join(self.root, self.prefix + path + "old.ts"), os.path.join(self.root, self.prefix + path + "fresh.ts"))
+        os.remove(os.path.join(self.root, self.prefix + "src/cart/cart.ts"))
+        self.commit_source()
+        self.assertEqual(self.groups(), {
+            DOC: self.shown("src/auth/fresh.ts: new", "src/auth/old.ts: deleted"),
+            "In no document": self.shown("src/cart/cart.ts: deleted", "src/cart/fresh.ts: new", "src/cart/old.ts: deleted")})
+
+    def test_uncommitted_files_are_marked(self):
+        self.stamped()
+        self.edit("src/auth/service.ts")
+        self.edit("src/cart/tax.ts")
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.ts: changed, uncommitted, do not edit"),
+                                         "In no document": self.shown("src/cart/tax.ts: new, uncommitted, do not edit")})
+
+    def test_a_document_made_stale_before_the_last_docs_commit(self):
+        self.stamped()
+        self.edit("src/auth/service.ts")
+        self.commit_source()
+        self.write("docs/guides/deploy.md", "# Deploy\n")
+        self.commit("another document")
+        self.assertEqual(self.groups()[DOC], self.shown("src/auth/service.ts: changed"))
+
+    def test_a_document_already_checked_against_the_change_is_left_out(self):
+        self.stamped()
+        self.edit("src/auth/service.ts", "export function login() {}\n")
+        self.commit_source()
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+
+    def test_since(self):
+        self.stamped()
+        repo = os.path.join(self.root, self.prefix)
+        base = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        self.edit("src/auth/service.ts", "export function login() {}\n")
+        self.edit("src/cart/cart.ts")
+        self.commit_source()
+        self.stamped()
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+        self.assertEqual(self.groups("--since", base), {DOC: self.shown("src/auth/service.ts: changed"),
+                                                            "In no document": self.shown("src/cart/cart.ts: changed")})
+        self.assertEqual(self.run_docs("changed", "--since", "nowhere")[0], 2)
+
+    def test_the_files_of_a_module(self):
+        self.stamped()
+        self.assertEqual(self.groups("--for", self.prefix + "src/auth/"), {DOC: self.shown("src/auth/service.ts"), "In no document": ["none"]})
+        self.assertEqual(self.groups("--for", self.prefix + "src/cart"), {"In no document": self.shown("src/cart/cart.ts")})
+
+    def test_what_is_no_source_is_left_out_and_counted(self):
+        self.stamped()
+        for path in ("yarn.lock", "package-lock.json", "dist/a.js", "README.md", ".claude/x.py"):
+            self.edit(path)
+        with open(os.path.join(self.root, self.prefix, "logo.png"), "wb") as handle:
+            handle.write(b"\x89PNG\0\0")
+        self.commit_source()
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+        self.assertIn("0 changed source files, 6 left out", self.changed())
+
+
+class ChangedWithoutHistory(Case):
+    def test_no_docs_commit_yet_shows_every_file(self):
+        shutil.rmtree(os.path.join(self.root, ".git"))
+        shutil.rmtree(os.path.join(self.root, "docs"))
+        self.init(self.root)
+        self.commit("source only")
+        code, out, err = self.run_docs("changed")
+        self.assertEqual(code, 0, err)
+        self.assertIn("no commit has touched docs/", out)
+        self.assertIn("### In no document\n- src/auth/service.ts: new\n- src/cart/cart.ts: new\n", out)
 
 
 class Removed(Case):
@@ -385,7 +538,7 @@ class Index(Case):
         self.assertEqual(self.run_docs("index"), (0, "project-docs: no documents under docs/\n", ""))
 
 
-class Wrapper(Case):
+class InWrapper(Case):
     """The source is a repository of its own, which the workspace repository ignores."""
     prefix = "app/"
 
@@ -402,6 +555,8 @@ class Wrapper(Case):
         self.git("add", "-A", repo=os.path.join(self.root, "app"))
         self.git("commit", "-q", "-m", message, repo=os.path.join(self.root, "app"))
 
+
+class Wrapper(InWrapper):
     def test_stale_in_the_source_repository(self):
         self.assertIn("0 problems, 0 stale", self.run_docs("check")[1])
         self.write("app/src/auth/service.ts", "export function login() {}\n")
@@ -436,6 +591,21 @@ class Wrapper(Case):
         self.write("docs/cart.md", "# Cart: `app/src/cart/cart.ts`\n")
         self.assertEqual(self.run_docs("index", "--for", "app/src/cart/cart.ts")[1],
                          "docs/cart.md | Cart: `app/src/cart/cart.ts` | free form\n")
+
+
+class ChangedInWrapper(Changed, InWrapper):
+    """The same with two histories; `--since` names a commit of the source repository."""
+    clock = 1_800_000_000
+
+    def commit(self, message, repo=None):
+        # Git keeps whole seconds, and the source's base is found by date: every commit gets its own.
+        self.clock += 5
+        self.git("add", "-A", repo=repo)
+        subprocess.run(["git", "-C", repo or self.root, "commit", "-q", "--allow-empty", "-m", message], check=True,
+                       capture_output=True, env={**os.environ, "GIT_COMMITTER_DATE": f"@{self.clock} +0000"})
+
+    def commit_source(self, message="source"):
+        self.commit(message, os.path.join(self.root, "app"))
 
 
 class Place(Case):

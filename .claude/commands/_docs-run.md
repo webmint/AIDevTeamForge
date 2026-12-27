@@ -95,7 +95,7 @@ Before either, the user makes sure that none of its agents still runs, in anothe
 [One line each: path, what you did, stamped or not. Source files whose doc comment you corrected, and wrong doc comments in files you may not edit]
 
 ## Not covered
-[Documents you could not finish and files you did not read, with why]
+[Documents you could not finish and files you did not read, with why; files that decide something and stand in no Sources, each with what it decides and the document it belongs to]
 
 ## For the project memory
 [Only what your documents do not already say: tight or circular coupling, complex or risky places, departures from `constitution.md`, each with its file]
