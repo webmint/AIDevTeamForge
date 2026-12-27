@@ -14,12 +14,13 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | Mechanism | What it enforces | When it runs | On failure |
 |---|---|---|---|
 | `context-guard.py` | The main session does not overflow its context | After every tool call | Tells Claude to wind down, then to stop |
-| `task-review-guard.py` | A task is reviewed before its "complete" commit | Before every Bash call | Refuses the commit |
+| `task-review-guard.py` | A task is reviewed before its "complete" commit; a light task commits no code before your yes | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
-| `runner-guard.py` | A runner has source files changed by the specialist, never by itself | Before every file edit; judges only those of a `runner` agent | Refuses the edit |
+| `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the constitution's rules for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute` and by hand | You see a `rules-inject:` line; never blocks |
+| `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `light-step.py` | A light task touches only the files its plan names | `/frg:light`, after each step | Lists the files outside; each is explained in the plan or asked about |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
@@ -48,6 +49,8 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate` | Informational; no finished ticket is said |
 | `spec-cost.py` + `model-prices.json` | Token cost and wall time of a spec | `/frg:conduct` after a merge; by hand | n/a |
 | `chrome-devtools-mcp.sh` | Finds a Chrome debugging port for the browser MCP server | When Claude Code starts the MCP server | Prints how to start Chrome |
+
+Where the table names `/frg:review`, the same step runs in the final review of a light task: both paths share its text (`_final-review.md`).
 
 ## Hooks
 
@@ -101,7 +104,7 @@ Source: `.claude/hooks/forge/context-guard.py`, `.claude/commands/_multi-task-co
 
 `/frg:implement` commits each finished task as `[WIP] Task <N>: <title> — complete`. Before any Bash command that looks like that commit, this hook runs `task-review.py check` (see "Review records and evidence" below). If the code reviewer's last record does not cover the code being committed, because there is no review, the last verdict was BLOCK, or the code changed after the review, the commit is refused with one line explaining why.
 
-It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It refuses the commit when the review cannot be checked (an unreadable `wip.md` or project config) and says why. It allows the commit only when `scripts/forge/task-review.py` is missing or `git` cannot run. `FORGE_REVIEW_GUARD=0` (the only value it reads; it is on otherwise) in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike.
+It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It refuses the commit when the review cannot be checked (an unreadable `wip.md` or project config) and says why. It allows the commit only when `scripts/forge/task-review.py` is missing or `git` cannot run. `FORGE_REVIEW_GUARD=0` (the only value it reads; it is on otherwise) in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike. What it checks in a light task is under [Runner guard](#runner-guard).
 
 Source: `.claude/hooks/forge/task-review-guard.py`
 
@@ -189,9 +192,11 @@ python3 scripts/forge/rules-arrived.py ~/.claude/projects/<project>/<session>/su
 
 **Cost.** The added text stays in the agent's context and is re-read from the cache on every turn: up to about 16,000 tokens per writer or reviewer.
 
+Source: `.claude/hooks/forge/rules-inject.py`, `scripts/forge/rules-for.py`, `scripts/forge/rules-arrived.py`
+
 ### Runner guard
 
-A runner (the agent `runner`, which runs a whole command for the conductor) does not have the project's rules for code in its context, so it hands every change of code to a specialist agent. The hook `runner-guard.py` refuses its `Edit`, `Write` and `NotebookEdit` calls on source files; the refusal tells it to launch the specialist of the file's layer. It is registered in `.claude/settings.json` and runs before every file edit, but leaves at once unless Forge's agent `runner` makes the edit: the main session, the specialists (also those a runner launches) and a project's own agent named `runner` are never refused. When a project has both its own `runner` and Forge's, nothing is refused.
+A runner (the agent `runner`, which runs a whole command for the conductor) does not have the project's rules for code in its context, so it hands every change of code to a specialist agent. The hook `runner-guard.py` refuses its `Edit`, `Write` and `NotebookEdit` calls on source files; the refusal tells it to launch the specialist of the file's layer. It is registered in `.claude/settings.json` and runs before every file edit, but outside a light task that waits for your yes (below) it leaves at once unless Forge's agent `runner` makes the edit: the main session, the specialists (also those a runner launches) and a project's own agent named `runner` are then never refused. When a project has both its own `runner` and Forge's, nothing is refused.
 
 **What counts as source.** Every file of the project, in any of its git worktrees, except Forge's records (`specs/`, `bugs/`, `research/`, `audits/`, `decompositions/`, `.claude/`), documents (`docs/` and Markdown, unless they lie inside a `searchScopes` folder of `.claude/quality-profile.json`), the records that file names (`baselineFile`, the documents of `canonicalSources` and `enforcementMap`, the decision fragments) and files git ignores. In a wrapper project every file of the source repository that git does not ignore is source, and the workspace around it holds none. When the project is a folder of a larger repository, the files beside it are judged too; files of other repositories outside the project are not.
 
@@ -203,13 +208,13 @@ A runner (the agent `runner`, which runs a whole command for the conductor) does
 
 An error of the hook lets the edit through with a visible line; a missing script lets it through without one. `FORGE_RUNNER_GUARD=0` in the environment turns it off, the light task's commit check included.
 
-Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/settings-hooks.json`
+Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/light_task.py`, `.claude/hooks/forge/task-review-guard.py`, `.claude/hooks/forge/settings-hooks.json`
 
 ## The check runner: gate.sh
 
 `scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
 
-`/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
+`/frg:light`, `/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
 Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a timing line to `gate-timing.tsv` in the log directory.
 

@@ -36,7 +36,7 @@ add CSV export to the reports page
 
 ## How a task goes
 
-A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, you see how far the work reaches and the way Forge recommends, it asks you one question at a time, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. For very large work it recommends the full path, or dividing it. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
+A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, Forge asks you one question at a time, tells the task back with its reach and the way it recommends, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. For very large work it recommends the full path, or dividing it. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
 
 ## The full path
 
@@ -90,7 +90,9 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 ## What keeps the quality up
 
 - **Automatic checks**: type check, lint and affected tests after every task, the build and the full test suite once per wave. Failures go to a repair agent (up to 3 tries).
-- **Code review per task**, with a recorded review; a task cannot be committed without it.
+- **Code review per task** on the full path, with a recorded review; a task cannot be committed without it. A light task is reviewed whole at its end.
+- **No code before your yes** in a light task: a hook refuses it.
+- **Rules that arrive**: an agent that writes or reviews code starts with the constitution's rules for its files.
 - **Independent gates**: a fresh agent reviews each spec, plan and task list against `.claude/checklists/`.
 - **Reuse check**: agents look for existing code before writing new code; a duplicate is a Critical review finding.
 - **Test rules**: every test must fail if the feature were broken.
@@ -102,7 +104,7 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 
 ```
 specs/<KEY|NNN>-feature-name/   # everything for one feature
-  research-report.md  spec.md  history.md  plan.md  tasks/  gates/  reviews/  review.md
+  light-plan.md  research-report.md  spec.md  history.md  plan.md  tasks/  gates/  reviews/  review.md
   verification.md  summary.md  escapes.md  runs/
 bugs/                           # bug reports
 audits/                         # /frg:audit reports and the open-findings register

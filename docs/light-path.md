@@ -6,6 +6,7 @@ You name a task in a session, by a ticket key or in your own words. You type no 
 |---|---|
 | A light task that is not finished | it goes on where it stopped; when it waits for your yes, you see the plan again |
 | A light task you declined | you hear the reason and are asked whether to take it up again |
+| A report, and you chose the light way for it | `/frg:light` goes on from the report |
 | Work begun on the full path | the full path goes on |
 | A change spec from before 1.82.0, not built | `/frg:light` builds it with its criteria and answers, and closes it |
 | Divided work | it stops and names the parts |
@@ -52,9 +53,9 @@ The class comes from the product files that a task changes or creates, without t
 | large | up to 60 | up to 2,500 | 15 % |
 | very large | more | more | 8 % |
 
-The shares come from 1,024 merged pull requests of three different projects (586 tickets with product code). Only the files choose the way: nobody can know the lines beforehand. Three large tickets with 21 to 34 files went through one light session without a serious defect.
+The shares come from 1,024 merged pull requests of three different projects (586 tickets with product code). Only the files choose the way: nobody can know the lines beforehand. Three tickets whose delivered versions changed 21 to 30 files each went through one session, with earlier drafts of this path, without a serious defect found by blind readers.
 
-The agent that reads the code names fewer files than are changed in the end: in 24 finished tasks a median of just under half. So 30 named files stand for about 60 changed ones and already count as very large; that is one marked line below the table. 24 tasks are few: the closing report puts the agent's count beside the real one, so that you can correct the line for your project.
+The agent that reads the code names fewer files than are changed in the end: in 16 finished tasks a median of just under half of those that existed before. So 30 named files stand for about 60 changed ones and already count as very large; that is one marked line below the table. 16 tasks are few: the closing report puts the agent's count beside the real one, so that you can correct the line for your project.
 
 For very large work you always see the missing parts, what builds on each, and both ways with their cost, whichever is recommended. In 12 finished tasks that had really been divided, a strong model with the full report recommended dividing in only 4; it never recommended it needlessly in 12 others. So its advice to keep such work whole says little; its advice to divide says more.
 

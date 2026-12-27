@@ -11,20 +11,20 @@ Forge is installed from a clone of the Forge repository into an existing project
 ./install.sh --wrapper ~/Projects/my-workspace client-app   # wrapper workspace around client-app/
 ```
 
-`install.sh` refuses a project that already has Forge and prints the `update.sh` command to use instead. The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
+`install.sh` refuses a project that already has Forge and prints the `update.sh` command to use instead. It also stops before the first copy when `python3` does not run, or when the project has a `.claude/rules/forge.md` of its own. The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
 
 **What it copies into the target:**
 
 | Copied | Notes |
 |--------|-------|
-| `.claude/` | Commands, shared command parts, Forge's rules (`.claude/rules/forge.md`), checklists, Forge hooks (`.claude/hooks/forge/`), agent and file templates (`.claude/templates/`), `storage-rules.md`, the update manifest and the checksum file |
+| `.claude/` | Commands, shared command parts, Forge's rules (`.claude/rules/forge.md`), Forge's own agents (`runner`, `scout`, `spec-reviewer`; not one whose name your project already uses), checklists, Forge hooks (`.claude/hooks/forge/`), agent and file templates (`.claude/templates/`), `storage-rules.md`, the update manifest and the checksum file |
 | `scripts/` | Forge's check scripts under `scripts/forge/`, plus `scripts/chrome-devtools-mcp.sh` |
 | `specs/`, `bugs/` | Empty folders (each holds only a `.gitkeep`) |
 | `.gitignore` | Forge's ignore lines (`wip.md`, `session-state.md`, update backups, gate logs, Python caches) are added to the project's `.gitignore`, created if missing; lines already there are not repeated |
 | `.mcp.json` | The MCP server list, or its servers added to the project's own list |
 | `.claude/template-version` | The installed Forge version, written for later updates |
 
-**What it leaves alone:** it copies only the files Forge ships. A project's own `.claude/settings.json`, `settings.local.json`, `memory/`, commands, hooks and scripts stay as they are, and Forge's MCP servers are added to an existing `.mcp.json` (without `jq`, or when the file is not valid JSON, it is left and named). The maintainer-only `/release` command, the Forge checkout's own memory, worktrees and logs, and Python caches are not copied; an empty `.claude/memory/` is created. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
+**What it leaves alone:** it copies only the files Forge ships. A project's own `.claude/settings.json`, `settings.local.json`, `memory/`, commands, hooks and scripts stay as they are, and Forge's MCP servers are added to an existing `.mcp.json` (without `jq`, or when the file is not valid JSON, it is left and named). The maintainer-only `/release` command, the Forge checkout's own memory, worktrees and logs, and Python caches are not copied; an empty `.claude/memory/` is created. Nothing project-specific is created yet: no `CLAUDE.md`, no `constitution.md`, no `docs/`, no agents made for your stack, no `settings.json`, no `project-config.json`. `install.sh` does not copy Forge's own `.gitignore` as a file: it only adds Forge's ignore lines to the project's one, and `update.sh` merges them again on each update (see "Merged files" below).
 
 To move an installed project to a newer version, use `update.sh`.
 
@@ -86,7 +86,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (Step 0, "Wrapper Mode", 3.7), `.
 ./update.sh --force /path/to/project      # apply without asking
 ```
 
-Run it from a clone of the newer Forge version. It needs `jq` and `perl`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat. What the first run had found for you is kept in `.claude/.update-backup/open.jsonl` until a run finishes, so no question is lost. A part of it that cannot be read is set aside as `open-damaged.jsonl` and named.
+Run it from a clone of the newer Forge version. It needs `jq`, `perl` and `python3`, and refuses a target that has no `.claude/` folder. It also refuses to take a project back to an older Forge checkout than the one it is on, unless you give `--force` (so `--force` both skips the question and allows going back). If the update fails halfway, it prints "The update stopped before it finished" and leaves the project's version marker alone: fix the error and run the same command again, it is safe to repeat. What the first run had found for you is kept in `.claude/.update-backup/open.jsonl` until a run finishes, so no question is lost. A part of it that cannot be read is set aside as `open-damaged.jsonl` and named.
 
 ### What it shows before changing anything
 
@@ -217,7 +217,7 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 | File or folder | Written by | What it is |
 |----------------|------------|------------|
 | `light-plan.md` | `/frg:light` | The light path: the request, facts, your answers, the plan, how far the work is and what became of each finding. With it stand only `research-report.md`, `review.md`, `reviews/accepted.md` and `summary.md` |
-| `research-report.md` | the agent `scout`, for `/frg:light` or `/frg:research` (when you save it); `/frg:specify` needs it | What exists in the code for the request, what is missing, what must change and the points it leaves open; `/frg:research` adds the request, the constitution's rules and outside sources |
+| `research-report.md` | the agent `scout`, for `/frg:light` or `/frg:research`; `/frg:specify` needs it | What exists in the code for the request, what is missing, what must change and the points it leaves open; `/frg:research` adds the request, the constitution's rules and outside sources |
 | `spec.md` | `/frg:specify` | The specification and its status |
 | `history.md` | `/frg:specify`, `/frg:plan`, `/frg:verify` | Your request and your answers, word for word; append-only |
 | `plan.md` | `/frg:plan` | The technical plan |

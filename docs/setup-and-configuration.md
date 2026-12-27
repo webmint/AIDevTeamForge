@@ -196,6 +196,8 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 The project sections hold principles for code not yet written, not lists of what exists. A business rule read only from the code is shown to you for confirmation; until you confirm that rule by name it stays marked `from code, not confirmed`, and `/frg:specify` uses it but shows it with that mark.
 
+Agents get at most 16,000 tokens of rules when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
+
 Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 
 After approval it links the constitution from memory, tells you what to commit, checks that `CLAUDE.md` references it, and fills part of the quality profile (search scopes, layers, planning sources, and an "Enforcement Map" appendix that says how each rule is enforced: by a lint rule, a test, a gate item, a ratchet or review only). It then runs the profile validator and, when the map is set, the enforcement-map check. For an existing project it tells you to run `/frg:onboard` next.

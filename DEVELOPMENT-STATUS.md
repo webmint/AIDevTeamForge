@@ -84,6 +84,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
+- `rules-for.py` picks the constitution's sections for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them.
 - `light-step.py` writes the rules for the files of a light task's step and compares the changed files with its plan.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
@@ -99,7 +100,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
 - `tools/merge_checklists.py` is called by `update.sh` to bring gate checklists up to the template.
-- `tools/move_forge_rules.py` is called by `update.sh` to take Forge's rules out of an older project's `CLAUDE.md`.
+- `tools/merge_derived.py` merges agents and `CLAUDE.md`, `tools/move_forge_rules.py` takes Forge's rules out of an older project's `CLAUDE.md`, and `tools/finish_update.py` writes what an update leaves to a person; all are called by `update.sh`.
 
 ### Hooks (`.claude/hooks/forge/`)
 - `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window); a light task is told to update its page instead.
@@ -108,6 +109,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
 - `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
+- `rules-inject.py` gives writing and reviewing agents the constitution's rules for their files when they start.
 - `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty.
 - `forge_config.py` reads the project config for the others, `light_task.py` the page of the light task under way, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
@@ -117,14 +119,14 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 
 ## The update system
 
-`update.sh` is manifest-driven: Forge-owned files are replaced, agents and `CLAUDE.md` are merged three ways against a saved baseline, project files are never touched, and a file listed in `.claude/forge-local-edits` is merged instead of replaced. Every change is shown before it is made, and a file with local edits is backed up first. Details: [docs/install-update-files.md](docs/install-update-files.md), section "Updating with `update.sh`".
+`update.sh` is manifest-driven: Forge-owned files are replaced, agents and `CLAUDE.md` are merged three ways from the text Forge shipped, and where both sides changed a place the project's text stays and the pair is put to the user, project files are never touched, and a file listed in `.claude/forge-local-edits` is merged instead of replaced. Every change is shown before it is made, and a file with local edits is backed up first. Details: [docs/install-update-files.md](docs/install-update-files.md), section "Updating with `update.sh`".
 
 Three command files are over the 20,000-byte budget and may not grow: `audit`, `setup-wizard` and `conduct`. The ceilings are in `tests/installer/test_install_update.sh`.
 
 ## Design decisions that still hold
 
 1. **The user's workflow is primary.** Hard gates and agents come first; borrowed ideas serve them.
-2. **Every phase transition needs approval.** Spec, plan and breakdown are approved by the user.
+2. **Every phase transition needs approval.** Spec, plan and breakdown are approved by the user; on the light path the one plan page.
 3. **One folder per feature.** Everything lives in `specs/<KEY|NNN>-name/`, tasks as numbered files.
 4. **Agents are templates and the wizard picks them.** A project gets only the agents its stack needs.
 5. **Universal rules are built in.** `/frg:constitute` keeps the universal sections verbatim and fills only the project-specific ones.
@@ -136,15 +138,17 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 11. **AI attribution is opt-in.** Commits carry none unless the wizard turned it on.
 12. **Three model tiers.** Think, Do and Verify are set in the wizard.
 13. **Merges, not overwrites.** Updates apply only the template's changes to a project's edited files.
-14. **Per-task review, integration check at the end.** The code reviewer runs after each task; `verify` checks the whole.
+14. **Per-task review, integration check at the end.** On the full path the code reviewer runs after each task and `verify` checks the whole; a light task gets one code review of the whole change. The final review is one text for both paths.
 15. **Waves and a batch gate.** The full build and tests run once per wave, not once per task.
 16. **Hosts and trackers are configuration.** Commands name no host or tracker; an unset key stops the step and says so.
 17. **Autonomy is earned per gate.** `conduct` self-approves a breakdown only after its independent gate ran clean; spec, plan and pull request stay with the user (a project may let a clean feature's pull request open unasked: `PR_APPROVAL`).
 18. **A thin conductor.** The main session reads no sources; one subagent per phase, result blocks only, a local ledger that is never committed.
 19. **A rule that fails as text becomes a hook.** The guards check from the transcript or the tree what an instruction could not make certain.
 20. **Pipeline commands defer, standalone commands finish.** `implement` leaves squash and feature docs to `finalize`; `fix` does its own, but on a feature still being built it leaves the docs to `finalize`.
+21. **The task is formed first, then the way is chosen.** Intent and what is costly to get wrong are the user's. The number of product files decides the way (`_door.md`, "The Scale"); no command holds a rule of its own.
 
 ## Open list
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
+- `/frg:light` as released: no finished run is recorded yet; the finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
 - No end-to-end run of the whole flow is recorded for each project type.

@@ -60,7 +60,7 @@ Source: `.claude/storage-rules.md` ("Feature Directories", "File Lifecycle")
 
 ## /frg:research: find what already exists
 
-`/frg:research "topic"` is the first step of every spec, because its search is what stops a new spec from re-implementing something that is already there. Its job is narrow: find all the code a request touches, and report what exists and which points such work leaves open. It deliberately **decides nothing**. It gives no recommendation, no "reuse this", no preferred approach (the one exception is which split of a too-large request to take first); `/frg:specify` decides what must be done and `/frg:plan` decides how.
+`/frg:research "topic"` is the first step of every spec, because its search is what stops a new spec from re-implementing something that is already there. Its job is narrow: find all the code a request touches, and report what exists and which points such work leaves open. It deliberately **decides nothing**. It gives no recommendation, no "reuse this", no preferred approach (the one exception is the interface it proposes for an [agreement leaf](other-commands.md#several-repositories)); the way to take is recommended only after the task is formed; `/frg:specify` decides what must be done and `/frg:plan` decides how.
 
 **Where it stops at once.** In a directory with no git commit, and in a project whose constitution `/frg:constitute` has never filled in: no spec could follow.
 
