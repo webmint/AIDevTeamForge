@@ -169,7 +169,7 @@ Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-
 
 ## 4. /frg:constitute and the constitution
 
-`constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and domain knowledge. `.claude/rules/forge.md` calls it law: its rules override everything except your own instructions.
+`constitution.md` is the project's rulebook: the non-negotiable architecture rules, quality standards, patterns and anti-patterns, and the few invariants of the product that no ordinary feature changes. The business rules of an area are not in it: they stand in the area's document ([where a rule goes](#where-a-business-rule-goes)). `.claude/rules/forge.md` calls it law: its rules override everything except your own instructions.
 
 ### 4.1 What the wizard leaves and what /frg:constitute fills
 
@@ -185,16 +185,16 @@ The stub from the wizard already contains the **universal rules**, the same for 
 | Prefer (4.3) | Explicit, composition, flat, boring, existing patterns, small changes |
 | Workflow (6.1 to 6.4) | Minimal changes and none outside the task, except consolidating a copy the change touches; check meaning and every caller before renaming; read first; read the docs a task names, the tech-writer updates `docs/` when a feature or a fix is finished, and doc comments only where name and types do not say enough |
 
-Everything else is **project-specific** and filled by `/frg:constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, domain entities and business rules, deprecation handling and project workflow.
+Everything else is **project-specific** and filled by `/frg:constitute`: layer boundaries, file organisation, dependency rules, type safety, error handling, naming, testing requirements, the project's own Always/Never/Prefer lists, product invariants, deprecation handling and project workflow.
 
 ### 4.2 How it works
 
 `/frg:constitute` needs the wizard's output. When `constitution.md` is already filled in (a re-run), it first asks whether to update it, and then updates instead of starting over, writing the file only after you approve the changes: rules you wrote, rule ids and the Enforcement Map stay, a rule the code contradicts becomes a question to you, a universal section that differs from the current template is offered in its new form (an update never changes `constitution.md`, so this is how an existing project gets the shorter text), and the review lists every rule added, changed and removed. A re-run also offers to take amendment history out of the file and to replace a list of files, functions, tables or types by the principle behind it; each is a question, and a no keeps the text. It reads `PROJECT_MODE` (or counts files) and runs one of two modes; a greenfield project that has grown to 20 source files is switched to the existing-codebase mode:
 
-- **Existing codebase**: it maps the architecture, reads representative files of each layer and kind until a further one shows no new pattern, to extract naming, imports, error handling, state, API and test patterns, notes domain entities and integrations, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
+- **Existing codebase**: it maps the architecture, reads representative files of each layer and kind until a further one shows no new pattern, to extract naming, imports, error handling, state, API and test patterns, notes what every area keeps, and reads existing lint, TypeScript, pre-commit and CI rules. Every rule must have evidence and is tagged `[extracted]` (with a file reference), `[enforced]` (already enforced by a tool) or `[recommended]` (not in the code yet, but near-misses suggest it).
 - **Greenfield**: it interviews you in rounds, while an answer still changes a rule (architecture, strictness, file organisation, error handling, naming, testing), looks up the framework's current best practices on the web, proposes a directory structure for you to adjust, and tags every rule `[convention]`. It also adds a **Scaffolding Guide** section: first files to create, starter examples per pattern, and when to run `/frg:constitute` again (20+ source files, a replaced layer or technology, or a changed convention).
 
-The project sections hold principles for code not yet written, not lists of what exists. A business rule read only from the code is shown to you for confirmation; until you confirm that rule by name it stays marked `from code, not confirmed`, and `/frg:specify` uses it but shows it with that mark.
+The project sections hold principles for code not yet written, not lists of what exists. A business rule that you name in the interview goes into the planning source, or waits for the spec of its feature.
 
 Agents get at most 16,000 tokens of the constitution when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
 
@@ -206,11 +206,30 @@ After approval it links the constitution from memory, tells you what to commit, 
 
 Rarely. Most sessions and agents read one or both, so every line is paid for again and again, and a rulebook that grows with every feature stops being read.
 
-`constitution.md` changes only with your yes to the exact wording, when you decide on a rule, when a direction you approved contradicts one, when a business rule that holds beyond one feature is confirmed, when a layer or technology is replaced, or when the same defect escaped in two features and no tool can catch it. A permission for one file, a list of files or a record of what a feature did never goes in: when a feature seems to need one, either the rule is too detailed or the plan breaks it, and `/frg:plan` asks you. `CLAUDE.md` changes only when a project fact changed (a command, the stack, the structure), a scaffolding placeholder is filled, the wizard or `update.sh` runs, or you ask.
+`constitution.md` changes only with your yes to the exact wording, when you decide on a rule, when a direction you approved contradicts one, when a rule is confirmed that belongs there ([below](#where-a-business-rule-goes)), when a layer or technology is replaced, or when the same defect escaped in two features and no tool can catch it. A permission for one file, a list of files or a record of what a feature did never goes in: when a feature seems to need one, either the rule is too detailed or the plan breaks it, and `/frg:plan` asks you. `CLAUDE.md` changes only when a project fact changed (a command, the stack, the structure), a scaffolding placeholder is filled, the wizard or `update.sh` runs, or you ask.
 
 A list in the constitution that only describes what exists is an example: a new module that follows the principle behind it is no violation, and no reviewer asks for an amendment. A list that limits ("only", "never", who may write or import) binds as written. A repair after a review never rewords the constitution; such a finding comes to you.
 
 The plan-gate stops a plan that changes either file outside these cases. The full rules are in `.claude/storage-rules.md` → "Constitution and CLAUDE.md".
+
+#### Where a business rule goes
+
+| The sentence | Its place |
+|---|---|
+| Is true only for now, or is not decided | The ticket, the spec or the planning source: it is no rule |
+| Says what exists | The code, `docs/` or the registry: it is no rule |
+| Says how code is built, placed, named or tested | `constitution.md` |
+| Is something an ordinary next feature would add to, change or end | The Rules section of the area's document |
+| Would let code of an area that does not exist yet break the product by ignoring it | `constitution.md`, chapter 5 |
+| Belongs to one area | The area's document |
+
+Before an area has a document or code, its rule waits in the spec or the light plan that agrees it; the document is written with the code. A document in free form gives its rules to no agent, so until it is converted (`/frg:refresh-docs --convert`) a confirmed rule of its area stands in chapter 5.
+
+**How a rule is confirmed.** The spec, the light plan or the diagnosis of a fix has a section "Business Rules": each rule that the work adds, changes or ends, in the words the document will hold, with the words of today for one that changes. You read them in the message you approve, and your yes confirms them. Only when a rule that was confirmed before changes or ends are you asked about it on its own. At the end the words go into the document unchanged, marked `[confirmed]`, and a script compares them.
+
+**What the mark means.** A `[confirmed]` rule binds like the constitution: a review that finds it broken reports a Critical. Nobody rewords it outside this way. When the code no longer does what it says, the line stays, the document counts as stale, and you are asked which of the two is right. A rule without the mark says what the code does; nobody has confirmed it.
+
+**Moving the rules of an older project.** `/frg:constitute --move-rules` takes the business rules out of the constitution and puts them, word for word, into the documents of their areas. It shows first which rules go where and which stay: those whose area has no document in the structure, those the code does not keep, and temporary states and open questions. Nothing moves before your yes. Each document is one commit together with the constitution, so you can stop and go on later; a script checks that every sentence taken out stands in one document. Until you run it, the rules stay in force where they are.
 
 ### 4.4 Rules for how work runs
 
@@ -275,7 +294,7 @@ Every document Forge writes under `docs/` (overview, architecture, features, API
 - **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes, the file that decides each of its rules among them. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
 - **Seven sections, always in this order**: Behaviour, Contracts, Rules, Flow, Extend and reuse, Pitfalls, Not here. An empty one says `None found.` "Not here" lists what the code does not do and what the writer could not establish, so look there for questions to answer yourself.
 
-**Rules** holds the business rules of the area, one sentence each with the place in the code that decides it: what must always or never hold, how a figure is calculated, what is refused and when, who may do what. The technical boundaries follow. The writer looks for them in every refusal, constraint, calculation, change of state, permission check and limit, and after a change asks which rule it added, altered or ended. Agents that change or review a file of the area [get this section when they start](machine-checks.md#rules-delivery). It says what the code does, not what somebody has confirmed, so read it once: a mistake in the code stands there as a rule.
+**Rules** holds the business rules of the area, one sentence each with the place in the code that decides it: what must always or never hold, how a figure is calculated, what is refused and when, who may do what. The technical boundaries follow. The writer looks for them in every refusal, constraint, calculation, change of state, permission check and limit, and after a change asks which rule it added, altered or ended. Agents that change or review a file of the area [get this section when they start](machine-checks.md#rules-delivery). A line marked `[confirmed]` has your words ([how](#where-a-business-rule-goes)); any other says what the code does, so read it once: a mistake in the code stands there as a rule.
 
 A document without the header is in free form and stays valid: every command still finds and reads it, by its name, title and the file names in it. `/frg:refresh-docs --convert` rewrites such documents in the structure after asking you which.
 
@@ -365,7 +384,8 @@ Source: `.claude/commands/frg/setup-wizard.md` (step 0.5), `.claude/commands/frg
 | Acceptance-criteria verification, URLs | `AC_VERIFICATION*` in `project-config.json`; add or remove the `chrome-devtools` entry in `.mcp.json` to match |
 | Interactive or autonomous delivery | `DELIVERY_MODE` and the other delivery keys in `project-config.json` |
 | Pull-request commands, tracker, related repositories | The `PR_*`, `ISSUE_*`, `JIRA_*`, `RELATED_WORKSPACES` keys |
-| A project rule | `constitution.md` directly, or run `/frg:constitute` again (see [4.3](#43-when-the-constitution-and-claudemd-change)) |
+| A business rule | The task that changes the code: you confirm the words with its spec or plan ([where it goes](#where-a-business-rule-goes)) |
+| Any other project rule | `constitution.md` directly, or run `/frg:constitute` again (see [4.3](#43-when-the-constitution-and-claudemd-change)) |
 | How work runs here (a process rule of your own) | A file of your own in `.claude/rules/`, never `forge.md` (see [4.4](#44-rules-for-how-work-runs)) |
 | An independent gate or its items | `.claude/checklists/<gate>.md`; its `**Gate**: on/off` line switches it. These files are project-owned and never overwritten by updates |
 | Context limit | `env` and `autoCompactWindow` in `settings.json` (see [machine checks](machine-checks.md#context-guard)) |
