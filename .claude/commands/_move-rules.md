@@ -25,7 +25,7 @@ Sentence by sentence, not title by title: under one title some move and others s
 
 A sentence goes with the one it needs: an exception with its rule, a sentence that points back with the one it points to, a second sentence that a title explains with the title's first. One of them stays: all stay.
 
-Write `.move-rules/list.txt` as `python3 scripts/forge/move-rules.py --help` shows: a line per rule, and the reason for all that stays. Then run `show`. It refuses what cannot be carried out and names what you have not decided. Correct the list until you can answer for:
+Write `.move-rules/list.txt` as `python3 scripts/forge/move-rules.py --help` shows: a line per rule, and the reason for all that stays (what the code does instead, with file and line; the line it contradicts): a later session has only this list. Then run `show`. It refuses what cannot be carried out and names what you have not decided. Correct the list until you can answer for:
 - **What stays** of a line: does each sentence there still make sense, and is it still true?
 - **Each line it names as alike**, and each term in the glossary that a moved rule is about: does it say the same, or the opposite? A line of the constitution that contradicts a moved rule, or repeats it in other words, you name to the user with both wordings; it is no word of this move.
 
@@ -46,11 +46,11 @@ No rule is reworded here. A rule that the user wants in other words, or a contra
 1. **Say it once.** Go through the lines of the document without the mark, those `move` names first. One that says the same as a moved rule goes, also in other words; of one that says more, the rest stays, in the words it has.
 2. The check or stamp it names. What it finds wrong is repaired in the document, never in a line marked `[confirmed]`.
 3. The commit it prints, as it stands. Its body quotes the unmarked lines that went.
-4. `move` again, until it says that all are done. Stopped in between: `move` goes on where it was.
+4. `move` again, until it says that all are done and prints what stays, for the report. Stopped in between: `move` goes on where it was.
 
 ## 5. End
 
 1. `python3 scripts/forge/move-rules.py check --base <the commit in the list's first line>`. Something to repair: show it to the user; nothing is deleted or added to make it pass.
 2. No business rule of an area is left: the chapter gets the title and the note of `.claude/templates/constitution.template.md`. Otherwise the title stays: a later run finds the rules by it.
 3. `.claude/quality-profile.json` sets `enforcementMap`: `python3 scripts/forge/check-enforcement-map.py`. The rows of moved rules stay.
-4. Commit that, `rm -r .move-rules`, and report in the same plain words: the counts of the check, what waits and the command that lets it move, and then, one after the other as questions, each rule that the code does not keep and each line that contradicts a moved one. What the user drops leaves in a commit of its own that quotes it.
+4. Commit that, `rm -r .move-rules`, and report in the same plain words: the counts of the check, what waits and the command that lets it move, and then, as questions, each rule that the code does not keep and each line that contradicts a moved one. What the user drops leaves in a commit of its own that quotes it.

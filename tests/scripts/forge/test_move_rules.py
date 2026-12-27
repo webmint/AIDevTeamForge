@@ -128,7 +128,12 @@ class Listing(Case):
         out = self.ok("show")
         self.assertEqual((self.text("constitution.md"), self.text()), before)
         self.assertIn(f"2 rules from 2 sentences: 2 to {DOC}", out)
-        self.assertIn("- constitution.md:11: It is never sold to anybody.", out)
+        self.assertIn("- constitution.md:11: It is never sold to anybody.\n    11.2 loses the sentence in front of it", out)
+        self.assertNotIn("in a table", out)
+        self.write("constitution.md", OLD.replace("| order | none", "| the cart | none"))
+        self.commit("a term")
+        self.listed(DOC, f"13.1 | {PLACE}")
+        self.assertIn("the term of a moved rule in a table, constitution.md:23: read each", self.ok("show"))
         self.assertIn("- constitution.md:13: **BR-2 Carts**: It is kept for a day. **Never** longer.", out)
 
 
@@ -160,7 +165,7 @@ class Moving(Case):
         self.assertEqual(self.text("constitution.md").split("### 5.2 Business Rules\n")[1],
                          f"- **BR-1 Names**: now in `{DOC}`.\n- **BR-3 Alone** [convention]: It is never sold to anybody.\n\n### 5.3 Notes\n\nA note.\n")
         self.commit("two")
-        self.assertIn("All 2 documents", self.ok("move"))
+        self.assertRegex(self.ok("move"), r"All 2 documents(?s:.*)\n- 19\.1 28\.1 \| stays: later\n")
         self.assertIn("0 to repair", self.ok("check", "--base", start))
         self.assertEqual(self.run_docs("check")[0], 0)
         self.assertEqual(self.run_docs("rules", "--base", start)[0], 0)

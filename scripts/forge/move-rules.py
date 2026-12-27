@@ -74,6 +74,7 @@ class Plan(NamedTuple):
     text: str                  # of the constitution at that commit
     blocks: List[Block]
     moves: Dict[str, List[Move]]  # by document, in the order of the list
+    stays: List[str]           # its lines for what stays, with the reasons
 
 
 def read(root: str, path: str) -> str:
@@ -120,6 +121,7 @@ def load(project) -> Plan:
     wanted: Dict[str, List[Tuple[List[Tuple[int, Piece]], str]]] = {}
     taken: Set[str] = set()
     staying: Set[str] = set()
+    stays: List[str] = []
     path = ""
     for row in rows[1:]:
         if "|" not in row:
@@ -141,6 +143,7 @@ def load(project) -> Plan:
                 if not some or not place[6:].strip():
                     wrong.append(f"{one}: no sentence there, or no reason behind `stays:`")
                 staying.update(some)
+            stays.append(row)
             continue
         if not path:
             wrong.append(f"no document above: {row}")
@@ -176,7 +179,7 @@ def load(project) -> Plan:
                     wrong.append(f"{below.line} is nested below {block.line}, which goes: take both or none")
     if wrong or not wanted:
         raise Refused("\n".join(wrong) or f"{LIST}: no document in it")
-    plan = Plan(head.group(1), text, found, {name: rendered(root, head.group(1), name, found, rules) for name, rules in wanted.items()})
+    plan = Plan(head.group(1), text, found, {name: rendered(root, head.group(1), name, found, rules) for name, rules in wanted.items()}, stays)
     for name in wanted:
         now = project.read(name).text
         if all(line in now.split("\n") for move in plan.moves[name] for line in move.lines):
@@ -388,6 +391,14 @@ def show(project, plan: Plan) -> int:
         rest = [p for p in block.sentences() if p.address not in taken]
         if rest and len(rest) < len(block.sentences()):
             print(f"- {CONSTITUTION}:{block.line}: {block.lead().text + ' ' if block.lead() else ''}{' '.join(p.text for p in rest)}")
+            for before, piece in zip(block.sentences(), block.sentences()[1:]):
+                if piece in rest and before.address in taken:
+                    print(f"    {piece.address} loses the sentence in front of it. Does it point back to it (\"it\", \"the same\", \"this\")? Then both stay")
+    titles = rule_text.content(" ".join(re.findall(r"\*\*([^*]+)\*\*", " ".join(move.words for move in every))))
+    terms = [str(block.line) for block in chapter(plan.blocks) if block.kind == "row" and block.pieces and block.pieces[0].address not in taken
+             and titles & rule_text.content(block.pieces[0].text.split(";")[0].split(": ", 1)[-1])]
+    if terms:
+        print(f"- the term of a moved rule in a table, {CONSTITUTION}:{', '.join(terms)}: read each; the opposite, or the same in other words, is named to the user")
     print("\n".join(f"- {line.strip()}" for line in after.splitlines() if re.search(r": now in `docs/", line) and line not in plan.text))
     print(f"\n{counts(every)}: " + ", ".join(f"{len(plan.moves[path])} to {path}" for path in paths[count:])
           + (f"; {count} documents are done" if count else ""))
@@ -399,7 +410,8 @@ def move(project, plan: Plan) -> int:
     if count and (dirty(root, CONSTITUTION) or dirty(root, paths[count - 1])):
         return finish(project, plan, paths[count - 1], len(paths) - count)
     if count == len(paths):
-        print(f"All {len(paths)} documents of the list are moved and committed.")
+        print(f"All {len(paths)} documents of the list are moved and committed. What stays, with the reasons, for the report to the user:")
+        print("\n".join(f"- {line}" for line in plan.stays))
         return 0
     path = paths[count]
     text = read(root, path)
