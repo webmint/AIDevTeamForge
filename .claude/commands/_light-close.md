@@ -45,5 +45,5 @@ From the plan file, `review.md` and the last checks, not from memory:
 
 ## 3. Hand Over
 
-1. `DELIVERY_MODE` `autonomous`: the independent review, by the same keys and at the same point as on the full path: `.claude/commands/_review-after-pr.md`, with its "On the Light Path".
+1. `DELIVERY_MODE` `autonomous`: the independent review, by the same keys and at the same point as on the full path, normally before the question of step 2: `.claude/commands/_review-after-pr.md`, with its "On the Light Path".
 2. `MERGE_MODE` `pr`, a remote and a signed-in `gh`: ask whether to push the branch and open the pull request, whatever `PR_APPROVAL` says; on yes as `.claude/commands/_autonomous-mode.md` → "Pull Requests" says for the **pr-open** runner, done by you. Otherwise name the branch to merge. Wrapper mode: `_source-repo.md` → "Push".

@@ -8,11 +8,12 @@ Read by the `/frg:conduct` conductor at the point its "Merge" section names, and
 
 | | Before the push | After the pull request |
 |---|---|---|
-| When | Wrapper mode, or `MERGE_MODE` `local`: after the closing runner, before the user is told to push or merge, or asked about the wrapper's pull request | Standalone with `MERGE_MODE` `pr`: after the **pr-open** runner returned the URL |
-| Its key; missing = `on`, `off` skips this review only | `REVIEW_BEFORE_PUSH` | `REVIEW_PR_AFTER_OPEN` |
+| When | `REVIEW_BEFORE_PUSH` is not `off` (missing = `on`), in every setup: after the closing runner, before the user is told to push or merge or asked about the pull request, and before one opens unasked | Only with `REVIEW_BEFORE_PUSH` `off` and `REVIEW_PR_AFTER_OPEN` `on` (missing = `off`), standalone with `MERGE_MODE` `pr`: after the **pr-open** runner returned the URL |
 | `<change>` | `<base>...<branch>`: local commits, read from git alone | `<N>`, the PR number |
 | `<start>`, the tree's commit | The one the spec branch started from | `<PUSH_REMOTE>/<DEFAULT_BRANCH>` |
 | Then | "Merge", its next line | The CI watch |
+
+Never both for one feature: its fixes cost no CI run before the push. One exception, standalone with `MERGE_MODE` `pr`: `REVIEW_PR_AFTER_OPEN` written as `off` while `REVIEW_BEFORE_PUSH` is not: no review, because there that key switched it off before 1.83.0. Tell the user so in one line, and that the review before the push runs once the key is taken out.
 
 ## 1. Prepare
 
@@ -60,12 +61,12 @@ cd "<dir>" && FORGE_CONDUCTOR=0 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p "/fr
 1. `git -C "<dir>" status --porcelain` is empty (wrapper mode: also in `<dir>/$SOURCE_ROOT`): clear the tree with the first three lines of step 1. Not empty: keep it and name it to the user (the review wrote where it must not).
 2. Read the report's verdict and its findings sections. Check it is whole: a verdict line, every agent's section filled, and, with `ISSUE_TRACKER` neither empty nor `none`, the issue read (before the push: or no ticket named). A gap (a missing section, no verdict, a non-zero exit, or a "Not reviewed" line that names a denied or blocked command, a skipped agent or a configured command it could not run): tell the user each gap in one line with the report path; never call such a report whole. Never retried automatically.
 3. **No finding**: one line with the report path; go on. Before the push with a gap: ask as in step 4, with the choices: go on / run the review again.
-4. **Findings.** Wrapper mode with `MERGE_MODE` `pr` and `PR_APPROVAL` `auto`, no gap and a verdict other than `BLOCK`: do not ask; add them to the ledger's Open items, which come with the URL, and go on. Otherwise write **Current** `awaiting user at review-pr (report <report>)` ("Task and Roadmap Runs"), tell the user the report path and each finding by severity in one line, in words, and ask: fix all / fix the ones the user names / leave as is, before the push with the reason. A roadmap run does not ask: it parks the spec at that point (a red check in the Reason) and goes on with the next item. The resume, a task run, asks.
+4. **Findings.** Asked with `PR_APPROVAL` `auto` too. Write **Current** `awaiting user at review-pr (report <report>)` ("Task and Roadmap Runs"), tell the user the report path and each finding by severity in one line, in words, and ask: fix all / fix the ones the user names / leave as is, before the push with the reason. A roadmap run does not ask: it parks the spec at that point and goes on with the next item. The resume, a task run, asks.
 
 **Fix**: one `fix` runner for all the chosen findings on the current branch, after the pre-wave check: `fix <report>`, then one line per finding, `<severity> <location>: <one line>` (`/frg:conduct` → "Runner Outcomes": what `not started` and `ask` mean; `not fixed` never parks here, the finding is left by `the fix run`, "Leave"). **Current** is `fixing review-pr findings (<change>, report <report>, from <from>): <those not fixed yet>; left: <the others, each with who left it and why>`, written before the first fix, `<from>` being the commit HEAD is at then (wrapper mode: the source repository's), updated from each runner's outcomes and kept until the runner below has returned. An outcome `not true` is left by `the fix run`, with the code that shows it as the reason. When all are in, note the range of the fixes, before the runner below rewrites or merges anything: `mkdir -p "<report folder>"`, `git log -1 --format='<from>...%H' >> "<report folder>/<feature>-fixes.txt"` (wrapper mode: `git -C "$SOURCE_ROOT"`), `sort -u -o "<report folder>/<feature>-fixes.txt" "<report folder>/<feature>-fixes.txt"`. Then:
-- After the pull request: one PR update runner (`_autonomous-mode.md` → "Pull Requests" → "Update"), which also takes the CI fixes that waited; with only an answer to an `ask` line left to record, that runner updates nothing: `_serious-defect.md` → "The Answer".
 - Before the push: a fresh **closing** runner makes one commit per repository again. Its Inputs add: "The branch was finalized before and got fixes since, which documented themselves: skip `/frg:finalize` Phase 2. First run the checks `/frg:verify` ran, through gate.sh; a failure is `blocked`. Give every `wip-commits.py` `status` and `squash` the option `--again`, in wrapper mode also `--source-base <base>`, and the source commit the message it had (`git -C "$SOURCE_ROOT" log -1 --format=%B <the source's squash commit>`). Before the squash, write to `specs/<feature>/reviews/accepted.md` and commit it as `[WIP] Docs: <feature> — accepted`: <the findings left>."
 - That runner stops at a commit Forge did not make: ask the user with the choices its lines name and no other, each with what happens to their commit. A fresh closing runner gets the option of the answer in place of that repository's `--base` or `--source-base`. When their commits stay, its Inputs also add: "Never amend, move or recreate a commit of the user's. A squash that is left gets a message of its own: what the fixes corrected. `none` or `nothing to squash` in this repository means it is done: go on at `/frg:finalize` Phase 3.5. The workspace's HEAD is the user's commit: commit your run report as `docs: <feature> — run report`."
+- After the pull request: one PR update runner (`_autonomous-mode.md` → "Pull Requests" → "Update"), which also takes the CI fixes that waited; with only an answer to an `ask` line left to record, that runner updates nothing: `_serious-defect.md` → "The Answer".
 
 **Leave**: after the pull request, nothing. Before the push, `reviews/accepted.md` gets one line per finding left: `- /frg:review-pr <date>: <severity> <location>: <one line>. Left by <who>: <why>`.
 - `the user`: only a finding the user chose to leave; no reason: "no reason given". Info and Low ones get no line.
@@ -77,7 +78,7 @@ Then **Current** goes on: before the push with "Merge", after the pull request `
 
 ## Another Review
 
-Asked for after fixes, it reads the fixes, not the whole change again. The steps above with these differences, also after a pull request:
+Asked for after fixes, it reads the fixes, not the whole change again, as a local range, also when the pull request is open. The steps above with these differences:
 - `<change>` is the line of `<report folder>/<feature>-fixes.txt`, `<from>...<last fix commit>`: `<from>` the commit before the first fix. Never the branch: the closing runner squashed the fixes into the feature's commit, and an update may have merged the default branch into it. `<start>` stays that of the first review; `<report>` ends in `-2.md`.
 - The request file ends with: "Only this range is under review: fixes made after an earlier review. Check that each does what it says and breaks nothing: the callers of what it changes, and what it calls. Code it leaves as it is is no finding."
 - The whole change is read again when the file has several lines or none, when the fixes change a public contract, what is stored or who has access, or when the user asks for that: say which in one line.
@@ -100,7 +101,7 @@ A criterion left to a person waited for the user (a sign-in, a running server, "
 
 The user asked for the check, so it is fixed without a question:
 1. A review that still runs, and its findings question, end first: the last runner of "Fix" then takes both.
-2. Each failed criterion is a chosen finding of step 3's "Fix", its line `Critical <AC-N>: <expected; observed>`, and **Current** says `failed check` in place of the report. When no pull request is open yet, "Before the push" applies, also in a standalone project.
+2. Each failed criterion is a chosen finding of step 3's "Fix", its line `Critical <AC-N>: <expected; observed>`, and **Current** says `failed check` in place of the report. When no pull request is open yet, "Before the push" applies.
 3. Before the last runner of "Fix", the `verify` runner checks the criterion again, as after the closing. If it fails again, the finding is left by `the fix run` ("Leave"), also after the pull request: the message that names the updated or new pull request, or that of "Merge", says that it is not fixed.
 
 A review that has not run yet starts after that at its usual point: it is still the first one.

@@ -128,8 +128,8 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `DELIVERY_GATES` | Autonomous points that stay interactive (`<point>=interactive` pairs, or `all`) | none | `/frg:conduct`, autonomous-mode rules |
 | `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only; in wrapper mode the wrapper repository's PR, and you push the source branch yourself) | `local` | `/frg:conduct` |
 | `PR_APPROVAL` | `ask`, or `auto`: with `MERGE_MODE` `pr`, a clean feature's PR opens without your yes ([when](autonomous-mode.md#opening-the-pull-request-without-a-question)). Not asked by the wizard | `ask` | `/frg:conduct` |
-| `REVIEW_PR_AFTER_OPEN` | `on` or `off`: an independent `/frg:review-pr` in a separate session after each PR opens (standalone projects with `MERGE_MODE` `pr`) | `on` | `/frg:conduct`, `/frg:light` in conductor mode |
-| `REVIEW_BEFORE_PUSH` | `on` or `off`: the same [review](autonomous-mode.md#the-independent-review) of the local commits before you push or merge (wrapper mode, or `MERGE_MODE` `local`). The two keys do not affect each other | `on` | `/frg:conduct`, `/frg:light` in conductor mode |
+| `REVIEW_BEFORE_PUSH` | `on` or `off`: an independent [`/frg:review-pr`](autonomous-mode.md#the-independent-review) in a separate session reads each finished feature before you push or merge and before its pull request opens | `on` | `/frg:conduct`, `/frg:light` in conductor mode |
+| `REVIEW_PR_AFTER_OPEN` | `on`, together with `REVIEW_BEFORE_PUSH` `off`: that review runs after the pull request opened instead (standalone projects with `MERGE_MODE` `pr`). Written as `off` there: no review. Not written by the wizard any more | missing: the review before the push | `/frg:conduct`, `/frg:light` in conductor mode |
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
 | `DOCS_LAYOUT` | Where the documents under `docs/` go, when not in the default places: an object from kind (`overview`, `architecture`, `features`, `api`, `guides`) to a path with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}` | Area documents mirror the source tree; the others have [fixed places](#5-frgonboard) | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, `/frg:fix`, `project-docs.py` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
@@ -196,7 +196,7 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 The project sections hold principles for code not yet written, not lists of what exists. A business rule read only from the code is shown to you for confirmation; until you confirm that rule by name it stays marked `from code, not confirmed`, and `/frg:specify` uses it but shows it with that mark.
 
-Agents get at most 16,000 tokens of rules when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
+Agents get at most 16,000 tokens of the constitution when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
 
 Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 

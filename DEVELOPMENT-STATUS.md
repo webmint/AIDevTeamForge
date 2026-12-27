@@ -47,7 +47,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_scout` says how the code is read for a request, `_task-forming` how the task is formed with the user, `_research-report` holds the form of the report.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
-- `_review-after-pr` runs the independent `review-pr` on a finished feature: after its pull request opens, or before the push in wrapper mode and with `MERGE_MODE` `local`.
+- `_review-after-pr` runs the independent `review-pr` on a finished feature, before anything is pushed; after the pull request opens only when the keys say so.
 - `_review-report` is the form of `review.md` and says which findings are fixed at once.
 - `_second-pass` says what a second `review` or `verify` looks at again.
 - `_serious-defect` says when a defect that no criterion forbids is asked, and how.

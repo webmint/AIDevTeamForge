@@ -168,6 +168,17 @@ class FixesAfterAPullRequest(unittest.TestCase):
         for sign in ("`<from>` the commit before the first fix", "Never the branch", "Only this range is under review", "a public contract, what is stored or who has access", "Never offer a third review"):
             self.assertIn(sign, text)
 
+    def test_the_review_comes_before_the_push_and_never_twice(self):
+        text = command("_review-after-pr.md").split("## 1. Prepare")[0]
+        for sign in ("`REVIEW_BEFORE_PUSH` is not `off` (missing = `on`), in every setup", "before one opens unasked",
+                     "Only with `REVIEW_BEFORE_PUSH` `off` and `REVIEW_PR_AFTER_OPEN` `on` (missing = `off`)", "Never both for one feature", "written as `off` while `REVIEW_BEFORE_PUSH` is not: no review"):
+            self.assertIn(sign, text)
+        self.assertIn("Asked with `PR_APPROVAL` `auto` too", command("_review-after-pr.md"))
+        merge = section("frg/conduct.md", "## Merge")
+        self.assertLess(merge.index("**Independent review**: after the closing runner"), merge.index("`PR_APPROVAL` `auto`"))
+        self.assertIn("each finding of that review fixed or left by the user: do not ask", merge)
+        self.assertNotIn('"REVIEW_PR_AFTER_OPEN"', command("frg/setup-wizard.md"))
+
     def test_fixes_go_into_the_same_pull_request_when_it_is_squashed(self):
         text = section("_autonomous-mode.md", "## Pull Requests")
         same = text[text.index("**In the same pull request** when `gh repo view"):text.index("**In a new one** otherwise")]
