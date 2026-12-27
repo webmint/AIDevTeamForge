@@ -112,7 +112,7 @@ import os
 import re
 import shlex
 import sys
-from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Pattern, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Pattern, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import comment_lint  # noqa: E402
@@ -1228,26 +1228,42 @@ def rules(project: Project, name: str, base: str) -> int:
         print("project-docs: no business rule is added, changed or ended")
         return 0
     problems = 0
+    own = {(CONSTITUTION, project.in_constitution(entry.today)) for entry in entries if entry.today and entry.path == CONSTITUTION}
+    own |= {(rule.path, rule.number) for rule in project.rules for entry in entries if entry.path == rule.path and same(rule, entry.today)}
+    others = [((CONSTITUTION, number), line) for number, line in project.constitution] + [((rule.path, rule.number), rule.bare) for rule in project.rules]
+    others = [(place, line) for place, line in others if place not in own]
     for entry in entries:
-        said, wrong_place = standing(project, entry, {one.path for one in entries}, [one.new for one in entries if one.new and one.path != CONSTITUTION])
+        said, wrong_place = standing(project, entry, {one.path for one in entries})
         problems += wrong_place
         print("\n".join([f"- {entry.kind}, {entry.path}: {said}", *(f"  {label}: {words}" for label, words in (("today", entry.today), ("new", entry.new)) if words)]))
-        near = rule_text.alike(bare(entry.today or entry.new), project.constitution)
-        if near and entry.path != CONSTITUTION:
-            print(f"  read {CONSTITUTION}:{', '.join(map(str, near))}: a line that states this rule in other words, or the opposite, is an entry of its own")
+        named = {(rule.path, rule.number): rule for rule in left_behind(project, entry) if (rule.path, rule.number) not in own}
+        for rule in named.values():
+            problems += 1
+            print(f"  {rule.path}:{rule.number} has this rule too, marked; add an entry for it, or the two contradict each other")
+        near = rule_text.alike(bare(entry.today or entry.new), [other for other in others if other[0] not in named])
+        if near:
+            print(f"  read {', '.join(f'{path}:{number}' for path, number in near)}: a line that states this rule in other words, or the opposite, is an entry "
+                  "of its own; an unmarked line of a document only follows the code")
+        if entry.path == CONSTITUTION and entry.kind == "drop" and any(one.new and one.path != CONSTITUTION for one in entries):
+            print(f"  when the rule goes on in other words, it is `change, `{CONSTITUTION}`` and no entry for a document")
     if project.rules_there and any(entry.path != CONSTITUTION for entry in entries):
         print(f"- {CONSTITUTION} has business rules too (under \"Domain Rules\"), and they bind. One that this work changes or contradicts is an "
               f"entry `change, `{CONSTITUTION}``, or `drop`, with a question of its own; it changes or ends there")
     return 1 if problems else 0
 
 
-def standing(project: Project, entry: Entry, places: Set[str], added: Sequence[str] = ()) -> Tuple[str, bool]:
+def left_behind(project: Project, entry: Entry) -> List[Rule]:
+    """The marked rules of the documents that this entry of the constitution changes or ends there, and only there."""
+    if entry.path != CONSTITUTION or not entry.today:
+        return []
+    return [rule for rule in project.rules if rule.marked and holds(bare(entry.today), rule.bare) and not holds(bare(entry.new), rule.bare)]
+
+
+def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, bool]:
     """(what to say about the place of an entry before the user is asked, whether it is a problem)."""
     if entry.path == CONSTITUTION:
         if entry.today and not project.in_constitution(entry.today):
             return "no rule there has these words", True
-        if entry.kind == "drop" and rule_text.alike(bare(entry.today), [(1, bare(new)) for new in added]):
-            return f"a rule that goes on in other words changes where it stands: `change, `{CONSTITUTION}``, and no entry for a document", True
         if entry.kind == "add" and not entry.note:
             return ("a new rule goes into the document of its area, also when its like stands here: `index --for <files>` names it. Here only when that document "
                     f"is in free form, or when code of every area must keep the rule: `add, `{CONSTITUTION}` (<which of the two>)`"), True
@@ -1289,6 +1305,7 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
                 old_line = project.in_constitution(entry.today)
         if old_line:
             lines.append(f"{CONSTITUTION}: {entry.kind}: the old rule still stands in line {old_line}, and binds: {entry.today}")
+        lines += [f"{rule.path}:{rule.number}: the old rule still stands there, marked, and binds: {rule.words}" for rule in left_behind(project, entry)]
         if entry.path == CONSTITUTION:
             if entry.new and not project.in_constitution(entry.new):
                 lines.append(f"{entry.path}: {entry.kind}: not there: {entry.new}")

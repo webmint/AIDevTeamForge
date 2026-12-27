@@ -443,7 +443,47 @@ class ConfirmedRules(RulesCase):
         self.agreed("- drop, `constitution.md`", "  - today: An order that a customer places names one delivery address.",
                     f"- add, `{DOC}`", "  - new: An order that a customer places names two delivery addresses.")
         code, out, _ = self.asked()
-        self.assertEqual((code, "changes where it stands" in out), (1, True), out)
+        self.assertEqual((code, "when the rule goes on in other words, it is `change, `constitution.md``" in out), (0, True), out)
+
+    def test_an_entry_of_the_constitution_names_what_else_says_the_same(self):
+        same, glossary = "An order can be cancelled by the customer within 24 hours after payment", "Undoing a payment. The customer can have the order cancelled for 24 hours."
+        old = f"## 5. Domain Rules\n\n- {same}.\n\n| Term | Meaning |\n|---|---|\n| cancellation | {glossary} |\n"
+        self.write("constitution.md", old)
+        self.rules("- [confirmed] " + same + self.PLACE)
+        self.commit("old")
+        number = self.text().split("\n").index("- [confirmed] " + same + self.PLACE) + 1
+        change = ("- change, `constitution.md`", f"  - today: {same}.", f"  - new: {same.replace('24', '48')}.")
+        for entries in (change, ("- drop, `constitution.md`", f"  - today: {same}.")):
+            self.agreed(*entries)
+            code, out, _ = self.asked()
+            self.assertEqual((code, f"{DOC}:{number} has this rule too, marked; add an entry" in out), (1, True), out)
+            self.assertIn("read constitution.md:7: ", out)
+        self.write("constitution.md", old.replace(same, same.replace("24", "48")))
+        self.agreed(*change)
+        code, out, _ = self.asked("--base", "HEAD")
+        self.assertEqual((code, f"{DOC}:{number}: the old rule still stands there, marked, and binds" in out), (1, True), out)
+        self.write("constitution.md", old)
+        self.agreed(*change, f"- change, `{DOC}`", f"  - today: {same}", f"  - new: {same.replace('24', '48')}")
+        self.assertEqual(self.asked()[0], 0, self.asked()[1])
+        self.rules("- The customer sees an order cancelled within 24 hours after payment" + self.PLACE)
+        self.agreed(*change)
+        code, out, _ = self.asked()
+        self.assertEqual((code, f"read constitution.md:7, {DOC}:" in out), (0, True), out)
+
+    def test_a_marked_rule_that_the_new_words_keep_needs_no_entry(self):
+        self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter. It is at most ten signs long.\n")
+        self.rules("- [confirmed] A name has a letter" + self.PLACE)
+        self.agreed("- change, `constitution.md`", "  - today: A name has a letter. It is at most ten signs long.", "  - new: A name has a letter. It is at most nine signs long.")
+        self.assertEqual(self.asked()[0], 0, self.asked()[1])
+        self.agreed("- change, `constitution.md`", "  - today: A name has a letter. It is at most ten signs long.", "  - new: A name has a sign. It is at most ten signs long.")
+        self.assertEqual(self.asked()[0], 1, self.asked()[1])
+
+    def test_a_document_that_says_a_new_rule_in_other_words_is_named(self):
+        self.write("docs/features/cart.md", "")
+        self.rules("- An order can be cancelled by the customer within 24 hours after payment" + self.PLACE)
+        self.rules("- None", doc="docs/features/cart.md")
+        self.agreed("- add, `docs/features/cart.md`", "  - new: The customer has an order cancelled 48 hours after payment")
+        self.assertIn(f"read {DOC}:", self.asked()[1])
 
     def test_without_a_plan_no_confirmed_rule_may_change(self):
         self.rules("- [confirmed] A name has a letter" + self.PLACE, "- A name is trimmed")

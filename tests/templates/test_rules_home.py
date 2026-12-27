@@ -124,7 +124,14 @@ class RulesOfTheConstitution(unittest.TestCase):
         self.assertRegex(text, r"rules - <<'EOF'`.* in a message without the Gate and without any other question; the Gate follows the answer")
 
     def test_a_fix_inside_a_feature_hands_its_rules_on(self):
-        self.assertRegex(command("_fix-change.md"), r"Where `fix\.md` PHASE 7\.5 is skipped .*add these entries to \"Business Rules\" of the feature's `spec\.md` or `light-plan\.md`")
+        self.assertRegex(command("_fix-change.md"), r"Where `fix\.md` PHASE 7\.5 is skipped .*put these entries into \"Business Rules\" of the feature's `spec\.md` or `light-plan\.md`.* one that changes an entry there replaces it")
+        self.assertRegex(command("_fix-change.md"), r"the fix changes that entry instead of adding one beside it")
+
+    def test_the_writer_reads_that_the_constitution_is_not_his(self):
+        self.assertIn("an entry for `constitution.md` is the session's, never yours", command("_project-docs.md"))
+
+    def test_a_light_plan_has_no_step_for_documents(self):
+        self.assertIn("no file under `docs/`: the `tech-writer` writes them at the close", command("_light-plan.md"))
 
 
 class NothingLost(unittest.TestCase):

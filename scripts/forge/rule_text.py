@@ -208,8 +208,8 @@ def cover(words: str, pool: Iterable[str]) -> Tuple[str, List[str]]:
     return (words if re.search(r"\w", words) else ""), used
 
 
-def alike(words: str, others: Iterable[Tuple[int, str]]) -> List[int]:
-    """The five lines that share most of the longer words, at least half: a reader must see whether they say the same."""
+def alike(words: str, others: Iterable[Tuple[Tuple[str, int], str]]) -> List[Tuple[str, int]]:
+    """The places of the five lines that share most of the longer words, at least half: a reader must see whether they say the same."""
     def content(text: str) -> set:  # the beginnings of its longer words, so that `payment` and `payments` are one
         return {word.lower().rstrip("s")[:6] for word in re.findall(r"[^\W\d_]{4,}", text)}
 

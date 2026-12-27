@@ -16,6 +16,8 @@ Read by `/frg:fix` when a finding or a bug file asks for behaviour that the spec
 
 After the readings and before the Gate, each in its own message: write the entries by `_writing.md` → "Business Rules" with the words you propose, and check them; no file holds them yet, so they go in on stdin: `python3 scripts/forge/project-docs.py rules - <<'EOF'`, the entries, `EOF`. Repair what it calls wrong. Then ask about those that it calls `a question of its own`, in a message without the Gate and without any other question; the Gate follows the answer. An answer that already has these words is not asked again.
 
+**The rule stands only in "Business Rules" of the unfinished feature's `spec.md` or `light-plan.md`**: no document has it yet, so the fix changes that entry instead of adding one beside it. An `add` keeps its kind and gets the new words, or goes when the rule ends; a `change` or `drop` keeps its `today:`. Check the entry in this form, and ask with the words approved in the feature and the new ones, whatever the script calls it.
+
 ## Gate (replaces "Present Diagnosis")
 
 ```
@@ -50,7 +52,7 @@ Agent: …
 [the entries in the words the user confirmed, or none; several findings: one such section for all, last under `## Fix`]
 ```
 
-Where `fix.md` PHASE 7.5 is skipped (it says when: the feature is not finished), add these entries to "Business Rules" of the feature's `spec.md` or `light-plan.md` as well, with the fix: the marker is deleted, and the close of the feature writes only what stands there.
+Where `fix.md` PHASE 7.5 is skipped (it says when: the feature is not finished), put these entries into "Business Rules" of the feature's `spec.md` or `light-plan.md` as well, right after the marker is written and before an agent starts: one that changes an entry there replaces it, any other is added. The marker is deleted, and the close of the feature writes only what stands there.
 
 ## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")
 
