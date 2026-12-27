@@ -333,6 +333,44 @@ class ConfirmedRules(RulesCase):
         code, out, _ = self.asked()
         self.assertEqual(code, 0, out)
 
+    def test_a_longer_sentence_is_another_rule(self):
+        self.rules("- [confirmed] An invoice can be cancelled" + self.PLACE)
+        long = "## 5. Domain\n\n- An invoice can be cancelled twice by nobody.\n"
+        self.write("constitution.md", long)
+        base = self.commit("both")
+        self.agreed(f"- change, `{DOC}`", "  - today: An invoice can be cancelled", "  - new: An invoice is final")
+        code, out, _ = self.asked()
+        self.assertEqual(code, 0, out)
+        self.rules("- [confirmed] An invoice is final" + self.PLACE)
+        code, out, _ = self.asked("--base", "HEAD")
+        self.assertEqual(code, 0, out)
+        for same in ("- **Invoices**: An invoice can be cancelled. Never twice.", "| Term | Rule |\n|---|---|\n| Invoice | An invoice can be cancelled. |"):
+            self.write("constitution.md", "## 5. Domain\n\n" + same + "\n")
+            code, out, _ = self.asked("--base", "HEAD")
+            self.assertEqual((code, "constitution.md: change: the old rule still stands" in out), (1, True), same + out)
+
+    def test_an_ended_line_of_the_constitution_and_a_longer_one(self):
+        self.rules()
+        both = "## 5. Domain\n\n- An invoice can be cancelled.\n- An invoice can be cancelled twice by nobody.\n"
+        self.write("constitution.md", both)
+        self.commit("both")
+        self.agreed("- drop, `constitution.md`", "  - today: An invoice can be cancelled")
+        self.assertEqual(self.asked()[0], 0)
+        self.assertEqual(self.asked("--base", "HEAD")[0], 1, "it still stands")
+        self.write("constitution.md", both.replace("- An invoice can be cancelled.\n", ""))
+        code, out, _ = self.asked("--base", "HEAD")
+        self.assertEqual(code, 0, out)
+
+    def test_values_after_the_dash_are_part_of_the_rule(self):
+        for tail in ("", " (`src/auth/service.ts`)"):
+            self.rules("- [confirmed] A state is one of \u2014 `draft`, `paid`" + (" \u2014 `login`" + tail if tail else ""))
+            self.commit("values" + tail)
+            self.agreed("none")
+            self.assertEqual(self.asked("--base", "HEAD")[0], 0)
+            self.write(DOC, self.text().replace("`paid`", "`void`"))
+            code, out, _ = self.asked("--base", "HEAD")
+            self.assertEqual((code, "confirmed before, now gone or in other words" in out), (1, True), out)
+
     def test_the_mark_is_no_part_of_the_agreed_words(self):
         self.agreed(f"- add, `{DOC}`", "  - new: [confirmed] A name is short")
         code, out, _ = self.asked()

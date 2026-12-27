@@ -266,10 +266,8 @@ def rule_words(line: str, form: Callable[[str], str] = plain) -> str:
     item = _ITEM_RE.match(line)
     text = item.group("text") if item else line
     places = deciding(text)
-    if places:
-        before = text[:spec_refs.code_spans(text)[-len(places)][0]]
-        if any(is_place for _, is_place in places) or re.search(r"\s[\u2014\u2013]\s*$", before):
-            text = before
+    if any(is_place for _, is_place in places):  # code words without a place are values, a part of the rule
+        text = text[:spec_refs.code_spans(text)[-len(places)][0]]
     return form(text)
 
 
@@ -862,11 +860,27 @@ class Project:
         """Its items, paragraphs, table rows and headings as compared, each with its line."""
         full = os.path.join(self.root, CONSTITUTION)
         text = self.read(CONSTITUTION).text if os.path.isfile(full) else ""
-        return [(block.line, ("# " if block.kind == "heading" else "") + bare(text[block.body:block.end])) for block in rule_text.blocks(text)]
+        return [(block.line, ("# " if block.kind == "heading" else "") + bare(text[block.body:block.end]))
+                for block in rule_text.blocks(text) if block.kind != "other"]
 
     def in_constitution(self, words: str) -> int:
-        """The first line there that has these words, 0 when none has."""
+        """The first line there that has these words, also as a part of a sentence; 0 when none has."""
         return next((number for number, line in self.constitution if holds(line, bare(words)) or holds(line, plain(words))), 0)
+
+    @functools.cached_property
+    def _whole(self) -> List[Tuple[int, List[str]]]:
+        full = os.path.join(self.root, CONSTITUTION)
+        found = rule_text.blocks(self.read(CONSTITUTION).text) if os.path.isfile(full) else []
+        return [(block.line, rule_text.whole(found, i)) for i, block in enumerate(found) if block.pieces]
+
+    def rule_in_constitution(self, words: str) -> int:
+        """The first line there that says this rule in whole sentences; 0 when the words are only a part of a longer one."""
+        words = bare(words)
+        for number, parts in self._whole:
+            inside_it = [part for part in parts if part and part in words]
+            if inside_it and not rule_text.cover(words, inside_it)[0]:
+                return number
+        return 0
 
     @functools.cached_property
     def unmoved(self) -> bool:
@@ -890,7 +904,7 @@ class Project:
         found = []
         for rule in self.rules_in(doc) if self.is_area(doc) else ():
             if rule.marked and len(rule.words.split()) >= MIN_WORDS:
-                line = self.in_constitution(rule.words)
+                line = self.rule_in_constitution(rule.words)
                 places = [f"{CONSTITUTION}:{line}"] if line else []
                 places += [f"{other.path}:{other.number}" for other in self.rules if other.words == rule.words and (other.path, other.number) != (doc.path, rule.number)]
                 if places:
@@ -1242,8 +1256,8 @@ def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, boo
     if not project.is_area(project.read(entry.path)):
         return "in free form, so its rules reach no agent; convert it first (`/frg:refresh-docs --convert`), or name constitution.md", True
     there = [rule for rule in project.rules if rule.path == entry.path]
-    if entry.today and project.in_constitution(entry.today) and CONSTITUTION not in places:
-        return f"{CONSTITUTION}:{project.in_constitution(entry.today)} has this rule too; add an entry for it, or the two contradict each other", True
+    if entry.today and project.rule_in_constitution(entry.today) and CONSTITUTION not in places:
+        return f"{CONSTITUTION}:{project.rule_in_constitution(entry.today)} has this rule too; add an entry for it, or the two contradict each other", True
     if entry.today:
         rule = next((rule for rule in there if same(rule, entry.today)), None)
         if not rule:
@@ -1255,8 +1269,15 @@ def standing(project: Project, entry: Entry, places: Set[str]) -> Tuple[str, boo
 def built(project: Project, entries: List[Entry], base: str) -> int:
     """The close: do the documents hold the approved words, and is every other confirmed rule as it was?"""
     lines, marked = [], [rule for rule in project.rules if rule.marked]
+    before_it = git_read.try_text(project.root, "show", f"{base}:./{CONSTITUTION}") or ""
+    old_blocks = rule_text.blocks(before_it)
+    old_lines = [bare(before_it[block.body:block.end]) for block in old_blocks if block.kind != "other"]
     for entry in entries:
-        old_line = project.in_constitution(entry.today) if entry.today and not holds(bare(entry.new), bare(entry.today)) else 0
+        old_line = project.rule_in_constitution(entry.today) if entry.today and not holds(bare(entry.new), bare(entry.today)) else 0
+        if entry.path == CONSTITUTION and entry.today and not holds(bare(entry.new), bare(entry.today)):  # a part of a line may be the entry
+            stood = sum(holds(line, bare(entry.today)) for line in old_lines)
+            if 0 < stood <= sum(holds(line, bare(entry.today)) for _, line in project.constitution):
+                old_line = project.in_constitution(entry.today)
         if old_line:
             lines.append(f"{CONSTITUTION}: {entry.kind}: the old rule still stands in line {old_line}, and binds: {entry.today}")
         if entry.path == CONSTITUTION:
@@ -1275,7 +1296,7 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
     ended = {form(entry.today) for entry in entries for form in (plain, bare, rule_words)}
     lines += [f"{path}: confirmed before, now gone or in other words: {words}" for words, path in before.items()
               if words not in {rule.words for rule in marked} and not {words, bare(words)} & ended]
-    old = [piece.words for block in rule_text.blocks(git_read.try_text(project.root, "show", f"{base}:./{CONSTITUTION}") or "") for piece in block.pieces]
+    old = [piece.words for block in old_blocks for piece in block.pieces if block.kind != "other"]
     lines += [f"{rule.path}:{rule.number}: marked, but nobody approved these words: {rule.words}" for rule in marked
               if rule.words not in before and not any(same(rule, entry.new) for entry in entries) and rule_text.cover(rule.words, old)[0]]
     if lines:
