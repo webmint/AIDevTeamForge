@@ -294,7 +294,7 @@ Forge never merges. Only you do.
   - Green CI: one line, "PR #n ready to merge".
   - After you merge, it fetches and fast-forwards the local default branch. Nobody commits on it.
 
-An open pull request is never force-pushed and never gets a new commit. Instead, the **PR update** runner creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
+An open pull request is never force-pushed. When the repository allows squash merging and there is no conflict with the default branch, the **PR update** runner re-runs the checks `/frg:verify` ran and pushes the fixes as a new commit to the same pull request; merge it with "Squash and merge", or the fixes land as commits of their own. Otherwise it creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
 
 **The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode: pushes go only to `PUSH_REMOTE` and to branches with an allowed prefix, never to the default branch, and merges and other repository writes are refused. A denial is final: the agent must report the blocked action, not find a way around it. Every rule is in [machine checks](machine-checks.md#push-guard-autonomous-mode).
 
@@ -321,7 +321,7 @@ It cannot ask for permissions, so it runs in auto mode, where Claude Code's clas
 - What is left is recorded in the feature's `reviews/accepted.md`, with who left it (you, a fix run or the conductor) and why. A finding you wanted fixed and that was not is also named in the closing message.
 - In wrapper mode that message has a line that says what to do next with the source branch: the command that pushes it, or the branch to merge it into when the repository has no remote.
 
-The review runs once per feature: fixes do not start a second one, unless you ask. It costs extra on every feature, and its cost is part of the feature's cost in the ledger. A roadmap run does not ask about findings: it parks the feature with its resume command. A session that ends during the review or the fixes goes on there when you resume, and a finished report of the same commit is not produced twice.
+The review runs once per feature: fixes do not start a second one, unless you ask. That one reads only the fixes and what they touch; the whole change is read again only when they change a public contract, stored data or access, or when you ask for it. It costs extra on every feature, and its cost is part of the feature's cost in the ledger. A roadmap run does not ask about findings: it parks the feature with its resume command. A session that ends during the review or the fixes goes on there when you resume, and a finished report of the same commit is not produced twice.
 
 Not run when the tree has no Forge files, or a Forge version older than 1.75.0 before a push. Where auto mode is not available, the review falls back to a mode that denies `gh`, so it reads a pull request through git only, and the conductor reports that as a gap.
 
