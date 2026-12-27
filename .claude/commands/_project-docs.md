@@ -137,7 +137,7 @@ Every criterion and every answer appears in one of these lines, by its id when i
 - `file: <path> | belongs to <document, or "no document">: <the rule, one sentence>`: it decides something for a document you do not write; one line per rule.
 - `file: <path> | not read: <why>`: only one that cannot be opened. That it belongs to another area is an answer of the line above, after reading.
 
-Before you finish, `python3 scripts/forge/project-docs.py answered <list> <your report>` names none of your files under "Back to the writer".
+Before you finish, `python3 scripts/forge/project-docs.py answered <list> <your report>` names under "Back to the writer" none of your files but one you could not open (`not read`) and, with several writers, one whose rule belongs to another writer's document: those stay as they are.
 
 **What the session does.** It gives the writer the list and the texts as they are, without narrowing what is to be read or answered. It sends back once what is missing, waits until the writer has finished, and then tells the user what remains. It never writes or changes an answer itself, and commits only after that:
 - Rule lines: every criterion and answer has one, and each document line named says the rule (read those lines). A missing one, a wrong one, and `not in a document` for a document this change may alter go back.

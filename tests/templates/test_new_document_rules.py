@@ -239,6 +239,15 @@ class NewDocumentRulesTest(unittest.TestCase):
                 self.assertIn(told, text, name)
         self.assertIn("**Rules in no document**", read(FIX))
 
+    def test_a_new_run_clears_what_an_earlier_one_left_but_no_unfinished_run(self):
+        first, second = re.search(r"```\n(\[ -e [^\n]*)\n(mkdir -p \.docs-run[^\n]*)\n", read(REFRESH)).groups()
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, ".docs-run"))
+            for left, kept in (("agent-1.md", False), ("plan.md", True)):
+                open(os.path.join(folder, ".docs-run", left), "w").close()
+                subprocess.run(["sh", "-c", f"{first}\n{second}"], cwd=folder, check=True)
+                self.assertIs(os.path.exists(os.path.join(folder, ".docs-run", left)), kept, left)
+
     def test_refresh_compares_every_listed_file_with_the_reports(self):
         text = read(REFRESH)
         self.assertRegex(text, r"project-docs\.py changed .* > \.docs-run/changed\.txt")

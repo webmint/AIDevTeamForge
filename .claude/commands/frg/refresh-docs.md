@@ -61,10 +61,11 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 
 **Every other run**: one command prints the changed files under the documents that cover them, then those in no document. It goes to a file, which the writers read and their reports are compared with. Never put this list together from other commands, `check` included, and never retell it:
 ```
+[ -e .docs-run/plan.md ] || rm -rf .docs-run
 mkdir -p .docs-run && echo '*' > .docs-run/.gitignore
 python3 scripts/forge/project-docs.py changed [<documents>] [--since <commit> | --for <directory>] > .docs-run/changed.txt
 ```
-Read the file.
+The first line clears what an earlier run left; a run with a `plan.md` is continued or deleted before (Prerequisites). Read the file.
 - No arguments: everything since the last commit that touched `docs/`, and since the check of each stale document.
 - `--since <commit>`: from that commit; wrapper mode: a commit of the source repository.
 - `--module <name>`: `--for` with the module's directory.

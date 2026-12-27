@@ -8,7 +8,7 @@ Read by the session that runs `/frg:onboard` or `/frg:refresh-docs`, once the do
 
 ## The Run File
 
-Before the first launch: `mkdir -p .docs-run && echo '*' > .docs-run/.gitignore` (the folder ignores itself, so nothing in it is ever committed). Then write `.docs-run/plan.md`. It is the only place where the plan is written out in full; no prompt repeats it.
+Before the first launch: `mkdir -p .docs-run && echo '*' > .docs-run/.gitignore` (the folder ignores itself, so nothing in it is ever committed); `/frg:onboard` first deletes a `.docs-run/` without a `plan.md`: a report left in it would pass for one of this run. Then write `.docs-run/plan.md`. It is the only place where the plan is written out in full; no prompt repeats it.
 
 ```
 # Run of [the command with its arguments]
