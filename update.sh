@@ -905,7 +905,7 @@ merge_templates() {
       case "$tgt" in .claude/agents/*) left sessions ;; esac
     fi
     if grep -q '^OLDER|' <<< "$said"; then
-      warn "$tgt still held an older text of Forge than its saved starting text said, and has the present one now. If you had put the old one back on purpose, take it from the backup"
+      warn "$tgt still held an older text of Forge than its saved starting text said; the present one replaces it"
     fi
     if grep -q '^VALUE|' <<< "$said"; then
       warn "$tgt follows .claude/project-config.json, which gives another value than these lines had:"
@@ -992,7 +992,7 @@ if [ -f "$OPEN_FILE" ]; then
   # Each line by itself: a kill may have cut the last one. What was not done is found again.
   jq -cR '{line: ["file", "yours", "forges"], value: ["file", "yours", "forges"], rule: ["file", "yours", "forges"], back: ["forges"],
       item: ["file", "key", "at", "new_id", "yours", "forges"], replaced: ["file", "at"], conflict: ["file", "at"], unmerged: ["file", "at"],
-      hook: ["file", "text"], setting: ["text"], map: ["text"], name: ["old", "new"], path: ["old", "new"], moved: ["name"], sessions: [],
+      hook: ["file", "text"], setting: ["text"], map: ["text"], name: ["old", "new"], path: ["old", "new"], moved: ["name"], sessions: [], older: ["file", "at"],
       undone: []} as $needs | fromjson? | select(type == "object") | . as $one | $needs[.kind | strings]
     | select(. != null and all(.[]; $one[.] | type == "string")) | $one' "$OPEN_FILE" > "$PREVIEW/open"
   if [ "$(grep -c . "$PREVIEW/open")" != "$(grep -c . "$OPEN_FILE")" ]; then
@@ -1231,6 +1231,7 @@ EARLIER="$(cd "$TARGET_DIR" && find .claude/.update-backup -mindepth 2 -maxdepth
 FINISH="$(python3 "$TEMPLATE_DIR/tools/finish_update.py" "$TEMPLATE_DIR" "$TARGET_DIR" "$BACKUP_DIR" "$LEFT")"
 UNDONE="$(jq -rs 'map(select(.kind == "undone")) | group_by(.text)[] | "\([.[].file] | unique | join(", ")): \(.[0].text)"' "$LEFT")"
 UNREAD="$(sed -n 's/^UNREAD|//p' <<< "$FINISH")"
+OLDER="$(jq -r 'select(.kind == "older") | "\(.file), as it was before: \(.at)"' "$LEFT" | sort -u)"
 SESSIONS="$(jq -rn 'first(inputs | select(.kind == "sessions") | .kind)' "$LEFT")"
 # Only now is nothing left that a second run would have to find again.
 echo "$TEMPLATE_VERSION" > "$RESULT"; put .claude/template-version "$RESULT"
@@ -1252,6 +1253,10 @@ STEPS=()
 if [ -n "$UNDONE" ]; then
   STEPS+=("These files were not updated: they still have the text of before, beside this version's commands and rules, and may lack or contradict what those say. Repair the reason, then run this command again and say yes:
 $(sed 's/^/       - /' <<< "$UNDONE")")
+fi
+if [ -n "$OLDER" ]; then
+  STEPS+=("These files held an older text of Forge than their saved starting text said, and the update replaced those places. If you had put the old text back on purpose, take it from the copy:
+$(sed 's/^/       - /' <<< "$OLDER")")
 fi
 if [ -n "$UNREAD" ]; then
   STEPS+=("These files could not be read, so nobody looked for Forge's old names in them:
@@ -1280,7 +1285,7 @@ fi
 STEPS+=("Look at the changes with 'git diff' and commit them.")
 
 header "Update complete: $TARGET_VERSION → $TEMPLATE_VERSION"
-[ ! -d "$BACKUP_DIR" ] || info "Your own texts stayed. Copies of the replaced files: ${BACKUP_DIR#$TARGET_DIR/}/"
+[ ! -d "$BACKUP_DIR" ] || info "$([ -n "$OLDER" ] || echo "Your own texts stayed. ")Copies of the replaced files: ${BACKUP_DIR#$TARGET_DIR/}/"
 echo "  What is left for you:"
 n=0
 for step in "${STEPS[@]}"; do n=$((n + 1)); echo "  $n. $step"; done

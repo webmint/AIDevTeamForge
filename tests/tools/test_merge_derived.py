@@ -93,7 +93,7 @@ class MergeDerivedTest(unittest.TestCase):
         done = subprocess.run([sys.executable, TOOL, self.template, self.project, SOURCE, TARGET, "--config", at("config"), "--baseline",
                                os.path.join(self.project, "base"), "--new", at("new"), "--choices", choices, "--backup", at("backup")], capture_output=True, text=True)
         self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-        pairs = [json.loads(line) for line in self.read(self.root, "choices").splitlines()] if os.path.exists(choices) else []
+        pairs = [json.loads(line) for line in self.read(self.root, "choices").splitlines() if '"older"' not in line] if os.path.exists(choices) else []
         text, self.notes = self.read(self.project, TARGET), [one.get("note", "") for one in pairs]
         self.assertNotRegex(text, r"(?m)^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)")
         return text, [(one["yours"], one["forges"]) for one in pairs], done.stdout

@@ -164,7 +164,7 @@ No line is ever put together from both sides, and no conflict mark is written. O
 
 **The frontmatter** of an agent is compared key by key, and each key stands once. Where your value and Forge's change differ, yours stays and the difference goes into the question; for `tools:` with what Forge's list has more or dropped, and whether Forge's text of the agent works with the missing tool.
 
-**A file older than its baseline.** An earlier updater could save a new baseline and leave the file. When the file is most like an older text of Forge than the baseline says, the merge starts from that one, what the file missed arrives, and the update says so. When only one place is older, you may have put it back on purpose: it stays and is asked about.
+**A file older than its baseline.** An earlier updater could save a new baseline and leave the file. When the file is most like an older text of Forge than the baseline says, the merge starts from that one, what the file missed arrives, and the list at the end names the file and its copy from before. When only one place is older, you may have put it back on purpose: it stays and is asked about.
 
 **The last check.** Before it writes, the merge compares every line of yours with the result: how often it is there, its order, the heading, list item and code block it stands in, braces, fences and blank lines included. If one is missing or moved, nothing is written and the file is named in the list at the end.
 
