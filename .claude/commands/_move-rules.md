@@ -17,7 +17,7 @@ Read by `/frg:constitute --move-rules`, in a project whose `constitution.md` sti
 
 Sentence by sentence, not title by title: under one title some move and others stay. Each sentence and table row goes to one of these:
 
-- **Moves**: a business rule of an area whose document has the structure, **and the code does all of what it says**. Open the file that decides it and compare word by word: when it applies, in which cases, on which record. A comment, the document or another rule proves nothing.
+- **Moves**: a business rule of an area whose document has the structure, **and the code does all of what it says**. Open the file that decides it and compare word by word: when it applies, in which cases, on which record. A comment, the document or another rule proves nothing. Do it for every sentence of an area whose document has the structure: "not compared" is no reason to stay.
 - **The code does something else**, does only a part, or not yet: stays, with both sides and file and line. Which of the two is wrong is the user's to decide.
 - **Waits for its document**: in free form, or none.
 - **Only for now, or not decided**: a temporary state, a question, a decision still open, a note on why. Stays; when the code or a later rule has overtaken it, say so, with what shows it.

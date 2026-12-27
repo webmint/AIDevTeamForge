@@ -193,7 +193,7 @@ def cover(words: str, pool: Iterable[str]) -> Tuple[str, List[str]]:
 
 def content(words: str) -> set:
     """The beginnings of its longer words, so that `payment` and `payments` are one."""
-    return {word[:6].lower() for word in re.findall(r"[^\W\d_]{4,}", words)}
+    return {word.lower().rstrip("s")[:6] for word in re.findall(r"[^\W\d_]{4,}", words)}
 
 
 def alike(words: str, others: Iterable[Tuple[int, str]]) -> List[int]:
