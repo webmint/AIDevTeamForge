@@ -162,7 +162,9 @@ class WhoRunsWhichTests(unittest.TestCase):
 class FixesAfterAPullRequest(unittest.TestCase):
     def test_a_second_review_reads_only_the_fixes(self):
         text = section("_review-after-pr.md", "## Another Review")
-        self.assertIn("-fixes.txt", command("_review-after-pr.md").split("## Another Review")[0], "noted before the fixes are squashed away")
+        first = command("_review-after-pr.md").split("## Another Review")[0]
+        for sign in ("rm -f \"<report folder>/<feature>-fixes.txt\"", "written before the first fix, `<from>` being the commit HEAD is at then", "`mkdir -p \"<report folder>\"`, `git log -1", "sort -u -o"):
+            self.assertIn(sign, first)
         for sign in ("`<from>` the commit before the first fix", "Never the branch", "Only this range is under review", "a public contract, what is stored or who has access", "Never offer a third review"):
             self.assertIn(sign, text)
 
@@ -170,10 +172,12 @@ class FixesAfterAPullRequest(unittest.TestCase):
         text = section("_autonomous-mode.md", "## Pull Requests")
         same = text[text.index("**In the same pull request** when `gh repo view"):text.index("**In a new one** otherwise")]
         steps = ("git fetch", "squash workspace --feature specs/<directory> --base <PUSH_REMOTE>/<branch> --again", "git merge -q --no-edit <PUSH_REMOTE>/<DEFAULT_BRANCH>",
-                 "git merge --abort", "The checks `/frg:verify` ran", "`git push <PUSH_REMOTE> <branch>`; `gh pr edit <n> --body-file <the body path>`")
+                 "git merge --abort", "The checks `/frg:verify` ran", "git show <PUSH_REMOTE>/<branch>:<the body path>", "`git push <PUSH_REMOTE> <branch>`", "gh pr edit <n> --body-file", "leave it and give them the changed lines")
         places = [text.index(step) for step in steps]
         self.assertEqual(places, sorted(places))
         self.assertIn(steps[-1], same)
+        green = line(command("frg/conduct.md"), "- From **pr-open** on")
+        self.assertRegex(green, r"`BEHIND` or `DIRTY` .*only on the user's word.*`UNKNOWN`: ask `gh` once more")
         self.assertIn("never force-pushed", text)
         self.assertNotIn("gets no new commit", text)
 

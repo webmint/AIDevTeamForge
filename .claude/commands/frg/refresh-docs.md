@@ -65,13 +65,13 @@ Determine the **Source Root** from `CLAUDE.md`. If Source Root is `.`, source fi
 mkdir -p .docs-run && echo '*' > .docs-run/.gitignore
 python3 scripts/forge/project-docs.py changed [<documents>] [--since <commit> | --for <directory>] > .docs-run/changed.txt
 ```
-The first line clears what an earlier run left; a run with a `plan.md` is continued or deleted before (Prerequisites). Read the file.
+Read the file.
 - No arguments: everything since the last commit that touched `docs/`, and since the check of each stale document.
 - `--since <commit>`: from that commit; wrapper mode: a commit of the source repository.
 - `--module <name>`: `--for` with the module's directory.
 - The user limits the run to some documents: name them; when they say it in PHASE 2, run the command again. The limit says which documents are edited; the files in no document are listed, read and answered in every run, because a rule found there is what the user has to hear of.
 
-Then `python3 scripts/forge/project-docs.py check`: a problem (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope. No changed file and no such line: tell the user "Documentation is up to date: no source file changed since [the `base:` line].", delete `.docs-run/` and stop.
+Then `python3 scripts/forge/project-docs.py check`: a problem (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope. So does one that is stale only through files that need no answer, to be compared with them and stamped. No changed file and nothing of this: tell the user "Documentation is up to date: no source file changed since [the `base:` line].", delete `.docs-run/` and stop.
 
 ### 1.3: Map to Documents
 
