@@ -69,8 +69,8 @@ class Fixture(unittest.TestCase):
         self.write(f"{WORK}/review.md", f"# Review Report\n\n**Reviewed**: {mark.stdout.strip()}\n", self.root)
         self.commit("[WIP] Light: 001-a \u2014 review")
 
-    def gate(self, name, passes=True, env=ENV):
-        subprocess.run(["bash", "scripts/forge/gate.sh", name, "--", "true" if passes else "false"], cwd=self.root, capture_output=True, env=env)
+    def gate(self, name, passes=True, folder="."):
+        subprocess.run(["bash", "scripts/forge/gate.sh", name, "-C", folder, "--", "true" if passes else "false"], cwd=self.root, capture_output=True, env=ENV)
 
     def summary(self, *lines):
         self.write(f"{WORK}/summary.md", "## Feature Summary\n\n### Checks not run\n" + "".join(f"- {line}\n" for line in lines), self.root)
@@ -144,7 +144,8 @@ class LightClose(Fixture):
         self.closes()
 
     def test_a_check_counts_for_the_code_it_saw(self):
-        self.gate("red", passes=False)
+        self.gate("red", passes=False)  # a new test that has to fail first
+        self.gate("red-2", passes=False)
         self.gate("test")
         self.write("src/a.ts", "three\n")
         self.gate("lint")  # before its commit
@@ -152,7 +153,7 @@ class LightClose(Fixture):
         self.gate("types")
         self.commit("[WIP] Light: 001-a \u2014 more")
         self.review()
-        self.assertIn("checks on the code as it stands: types passed; last run on earlier code: red (failed), test (passed), lint (passed)",
+        self.assertIn("checks on the code as it stands: types passed; last run on earlier code: test (passed), lint (passed)",
                       self.run_it("status")[1])
         self.closes()
 
@@ -174,6 +175,63 @@ class LightClose(Fixture):
         self.summary("Checks: linting does not work")
         self.refused("failed on the code as it stands: lint")
         self.summary("Checks: lint: fails the same way on the start, reported")
+        self.closes()
+
+    def test_a_check_that_failed_on_earlier_code_runs_again_or_is_named(self):
+        self.gate("test", passes=False)
+        self.write("src/a.ts", "three\n")
+        self.commit("[WIP] Light: 001-a \u2014 more")
+        self.gate("lint")
+        self.review()
+        self.refused("failed on earlier code and did not run again: test. Run it again under the same name")
+        self.gate("test")
+        self.assertNotIn("before the squash", self.run_it("status")[1])
+
+    def test_a_failure_before_the_task_began_is_not_asked(self):
+        self.write(".claude/.gate-logs/gate-timing.tsv", f"2001-01-01T00:00:00Z\t{self.root}\told\t0\t0\t1\t1\t{self.base}\t{{}}\n"
+                   f"2001-01-01T00:00:00Z\t{self.root}\tolder\t0\t0\t1\t1\t-\t9000 files\n", self.root)
+        self.gate("test")
+        self.review()
+        self.closes()
+
+    def test_one_name_in_two_folders_is_two_checks(self):
+        for folder in ("packages/a", "packages/b"):
+            os.makedirs(os.path.join(self.root, folder))
+        self.review()
+        self.gate("test", passes=False, folder="packages/a")
+        self.gate("test", folder="packages/b")
+        self.assertNotIn("packages/b", self.refused("failed on the code as it stands: test in packages/a"))
+        self.gate("test", passes=False, folder="packages/b")
+        self.summary("Checks: test in packages/a: fails on the start too")
+        self.assertNotIn("packages/a", self.refused("failed on the code as it stands: test in packages/b"))
+        self.gate("test", folder="packages/b")
+        self.closes()
+
+    def test_code_that_cannot_be_read_is_said_with_a_true_line_for_it(self):
+        self.gate("test")
+        self.git("update-index", "--skip-worktree", "src/theirs.ts")
+        self.write(f"{WORK}/review.md", "# Review Report\n\n**Reviewed**: unknown: git is told to ignore changes of src/theirs.ts\n", self.root)
+        self.commit("[WIP] Light: 001-a \u2014 review")
+        out = self.refused("cannot be read: git is told to ignore changes of src/theirs.ts", "`- Final review: ran; the code it saw cannot be read: git is told")
+        self.assertNotIn("Run it", out)
+        os.remove(os.path.join(self.root, WORK, "review.md"))
+        self.commit("[WIP] Light: 001-a \u2014 none")
+        self.refused("there is no review.md. Run it")
+        self.summary("Final review: ran; the code it saw cannot be read: a sparse checkout")
+        self.closes()
+
+    def test_a_run_on_code_that_could_not_be_read_keeps_its_result(self):
+        self.review()
+        for number in range(1001):
+            self.write(f"out/{number}.txt", "x\n")
+        self.gate("test")
+        self.refused("the code that these checks saw cannot be read (1001 files differ from the commit): test", "`- Checks: test: passed; the code it saw cannot be read: <why>`")
+        self.gate("test", passes=False)
+        self.refused("failed, on code that cannot be read (1001 files differ from the commit): test")
+        shutil.rmtree(os.path.join(self.code, "out"))
+        self.gate("lint")
+        self.refused("failed, on code that cannot be read")
+        self.gate("test")
         self.closes()
 
     def test_a_project_without_checks_says_so(self):
@@ -255,6 +313,7 @@ class LightCloseInAWrapper(Fixture):
     test_reviewed = LightClose.test_reviewed_and_checked_it_closes_and_documents_after_that_need_nothing
     test_changed_after = LightClose.test_code_changed_after_the_review_is_reviewed_again_or_named
     test_which_code = LightClose.test_a_check_counts_for_the_code_it_saw
+    test_unread = LightClose.test_a_run_on_code_that_could_not_be_read_keeps_its_result
     test_merged = LightClose.test_what_a_merge_brings_in_is_no_change_of_the_task
 
     def test_the_squash_of_the_source_is_asked_too(self):

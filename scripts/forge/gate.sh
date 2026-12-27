@@ -26,7 +26,7 @@
 #   FORGE_GATE_QOS=utility|background|none   macOS taskpolicy clamp (default utility; nice -n 10 elsewhere)
 # One TSV line per gate is appended to $FORGE_LOG_DIR/gate-timing.tsv:
 #   ISO time, run directory, gate name, heavy 0/1, waited s, ran s, exit code, and the code the run saw
-#   (`code-state.py snapshot`: two fields, `-` when it cannot be read). The close of a light task reads them.
+#   (`code-state.py snapshot`: two fields; `-` and the reason when it cannot be read). The close of a light task reads them.
 set -uo pipefail
 
 usage() {
@@ -168,7 +168,9 @@ if [[ "$heavy" == "1" && "$qos" != "none" ]]; then
   fi
 fi
 
-seen="$(python3 "$project_root/scripts/forge/code-state.py" snapshot 2>/dev/null)" && [[ "$seen" == *$'\t'* ]] || seen=$'-\t-'
+state=(python3 "$project_root/scripts/forge/code-state.py" snapshot)
+seen="$("${state[@]}" 2>/dev/null)" || seen=$'-\t'"$("${state[@]}" 2>&1 | tail -n 1 | tr '\t' ' ' | sed 's/^unknown: //')"
+[[ "$seen" == *$'\t'?* ]] || seen=$'-\t-'
 run_start=$(date +%s)
 # In the background and waited for, so a signal is handled at once: bash runs a trap only between commands.
 (cd "$run_dir" && exec "${prefix[@]+"${prefix[@]}"}" "$@") <&0 >"$log" 2>&1 &   # `<&0`: a background command would otherwise read nothing

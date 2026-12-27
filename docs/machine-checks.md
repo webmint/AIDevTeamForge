@@ -179,7 +179,7 @@ python3 scripts/forge/rules-for.py section 3.4
 python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what is over the limit
 ```
 
-**Which files a section is for.** `/frg:constitute applies-to` proposes the lines for a constitution that has none, in any form: which section gets which paths, which stay for every file and why, and what some typical files would no longer get. After your yes `rules-for.py scope … --write` adds the lines and proves that without them the file equals the old one byte for byte. While no section has such a line and the rules need more than 16,000 tokens (also when you raised the limit), `rules-for.py check` says so, and `/frg:light` once per task. The script shows what a file loses and which kinds of files a section does not reach; whether a rule in it was needed is a judgement you confirm. In a constitution whose sections mix rules for the whole project with rules for one folder, few sections can get a line; the gain comes when such rules move into a subsection of their own, in a normal re-run.
+**Which files a section is for.** `/frg:constitute applies-to` proposes the lines for a constitution that has none, in any form: which section gets which paths, which stay for every file and why, and what some typical files would no longer get. After your yes `rules-for.py scope … --write` adds the lines and proves that without them the file equals the old one byte for byte. While no section has such a line and the rules need more than 16,000 tokens (also when you raised the limit), `rules-for.py check` says so, and `/frg:light` once per task, unless the project set `FORGE_RULES_TOKENS` itself (16000 keeps the default): then it has decided. The script shows what a file loses and which kinds of files a section does not reach; whether a rule in it was needed is a judgement you confirm. In a constitution whose sections mix rules for the whole project with rules for one folder, few sections can get a line; the gain comes when such rules move into a subsection of their own, in a normal re-run.
 
 `sizes` first names each code block that is never closed or holds a heading (`code block of line …`): what is inside counts as example text, so rules there reach no agent. `/frg:constitute` shows these lines and offers the repair.
 
@@ -237,7 +237,7 @@ Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/light_task.p
 
 `/frg:light`, `/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
-Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a line to `gate-timing.tsv` in the log directory: the time, the exit code, and which code it saw (the commit and the product files that differed from it).
+Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a line to `gate-timing.tsv` in the log directory: the time, the exit code, and which code it saw (the commit and the product files that differed from it, or why that cannot be read).
 
 | Variable | Effect |
 |---|---|
@@ -456,7 +456,7 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 `wip-commits.py squash --feature` refuses a task of `/frg:light` whose close is not proven, and `status` names beforehand what is missing. Two things are asked of the product code as it stands (documents, Forge's records and the ratchets' baseline do not count):
 
 - `review.md` saw it. What a rebase or a merge brought in is no change of the task.
-- At least one check that ran through `gate.sh` saw exactly this code and passed, and of those that saw it none failed at its last run.
+- At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the task began failed at its last run, on this code or an earlier one. The same name in another folder is another check. A run named `red`, in which a new test has to fail before its code is written, does not count.
 
 Some closes are right without that. They pass with a line in `summary.md` under "Checks not run", which the pull request and the report to you repeat:
 
@@ -465,6 +465,7 @@ Some closes are right without that. They pass with a line in `summary.md` under 
 | The final review could not run, or you did not want it | `- Final review: <why>` |
 | Repairs after the last review | nothing, when the review ran once more; otherwise `- After the review: <the files>: <what changed>` |
 | A check fails for a reason outside the change | `- Checks: <its name>: <why>` |
+| Which code the review or a check saw cannot be read: a sparse checkout, a submodule with changes, over 1,000 files that differ from the commit | the message names the reason; without it they run again, otherwise `- Final review: ran; the code it saw cannot be read: <why>` or the same after `- Checks: <its name>:` |
 | The project has no tests and no lint, or they cannot run here | `- Checks: <why>` |
 | You left findings open | nothing: the review took place; the findings stand in the summary |
 | Only documents changed | no check is asked for, the review is |
@@ -472,7 +473,7 @@ Some closes are right without that. They pass with a line in `summary.md` under 
 | Wrapper mode | the same, for the code in the source repository; both squashes ask |
 | Full path, `/frg:fix`, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
 
-The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those whose last run saw earlier code), and it cannot tell whether a reason is true. `/frg:fix` has no such check: its review leaves no report to compare with.
+The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true. `/frg:fix` has no such check: its review leaves no report to compare with.
 
 Source: `scripts/forge/task-review.py`, `scripts/forge/wip-commits.py`, `scripts/forge/check-task-evidence.py`, `.claude/hooks/forge/task-review-guard.py`; see also [build to finish](feature-flow-build-to-finish.md)
 

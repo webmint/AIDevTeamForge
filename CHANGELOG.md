@@ -19,7 +19,7 @@ A light task can no longer be closed without its final review and its checks unl
 - The permission rules match the text of a call and are no security boundary.
 
 ### Added
-- **The squash of a light task asks for evidence.** The final review has to cover the code as it stands, and a check has to have passed on it, none failed. What could not run, or what you did not want, passes with a line in the summary, which the report repeats. The message says what is missing and what to do.
+- **The squash of a light task asks for evidence.** The final review has to cover the code as it stands, a check has to have passed on it, and none may have failed at its last run. What could not run, or what you did not want, passes with a line in the summary, which the report repeats. The message says what is missing and what to do.
 - **`/frg:constitute applies-to`** proposes for an existing constitution, in any form, which sections are for which files (`Applies to:`), shows what each kind of file would no longer get, and after your yes adds these lines. A script proves that every other byte stayed. `rules-for.py check`, and `/frg:light` once per task, say when no section has such a line and the rules are large.
 - **One form for a rule in new constitutions**: one list item with an id that stays, `- **R-57.** ...`, and all that belongs to it indented below. `rules-for.py check` finds what breaks the form. A constitution you have keeps its form, works as before and is not converted.
 
