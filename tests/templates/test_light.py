@@ -124,12 +124,12 @@ class TheCommand(unittest.TestCase):
 
     def test_the_user_sees_the_reach_and_one_recommended_way_first(self):
         asking, way = section(FORMING, "2. The Questions"), section(FORMING, "3. The Retelling and the Way")
-        self.assertRegex(asking, r"The first question also shows what was found so far: what is missing, what changes and in how many places, what depends on it, what is left alone")
+        self.assertRegex(asking, r"The first question also shows what was found so far: what is missing, what changes in how many places, what depends on it, what stays")
         self.assertRegex(way, r"(?s)\*\*The task\*\* in one paragraph, no list.*\*\*What was left to us\*\*, the costly points first.*only those that somebody would plausibly want otherwise\. The rest is recorded as not shown.*\*\*The reach\*\*, corrected by the answers.*what was found so far.*\*\*ONE recommended way\*\* by `_door\.md` → \"The Scale\", with the class and the reason")
         self.assertLess(FORMING.index("## 2. The Questions"), FORMING.index("**ONE recommended way**"))
         self.assertRegex(way, r"One message, one answer")
         self.assertRegex(asking, r"First how far the task goes: which places and parts belong to it, what comes first")
-        self.assertRegex(asking, r"An answer brings in an area that nobody has read: send the scout, for that area alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`")
+        self.assertRegex(asking, r"An answer brings in an area that nobody has read: the scout reads it alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`")
         self.assertRegex(way, r"The user takes another than you recommend: ask why")
         self.assertIn("\n**Way**: <", PLAN)
         self.assertRegex(section(CLOSE, "1. Close"), r"another way than the recommended one: that line, with the reason, is the first of `summary\.md`")
@@ -138,7 +138,7 @@ class TheCommand(unittest.TestCase):
         scale = DOOR.split("\n## 4. The Scale\n")[1]
         for row_text in ("| small | up to 5 | light |", "| middle | up to 25 | light |", "| large | up to 60 | light |", "| very large | more | the foundation exists: the full path; it is missing: divide"):
             self.assertIn(row_text, scale)
-        self.assertRegex(scale, r"\*\*Reading a scout's count\*\*: .*from 30 named files on the task is very large")
+        self.assertRegex(scale, r"\*\*A scout's count\*\* .*from 30 named files on the task is very large")
         for text in (FORMING, PLAN, read(".claude", "commands", "frg", "decompose.md"), read(".claude", "commands", "frg", "evaluate.md"), read(".claude", "commands", "_research-report.md")):
             self.assertRegex(text, r"_door\.md` → \"The Scale\"")
             self.assertNotRegex(text, r"up to (5|25|60)\b")
@@ -146,7 +146,7 @@ class TheCommand(unittest.TestCase):
 
     def test_very_large_work_shows_both_ways_whatever_is_recommended(self):
         self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*Very large\*\*: name the missing parts and what builds on each, and set the full path and dividing side by side")
-        self.assertRegex(DOOR, r"\*\*A foundation is missing\*\* when the code has it in no form.*it can stand as a delivery by itself.*What only this request needs is a step in its plan, no reason to divide")
+        self.assertRegex(DOOR, r"\*\*A foundation is missing\*\* when the code has it in no form.*most of the rest of the request builds on it; it comes first\. A part usable alone, for which the rest need not wait, is none")
 
     def test_the_plan_is_measured_against_the_way_twice(self):
         self.assertRegex(section(LIGHT, "Step 3: Plan"), r"The plan's files make another class of it than \*\*Way\*\* says, with another way: `_task-forming\.md` section 3 again")
@@ -235,10 +235,10 @@ class FormingTheTask(unittest.TestCase):
         asking = section(FORMING, "2. The Questions")
         self.assertRegex(asking, r"\"I do not know\": record who decides.*What else depends on the answer is not built before that")
         self.assertRegex(asking, r"\"Do as you think\" answers that one question.*Of the rest only what is costly is still asked.*Purpose and \"done\" are asked once more")
-        self.assertRegex(asking, r"First how far the task goes.*first whether it is part of this task or one of its own, only then how to close it.*what must be true before it goes live")
+        self.assertRegex(asking, r"First how far the task goes.*Offer a part usable alone, for which the rest need not wait, as a task of its own\..*ask whether it belongs here before how to close it.*what must be true before it goes live")
         self.assertRegex(asking, r"(?s)An option holds one decision.*After two bare agreements: one open question without a recommendation")
         self.assertRegex(asking, r"ask nothing until it has reported.*end your turn until it comes")
-        self.assertRegex(section(FORMING, "4. The Record"), r"\*\*When it comes\*\*, each question with its options and each answer; then the retelling.*Copied as the user saw them, in the user's language, never written anew")
+        self.assertRegex(section(FORMING, "4. The Record"), r"\*\*When it comes\*\*, each question with its options and each answer; then the retelling.*Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened")
 
     def test_a_struck_point_that_can_hurt_reaches_the_plan(self):
         self.assertRegex(section(FORMING, "2. The Questions"), r"A struck point that can still hurt .* is marked `check in the plan` in the report's Open Points")

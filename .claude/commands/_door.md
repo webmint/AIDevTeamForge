@@ -54,6 +54,6 @@ By the product files that a task changes or creates, without tests, documents, g
 | large | up to 60 | light |
 | very large | more | the foundation exists: the full path; it is missing: divide with `/frg:decompose` |
 
-**A foundation is missing** when the code has it in no form, not even one that the request changes, and it can stand as a delivery by itself: somebody can use it alone, or other work needs it. What only this request needs is a step in its plan, no reason to divide.
+**A foundation is missing** when the code has it in no form, not even one that the request changes, and most of the rest of the request builds on it; it comes first. A part usable alone, for which the rest need not wait, is none: a task of its own; the scale judges the rest.
 
-**Reading a scout's count**: it names fewer files than are changed in the end, so from 30 named files on the task is very large.
+**A scout's count** names fewer files than are changed in the end: from 30 named files on the task is very large.

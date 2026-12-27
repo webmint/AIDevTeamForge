@@ -24,7 +24,9 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 > <the request word for word, the issue's text and what it refers to included; every line after `> `>
 
 ## Task
-<the retelling, copied> — <confirmed by the user (<date>) | confirmed with the plan>
+> <the retelling, copied; every line after `> `>
+
+<confirmed by the user (<date>) | confirmed with the plan>
 
 ## Facts
 - <what the design hangs on and you have read yourself> (<file:line>); the rest: `research-report.md`

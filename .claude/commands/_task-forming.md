@@ -26,14 +26,14 @@ For yourself, first **collect widely**: the report's Open Points, the points of 
 - what each figure counts; what is seen when there is nothing, on a failure, on a hang;
 - each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. A protection elsewhere counts only when you have followed it to what the user sees and the client still sends.
 
-Then **strike** what is settled (name the line) and what changes nothing for anybody. A struck point that can still hurt (time, volume, the order of going live) is marked `check in the plan` in the report's Open Points.
+Then **strike** what is settled (name the line) and what changes nothing for anybody. A struck point that can still hurt (time, volume, going live) is marked `check in the plan` in the report's Open Points.
 
-**The order.** First how far the task goes: which places and parts belong to it, what comes first; never recommend the literal reading as if it were settled. A gap that the scout found: first whether it is part of this task or one of its own, only then how to close it. Last, as far as open, once: what is not done, what is given up, what must be true before it goes live.
+**The order.** First how far the task goes: which places and parts belong to it, what comes first; never recommend the literal reading as if settled. Offer a part usable alone, for which the rest need not wait, as a task of its own. A gap that the scout found: ask whether it belongs here before how to close it. Last, as far as open, once: what is not done, what is given up, what must be true before it goes live.
 
-**A question** (`AskUserQuestion`, one at a time): the situation in the user's words, where it comes from, each option with what follows from it, the recommended one first. An option holds one decision; what else it would settle stands on its own line. The first question also shows what was found so far: what is missing, what changes and in how many places, what depends on it, what is left alone. Never ask whether the user knows the subject. An answer brings in an area that nobody has read: send the scout, for that area alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`. A single fact you look up yourself. In very large work a point about one part only waits for that part.
+**A question** (`AskUserQuestion`, one at a time): the situation in the user's words, where it comes from, each option with what follows from it, the recommended one first. An option holds one decision; what else it would settle stands on its own line. The first question also shows what was found so far: what is missing, what changes in how many places, what depends on it, what stays. Never ask whether the user knows the subject. An answer brings in an area that nobody has read: the scout reads it alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`. A single fact you look up yourself. In very large work a point about one part only waits for that part.
 
 **Short answers**
-- "I do not know": record who decides. A mere value (`_writing.md` → "A Value Not Given Yet") gets no default and stops nothing. What else depends on the answer is not built before that: it waits under Out of scope, as an Open Question of a spec, or in a leaf.
+- "I do not know": record who decides. A value (`_writing.md` → "A Value Not Given Yet") gets no default and stops nothing. What else depends on the answer is not built before that: it waits under Out of scope, as an Open Question of a spec, or in a leaf.
 - "Do as you think" answers that one question: record it as left to us, take the recommendation. Of the rest only what is costly is still asked. Purpose and "done" are asked once more in other words.
 - A mere "yes" to options: ask which one.
 - After two bare agreements: one open question without a recommendation.
@@ -53,17 +53,17 @@ After a correction show the whole retelling again. A way the user has asked for 
 
 ## 4. The Record
 
-**When it comes**, each question with its options and each answer; then the retelling, with `confirmed by the user (<date>)`. Copied as the user saw them, in the user's language, never written anew: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling too, dated.
+**When it comes**, each question with its options and each answer; then the retelling, with `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
 
 ## 5. When the Work Is Taken Up Again
 
-In a new session read the ticket again. It differs from the record: show what changed, ask whether it changes the task, record the new text beside the old; a runner returns it (section 6).
+In a new session read the ticket again. It differs from the record: show what changed, ask whether it changes the task, record the new text beside the old; a runner returns it.
 
 ## 6. Nobody Is There to Answer
 
 **Autonomous mode** (`_autonomous-mode.md`, point `task`), no confirmed task in the directory. Record the retelling and the numbered lines, each sentence with its source (request, recorded decision, planning source), marked `not confirmed, from the sources`.
-- A point that is asked stays open: write each question into `## Questions` of the report, return `blocked (user gate task)`.
-- The work is very large and no **Scope** is recorded (point `scope`): `blocked (user gate scope)`.
+- An asked point stays open: write each question into `## Questions` of the report, return `blocked (user gate task)`.
+- Very large and no **Scope** is recorded (point `scope`): `blocked (user gate scope)`.
 - Neither: go on; the spec's approval asks about the retelling.
 
-Before you return, commit as `frg/research.md` Phase 5 says, branch included. The conductor asks by sections 2 to 4, writes the record, takes `## Questions` out and commits.
+First commit as `frg/research.md` Phase 5 says, branch included. The conductor asks by sections 2 to 4, writes the record, takes `## Questions` out and commits.
