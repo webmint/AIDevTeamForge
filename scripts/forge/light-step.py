@@ -312,8 +312,26 @@ def began(project: str, directory: str) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(map(int, times)))) if times else ""
 
 
+def own_folder(project: str, repo: str, folder: str) -> bool:
+    """Whether a check ran in this checkout: in the project or its source repository, not in another worktree of them. The
+    folder may be gone."""
+    tops = {os.path.realpath(git_read.text(place, "rev-parse", "--show-toplevel").strip()) for place in (project, repo)}
+    trees = {os.path.realpath(line[9:]) for top in tops for line in git_read.text(top, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")}
+    holds = [top for top in tops | trees if os.path.commonpath([top, folder]) == top]
+    return bool(holds) and max(holds, key=len) in tops
+
+
+def of_this_work(repo: str, base: str, commit: str) -> bool:
+    """Whether a run on this commit, or on uncommitted code above it, can be one of the task: it holds the task's base and is not
+    of another branch alone. A squash leaves the task's own old commits on no branch."""
+    if base and git_read.try_text(repo, "merge-base", "--is-ancestor", base, commit) is None:
+        return False
+    return git_read.try_text(repo, "merge-base", "--is-ancestor", commit, "HEAD") is not None \
+        or not (git_read.try_text(repo, "for-each-ref", "--contains", commit, "refs/heads") or "").strip()
+
+
 def last_runs(project: str, base: str, start: str) -> "Dict[str, Run]":
-    """check, with its folder -> its last run, of the runs since `base` or since the task began."""
+    """check, with its folder -> its last run, of the runs in this checkout that belong to the task."""
     repo, seen, runs = quality_profile.source_root(project), {}, {}
     try:
         with open(os.path.join(os.environ.get("FORGE_LOG_DIR") or os.path.join(project, ".claude", ".gate-logs"), "gate-timing.tsv"),
@@ -321,22 +339,32 @@ def last_runs(project: str, base: str, start: str) -> "Dict[str, Run]":
             rows = [line.rstrip("\n").split("\t") for line in handle]
     except OSError:
         return {}
+    asked: "Dict[Tuple[str, str], bool]" = {}  # one answer per folder and per commit: the log holds many runs
+
+    def ours(row: List[str]) -> bool:
+        folder, commit = ("folder", os.path.realpath(row[1])), ("commit", row[7])
+        if folder not in asked:
+            asked[folder] = own_folder(project, repo, folder[1])
+        if commit not in asked:
+            known = row[7] != "-" and git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{row[7]}^{{commit}}") is not None
+            asked[commit] = not known or of_this_work(repo, base, row[7])
+            gone.update(() if known else (row[7],))
+        return asked[folder] and asked[commit] and (row[7] not in gone or row[0] >= start)
+
+    gone: "set[str]" = set()  # `-`, and commits that are not here any more: only the time says whether they are of the task
     for row in rows:
-        if len(row) == 9 and row[2] not in NO_CHECKS and not FAILS_FIRST.match(row[2]):
+        if len(row) == 9 and row[2] not in NO_CHECKS and not FAILS_FIRST.match(row[2]) and ours(row):
             folder = os.path.relpath(os.path.realpath(row[1]), os.path.realpath(project)).replace(os.sep, "/")
             runs[row[2] + ("" if folder == "." else f" in {folder}")] = row
     found = {}
     for name, row in runs.items():
-        recent, key = row[0] >= start, (row[7], row[8])
+        key = (row[7], row[8])
         if row[7] == "-":
-            if recent:
-                found[name] = Run(row[6] == "0", None, "no reason is known" if row[8] == "-" else row[8], True)
-            continue
-        if not recent and base and git_read.try_text(repo, "merge-base", "--is-ancestor", base, row[7]) is None:
+            found[name] = Run(row[6] == "0", None, "no reason is known" if row[8] == "-" else row[8], True)
             continue
         if key not in seen:
             seen[key] = code_state.changed_since_snapshot(project, *key)
-        found[name] = Run(row[6] == "0", seen[key], "", recent)
+        found[name] = Run(row[6] == "0", seen[key], "", row[0] >= start)
     return found
 
 
@@ -391,7 +419,8 @@ def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
                          else "failed on earlier code and did not run again", []).append(name)
     for kind, names in kinds.items():
         do = "Run it again under the same name, after a repair if it still fails" if kind.startswith("failed on earlier") else "Repair it and run it again under the same name"
-        lacks.append(f"{kind}: {', '.join(names)}. {do}; it cannot pass, for a reason outside this change: `- Checks: {', '.join(names)}: <why>` {place}")
+        lacks.append(f"{kind}: {', '.join(names)}. {do}; it cannot pass, for a reason outside this change: `- Checks: {', '.join(names)}: <why>` "
+                     f"{place}; renamed, given up or its folder is gone: `- Checks: {', '.join(names)}: <replaced by which, or why it is no longer run>` there")
     touched = git_read.changed_paths(repo, base, "HEAD", "--", *code_state.product_paths(project, repo)) if base else True
     passed = [name for name in runs if name in fresh and runs[name].passed]
     if touched and not open_ones and not passed and not checks:

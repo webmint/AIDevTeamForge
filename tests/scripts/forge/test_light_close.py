@@ -194,6 +194,39 @@ class LightClose(Fixture):
         self.review()
         self.closes()
 
+    def test_a_failure_on_another_branch_is_not_asked(self):
+        self.git("switch", "-q", "-c", "other", self.base)  # from the same commit as the task
+        self.write("src/theirs.ts", "other\n")
+        self.git("commit", "-qam", "other work")
+        self.gate("theirs", passes=False)
+        self.git("switch", "-q", "-c", "third", self.base)
+        self.git("commit", "-q", "--amend", "-m", "another start")  # does not hold the base of the task
+        self.gate("elsewhere", passes=False)
+        self.git("switch", "-q", "spec/001-a")
+        self.gate("test")
+        self.review()
+        self.closes()
+
+    def test_a_failure_in_another_worktree_with_the_same_log_is_not_asked(self):
+        for place in (os.path.join(self.tmp, "beside"), os.path.join(self.root, ".claude", "worktrees", "inside")):
+            self.git("worktree", "add", "-q", "--detach", place, "HEAD", repo=self.root)
+            subprocess.run(["bash", "scripts/forge/gate.sh", "theirs", "--", "false"], cwd=place, capture_output=True,
+                           env={**ENV, "FORGE_LOG_DIR": os.path.join(self.root, ".claude", ".gate-logs")})
+        self.gate("test")
+        self.review()
+        self.closes()
+
+    def test_a_failure_on_the_uncommitted_code_of_the_task_counts(self):
+        self.write("src/a.ts", "three\n")
+        self.gate("types", passes=False)
+        self.write("src/a.ts", "four\n")
+        self.commit("[WIP] Light: 001-a \u2014 more")
+        self.gate("test")
+        self.review()
+        self.refused("did not run again: types", "renamed, given up or its folder is gone", "`- Checks: types: <replaced by which, or why it is no longer run>`")
+        self.summary("Checks: types: replaced by test")
+        self.closes()
+
     def test_one_name_in_two_folders_is_two_checks(self):
         for folder in ("packages/a", "packages/b"):
             os.makedirs(os.path.join(self.root, folder))
@@ -314,6 +347,8 @@ class LightCloseInAWrapper(Fixture):
     test_changed_after = LightClose.test_code_changed_after_the_review_is_reviewed_again_or_named
     test_which_code = LightClose.test_a_check_counts_for_the_code_it_saw
     test_unread = LightClose.test_a_run_on_code_that_could_not_be_read_keeps_its_result
+    test_other_branch = LightClose.test_a_failure_on_another_branch_is_not_asked
+    test_uncommitted = LightClose.test_a_failure_on_the_uncommitted_code_of_the_task_counts
     test_merged = LightClose.test_what_a_merge_brings_in_is_no_change_of_the_task
 
     def test_the_squash_of_the_source_is_asked_too(self):
