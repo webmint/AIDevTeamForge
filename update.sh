@@ -876,10 +876,10 @@ fi
 unread="$(python3 -B "$TEMPLATE_DIR/scripts/forge/agents-md.py" --root "$TARGET_DIR" 2>/dev/null | grep -E '^[^ ].* -> ' || true)"
 if [ -n "$unread" ]; then
   while IFS= read -r line; do
-    [ -z "$line" ] || advise "AGENTS.md  Claude Code does not read ${line%% -> *}, because the project has a CLAUDE.md. Add to CLAUDE.md, on a line of its own: ${line##*CLAUDE.md: }"
+    [ -z "$line" ] || advise "AGENTS.md  Claude Code does not read ${line%% -> *}, because the project has a CLAUDE.md (Claude Code's default). Add to CLAUDE.md, on a line of its own: ${line##*CLAUDE.md: }"
   done <<< "$(grep -F ' -> CLAUDE.md: ' <<< "$unread" || true)"
   below="$(grep -cF ' -> new file ' <<< "$unread" || true)"
-  [ "$below" -eq 0 ] || advise "AGENTS.md  Claude Code does not read $below such file(s) in folders either: 'python3 scripts/forge/agents-md.py' names each one with the small file that loads it"
+  [ "$below" -eq 0 ] || advise "AGENTS.md  Claude Code does not read $below such file(s) in folders either: 'python3 scripts/forge/agents-md.py' names each one with the small file that loads it (this too is Claude Code's default)"
   advise "AGENTS.md  Where one of these files contradicts CLAUDE.md or .claude/rules/forge.md, Claude may follow either: the user decides which holds"
 fi
 if [ -d "$TARGET_DIR/scripts" ] && [ -d "$TEMPLATE_DIR/scripts/forge" ]; then

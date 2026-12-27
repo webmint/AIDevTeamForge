@@ -3,7 +3,7 @@
 
     python3 scripts/forge/agents-md.py [--root <project>]
 
-Claude Code reads AGENTS.md by itself only where no CLAUDE.md stands in the working directory or above it, and a Forge project
+By default, Claude Code reads AGENTS.md by itself only where no CLAUDE.md stands in the working directory or above it, and a Forge project
 has one (code.claude.com/docs/en/memory.md, "AGENTS.md"). Writes nothing. One entry per file:
 
     AGENTS.md -> CLAUDE.md: @AGENTS.md                        a line of its own in CLAUDE.md
@@ -27,7 +27,7 @@ import spec_refs  # noqa: E402
 
 NAME = "AGENTS.md"
 OWN = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"))  # CLAUDE.local.md is one developer's
-IMPORT = re.compile(r"(?<!\S)[(\"'*_-]*@((?:\\ |[^\s`])+)")
+IMPORT = re.compile(r"(?<!\S)[*_-]*@((?:\\ |[^\s`])+)")
 HOPS = 4  # how deep Claude Code follows imports
 
 

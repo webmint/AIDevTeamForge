@@ -488,7 +488,41 @@ class ConfirmedRules(RulesCase):
         for line in ("- A name is short", "- [confirmed] A name has two letters", f"- {rule}"):
             self.rules(line + self.PLACE)
             code, out, _ = self.asked("--base", "HEAD")
-            self.assertEqual((code, "now gone or in other words: " + rule in out), (1, True), out)
+            self.assertEqual((code, f"{DOC}: drop: the rule that stays there is gone, or without its mark: {rule}" in out), (1, True), out)
+
+    def test_a_rule_that_stays_in_one_document_and_ends_in_another(self):
+        rule, other = "A name has a letter", "docs/features/cart.md"
+        marked = f"- [confirmed] {rule}" + self.PLACE
+        self.write("constitution.md", f"## 5. Domain Rules\n\n- {rule}.\n")
+        self.rules(marked)
+        self.rules(marked, doc=other)
+        self.commit("three times")
+        for stays, ends in ((DOC, other), (other, DOC)):
+            self.agreed(f"- drop, `constitution.md` (stays in `{stays}`)", f"  - today: {rule}", f"- drop, `{ends}`", f"  - today: {rule}")
+            self.write("constitution.md", f"## 5. Domain Rules\n\n- {rule}.\n")
+            self.rules(marked, doc=ends)
+            self.rules(marked, doc=stays)
+            self.assertEqual(self.asked()[0], 0, self.asked()[1])
+            self.write("constitution.md", "## 5. Domain Rules\n")
+            self.rules("- A name is short" + self.PLACE, doc=ends)
+            self.assertEqual(self.asked("--base", "HEAD")[0], 0, self.asked("--base", "HEAD")[1])
+            for line in ("- A name is short" + self.PLACE, f"- {rule}" + self.PLACE):
+                self.rules(line, doc=stays)
+                code, out, _ = self.asked("--base", "HEAD")
+                self.assertEqual((code, f"{stays}: drop: the rule that stays there is gone" in out), (1, True), out)
+
+    def test_every_line_that_a_part_names_has_changed_at_the_close(self):
+        old = "## 5. Domain Rules\n\n- An order is paid within 24 hours.\n- An order is packed within 24 hours.\n"
+        self.rules()
+        self.write("constitution.md", old)
+        self.commit("old")
+        self.agreed("- change, `constitution.md`", "  - today: within 24 hours", "  - new: within 48 hours")
+        for text, line in ((old.replace("paid within 24", "paid within 48"), 4), (old.replace("packed within 24", "packed within 48"), 3)):
+            self.write("constitution.md", text)
+            code, out, _ = self.asked("--base", "HEAD")
+            self.assertEqual((code, f"the old rule still stands in line {line}, and binds" in out), (1, True), out)
+        self.write("constitution.md", old.replace("24", "48"))
+        self.assertEqual(self.asked("--base", "HEAD")[0], 0, self.asked("--base", "HEAD")[1])
 
     def test_what_stays_in_a_document_is_the_whole_rule_and_the_only_wording(self):
         rule, other = "A name has a letter after a sign", "docs/features/cart.md"

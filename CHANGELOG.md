@@ -17,7 +17,7 @@ The rules in your team's `AGENTS.md` reach Claude in a project with Forge, and F
 - Fixed is the version of the two MCP packages, not that of the packages they depend on.
 
 ### Added
-- **`/frg:setup-wizard` brings in `AGENTS.md`.** Claude Code does not read that file beside a `CLAUDE.md`, and Forge writes one. The wizard now adds the import, also for files in folders and for the source repository of a wrapper, where it writes nothing. What contradicts Forge's rules it shows you with both texts and changes neither.
+- **`/frg:setup-wizard` brings in `AGENTS.md`.** By default, Claude Code does not read that file beside a `CLAUDE.md`, and Forge writes one. The wizard now adds the import, also for files in folders and for the source repository of a wrapper, where it writes nothing. What contradicts Forge's rules it shows you with both texts and changes neither.
 - **`/frg:constitute` reads `AGENTS.md`** as a source of existing rules.
 - `scripts/forge/agents-md.py` names each `AGENTS.md` that no session reads, with what loads it.
 

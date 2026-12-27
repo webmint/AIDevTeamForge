@@ -92,7 +92,7 @@ After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}
 
 ### Your team's AGENTS.md
 
-Claude Code reads `AGENTS.md` by itself only where no `CLAUDE.md` stands in the working directory or above it ([memory](https://code.claude.com/docs/en/memory.md), "AGENTS.md"). Forge needs a `CLAUDE.md`, so without a line for it the rules in `AGENTS.md` would reach no session. The file stays the one place of these rules for every tool; `scripts/forge/agents-md.py` names each one that is not loaded, with what loads it, and the wizard writes that:
+By default, Claude Code reads `AGENTS.md` by itself only where no `CLAUDE.md` stands in the working directory or above it ([memory](https://code.claude.com/docs/en/memory.md), "AGENTS.md"). Forge needs a `CLAUDE.md`, so without a line for it the rules in `AGENTS.md` would reach no session. (Whoever sets "Project instructions" to `claude-md-and-agents-md` in their own `/config` gets both files, each once; a project's settings cannot set it for the team.) The file stays the one place of these rules for every tool; `scripts/forge/agents-md.py` names each one that is not loaded, with what loads it, and the wizard writes that:
 
 | Where the `AGENTS.md` is | What loads it |
 |---|---|

@@ -69,7 +69,7 @@ class AgentsMd(unittest.TestCase):
 
     def test_a_mention_is_no_import(self):
         self.write("AGENTS.md")
-        for text in ("Read AGENTS.md first.\n", "Never write `@AGENTS.md` here.\n", "```\n@AGENTS.md\n```\n", "<!-- @AGENTS.md -->\n", "mail@AGENTS.md\n"):
+        for text in ("Read AGENTS.md first.\n", "Never write `@AGENTS.md` here.\n", "```\n@AGENTS.md\n```\n", "<!-- @AGENTS.md -->\n", "mail@AGENTS.md\n", 'Rules: "@AGENTS.md"\n', "'@AGENTS.md'\n", "(@AGENTS.md)\n"):
             self.write("CLAUDE.md", text)
             self.assertIn("@AGENTS.md", self.said(), text)
 

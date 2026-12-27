@@ -1291,6 +1291,12 @@ def left_behind(project: Project, entry: Entry, text: str) -> List[Rule]:
             and any(holds(was, rule.bare) and not holds(becomes, rule.bare) for was, becomes in lines)]
 
 
+def staying(project: Project, entry: Entry) -> Tuple[List[Rule], str]:
+    """(the marked rules of the document in which this entry's rule goes on, which of its words none of them has)."""
+    there = [rule for rule in project.rules if rule.path == entry.stays and rule.marked and holds(bare(entry.today), rule.bare)]
+    return there, rule_text.cover(bare(entry.today), [rule.bare for rule in there])[0].replace("\0", " ").strip(" .,;:")
+
+
 def standing(project: Project, entry: Entry, entries: List[Entry]) -> Tuple[str, bool]:
     """(what to say about the place of an entry before the user is asked, whether it is a problem)."""
     if entry.kind == "change" and plain(entry.today) == plain(entry.new):
@@ -1299,8 +1305,7 @@ def standing(project: Project, entry: Entry, entries: List[Entry]) -> Tuple[str,
         if entry.today and not project.in_constitution(entry.today):
             return "no rule there has these words", True
         if entry.stays:
-            there = [rule for rule in project.rules if rule.path == entry.stays and rule.marked and holds(bare(entry.today), rule.bare)]
-            rest = rule_text.cover(bare(entry.today), [rule.bare for rule in there])[0].replace("\0", " ").strip(" .,;:")
+            there, rest = staying(project, entry)
             if rest:
                 return f"no marked rule of {entry.stays} has these words, so they would end: {rest}", True
             if any(one.path == entry.stays and same(rule, one.today) for one in entries for rule in there):
@@ -1346,12 +1351,17 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
             stood = sum(holds(line, bare(entry.today)) for line in old_lines)
             if 0 < stood <= sum(holds(line, bare(entry.today)) for _, line in project.constitution):
                 old_line = project.in_constitution(entry.today)
+            meant = {line for _, line in lines_of(before_it, entry.today)}
+            old_line = old_line or next((number for number, line in project.constitution if line in meant), 0)
         if old_line:
             lines.append(f"{CONSTITUTION}: {entry.kind}: the old rule still stands in line {old_line}, and binds: {entry.today}")
         lines += [f"{rule.path}:{rule.number}: the old rule still stands there, marked, and binds: {rule.words}" for rule in left_behind(project, entry, before_it or project.constitution_text)]
         if entry.path == CONSTITUTION:
             if entry.new and not project.in_constitution(entry.new):
                 lines.append(f"{entry.path}: {entry.kind}: not there: {entry.new}")
+            rest = staying(project, entry)[1] if entry.stays else ""
+            if rest:
+                lines.append(f"{entry.stays}: {entry.kind}: the rule that stays there is gone, or without its mark: {rest}")
             continue
         there = [rule for rule in project.rules if rule.path == entry.path]
         new = [rule for rule in there if same(rule, entry.new)]
@@ -1362,7 +1372,7 @@ def built(project: Project, entries: List[Entry], base: str) -> int:
         lines += [f"{entry.path}: {entry.kind}: the old rule still stands in line {rule.number}: {entry.today}"
                   for rule in there if same(rule, entry.today) and rule not in new]
     before = project.confirmed_at(base)
-    ended = {form(entry.today) for entry in entries if not entry.stays for form in (plain, bare, rule_words)}
+    ended = {form(entry.today) for entry in entries for form in (plain, bare, rule_words)}
     lines += [f"{path}: confirmed before, now gone or in other words: {words}" for words, path in before.items()
               if words not in {rule.words for rule in marked} and not {words, bare(words)} & ended]
     lines += [f"{rule.path}:{rule.number}: marked, but nobody approved these words: {rule.words}" for rule in marked
