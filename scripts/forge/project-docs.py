@@ -138,6 +138,8 @@ FILE_ROLES = LAYERS | {"module", "spec", "test"}
 NOT_SOURCE = (".claude", "docs", "specs")  # at the top of the source tree
 BUILT = frozenset(("node_modules", "dist", "build"))
 MAX_SUMMARY = 160
+LIST_HEAD = ("Open every file listed here and answer for it, also in a run limited to some documents: the limit says which documents "
+             "are edited, not which files are read. The form: `.claude/commands/_project-docs.md`, \"The Report\".")
 STUB_LINES = 15  # a longer document with a TODO in it is somebody's text
 
 _FIELD_RE = re.compile(r"^\*\*(%s)\*\*:[ \t]*(.*?)[ \t]*$" % "|".join(FIELDS))
@@ -924,6 +926,8 @@ def changed(project: Project, names: List[str], since: Optional[str], paths: Lis
             groups[path] = state, sorted(ours)
     uncovered = sorted(full for full in files if not set(covering[full]) - general)
     print("\n".join(head).replace("{}", str(len({*uncovered, *(full for _, ours in groups.values() for full in ours)})), 1))
+    if uncovered or groups:
+        print(LIST_HEAD)
     for path, (state, ours) in groups.items():
         if not chosen or path in chosen:
             print("\n".join(["", f"### {path} ({state})", *(map(line, ours) if ours else ["none"])]))
@@ -951,7 +955,10 @@ def answered(project: Project, source: str, reports: List[str]) -> int:
     for line in "\n".join(texts[1:]).splitlines():
         found = _ANSWER_RE.match(line)
         for path in found.group(1).split(", ") if found else ():
-            answers.setdefault(path.strip(" `"), []).append(found.group(2).strip())
+            name = path.strip(" `")
+            meant = [name] if name in files else [file for file in files if file.endswith("/" + name)]
+            if len(meant) == 1:  # a shortened path counts when only one file of the list ends so
+                answers.setdefault(meant[0], []).append(found.group(2).strip())
     back, for_user = [], []
     for path in files:
         given = [answer for answer in answers.get(path, ()) if not answer.startswith("not read")] or answers.get(path, ["no answer"])

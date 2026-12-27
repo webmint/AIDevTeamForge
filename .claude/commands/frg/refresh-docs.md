@@ -68,13 +68,13 @@ Read the file.
 - No arguments: everything since the last commit that touched `docs/`, and since the check of each stale document.
 - `--since <commit>`: from that commit; wrapper mode: a commit of the source repository.
 - `--module <name>`: `--for` with the module's directory.
-- The user limits the run to some documents: name them; when they say it in PHASE 2, run the command again. The others get one line each; the files in no document are still all printed.
+- The user limits the run to some documents: name them; when they say it in PHASE 2, run the command again. The limit says which documents are edited; the files in no document are listed, read and answered in every run, because a rule found there is what the user has to hear of.
 
 Then `python3 scripts/forge/project-docs.py check`: a problem (a path or symbol that is gone, a missing section) and a `no source:` or `rule not read:` line are a change to make too: its document joins the scope. No changed file and no such line: tell the user "Documentation is up to date: no source file changed since [the `base:` line].", delete `.docs-run/` and stop.
 
 ### 1.3: Map to Documents
 
-The files under `In no document` are left to place. One with `beside sources of:` goes to the document there whose area it works for (look who calls it), marked "add to its Sources"; group the others by module or area. In a run limited to some documents, a file that belongs to none of them stays where it is printed. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
+The files under `In no document` are left to place. One with `beside sources of:` goes to the document there whose area it works for (look who calls it), marked "add to its Sources"; group the others by module or area. In a run limited to some documents, one that belongs to none of them is not placed: the writer answers for it like for the others. Read `.claude/commands/_project-docs.md` → "Where a Document Goes" when there are uncovered files, and decide for each uncovered area, from the names and exports of all its source files, not only the changed ones:
 - It holds a behaviour or an API that others use: a new document, at the place that `python3 scripts/forge/project-docs.py place <its files>` prints (a part in `<>`: name it). `exists: <document>` below it: group the files under that document instead, marked "add to its Sources".
 - It is too small for a document: a line in the document that the section names.
 
@@ -86,13 +86,13 @@ With a new document on the list, run `python3 scripts/forge/project-docs.py remo
 
 ### 1.4: Assess Scale
 
-Count the changed files (a run limited to some documents: those under them and beside their sources), and the files to read: these and, for each area that gets a new document, all its source files.
+Count the changed files (those on the list), and the files to read: these and, for each area that gets a new document, all its source files.
 
 | Files | Strategy |
 |---|---|
 | **Up to 20 to read** | Single tech-writer invocation with all files |
-| **More to read, up to 50 changed** | Batched — one tech-writer invocation per affected document, new area or guide; documents that share most of their files share one |
-| **51+ changed** | Recommend `/frg:refresh-docs --all` instead (too many changes for a delta); the user decides; going on anyway: batched |
+| **More** | Batched — one tech-writer invocation per affected document, new area or guide; documents that share most of their files share one |
+| **51+ changed**, documents not limited by the user | Recommend `/frg:refresh-docs --all` instead (too many changes for a delta); the user decides; going on anyway: batched |
 
 ## PHASE 2: Scope Review
 
@@ -138,7 +138,7 @@ You are operating in **REFRESH MODE**. Update documentation for source files tha
 [Project name, framework, Source Root from CLAUDE.md]
 
 ## Changed Files
-`.docs-run/changed.txt`: read it whole. Every file on it is yours to answer for, those in no document too.
+`.docs-run/changed.txt`: read it whole. Every file on it is yours to open and to answer for, those in no document too.
 [What 1.3 decided, one line per file it placed: "<file> → <document>, add to its Sources", "→ new area <area>, at <place>" or "→ too small, a line in <document>"; "none placed" otherwise. With `--convert`, without a list: the source files]
 
 ## Documents
@@ -239,4 +239,4 @@ If anything noteworthy was discovered during the refresh (batched run: what the 
 
 Keep entries concise (1-2 lines each). Only update if there's something genuinely useful for future work. Follow the **Memory Entry Rules** in `.claude/storage-rules.md` and commit the entry alone: `git commit -m "docs: memory — <entry title>" -- .claude/memory/MEMORY.md` (when the file had uncommitted changes before the entry: leave it uncommitted and say so).
 
-Last of all, delete `.docs-run/` (`rm -rf .docs-run`), also after a continued run and when something is left undone.
+Last of all, when no agent of this run is at work any more, delete `.docs-run/` (`rm -rf .docs-run`), also after a continued run and when something is left undone.

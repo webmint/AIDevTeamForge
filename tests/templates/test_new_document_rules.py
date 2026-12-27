@@ -242,11 +242,12 @@ class NewDocumentRulesTest(unittest.TestCase):
     def test_refresh_compares_every_listed_file_with_the_reports(self):
         text = read(REFRESH)
         self.assertRegex(text, r"project-docs\.py changed .* > \.docs-run/changed\.txt")
-        self.assertRegex(self.prompts["refresh-docs.md"], r"`\.docs-run/changed\.txt`: read it whole\. Every file on it is yours to answer for")
+        self.assertRegex(self.prompts["refresh-docs.md"], r"`\.docs-run/changed\.txt`: read it whole\. Every file on it is yours to open and to answer for")
         self.assertIn("each of those stands in exactly one section", self.batched["refresh-docs.md"])
         report = section(read(SHARED), "## The Report")
-        self.assertIn("project-docs.py answered <list> <reports>", report)
-        self.assertIn("not that the answer is true", report)
+        self.assertIn("project-docs.py answered <list> <your report>", report)
+        for sign in ("not that the answer is true", "without narrowing what is to be read or answered", "waits until the writer has finished", "never writes or changes an answer itself"):
+            self.assertIn(sign, report)
         self.assertIn("### Rules in no document:", text)
         self.assertIn("## Files", self.for_agents())
 

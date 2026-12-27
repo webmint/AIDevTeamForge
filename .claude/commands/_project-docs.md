@@ -131,15 +131,17 @@ How whoever documents a change answers for it, and what the session does with th
 
 Every criterion and every answer appears in one of these lines, by its id when it has one.
 
-**Changed files**, when your prompt names a list that `project-docs.py changed` printed. Each file of it that is yours is opened and answered; the name of a file does not show what it decides:
+**Changed files**, when your prompt names a list that `project-docs.py changed` printed. Each file of it that is yours is opened and answered, whether or not your documents cover it; its name does not show what it decides:
 - `file: <path> | docs/billing.md:41, 44`: these lines say what it decides, and it is in the Sources.
 - `file: <path>, <path> | nothing`: read; no document has to say anything about them.
 - `file: <path> | belongs to <document, or "no document">: <the rule, one sentence>`: it decides something for a document you do not write; one line per rule.
-- `file: <path> | not read: <why>`.
+- `file: <path> | not read: <why>`: only one that cannot be opened. That it belongs to another area is an answer of the line above, after reading.
 
-**What the session does.** It sends back once what is missing, and then tells the user what remains:
+Before you finish, `python3 scripts/forge/project-docs.py answered <list> <your report>` names none of your files under "Back to the writer".
+
+**What the session does.** It gives the writer the list and the texts as they are, without narrowing what is to be read or answered. It sends back once what is missing, waits until the writer has finished, and then tells the user what remains. It never writes or changes an answer itself, and commits only after that:
 - Rule lines: every criterion and answer has one, and each document line named says the rule (read those lines). A missing one, a wrong one, and `not in a document` for a document this change may alter go back.
-- File lines: `python3 scripts/forge/project-docs.py answered <list> <reports>` compares them with the list. What it prints under "Back to the writer" goes back; then run it again. It sees that each file has an answer, not that the answer is true.
+- File lines: the same command with every report compares them with the list. What it prints under "Back to the writer" goes back; then run it again. It sees that each file has an answer, not that the answer is true.
 - The closing message has "Rules in no document": every rule left, each on its own line with the file or criterion it comes from, the rule in one sentence, and its document, with "in free form" or "not in this run" when it is. Then the files nobody answered for. Never only a count or a summary.
 
 ## A Document in Free Form

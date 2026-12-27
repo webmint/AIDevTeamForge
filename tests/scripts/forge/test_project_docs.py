@@ -270,7 +270,7 @@ class Changed(Case):
         self.commit_source()
         self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.ts: changed"),
                                          "In no document": self.shown("src/cart/cart.ts: changed", "src/cart/tax.ts: new")})
-        self.assertRegex(self.changed(), r"\Abase: [0-9a-f]{12} \(\d{4}-\d\d-\d\d\).*\n3 changed source files\n")
+        self.assertRegex(self.changed(), r"\Abase: [0-9a-f]{12} \(\d{4}-\d\d-\d\d\).*\n3 changed source files\nOpen every file listed here .*limited to some documents")
 
     def test_nothing_changed(self):
         self.stamped()
@@ -415,6 +415,12 @@ class Answered(Case):
         self.assertEqual((code, out.count("- src/cart/cart.ts: ")), (0, 2))
         code, out = self.answered("file: src/cart/cart.ts | not read: late\n" + rest, "file: src/cart/cart.ts | nothing\n")
         self.assertEqual(code, 0, "a real answer replaces `not read`: " + out)
+
+    def test_a_shortened_path_counts_when_only_one_file_ends_so(self):
+        self.LIST = self.LIST.replace("### Documents out", "- src/other/cart.ts: new\n\n### Documents out")
+        rest = "file: src/auth/service.ts, old.ts, tax.ts, a b.ts, src/other/cart.ts | nothing\n"
+        self.assertEqual(self.answered(rest + "file: cart/cart.ts | nothing\n")[0], 0)
+        self.assertIn("- src/cart/cart.ts: no answer\n", self.answered(rest + "file: cart.ts | nothing\n")[1])
 
     def test_a_list_that_is_none(self):
         self.write("list.txt", "nothing here\n")
