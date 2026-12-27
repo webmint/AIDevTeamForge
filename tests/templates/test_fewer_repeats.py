@@ -168,6 +168,14 @@ class RepetitionInTests(unittest.TestCase):
                            ("templates/agents/code-reviewer.template.md", "is a **warning**, never more")):
             self.assertIn(sign, read(REPO, ".claude", name), name)
 
+    def test_a_stricter_rule_of_the_project_wins(self):
+        for name in ("commands/_code-review.md", "commands/_final-review.md", "checklists/test-lens.md", "templates/agents/code-reviewer.template.md"):
+            self.assertRegex(read(REPO, ".claude", name), r"stricter rule of the project|rule of the project \(constitution or a checklist item\) (that )?is stricter", name)
+
+    def test_a_baseline_rises_only_for_what_no_helper_takes_out(self):
+        self.assertIn("repetition in test files that no shared helper takes out", command("frg/finalize.md"))
+        self.assertIn("made a ratchet grow and one shared helper takes it out", line(command("_review-report.md"), "- **Fix now**"))
+
     def test_it_starts_no_repair_and_takes_no_fix_back(self):
         self.assertIn("never starts a repair on its own", line(command("_code-review.md"), "**Repetition in test files**"))
         self.assertIn("repetition in test files never takes a fix back", command("_fix-findings.md"))

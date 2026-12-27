@@ -99,7 +99,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 - a list of the new exports in the diff. The reviewer is told not to trust the implementer's "Reuse check" lines and to search for duplicates itself; a duplicate of existing code is Critical;
 - the "Existing types" rules, so it checks every type the diff adds, inline ones included;
-- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it, or a Warning when all the copies lie in test files;
+- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it, or a Warning when all the copies lie in test files and no rule of your project is stricter;
 - one line for each suppression (a lint disable, a type ignore) the task keeps, with the error the check gives without it. A suppression with no such line is a Warning ([machine checks](machine-checks.md#ratchetpy-and-count-toolspy));
 - the comment lint output. Each blocking line is Critical unless the reviewer marks it a false positive with a reason, which goes into the Completion Notes.
 
