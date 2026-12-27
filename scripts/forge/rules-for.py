@@ -600,12 +600,17 @@ def unscoped(sections, limit):
             + ". `/frg:constitute applies-to` proposes these lines; it changes no word of a rule")
 
 
+def whole_lines(text):
+    """The lines as parse() counts them, each with its end."""
+    return re.findall(r"[^\n]*\n|[^\n]+", text)
+
+
 def with_scopes(text, wanted):
     """(the text with these `Applies to:` lines, the numbers of the lines added, what is wrong). `wanted`: section -> patterns."""
-    lines, sections, starts, fence, wrong = text.splitlines(keepends=True), parse(text), [], "", []
+    lines, sections, starts, fence, wrong = whole_lines(text), parse(text), [], "", []
     for number, line in enumerate(lines):
         before, fence = fence, fence_after(line, fence)
-        if not before and not fence and len(starts) < len(sections) and line.rstrip("\r\n") == sections[len(starts)].heading:
+        if not before and not fence and len(starts) < len(sections) and line.rstrip("\r\n") == sections[len(starts)].heading.rstrip("\r"):
             starts.append(number)
     places = {}
     for name, tags in wanted.items():
@@ -668,7 +673,7 @@ def scope(path, root, asked, files, limit, write):
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(new)
     with open(path, encoding="utf-8", newline="") as handle:
-        kept = "".join(line for number, line in enumerate(handle.read().splitlines(keepends=True)) if number not in added)
+        kept = "".join(line for number, line in enumerate(whole_lines(handle.read())) if number not in added)
     if kept != text:
         with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)

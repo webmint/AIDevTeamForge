@@ -201,6 +201,14 @@ class TheLines(Fixture):
             new = new.replace(added, "", 1)
         self.assertEqual(new, self.OLD)
 
+    def test_windows_line_ends_stay(self):
+        old = self.OLD.replace("\r\n", "\n").replace("- PAGE-LINE", "- PAGE\u2028LINE").replace("\n", "\r\n")
+        code, out = self.run_it(old, "scope", *self.ASKED, "--write")
+        self.assertEqual((code, "byte for byte" in out), (0, True), out)
+        new = self.text()
+        self.assertEqual(new.replace("\r\n", "").count("\n"), 0)
+        self.assertEqual(new.replace("\r\nApplies to: `api/**`\r\n\r\n", "", 1).replace("\r\nApplies to: `web/**/*.{ts,vue}`, `ui/**`\r\n", "", 1), old)
+
     def test_who_gets_a_section_then(self):
         self.assertEqual(self.run_it(self.OLD, "scope", *self.ASKED, "--write")[0], 0)
         for file, gets in (("api/a.ts", "API DEEP"), ("api/new/n.ts", "API DEEP"), ("web/new.vue", "PAGE"), ("web/x.css", ""), ("ui/new.ts", "PAGE"), ("db/d.sql", "")):
