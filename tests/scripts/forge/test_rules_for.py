@@ -304,9 +304,42 @@ class AreaDocumentsTest(unittest.TestCase):
     def script(self, *args):
         return subprocess.run([sys.executable, SCRIPT, *args, "--root", self.root], capture_output=True, text=True)
 
+    # What 1.82.0 printed for `src/new.ts` in a project with this constitution.
+    BEFORE_AREAS = """## Project rules (added by Forge from constitution.md)
+
+The constitution's own words, copied for the files of this task. Included: 5 of 7 sections with rules (§ 2.0, § 3.1, § 3.6, § 4.2.1, § 6.1).
+
+Picked for: src/new.ts.
+
+Left out because no file above matches them: § 3.1.1, § 3.1.2.
+
+Not copied, read them in constitution.md when your task touches them: § 1 Project Identity, § 5.4 Open Questions, "Appendix A".
+
+
+### 2.0 System Invariants
+
+- INVARIANT-LINE
+
+### 3.1 Type Safety
+
+- TYPES-LINE
+
+### 3.6 Design Principles [universal]
+
+- UNIVERSAL-LINE
+
+### 4.2.1 NEVER Do
+
+- NEVER-LINE
+
+### 6.1 Minimal Changes
+
+- WORKFLOW-LINE
+"""
+
     def test_without_an_area_document_nothing_changes(self):
-        before = self.block("src/new.ts")
-        self.assertNotIn("area", before)
+        before = self.BEFORE_AREAS
+        self.assertEqual(self.block("src/new.ts"), before)
         self.write("docs/orders.md", "# Orders\n\n## Rules\n\n- FREE-FORM in `close.ts`\n")
         self.write("docs/architecture.md", document("- LAYERS", "src/new.ts"))
         self.write("docs/overview.md", document("- PRODUCT", "src/new.ts"))
@@ -388,6 +421,7 @@ class AreaDocumentsTest(unittest.TestCase):
             self.assertIn("- PAY-RULE", self.script("select", "--files", path).stdout, path)
         out = self.script("select", "--files", "app/src/gone/b.ts").stdout
         self.assertIn("in the code: app/src/gone/b.ts.\n", out)
+        self.assertIn("in the code: app/new.ts.\n", self.script("select", "--files", "app/new.ts").stdout, "at the top of the source")
 
     def test_unreadable_documents_cost_no_rule_of_the_constitution(self):
         self.two_areas()
@@ -395,6 +429,34 @@ class AreaDocumentsTest(unittest.TestCase):
         out = self.block("src/orders/close.ts")
         self.assertIn("TYPES-LINE", out)
         self.assertIn("could not be read (", out)
+
+    def test_one_unreadable_document_costs_only_its_own_rules(self):
+        self.write("docs/orders.md", "# Orders\n")
+        os.symlink("gone.md", os.path.join(self.root, "docs", "broken.md"))
+        self.assertEqual(self.block("src/new.ts"), self.BEFORE_AREAS, "no structured document: nothing to report")
+        self.two_areas()
+        out = self.block("src/orders/close.ts")
+        self.assertIn("- ORDER-RULE", out)
+        self.assertIn("that could not be read, so their rules are missing here: docs/broken.md.\n", out)
+
+    def test_a_source_root_that_is_gone_is_reported_only_with_area_documents(self):
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "gone"}))
+        self.write("docs/orders.md", "# Orders\n\n## Rules\n\n- FREE-FORM\n")
+        self.assertEqual(self.block("src/new.ts"), self.BEFORE_AREAS)
+        self.two_areas()
+        self.assertIn("could not be read (", self.block("src/new.ts"))
+
+    def test_a_document_in_another_encoding_is_printed(self):
+        self.two_areas()
+        path = os.path.join(self.root, "docs/orders.md")
+        with open(path, "rb") as handle:
+            text = handle.read().replace(b"ORDER-RULE", b"ORDER-RULE caf\xe9")
+        with open(path, "wb") as handle:
+            handle.write(text)
+        for args in (("select", "--files", "src/orders/close.ts"), ("section", "docs/orders.md")):
+            done = self.script(*args)
+            self.assertEqual((done.returncode, "ORDER-RULE caf?" in done.stdout), (0, True), done.stderr)
+        self.assertIn("TYPES-LINE", self.script("select", "--files", "src/orders/close.ts").stdout)
 
     def test_no_section_of_the_constitution_and_still_the_areas(self):
         self.two_areas()

@@ -320,11 +320,12 @@ def fill(ordered, limit):
 
 
 class Areas:
-    """The rules of the area documents: `chosen` for the files, `every` one there is, the files `uncovered`, and what
-    `failed` while reading them."""
+    """The rules of the area documents: `chosen` for the files, `every` one there is, the files `uncovered`, the
+    documents `unread` because they cannot be, and what `failed` for all of them."""
 
-    def __init__(self, chosen=(), every=(), uncovered=(), failed=""):
-        self.chosen, self.every, self.uncovered, self.failed = list(chosen), list(every), list(uncovered), failed
+    def __init__(self, chosen=(), every=(), uncovered=(), unread=(), failed=""):
+        self.chosen, self.every, self.uncovered = list(chosen), list(every), list(uncovered)
+        self.unread, self.failed = list(unread), failed
 
 
 def areas_for(root, paths):
@@ -342,23 +343,31 @@ def areas_for(root, paths):
 
 def read_areas(docs, root, paths):
     project = docs.Project(root)
-    documents, rules, links = project.areas(), {}, {}
+    try:
+        documents, rules, links = project.areas(), {}, {}
+        project.source  # a wrong SOURCE_ROOT, also when no document needs it
+    except docs.DocsError:
+        if project.has_areas():
+            raise
+        return Areas()
     for doc in documents:
         body = next((s.body for s in docs.spec_refs.split_sections(doc.text) if s.title == "Rules"), [])
         section = Section(4, "", "", doc.path, f"#### {doc.path}", len(rules))
-        section.body = [line.rstrip("\r") for line in body]
+        # A byte that is no UTF-8 becomes a question mark: the block goes through JSON and other programs.
+        section.body = [line.rstrip("\r").encode("utf-8", "replace").decode("utf-8") for line in body]
         if section.text().split("\n", 1)[1].strip() not in ("", docs.EMPTY_SECTION):
             rules[doc.path] = section
             links[doc.path] = [os.path.normpath(os.path.join(os.path.dirname(doc.path), target)).replace(os.sep, "/")
                                for line in section.body for target in docs._LINK_RE.findall(line)]
-    named = {project.absolute(path): path for path in reversed(paths)}  # one file may be named from both roots
+    again = {short for path in paths for short in candidate_paths(path, root)[1:]}  # a file named from both roots
+    named = {project.absolute(path): path for path in reversed(paths) if path not in again}
     hits = {doc.path: [p for p in named.values() if project.touches(doc, p)] for doc in documents}
     found = sorted((path for path in rules if hits[path]), key=lambda path: (-len(hits[path]), path))
     found += dict.fromkeys(other for path in found for other in links[path] if other in rules and not hits[other])
     covered = {p for some in hits.values() for p in some}
     uncovered = [p for p in reversed(named.values()) if p not in covered and not p.endswith(".md")
                  and not docs.comment_lint.TEST_PATH.search(p)] if documents else []
-    return Areas([rules[path] for path in found], rules.values(), uncovered)
+    return Areas([rules[path] for path in found], rules.values(), uncovered, project.unread if documents else [])
 
 
 def named_some(paths, most=20):
@@ -371,6 +380,8 @@ def area_lines(areas, paths, room, root):
     lines = []
     if areas.failed:
         lines += ["", f"The rules of the area documents could not be read ({areas.failed}): look into `docs/` yourself."]
+    if areas.unread:
+        lines += ["", f"Area documents that could not be read, so their rules are missing here: {named_some(areas.unread)}."]
     if included:
         lines += ["", f"After the constitution's sections: the rules of {', '.join(s.title for s in included)}."]
     if left:
@@ -497,8 +508,8 @@ def sizes(sections, paths, limit, areas=Areas()):
         lines.append(f"{name}: {need} tokens, {over}")
     largest = sorted((s for s in sections if is_copied(s)), key=lambda s: -s.tokens())[:10]
     lines.append("largest: " + ", ".join(f"{s.ref()} {s.tokens()}" for s in largest))
-    if areas.failed:
-        lines.append(f"area documents: cannot be read: {areas.failed}")
+    if areas.failed or areas.unread:
+        lines.append(f"area documents: cannot be read: {areas.failed or ', '.join(areas.unread)}")
     shown = areas.chosen if paths else sorted(areas.every, key=lambda s: -s.tokens())[:10]
     if shown:
         room = area_room(sections, paths, limit)
@@ -525,6 +536,8 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")  # a name or a document may hold what this output cannot encode
     try:
         with open(os.path.join(root, "constitution.md"), encoding="utf-8") as handle:
             text = handle.read()
