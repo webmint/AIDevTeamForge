@@ -7,7 +7,8 @@ Usage:
       rules, the implementer rules and "Existing types", in a wrapper project the rules for the source repository too.
       With a step: the same file, when it holds every rule for the files of that step (always, unless the rules are
       over the limit of `rules-for.py`); otherwise `<directory>-rules-<step>.md`. Prints the path, the size, whether it has
-      to be read again, and the line ranges that one call of the Read tool takes. Made anew at every call.
+      to be read again, and the line ranges that one call of the Read tool takes. Made anew at every call. The first time it
+      also says when no section of the constitution names its files and the rules are more than an agent gets.
   python3 scripts/forge/light-step.py check specs/<directory>
       Compares what differs from the page's **Base**, committed or not, with the files of the APPROVED plan: the first
       committed page of the last run of commits whose **Status** is `Approved` (with one date) or `Complete`. The history is
@@ -196,6 +197,7 @@ def write_rules(project: str, directory: str, page: str, step: str) -> str:
     os.makedirs(os.path.join(project, folder), exist_ok=True)
     target = os.path.join(folder, f"{os.path.basename(directory)}-rules{'-' + step if beyond else ''}.md")
     path = os.path.join(project, target)
+    first = not any(name.startswith(f"{os.path.basename(directory)}-rules") for name in os.listdir(os.path.dirname(path)))
     before = rule_lines(read(path)) if os.path.isfile(path) else set()
     text = "\n\n".join(part.strip() for part in parts) + "\n"
     with open(path, "w", encoding="utf-8") as handle:
@@ -206,7 +208,11 @@ def write_rules(project: str, directory: str, page: str, step: str) -> str:
               f": {end}, unless you have done so in this session since the last compaction")
     said = f"{target}: {text.count(chr(10))} lines, about {round(len(text) / TOKEN_CHARS / 1000)}k tokens; {end}"
     ranges = in_parts(text)
-    return said if len(ranges) == 1 else f"{said}\nin parts, by line: {', '.join(ranges)}"
+    said += "" if len(ranges) == 1 else f"\nin parts, by line: {', '.join(ranges)}"
+    constitution = os.path.join(project, "constitution.md")
+    hint = first and os.path.isfile(constitution) and rules_for.unscoped(
+        rules_for.parse(read(constitution), project), rules_for.token_limit(os.environ))
+    return f"{said}\ntell the user once, with your next message: {hint}" if hint else said
 
 
 def in_parts(text: str) -> List[str]:

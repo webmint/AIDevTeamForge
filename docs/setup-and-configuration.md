@@ -223,7 +223,7 @@ The id lets the enforcement map, a review and a task name the rule. The files a 
 
 The project sections hold principles for code not yet written, not lists of what exists. A business rule that you name in the interview goes into the planning source, or waits for the spec of its feature.
 
-Agents get at most 16,000 tokens of the constitution when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
+Agents get at most 16,000 tokens of the constitution when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes. For an existing constitution `/frg:constitute applies-to` does only this.
 
 The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 

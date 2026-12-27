@@ -10,6 +10,10 @@ for an agent's context.
                                                   of an area document prints its Rules
     rules-for.py index                            number, size, title and patterns of every section
     rules-for.py check                            whether the rules of a constitution in the form below keep it
+    rules-for.py scope '3.4=src/**,test/**' ... [--files a.ts] [--write]
+                                                  what `Applies to:` lines below these headings would change, per file, and
+                                                  which kinds of files a section would not reach; with
+                                                  --write it adds them, and nothing else changes by a byte
     rules-for.py sizes [--files a.ts]             tokens the rules of each `Applies to:` pattern need, and what is over
                                                   the limit; first each code block that hides headings
 
@@ -584,6 +588,96 @@ def sizes(sections, paths, limit, areas=Areas()):
     return lines
 
 
+def unscoped(sections, limit):
+    """A line when no section says which files it is for and the rules are more than an agent gets by default; else "".
+    A project that raised the limit has the same cost, so the default counts."""
+    need = sum(s.tokens() for s in sections if is_copied(s))
+    if need <= min(limit, DEFAULT_LIMIT) or any(s.tags for s in sections):
+        return ""
+    left = select(sections, [], limit)[1]
+    return (f"no section of constitution.md says for which files it is (`Applies to:`), so every agent and step gets the same rules, "
+            f"about {need} tokens" + (f"; over the limit of {limit}, so none gets {', '.join(s.ref() for s in left)}" if left else "")
+            + ". `/frg:constitute applies-to` proposes these lines; it changes no word of a rule")
+
+
+def with_scopes(text, wanted):
+    """(the text with these `Applies to:` lines, the numbers of the lines added, what is wrong). `wanted`: section -> patterns."""
+    lines, sections, starts, fence, wrong = text.splitlines(keepends=True), parse(text), [], "", []
+    for number, line in enumerate(lines):
+        before, fence = fence, fence_after(line, fence)
+        if not before and not fence and len(starts) < len(sections) and line.rstrip("\r\n") == sections[len(starts)].heading:
+            starts.append(number)
+    places = {}
+    for name, tags in wanted.items():
+        found = [s for s in sections if s.number == name or (not s.number and s.title == name)]
+        if len(found) != 1:
+            wrong.append(f"{name}: {'no section' if not found else f'{len(found)} sections'} of this number or title")
+        elif found[0].own_tags:
+            wrong.append(f"{name}: has a line already ({', '.join(found[0].own_tags)}); it is changed by hand")
+        elif not tags:
+            wrong.append(f"{name}: no pattern")
+        else:
+            places[starts[found[0].order]] = tags
+    out, added = [], []
+    for number, line in enumerate(lines):
+        end = "\r\n" if line.endswith("\r\n") else "\n"
+        out.append(line)
+        if number in places:
+            following = lines[number + 1] if number + 1 < len(lines) else end
+            if not line.endswith("\n"):
+                wrong.append("a heading that ends the file has no rules")
+            for new in [end, "Applies to: " + ", ".join(f"`{tag}`" for tag in places[number]) + end] + ([end] if following.strip() else []):
+                added.append(len(out))
+                out.append(new)
+    return "".join(out), added, wrong
+
+
+def scope(path, root, asked, files, limit, write):
+    with open(path, encoding="utf-8", newline="") as handle:
+        text = handle.read()
+    wanted = {}
+    for one in asked:
+        name, _, tags = one.rpartition("=")
+        wanted[name.strip()] = [tag.strip().strip("`") for tag in re.split(r",(?![^{]*\})", tags) if tag.strip()]
+    new, added, wrong = with_scopes(text, wanted)
+    old_sections, sections = parse(text, root), parse(new, root)
+    if not wrong:
+        wrong = [f"{s.ref()}: the line is not read as patterns" for s in sections
+                 if (s.number or s.title) in wanted and s.own_tags != wanted[s.number or s.title]]
+    if wrong or not wanted:
+        print("\n".join(wrong or ["name a section and its patterns: '3.4=src/**,test/**'"]) + "\nNothing was written.")
+        return 1
+    print(*unmatched(sections, root), sep="\n", end="\n" if unmatched(sections, root) else "")
+    for file in files or [""]:
+        paths = candidate_paths(file, root) if file else []
+        had, cut_before, _ = select(old_sections, paths, limit)
+        has, cut, _ = select(sections, paths, limit)
+        need = [sum(s.tokens() for s in one) for one in (had + cut_before, has + cut)]
+        got = [{s.order for s in one} for one in (had, has)]
+        said = [f"{file or 'no code file named'}: rules for it {need[0]} -> {need[1]} tokens, delivered {sum(s.tokens() for s in had)} -> {sum(s.tokens() for s in has)}"]
+        for title, names in (("no longer gets", [s.label() for s in sections if s.order in got[0] - got[1]]),
+                             ("gets now", [s.label() for s in sections if s.order in got[1] - got[0]]),
+                             ("over the limit, not delivered", [s.label() for s in cut])):
+            said += [f"  {title}: {'; '.join(names)}"] if names else []
+        print("\n".join(said))
+    if not write:
+        files = project_files(root)
+        print(*(outside(s, files) for s in sections if (s.number or s.title) in wanted), sep="\n")
+        print("Nothing was written: --write adds the lines.")
+        return 0
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(new)
+    with open(path, encoding="utf-8", newline="") as handle:
+        kept = "".join(line for number, line in enumerate(handle.read().splitlines(keepends=True)) if number not in added)
+    if kept != text:
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+        print("rules-for: the file without the new lines is not the old one; the old one is back")
+        return 1
+    print(f"Written: {len(wanted)} `Applies to:` lines. Without them the file equals the old one, byte for byte.")
+    return 0
+
+
 def bound_map(root):
     """(what is wrong with the profile, the pattern that finds a rule's id, the ids of a map outside constitution.md)."""
     profiles, checker = sibling("quality_profile"), sibling("check-enforcement-map")
@@ -616,12 +710,33 @@ def renamed(sections, root):
     return [s.label() for s in wanted if s.number and "greenfield-only" not in s.title and titles.get(s.number) != name(s.title)]
 
 
-def unmatched(sections, root):
-    """A line for each `Applies to:` pattern that matches no file."""
+def project_files(root):
     git_read, profiles = sibling("git_read"), sibling("quality_profile")
     try:
-        files = git_read.paths(profiles.source_root(root), "ls-files", "--cached", "--others", "--exclude-standard")
+        return git_read.paths(profiles.source_root(root), "ls-files", "--cached", "--others", "--exclude-standard")
     except (git_read.GitError, profiles.ProfileError):
+        return []
+
+
+def outside(section, files):
+    """The kinds of files a section would not reach: a rare one and one at the root by name, the others by extension with the
+    top folders that hold them."""
+    kinds = {}
+    for file in files:
+        if not file.startswith((".claude/", "scripts/forge/", "specs/")) and not matches(section.tags, [file]):
+            name = os.path.basename(file)
+            kinds.setdefault(name if "/" not in file else "*" + (os.path.splitext(name)[1] or name), []).append(file)
+    said = []
+    for kind, held in sorted(kinds.items(), key=lambda one: (-len(one[1]), one[0])):
+        folders = sorted({file.split("/")[0] + "/" for file in held if "/" in file})
+        said.append(", ".join(held) if len(held) < 3 else f"{kind} ({len(held)}: {', '.join(folders)})")
+    return f"{section.ref()} would not reach: " + ("; ".join(said) or "nothing")
+
+
+def unmatched(sections, root):
+    """A line for each `Applies to:` pattern that matches no file."""
+    files = project_files(root)
+    if not files:
         return []
     return [f"{s.ref()}: `Applies to:` {tag} matches no file" for s in sections for tag in s.own_tags if not matches([tag], files)]
 
@@ -717,6 +832,7 @@ def form(text, root):
 
 def check(text, root):
     problems, notes, told = form(text, root)
+    told += [line for line in [unscoped(parse(text, root), token_limit(os.environ))] if line]
     count = sum(not line.startswith(" ") for line in problems)
     print("\n".join([line if line.startswith(" ") else f"- {line}" for line in problems] + [f"note: {line}" for line in notes]
                     + [f"information: {line}" for line in told]
@@ -735,11 +851,12 @@ def token_limit(env):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("mode", choices=("prompt", "select", "section", "index", "sizes", "check"))
+    parser.add_argument("mode", choices=("prompt", "select", "section", "index", "sizes", "check", "scope"))
     parser.add_argument("numbers", nargs="*")
     parser.add_argument("--files", nargs="+", default=[])
     parser.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--write", action="store_true", help="scope: add the lines")
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root)
     if hasattr(sys.stdout, "reconfigure"):
@@ -752,8 +869,10 @@ def main(argv=None):
         return 2
     if args.mode == "check":
         return check(text, root)
-    sections = parse(text, root)
     limit = args.limit or token_limit(os.environ)
+    if args.mode == "scope":
+        return scope(os.path.join(root, "constitution.md"), root, args.numbers, args.files, limit, args.write)
+    sections = parse(text, root)
     paths = [p for f in args.files for p in candidate_paths(f, root)]
     if args.mode == "index":
         for section in sections:

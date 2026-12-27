@@ -53,7 +53,7 @@ class TheReader(unittest.TestCase):
         self.assertIn("Never use the number type for amounts", rule_text.whole(found, 0))
 
 
-class TheCheck(unittest.TestCase):
+class Fixture(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
@@ -79,6 +79,8 @@ class TheCheck(unittest.TestCase):
             self.assertIn(sign, out)
         return out
 
+
+class TheCheck(Fixture):
     def test_a_new_constitution_in_the_form_passes_and_its_rules_arrive(self):
         code, out = self.run_it(filled())
         self.assertEqual((code, "2 rules with an id" in out), (0, True), out)
@@ -137,6 +139,84 @@ class TheCheck(unittest.TestCase):
         example = TEMPLATE.split("## Rule Tags", 1)[1].split("```\n")[1]
         self.assertEqual(self.run_it(filled(re.sub(r"<[^>]+>", "words", example)))[0], 0)
         self.assertNotIn("[enforced]", TEMPLATE)
+
+    def test_that_no_section_names_its_files_is_said_when_the_rules_are_large(self):
+        large = "## 2. A\n\n### 2.1 X\n\n- " + "word " * 14000 + "\n\n### 2.2 Y\n\n- b\n"
+        for text, said in ((large, True), (large.replace("### 2.2 Y\n", "### 2.2 Y\n\nApplies to: `src/**`\n"), False), ("## 2. A\n\n- b\n", False)):
+            code, out = self.run_it(text)
+            self.assertEqual((code, "no section of constitution.md says for which files" in out), (0, said), out)
+        os.environ["FORGE_RULES_TOKENS"] = "35000"  # a raised limit costs the same in every agent
+        self.addCleanup(os.environ.pop, "FORGE_RULES_TOKENS", None)
+        out = self.run_it(large)[1]
+        self.assertIn("/frg:constitute applies-to", out)
+        self.assertNotIn("over the limit", out)
+
+
+class TheLines(Fixture):
+    """`scope`: the `Applies to:` lines of an existing constitution, and what agents get then."""
+    OLD = ("# C\r\n\n## 2. Rules\n\n### 2.1 Api\n- API-LINE  \n\n#### 2.1.1 Deep\n\n- DEEP-LINE\n\n### 2.2 Page\n\n\n- PAGE-LINE\n\n"
+           "### Loose\n- LOOSE-LINE\n\n### 2.3 All\n```\n### 2.1 Api\n```\n- ALL-LINE\n### 2.4 Last\n- no newline at the end")
+    ASKED = ("2.1=api/**", "2.2=web/**/*.{ts,vue},ui/**")
+
+    def setUp(self):
+        super().setUp()
+        for name in ("api/a.ts", "web/p.vue", "ui/u.ts", "db/d.sql"):
+            os.makedirs(os.path.join(self.root, os.path.dirname(name)), exist_ok=True)
+            self.write(name, "x\n")
+
+    def write(self, name, text):
+        with open(os.path.join(self.root, name), "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+
+    def text(self):
+        with open(os.path.join(self.root, "constitution.md"), encoding="utf-8", newline="") as handle:
+            return handle.read()
+
+    def block(self, *files):
+        done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "rules-for.py"), "select", "--root", self.root, "--files", *files],
+                              capture_output=True, text=True, check=True)
+        return done.stdout
+
+    def test_without_write_it_only_says_what_each_file_loses(self):
+        code, out = self.run_it(self.OLD, "scope", *self.ASKED, "--files", "db/d.sql", "api/a.ts")
+        self.assertEqual((code, self.text()), (0, self.OLD), out)
+        lost = out.split("db/d.sql: ")[1].split("api/a.ts: ")
+        for name in ("§ 2.1 Api", "§ 2.1.1 Deep", "§ 2.2 Page"):
+            self.assertIn(name, lost[0])
+        self.assertNotIn("2.1", lost[1].split("no longer gets")[1].split("\n§")[0])
+        self.write("build.json", "{}")
+        reach = self.run_it(self.OLD, "scope", *self.ASKED)[1].split("§ 2.2 would not reach: ")[1]
+        for name in ("api/a.ts", "db/d.sql", "build.json", "constitution.md"):
+            self.assertIn(name, reach)
+        self.assertNotIn("ui/u.ts", reach)
+
+    def test_only_the_lines_are_new(self):
+        code, out = self.run_it(self.OLD, "scope", *self.ASKED, "Loose=docs/**", "--write")
+        self.assertEqual((code, "byte for byte" in out), (0, True), out)
+        self.assertIn("docs/** matches no file", out)
+        new = self.text()
+        self.assertEqual(new.count("Applies to: "), 3)
+        for added in ("\nApplies to: `api/**`\n\n", "\nApplies to: `web/**/*.{ts,vue}`, `ui/**`\n", "\nApplies to: `docs/**`\n\n"):
+            self.assertIn(added, new)
+            new = new.replace(added, "", 1)
+        self.assertEqual(new, self.OLD)
+
+    def test_who_gets_a_section_then(self):
+        self.assertEqual(self.run_it(self.OLD, "scope", *self.ASKED, "--write")[0], 0)
+        for file, gets in (("api/a.ts", "API DEEP"), ("api/new/n.ts", "API DEEP"), ("web/new.vue", "PAGE"), ("web/x.css", ""), ("ui/new.ts", "PAGE"), ("db/d.sql", "")):
+            out = self.block(file)
+            for line in ("API", "DEEP", "PAGE"):
+                self.assertEqual(f"{line}-LINE" in out, line in gets.split(), (file, line))
+            self.assertIn("ALL-LINE", out)  # no line: every file
+        both = self.block("api/a.ts", "ui/u.ts")
+        self.assertTrue("API-LINE" in both and "PAGE-LINE" in both)
+
+    def test_what_cannot_be_placed_writes_nothing(self):
+        lined = self.OLD.replace("### 2.2 Page\n", "### 2.2 Page\n\nApplies to: `ui/**`\n")
+        for text, asked, sign in ((self.OLD, "9.9=api/**", "no section"), (lined, "2.2=web/**", "has a line already"), (self.OLD, "2.1=", "no pattern"),
+                                  (self.OLD + "\n### Loose\n- b\n", "Loose=api/**", "2 sections"), (self.OLD, "2.1=the backend", "not read as patterns")):
+            code, out = self.run_it(text, "scope", asked, "--write")
+            self.assertEqual((code, sign in out, self.text()), (1, True, text), out)
 
 
 if __name__ == "__main__":

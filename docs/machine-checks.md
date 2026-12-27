@@ -179,6 +179,8 @@ python3 scripts/forge/rules-for.py section 3.4
 python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what is over the limit
 ```
 
+**Which files a section is for.** `/frg:constitute applies-to` proposes the lines for a constitution that has none, in any form: which section gets which paths, which stay for every file and why, and what some typical files would no longer get. After your yes `rules-for.py scope … --write` adds the lines and proves that without them the file equals the old one byte for byte. While no section has such a line and the rules need more than 16,000 tokens (also when you raised the limit), `rules-for.py check` says so, and `/frg:light` once per task. The script shows what a file loses and which kinds of files a section does not reach; whether a rule in it was needed is a judgement you confirm. In a constitution whose sections mix rules for the whole project with rules for one folder, few sections can get a line; the gain comes when such rules move into a subsection of their own, in a normal re-run.
+
 `sizes` first names each code block that is never closed or holds a heading (`code block of line …`): what is inside counts as example text, so rules there reach no agent. `/frg:constitute` shows these lines and offers the repair.
 
 #### The form of a rule

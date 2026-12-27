@@ -1,6 +1,6 @@
 # /frg:constitute — Generate Project Constitution
 
-You are generating the project's constitution — a persistent document that captures non-negotiable rules, architecture decisions, quality standards, and the invariants of the product. This document is referenced by ALL other commands and agents.
+You write the project's constitution: its non-negotiable rules, architecture decisions, quality standards and product invariants, which every other command and agent follows.
 
 ## Prerequisites
 
@@ -19,6 +19,13 @@ On a re-run also look for what the constitution should not hold (`.claude/storag
 
 A no keeps the text as it is.
 
+## ONLY THE PATHS
+
+`/frg:constitute applies-to`, or the user wants only this: `Applies to:` lines for an existing constitution in any form. No rule changes a word, nothing else is asked, and the phases below are left out.
+1. Read the whole constitution and the tree (`git ls-files` in the Source Root). For each section without a line ask of every rule in it: which file could break it, also one that does not exist yet, and a test, a script, a migration, a configuration or a document? A section gets a line only when no file outside the patterns could break any of its rules. The patterns are the directories where such files belong, not today's files. Not certain, or one rule holds everywhere: no line; a rule too many costs tokens, a missing one a defect. `[universal]` sections get none.
+2. `python3 scripts/forge/rules-for.py scope '<number>=<pattern>,<pattern>' … --files <a real file of each kind, a test among them>` writes nothing. It says for each file what it would no longer get, and for each section which kinds of files of the project stay outside. Read the section once more against each of these kinds, single configuration files too: a rule that could hold for one widens the patterns or takes the line back.
+3. **HARD GATE**: show each line with its reason, the sections that stay for every file and the rule that keeps them there, the kinds of files each line does not reach, and for each of these files the size before and after and what it no longer gets, in words. Little gain for the files most tasks change: say so, and which rules of the largest sections would have to move into a subsection of their own for a line; that is a normal re-run. Ask. Yes: the same command with `--write`; it adds the lines and proves that nothing else changed. The user commits.
+
 ## MODE DETECTION
 
 Before starting, determine which mode to use:
@@ -27,9 +34,7 @@ Before starting, determine which mode to use:
 2. **Check `.claude/project-config.json`** for a `PROJECT_MODE` field. `"existing"`: that mode; skip step 3. `"greenfield"`: that mode while the project is still small; with 20 or more source files (counted as in step 3) it has grown: use EXISTING CODEBASE MODE, write `"PROJECT_MODE": "existing"` and tell the user. Skip step 3.
 3. **Fallback** (no config or missing field): Count source files in the Source Root (exclude `node_modules`, `.git`, `dist`, `build`, `__pycache__`, `.next`, `.nuxt`, `vendor`). If **0-5 source files** (or only scaffold boilerplate), use **GREENFIELD MODE**. If **6+ meaningful source files**, use **EXISTING CODEBASE MODE**.
 
-Inform the user which mode you're using:
-- Greenfield: "This looks like a new project. I'll build the constitution from your preferences and framework best practices."
-- Existing: "This project has an established codebase. I'll analyze it to extract patterns and rules."
+Tell the user which mode it is and what the rules come from: their answers and best practices, or the code.
 
 ---
 
@@ -37,7 +42,7 @@ Inform the user which mode you're using:
 
 ### G-PHASE 1: Interview the User
 
-Since there's no code to analyze, you need to understand the user's intentions. Ask targeted questions using AskUserQuestion. Batch them into rounds, and ask while an answer still changes a rule.
+Ask with AskUserQuestion, in rounds, while an answer still changes a rule.
 
 #### Round 1: Architecture & Patterns
 
@@ -100,49 +105,7 @@ Combine these with the user's answers to build a best-practices-informed constit
 
 ### G-PHASE 3: Generate Starter Directory Structure
 
-Based on the chosen architecture, propose a directory structure. For example:
-
-**Clean Architecture + Vue 3:**
-```
-src/
-  data/           # Repositories, API clients, external services
-    repositories/
-    mappers/
-  domain/         # Use cases, entities, interfaces
-    entities/
-    usecases/
-    interfaces/
-  presentation/   # Components, views, composables, stores
-    components/
-    views/
-    composables/
-    stores/
-  shared/         # Cross-cutting: types, utils, constants
-    types/
-    utils/
-    constants/
-```
-
-**Feature-based + React:**
-```
-src/
-  features/
-    auth/
-      components/
-      hooks/
-      api/
-      types.ts
-    dashboard/
-      components/
-      hooks/
-      api/
-      types.ts
-  shared/
-    components/
-    hooks/
-    utils/
-    types/
-```
+From the chosen architecture and the framework's own conventions, propose a directory tree, with a few words on what each directory holds.
 
 **Ask the user**: "Here's the proposed directory structure based on your choices. Should I adjust anything?"
 
@@ -244,9 +207,9 @@ The draft starts from the current `constitution.md` (the stub `/frg:setup-wizard
 
 First run: write the file, then ask for approval. Re-run: show the added, changed and removed rules first, and write the file only after approval.
 
-Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific ("follow best practices" is useless; "Use `Either<Error, T>` for all repository return types" is useful), the most impactful first, tagged with its source.
+Fill the `[project-specific]` sections from your analysis and the interview answers. In each, every rule is specific enough to hold against a diff, the most impactful first, tagged with its source.
 
-**The form**: "Rule Tags" at the end of the file shows it; its ids begin with `R-1`. An example, a table or a directory tree is indented below the rule it belongs to, and written only when the rule is unclear without it. Rules for some folders only that share a section with others get a numbered subsection (`#### 4.1.1.1 <title>`) with its `Applies to:` line. A constitution without `**Format**: 2` keeps its own form: a new rule there looks like those around it, and no change of the form is offered.
+**The form**: "Rule Tags" at the end of the file shows it; its ids begin with `R-1`. An example, a table or a directory tree is indented below the rule it belongs to, and written only when the rule is unclear without it. A section that holds for some folders only gets its line ``Applies to: `<pattern>`, …`` directly under the heading (paths from the Source Root), by step 1 of ONLY THE PATHS; rules for some folders that share a section with others get a numbered subsection (`#### 4.1.1.1 <title>`) with such a line. A constitution without `**Format**: 2` keeps its own form: a new rule there looks like those around it, and no change of the form is offered.
 
 Write principles, not inventories: a rule tells the reader what to do with code that does not exist yet. "A module moves to `shared/` when a second feature uses it" is a rule; "`shared/` holds `dates.ts` and `money.ts`" is not (the code and `docs/` hold that). One file may stand as the example of a rule, never as its subject.
 
@@ -272,6 +235,7 @@ Greenfield mode also fills **Section 7: Scaffolding Guide** (G-PHASE 5); existin
 "I've drafted the project constitution (`constitution.md`; on a re-run: the changes to it, below). Please review it, especially:
 - **Section 2**: NON-NEGOTIABLE architecture rules
 - **Section 4.2.1**: the project's own NEVER DO list
+- **The `Applies to:` lines**: no file outside them gets that section
 - **Section 5**: the product invariants: does each hold in every area, and in the next one too?
 - **[Re-run only]**: the rules added, changed and removed, listed below
 - **[Greenfield only] Section 7**: Scaffolding guide and directory structure
@@ -281,7 +245,7 @@ These will be enforced in all future tasks. Should I make any changes?"
 ## PHASE 4: Integrate (both modes)
 
 After approval:
-0. **Rules delivery** (`scripts/forge/rules-for.py` hands each agent the sections for its files): under the heading of a section that holds for some folders only, propose ``Applies to: `<pattern>`, …`` (paths from the Source Root). Then run `python3 scripts/forge/rules-for.py sizes` and show the user each `code block` line (a missing end or a heading inside: its rules reach no agent; offer the repair) and each pattern over the limit, with what is left out and the largest sections; offer what to move out (decision history, inventories) or to split by folder. Change no rule, line or place without the user's yes.
+0. **Rules delivery** (`scripts/forge/rules-for.py` hands each agent the sections for its files): run `python3 scripts/forge/rules-for.py sizes` and show the user each `code block` line (a missing end or a heading inside: its rules reach no agent; offer the repair) and each pattern over the limit, with what is left out and the largest sections; offer what to move out (decision history, inventories) or to split by folder. Change nothing without the user's yes.
 1. Update `.claude/memory/MEMORY.md` with a link to the constitution
 2. Verify that `CLAUDE.md` references the constitution
 3. **Fill the project binding** `.claude/quality-profile.json` (written by `/frg:setup-wizard`; when missing, create it with `python3 scripts/forge/quality_profile.py init`). Fill only what the constitution and the codebase answer; leave the rest unset (an empty value) and name the unset keys in the summary:
