@@ -307,6 +307,50 @@ class ConfirmedRules(RulesCase):
             code, out, _ = self.built(*lines)
             self.assertEqual((code, said in out), (1, True), f"{said}\n{out}")
 
+    def test_what_stands_below_a_confirmed_rule_is_part_of_it(self):
+        full = ["- [confirmed] A name has a letter and", "  a digit" + self.PLACE, "  Agreed: [convention: spec 3, `/gone/x.ts`]", "  - except the first"]
+        self.rules(*full)
+        self.assertEqual(self.run_docs("check")[0], 0)
+        self.commit("rules")
+        for lines in ([full[0], "  a sign" + self.PLACE, full[3]], full[:3], full[:3] + ["  - except the last"]):
+            self.rules(*lines)
+            self.assertIn("now gone or in other words: A name has a letter and a digit except the first", self.run_docs("rules", "--base", "HEAD")[1])
+        self.rules(full[0], full[1], full[3])
+        self.assertEqual(self.run_docs("rules", "--base", "HEAD")[0], 0, "when it was agreed is no word of the rule")
+
+    def test_a_copy_of_the_rule_is_accepted_as_it_was_copied(self):
+        self.rules("- [confirmed] A name has a letter (`src/auth/service.ts`), always" + self.PLACE)
+        self.write("constitution.md", "## 5. Domain\n\n- A cart is kept for\n  a day [convention: S1] (`src/cart/cart.ts`).\n")
+        for path, words in ((DOC, ["A name has a letter,", "    always"]), (DOC, ["A name has a letter (`src/auth/service.ts`), always."]),
+                            ("constitution.md", ["A cart is kept for a day [convention: S1] (`src/cart/cart.ts`)"]), ("constitution.md", ["A cart is kept", "    for a day."])):
+            self.agreed(f"- drop, `{path}`", "  - today: " + "\n".join(words), "", "---")
+            code, out, _ = self.asked()
+            self.assertEqual(code, 0, out)
+
+    def test_the_mark_is_no_part_of_the_agreed_words(self):
+        self.agreed(f"- add, `{DOC}`", "  - new: [confirmed] A name is short")
+        code, out, _ = self.asked()
+        self.assertEqual((code, "`new:` without the mark [confirmed]" in out), (1, True), out)
+
+    def test_the_constitution_cannot_keep_the_old_rule_unseen(self):
+        self.rules("- A name has a letter" + self.PLACE)
+        self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter. [convention]\n- Every order that a customer places names its delivery address.\n")
+        change = [f"- change, `{DOC}`", "  - today: A name has a letter", "  - new: A name has two letters"]
+        self.agreed(*change)
+        self.commit("spec")
+        code, out, _ = self.asked()
+        self.assertEqual((code, "constitution.md:3 has this rule too; add an entry" in out), (1, True), out)
+        self.rules("- [confirmed] A name has two letters" + self.PLACE)
+        self.assertIn("the old rule still stands in line 3, and binds", self.asked("--base", "HEAD")[1])
+        self.rules("- A name has a letter" + self.PLACE)
+        self.agreed(*change, "- change, `constitution.md`", "  - today: A name has a letter.", "  - new: A name has two letters.")
+        self.assertEqual(self.asked()[0], 0)
+        self.agreed(f"- add, `{DOC}`", "  - new: A customer places orders without a delivery address")
+        code, out, _ = self.asked()
+        self.assertEqual(code, 0)
+        self.assertIn("read constitution.md:4: a line that states this rule in other words", out)
+        self.assertIn("still holds business rules of areas", out)
+
     def test_without_a_plan_no_confirmed_rule_may_change(self):
         self.rules("- [confirmed] A name has a letter" + self.PLACE, "- A name is trimmed")
         self.commit("rules")
@@ -315,92 +359,6 @@ class ConfirmedRules(RulesCase):
         self.rules("- [confirmed] A name has two letters")
         code, out, _ = self.run_docs("rules", "--base", "HEAD")
         self.assertEqual((code, out.count("- docs/")), (1, 2), out)
-
-
-class Moved(RulesCase):
-    """Every sentence that leaves the constitution stands in one document."""
-    OLD = ("# C\n\n## 5. Domain Rules\n\n### 5.2 Business Rules\n- **BR-1 Names** [convention \u2014 agreed in S9]:\n"
-           "  - A name has a letter. It is never sold to anybody.\n  - Until spec 7 ships, a name is short.\n"
-           "- Carts are kept for a day [extracted] (`src/cart/cart.ts`), `from code, not confirmed`.\n\n| Term | Meaning |\n|---|---|\n| cart | What a person wants to buy |\n")
-
-    def setUp(self):
-        super().setUp()
-        self.write("constitution.md", self.OLD)
-        self.rules("- [confirmed] A name was there before")
-        self.commit("old")
-
-    def leave(self, *gone):
-        text = self.OLD
-        for part in gone:
-            self.assertIn(part, text)
-            text = text.replace(part, "")
-        self.write("constitution.md", text)
-
-    def test_nothing_moved(self):
-        self.assertEqual(self.run_docs("moved")[:2], (0, "project-docs: no sentence left constitution.md\n"))
-
-    def test_a_constitution_nobody_touched_lost_nothing(self):
-        self.write("constitution.md", "# C\n\n- See the reader (`src/a/reader.ts`), the `api/` folder, and .claude/x (`a.md`). It (x) is `a \\| b`!\n"
-                   "| `x \\| y` (`src/b.ts`) | A , b . C |\n\n```ts\nconst a = 1; // Why. Because\n```\n")
-        self.commit("odd")
-        self.assertEqual(self.run_docs("moved")[:2], (0, "project-docs: no sentence left constitution.md\n"))
-
-    def test_moved_word_for_word(self):
-        self.leave("- **BR-1 Names** [convention \u2014 agreed in S9]:\n  - A name has a letter. It is never sold to anybody.\n",
-                   "- Carts are kept for a day [extracted] (`src/cart/cart.ts`), `from code, not confirmed`.\n", "| cart | What a person wants to buy |\n")
-        self.rules("- [confirmed] BR-1 Names: A name has a letter" + self.PLACE, "- [confirmed] It is never sold to anybody.",
-                   "- [confirmed] cart: What a person wants to buy", "- Carts are kept for a day \u2014 `cart` (`src/cart/cart.ts`)")
-        code, out, _ = self.run_docs("moved")
-        self.assertEqual(code, 0, out)
-        self.assertIn(f"6 sentences left constitution.md; {DOC}: 6", out)
-        self.assertIn("left behind, a tag: [convention \u2014 agreed in S9]", out)
-
-    def test_lost_reworded_doubled_and_wrongly_marked(self):
-        self.leave("  - A name has a letter. It is never sold to anybody.\n", "- Carts are kept for a day [extracted] (`src/cart/cart.ts`), `from code, not confirmed`.\n")
-        self.rules("- [confirmed] A name has at least a letter", "- [confirmed] It is never sold to anybody", "- [confirmed] Carts are kept for a day")
-        self.rules("- [confirmed] It is never sold to anybody", doc="docs/features/cart.md")
-        code, out, _ = self.run_docs("moved")
-        self.assertEqual(code, 1)
-        for said in ("in no document: A name has a letter (constitution.md:7 before)", f"twice: It is never sold to anybody: {DOC}:18, docs/features/cart.md:17",
-                     f"marked, but it was `from code, not confirmed`: {DOC}:19"):
-            self.assertIn(said, out)
-
-    def test_copied_but_not_taken_out_and_without_its_mark(self):
-        self.leave("  - Until spec 7 ships, a name is short.\n")
-        self.rules("- [confirmed] A name has a letter", "- Until spec 7 ships, a name is short")
-        code, out, _ = self.run_docs("moved")
-        self.assertEqual(code, 1)
-        self.assertIn(f"twice: A name has a letter: constitution.md, {DOC}:17", out)
-        self.assertIn(f"without the mark: {DOC}:18", out)
-
-    def test_a_sentence_that_stood_twice_leaves_once(self):
-        self.write("constitution.md", self.OLD + "\nIt is never sold to anybody.\n")
-        self.commit("twice")
-        self.write("constitution.md", self.OLD)
-        self.rules("- [confirmed] It is never sold to anybody")
-        self.assertEqual(self.run_docs("moved")[0], 0)
-        self.rules("- [confirmed] It is never sold to anybody", doc="docs/features/cart.md")
-        self.assertIn("twice: It is never sold to anybody", self.run_docs("moved")[1])
-
-    def test_an_unmarked_rule_of_the_same_place_is_named(self):
-        self.leave("  - A name has a letter. It is never sold to anybody.\n")
-        self.rules("- An empty name is refused" + self.PLACE, "- [confirmed] A name has a letter. It is never sold to anybody." + self.PLACE, "- Carts go \u2014 `cart` (`src/cart/cart.ts`)")
-        code, out, _ = self.run_docs("moved")
-        self.assertEqual(code, 0, out)
-        self.assertIn(f"decided in the same place as the confirmed {DOC}:18, does it say the same? {DOC}:17\n", out)
-        self.assertEqual(out.count("in the same place"), 1)
-
-    def test_a_sentence_that_is_no_rule_may_stand_in_another_document(self):
-        self.leave("  - Until spec 7 ships, a name is short.\n")
-        self.write("docs/roadmap.md", "# Roadmap\n\n- Until spec 7 ships, a name is short.\n")
-        code, out, _ = self.run_docs("moved")
-        self.assertEqual(code, 0, out)
-        self.assertIn("outside Rules: Until spec 7 ships, a name is short: docs/roadmap.md:3", out)
-
-    def test_the_moved_rules_are_no_marks_without_a_yes(self):
-        self.leave("  - A name has a letter. It is never sold to anybody.\n")
-        self.rules("- [confirmed] A name was there before", "- [confirmed] A name has a letter. It is never sold to anybody.")
-        self.assertEqual(self.run_docs("rules", "--base", "HEAD")[0], 0)
 
 
 class LinksBetweenDocuments(Case):
