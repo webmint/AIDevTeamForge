@@ -67,7 +67,7 @@ _Details populated by `/frg:constitute`_
 
 **DRY** — the extraction threshold (one definition for the whole project):
 - **A business rule or derived figure** (a value computed from data, a policy, a closed-set mapping) gets one definition from its **second consumer**: the second consumer moves it to the shared layer instead of copying it.
-- **Repeated structure with the same purpose** (a setup pattern, a UI pattern, boilerplate) is extracted at its **second copy**. Inside test files a copy that is left is a Warning, never Critical.
+- **Repeated structure with the same purpose** (a setup pattern, a UI pattern, boilerplate) is extracted at its **second copy**. Inside test files a copy that is left is a Warning, unless a rule that names test code is stricter.
 - **Nothing is extracted "for the future"**: no abstraction without a consumer that needs it now (KISS below).
 - DRY applies to logic, not to code that looks similar but serves different purposes. Two functions that happen to look alike but handle different domain concepts stay separate at any count.
 

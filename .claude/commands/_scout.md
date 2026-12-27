@@ -30,6 +30,7 @@ Find:
 - **Registered definitions**: when `canonicalSources` is set in `.claude/quality-profile.json`, the registry row of each concept (`python3 scripts/forge/check-canonical-sources.py --concepts`, then `--rows '<regex>'`; never read whole); when unset, say there is no registry
 - **Near duplicates**: code that already does the same under another name or in another layer. Name each one: a spec that builds it again is the defect this search exists to prevent
 - **Repeated blocks**: several statements, in the same order and doing the same logic, repeated inside the functions of a file whose functions the new code would sit beside or copy, with no shared definition of the whole block (a shared helper for one step does not count). Count the copies: `python3 scripts/forge/ratchet.py copies --min-copies 2 --files <that file>`, or a search for the block's most distinctive line when that command lists no group for it or fails. A one-line idiom and a one-entry registration are not blocks
+- **The design source**, when the request touches something a user sees and the request, its records or a project document (`CLAUDE.md` too) name one, wherever it lies: name it in the report and compare what it shows for the touched places with the request. You cannot open it: say so under From Outside
 - **Package checks**, always, for each package the request touches (the nearest directory with a manifest), by search: its test runner, or none; whether a CI job runs its tests (file and command); the lint rules already switched off there (in the lint config, and a count per rule for comments)
 - **Page, session, build**, only what the request concerns: what leaving or reloading the page does to the state it touches; what the end of the session or a sign-out does; which variables it uses are fixed at build time. A topic it does not concern gets one line with the reason
 - **Facts in the documents**: what a document says about a touched file, once the code confirms it. Where they differ, report the code and name the document
@@ -42,7 +43,7 @@ Look for each point in the code found and in code that already does such work (a
 - **Missing**: the searches that found nothing
 - **Not concerned**: this project has no such case
 
-Add a point that the code raises and the list lacks. What stops the changed action, and the request does not say whether it goes on, is always an Open Point. The others are too, except those that are:
+Add a point that the code raises and the list lacks. What stops the changed action, and the request does not say whether it goes on, is always an Open Point; so is each difference between the design source and the request. The others are too, except those that are:
 - not concerned;
 - settled: the request, `constitution.md`, `CLAUDE.md` or `.claude/rules/` names the case; or the code answers it as you know such work, and the request neither changes nor newly reaches that behaviour (the fact goes into the findings);
 - empty: no answer would change what the user gets, what is built or what somebody has to arrange.

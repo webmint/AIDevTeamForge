@@ -29,18 +29,18 @@ The full path: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:o
 ### Checks and Guards
 - **After each task and fix** the command itself runs the type check, the lint and the tests of the changed files (`.claude/commands/_implement-pipeline.md` → "Verify"). The build runs with them for a single task or a fix; in a batch the build and the full test suite run once, at the end of each wave.
 - **An agent** runs the tests for what it changed, once, after its last edit; the full suite is the command's to run, not the agent's. It still sees a new test fail first, and runs again what a repair, a flaky failure or its task itself needs.
-- **Hooks** (`.claude/hooks/forge/`): the push guard and the hand-back guard (autonomous mode), the task-review guard (a finished task's commit needs a review record of the same code), the runner guard (a runner edits no source file; in a light task nobody does before the user's yes), the rules delivery (an agent that writes or reviews code starts with the constitution's rules for its files) and the context guard.
+- **Hooks** (`.claude/hooks/forge/`): the push guard and the hand-back guard (autonomous mode), the task-review guard (a finished task's commit needs a review record of the same code), the runner guard (a runner edits no source file; in a light task nobody does before the user's yes), the rules delivery (an agent that writes or reviews code starts with the rules of the constitution and of the area documents for its files) and the context guard.
 
 ### Structural Checks
 - The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/frg:review`'s Structural Check: a grown ratchet or a copy the plan did not decide is Critical.
 
 ## Talking to the User
 
-This file reaches the main session and every subagent. The rules here are for whoever writes to the user: the main session, and a runner for the text it returns to be shown. A runner's result block, a run report and a gate reviewer's return line are read by the conductor or a command and keep their ids and counts. Every message to the user (a summary, a HARD GATE, a question, a report, a relayed result) follows these rules:
-- **Words first**: say the thing; a label may follow in brackets: "exports run nightly (DEC-2)", never "DEC-2" alone. Labels: `.claude/storage-rules.md` → "Labels".
+This file reaches the main session and every subagent. The rules here are for whoever writes to the user, also through another session: the main session, and a runner for the text it returns to be shown. A runner's result block, a run report and a gate reviewer's return line are read by the conductor or a command and keep their ids and counts. Every message to the user (a summary, a HARD GATE, a question, a report, a relayed result) follows these rules:
+- **The user's language and words**: the configured language, else the one the user writes, never that of a brief; say what it means for the product. A question holds no path, identifier or internal term, unless it is about that very thing; the place to look may follow it.
+- **Words first**: say the thing; a label may follow in brackets: "exports run nightly (DEC-2)", never "DEC-2" alone. Forge's machine ids stay in files (`.claude/storage-rules.md` → "Labels").
 - **Constitution sections by name**: "the error-handling rule (§ 3.2)", never "§ 3.2" alone.
 - **Counts in words**: "1 critical, 7 warnings, no notes", never `C1 W7 N0`.
-- **Forge's machine ids** (`.claude/storage-rules.md` → "Labels") stay in files; a message says what they mean.
 
 ## Prompts for Agents
 

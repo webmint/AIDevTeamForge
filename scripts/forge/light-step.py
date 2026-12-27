@@ -3,9 +3,9 @@
 
 Usage:
   python3 scripts/forge/light-step.py rules specs/<directory> [<step>]
-      Writes `.claude/.gate-logs/<directory>-rules.md`: the constitution's rules for the files of the whole plan, the test
+      Writes `.claude/.gate-logs/<directory>-rules.md`: the project's rules for the files of the whole plan (`rules-for.py`), the test
       rules, the implementer rules and "Existing types", in a wrapper project the rules for the source repository too.
-      With a step: the same file, when it holds every rule for the files of that step (always, unless the constitution is
+      With a step: the same file, when it holds every rule for the files of that step (always, unless the rules are
       over the limit of `rules-for.py`); otherwise `<directory>-rules-<step>.md`. Prints the path, the size, whether it has
       to be read again, and the line ranges that one call of the Read tool takes. Made anew at every call.
   python3 scripts/forge/light-step.py check specs/<directory>
@@ -160,7 +160,7 @@ def is_named(text: str, name: str, root: str) -> bool:
 
 
 def selected(project: str, files: List[str]) -> str:
-    """The constitution's rules for these files."""
+    """The rules of the constitution and of the area documents for these files."""
     done = subprocess.run([sys.executable, os.path.join(project, "scripts", "forge", "rules-for.py"), "select", "--files", *files],
                           cwd=project, capture_output=True, text=True)
     if done.returncode:

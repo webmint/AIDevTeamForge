@@ -56,7 +56,6 @@ ALLOWED = {
         ("commands/frg/onboard.md", "up to about 100 source files"),
         ("commands/frg/onboard.md", "Return at most 30 lines"),
         ("commands/frg/refresh-docs.md", "Up to 20 to read"),
-        ("commands/frg/refresh-docs.md", "up to 50 changed"),
         ("commands/frg/refresh-docs.md", "1-2 lines each"),  # MEMORY.md is read by most commands
         ("commands/frg/verify.md", "An entry has 1-2 lines"),
         ("commands/frg/research.md", "excludes), at most 5"),

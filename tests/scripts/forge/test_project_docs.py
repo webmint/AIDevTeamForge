@@ -143,6 +143,74 @@ class Claims(Case):
             self.assertEqual(code, 0, f"{line}: {out}")
 
 
+class RuleSources(Case):
+    """The file that decides a rule is one of the document's sources."""
+
+    def with_rules(self, *lines, sources="`src/auth/`"):
+        text = (HEADER + BODY).replace("## Rules\n\nNone found.", "## Rules\n\n" + "\n".join(lines))
+        self.write(DOC, text.replace("`src/auth/`", sources, 1))
+
+    def test_check_tells_and_stamp_refuses_until_the_file_is_a_source(self):
+        rule = "- A cart holds one kind of thing — `cart` (`src/cart/cart.ts`)"
+        self.with_rules(rule, rule)
+        line = f"{DOC}:17: no source: src/cart/cart.ts decides a rule; add it to **Sources**\n"
+        code, out, _ = self.run_docs("check")
+        self.assertEqual((code, out.count("no source:")), (0, 1), "an older document stays valid")
+        self.assertIn(line, out)
+        self.assertIn(" 0 problems", out)
+        code, out, _ = self.run_docs("stamp", DOC)
+        self.assertEqual(code, 1)
+        self.assertIn(line, out)
+        self.assertNotIn("**Checked**", self.text())
+        self.with_rules(rule, sources="`src/auth/`, `src/cart/cart.ts`")
+        self.assertEqual(self.run_docs("stamp", DOC)[:2], (0, f"{DOC}: checked\n"))
+
+    def test_what_decides_no_rule_is_no_source(self):
+        self.with_rules("- A name is trimmed — `login` (`src/auth/service.ts`)", "- A rule without a place",
+                        "- `src/auth/` never imports `src/cart/cart.ts`", "- Money: [cart](cart.md)")
+        self.write("docs/features/cart.md", "# Cart\n")
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+        for place in ("`src/cart/cart.ts:1`", "`cart` (`cart.ts`)"):
+            self.with_rules("- A limit — " + place)
+            self.assertIn("no source: " + place.split("`")[-2].split(":")[0], self.run_docs("check")[1])
+        self.with_rules("- A name is trimmed — `login` (`service.ts`), `gone` (`gone.ts`)")
+        self.assertNotIn("no source", self.run_docs("check")[1])
+
+    def test_only_the_places_after_the_dash_decide(self):
+        self.write("src/cart/tax.ts", "export const tax = 1;\n")
+        login, cart, tax = "`login` (`src/auth/service.ts`)", "`cart` (`src/cart/cart.ts`)", "`tax` (`src/cart/tax.ts`)"
+        for rule, missing in ((f"A name is made by {login}, never by {cart}", []), (f"Unlike {cart} it trims — {login}", []),
+                              (f"No order after sign-out: {cart}", ["cart"]), (f"A limit. {login}, {cart}.", ["cart"]),
+                              (f"One kind — {cart} and {tax}", ["cart", "tax"]), (f"See {login} — not in {cart}", []),
+                              ("One kind — `cart` (`src/cart/cart.ts`, `src/cart/tax.ts:1`)", ["cart", "tax"]),
+                              ("One kind — `login` (`src/auth/service.ts`), `cart` in `src/cart/cart.ts`", ["cart"]),
+                              ("| One kind | `cart` (`cart.ts`) |", ["cart"]), ("Kinds are `a`, `b` — `src/cart/`", [])):
+            self.with_rules("- " + rule)
+            out = self.run_docs("check")[1]
+            self.assertEqual(re.findall(r"no source: (?:src/cart/)?(\w+)\.ts", out), missing, rule)
+
+    def test_a_directory_a_rule_forbids_may_be_unread(self):
+        self.with_rules("- Sign-in never imports `src/cart/` — `login` (`src/auth/service.ts`)")
+        self.write(DOC, self.text().replace("## Not here\n\nNone found.", "## Not here\n\n- Not read: `src/cart/`"))
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+
+    def test_what_a_rule_names_is_not_called_unread(self):
+        self.with_rules("- A name is trimmed — `login` (`src/auth/service.ts`)")
+        ruled = self.text()
+        self.write(DOC, ruled.replace("## Not here\n\nNone found.", "## Not here\n\n- Not read: `other`, `login` beyond its comment"))
+        code, out, _ = self.run_docs("check")
+        self.assertEqual((code, out.count("rule not read: login is not read, but the rule in line 17 names it")), (0, 1), out)
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 1)
+        self.write(DOC, ruled.replace("## Not here\n\nNone found.", "## Not here\n\n- Not read: `other`\n- No lockout: `login` never counts"))
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+
+    def test_other_sections_and_the_architecture_may_name_any_file(self):
+        rule = "`cart` (`src/cart/cart.ts`)"
+        self.write(DOC, self.text().replace("## Flow\n\nNone found.", f"## Flow\n\n{rule}"))
+        self.write("docs/architecture.md", HEADER + BODY.replace("## Rules\n\nNone found.", f"## Rules\n\n{rule}"))
+        self.assertNotIn("no source", self.run_docs("check")[1])
+
+
 class LinksBetweenDocuments(Case):
     """Documents written together link to each other before all of them are there."""
 
@@ -169,6 +237,237 @@ class LinksBetweenDocuments(Case):
                 self.write(DOC, HEADER + BODY.replace("None found.", line, 1))
                 self.assertIs("called planned, but it exists; link to it:" in self.run_docs("check")[1], exists, line)
             self.write("docs/cart.md", "# Cart\n")
+
+
+class Changed(Case):
+    """What `changed` prints is the list of changed files a writer gets: by document, then those in none."""
+
+    def changed(self, *args):
+        code, out, err = self.run_docs("changed", *args)
+        self.assertEqual(code, 0, err)
+        return out
+
+    def groups(self, *args):
+        """{heading without its note: its lines}"""
+        out = self.changed(*args)
+        return {block.split("\n")[0].split(" (")[0]: [line for line in block.split("\n")[1:] if line]
+                for block in out.split("### ")[1:]}
+
+    def edit(self, path, text="changed\n"):
+        self.write(self.prefix + path, text)
+
+    def commit_source(self, message="source"):
+        self.commit(message)
+
+    def shown(self, *lines):
+        return ["- " + self.prefix + line for line in lines]
+
+    def test_covered_files_by_document_then_the_uncovered(self):
+        self.stamped()
+        self.edit("src/auth/service.ts")
+        self.edit("src/cart/cart.ts")
+        self.edit("src/cart/tax.ts")
+        self.commit_source()
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.ts: changed"),
+                                         "In no document": self.shown("src/cart/cart.ts: changed", "src/cart/tax.ts: new")})
+        self.assertRegex(self.changed(), r"\Abase: [0-9a-f]{12} \(\d{4}-\d\d-\d\d\).*\n3 changed source files\nOpen every file listed here .*limited to some documents")
+
+    def test_nothing_changed(self):
+        self.stamped()
+        self.assertIn("0 changed source files\n", self.changed())
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+
+    def test_a_limited_run_still_shows_every_uncovered_file_and_what_it_leaves(self):
+        self.write("docs/cart.md", HEADER.replace("`src/auth/`", f"`{self.prefix}src/cart/cart.ts`") + BODY)
+        self.stamped()
+        for path in ("src/auth/service.ts", "src/cart/cart.ts", "src/cart/tax.ts"):
+            self.edit(path)
+        self.commit_source()
+        uncovered = self.shown("src/cart/tax.ts: new | beside sources of: docs/cart.md")
+        self.assertEqual(self.groups(DOC), {DOC: self.shown("src/auth/service.ts: changed"), "In no document": uncovered,
+                                            "Documents out of this run": ["- docs/cart.md (stale): 1 files"]})
+
+    def test_a_file_only_the_overview_covers_is_uncovered_too(self):
+        self.write("docs/overview.md", HEADER.replace("`src/auth/`", f"`{self.prefix}src/cart/cart.ts`") + BODY)
+        self.run_docs("stamp", "docs/overview.md")
+        self.stamped()
+        self.edit("src/cart/cart.ts")
+        self.commit_source()
+        line = self.shown("src/cart/cart.ts: changed")
+        self.assertEqual(self.groups(), {"docs/overview.md": line, "In no document": line})
+        self.run_docs("stamp", "docs/overview.md")
+        self.assertEqual(self.groups(), {"In no document": line})
+
+    def test_deleted_and_renamed_files(self):
+        self.edit("src/auth/old.ts", "export const old = 1;\n")
+        self.edit("src/cart/old.ts", "export const older = 1;\n")
+        self.commit_source()
+        self.stamped()
+        for path in ("src/auth/", "src/cart/"):
+            os.rename(os.path.join(self.root, self.prefix + path + "old.ts"), os.path.join(self.root, self.prefix + path + "fresh.ts"))
+        os.remove(os.path.join(self.root, self.prefix + "src/cart/cart.ts"))
+        self.commit_source()
+        self.assertEqual(self.groups(), {
+            DOC: self.shown("src/auth/fresh.ts: new", "src/auth/old.ts: deleted"),
+            "In no document": self.shown("src/cart/cart.ts: deleted", "src/cart/fresh.ts: new", "src/cart/old.ts: deleted")})
+
+    def test_uncommitted_files_are_marked(self):
+        self.stamped()
+        self.edit("src/auth/service.ts")
+        self.edit("src/cart/tax.ts")
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.ts: changed, uncommitted, do not edit"),
+                                         "In no document": self.shown("src/cart/tax.ts: new, uncommitted, do not edit")})
+
+    def test_a_document_made_stale_before_the_last_docs_commit(self):
+        self.stamped()
+        self.edit("src/auth/service.ts")
+        self.commit_source()
+        self.write("docs/guides/deploy.md", "# Deploy\n")
+        self.commit("another document")
+        self.assertEqual(self.groups()[DOC], self.shown("src/auth/service.ts: changed"))
+
+    def test_a_document_already_checked_against_the_change_is_left_out(self):
+        self.stamped()
+        self.edit("src/auth/service.ts", "export function login() {}\n")
+        self.commit_source()
+        self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+
+    def test_since(self):
+        self.stamped()
+        repo = os.path.join(self.root, self.prefix)
+        base = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        self.edit("src/auth/service.ts", "export function login() {}\n")
+        self.edit("src/cart/cart.ts")
+        self.commit_source()
+        self.stamped()
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+        self.assertEqual(self.groups("--since", base), {DOC: self.shown("src/auth/service.ts: changed"),
+                                                            "In no document": self.shown("src/cart/cart.ts: changed")})
+        self.assertEqual(self.run_docs("changed", "--since", "nowhere")[0], 2)
+
+    def test_the_files_of_a_module(self):
+        self.stamped()
+        self.assertEqual(self.groups("--for", self.prefix + "src/auth/"), {DOC: self.shown("src/auth/service.ts"), "In no document": ["none"]})
+        self.assertEqual(self.groups("--for", self.prefix + "src/cart"), {"In no document": self.shown("src/cart/cart.ts")})
+
+    def test_what_is_no_source_is_left_out_and_counted(self):
+        self.stamped()
+        for path in ("yarn.lock", "package-lock.json", "dist/a.js", "README.md", ".claude/x.py", "scripts/forge/x.py"):
+            self.edit(path)
+        with open(os.path.join(self.root, self.prefix, "logo.png"), "wb") as handle:
+            handle.write(b"\x89PNG\0\0")
+        self.commit_source()
+        self.assertEqual(self.groups(), {"In no document": ["none"]})
+        self.assertIn("0 changed source files, 7 left out", self.changed())
+
+    def test_what_is_no_source_is_not_listed_under_a_stale_document(self):
+        with open(os.path.join(self.root, self.prefix, "src/auth/old.png"), "wb") as handle:
+            handle.write(b"\x89PNG\0\0")
+        self.commit_source()
+        self.write(DOC, self.text().replace("src/auth/service.ts`", "src/auth/`", 1))
+        self.stamped()
+        os.remove(os.path.join(self.root, self.prefix, "src/auth/old.png"))
+        self.edit("src/auth/README.md")
+        self.edit("src/auth/yarn.lock")
+        self.commit_source()
+        out = self.changed()
+        self.assertIn(f"### {DOC} (stale, changed are only files that need no answer: ", out)
+        for name in ("old.png", "README.md", "yarn.lock"):
+            self.assertIn(self.prefix + "src/auth/" + name, out)
+        self.assertEqual(self.groups(), {DOC: ["none"], "In no document": ["none"]})
+        self.assertIn("0 changed source files, 3 left out", out)
+        self.edit("src/auth/new.ts")
+        self.commit_source()
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/new.ts: new"), "In no document": ["none"]})
+
+    def test_tests_in_no_document_are_only_counted(self):
+        self.stamped()
+        self.edit("src/cart/cart.test.ts")
+        self.edit("src/auth/service.spec.ts")
+        self.commit_source()
+        self.assertEqual(self.groups(), {DOC: self.shown("src/auth/service.spec.ts: new"), "In no document": ["none", "and 1 test files, not listed: they need no answer"]})
+
+
+class Answered(Case):
+    """Every file of the list `changed` printed has an answer in the writers' reports."""
+    LIST = ("base: x\n5 changed source files\n\n### docs/features/auth.md (stale)\n- src/auth/service.ts: changed, uncommitted, do not edit\n"
+            "- src/auth/old.ts: deleted\n\n### In no document\n- src/cart/cart.ts: new | beside sources of: docs/features/auth.md\n- src/cart/tax.ts\n"
+            "- src/cart/a b.ts: new\nand 3 test files, not listed\n\n### Documents out of this run\n- docs/cart.md (stale): 2 files\n")
+
+    def answered(self, *reports):
+        self.write("list.txt", self.LIST)
+        for number, report in enumerate(reports):
+            self.write(f"r{number}.md", "## Files\n" + report)
+        code, out, err = self.run_docs("answered", "list.txt", *(f"r{number}.md" for number in range(len(reports))))
+        self.assertEqual(err, "")
+        return code, out
+
+    def test_every_file_is_answered(self):
+        self.write(DOC, self.text().replace("## Rules\n\nNone found.", "## Rules\n\n- A name is trimmed"))
+        code, out = self.answered(f"file: src/auth/service.ts | {DOC}:17\nfile: src/auth/old.ts, src/cart/tax.ts | nothing\n",
+                                  "- `file: src/cart/cart.ts | belongs to docs/cart.md: a cart holds one kind of thing`\nfile: `src/cart/a b.ts` | nothing: a test value\n")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, "For the user:\n- a cart holds one kind of thing (belongs to docs/cart.md): src/cart/cart.ts\n"
+                              "project-docs: 5 files, 0 to go back, 1 for the user; whether an answer is true is not checked\n")
+
+    def test_what_goes_back(self):
+        self.write("src/cart/tax.ts", "x\n")
+        code, out = self.answered(f"file: src/auth/service.ts | {DOC}:99\nfile: src/auth/old.ts | not read: too long\nfile: src/cart/tax.ts | {DOC}:3\n"
+                                  "file: src/cart/a b.ts | belongs to docs/cart.md\n")
+        self.assertEqual(code, 1, out)
+        for line in (f"- src/auth/service.ts: {DOC}:99 is no line with text", "- src/auth/old.ts: not read: too long", "- src/cart/cart.ts: no answer",
+                     f"- src/cart/tax.ts: in no Sources of {DOC}", "- src/cart/a b.ts: the rule is missing: belongs to docs/cart.md"):
+            self.assertIn(line + "\n", out)
+        self.assertNotIn("For the user", out)
+
+    def test_a_rule_of_a_document_of_the_run_goes_back(self):
+        rest = "file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/a b.ts | nothing\n"
+        self.assertIn(f"- src/cart/cart.ts: belongs to {DOC}, a document of this run: a limit\n",
+                      self.answered(rest + f"file: src/cart/cart.ts | belongs to {DOC}: a limit\n")[1])
+        self.write("docs/guides/cart.md", "# Cart\n\nA limit.\n")
+        self.LIST = self.LIST.replace("### In no document", "### docs/guides/cart.md (free form)\n- src/cart/tax.ts: new\n\n### In no document")
+        code, out = self.answered(rest + "file: src/cart/cart.ts | belongs to docs/guides/cart.md: a limit\n", "file: src/cart/cart.ts | docs/guides/cart.md:3\n")
+        self.assertEqual(code, 0, "the writer of that document has answered: " + out)
+        self.assertIn("- src/cart/cart.ts: unclear answer: seen\n", self.answered(rest + "file: src/cart/cart.ts | seen\n")[1])
+        self.assertIn("(belongs to no document)", self.answered(rest + "file: src/cart/cart.ts | belongs to no document: a limit\n")[1])
+
+    def test_two_rules_of_one_file_and_a_later_correction(self):
+        rest = "file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/a b.ts | nothing\n"
+        code, out = self.answered(rest + "file: src/cart/cart.ts | belongs to docs/cart.md: one\nfile: src/cart/cart.ts | belongs to docs/cart.md: two\n")
+        self.assertEqual((code, out.count(": src/cart/cart.ts\n")), (0, 2))
+        code, out = self.answered(rest.replace(", src/cart/tax.ts", "") + "file: src/cart/cart.ts, src/cart/tax.ts | belongs to docs/cart.md (not in this run): one\n")
+        self.assertIn("- one (belongs to docs/cart.md): src/cart/cart.ts, src/cart/tax.ts\nproject-docs: 5 files, 0 to go back, 1 for the user", out)
+        code, out = self.answered("file: src/cart/cart.ts | not read: late\n" + rest, "file: src/cart/cart.ts | nothing\n")
+        self.assertEqual(code, 0, "a real answer replaces `not read`: " + out)
+
+    def test_a_shortened_path_counts_when_only_one_file_ends_so(self):
+        self.LIST = self.LIST.replace("### Documents out", "- src/other/cart.ts: new\n\n### Documents out")
+        rest = "file: src/auth/service.ts, old.ts, tax.ts, a b.ts, src/other/cart.ts | nothing\n"
+        self.assertEqual(self.answered(rest + "file: cart/cart.ts | nothing\n")[0], 0)
+        self.assertIn("- src/cart/cart.ts: no answer\n", self.answered(rest + "file: cart.ts | nothing\n")[1])
+
+    def test_a_path_that_holds_a_comma_and_a_space(self):
+        self.LIST = self.LIST.replace("src/cart/a b.ts", "src/cart/a, b.ts")
+        self.assertEqual(self.answered("file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/cart.ts | nothing\nfile: src/cart/a, b.ts | nothing\n")[0], 0)
+        self.assertEqual(self.answered("file: src/auth/service.ts, `src/cart/a, b.ts`, src/auth/old.ts, src/cart/tax.ts, src/cart/cart.ts | nothing\n")[0], 0)
+
+    def test_a_list_that_is_none(self):
+        self.write("list.txt", "nothing here\n")
+        self.assertEqual(self.run_docs("answered", "list.txt", "list.txt")[0], 2)
+        self.assertEqual(self.run_docs("answered", "gone.txt", "list.txt")[0], 2)
+
+
+class ChangedWithoutHistory(Case):
+    def test_no_docs_commit_yet_shows_every_file(self):
+        shutil.rmtree(os.path.join(self.root, ".git"))
+        shutil.rmtree(os.path.join(self.root, "docs"))
+        self.init(self.root)
+        self.commit("source only")
+        code, out, err = self.run_docs("changed")
+        self.assertEqual(code, 0, err)
+        self.assertIn("no commit has touched docs/", out)
+        self.assertIn("### In no document\n- src/auth/service.ts: new\n- src/cart/cart.ts: new\n", out)
 
 
 class Removed(Case):
@@ -283,6 +582,15 @@ class Index(Case):
         self.assertTrue(self.run_docs("index", "--for", "src")[1].startswith(DOC))
         self.assertEqual(self.run_docs("index", "--for", "src/authority.ts")[1], "no document: src/authority.ts\n")
 
+    def test_an_uncovered_file_is_shown_beside_the_documents_with_a_source_there(self):
+        self.write("src/cart/tax.ts", "export const tax = 1;\n")
+        header = HEADER.replace("`src/auth/`", "`src/cart/cart.ts`")
+        for name in ("docs/features/cart.md", "docs/api/cart.md", "docs/architecture.md"):
+            self.write(name, header + BODY)
+        self.assertEqual(self.run_docs("index", "--for", "src/cart/tax.ts")[1],
+                         "no document: src/cart/tax.ts | beside sources of: docs/features/cart.md, docs/api/cart.md\n")
+        self.assertEqual(self.run_docs("index", "--for", "src/new/a.ts")[1], "no document: src/new/a.ts\n")
+
     def test_free_form_documents_still_work(self):
         old = "# Cart\n\n## Overview\nKeeps the lines of an order.\n\nSee `totals.ts` and `gone/x.ts`.\n"
         self.write("docs/features/cart.md", old)
@@ -326,7 +634,7 @@ class Index(Case):
         self.assertEqual(self.run_docs("index"), (0, "project-docs: no documents under docs/\n", ""))
 
 
-class Wrapper(Case):
+class InWrapper(Case):
     """The source is a repository of its own, which the workspace repository ignores."""
     prefix = "app/"
 
@@ -343,6 +651,8 @@ class Wrapper(Case):
         self.git("add", "-A", repo=os.path.join(self.root, "app"))
         self.git("commit", "-q", "-m", message, repo=os.path.join(self.root, "app"))
 
+
+class Wrapper(InWrapper):
     def test_stale_in_the_source_repository(self):
         self.assertIn("0 problems, 0 stale", self.run_docs("check")[1])
         self.write("app/src/auth/service.ts", "export function login() {}\n")
@@ -377,6 +687,21 @@ class Wrapper(Case):
         self.write("docs/cart.md", "# Cart: `app/src/cart/cart.ts`\n")
         self.assertEqual(self.run_docs("index", "--for", "app/src/cart/cart.ts")[1],
                          "docs/cart.md | Cart: `app/src/cart/cart.ts` | free form\n")
+
+
+class ChangedInWrapper(Changed, InWrapper):
+    """The same with two histories; `--since` names a commit of the source repository."""
+    clock = 1_800_000_000
+
+    def commit(self, message, repo=None):
+        # Git keeps whole seconds, and the source's base is found by date: every commit gets its own.
+        self.clock += 5
+        self.git("add", "-A", repo=repo)
+        subprocess.run(["git", "-C", repo or self.root, "commit", "-q", "--allow-empty", "-m", message], check=True,
+                       capture_output=True, env={**os.environ, "GIT_COMMITTER_DATE": f"@{self.clock} +0000"})
+
+    def commit_source(self, message="source"):
+        self.commit(message, os.path.join(self.root, "app"))
 
 
 class Place(Case):

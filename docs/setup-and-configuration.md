@@ -128,8 +128,8 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `DELIVERY_GATES` | Autonomous points that stay interactive (`<point>=interactive` pairs, or `all`) | none | `/frg:conduct`, autonomous-mode rules |
 | `MERGE_MODE` | `local` (squash on the branch, you merge) or `pr` (push and open a PR after your yes; GitHub only; in wrapper mode the wrapper repository's PR, and you push the source branch yourself) | `local` | `/frg:conduct` |
 | `PR_APPROVAL` | `ask`, or `auto`: with `MERGE_MODE` `pr`, a clean feature's PR opens without your yes ([when](autonomous-mode.md#opening-the-pull-request-without-a-question)). Not asked by the wizard | `ask` | `/frg:conduct` |
-| `REVIEW_PR_AFTER_OPEN` | `on` or `off`: an independent `/frg:review-pr` in a separate session after each PR opens (standalone projects with `MERGE_MODE` `pr`) | `on` | `/frg:conduct`, `/frg:light` in conductor mode |
-| `REVIEW_BEFORE_PUSH` | `on` or `off`: the same [review](autonomous-mode.md#the-independent-review) of the local commits before you push or merge (wrapper mode, or `MERGE_MODE` `local`). The two keys do not affect each other | `on` | `/frg:conduct`, `/frg:light` in conductor mode |
+| `REVIEW_BEFORE_PUSH` | `on` or `off`: an independent [`/frg:review-pr`](autonomous-mode.md#the-independent-review) in a separate session reads each finished feature before you push or merge and before its pull request opens | `on` | `/frg:conduct`, `/frg:light` in conductor mode |
+| `REVIEW_PR_AFTER_OPEN` | `on`, together with `REVIEW_BEFORE_PUSH` `off`: that review runs after the pull request opened instead (standalone projects with `MERGE_MODE` `pr`). Written as `off` there: no review. Not written by the wizard any more | missing: the review before the push | `/frg:conduct`, `/frg:light` in conductor mode |
 | `ROADMAP_FILE` | Markdown table of features in order (`ID`, `Title`, `Depends on`) | empty | `/frg:conduct` |
 | `DOCS_LAYOUT` | Where the documents under `docs/` go, when not in the default places: an object from kind (`overview`, `architecture`, `features`, `api`, `guides`) to a path with `<names>` for the parts that vary, for example `{"features": "docs/packages/<package>/<area>.md"}` | Area documents mirror the source tree; the others have [fixed places](#5-frgonboard) | `/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize`, `/frg:fix`, `project-docs.py` |
 | `PUSH_REMOTE` | The only remote the push guard allows | `origin` | Push guard, `/frg:conduct`, `/frg:review-pr` |
@@ -196,7 +196,7 @@ Everything else is **project-specific** and filled by `/frg:constitute`: layer b
 
 The project sections hold principles for code not yet written, not lists of what exists. A business rule read only from the code is shown to you for confirmation; until you confirm that rule by name it stays marked `from code, not confirmed`, and `/frg:specify` uses it but shows it with that mark.
 
-Agents get at most 16,000 tokens of rules when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
+Agents get at most 16,000 tokens of the constitution when they start. So `/frg:constitute` proposes an `Applies to:` line for each section that holds for some folders only, shows for which folders the rules exceed the limit, and offers what to move out ([machine checks](machine-checks.md#rules-delivery)). Nothing changes without your yes.
 
 Every Always/Never/Prefer rule gets a concrete code example. The draft then stops at a **hard gate**: you review it, especially the architecture rules and the Never list, and approve or ask for changes.
 
@@ -260,7 +260,7 @@ From 50 source files on, `/frg:onboard` keeps the run in files, so that the prom
 
 ### How a new document is written
 
-`/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize` and `/frg:fix` create a document in the same way. The agent reads the area's types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided, and searches for the callers. Then it goes through the earlier documents of the area, deleted ones included: each pitfall, reason and constraint whose code still exists is checked in the code and kept, a false one is dropped, and one that the code neither confirms nor refutes becomes a "Not known" line. For a pinned dependency or a rule switched off it looks for the reason there and in the git history. What it did not read, it names in the document. A new area gets a line in `docs/overview.md`, a shared library also a link from `docs/architecture.md`, and a new API resource a document of its own.
+`/frg:onboard`, `/frg:refresh-docs`, `/frg:finalize` and `/frg:fix` create a document in the same way. The agent reads the area's types, entry points, schemas and configuration whole, and the bodies of the functions where a rule, a limit or an error is decided, also outside the area's own folder, and searches for the callers. Then it goes through the earlier documents of the area, deleted ones included: each pitfall, reason and constraint whose code still exists is checked in the code and kept, a false one is dropped, and one that the code neither confirms nor refutes becomes a "Not known" line. For a pinned dependency or a rule switched off it looks for the reason there and in the git history. What it did not read, it names in the document. A new area gets a line in `docs/overview.md`, a shared library also a link from `docs/architecture.md`, and a new API resource a document of its own.
 
 ### Where a document goes
 
@@ -272,8 +272,10 @@ Documents you already have stay where they are: an area that has one gets no sec
 
 Every document Forge writes under `docs/` (overview, architecture, features, API, guides) has the same shape, so that an agent finds the right one and the right section without reading the rest:
 
-- **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
+- **A header of four lines.** *Covers*: one sentence in the words a request would use. *Sources*: the files and directories it describes, the file that decides each of its rules among them. *Entry points*: the symbols, routes or commands others start from. *Checked*: a date and a hash of the sources, written by the script; when a source changes afterwards, the document counts as stale.
 - **Seven sections, always in this order**: Behaviour, Contracts, Rules, Flow, Extend and reuse, Pitfalls, Not here. An empty one says `None found.` "Not here" lists what the code does not do and what the writer could not establish, so look there for questions to answer yourself.
+
+**Rules** holds the business rules of the area, one sentence each with the place in the code that decides it: what must always or never hold, how a figure is calculated, what is refused and when, who may do what. The technical boundaries follow. The writer looks for them in every refusal, constraint, calculation, change of state, permission check and limit, and after a change asks which rule it added, altered or ended. Agents that change or review a file of the area [get this section when they start](machine-checks.md#rules-delivery). It says what the code does, not what somebody has confirmed, so read it once: a mistake in the code stands there as a rule.
 
 A document without the header is in free form and stays valid: every command still finds and reads it, by its name, title and the file names in it. `/frg:refresh-docs --convert` rewrites such documents in the structure after asking you which.
 

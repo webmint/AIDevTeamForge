@@ -12,13 +12,13 @@ Nothing is planned, specified or divided before the task is confirmed; a confirm
 - **Shown**, not asked: any other difference that somebody will notice, chosen by you, as a numbered line ("say the number to change one").
 - **Yours**: what nobody outside notices.
 
-What the request, an answer, a recorded decision or a document settles is not open. Nor is a rule that only the code states: use and show it; a costly one that the request touches is asked.
+What the request, an answer, a recorded decision or a document settles is not open. Nor is a rule that only the code states: use and show it; a costly one that the request touches is asked. A difference between the request and the design source is open until an answer settles it. An answer settles only what its question showed.
 
-Later steps too: an asked point stops the work with its question, a shown one stands in the next approval or report.
+Later steps too: an asked point stops the work with its question, a shown one stands in the next approval or report. Wherever places are sorted into changed and left, one that is left although it shows or does the same as a changed one is named by itself, with what follows from leaving it.
 
 ## 2. The Questions
 
-Too vague to search: one question before the scout. Otherwise ask nothing until it has reported; in the background a notification says so: end your turn until it comes.
+Too vague to search: one question before the scout. Otherwise ask nothing until it has reported; in the background a notification says so: end your turn until it comes. A design source (`_scout.md` section 2) that the report has not read you read yourself before you ask, and compare it with the request; you cannot open it: your first message says so.
 
 For yourself, first **collect widely**: the report's Open Points, the points of section 1, and
 - existing behaviour that the change reaches, existing records, who else uses what changes;
@@ -30,7 +30,7 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 
 **The order.** First how far the task goes: which places and parts belong to it, what comes first; never recommend the literal reading as if settled. Offer a part usable alone, for which the rest need not wait, as a task of its own. A gap that the scout found: ask whether it belongs here before how to close it. Last, as far as open, once: what is not done, what is given up, what must be true before it goes live.
 
-**A question** (`AskUserQuestion`, one at a time): the situation in the user's words, where it comes from, each option with what follows from it, the recommended one first. An option holds one decision; what else it would settle stands on its own line. The first question also shows what was found so far: what is missing, what changes in how many places, what depends on it, what stays. Never ask whether the user knows the subject. An answer brings in an area that nobody has read: the scout reads it alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`. A single fact you look up yourself. In very large work a point about one part only waits for that part.
+**A question** (`AskUserQuestion`), one in a message, whatever carries it: the situation and why it is open, each option with what follows from it, the recommended one first. An option holds one decision; what else it would settle stands on its own line. The first question also shows what was found so far: what is missing, what changes in how many places, what depends on it, what stays. Never ask whether the user knows the subject. Before you send it, and the retelling too, compare each option or line, the recommended one first, with the report, the request and the recorded answers: correct one that contradicts a line there, or name the contradiction. An answer brings in an area that nobody has read: the scout reads it alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`. A single fact you look up yourself. In very large work a point about one part only waits for that part.
 
 **Short answers**
 - "I do not know": record who decides. A value (`_writing.md` → "A Value Not Given Yet") gets no default and stops nothing. What else depends on the answer is not built before that: it waits under Out of scope, as an Open Question of a spec, or in a leaf.
@@ -40,7 +40,7 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 
 ## 3. The Retelling and the Way
 
-One message, one answer:
+After the last question, never earlier, also when a brief asks for the way or the size before. One message, one answer:
 1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not repeat the user's answers.
 2. **What was left to us**, the costly points first, each with its consequence.
 3. **Numbered lines**. First what stops the changed action today (What Stops It, else look it up), and what still will; nothing: half a sentence in the task. Then only those that somebody would plausibly want otherwise. The rest is recorded as not shown, for the plan's approval.
@@ -53,7 +53,7 @@ After a correction show the whole retelling again. A way the user asked for is a
 
 ## 4. The Record
 
-**When it comes**, each question with its options and each answer; then the retelling, with `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
+**When it comes**, each question with its options and each answer; then the retelling, `not confirmed yet` until the user has answered it or the plan it opens, then `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
 
 ## 5. When the Work Is Taken Up Again
 

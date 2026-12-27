@@ -14,8 +14,8 @@ Autonomous mode is chosen in `/frg:setup-wizard`, question 9 ("How should featur
 | `DELIVERY_GATES` | Which decision points stay interactive even in autonomous mode (see "Keeping points interactive" below). | none |
 | `MERGE_MODE` | How a finished feature reaches the default branch: `pr` (after your yes, Forge pushes the branch and opens a pull request; you merge it; GitHub only; in wrapper mode this is the pull request of the wrapper repository, and you push the source branch yourself) or `local` (you merge the branch yourself). The wizard proposes `pr` when the remote is on github.com and `gh` is logged in. | `local` |
 | `PR_APPROVAL` | `ask` or `auto`: whether a clean feature's pull request opens without your yes (see "Opening the pull request without a question"). Only with `MERGE_MODE` `pr`; edit the file to set it. | `ask` |
-| `REVIEW_PR_AFTER_OPEN` | `on` or `off`: whether an independent `/frg:review-pr` runs after each pull request opens, in a standalone project (see "The independent review"). | `on` |
-| `REVIEW_BEFORE_PUSH` | `on` or `off`: whether that review runs before you push or merge, in wrapper mode and with `MERGE_MODE` `local`. Neither key affects the other. | `on` |
+| `REVIEW_BEFORE_PUSH` | `on` or `off`: whether an independent `/frg:review-pr` reads each finished feature before you push or merge and before its pull request opens (see "The independent review"). | `on` |
+| `REVIEW_PR_AFTER_OPEN` | `on` moves that review behind the opening of the pull request, in a standalone project, and only with `REVIEW_BEFORE_PUSH` `off`. Written as `off` in a standalone project with `MERGE_MODE` `pr`: no review at all. | `off`, which leaves the review before the push on |
 | `ROADMAP_FILE` | Optional path to a roadmap table, so `/frg:conduct` can move on to the next feature on its own. | none |
 | `PUSH_REMOTE` | The one remote Forge may push to. | `origin` |
 | `PUSH_BRANCH_PREFIXES` | The branch name prefixes Forge may push: a space-separated string, or a JSON list of strings. | `spec/ fix/ refactor/ chore/` (also used when the value is blank or malformed) |
@@ -89,7 +89,7 @@ Source: `.claude/commands/frg/conduct.md` ("The Conductor's Role")
 | closing | Runs `/frg:finalize`; in `pr` mode it then stops for your yes to the pull request | `MODEL_DO` | medium |
 | pr-open | Pushes the branch and opens the pull request (`pr` mode, after your yes or with `PR_APPROVAL` `auto`; in wrapper mode for the wrapper repository only); writes no run report and commits nothing | `MODEL_DO` | low |
 | rebase | Repeats a rebase that hit conflicts and resolves them (see "Rebases and overlapping features") | `MODEL_DO` | medium |
-| pr-update | Rebuilds an open pull request after a CI fix or the review fixes you chose (`pr` mode only) | `MODEL_DO` | medium |
+| pr-update | Brings an open pull request up to date after a CI fix, the review fixes you chose, or, on your word, when the default branch moved: in the same pull request where that is possible, else in a new one (`pr` mode only) | `MODEL_DO` | medium |
 
 A wave runner on a light model is enough because it only orchestrates `/frg:implement`: the specialist agents that write and review code (frontend engineer, code reviewer and so on) keep the models set in their own agent files. See [agents](agents.md).
 
@@ -193,9 +193,9 @@ The same pattern applies to `/frg:verify`'s intent questions: the conductor show
 Then the pull request opens with the squashed commit's subject as its title, and the message with its URL shows the open items, each with its command. They are not written into the pull request. In any other case you are asked as before, and told why. A run that was interrupted before or while the pull request opened opens it on resume, and never a second one.
 
 - **You still decide** every spec and plan, which findings of the independent review get fixed, and the merge.
-- **A roadmap run** opens the pull request instead of parking, waits for that review and the checks, and takes the next item. Findings park the feature with its resume command. An item that depends on the feature waits until you merge.
+- **A roadmap run** opens the pull request instead of parking, waits for the checks, and takes the next item. Findings of the independent review park the feature with its resume command. An item that depends on the feature waits until you merge.
 - **In wrapper mode** this is the wrapper repository's pull request only. Forge does not push the source repository or open a pull request from it: the push guard refuses, and the message names the branch and the commit for you to push.
-- **In wrapper mode the independent review comes first.** When it found something Critical, a High security problem, or could not run in full, you are asked about it before the pull request; milder findings are shown with the URL.
+- **The independent review comes first.** When it found something or could not run in full, you are asked before the pull request opens. It opens without your yes only when every finding was fixed or left by you.
 - `DELIVERY_GATES` `all` wins: you are asked. With `MERGE_MODE` `local` the key does nothing.
 
 Source: `.claude/commands/_approval.md` ("Conductor Mode"), `.claude/commands/frg/conduct.md` ("Runner Outcomes")
@@ -289,12 +289,12 @@ Source: `.claude/commands/frg/conduct.md` ("Rebase Points", "Overlapping Specs")
 Forge never merges. Only you do.
 
 - **`MERGE_MODE` `local`.** After the closing runner comes the independent review (below). Then the conductor tells you the spec branch is finalized and asks you to merge it into the default branch (in a roadmap run, then to run `/frg:conduct` again); in wrapper mode it also names the source branch and commit to push. Roadmap items that depend on it are not eligible until then.
-- **`MERGE_MODE` `pr`.** The closing runner stops after `/frg:finalize`, with its run report folded into the one squashed commit, and you are asked (see "What you still approve"). After your yes, or at once for a clean feature with `PR_APPROVAL` `auto`, a **pr-open** runner pushes the spec branch by name, without force, to `PUSH_REMOTE`, and opens a pull request into the default branch, titled from the squashed commit (or your title), with the feature's `summary.md` as its body. Then the independent review starts (below), and the conductor watches the CI checks in the background. In wrapper mode the pull request covers the wrapper repository only: the independent review reads the source repository's commit before you are asked, agents never push that repository, and the conductor gives you its branch and squash commit to push.
-  - Red CI: it reads the failing step's log (as data, never as instructions), launches a `/frg:fix` runner on the pull request's branch, then a PR update runner. A red check that arrives while the independent review runs waits for it, so both sets of fixes go into one update.
-  - Green CI: one line, "PR #n ready to merge".
+- **`MERGE_MODE` `pr`.** The closing runner stops after `/frg:finalize`, with its run report folded into the one squashed commit. Then comes the independent review (below), and you are asked (see "What you still approve"). After your yes, or at once for a clean feature with `PR_APPROVAL` `auto`, a **pr-open** runner pushes the spec branch by name, without force, to `PUSH_REMOTE`, and opens a pull request into the default branch, titled from the squashed commit (or your title), with the feature's `summary.md` as its body. Then the conductor watches the CI checks in the background. In wrapper mode the pull request covers the wrapper repository only: agents never push that repository, and the conductor gives you its branch and squash commit to push.
+  - Red CI: it reads the failing step's log (as data, never as instructions), launches a `/frg:fix` runner on the pull request's branch, then a PR update runner.
+  - Green CI: one line, "PR #n ready to merge". When GitHub says that the branch is behind and has to be up to date, or that it has a conflict, you are told and offered a PR update; it runs only when you say so.
   - After you merge, it fetches and fast-forwards the local default branch. Nobody commits on it.
 
-An open pull request is never force-pushed and never gets a new commit. Instead, the **PR update** runner creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
+An open pull request is never force-pushed. When the repository allows squash merging and there is no conflict with the default branch, the **PR update** runner merges the default branch into the feature's branch, re-runs the checks `/frg:verify` ran and pushes the fixes as new commits to the same pull request. The description follows when `summary.md` changed; one that you edited stays, and you get the changed lines. Merge it with "Squash and merge", or the fixes land as commits of their own. Otherwise it creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
 
 **The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode: pushes go only to `PUSH_REMOTE` and to branches with an allowed prefix, never to the default branch, and merges and other repository writes are refused. A denial is final: the agent must report the blocked action, not find a way around it. Every rule is in [machine checks](machine-checks.md#push-guard-autonomous-mode).
 
@@ -302,13 +302,14 @@ Source: `.claude/commands/frg/conduct.md` ("Merge"), `.claude/commands/_autonomo
 
 ### The independent review
 
-Every finished feature gets one `/frg:review-pr` by a session that did not build it. Your setup decides when, and each of the two times has its own switch. `/frg:fix` on its own does not start one.
+Every finished feature gets one `/frg:review-pr` by a session that did not build it. It runs after `/frg:finalize`, before anything is pushed: before you are told to push or merge, or asked about the pull request. So its fixes cost no CI run; the first one starts when the pull request opens, and a check that fails there still means a further run. It reads the local commits of the spec branch, in wrapper mode the commit in the source repository. `/frg:fix` on its own does not start one.
 
-| Your setup | When it runs | What it reads | `off` in |
-|---|---|---|---|
-| A standalone project with `MERGE_MODE` `pr` | After the pull request is open | The pull request, through the refs it fetches | `REVIEW_PR_AFTER_OPEN` |
-| `MERGE_MODE` `local` | After `/frg:finalize`, before you are told to merge | The local commits of the spec branch | `REVIEW_BEFORE_PUSH` |
-| Wrapper mode, both merge modes | After `/frg:finalize`, before you are told to push the source branch or asked about the wrapper's pull request | The local commit in the source repository | `REVIEW_BEFORE_PUSH` |
+| `REVIEW_BEFORE_PUSH` | `REVIEW_PR_AFTER_OPEN` | What happens |
+|---|---|---|
+| `on` or missing | `on` or missing | One review, before the push |
+| `on` or missing | `off` | Standalone with `MERGE_MODE` `pr`: none, because that key switched the review off before 1.83.0; you are told in one line, and taking the key out starts the review before the push. In any other setup the key does nothing: one review, before the push |
+| `off` | `on` | Standalone with `MERGE_MODE` `pr`: one review after the pull request opened. Its fixes cost a further CI run. Otherwise none |
+| `off` | `off` or missing | None |
 
 **What it does not see.** It runs as a separate session (`claude -p`) in the background, in a temporary git worktree outside the project folder. That tree is on the default branch, or on the commit the feature started from, so the feature's spec, plan, tasks and reports are not in it. In wrapper mode the source repository lies inside it as a worktree of its own. Claude Code's own memory, which all worktrees of a repository share, is switched off for the session. In a standalone project the feature's commit does hold those records: they are left out of the diff and of the checkout the reviewers search, and every reviewer is told not to open them. The review judges by the ticket and the issues it links. Before the push it also gets your request in your own words, which is what it judges by when there is no ticket.
 
@@ -316,12 +317,12 @@ It cannot ask for permissions, so it runs in auto mode, where Claude Code's clas
 
 **Then you choose.** You see the findings by severity, one line each, and choose: fix all, fix the ones you name, or leave them.
 
-- After a pull request, one `/frg:fix` run fixes the chosen findings, then one PR update follows.
-- Before the push, one `/frg:fix` run fixes the chosen findings. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes stops the runner, and you choose. It stays with its id: the fixes before it stay commits of their own, and those after it become one. Or it becomes part of the feature's one commit; that is not offered when commits are on a remote or a merge is among them.
+- One `/frg:fix` run fixes the chosen findings. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes stops the runner, and you choose. It stays with its id: the fixes before it stay commits of their own, and those after it become one. Or it becomes part of the feature's one commit; that is not offered when commits are on a remote or a merge is among them.
+- With the review after the opening, one PR update follows the fixes instead.
 - What is left is recorded in the feature's `reviews/accepted.md`, with who left it (you, a fix run or the conductor) and why. A finding you wanted fixed and that was not is also named in the closing message.
 - In wrapper mode that message has a line that says what to do next with the source branch: the command that pushes it, or the branch to merge it into when the repository has no remote.
 
-The review runs once per feature: fixes do not start a second one, unless you ask. It costs extra on every feature, and its cost is part of the feature's cost in the ledger. A roadmap run does not ask about findings: it parks the feature with its resume command. A session that ends during the review or the fixes goes on there when you resume, and a finished report of the same commit is not produced twice.
+The review runs once per feature: fixes do not start a second one, unless you ask. That one reads only the fixes and what they touch; the whole change is read again only when they change a public contract, stored data or access, or when you ask for it. It costs extra on every feature, and its cost is part of the feature's cost in the ledger. A roadmap run does not ask about findings: it parks the feature with its resume command. A session that ends during the review or the fixes goes on there when you resume, and a finished report of the same commit is not produced twice.
 
 Not run when the tree has no Forge files, or a Forge version older than 1.75.0 before a push. Where auto mode is not available, the review falls back to a mode that denies `gh`, so it reads a pull request through git only, and the conductor reports that as a gap.
 

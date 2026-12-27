@@ -44,10 +44,10 @@ Do `_task-forming.md` to its end, with the plan file as the record. The way is n
 4. Commit. Launch `spec-reviewer` (`model`: `sonnet` when this session runs Opus, otherwise `opus`) and `security-reviewer` in one message (missing, or a `spec-reviewer` of the project's own: `general-purpose`). The prompt, with nothing added: "Read `.claude/commands/_light-plan.md` → "The Check" in full and do it. The plan: specs/<directory>/light-plan.md. The code: <Source Root>. You are the <ordinary reviewer | security reviewer>."
 5. Open the source of each finding before you act on it. Correct the plan where the finding is right; what `_task-forming.md` section 1 asks becomes a question. Each finding gets its line under Findings, what the answers to question 8 name one under At delivery. A reader that failed twice is a check that did not happen.
 6. **HARD GATE**: no code before the user's yes. **Next** names the approval. Two parts, in words:
-   - **What the user decides**, short: what is done and what it reaches, in which steps; what is not done, and what stays as it is today although the request touches it; what is given up, and what is hard to undo.
+   - **What the user decides**, short: what is done and what it reaches, in which steps; what is not done, and what stays as it is today although the request touches it or its like changes; what is given up, and what is hard to undo.
    - **Details** below, for whoever wants them: every assumption as a numbered list ("say the number to change one"); what gets no test; what only shows after delivery; new dependencies and kept copies, with the reason; findings you rejected, with the reason; a check that did not happen. An assumption that somebody will notice and that the user has not seen yet stands in the first part.
 
-   When the answer alters what is built, change the plan, have the two readers check that part ("Only: <the changed criteria and sections>") and show it again before a yes counts. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit; nothing is built.
+   When the answer alters what is built, change the plan, have the two readers check that part ("Only: <the changed criteria and sections>") and show it again before a yes counts. A yes confirms a Task that is `not confirmed yet` too: write it there. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit; nothing is built.
 
 ## Step 4: Build
 

@@ -22,7 +22,7 @@ The one report on what the code says about a request. **S** marks what the agent
 > Issue [KEY] — [title]:
 > [the issue's description from step 8, quoted the same way; omit these lines when no issue was read]
 >
-> Task, [confirmed by the user (<date>) | not confirmed, from the sources]:
+> Task, [not confirmed yet | confirmed by the user (<date>) | not confirmed, from the sources]:
 > [the retelling, then each question and answer word for word (`_task-forming.md` → "The Record")]
 
 **Depends on**:

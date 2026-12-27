@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""The constitution's code rules for a set of files (Forge-owned).
+"""The rules for a set of files: the constitution's code rules, then those of the area documents (Forge-owned).
 
-`constitution.md` stays the only source; this script copies sections of it, unchanged, for an agent's context.
+`constitution.md` and the documents under `docs/` stay the only source; this script copies sections of them, unchanged,
+for an agent's context.
 
     rules-for.py prompt   < an agent's prompt     the block for it
     rules-for.py select --files a.ts b/c.py       the same block for these files
-    rules-for.py section 4.2.1 ["Naming" ...]     print whole sections (number or title), subsections included
+    rules-for.py section 4.2.1 ["Naming" ...]     print whole sections (number or title), subsections included; the path
+                                                  of an area document prints its Rules
     rules-for.py index                            number, size, title and patterns of every section
     rules-for.py sizes [--files a.ts]             tokens the rules of each `Applies to:` pattern need, and what is over
                                                   the limit; first each code block that hides headings
@@ -19,16 +21,29 @@ Copied: every section with rules. Not copied, only named: chapter 1, the scaffol
 decisions, sections about the workflow only (commits, branches, releases) without an `Applies to:` line, appendices.
 
 The block holds at most --limit tokens (characters / 4; FORGE_RULES_TOKENS, default 16000). Over it, whole sections are
-chosen by priority and each one left out is named. Exit 0, or 2 with one line on stderr when the constitution cannot be
+chosen by priority and each one left out is named.
+
+After them come the `## Rules` sections of the area documents (`project-docs.py`: every document with the header except
+the overview and the architecture) whose **Sources** cover one of the files, and of those these sections link to. They
+have AREA_TOKENS of their own and what the constitution leaves of its limit; where it does not fit, whole documents are
+left out and named, those with fewer of the files first. Files that no such document covers are named too, tests apart.
+A project without area documents gets the constitution's block and nothing else. Exit 0, or 2 with one line on stderr when the constitution cannot be
 read.
 """
 import argparse
+import importlib
 import os
 import re
 import sys
 
 MARKER = "## Project rules (added by Forge from constitution.md)"
 DEFAULT_LIMIT = 16000
+AREA_TOKENS = 4000
+AREA_HEAD = """### Rules of the area documents
+
+Read from the code when each document was last checked, not confirmed by a person; the code may be newer. They say what \
+holds today: where your task does not ask for it, departing from one is a question to the user, not a violation.
+"""
 PART_CHARS = 9800  # a hook's additionalContext above 10,000 characters is replaced by a file path and a preview
 HEADING = re.compile(r"^(#{2,6})\s+(.*?)\s*#*\s*$")
 NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(.*)$")
@@ -304,22 +319,105 @@ def fill(ordered, limit):
     return included, [s for s in ordered if s not in included]
 
 
+class Areas:
+    """The rules of the area documents: `chosen` for the files, `every` one there is, the files `uncovered`, the
+    documents `unread` because they cannot be, and what `failed` for all of them."""
+
+    def __init__(self, chosen=(), every=(), uncovered=(), unread=(), failed=""):
+        self.chosen, self.every, self.uncovered = list(chosen), list(every), list(uncovered)
+        self.unread, self.failed = list(unread), failed
+
+
+def areas_for(root, paths):
+    """The rules of the area documents for these files. Whatever breaks here must not cost an agent the constitution."""
+    if not os.path.isdir(os.path.join(root, "docs")):
+        return Areas()
+    try:
+        folder = os.path.dirname(os.path.abspath(__file__))
+        if folder not in sys.path:
+            sys.path.insert(0, folder)
+        return read_areas(importlib.import_module("project-docs"), root, paths)
+    except Exception as error:
+        return Areas(failed=f"{type(error).__name__}: {error}")
+
+
+def read_areas(docs, root, paths):
+    project = docs.Project(root)
+    try:
+        documents, rules, links = project.areas(), {}, {}
+        project.source  # a wrong SOURCE_ROOT, also when no document needs it
+    except docs.DocsError:
+        if project.has_areas():
+            raise
+        return Areas()
+    for doc in documents:
+        body = next((s.body for s in docs.spec_refs.split_sections(doc.text) if s.title == "Rules"), [])
+        section = Section(4, "", "", doc.path, f"#### {doc.path}", len(rules))
+        # A byte that is no UTF-8 becomes a question mark: the block goes through JSON and other programs.
+        section.body = [line.rstrip("\r").encode("utf-8", "replace").decode("utf-8") for line in body]
+        if section.text().split("\n", 1)[1].strip() not in ("", docs.EMPTY_SECTION):
+            rules[doc.path] = section
+            links[doc.path] = [os.path.normpath(os.path.join(os.path.dirname(doc.path), target)).replace(os.sep, "/")
+                               for line in section.body for target in docs._LINK_RE.findall(line)]
+    again = {short for path in paths for short in candidate_paths(path, root)[1:]}  # a file named from both roots
+    named = {project.absolute(path): path for path in reversed(paths) if path not in again}
+    hits = {doc.path: [p for p in named.values() if project.touches(doc, p)] for doc in documents}
+    found = sorted((path for path in rules if hits[path]), key=lambda path: (-len(hits[path]), path))
+    found += dict.fromkeys(other for path in found for other in links[path] if other in rules and not hits[other])
+    covered = {p for some in hits.values() for p in some}
+    uncovered = [p for p in reversed(named.values()) if p not in covered and not p.endswith(".md")
+                 and not docs.comment_lint.TEST_PATH.search(p)] if documents else []
+    return Areas([rules[path] for path in found], rules.values(), uncovered, project.unread if documents else [])
+
+
+def named_some(paths, most=20):
+    return ", ".join(paths[:most]) + (f" and {len(paths) - most} more" if len(paths) > most else "")
+
+
+def area_lines(areas, paths, room, root):
+    """(the lines on the area documents for the head of the block, the documents whose rules follow the constitution's)."""
+    included, left = fill(areas.chosen, room)
+    lines = []
+    if areas.failed:
+        lines += ["", f"The rules of the area documents could not be read ({areas.failed}): look into `docs/` yourself."]
+    if areas.unread:
+        lines += ["", f"Area documents that could not be read, so their rules are missing here: {named_some(areas.unread)}."]
+    if included:
+        lines += ["", f"After the constitution's sections: the rules of {', '.join(s.title for s in included)}."]
+    if left:
+        lines += ["", f"Area documents left out for size. Read the rules of each whose files you change with `{command(root)} <document>`:"]
+        lines += [f"- {s.title} (about {s.tokens()} tokens)" for s in left]
+    if not paths and areas.every:
+        lines += ["", f"Rules of areas are in the documents below. Read those of the files you change with `{command(root)} <document>`: "
+                  + ", ".join(s.title for s in areas.every) + "."]
+    if areas.uncovered:
+        lines += ["", f"In no area document, so look for their rules in the code: {named_some(areas.uncovered)}."]
+    return lines, included
+
+
 def command(root):
     return 'python3 "%s" section' % os.path.join(root, "scripts", "forge", "rules-for.py")
 
 
-def render(sections, paths, limit, root):
+def area_room(sections, paths, limit):
+    """The tokens for the area documents: their own, and what the constitution leaves of its limit."""
+    return AREA_TOKENS + limit - sum(s.tokens() for s in select(sections, paths, limit)[0])
+
+
+def render(sections, paths, limit, root, areas=None, room=None):
+    areas = areas_for(root, paths) if areas is None else areas
+    told, documents = area_lines(areas, paths, area_room(sections, paths, limit) if room is None else room, root)
+    rules = [AREA_HEAD] + [s.text() for s in documents] if documents else []
     included, left, other = select(sections, paths, limit)
     if not included and not left and not (other and not paths):
-        return ""
+        return "\n".join([MARKER, *told, "", *rules]).rstrip() + "\n" if told else ""
     total = len(included) + len(left) + len(other)
     about = "copied for the files of this task" if paths else "the general ones: the task names no code file"
     lines = [MARKER, "",
              f"The constitution's own words, {about}. Included: {len(included)} of {total} sections with rules "
              f"({', '.join(s.ref() for s in included) or 'none'})."]
     if paths:
-        more = f" and {len(paths) - 20} more" if len(paths) > 20 else ""
-        lines += ["", f"Picked for: {', '.join(paths[:20])}{more}."]
+        lines += ["", f"Picked for: {named_some(paths)}."]
     if left:
         lines += ["", f"Left out for size. Read each one that your change touches with `{command(root)} <number>`:"]
         lines += [f"- {s.label()} (about {s.tokens()} tokens)" for s in left]
@@ -336,7 +434,7 @@ def render(sections, paths, limit, root):
     if pending:
         lines += ["", "Pending decisions are in constitution.md, " + ", ".join(s.label() for s in pending)
                   + " (not copied): read them before you decide something they may cover."]
-    lines += ["", ""] + [s.text() for s in included]
+    lines += told + ["", ""] + [s.text() for s in included] + rules
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -372,18 +470,24 @@ def split_parts(block, size=PART_CHARS):
 
 
 def parts_for(sections, paths, limit, root, count):
-    """The block in at most `count` parts: a limit larger than they carry is lowered until it fits."""
-    parts = split_parts(render(sections, paths, limit, root))
-    while len(parts) > count and limit > 1000:
-        limit -= 1000
-        parts = split_parts(render(sections, paths, limit, root))
+    """The block in at most `count` parts: a limit larger than they carry is lowered until it fits, first the room of the
+    area documents, then the constitution's."""
+    areas = areas_for(root, paths)
+    room = area_room(sections, paths, limit) if areas.chosen else 0
+    parts = split_parts(render(sections, paths, limit, root, areas, room))
+    while len(parts) > count and (room or limit > 1000):
+        if room:
+            room = max(0, room - 1000)
+        else:
+            limit -= 1000
+        parts = split_parts(render(sections, paths, limit, root, areas, room))
     if len(parts) > count:
         parts = parts[:count]
         parts[-1] += "(The rest did not fit: read `constitution.md`.)\n"
     return parts
 
 
-def sizes(sections, paths, limit):
+def sizes(sections, paths, limit, areas=Areas()):
     """Lines saying what the rules need: per pattern, or for the given files, and what the limit leaves out."""
     groups = [("these files", paths)] if paths else [("every file", [])]
     if not paths:
@@ -404,6 +508,14 @@ def sizes(sections, paths, limit):
         lines.append(f"{name}: {need} tokens, {over}")
     largest = sorted((s for s in sections if is_copied(s)), key=lambda s: -s.tokens())[:10]
     lines.append("largest: " + ", ".join(f"{s.ref()} {s.tokens()}" for s in largest))
+    if areas.failed or areas.unread:
+        lines.append(f"area documents: cannot be read: {areas.failed or ', '.join(areas.unread)}")
+    shown = areas.chosen if paths else sorted(areas.every, key=lambda s: -s.tokens())[:10]
+    if shown:
+        room = area_room(sections, paths, limit)
+        left = fill(shown, room)[1] if paths else [s for s in shown if s.tokens() > room]
+        lines.append(f"area documents, room {room}: " + ", ".join(f"{s.title} {s.tokens()}" for s in shown)
+                     + (f"; left out: {', '.join(s.title for s in left)}" if left else ""))
     return lines
 
 
@@ -424,6 +536,8 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args(argv)
     root = os.path.abspath(args.root)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")  # a name or a document may hold what this output cannot encode
     try:
         with open(os.path.join(root, "constitution.md"), encoding="utf-8") as handle:
             text = handle.read()
@@ -437,11 +551,13 @@ def main(argv=None):
         for section in sections:
             print(f"{section.ref()}\t{section.tokens()}\t{section.title}\t{', '.join(section.tags)}")
     elif args.mode == "sizes":
-        print("\n".join(hidden_headings(text) + sizes(sections, paths, limit)))
+        print("\n".join(hidden_headings(text) + sizes(sections, paths, limit, areas_for(root, paths))))
     elif args.mode == "section":
-        found = [s for n in args.numbers for s in under(sections, n)]
+        areas = areas_for(root, []) if any(n.endswith(".md") for n in args.numbers) else Areas()
+        found = [s for n in args.numbers for s in under(sections, n) + [s for s in areas.every if s.title == n]]
         if not found:
-            print(f"rules-for: no section {' '.join(args.numbers)}; see `rules-for.py index`", file=sys.stderr)
+            print(f"rules-for: no section {' '.join(args.numbers)}; see `rules-for.py index`"
+                  + (f"; area documents: {areas.failed}" if areas.failed else ""), file=sys.stderr)
             return 2
         print("\n".join(s.text() for s in found), end="")
     else:

@@ -1,6 +1,6 @@
 # /frg:finalize — Feature Finalization
 
-Writes the feature summary, generates feature documentation and squashes all WIP commits into a single clean commit. This is the last step before creating a PR.
+Writes the feature summary and its documentation and squashes all WIP commits into one. The last step before the PR.
 
 ## Usage
 ```
@@ -118,24 +118,22 @@ Records where each defect of this feature came from and which gate should have s
 
 Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
-**Baselines** (a catch-up: a structural spec lowers its baselines in its last task; any feature may lower one by accident): when the binding sets `ratchets`, run `python3 scripts/forge/ratchet.py check`; for each ratchet it reports `LOWER`, run `python3 scripts/forge/ratchet.py update <name>`. For each `GREW` that `review.md` lists as kept by the user's answer or as repetition in test files, write the new count into the baseline file by hand (the script never raises one) and name the reason in the commit message. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
+**Baselines**: run `python3 scripts/forge/ratchet.py check`; for each `LOWER`, `python3 scripts/forge/ratchet.py update <name>`. For each `GREW` that `review.md` lists as kept by the user's answer or as repetition in test files, write the new count into the baseline file by hand (no script raises one) and name the reason in the commit message; repetition that one shared helper would take out, as its finding says, is an open item too. Any other `GREW` keeps its baseline and is an open item. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
 
 ## PHASE 2: Feature Documentation
 
 Launch the **tech-writer** agent to bring `docs/` in line with the feature.
 
-Not installed: launch a `general-purpose` agent with the same prompt. The tech-writer runs on its own model; launch the substitute with the Agent tool's `model: sonnet`.
+Not installed: a `general-purpose` agent with the same prompt and the Agent tool's `model: sonnet`.
 
 Provide the agent with:
-1. The feature spec
-2. The feature's `plan.md` (architecture decisions and data flow; a change spec has none)
+1. The feature spec and `history.md`: the change was agreed in its criteria and decisions and in the answers there
+2. The feature's `plan.md` (a change spec has none)
 3. The changed files (Phase 1 step 4)
 4. The documents that cover them: the output of `python3 scripts/forge/project-docs.py index --for <changed files>` (wrapper mode: each path with its `SOURCE_ROOT/` prefix)
-5. Instruction: "Read `.claude/commands/_project-docs.md` whole first: it defines the structure of a document and how to finish one. Bring these documents in line with the feature, and create one for an area that has none, as its section 'A New Document' says. Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow."
+5. Instruction: "Read `.claude/commands/_project-docs.md` whole first. Bring these documents in line with the feature ('An Update After a Change') and create one for an area without ('A New Document'). Do not add doc comments to source files (correct one only if the feature made it wrong). Use the document-when/skip-when criteria from your workflow. Answer for each agreed rule ('The Report')."
 
-Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents").
-
-It may justify that no document is needed; those it stamped are still committed.
+Add only facts (`.claude/rules/forge.md` → "Prompts for Agents"). With its rule lines do what 'The Report' says under "What the session does". It may justify that no document is needed; those it stamped are still committed.
 
 If it and a resume (`.claude/rules/forge.md` → "Key Rules") fail, or it hits its context limit:
 ```
@@ -204,11 +202,11 @@ Tasks completed this session: 0
 - [the constraints that outlive this feature; omit the section if there are none]
 ```
 
-Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file (the template's `.gitignore` lists it): Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
+Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file: Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
 
 ## PHASE 4: Present Results
 
-**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phase 1.5, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against the code and documents as they are now and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report too.
+**Open items**: collect them from the `## For the register` sections of `specs/<directory>/runs/*.md`, the tasks' Completion Notes, `review.md`, `verification.md`, Phases 1.5 and 1.6, a runner's Phase 2, summary.md's "Values still to be given" and, for a runner, its Inputs. Check each against today's code and documents and drop what a later step fixed or made untrue; one line for the same item named twice. Drop nothing else, whatever its severity. A defect in older code ends with its command: `/frg:report-bug "<what is wrong>" --file <path>`, unless a file in `bugs/` already has it. A runner writes the list into its run report.
 
 **Clean** (a runner with `MERGE_MODE` `pr`): write `Clean: yes` or `Clean: no: <each reason>` into its report's `## Pull request` section. Clean is all of these; in doubt it is not:
 - `verification.md` says APPROVED, and `review.md` exists and its **Fix now** line is `none` (a report without the line: no Critical, no High security finding, no false sentence), and so is its **Ask** line.
@@ -229,6 +227,7 @@ In words (`.claude/rules/forge.md` → "Talking to the User"):
 **Checklists**: [items added / origins added per checklist, or "no escapes"]
 **Ratchets lowered**: [names, or "none"]
 **Structural follow-ups**: [summary.md's "Structural follow-ups", seam first, or "none"]
+**Rules in no document**: [what Phase 2 left, or omit the line]
 **Open items**: [one line each, defects in older code first, security and data before others, or none]
 **Session state**: [closed (no active feature) / skipped (no file) / skipped (autonomous runner)]
 **Pre-scaffolding notes left**: [the hits Phase 2.5 left, or omit the line]

@@ -130,7 +130,7 @@ class RareChanges(unittest.TestCase):
     def test_a_rule_that_may_be_due_reaches_the_final_report(self):
         command = read(REPO, ".claude", "commands", "frg", "finalize.md")
         self.assertIn("a rule may be due, an open item", command)
-        self.assertRegex(command, r"\*\*Open items\*\*: collect them from .*Phase 1\.5")
+        self.assertRegex(command, r"\*\*Open items\*\*: collect them from .*Phases 1\.5 and 1\.6")
 
     def test_no_text_sends_a_standing_rule_straight_into_the_two_files(self):
         for path in ((".claude", "storage-rules.md"), (".claude", "templates", "memory.template.md"),

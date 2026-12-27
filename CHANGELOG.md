@@ -5,6 +5,52 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.83.0] - 2026-12-27
+
+The independent review now comes before the pull request. Forge also asks its questions more clearly, and keeps your business rules in the documents of their area and gives them to the agents.
+
+**Changed default: the independent review runs before the pull request opens, in every project.** Until now a standalone project with `MERGE_MODE` `pr` got it after the opening, and each round of fixes cost a further CI run. Now the first CI run starts when the fixes are in. A check that fails in the pull request still means a further run. For most projects there is nothing to do:
+- **`REVIEW_PR_AFTER_OPEN` is `on` or missing**: one review, before the push. Never two, also when both keys are `on`, as the setup wizard wrote them.
+- **You want it after the opening, as before**: set `REVIEW_BEFORE_PUSH` to `off` and `REVIEW_PR_AFTER_OPEN` to `on`. The second key now counts as `off` when it is missing.
+- **You had switched it off with `REVIEW_PR_AFTER_OPEN` `off`**: such a project still gets no review and is told so in one line. Take the key out to get the review before the push.
+- **`PR_APPROVAL` `auto`**: the pull request opens unasked only when every finding of this review was fixed or left by you. Otherwise you are asked first; this now holds in wrapper projects too.
+
+**After the update**: do the steps that `update.sh` lists at the end, close the open sessions and start new ones.
+
+**Known limits**
+- The script sees that every changed file was answered for, not that the answer is true. A writer can still answer for a file it did not open.
+- The parts of the pull request update that need GitHub were not run live. The git commands were, on test repositories.
+- The answer for each rule at the close was tried live once, on the light path, and not in `/frg:finalize` and `/frg:fix`.
+
+### Questions to you
+- **One question in a message, in your language and in the words of the product.** File names and internal terms stay out, unless the question is about them.
+- **The size and the way of a task are asked last**, after everything else is clear.
+- **A design source that your request or project names is read before the first question.** Where it differs from the request, you hear of it.
+- **Each option is compared with what was found and what you already answered** before the question is sent.
+- **A place that stays as it is, although it does the same as a changed one, is named to you**, with what follows from leaving it.
+- **The task counts as confirmed only after your answer.**
+
+### Business rules in the documents
+- **The Rules section of an area's document holds its business rules**: one sentence each, with the place in the code that decides it. When that file changes, the document counts as stale.
+- **Agents that write or review code get these rules when they start**, after the rules of the constitution, for the files they work on. An agent now starts with at most about 20,000 tokens of rules, before it was 16,000.
+- **At the close of a feature, a light task or a fix, each agreed rule gets an answer**: the line of the document that says it, or why it is in none. What is left is named to you, also in conductor mode.
+- **`/frg:refresh-docs` no longer passes over changed files.** A script lists them, also those that no document covers, and compares the list with the answers of the writers. When you limit the run to some documents, the other files are still read, and a rule found there is named to you.
+
+### Repeated test code and baselines
+- **A rule of your project that names test code can now be stricter than Forge.** Without one, repeated test code stays a Warning. The general rule against copies does not count here.
+- **Repeated test code that raised a count is fixed in the review** when one shared helper removes it. If it is still there at the close, the baseline is raised, so that the next feature is not blamed, and you see it as an open item.
+
+### Pull requests and the second review
+- **Fixes for an open pull request, for example after a failed check, go into that pull request** when the repository allows squash merging and there is no conflict with the default branch. Merge it with "Squash and merge". Otherwise a new pull request replaces it, as before.
+- **The update takes in the default branch first**, then runs the checks. When only the default branch moved, you are asked before anything is done.
+- **A description that you edited stays**; you get the changed lines.
+- **A second independent review, when you ask for one, reads only the fixes.** The whole change is read again when the fixes touch a public contract, stored data or access, when there were several rounds of fixes, or when you ask for it.
+
+### For existing projects
+- **Only documents in Forge's structure give their rules to the agents.** `/frg:refresh-docs --convert` rewrites older ones after asking you.
+- **Read the Rules sections once.** They say what the code does, so a mistake in the code stands there as a rule.
+- Template version: 1.82.0 → 1.83.0
+
 ## [1.82.0] - 2026-12-27
 
 A task now runs in one session. You name it; an agent reads the code; Forge asks what only you can decide, one question at a time, tells the task back and recommends a way; you say yes to one page; then it builds, reviews and reports. The long way over spec, plan and task list stays for very large work, for work that runs while nobody is there, and whenever you ask for it.

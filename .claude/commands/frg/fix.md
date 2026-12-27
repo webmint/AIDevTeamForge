@@ -283,6 +283,7 @@ If the input was a bug file (1.0) that is not `Fixed` yet:
 **Tests**: [the fix's test in [file] / none — [reason]; qa: no gap / added [file]]
 
 **Documentation**: [updated [document] / none — justification / at `/frg:finalize`]
+**Rules in no document**: [what `_fix-docs.md` left, or omit the line]
 
 **Commit**: `fix([area]): [description]`
 ```

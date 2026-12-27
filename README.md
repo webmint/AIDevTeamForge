@@ -85,14 +85,14 @@ Choose "Conductor" in `/frg:setup-wizard` (its default). Then the full path runs
 /frg:conduct                          # resume, or take the next roadmap item
 ```
 
-You approve every spec, every plan and the pull request before it opens (`PR_APPROVAL: "auto"` opens it without asking when the review and the verification passed); an independent `/frg:review-pr` runs in a separate session after it opens (before you push, in a wrapper project or without pull requests), and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
+You approve every spec, every plan and the pull request before it opens (`PR_APPROVAL: "auto"` opens it without asking when the review and the verification passed); an independent `/frg:review-pr` runs in a separate session before that, when nothing is pushed yet, and you choose which of its findings to fix. Otherwise it asks only when it cannot decide (a product question, credentials, the same blocker three times). One session works on one task; open another session (`claude -w <name>`) for a second. A hook limits pushes to feature branches; only you merge. Commands you type, such as `/frg:decompose` or `/frg:audit`, run as usual. "Manual" in the wizard keeps every step by hand.
 
 ## What keeps the quality up
 
 - **Automatic checks**: type check, lint and affected tests after every task, the build and the full test suite once per wave. Failures go to a repair agent (up to 3 tries).
 - **Code review per task** on the full path, with a recorded review; a task cannot be committed without it. A light task is reviewed whole at its end.
 - **No code before your yes** in a light task: a hook refuses it.
-- **Rules that arrive**: an agent that writes or reviews code starts with the constitution's rules for its files.
+- **Rules that arrive**: an agent that writes or reviews code starts with the rules of the constitution and of the area documents for its files.
 - **Independent gates**: a fresh agent reviews each spec, plan and task list against `.claude/checklists/`.
 - **Reuse check**: agents look for existing code before writing new code; a duplicate is a Critical review finding.
 - **Test rules**: every test must fail if the feature were broken.

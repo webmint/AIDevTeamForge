@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Rules delivery (Forge-owned hook on PreToolUse Agent, SubagentStart, PostToolUse Agent and PostToolBatch).
 
-A writer or reviewer agent starts with the constitution's rules for the files its prompt names already in its context,
-so it does not depend on the agent opening `constitution.md`. The hook changes no tool input and takes no permission
+A writer or reviewer agent starts with the constitution's rules for the files its prompt names, and those of the area
+documents (`rules-for.py`), already in its context, so it does not depend on the agent opening them. The hook changes no tool input and takes no permission
 decision: the user's permission rules and auto mode judge every launch as before.
 
     rules-inject.py record   PreToolUse: notes the files an agent's prompt names (SubagentStart gets no prompt)

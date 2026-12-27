@@ -81,6 +81,13 @@ class RulesInjectTest(unittest.TestCase):
             self.assertIn("RULE-LINE", self.start(agent, agent_id=agent))
             self.assertIsNone(self.start(agent, part=2, agent_id=agent))
 
+    def test_the_rules_of_the_area_documents_come_along(self):
+        write(os.path.join(self.proj, "docs", "api", "orders.md"),
+              "# Orders\n\n**Covers**: orders\n**Sources**: `apps/api/`\n**Entry points**: none\n\n## Rules\n\n- AREA-LINE\n")
+        self.launch()
+        said = self.start()
+        self.assertLess(said.index("RULE-LINE"), said.index("AREA-LINE"))
+
     def test_other_agents_get_nothing(self):
         for agent in ("ac-verifier", "tech-writer", "general-purpose", "Explore", "../x"):
             self.launch(agent)

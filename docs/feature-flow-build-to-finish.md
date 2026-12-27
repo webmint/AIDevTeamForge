@@ -99,7 +99,7 @@ Each command check runs through `scripts/forge/gate.sh`, which keeps the full ou
 
 - a list of the new exports in the diff. The reviewer is told not to trust the implementer's "Reuse check" lines and to search for duplicates itself; a duplicate of existing code is Critical;
 - the "Existing types" rules, so it checks every type the diff adds, inline ones included;
-- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it, or a Warning when all the copies lie in test files;
+- the groups of copied logic the task added or changed. Each is Critical unless the plan decided it, or a Warning when all the copies lie in test files and no rule of your project that names test code is stricter;
 - one line for each suppression (a lint disable, a type ignore) the task keeps, with the error the check gives without it. A suppression with no such line is a Warning ([machine checks](machine-checks.md#ratchetpy-and-count-toolspy));
 - the comment lint output. Each blocking line is Critical unless the reviewer marks it a false positive with a reason, which goes into the Completion Notes.
 
@@ -281,7 +281,7 @@ Source: `.claude/commands/frg/verify.md`, `.claude/commands/_verify-issues.md`, 
 
 **Structural hand-off.** When the project uses ratchets, any count the feature lowered gets its baseline lowered and committed, so the gain cannot be lost later. The hub edits and copies that `/frg:review` left undecided are in the summary's structural follow-ups.
 
-**Feature documentation.** The tech-writer agent brings the documents that cover the changed files in line with the feature, or writes one for a new area, in the [document structure](setup-and-configuration.md#the-structure-of-a-document); a script checks the result. It does not add comments to source files; a doc comment the feature made wrong is corrected, checked and committed with the docs. It documents the whole feature, with the fixes made on the way; `/frg:fix` writes no docs before this point. It runs on its own model (`sonnet`); the model choices are in [agents](agents.md#model-tiers). If it decides no docs are needed (an internal refactoring, for example), that is accepted. If it fails, finalize warns and goes on.
+**Feature documentation.** The tech-writer agent brings the documents that cover the changed files in line with the feature, or writes one for a new area, in the [document structure](setup-and-configuration.md#the-structure-of-a-document); a script checks the result. It does not add comments to source files; a doc comment the feature made wrong is corrected, checked and committed with the docs. It documents the whole feature, with the fixes made on the way; `/frg:fix` writes no docs before this point. It runs on its own model (`sonnet`); the model choices are in [agents](agents.md#model-tiers). If it decides no docs are needed (an internal refactoring, for example), that is accepted. If it fails, finalize warns and goes on. For every rule agreed in the spec and your answers it says which line of a document now holds it; a rule that ends up in none is named to you at the end, with the reason and the document it belongs to.
 
 **Pre-scaffolding notes.** On a new project, setup leaves placeholder text marked "update after scaffolding" in `CLAUDE.md`, the config and the agents. If this feature created what a placeholder describes (a real command, a real path), the placeholder is replaced with the real value; the rest are listed in the final report.
 
