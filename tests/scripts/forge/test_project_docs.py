@@ -170,8 +170,11 @@ class RuleSources(Case):
                         "- `src/auth/` never imports `src/cart/cart.ts`", "- Money: [cart](cart.md)")
         self.write("docs/features/cart.md", "# Cart\n")
         self.assertEqual(self.run_docs("stamp", DOC)[0], 0)
-        self.with_rules("- A limit — `src/cart/cart.ts:1`")
-        self.assertIn("no source: src/cart/cart.ts", self.run_docs("check")[1])
+        for place in ("`src/cart/cart.ts:1`", "`cart` (`cart.ts`)"):
+            self.with_rules("- A limit — " + place)
+            self.assertIn("no source: " + place.split("`")[-2].split(":")[0], self.run_docs("check")[1])
+        self.with_rules("- A name is trimmed — `login` (`service.ts`), `gone` (`gone.ts`)")
+        self.assertNotIn("no source", self.run_docs("check")[1])
 
     def test_what_a_rule_names_is_not_called_unread(self):
         self.with_rules("- A name is trimmed — `login` (`src/auth/service.ts`)")

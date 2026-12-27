@@ -575,9 +575,13 @@ class Project:
                 cited = _PATH_RE.match(content.strip())
                 path = cited.group("path") if cited else ""
                 of_symbol = i and line[code[i - 1][1]:start] == " ("
-                full = self.locate(path) if path and (of_symbol or cited.group("start")) else None
-                if full and os.path.isfile(full) and not full.endswith(".md") and not inside(full, sources):
-                    found.setdefault(full, f"{doc.path}:{number}: no source: {path} decides a rule; add it to **Sources**")
+                if not path or path.endswith(".md") or not (of_symbol or cited.group("start")):
+                    continue
+                full = self.locate(path)
+                files = {full} if full else self._by_name.get(path, set())  # a name without its folder: any file called so
+                files = [file for file in files if os.path.isfile(file)]
+                if files and not any(inside(file, sources) for file in files):
+                    found.setdefault(path, f"{doc.path}:{number}: no source: {path} decides a rule; add it to **Sources**")
         return list(found.values())
 
     # -- what a document covers
