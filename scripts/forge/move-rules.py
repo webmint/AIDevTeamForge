@@ -570,6 +570,9 @@ def show(project, plan: Plan) -> int:
     for block in plan.blocks:
         if block.kind == "heading" and str(block.line) in plan.drops:
             print(f"- a heading leaves and stands nowhere, {CONSTITUTION}:{block.line}: {' '.join([block.pieces[0].text, *block.pieces[0].tags])} ({plan.drops[str(block.line)]})")
+    names = collections.Counter(tag for move in every for piece in move.pieces for tag in piece.tags if re.fullmatch(r"\[[\w-]+\]", tag))
+    if names:
+        print("- tags that are only a name are not taken over: " + ", ".join(f"{tag} {count}x" for tag, count in names.items()))
     titles = rule_text.content(" ".join(re.findall(r"\*\*([^*]+)\*\*", " ".join(move.words for move in every))))
     terms = [str(block.line) for block in chapter(plan.blocks) if block.kind == "row" and block.pieces and block.pieces[0].address not in taken
              and titles & rule_text.content(block.pieces[0].text.split(";")[0].split(": ", 1)[-1])]
