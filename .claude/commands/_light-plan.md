@@ -24,13 +24,13 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 > <the request word for word, the issue's text and what it refers to included; every line after `> `>
 
 ## Task
-<the retelling> — <confirmed by the user (<date>) | confirmed with the plan>
+<the retelling, copied> — <confirmed by the user (<date>) | confirmed with the plan>
 
 ## Facts
 - <what the design hangs on and you have read yourself> (<file:line>); the rest: `research-report.md`
 
 ## Answers
-- Q-1 <question> — <the answer in the user's words> (<date>)
+- Q-1 <the question with its options, copied> — <the answer, copied> (<date>)
 
 ## Assumptions
 1. <what is shown, not asked (`_task-forming.md` section 1)> — <why; what the user would notice if it were otherwise; a rule from the code with its `file:line`>
