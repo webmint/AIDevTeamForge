@@ -26,7 +26,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 ## Task
 > <the retelling, copied; every line after `> `>
 
-<confirmed by the user (<date>) | confirmed with the plan>
+<not confirmed yet | confirmed by the user (<date>), only after the answer>
 
 ## Facts
 - <what the design hangs on and you have read yourself> (<file:line>); the rest: `research-report.md`
@@ -76,7 +76,7 @@ You check a plan before code is written. You did not write it. Change no file; r
 
 1. Everything the ticket, the task and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for.
 2. Each fact is true: open its `file:line`.
-3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md` is in it or out of scope, each line of its What Stops It is settled in Task or Answers, and each Open Point marked `check in the plan` is answered. After each step the whole works.
+3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md`, and each place the report names that shows or does the same as a changed one, is in it or named by itself out of scope (an answer settles only the places its question named), each line of its What Stops It is settled in Task or Answers, and each Open Point marked `check in the plan` is answered. After each step the whole works.
 4. Search the plan for decisions that Task and Answers do not contain. Read `.claude/commands/_task-forming.md` section 1, it sorts them: one that is asked and that nothing settles is a finding, also under Assumptions; one that is shown is a finding only when it does not stand there.
 5. Each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. What does the user then see, what does the client still send, and what is lost or doubled? A protection elsewhere counts only when you have followed it that far.
 6. Each criterion's test would fail if the criterion were broken; `.claude/commands/_test-rules.md` → "What gets a test" and "The real boundary" hold.
