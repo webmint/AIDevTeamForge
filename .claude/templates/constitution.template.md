@@ -163,7 +163,7 @@ _It contains the recommended directory structure, initial file setup, and bootst
 `**Format**: 2` above means that every rule of the project has this form (`python3 scripts/forge/rules-for.py check`):
 
 ```
-- **R-57.** [convention] <the rule, one or two sentences that say it without the lines around them>
+- **R-57.** [convention] <the rule, clear without the lines around it>
   - <an exception, a case or a part>
   <an example or a table, only when the rule is unclear without it>
 ```
