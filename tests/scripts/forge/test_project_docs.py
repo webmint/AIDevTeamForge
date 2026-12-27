@@ -389,7 +389,7 @@ class Answered(Case):
         code, out = self.answered(f"file: src/auth/service.ts | {DOC}:17\nfile: src/auth/old.ts, src/cart/tax.ts | nothing\n",
                                   "- `file: src/cart/cart.ts | belongs to docs/cart.md: a cart holds one kind of thing`\nfile: `src/cart/a b.ts` | nothing: a test value\n")
         self.assertEqual(code, 0, out)
-        self.assertEqual(out, "For the user:\n- src/cart/cart.ts: a cart holds one kind of thing (belongs to docs/cart.md)\n"
+        self.assertEqual(out, "For the user:\n- a cart holds one kind of thing (belongs to docs/cart.md): src/cart/cart.ts\n"
                               "project-docs: 5 files, 0 to go back, 1 for the user; whether an answer is true is not checked\n")
 
     def test_what_goes_back(self):
@@ -412,7 +412,9 @@ class Answered(Case):
     def test_two_rules_of_one_file_and_a_later_correction(self):
         rest = "file: src/auth/service.ts, src/auth/old.ts, src/cart/tax.ts, src/cart/a b.ts | nothing\n"
         code, out = self.answered(rest + "file: src/cart/cart.ts | belongs to docs/cart.md: one\nfile: src/cart/cart.ts | belongs to docs/cart.md: two\n")
-        self.assertEqual((code, out.count("- src/cart/cart.ts: ")), (0, 2))
+        self.assertEqual((code, out.count(": src/cart/cart.ts\n")), (0, 2))
+        code, out = self.answered(rest.replace(", src/cart/tax.ts", "") + "file: src/cart/cart.ts, src/cart/tax.ts | belongs to docs/cart.md (not in this run): one\n")
+        self.assertIn("- one (belongs to docs/cart.md): src/cart/cart.ts, src/cart/tax.ts\nproject-docs: 5 files, 0 to go back, 1 for the user", out)
         code, out = self.answered("file: src/cart/cart.ts | not read: late\n" + rest, "file: src/cart/cart.ts | nothing\n")
         self.assertEqual(code, 0, "a real answer replaces `not read`: " + out)
 

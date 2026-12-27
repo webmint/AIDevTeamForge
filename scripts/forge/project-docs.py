@@ -262,7 +262,7 @@ def deciding(line: str) -> List[Tuple[str, bool]]:
 
 _LISTED_RE = re.compile(r"- (.+?)(?:: (?:new|changed|deleted|uncommitted)\b.*| \| beside sources of: .*)?$")
 _ANSWER_RE = re.compile(r"\s*(?:[-*] )?`?file: (.+?) \| (.+?)`?\s*$")
-_BELONGS_RE = re.compile(r"belongs to (no document|\S+\.md)`?(?::\s*(.+))?$")
+_BELONGS_RE = re.compile(r"belongs to (no document|\S+\.md)`?(?:\s*\([^)]*\))?(?::\s*(.+))?$")
 _CITED_RE = re.compile(r"(\S+\.md):((?:\d+(?:-\d+)?(?:,\s*)?)+)")
 
 
@@ -959,13 +959,14 @@ def answered(project: Project, source: str, reports: List[str]) -> int:
             meant = [name] if name in files else [file for file in files if file.endswith("/" + name)]
             if len(meant) == 1:  # a shortened path counts when only one file of the list ends so
                 answers.setdefault(meant[0], []).append(found.group(2).strip())
-    back, for_user = [], []
+    back: List[str] = []
+    rules: Dict[str, List[str]] = {}  # one line per rule, however many files it comes from
     for path in files:
         given = [answer for answer in answers.get(path, ()) if not answer.startswith("not read")] or answers.get(path, ["no answer"])
         for answer in given:
             belongs = _BELONGS_RE.match(answer)
             if belongs and belongs.group(2) and belongs.group(1) not in documents:
-                for_user.append(f"- {path}: {belongs.group(2)} (belongs to {belongs.group(1)})")
+                rules.setdefault(f"- {belongs.group(2)} (belongs to {belongs.group(1)})", []).append(path)
             elif belongs and belongs.group(2):
                 back.append(f"- {path}: belongs to {belongs.group(1)}, a document of this run: {belongs.group(2)}")
             elif belongs:
@@ -976,6 +977,7 @@ def answered(project: Project, source: str, reports: List[str]) -> int:
                 back.append(f"- {path}: {answer}")
             elif not re.match(r"nothing\b", answer):
                 back.append(f"- {path}: unclear answer: {answer}")
+    for_user = [f"{rule}: {', '.join(paths)}" for rule, paths in rules.items()]
     for title, lines in (("Back to the writer:", back), ("For the user:", for_user)):
         if lines:
             print("\n".join([title, *lines]))
