@@ -5,6 +5,38 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.85.0] - 2026-12-28
+
+A light task can no longer be closed without its final review and its checks unless the report says why, and the rules of a large project can reach only the files they are for.
+
+**After the update**: `update.sh` names the new permission rules once, for you to take or leave. When your constitution is large, run `/frg:constitute applies-to`.
+
+**Known limits**
+- The close of a light task was tried live on one small project, with a review and with a skipped one. The script does not know which checks your project needs, nor whether a reason given for a missing one is true.
+- **`/frg:fix` can still be closed without its review.** The review of a fix leaves no record that a script could check.
+- `/frg:constitute applies-to` was tried live, twice, on one large constitution. The words stayed the same, but most sections there mix rules for everything with rules for one folder, so only three could get a line, and files of the user interface got no fewer rules. Both proposals also left out a few files that a rule may concern, among them configuration files. Read what each line does not reach before you say yes.
+- The new form of a rule was tried live on one small new project.
+- The permission rules match the text of a call and are no security boundary.
+
+### Added
+- **The squash of a light task asks for evidence.** The final review has to cover the code as it stands, and a check has to have passed on it, none failed. What could not run, or what you did not want, passes with a line in the summary, which the report repeats. The message says what is missing and what to do.
+- **`/frg:constitute applies-to`** proposes for an existing constitution, in any form, which sections are for which files (`Applies to:`), shows what each kind of file would no longer get, and after your yes adds these lines. A script proves that every other byte stayed. `rules-for.py check`, and `/frg:light` once per task, say when no section has such a line and the rules are large.
+- **One form for a rule in new constitutions**: one list item with an id that stays, `- **R-57.** ...`, and all that belongs to it indented below. `rules-for.py check` finds what breaks the form. A constitution you have keeps its form, works as before and is not converted.
+
+### Changed
+- **New projects: Claude does not read `.env` files** (examples such as `.env.example` stay readable), **a force push asks first**, and the MCP servers that start without a question are named instead of all of `.mcp.json`.
+- `spec-reviewer` has no tool to edit files or to start agents; it still writes its report.
+- `/frg:light` runs the checks of a step in one command and sets no timer beside an agent.
+- `/frg:constitute` no longer asks for a code example for every rule.
+- Template version: 1.84.1 → 1.85.0
+
+### Fixed
+- The texts said that Claude Code always stops a background command when an agent hands back. That holds only for an agent started in the foreground; otherwise the command runs on.
+
+### For existing projects
+- Your `settings.json` keeps its servers and permissions. The update names what new projects get, with the names of your own servers.
+- A light task begun before the update may have to run its review or its checks once more, because the older records do not say which code they saw.
+
 ## [1.84.1] - 2026-12-27
 
 The rules in your team's `AGENTS.md` reach Claude in a project with Forge, and Forge's MCP servers start in fixed versions.
