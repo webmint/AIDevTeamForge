@@ -327,6 +327,12 @@ class ConfirmedRules(RulesCase):
             code, out, _ = self.asked()
             self.assertEqual(code, 0, out)
 
+    def test_a_note_behind_the_document_is_no_mistake(self):
+        self.write("constitution.md", "## 5. Domain\n\n| Term | Meaning |\n|---|---|\n| cart | A cart is kept for a day. |\n")
+        self.agreed("- drop, `constitution.md` (glossary row)", "  - today: A cart is kept for a day.")
+        code, out, _ = self.asked()
+        self.assertEqual(code, 0, out)
+
     def test_the_mark_is_no_part_of_the_agreed_words(self):
         self.agreed(f"- add, `{DOC}`", "  - new: [confirmed] A name is short")
         code, out, _ = self.asked()
