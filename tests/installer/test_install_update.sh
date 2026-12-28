@@ -130,11 +130,17 @@ echo '{"enableAllProjectMcpServers": true}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/offer.txt" 2>&1
 check "they are offered once only" 'grep -q "Dry run complete" "$WORK/offer.txt" && ! grep -q "NEW DEFAULTS" "$WORK/offer.txt"'
 cp "$WORK/version" "$P2/.claude/template-version"; cp "$WORK/mcp.json" "$P2/.mcp.json"
+echo 1.85.0 > "$P2/.claude/template-version"
 for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000"}}'; do
   echo "$s" > "$P2/.claude/settings.json"
   "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
   check "no suggestion beside an own limit: $s" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
 done
+check "a stop of the project's own that no longer stops is named" 'grep -q "CONTEXT LIMIT  .claude/settings.json sets FORGE_CONTEXT_STOP or FORGE_CONTEXT_WARN" "$WORK/own-limit.txt"'
+echo '{"autoCompactWindow": 400000, "env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "it is not named beside autoCompactWindow" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
+cp "$WORK/version" "$P2/.claude/template-version"
 # the old wizard's 1M answer, in either settings file, as a number or with a suffix; an own limit in the local file counts too
 echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 for v in 1000000 1M 400k; do

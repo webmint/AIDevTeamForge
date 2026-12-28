@@ -174,9 +174,22 @@ class LimitsAreVisibleAndOneFixScope(unittest.TestCase):
         self.assertRegex(security, r"The callers that bring outside input .*More than 20: choose as for a directory; the rest go under \"Not Checked\"")
         self.assertIn("name those you did not read", security)
 
-    def test_the_conductor_uses_the_guards_phase_boundary(self):
-        self.assertIn("from its `phase boundary` on", read(COMMANDS, "frg", "conduct.md"))
-        self.assertIn("`phase boundary` number", read(COMMANDS, "_autonomous-mode.md"))
+    def test_the_context_stops_a_run_only_where_compaction_is_switched_off(self):
+        conduct = read(COMMANDS, "frg", "conduct.md").split("## Context Limit")[1].split("\n## ")[0]
+        self.assertIn("Never ask the user to compact or clear", conduct)
+        self.assertIn("wind down or to stop** (only where compaction is switched off)", conduct)
+        batch = read(COMMANDS, "_multi-task-continuation.md").split("**Context health**")[1].split("**Loop back**")[0]
+        self.assertIn("never pause for the context", batch)
+        self.assertLess(batch.index("Only where that is switched off"), batch.index("pause execution"))
+
+    def test_a_batch_goes_on_from_its_files_after_a_compaction(self):
+        state = read(COMMANDS, "_context-maintenance.md")
+        self.assertIn("- Run: /frg:implement [the batch's argument as given", state)
+        self.assertIn("the task just completed joins that line", state)
+        with open(os.path.join(COMMANDS, "..", "rules", "forge.md"), encoding="utf-8") as handle:
+            after = handle.read().split("### After a Compaction")[1].split("\n### ")[0]
+        self.assertIn("`.claude/session-state.md`, whose **Run** line is the run's argument", after)
+        self.assertIn("its ledger, `.claude/delivery-status.md`", after)
 
 
 if __name__ == "__main__":

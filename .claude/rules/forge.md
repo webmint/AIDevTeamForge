@@ -86,12 +86,13 @@ The commands keep it: `/frg:implement` after each task, `/frg:fix` at its end, `
 This applies while a Forge command is still running; a command that stopped and told the user how to resume waits for that command. A compaction replaces what you read with a summary. Before the next step:
 - re-read the files that step tells you to read (its `_*.md` parts, checklists, `.claude/storage-rules.md`); a phase runner also re-reads `.claude/commands/_autonomous-mode.md`;
 - running `/frg:implement` or `/frg:fix`: re-read `.claude/wip.md` if it exists; a marker that names another command is not yours, leave it (`_recovery.md`);
+- running `/frg:implement` for several tasks: also `.claude/session-state.md`, whose **Run** line is the run's argument; running `/frg:conduct`: its ledger, `.claude/delivery-status.md`;
 - running `/frg:light`: its "Going on";
 - unless the command's full text appears after the summary, re-read it from `.claude/commands/frg/<name>.md` at the project root and continue at the step you were at, not from its start.
 
 ### Context Guard
 
-For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures its context and stays silent in subagents. At 187k tokens it asks you to wind down (finish the current task, start nothing new); at 212k it asks you to stop at the nearest safe point and have the user run `/compact` (the conductor: `/clear`, then resume from its ledger). A light task is never stopped: its page holds the state and Claude Code compacts by itself; the hook then says to bring the page up to date. A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
+For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolUse) measures its context and stays silent in subagents. From 212k tokens on it asks you to write what stands only in the conversation into the files the work goes on from, and to work on: Claude Code compacts by itself. Do not stop for the context, and do not ask the user for `/compact` or a new session. Only where that compaction is switched off does it ask you to wind down (187k: finish the current task, start nothing new) and to stop at the nearest safe point (212k). A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
 
 ### Crash Recovery
 

@@ -330,13 +330,11 @@ Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.
 
 ## Context limits of the main session
 
-The conductor session can still fill up over several features. The context guard hook reports its size after every tool call:
+The conductor session fills up over several features. Claude Code compacts it by itself; runners that work meanwhile go on, and the conductor continues from its ledger and never asks you to compact or clear. Shortly before, the context guard (see [machine checks](machine-checks.md#context-guard)) tells it to bring the ledger up to date.
 
-- At the **wind-down** message (see [machine checks](machine-checks.md#context-guard) for the thresholds), the conductor finishes the current phase and starts nothing new.
-- At the **stop** message, it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- At every phase boundary it also measures the size itself, and at the guard's phase boundary or above acts as on the stop message: the wind-down number, but at most 250k tokens unless the project set `FORGE_CONTEXT_WARN` or `FORGE_CONTEXT_STOP`.
+After a compaction, the conductor re-reads its ledger and the phase table before launching the next runner. The rule "After a Compaction" in `.claude/rules/forge.md` has it re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
 
-After a compaction, the conductor re-reads the phase table before launching the next runner. The rule "After a Compaction" in `.claude/rules/forge.md` has the conductor re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
+Only where you switched Claude Code's own compaction off does the guard say to wind down (the conductor finishes the current phase and starts nothing new) and then to stop: the last runner returned and its output is committed, the exact next command is in the ledger's "Current" line, and you are told: "Context limit reached — clear the context, then resume with: /frg:conduct".
 
 Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 

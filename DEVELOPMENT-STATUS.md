@@ -106,7 +106,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `tools/merge_derived.py` merges agents and `CLAUDE.md`, `tools/move_forge_rules.py` takes Forge's rules out of an older project's `CLAUDE.md`, and `tools/finish_update.py` writes what an update leaves to a person; all are called by `update.sh`.
 
 ### Hooks (`.claude/hooks/forge/`)
-- `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window); a light task is told to update its page instead.
+- `context-guard.py` has the session write its state into files from 212k tokens on (85 % of a 250k window); it warns at 187k and stops at 212k only where Claude Code's own compaction is switched off.
 - `task-review-guard.py` refuses a task's completing commit without a review of its final code, and a light task's commit of code before the user's yes.
 - `push-guard.py` limits pushes in autonomous mode; when it fails there, the command is refused.
 - `nested-wait-guard.py`, the hand-back guard, refuses an agent that a runner starts in the background, and a runner's hand-back while a background command of its own runs.

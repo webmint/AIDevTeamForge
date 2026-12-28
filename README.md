@@ -98,7 +98,7 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 - **Test rules**: every test must fail if the feature were broken.
 - **Constitution**: project rules checked before every task.
 - **Comment truth**: comments and docs that the change made false are reported.
-- **Context guard**: long batches pause safely before Claude's context fills up; a light task goes on by itself.
+- **Context guard**: before Claude Code compacts a long session, the state of the work is written into files, and the work goes on by itself.
 
 ## Where things are saved
 

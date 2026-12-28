@@ -12,9 +12,7 @@ Context from the caller: the current feature directory, the task number and titl
 
 ## Update Session State
 
-FULLY OVERWRITE `.claude/session-state.md` with the following template. This is a fixed-size sliding window — never append, always overwrite completely; only a `Batch gate pending:` line is carried over, under "Progress", until a gate has passed. The file must not exceed ~40 lines / ~800 tokens.
-
-When writing session-state.md, the "Tasks completed this session" counter counts the tasks this conversation completed for the current feature since it began or, after a compaction, since then. It starts at 1 for the first task of a conversation, the first after a compaction, and a changed feature: a count left by an earlier session says nothing about this one's context.
+FULLY OVERWRITE `.claude/session-state.md` with the following template. This is a fixed-size sliding window — never append, always overwrite completely; only a `Batch gate pending:` line is carried over, under "Progress", until a gate has passed. In a batch, the task just completed joins that line (write it when there is none): after a compaction it says what the next gate covers. The file must not exceed ~40 lines / ~800 tokens.
 
 ```
 <!-- This file is a fixed-size sliding window. Always fully overwritten, never appended. Max ~40 lines. -->
@@ -24,10 +22,8 @@ Last updated after Task [N]: [Title]
 ## Current Feature
 [<KEY|NNN>-feature-name]
 
-## Session Stats
-Tasks completed this session: [N]
-
 ## Progress
+- Run: /frg:implement [the batch's argument as given; a single task: no line]
 - Last completed: Task [N] — [title]
 - Next pending: Task [N] — [title] (ready | blocked by Task [N])
 - Tasks remaining in feature: [count]
@@ -56,7 +52,7 @@ After writing session-state.md, verify its line count. If over 40 lines, trim ol
 If `.claude/session-state.md` exists, update it to reflect the fix. FULLY OVERWRITE the file:
 
 1. Read the current session-state.md
-2. "Tasks completed this session": count the fix as a task, as above (when Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is)
+2. When Current Feature is "None active" after `/frg:finalize`, keep its "Open Follow-ups" section as it is
 3. Update "Last completed" to reference this bug fix (use the commit message as the title)
 4. Update "Files Modified Recently" with the files changed in this fix
 
@@ -64,10 +60,10 @@ Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Fi
 
 ## Context Health Check
 
-A batch with another task after this one skips this section: `/frg:implement` 5.3 pauses by itself when the context is nearly full. Otherwise recommend a compaction, and leave the choice to the user, when a `CONTEXT GUARD` message appeared since this task started; without the guard (`.claude/hooks/forge/context-guard.py` is not installed), when the "Tasks completed this session" count is 6 or more:
+A batch with another task after this one skips this section (`/frg:implement` 5.3). Otherwise recommend a compaction, and leave the choice to the user, only when a `CONTEXT GUARD` message said to wind down or to stop since this task started; it does so where Claude Code's own compaction is switched off:
 
 ```
-🔴 Context maintenance: [the guard's message in a few words, or: N tasks completed this session]. Recommended before continuing:
+🔴 Context maintenance: [the guard's message in a few words]. Recommended before continuing:
 
 [the command below]
 ```
