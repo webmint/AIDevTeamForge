@@ -876,7 +876,7 @@ if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/set
   if version_lt "$TARGET_VERSION" 1.86.0; then advise "$window_hint"; else info "$window_hint"; fi
 fi
 # A stop of the project's own that the window beside it takes away since 1.86.0: said once.
-if version_lt "$TARGET_VERSION" 1.86.0 && cat "$TARGET_DIR/.claude/settings.json" "$TARGET_DIR/.claude/settings.local.json" 2>/dev/null \
+if version_lt "$TARGET_VERSION" 1.86.0 && { cat "$TARGET_DIR/.claude/settings.json" "$TARGET_DIR/.claude/settings.local.json" 2>/dev/null || true; } \
     | jq -se 'any(.[]; has("autoCompactWindow")) and any(.[]; .env // {} | has("FORGE_CONTEXT_STOP") or has("FORGE_CONTEXT_WARN"))' >/dev/null 2>&1; then
   advise "CONTEXT LIMIT  the project sets \"autoCompactWindow\" and a FORGE_CONTEXT_STOP or FORGE_CONTEXT_WARN. Since 1.86.0 a session with that window is no longer stopped: the stop value only says from where on Claude is told to write its state down. To keep the stop, take \"autoCompactWindow\" out"
 fi

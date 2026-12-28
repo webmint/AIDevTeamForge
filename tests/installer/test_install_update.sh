@@ -140,6 +140,9 @@ check "a stop of the project's own without a window still stops: nothing is said
 echo '{"autoCompactWindow": 400000}' > "$P2/.claude/settings.json"; echo '{"env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.local.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
 check "a stop that the window beside it takes away is named" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && grep -q "CONTEXT LIMIT.*no longer stopped" "$WORK/own-limit.txt"'
+rm -f "$P2/.claude/settings.local.json"; echo '{"autoCompactWindow": 400000, "env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "it is named without a settings.local.json too" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && grep -q "CONTEXT LIMIT.*no longer stopped" "$WORK/own-limit.txt"'
 echo 1.86.0 > "$P2/.claude/template-version"
 "$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
 check "it is named once only" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
