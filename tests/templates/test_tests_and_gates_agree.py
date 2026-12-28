@@ -233,7 +233,8 @@ class AFixIsClosedWithItsReview(unittest.TestCase):
         fix = read(COMMANDS, "frg", "fix.md")
         self.assertIn("`<RECORD>` yes (without a marker: no)", fix)
         self.assertRegex(line(read(COMMANDS, "_code-review.md"), "10. **Record**"), r"for `/frg:fix` a block in `\.claude/wip\.md` with the reviewed commit")
-        self.assertRegex(fix, r"inputs 1, 2, 3, 5 and 10; a finding is repaired once and confirmed by the checks, then `python3 scripts/forge/task-review\.py repair`")
+        self.assertRegex(fix, r"inputs 1, 2, 3, 5 and 10; a finding is repaired once and confirmed by the checks, then `python3 scripts/forge/task-review\.py repair`; "
+                         r"after a BLOCK in its place the line `- Code review: <what blocked, how it was repaired>` under `## Checks not run`")
         self.assertIn("Then `python3 scripts/forge/task-review.py repair`", read(COMMANDS, "_fix-docs.md"))
 
     def test_a_refused_squash_is_answered_and_a_reason_reaches_the_report(self):

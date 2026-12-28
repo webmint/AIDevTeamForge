@@ -223,7 +223,7 @@ The agent checks that the regression test would fail without the fix (read again
 
 If it added or changed a test: write `Re-review pending: since <HEAD>` into the marker unless the line is there, add the files to `<SCOPE>`, run `_implement-pipeline.md` → "WIP Commit" (`tests`) and the "Verify" checks.
 
-With that line there, the one re-review (`_code-review.md`) runs now. Phase 6 repaired no Critical: over these tests alone, inputs 1, 2, 3, 5 and 10; a finding is repaired once and confirmed by the checks, then `python3 scripts/forge/task-review.py repair`. Then take the line out.
+With that line there, the one re-review (`_code-review.md`) runs now. Phase 6 repaired no Critical: over these tests alone, inputs 1, 2, 3, 5 and 10; a finding is repaired once and confirmed by the checks, then `python3 scripts/forge/task-review.py repair`; after a BLOCK in its place the line `- Code review: <what blocked, how it was repaired>` under `## Checks not run` in the marker. Then take the line out.
 
 **Change:** it also checks that the tests asserting Now were updated and that After's test names the After behaviour.
 
@@ -243,7 +243,7 @@ A ratchet grew by a copy or suppression the user keeps: write the new count into
 ```
 python3 scripts/forge/wip-commits.py squash workspace --wip -m "fix([area]): [concise description of what was fixed]"
 ```
-`cannot be closed yet`: the last review does not cover the code, or a check failed or did not run on it. Do what its lines say, then run it again. Only what cannot run, or what the user said is not wanted, gets the line it names instead, with the true reason, under `## Checks not run` in the marker. It leaves commits that are on a remote as they are: say so in the report. Any other exit 1: nothing was changed; show its lines and stop, with the marker in place. Exit 2 (git failed): the same, with its message. A commit it names that the user says belongs to the fix: again with `--all`. Autonomous mode: STOP 5.
+`cannot be closed yet`: the last review does not cover the code, a check failed or did not run on it, or code is not committed. Do what its lines say, then run it again. Only what cannot run, or what the user said is not wanted, gets the line it names instead, with the true reason, under `## Checks not run` in the marker. It leaves commits that are on a remote as they are: say so in the report. Any other exit 1: nothing was changed; show its lines and stop, with the marker in place. Exit 2 (git failed): the same, with its message. A commit it names that the user says belongs to the fix: again with `--all`. Autonomous mode: STOP 5.
 
 Follow the **Commit Convention** section in CLAUDE.md (format and attribution rules).
 
