@@ -3,7 +3,9 @@ task-review.py writes into the marker, the runs of gate.sh). Every legitimate wa
 
 Run: python3 tests/scripts/forge/test_fix_close.py
 """
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -61,6 +63,22 @@ class Run(Fixture):
         out = super().refused("the fix cannot be closed yet. Nothing was changed.", *says)
         self.assertTrue(os.path.exists(os.path.join(self.root, MARKER)))
         return out
+
+    def claimed_as_named(self):
+        """The names in the refusal are the ones that `claim --user` takes."""
+        self.gate("fix-types")
+        self.record()
+        self.write("src/b.ts", "the user's\n")
+        self.write("src/a.ts", "the user's, meanwhile\n")  # a file of the fix
+        names = re.search(r"changed, but not committed: (.+?)\. The squash", self.refused("claim --user")).group(1).split(", ")
+        self.assertEqual(len(names), 2)
+        done = subprocess.run([sys.executable, "scripts/forge/wip-commits.py", "claim", "--user", *names], cwd=self.root,
+                              capture_output=True, text=True, env=ENV)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        out = self.closes()
+        self.assertIn("under Not checked:\n- ", out)
+        self.assertRegex(out, r"(?m)^- \S*src/a\.ts: changed by the user meanwhile and left uncommitted\. The commit holds the version of the fix")
+        self.assertNotIn("src/b.ts", out)  # not in the commit
 
     def closes(self):
         for name in ("workspace", *(["source"] if self.code != self.root else [])):
@@ -197,12 +215,12 @@ class FixClose(Run):
         self.write("src/needed.ts", "new\n")
         self.gate("fix-types")
         self.record()
-        self.refused("changed, but not committed: src/needed.ts.", "claim --user")
+        self.refused(f"changed, but not committed: {inside}src/needed.ts.", "claim --user")
         self.commit("[WIP] Fix: total \u2014 tests")
         self.refused("changed after the last code review: src/needed.ts")
         self.record()
         self.write("src/a.ts", "the user's, meanwhile\n")  # a file of the fix
-        self.refused("changed, but not committed: src/a.ts.")
+        self.refused(f"changed, but not committed: {inside}src/a.ts.")
         done = subprocess.run([sys.executable, "scripts/forge/wip-commits.py", "claim", "--user", f"{inside}src/a.ts"], cwd=self.root,
                               capture_output=True, text=True, env=ENV)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -211,10 +229,12 @@ class FixClose(Run):
             self.assertEqual(handle.read(), "the user's, meanwhile\n")
         self.assertEqual(self.git("show", "HEAD:src/a.ts"), "fixed")
 
+    test_claimed = Run.claimed_as_named
+
     def test_a_fix_that_was_never_committed_is_not_closed_as_empty(self):
         self.git("revert", "--no-edit", "HEAD")
         self.write("src/a.ts", "fixed\n")
-        self.refused("changed, but not committed: src/a.ts.")
+        self.refused("changed, but not committed: ", "src/a.ts. The squash")
 
     def test_ignored_files_documents_and_records_may_stay_uncommitted(self):
         self.gate("fix-types")
@@ -308,6 +328,27 @@ class AProjectInAFolder(Run):
         self.record()
         self.write("src/theirs.ts", "theirs again\n")
         self.closes()
+
+    test_claimed = Run.claimed_as_named
+
+
+class TheSourceIsAFolderOfTheSameRepository(Run):
+    def setUp(self):
+        super().setUp()
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "part"}), self.root)
+        self.write("part/src/a.ts", "one\n", self.root)
+        self.commit("a part")
+        self.start()
+        self.code = os.path.join(self.root, "part")
+        self.write("src/a.ts", "fixed\n")
+        self.git("commit", "-qam", "[WIP] Fix: total \u2014 fix applied")
+
+    def closes(self):
+        code, out = self.run_it()
+        self.assertEqual(code, 0, out)
+        return out
+
+    test_claimed = Run.claimed_as_named
 
 
 if __name__ == "__main__":

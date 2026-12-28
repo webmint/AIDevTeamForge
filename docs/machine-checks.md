@@ -490,7 +490,7 @@ The script does not know which checks your project needs, only which ran and how
 
 `wip-commits.py squash --wip` refuses a run of `/frg:fix` in the same way, in both repositories of a wrapper project, and changes nothing. The kind of fix makes no difference: one bug, several findings or different behaviour, attended or autonomous. Three things are asked of the product code:
 
-- It is committed, except your files: those changed before the fix, and those you say are yours (`wip-commits.py claim --user <files>`, also a file of the fix that you changed meanwhile). They stay as they are.
+- It is committed, except your files: those changed before the fix, and those you say are yours (`wip-commits.py claim --user <files>`, also a file of the fix that you changed meanwhile). They stay as they are. Where the commit holds the fix's version of such a file, the report says so under **Not checked**. In a wrapper project a source file that you change between the two squashes cannot be claimed: stash or commit it.
 - The last code review recorded in `.claude/wip.md` saw it and does not block. Warnings that you continue past do not stop it. After a repair that needs no second review, and after a doc comment corrected by the tech-writer, `/frg:fix` records with `task-review.py repair` that the checks confirmed the change.
 - At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the checkpoint failed at its last run. The rules for names, folders, branches and worktrees are those of a light task.
 

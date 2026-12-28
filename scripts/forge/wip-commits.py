@@ -883,7 +883,7 @@ def fix_close(project: str, path: str) -> List[str]:
     def theirs(names: List[str]) -> Set[str]:
         return {name for name in names if inside + name in users}
 
-    lacks = light_step.not_committed(project, theirs, "`python3 scripts/forge/wip-commits.py claim --user <the files>`")
+    lacks = light_step.not_committed(project, theirs, "`python3 scripts/forge/wip-commits.py claim --user <the files>`", repo.inside + inside)
     records = [f":(exclude){name}" for name in code_state.RECORDS] if os.path.samefile(code, project) else []
     if not git_read.changed_paths(code, base, "HEAD", "--", ".", *records):
         return lacks
@@ -913,6 +913,18 @@ def fix_close(project: str, path: str) -> List[str]:
     began = top.ask("log", "-1", "--format=%at", marker.points["workspace"].commit)
     start = datetime.datetime.fromtimestamp(int(began), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if began else ""
     return lacks + light_step.checks_lack(project, base, start, theirs, said, place, '`_implement-pipeline.md`, "Verify",')[0]
+
+
+def users_versions(project: str, path: str) -> str:
+    """The line about files that the fix committed and that the user changed since."""
+    code_state = importlib.import_module("code-state")
+    marker, repo = read_marker(path), repositories(project)[-1]
+    base, code = base_of(repo, marker.points[repo.name]), quality_profile.source_root(project)
+    users, inside = users_files(repo, marker.before), git_read.text(code, "rev-parse", "--show-prefix").strip()
+    committed = git_read.changed_paths(code, base, "HEAD")
+    names = [repo.inside + inside + name for name in code_state.uncommitted(project) if name in committed and inside + name in users]
+    return f"- {', '.join(names)}: changed by the user meanwhile and left uncommitted. The commit holds the version of the fix; the checks may " \
+           "have seen the user's." if names else ""
 
 
 def fix_words(path: str) -> str:
@@ -989,7 +1001,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 raise Stop([f"problem: {'the fix' if args.wip else f'the light task specs/{owner}'} cannot be closed yet. Nothing was changed.", *(f"  - {line}" for line in lacks),
                             f"  {'Then' if args.wip else 'Commit what you add, then'} run the command again. Such a line stands in the report to the user too."])
             print(squash(repo, span, args.message, owner))
-            words = fix_words(path) if args.wip else ""
+            words = "\n".join(filter(None, (fix_words(path), users_versions(project, path)))) if args.wip else ""
             if words:
                 print(f"say in the report to the user, under Not checked:\n{words}")
         return 0

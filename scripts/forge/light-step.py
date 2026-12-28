@@ -389,12 +389,12 @@ def unnamed(names: List[str], texts: List[str], root: str) -> List[str]:
     return names
 
 
-def not_committed(project: str, theirs: "Callable[[List[str]], set[str]]", claim: str) -> List[str]:
+def not_committed(project: str, theirs: "Callable[[List[str]], set[str]]", claim: str, folder: str = "") -> List[str]:
     """What the close lacks when product files are not committed: the checks ran with them, the commit would not hold them. `theirs`:
-    which of these files are the user's; `claim`: how a file is said to be."""
+    which of these files are the user's; `claim`: how a file is said to be; `folder`: what stands before a name there."""
     names = code_state.uncommitted(project)
     names = sorted(set(names) - theirs(names))
-    shown = ", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
+    shown = ", ".join(folder + name for name in names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
     return [f"changed, but not committed: {shown}. The squash leaves them out, while the checks run with them. Part of the work: commit them. "
             f"Made by a check or a tool: take them back, or have .gitignore cover them. The user's, or you do not know: ask; theirs: {claim}"] if names else []
 
