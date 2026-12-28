@@ -77,7 +77,7 @@ class ContextGuardTest(unittest.TestCase):
     def test_counts_latest_main_session_turn_and_skips_sidechains(self):
         path = self.transcript([assistant(1000), assistant(5000), assistant(99999, sidechain=True),
                                 {"type": "user", "message": {"content": "x"}}])
-        self.assertEqual(guard.last_sizes(path)[0], 5000)
+        self.assertEqual(guard.context_tokens(path), 5000)
 
     def test_default_window_thresholds(self):
         with Env(**CLEAN):
@@ -132,11 +132,11 @@ class ContextGuardTest(unittest.TestCase):
     def test_the_size_from_before_a_compaction_does_not_count(self):
         boundary = {"type": "system", "subtype": "compact_boundary", "isSidechain": False}
         path = self.transcript([assistant(300_000), boundary, {"type": "user", "message": {"content": "summary"}}])
-        self.assertEqual(guard.last_sizes(path)[0], 0)
+        self.assertEqual(guard.context_tokens(path), 0)
         self.assertEqual(self.run_hook(path), (0, ""))
-        self.assertEqual(guard.last_sizes(self.transcript([assistant(300_000), boundary, assistant(40_000)])), (40_000, 0))
+        self.assertEqual(guard.context_tokens(self.transcript([assistant(300_000), boundary, assistant(40_000)])), 40_000)
         side = dict(boundary, isSidechain=True)
-        self.assertEqual(guard.last_sizes(self.transcript([assistant(300_000), side])), (300_000, 0))
+        self.assertEqual(guard.context_tokens(self.transcript([assistant(300_000), side])), 300_000)
 
     def test_silent_below_warn(self):
         code, out = self.run_hook(self.transcript([assistant(10_000)]))
@@ -191,23 +191,36 @@ class ContextGuardTest(unittest.TestCase):
         self.assertIn("(stop at 300k)", self.run_hook(self.transcript([assistant(300_000)]), FORGE_CONTEXT_STOP=300_000)[1])
 
     def test_the_note_comes_once_per_step_and_again_after_a_compaction(self):
-        def told(*sizes):
-            return bool(self.run_hook(self.transcript([assistant(size) for size in sizes]), window=285_000)[1])
-        self.assertTrue(told(211_000, 213_000))
-        self.assertFalse(told(213_000, 216_000))
-        self.assertTrue(told(216_000, 221_000))
-        self.assertFalse(told(221_000, 229_999))
-        boundary = {"type": "system", "subtype": "compact_boundary", "isSidechain": False}
-        self.assertTrue(self.run_hook(self.transcript([assistant(214_000), boundary, assistant(215_000)]), window=285_000)[1])
+        entries = []
 
-    def test_several_records_of_one_turn_are_one_turn(self):
-        def turn(tokens, name):
-            entry = assistant(tokens)
-            entry["message"]["id"] = name
-            return entry
-        path = self.transcript([turn(209_000, "m1"), turn(214_000, "m2"), turn(214_000, "m2")])
-        self.assertEqual(guard.last_sizes(path), (214_000, 209_000))
-        self.assertTrue(self.run_hook(path, window=285_000)[1])
+        def told(tokens):
+            """One more turn; what the hook adds goes into the transcript, as Claude Code records it."""
+            entries.append(assistant(tokens))
+            out = self.run_hook(self.transcript(entries), window=285_000)[1]
+            if out:
+                text = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+                entries.append({"type": "attachment", "isSidechain": False, "attachment": {"type": "hook_additional_context", "content": [text]}})
+            return bool(out)
+        self.assertEqual([told(size) for size in (211_000, 213_000, 213_000, 216_000, 221_000, 221_000, 229_000, 245_000)],
+                         [False, True, False, False, True, False, False, True])  # the same size twice: the transcript lags a turn behind
+        entries.append({"type": "system", "subtype": "compact_boundary", "isSidechain": False})
+        self.assertEqual([told(size) for size in (214_000, 215_000)], [True, False])
+
+    def test_only_what_the_hook_added_counts_as_a_note(self):
+        quoted = {"type": "user", "message": {"content": "CONTEXT GUARD: main-session context ~213k tokens now"}}
+        self.assertTrue(self.run_hook(self.transcript([quoted, assistant(214_000)]), window=285_000)[1])
+
+    def test_a_stop_is_repeated_as_long_as_it_holds(self):
+        note = {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["CONTEXT GUARD: main-session context ~300k tokens (stop at 212k)."]}}
+        self.assertIn("STOP", self.run_hook(self.transcript([assistant(300_000), note, assistant(300_000)]))[1])
+
+    def test_it_runs_once_per_turn(self):
+        with open(os.path.join(os.path.dirname(HOOK), "settings-hooks.json"), encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]
+        events = [event for event, groups in hooks.items() for group in groups for h in group["hooks"] if "context-guard.py" in h["command"]]
+        self.assertEqual(events, ["PostToolBatch"])  # PostToolUse runs once for each of several parallel calls
+        out = json.loads(self.run_hook(self.transcript([assistant(300_000)]))[1])
+        self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "PostToolBatch")
 
     def test_the_report_says_which_of_the_two_holds(self):
         with tempfile.TemporaryDirectory() as config:

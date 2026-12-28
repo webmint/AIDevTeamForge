@@ -10,16 +10,6 @@
             "timeout": 15
           }
         ]
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/context-guard.py\" 2>/dev/null || true",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "SubagentStart": [
@@ -110,6 +100,11 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" done || exit 0",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/context-guard.py\" 2>/dev/null || true",
+            "timeout": 10
           }
         ]
       }
@@ -120,7 +115,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"$FORGE_PUSH_GUARD\" = 1 ] || { [ \"$FORGE_PUSH_GUARD\" != 0 ] && LC_ALL=C tr -d \"[:space:]\" 2>/dev/null < \"$CLAUDE_PROJECT_DIR/.claude/project-config.json\" | LC_ALL=C grep -qi '\"DELIVERY_MODE\":\"autonomous\"'; }; then python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/push-guard.py\"; code=$?; [ $code -ne 0 ] || exit 0; [ $code -eq 2 ] || echo \"push guard: it could not check this command (the error is above), so in autonomous mode nothing is run. Stop and tell the user: it needs python3, the files of .claude/hooks/forge/ and a valid .claude/project-config.json.\" >&2; exit 2; fi",
+            "command": "if [ \"$FORGE_PUSH_GUARD\" = 1 ] || { [ \"$FORGE_PUSH_GUARD\" != 0 ] && LC_ALL=C tr -d \"[:space:]\" 2>/dev/null < \"$CLAUDE_PROJECT_DIR/.claude/project-config.json\" | LC_ALL=C grep -qi '\"DELIVERY_MODE\":\"autonomous\"'; }; then f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/push-guard.py\"; python3 \"$f\"; code=$?; [ $code -ne 0 ] || exit 0; { [ $code -eq 2 ] && [ -r \"$f\" ]; } || echo \"push guard: it could not check this command (the error is above), so in autonomous mode nothing is run. Stop and tell the user: it needs python3, the files of .claude/hooks/forge/ and a valid .claude/project-config.json.\" >&2; exit 2; fi",
             "timeout": 10
           }
         ]

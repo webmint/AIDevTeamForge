@@ -716,7 +716,7 @@ class RegistrationTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         hook = found[0]
         self.assertEqual(hook["type"], "command")
-        self.assertIn('python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/forge/push-guard.py"', hook["command"])
+        self.assertIn('"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/push-guard.py"', hook["command"])
         self.assertEqual(hook["timeout"], 10)
         self.assertLess(guard.DEADLINE, hook["timeout"])
         self.assertNotIn("onFailure", hook)  # it would block an interactive project at the timeout
@@ -778,7 +778,8 @@ class HookEntryTest(unittest.TestCase):
             code, err = self.run_entry(self.PUSH)
             self.assertEqual(code, 2, raw)
         self.config(b'{"DELIVERY_MODE": "autonomous"}')
-        self.assertEqual(self.run_entry(self.PUSH)[1][:16], "push guard [G1]:")
+        refusal = self.run_entry(self.PUSH)[1]
+        self.assertEqual((refusal[:16], len(refusal.splitlines())), ("push guard [G1]:", 1))
         self.assertEqual(self.run_entry(), (0, ""))
 
     def test_autonomous_a_failure_blocks(self):
@@ -788,7 +789,7 @@ class HookEntryTest(unittest.TestCase):
                 breaks()
                 code, err = self.run_entry(**env)
                 self.assertEqual(code, 2)
-                self.assertTrue(err.strip())
+                self.assertIn("push guard: it could not check this command", err)
         self.assertIn("can't open file", err)  # Python's own exit code 2
 
     def test_autonomous_a_damaged_config_blocks(self):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Context guard (PostToolUse hook, Forge-owned).
+"""Context guard (PostToolBatch hook, Forge-owned): runs once per turn, however many tools it called in parallel.
 
 Reads the hook payload from stdin, finds the latest main-session (non-sidechain)
 assistant message in the transcript, and estimates the current context size from
@@ -12,7 +12,7 @@ Where Claude Code compacts by itself and a compaction window is set (compaction_
 threshold on, but at least COMPACTION_MARGIN below that window, it says: write what stands only in this conversation into the
 files the work goes on from, and work on. Said once per STEP tokens.
 
-Everywhere else nothing would keep the session near Forge's window, or compact it at all. There, after every tool call:
+Everywhere else nothing would keep the session near Forge's window, or compact it at all. There, after every turn with tool calls:
 - >= warn (default 75 % of the window): wind down: finish the current task or command, start nothing new
   (.claude/commands/_multi-task-continuation.md, step c, "Context health");
 - >= stop (default 85 %): stop at the nearest safe point.
@@ -42,7 +42,7 @@ import os
 import re
 import sys
 import time
-from typing import Callable, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from light_task import open_page  # noqa: E402  (sibling module; path set above)
@@ -82,35 +82,52 @@ def phase_boundary() -> int:
     return warn if own else min(warn, PHASE_BOUNDARY)
 
 
-def last_sizes(transcript_path: str) -> Tuple[int, int]:
-    """The context sizes of the latest main-session assistant turn and of the one before it, 0 for each that is missing.
-
-    Nothing before a compaction counts. The records of one turn share a message id.
-    """
+def tail(transcript_path: str) -> List[bytes]:
+    """The last lines of the transcript, newest first."""
     size = os.path.getsize(transcript_path)
     with open(transcript_path, "rb") as f:
         f.seek(max(0, size - TAIL_BYTES))
-        lines = f.read().splitlines()
-    latest, turn = 0, None
-    for raw in reversed(lines):
+        return f.read().splitlines()[::-1]
+
+
+def context_tokens(transcript_path: str) -> int:
+    """Return the context size of the latest main-session assistant turn, or 0 (also when none followed a compaction)."""
+    for raw in tail(transcript_path):
         try:
             entry = json.loads(raw)
         except ValueError:
             continue
         if entry.get("subtype") == "compact_boundary" and not entry.get("isSidechain"):
-            break
+            return 0
         message = entry.get("message")
         if entry.get("type") != "assistant" or entry.get("isSidechain") or not isinstance(message, dict):
             continue
         usage = message.get("usage")
-        if not isinstance(usage, dict) or (latest and turn and message.get("id") == turn):
+        if not isinstance(usage, dict):
             continue
         keys = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
-        tokens = sum(int(usage.get(k) or 0) for k in keys)
-        if latest:
-            return latest, tokens
-        latest, turn = tokens, message.get("id")
-    return latest, 0
+        return sum(int(usage.get(k) or 0) for k in keys)
+    return 0
+
+
+def last_note(transcript_path: str) -> int:
+    """The size that the last note since the last compaction named, 0 without one. Claude Code records in the transcript
+    what a hook added. The size one turn before would not do: the transcript can lag a turn behind the hook."""
+    for raw in tail(transcript_path):
+        if b"compact_boundary" not in raw and b"CONTEXT GUARD" not in raw:
+            continue
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        if entry.get("subtype") == "compact_boundary" and not entry.get("isSidechain"):
+            return 0
+        attachment = entry.get("attachment")
+        if isinstance(attachment, dict) and attachment.get("type") == "hook_additional_context":
+            named = re.search(r"CONTEXT GUARD: main-session context ~(\d+)k", str(attachment.get("content")))
+            if named:
+                return int(named.group(1)) * 1000
+    return 0
 
 
 def newest_transcript() -> Optional[str]:
@@ -137,7 +154,7 @@ def report() -> int:
     if not path:
         print("context-guard: no transcript found for this project")
         return 1
-    tokens = last_sizes(path)[0]
+    tokens = context_tokens(path)
     if not tokens:
         print("context-guard: no usage entry in %s (a new session, or one just compacted)" % os.path.basename(path))
         return 1
@@ -201,20 +218,18 @@ def state_message(tokens: int, page: Optional[Tuple[str, str, str]] = None) -> d
                  "run, the documents of any other command. Without a command under way there is nothing to write. Then work on.")
     text = ("CONTEXT GUARD: main-session context ~%dk tokens now (void after a compaction); Claude Code compacts it by itself soon. %s "
             "Do not stop, and do not ask the user for /compact or a new session." % (round(tokens / 1000), write))
-    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+    return {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": text}}
 
 
-def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, previous: int = 0, window: int = 0) -> Optional[dict]:
+def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, noted: int = 0, window: int = 0) -> Optional[dict]:
     """The hook output for this context size, or None. `page`: the light task under way, when Claude Code compacts by itself;
-    `previous`: the size one turn before; `window`: compaction_window()."""
+    `noted`: last_note(); `window`: compaction_window()."""
     warn, stop = thresholds()
     if page:
         quiet = "\n**Status**: Complete" in page[2] or time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS  # Complete: all is committed
         return state_message(tokens, page) if tokens >= stop and not quiet else None
     if window:
-        start = note_from(window)
-        told = previous >= start and previous // STEP >= tokens // STEP
-        return state_message(tokens) if tokens >= start and not told else None
+        return state_message(tokens) if tokens >= note_from(window) and tokens // STEP > noted // STEP else None
     if tokens < min(warn, stop):
         return None
     k = round(tokens / 1000)
@@ -225,12 +240,12 @@ def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, previo
                 "its ledger, .claude/delivery-status.md), then stop and "
                 "tell the user to run /compact (or /clear) and resume. Do not start a new task or command." % (k, stop // 1000))
         return {"systemMessage": "Context ~%dk tokens - stop requested (limit %dk)." % (k, stop // 1000),
-                "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+                "hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": text}}
     text = ("CONTEXT GUARD: main-session context ~%dk tokens (stop at %dk). "
             "Wind down: finish the current task or command, do not start a new one, then follow "
             "step c, \"Context health\" in .claude/commands/_multi-task-continuation.md."
             % (k, stop // 1000))
-    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+    return {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": text}}
 
 
 def main() -> None:
@@ -240,10 +255,11 @@ def main() -> None:
     path = payload.get("transcript_path")
     if not path or not os.path.isfile(path):
         return
-    tokens, previous = last_sizes(path)
+    tokens = context_tokens(path)
     project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
     page = open_page(project, ("Open", "Approved", "Complete")) if compacts_by_itself() else None
-    out = message_for(tokens, page, previous, compaction_window())
+    window = compaction_window()
+    out = message_for(tokens, page, last_note(path) if window else 0, window)
     if out:
         print(json.dumps(out, ensure_ascii=False))
 
