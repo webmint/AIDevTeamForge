@@ -11,11 +11,11 @@ A Forge hook that does not work now says so. Until now several of them failed si
 
 **Known limits**
 - Tried live in `claude -p` with a context guard that was broken before the session and one that failed during it, and with a healthy project. The other hooks were tried only in tests, and the message was not looked at in the terminal or the desktop app.
-- A hook that Claude Code stops at its time limit is not named. Nor is a `.claude/project-config.json` that cannot be read: the start note of autonomous mode is then missing, as before.
+- A hook that Claude Code stops at its time limit is not named. Nor is a `.claude/project-config.json` that cannot be read: the start note of autonomous mode is then missing, as before. Nor is a `run-hook.sh`, the new script that starts the hooks, that is empty or cut off between two commands.
 - In `claude -p` the message reaches Claude; you see it only with `--output-format stream-json --verbose`.
 
 ### Added
-- **One message when a hook fails**, to you and to Claude: which hook, why, what is not checked now, and how to repair it. It comes for a crash, a missing file, input that cannot be read, and a missing `python3`. A failure that is there when the session starts is named at each start, also after a compaction; any other once in the session. The message never quotes a file's content. The work goes on.
+- **One message when a hook fails**, to you and to Claude: which hook, why, what is not checked now, and how to repair it. It comes for a crash, a missing file, input that cannot be read, and a missing `python3`. When `run-hook.sh` itself is missing or damaged (conflict markers, line ends of Windows), the start of the session says so. A failure that is there when the session starts is named at each start, also after a compaction; any other once in the session. The message never quotes a file's content or names a private path. The work goes on.
 
 ### Fixed
 - The context guard, the rules check, the start note of autonomous mode, the check of commits and the start of the rules delivery no longer hide their own errors.

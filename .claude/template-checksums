@@ -67,9 +67,9 @@ ec87cff80aff0d3c420a9987b148f21b6e79b86fb631f23b33e09bdacaa1de59  .claude/hooks/
 d7ad24409b5153158752c9431129b627c4ba8020461a4621d86f2dcd0d97bd18  .claude/hooks/forge/push-guard.py
 3ebfec8e93b6116bbb59fbe35ff37ca0a827b0dd729101eda0b5007895c9806c  .claude/hooks/forge/rules-check.py
 92ec4c2d701a0d2f313e2196fccf3d4253c9652ecb9706142f18ffe5c2339c40  .claude/hooks/forge/rules-inject.py
-49c84132379cdd86656946c3f40915453b9ad7c2210338963ad88921d008800f  .claude/hooks/forge/run-hook.sh
+f9033cf307539516c56bf84b3e4201059151e3ced65ea35255ea1a6a0cc3567a  .claude/hooks/forge/run-hook.sh
 8426bb0257df653624b67facabe1e2db5f132bcc004fe522de7f662c9989b3a9  .claude/hooks/forge/runner-guard.py
-342a01dc24d73b10a976f08ec1506ddacd9ebd5ebe2c29def160c84b16c958cc  .claude/hooks/forge/settings-hooks.json
+a8c58356517c47b5a003ca715a4fe1848dc678ac817e2d57ffe77c1ace739097  .claude/hooks/forge/settings-hooks.json
 c42c73f1b19ca73af08a7175522e4bc09bbdcf94d36149ae8bd1d6296206e213  .claude/hooks/forge/task-review-guard.py
 25fee77c9237f63d8e10e93bd07e1bd0e708ff1b3d9786febd8b2f982471ecf5  .claude/rules/forge.md
 f3a2df4e1f1601bc0d84fb62c4ae152bde337940541722f916d4098523af1777  .claude/storage-rules.md
