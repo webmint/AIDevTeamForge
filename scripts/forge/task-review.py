@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task review record: proof that the code reviewer saw a task's final code.
+"""Review record: proof that the code reviewer saw the final code of a task or a fix.
 
 `/frg:implement` Phase 3.3 has the code reviewer end its review with `record`; a Warning fix that is confirmed by the
 Phase 3.2 checks alone, without a new review, is followed by `repair`. The hook
@@ -21,6 +21,10 @@ The feature, the task number and the base come from `.claude/wip.md` (`Feature:`
 unless the task modifies them; they are files of the workspace, so the source repository leaves none out). With
 a source root other than `.` (`--source-root`, default `SOURCE_ROOT` of `.claude/project-config.json`), the hash is
 computed in that repository against the source checkpoint.
+
+A run of `/frg:fix` (the marker's `## Command`) has no feature: `record` and `repair` append the same blocks to the marker itself,
+with `**Commit**: <HEAD of the repository of the product code>` in place of the tree: what changed after it can be named, and
+documents may still change. `wip-commits.py squash --wip` reads them; `check` and `hash` are for tasks.
 
 Usage:
   python3 scripts/forge/task-review.py record --verdict APPROVE|WARNINGS|BLOCK [--wip <path>] [--source-root <dir>]
@@ -59,9 +63,11 @@ def read_wip(path: str) -> dict:
             text = handle.read()
     except OSError as exc:
         raise ReviewError(f"no work-in-progress file at {path}") from exc
+    command = re.search(r"(?m)^## Command[ \t]*\n+\[?(\w+)", text)
+    fix = command is not None and command.group(1) in ("fix", "refactor")
     feature = re.search(r"(?m)^Feature:\s*\[?([^\]\n]+?)\]?\s*$", text)
     task = re.search(r"(?m)^Task:\s*\[?(\d+)", text)
-    if not feature or not task:
+    if not fix and (not feature or not task):
         raise ReviewError(f"{path} names no Feature or Task")
 
     def commit(section: str) -> str:
@@ -75,7 +81,8 @@ def read_wip(path: str) -> dict:
     scope = section("Files Being Modified")
     before = [git_read.unquote(line[3:].split(" -> ")[-1]) for line in section("Changed Before the Run").splitlines()
               if re.match(r"^[ MADRCU?!]{2} \S", line)]
-    return {"users": [path for path in before if path not in scope], "feature": feature.group(1).strip().removeprefix("specs/").strip("/"), "task": task.group(1),
+    return {"users": [path for path in before if path not in scope], "fix": fix,
+            "feature": "" if fix else feature.group(1).strip().removeprefix("specs/").strip("/"), "task": "" if fix else task.group(1),
             "base": commit("Rollback Point"), "source_base": commit("Source Repo Checkpoint")}
 
 
@@ -104,12 +111,12 @@ def context(args: argparse.Namespace) -> tuple[dict, str, str, str]:
         top = git_read.text(folder, "rev-parse", "--show-toplevel").strip()
     source = os.path.join(top, args.source_root) if args.source_root is not None else quality_profile.source_root(top)
     if os.path.normpath(source) != os.path.normpath(top):
-        repo, base = source, wip["source_base"]
+        repo, base = source, wip["source_base"] or (wip["base"] if wip["fix"] else "")
     else:
         repo, base = top, wip["base"]
     if not base:
         raise ReviewError(f"{args.wip} has no checkpoint commit for {'the source repo' if repo != top else 'the task'}")
-    record = os.path.join(top, "specs", wip["feature"], "reviews", f"task-{int(wip['task']):03d}.md")
+    record = os.path.abspath(args.wip) if wip["fix"] else os.path.join(top, "specs", wip["feature"], "reviews", f"task-{int(wip['task']):03d}.md")
     if repo != top:
         inside = os.path.relpath(os.path.realpath(repo), os.path.realpath(top)).replace(os.sep, "/") + "/"
         wip["users"] = [path[len(inside):] for path in wip["users"] if path.startswith(inside)]
@@ -117,27 +124,31 @@ def context(args: argparse.Namespace) -> tuple[dict, str, str, str]:
 
 
 def blocks(record: str) -> list[dict[str, str]]:
-    """The record's blocks in order: kind (Review or Repair), verdict, tree."""
+    """The record's blocks in order: kind (Review or Repair), verdict, tree, for a fix the commit."""
     try:
         with open(record, encoding="utf-8") as handle:
             text = handle.read()
     except OSError:
         return []
     out = []
-    for part in re.split(r"(?m)^## ", text)[1:]:
+    for part in re.split(r"(?m)^## (?=(?:Review|Repair) \d)", text)[1:]:
+        part = re.split(r"(?m)^## ", part)[0]
         verdict = re.search(r"(?m)^\*\*Verdict\*\*:\s*(\S+)", part)
         tree = re.search(r"(?m)^\*\*Tree\*\*:\s*(sha256:[0-9a-f]{64})", part)
-        out.append({"kind": part.split()[0], "verdict": verdict.group(1) if verdict else "",
+        commit = re.search(r"(?m)^\*\*Commit\*\*:\s*([0-9a-f]{7,64})", part)
+        out.append({"kind": part.split()[0], "verdict": verdict.group(1) if verdict else "", "commit": commit.group(1) if commit else "",
                     "tree": tree.group(1) if tree else ""})
     return out
 
 
-def append(record: str, kind: str, verdict: str, base: str, branch: str, tree: str) -> None:
+def append(record: str, kind: str, verdict: str, base: str, branch: str, seen: str) -> None:
+    """`seen`: the line that says which code it was."""
     os.makedirs(os.path.dirname(record), exist_ok=True)
     number = sum(1 for b in blocks(record) if b["kind"] == kind) + 1
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    gap = "\n\n" if os.path.basename(record) == "wip.md" else ""  # the marker may end without a line end
     with open(record, "a", encoding="utf-8") as handle:
-        handle.write(f"## {kind} {number} ({stamp})\n**Verdict**: {verdict}\n**Base**: {base}\n**Branch**: {branch}\n**Tree**: {tree}\n\n")
+        handle.write(f"{gap}## {kind} {number} ({stamp})\n**Verdict**: {verdict}\n**Base**: {base}\n**Branch**: {branch}\n{seen}\n\n")
 
 
 def check(record: str, current: str) -> str:
@@ -166,18 +177,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.verb == "record" and not args.verdict:
             raise ReviewError("record needs --verdict")
         wip, record, repo, base = context(args)
-        current = tree_hash(repo, base, wip["users"])
+        if wip["fix"] and args.verb in ("check", "hash"):
+            raise ReviewError(f"{args.verb} is for a task; the review of a fix is checked by `wip-commits.py squash --wip`")
+        current = git_read.commit(repo, "HEAD") if wip["fix"] else tree_hash(repo, base, wip["users"])
+        seen = f"**{'Commit' if wip['fix'] else 'Tree'}**: {current}"
         branch = git_read.text(repo, "branch", "--show-current").strip() or "(none)"
         if args.verb == "hash":
             print(current)
         elif args.verb == "record":
-            append(record, "Review", args.verdict, base, branch, current)
+            append(record, "Review", args.verdict, base, branch, seen)
             print(f"task-review: recorded {args.verdict} for {current} in {os.path.relpath(record)}")
         elif args.verb == "repair":
             reviews = [b for b in blocks(record) if b["kind"] == "Review"]
             if not reviews:
                 raise ReviewError(f"no review to repair in {record}")
-            append(record, "Repair", reviews[-1]["verdict"], base, branch, current)
+            append(record, "Repair", reviews[-1]["verdict"], base, branch, seen)
             print(f"task-review: recorded a repair for {current} in {os.path.relpath(record)}")
         else:
             reason = check(record, current)

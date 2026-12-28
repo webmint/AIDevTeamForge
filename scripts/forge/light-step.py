@@ -26,6 +26,7 @@ last run of each name and folder since the task began has to have passed; a run 
 fail first and does not count. What cannot be so, or the user does not want, is said in the committed `summary.md` under
 "### Checks not run", in one of three lines, each with its reason: `- Final review: ...`, `- After the review: <files>: ...`,
 `- Checks: <names of failed ones>: ...`. It cannot see which checks the project needs, nor whether a reason is true.
+`wip-commits.py` asks the same of the checks of a `/frg:fix` (`checks_lack`), whose words stand in its marker.
 
 The plan's files stand under `## Files`, in a plan of several steps below headings `### Step <n>: ...`: `- `, one or more
 whole paths with commas between them, `(new | changed)`, ` - ` and what changes. A path may be a folder (`src/x/`), a
@@ -43,7 +44,7 @@ import re
 import subprocess
 import sys
 import time
-from typing import Dict, Iterable, List, NamedTuple, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import git_read  # noqa: E402  (sibling modules; path set above)
@@ -59,9 +60,9 @@ MARK = re.compile(r"\s\((?:new|changed|deleted|removed|moved|renamed|generated)\
 SECOND = re.compile(r"(?:\w\.\w+|/|\*)`?" + MARK.pattern)  # a path with its mark, where only words are expected
 PIECE = re.compile(r"`([^`]+)`|((?:\{[^{}]*\}|[^\s,;`{}])+)")
 PART_CHARS = 50000  # one call of Read takes 25,000 tokens
-WORD = re.compile(r"(?i)^(?:\*\*)?(final review|after the review|checks)(?:\*\*)?[ \t]*:(?:\*\*)?(.*)$", re.S)
+WORD = re.compile(r"(?i)^(?:\*\*)?(final review|code review|after the review|checks)(?:\*\*)?[ \t]*:(?:\*\*)?(.*)$", re.S)
 NO_CHECKS = ("ratchet", "pr-ci", "pr-check")  # names that `gate.sh` gets for something else than a check of this code
-FAILS_FIRST = re.compile(r"red(?:[-_.]|$)")  # a new test that has to fail before its code is written
+FAILS_FIRST = re.compile(r"(?:fix-)?red(?:[-_.]|$)")  # a new test that has to fail before its code is written
 TOKEN_CHARS = 2.5  # measured on such a file: 130,000 characters were 51,000 tokens
 
 
@@ -289,10 +290,12 @@ def is_light(project: str, directory: str) -> bool:
 
 def words(project: str, directory: str) -> "Dict[str, List[str]]":
     """What the committed summary says about checks that did not run: the kind of line -> what follows its colon."""
-    path = f"{directory}/summary.md"
-    text = git_read.try_text(project, "show", f"HEAD:./{path}") or ""
+    return kinds_of(section(git_read.try_text(project, "show", f"HEAD:./{directory}/summary.md") or "", "Checks not run", "###"))
+
+
+def kinds_of(text: str) -> "Dict[str, List[str]]":
     found: "Dict[str, List[str]]" = {}
-    for item in re.split(r"(?m)^[-*+] +", section(text, "Checks not run", "###"))[1:]:
+    for item in re.split(r"(?m)^[-*+] +", text)[1:]:
         said = WORD.match(item.strip())
         if said and re.search(r"[^\W\d_]{2}", said.group(2)):
             found.setdefault(said.group(1).lower(), []).append(" ".join(said.group(2).split()))
@@ -377,6 +380,14 @@ def unread_code(project: str) -> str:
     return ""
 
 
+def unnamed(names: List[str], texts: List[str], root: str) -> List[str]:
+    """Those of these files that no line `After the review:` names."""
+    for text in texts:
+        some = [in_source(path, root) for _, paths, _ in entries("- " + text) for path in paths]
+        names = [name for name in names if not is_named(text, name, root) and not (some and rules_for.matches(some, [name]))]
+    return names
+
+
 def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
     """(what the close still lacks, what to know about the checks) of a light task."""
     page = read(os.path.join(project, directory, "light-plan.md"))
@@ -384,14 +395,12 @@ def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
     root = os.path.relpath(repo, project).replace(os.sep, "/")
     base = field(page, "Base").strip("`").split(" ")[0]
     base = base if base and git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is not None else ""
-    said, lacks, notes = words(project, directory), [], []
+    said, lacks = words(project, directory), []
     place = f'under "### Checks not run" of {directory}/summary.md'
     review = os.path.join(project, directory, "review.md")
     if "final review" not in said:
         why, names = code_state.changed_after_review(project, review, base) if os.path.isfile(review) else ("there is no review.md", [])
-        for text in said.get("after the review", []):
-            some = [in_source(path, root) for _, paths, _ in entries("- " + text) for path in paths]
-            names = [name for name in names if not is_named(text, name, root) and not (some and rules_for.matches(some, [name]))]
+        names = unnamed(names, said.get("after the review", []), root)
         blind = unread_code(project) if why and os.path.isfile(review) else ""
         if blind:
             lacks.append(f"which code the final review saw cannot be read: {blind}. Remove the reason and run it again, or, when it did run on the code as "
@@ -402,8 +411,19 @@ def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
         elif names:
             lacks.append(f"changed after the final review: {', '.join(names)}. `/frg:light` Step 5 says when the review runs once more. No review is "
                          f"due any more: `- After the review: <these files>: <what changed; nobody else has read it>` {place}")
-    runs = last_runs(project, base, began(project, directory))
-    fresh = {name for name, run in runs.items() if run.changed is not None and not set(run.changed) - not_mine(project, page, root, run.changed)}
+    more, notes = checks_lack(project, base, began(project, directory), lambda changed: not_mine(project, page, root, changed), said, place,
+                              "`/frg:light` Step 4")
+    return lacks + more, notes
+
+
+def checks_lack(project: str, base: str, start: str, theirs: "Callable[[List[str]], set[str]]", said: "Dict[str, List[str]]", place: str,
+                step: str) -> "Tuple[List[str], List[str]]":
+    """(what the close lacks in checks, what to know about them) of the work that began at `start` on the commit `base` of the product
+    code. `theirs`: which of these files are the user's; `said`: the words about checks that did not run, which stand at `place`;
+    `step`: where the checks are described."""
+    repo, lacks, notes = quality_profile.source_root(project), [], []
+    runs = last_runs(project, base, start)
+    fresh = {name for name, run in runs.items() if run.changed is not None and not set(run.changed) - theirs(run.changed)}
     checks = " ".join(said.get("checks", []))
     several = {name for name in runs if sum(other.split(" in ")[0] == name.split(" in ")[0] for other in runs) > 1}
 
@@ -430,7 +450,7 @@ def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
             lacks.append(f"the code that these checks saw cannot be read ({'; '.join(dict.fromkeys(blind_runs.values()))}): {names}. Remove the reason and run them "
                          f"again, or, when they ran on the code as it stands: `- Checks: {names}: passed; the code it saw cannot be read: <why>` {place}")
         else:
-            lacks.append("no check has passed on the code as it stands. Run those of `/frg:light` Step 4 through `scripts/forge/gate.sh`. The project has "
+            lacks.append(f"no check has passed on the code as it stands. Run those of {step} through `scripts/forge/gate.sh`. The project has "
                          f"none, or they cannot run here: `- Checks: <why none ran>` {place}")
     stale = [f"{name} ({'passed' if run.passed else 'failed'})" for name, run in runs.items() if name not in fresh]
     if passed or stale:

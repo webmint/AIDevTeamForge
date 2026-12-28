@@ -42,6 +42,10 @@ Usage:
       commit rewrites nothing up to it and makes one commit of what is after it; `--all`, after the user's yes, takes it along.
       A task of `/frg:light` is squashed only when its final review and its checks cover the code as it stands, or its
       summary says why not (`unproven` in `light-step.py`); `status` shows what is still missing.
+      A run of `/frg:fix` (`--wip`) that changed code is squashed only when its last code review (`task-review.py record`) covers
+      that code and does not block, and its checks passed on it, or the marker's `## Checks not run` says why not, in the
+      lines `- Code review: ...`, `- After the review: <files>: ...`, `- Checks: <names of failed ones>: ...`, each with its
+      reason. The squash prints them for the report.
 
 A squash writes its commit down in `forge/squashed` in the git directory: for whom (the feature, or a fix on this workspace
 branch), the author time and the subject, which an amend and a rebase keep. By that Forge knows its own commits again. A
@@ -867,6 +871,50 @@ def light_close(project: str, feature: str) -> Tuple[List[str], List[str]]:
         raise BadInput(str(exc)) from exc
 
 
+def fix_close(project: str, path: str) -> List[str]:
+    """What the close of a `/frg:fix` run still lacks; nothing when its commits change nothing but Forge's records."""
+    light_step, code_state, task_review = (importlib.import_module(name) for name in ("light-step", "code-state", "task-review"))
+    marker, repo = read_marker(path), repositories(project)[-1]
+    base, code = base_of(repo, marker.points[repo.name]), quality_profile.source_root(project)
+    records = [f":(exclude){name}" for name in code_state.RECORDS] if os.path.samefile(code, project) else []
+    if not git_read.changed_paths(code, base, "HEAD", "--", ".", *records):
+        return []
+    root = os.path.relpath(code, project).replace(os.sep, "/")
+    said, lacks = light_step.kinds_of(fix_words(path)), []
+    place = f'under "## Checks not run" of {MARKER}'
+    found = task_review.blocks(path)
+    last = found[-1] if found else None
+    review = 'the code review (`_implement-pipeline.md`, "Code Review"), which ends with `python3 scripts/forge/task-review.py record --verdict <verdict>`'
+    if "code review" not in said:
+        if last is None:
+            lacks.append(f"no code review of this code is recorded. Run {review}. Only when it cannot run, or the user said that it is not wanted: "
+                         f"`- Code review: <not run, and why>` {place}")
+        elif last["verdict"] not in ("APPROVE", "WARNINGS"):
+            lacks.append("the last code review blocks. Repair what it found and run its one re-review, which records again. What blocked was taken back, "
+                         f"or repaired after the re-review: `- Code review: <what blocked, and what became of it>` {place}")
+        elif repo.commit(last["commit"]) is None:
+            lacks.append(f"the commit that the last code review saw is not in this repository: {last['commit'] or 'none named'}. Run {review}")
+        else:
+            names = git_read.changed_paths(code, last["commit"], "HEAD", "--", *code_state.product_paths(project, code))
+            names = light_step.unnamed(names, said.get("after the review", []), root)
+            if names:
+                lacks.append(f"changed after the last code review: {', '.join(names)}. Run it over them, and it records again. A repair that needs no "
+                             "second review (`_code-review.md`, \"Warning\"), once the checks have passed: `python3 scripts/forge/task-review.py repair`. "
+                             f"Otherwise: `- After the review: <these files>: <what changed, and why nobody else has read it>` {place}")
+    users, inside = users_files(repo, marker.before), git_read.text(code, "rev-parse", "--show-prefix").strip()
+    top = repositories(project)[0]
+    began = top.ask("log", "-1", "--format=%at", marker.points["workspace"].commit)
+    start = datetime.datetime.fromtimestamp(int(began), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if began else ""
+    return lacks + light_step.checks_lack(project, base, start, lambda names: {name for name in names if inside + name in users}, said, place,
+                                          '`_implement-pipeline.md`, "Verify",')[0]
+
+
+def fix_words(path: str) -> str:
+    """The lines of the marker about checks that did not run."""
+    with open(path, encoding="utf-8") as handle:
+        return importlib.import_module("light-step").section(handle.read(), "Checks not run").strip()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     verbs = parser.add_subparsers(dest="verb", required=True)
@@ -929,11 +977,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             owner = fixes_of(project) if args.wip else feature_name(project, args.feature)
             span = run_span(project, repo, path, args.all) if args.wip else \
                 feature_span(project, repo, owner, given[repo.name], args.again, args.all)
-            lacks = light_close(project, owner)[0] if not args.wip and span.state in ("squash", "pushed") else []
+            asked = span.state in ("squash", "pushed")
+            lacks = [] if not asked else fix_close(project, path) if args.wip else light_close(project, owner)[0]
             if lacks:
-                raise Stop([f"problem: the light task specs/{owner} cannot be closed yet. Nothing was changed.", *(f"  - {line}" for line in lacks),
-                            "  Commit what you add, then run the command again. Such a line stands in the report to the user too."])
+                raise Stop([f"problem: {'the fix' if args.wip else f'the light task specs/{owner}'} cannot be closed yet. Nothing was changed.", *(f"  - {line}" for line in lacks),
+                            f"  {'Then' if args.wip else 'Commit what you add, then'} run the command again. Such a line stands in the report to the user too."])
             print(squash(repo, span, args.message, owner))
+            words = fix_words(path) if args.wip else ""
+            if words:
+                print(f"say in the report to the user, under Not checked:\n{words}")
         return 0
     except Stop as stop:
         print("\n".join(stop.lines))
