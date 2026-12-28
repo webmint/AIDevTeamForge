@@ -254,7 +254,7 @@ Before an area has a document or code, its rule waits in the spec or the light p
 
 **How a rule is confirmed.** The spec, the light plan or the diagnosis of a fix has a section "Business Rules": each rule that the work adds, changes or ends, in the words the document will hold, with the words of today for one that changes. You read them in the message you approve, and your yes confirms them. Only when a rule that was confirmed before changes or ends are you asked about it on its own, before the approval. A line of the constitution that says the same rule in other words changes with it, and is asked too. In autonomous mode no rule is confirmed without your recorded answer. At the end the words go unchanged into the document, marked `[confirmed]`, or into the constitution, unmarked, for a rule that stands there; a script compares them.
 
-**What the mark means.** A `[confirmed]` rule binds like the constitution: a review that finds it broken reports a Critical. Nobody rewords it outside this way. When the code no longer does what it says, the line stays, the document counts as stale, and you are asked which of the two is right. A rule without the mark says what the code does; nobody has confirmed it.
+**What the mark means.** A `[confirmed]` rule binds like the constitution: a review that finds it broken reports a Critical (`/frg:review-pr` rates [by the effect](other-commands.md#verification-and-severity)). Nobody rewords it outside this way. When the code no longer does what it says, the line stays, the document counts as stale, and you are asked which of the two is right. A rule without the mark says what the code does; nobody has confirmed it.
 
 **Business rules that stand in your constitution** stay there and bind as before; an update changes nothing about them, and there is nothing to do. When a task changes one, you are asked with both wordings, and it changes where it stands; when a task ends one, it goes there. New rules go into the documents.
 
@@ -272,7 +272,7 @@ Source: `.claude/rules/forge.md`, `.claude/hooks/forge/rules-check.py`, `.claude
 
 - **Guard.** `/frg:research`, `/frg:specify`, `/frg:plan`, `/frg:breakdown`, `/frg:implement`, `/frg:review`, `/frg:verify`, `/frg:fix`, `/frg:audit`, `/frg:review-pr`, `/frg:security` and `/frg:conduct` refuse to run while the constitution still contains the "Run /frg:constitute to populate" placeholder.
 - **Implementation.** `/frg:implement` gives each implementing agent the constitution's path and the names of the sections that govern the layers the task touches, and the per-task code review checks the diff against every applicable rule. Most agent templates also tell the agent to read it.
-- **Review.** In `/frg:review` and `/frg:review-pr`, a finding from any agent that breaks a constitution rule is Critical.
+- **Review.** In `/frg:review`, a finding from any agent that breaks a constitution rule is Critical. In `/frg:review-pr` the breach alone is a Warning (an Info when it is only about a comment, a name or a wording); a confirmed defect that it causes is Critical ([severity there](other-commands.md#verification-and-severity)).
 
 Source: `.claude/commands/frg/constitute.md`, `.claude/templates/constitution.template.md`, `.claude/storage-rules.md` ("Constitution and CLAUDE.md")
 

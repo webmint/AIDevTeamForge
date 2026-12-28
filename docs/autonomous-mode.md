@@ -313,9 +313,9 @@ Every finished feature gets one `/frg:review-pr` by a session that did not build
 
 **What it does not see.** It runs as a separate session (`claude -p`) in the background, in a temporary git worktree outside the project folder. That tree is on the default branch, or on the commit the feature started from, so the feature's spec, plan, tasks and reports are not in it. In wrapper mode the source repository lies inside it as a worktree of its own. Claude Code's own memory, which all worktrees of a repository share, is switched off for the session. In a standalone project the feature's commit does hold those records: they are left out of the diff and of the checkout the reviewers search, and every reviewer is told not to open them. The review judges by the ticket and the issues it links. Before the push it also gets your request in your own words, which is what it judges by when there is no ticket.
 
-It cannot ask for permissions, so it runs in auto mode, where Claude Code's classifier allows its read commands and denies anything else (edit tools are switched off); the conductor checks the report is whole and tells you about any gap. The report is saved under the git directory (`.git/forge/review-pr/<feature>.md`), never committed. The temporary tree is removed afterwards.
+It cannot ask for permissions, so it runs in auto mode, where Claude Code's classifier allows its read commands and denies anything else (edit tools are switched off). It starts on Sonnet, because it only directs the review: the agents keep the models of their files, and the bug pass and the verification run on Opus. When a review agent has no model of its own (no `model:` line, or `inherit`), or there is no code-reviewer, it starts on your default model instead, so that none moves to Sonnet unasked. The conductor checks the report is whole and tells you about any gap. The report is saved under the git directory (`.git/forge/review-pr/<feature>.md`), never committed. The temporary tree is removed afterwards.
 
-**Then you choose.** You see the findings by severity, one line each, and choose: fix all, fix the ones you name, or leave them.
+**Then you choose.** You see the findings by severity, one line each, and choose: fix all, fix the ones you name, or leave them. Defects that were there before the feature are shown apart and not offered for the fix.
 
 - One `/frg:fix` run fixes the chosen findings. Then the closing runner repeats the checks of `/frg:verify` and `/frg:finalize`, and each repository is one clean commit again. A commit of yours beside the fixes stops the runner, and you choose. It stays with its id: the fixes before it stay commits of their own, and those after it become one. Or it becomes part of the feature's one commit; that is not offered when commits are on a remote or a merge is among them.
 - With the review after the opening, one PR update follows the fixes instead.
@@ -326,7 +326,7 @@ The review runs once per feature: fixes do not start a second one, unless you as
 
 Not run when the tree has no Forge files, or a Forge version older than 1.75.0 before a push. Where auto mode is not available, the review falls back to a mode that denies `gh`, so it reads a pull request through git only, and the conductor reports that as a gap.
 
-Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.md`
+Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.md`, `.claude/commands/_review-pr-verdict.md`
 
 ## Context limits of the main session
 
