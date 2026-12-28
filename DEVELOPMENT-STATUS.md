@@ -47,6 +47,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_plan-checks` and `_plan-templates` hold what a plan asks and the documents it writes; `_scout` says how the code is read for a request, `_task-forming` how the task is formed with the user, `_research-report` holds the form of the report.
 - `_recovery` detects an interrupted session and offers to resume or roll back.
 - `_review-pr-config` holds the pull request and issue tracker keys and presets.
+- `_review-pr-verdict` holds its bug pass, the verification of its findings, the severities and the verdict.
 - `_review-after-pr` runs the independent `review-pr` on a finished feature, before anything is pushed; after the pull request opens only when the keys say so.
 - `_review-report` is the form of `review.md` and says which findings are fixed at once.
 - `_second-pass` says what a second `review` or `verify` looks at again.
@@ -156,6 +157,7 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
 - `/frg:light`: one finished run of nearly the released text ($45, 142 minutes, closed under a budget ceiling with open findings); the repairs that followed it have no finished run. Two reviewers who did not know the makers compared the results on that ticket: a short text of one page ($25, 105 minutes) came first, this command a close second, the delivered work of the full cycle third; no serious defect in any. On an earlier ticket the short text and an earlier long one were level. So for a well-described ticket the extra cost is not yet justified by better code; the trial project decides which parts stay. Limits: one run each, and the runs did not get identical answers. Four more finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
+- `/frg:review-pr` has a bug pass, a verification and severities by effect; `/frg:review`, `/frg:light` and `/frg:fix` do not yet. Also open there: starting the security agent only when it is relevant.
 - The close of a fix ran live on small standalone projects, not in a wrapper project, with a blocking review or with several findings.
 - Business rules of older projects stay in the constitution, in whatever form they were written. Moving them into the documents waits until the constitution has one form for a rule.
 - The questions and the close of business rules ran live on the light path and in `/frg:fix`, not in `/frg:specify`, `/frg:finalize`, `/frg:onboard` and `/frg:constitute`.

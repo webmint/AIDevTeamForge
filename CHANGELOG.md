@@ -5,6 +5,35 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.87.0] - 2026-12-28
+
+`/frg:review-pr` now also looks for bugs, has its findings checked by a fresh agent, and blocks only for a proven defect. Until now it could block for a breach of a comment rule and rate a real regression as a Warning.
+
+**Known limits**
+- Run live once each on two real changes, as a local range in a wrapper project with the ticket handed in: the one with a known regression got a BLOCK for it and for nothing else; the one whose missing part belongs to another ticket got no BLOCK. Not run live: a pull request by its number, a session that is not in print mode, and the start by the conductor or the light path.
+- The bug pass needs Claude Code's built-in `/code-review`. Where bundled skills are switched off, the report says that the bug pass did not run. It also needs the checkout of the change: without it there is no bug pass.
+- Outside print mode the bug pass reports at most the usual number of findings of `/code-review`, because no document says whether lifting that limit would stay for your own later reviews.
+- A review costs more: two more agents on Opus, and those that `/code-review` starts itself. The two live runs cost $4.33 and $5.09 at list price and took 9 and 11 minutes; the version before cost about $2 on such changes.
+- The independent review runs by the rules of the commit the feature started from: for a feature begun before the update, by the older ones. You are told so.
+- `/frg:review`, `/frg:light` and `/frg:fix` keep their severities and have no bug pass.
+
+### Added
+- **A bug pass in `/frg:review-pr`**: beside the other agents, one runs the built-in `/code-review` on exactly the reviewed commits.
+- **A verification of the findings**: findings that name one defect are merged; a fresh agent then tries to refute each one that claims wrong behaviour, lost data or a security hole, a result the change claims and does not reach, or that was rated Critical or High. Findings only about a comment, a name or a wording are not sent to it. Refuted ones are left out and counted.
+- **The ticket can be handed in**: the text after the PR number or the range, or standard input in print mode, may hold the ticket with its comments and related tickets. The review asks the tracker only for what is missing there. It never takes a ticket from a file of the reviewed repository.
+- Sections "Bugs" and "Pre-existing" in the report. A defect that the base already had and the change was not asked to remove does not count toward the verdict.
+- Under a BLOCK each blocking finding says which fact would lift it. Lifting it is a person's decision.
+
+### Changed
+- **The severity in `/frg:review-pr` follows the effect** and is set once, after the verification. Critical is a confirmed defect, new or worse than before, that nothing in the code prevents; a result that the change claims or attempts and does not reach; or failed tests of `PR_CHECK_COMMAND`. A broken constitution rule, a duplicate, a departure from a pattern or a weak test is a Warning unless it causes such a defect. So is a part of the request that the change does not attempt, a slowdown at a realistic scale, and a comment that says something false. Any other comment, name or wording is an Info, also when the constitution has a rule for it.
+- A part of the ticket that a related ticket takes over is no defect. When the ticket cannot be read, a part that seems to be missing is an open question.
+- The independent review starts its session on Sonnet; the review agents keep their models. When one has no model of its own, the session starts on your default model as before.
+- The checklist item on guards (TR-18) now asks of every guard, check or filter whether each way to what it protects is covered.
+- Template version: 1.86.1 → 1.87.0
+
+### For existing projects
+- `update.sh` brings the new TR-18 unless you changed that item.
+
 ## [1.86.1] - 2026-12-28
 
 A Forge hook that does not work now says so. Until now several of them failed silently, the context guard among them, whose stop is all that keeps a long session within bounds in a project without a compaction window.
