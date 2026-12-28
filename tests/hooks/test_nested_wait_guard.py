@@ -615,7 +615,7 @@ class Registration(unittest.TestCase):
         self.assertEqual(len(found), 1)
         hook = found[0]
         self.assertEqual(hook["type"], "command")
-        self.assertEqual(hook["command"], 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/forge/nested-wait-guard.py"')
+        self.assertIn('"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/nested-wait-guard.py"', hook["command"])
         self.assertLessEqual(hook["timeout"], 10)
         self.assertNotIn("|| true", hook["command"])
 

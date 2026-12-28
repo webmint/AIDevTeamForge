@@ -218,7 +218,7 @@ class ContextGuardTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(HOOK), "settings-hooks.json"), encoding="utf-8") as f:
             hooks = json.load(f)["hooks"]
         events = [event for event, groups in hooks.items() for group in groups for h in group["hooks"] if "context-guard.py" in h["command"]]
-        self.assertEqual(events, ["PostToolBatch"])  # PostToolUse runs once for each of several parallel calls
+        self.assertEqual([e for e in events if e != "SessionStart"], ["PostToolBatch"])  # PostToolUse runs once for each of several parallel calls
         out = json.loads(self.run_hook(self.transcript([assistant(300_000)]))[1])
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "PostToolBatch")
 
@@ -313,10 +313,11 @@ class ContextGuardTest(unittest.TestCase):
         code, out = self.run_hook(self.transcript([assistant(300_000)]), FORGE_CONTEXT_WINDOW=1_000_000)
         self.assertEqual(out, "")
 
-    def test_never_fails_on_garbage(self):
-        proc = subprocess.run([sys.executable, HOOK], input="not json", capture_output=True, text=True)
-        self.assertEqual(proc.returncode, 0)
-        self.assertEqual(proc.stdout, "")
+    def test_at_the_start_it_measures_nothing(self):
+        """It runs there so that run-hook.sh can name a broken guard."""
+        payload = json.dumps({"hook_event_name": "SessionStart", "transcript_path": self.transcript([assistant(300_000)])})
+        proc = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True)
+        self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, "", ""))
 
     def test_missing_transcript_is_silent(self):
         code, out = self.run_hook("/nonexistent/transcript.jsonl")

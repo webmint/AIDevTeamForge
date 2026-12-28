@@ -5,6 +5,26 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.86.1] - 2026-12-28
+
+A Forge hook that does not work now says so. Until now several of them failed silently, the context guard among them, whose stop is all that keeps a long session within bounds in a project without a compaction window.
+
+**Known limits**
+- Tried live in `claude -p` with a context guard that was broken before the session and one that failed during it, and with a healthy project. The other hooks were tried only in tests, and the message was not looked at in the terminal or the desktop app.
+- A hook that Claude Code stops at its time limit is not named. Nor is a `.claude/project-config.json` that cannot be read: the start note of autonomous mode is then missing, as before. Nor is a `run-hook.sh`, the new script that starts the hooks, that is empty or cut off between two commands.
+- In `claude -p` the message reaches Claude; you see it only with `--output-format stream-json --verbose`.
+
+### Added
+- **One message when a hook fails**, to you and to Claude: which hook, why, what is not checked now, and how to repair it. It comes for a crash, a missing file, input that cannot be read, and a missing `python3`. When `run-hook.sh` itself is missing or damaged (conflict markers, line ends of Windows), the start of the session says so. A failure that is there when the session starts is named at each start, also after a compaction; any other once in the session. The message never quotes a file's content or names a private path. The work goes on.
+
+### Fixed
+- The context guard, the rules check, the start note of autonomous mode, the check of commits and the start of the rules delivery no longer hide their own errors.
+- A missing `task-review-guard.py` no longer blocks every Bash command, and a missing `nested-wait-guard.py` no longer blocks every agent launch. The message names them instead.
+- Template version: 1.86.0 → 1.86.1
+
+### For existing projects
+- `update.sh` replaces Forge's hook entries in `.claude/settings.json`; your own hooks stay.
+
 ## [1.86.0] - 2026-12-28
 
 A fix can no longer be closed without its review and its checks unless the report says why, and long work on the full path is no longer stopped for the context where Claude Code compacts by itself.

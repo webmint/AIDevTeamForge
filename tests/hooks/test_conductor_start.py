@@ -118,7 +118,6 @@ class ConductorStartTest(unittest.TestCase):
         self.assertEqual(len([c for c in commands if "conductor-start.py" in c]), 1)
         group = next(g for g in groups if any("conductor-start.py" in h["command"] for h in g["hooks"]))
         self.assertNotIn("matcher", group)
-        self.assertTrue(all(c.endswith("2>/dev/null || true") for c in commands if "conductor-start.py" in c))
 
 
 if __name__ == "__main__":

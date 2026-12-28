@@ -61,9 +61,32 @@ Forge's own hooks live in `.claude/hooks/forge/`, and `.claude/hooks/forge/setti
 
 The `.claude/hooks/forge/` directory belongs to Forge and is overwritten on update, so never put project hooks there.
 
-Forge hooks are written to fail open: if the hook itself crashes, or cannot read its input, the tool call goes ahead. One does not: in autonomous mode a [push guard](#push-guard-autonomous-mode) that fails blocks the command. The hooks stop mistakes and instruction-following slips, not a hostile agent.
+Forge hooks are written to fail open: if the hook itself crashes, its file is missing, or it cannot read its input, the tool call goes ahead, and [you are told](#when-a-hook-does-not-work). One does not: in autonomous mode a [push guard](#push-guard-autonomous-mode) that fails blocks the command. The hooks stop mistakes and instruction-following slips, not a hostile agent.
 
 Source: `.claude/hooks/forge/settings-hooks.json`, `.claude/commands/frg/setup-wizard.md` (step 3.3), `update.sh`
+
+### When a hook does not work
+
+A guard that broke looks like a guard with nothing to say. So the entries in `settings.json` start each hook through `.claude/hooks/forge/run-hook.sh`, which tells you and Claude when it fails:
+
+> Forge hook failed: context-guard.py (SyntaxError: invalid syntax). Nothing says when this session grows too large: no note, no warning, no stop. The work itself goes on. To repair it, restore .claude/hooks/forge/ from git or run Forge's update.sh for this project.
+
+It names the hook, the reason and what is not checked now, and blocks nothing. The reason is the last line of the error as far as it cannot quote a file's content; the whole error is in Claude Code's debug log (`claude --debug`).
+
+| What happens | What you see |
+|---|---|
+| The context guard, the rules check or the start note is broken when a session starts, resumes, or was cleared or compacted | The message at each of these starts, not after every turn |
+| Any hook fails during the session: a crash, a file it imports is missing, its own file is missing, its input cannot be read | The message once in the session, also for several calls at once |
+| `python3` is not found | One message for all hooks |
+| `run-hook.sh` itself is missing or damaged, for example by conflict markers of git or line ends of Windows | One message at the start of the session. Nothing is blocked, and the hooks it starts check nothing |
+
+**What stays silent**: a hook with nothing to say (a session without a transcript yet, a subagent for the context guard, a mode that is off); a `.claude/project-config.json` that cannot be read, which counts as interactive for the start note; a hook that Claude Code stops at its time limit; a `run-hook.sh` that is empty or cut off between two commands. In `claude -p` the message reaches Claude, and the output only with `--output-format stream-json`.
+
+Not started this way: the [push guard](#push-guard-autonomous-mode), which refuses the command when it fails, and the parts of the [rules delivery](#rules-delivery) that run when an agent starts or ends; what breaks them breaks the part that runs at the launch as well, and that one speaks. An error inside `rules-inject.py` or `runner-guard.py` that the hook itself catches is told at every call it concerns, and one in the hand-back guard goes to its log.
+
+The mark for "said already" lies where the rules delivery keeps its notes: `forge-rules-<user id>/<session>/` in the temporary folder. Where it cannot be written, the session's transcript is asked instead; without a transcript, or without the variable `CLAUDE_CODE_SESSION_ID` that Claude Code sets for hooks, only the start of a session speaks.
+
+Source: `.claude/hooks/forge/run-hook.sh`, `.claude/hooks/forge/settings-hooks.json`; Claude Code: [JSON output](https://code.claude.com/docs/en/hooks#json-output) (`systemMessage`), [other exit codes](https://code.claude.com/docs/en/hooks#other-exit-codes)
 
 ### No check after a single edit
 
@@ -111,7 +134,7 @@ Source: `.claude/hooks/forge/context-guard.py`, `.claude/commands/_multi-task-co
 
 `/frg:implement` commits each finished task as `[WIP] Task <N>: <title> — complete`. Before any Bash command that looks like that commit, this hook runs `task-review.py check` (see "Review records and evidence" below). If the code reviewer's last record does not cover the code being committed, because there is no review, the last verdict was BLOCK, or the code changed after the review, the commit is refused with one line explaining why.
 
-It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It refuses the commit when the review cannot be checked (an unreadable `wip.md` or project config) and says why. It allows the commit only when `scripts/forge/task-review.py` is missing or `git` cannot run. `FORGE_REVIEW_GUARD=0` (the only value it reads; it is on otherwise) in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike. What it checks in a light task is under [Runner guard](#runner-guard).
+It looks for `.claude/wip.md` in the repository of the command's working directory, then in the project directory; when neither has one, it refuses the commit, since the review cannot be checked. It refuses the commit when the review cannot be checked (an unreadable `wip.md` or project config) and says why. It allows the commit only when `scripts/forge/task-review.py` is missing or the hook itself fails, for example because `git` cannot run; the failure is [told once](#when-a-hook-does-not-work). `FORGE_REVIEW_GUARD=0` (the only value it reads; it is on otherwise) in Claude Code's environment (settings `env`, or the shell that starts Claude Code) turns it off; the variable as a prefix of the git command does not. Commits in your own terminal are never checked. It is active in interactive and autonomous mode alike. What it checks in a light task is under [Runner guard](#runner-guard).
 
 Source: `.claude/hooks/forge/task-review-guard.py`
 
@@ -209,7 +232,7 @@ It runs at the end of `/frg:constitute`, in `/frg:audit`, and in `project-docs.p
 
 They have 4,000 tokens of their own and whatever the constitution leaves of its limit, so a full constitution loses nothing. When they do not fit, whole documents are left out and named, those with fewer of the files first; `rules-for.py section docs/orders.md` prints the rules of one, and `sizes` shows how large they are. A project without a document in the structure gets the constitution's rules only.
 
-**Failure.** The hooks never block and decide nothing. When the area documents cannot be read, the agent gets the constitution's rules and one line that says so. When the constitution cannot be read or parsed, the agent is told the rules were not added and you see a line starting `rules-inject:`. When the hook itself fails, you see that line. A missing hook file blocks and stops nothing (`|| exit 0`). When `constitution.md` or the agent's file is missing, nothing is added. `FORGE_RULES_INJECT=0` turns the delivery off.
+**Failure.** The hooks never block and decide nothing. When the area documents cannot be read, the agent gets the constitution's rules and one line that says so. When the constitution cannot be read or parsed, the agent is told the rules were not added and you see a line starting `rules-inject:`. When the hook itself fails, you see that line. A missing hook file blocks nothing and is [told once](#when-a-hook-does-not-work). When `constitution.md` or the agent's file is missing, nothing is added. `FORGE_RULES_INJECT=0` turns the delivery off.
 
 **Limits.** Agents of one type started at the same time each get the rules for the files of all of them. Built-in agents get none.
 
@@ -235,7 +258,7 @@ A runner (the agent `runner`, which runs a whole command for the conductor) does
 
 **A light task without your yes.** The same hook refuses every edit of a source file, also by the main session, while the branch is `spec/<directory>` and the `light-plan.md` there is `Open` or has no **Way**. What you or the session want to change besides belongs on another branch. A file written by a shell command is caught at the commit: `task-review-guard.py` refuses a `git commit` while such a task has changed source files that **Not mine** does not name. A commit in another repository or worktree is not judged; a folder the guard cannot work out counts as the project. Neither hook can tell who wrote `Approved` into the page, and both look at the checkout the session started in: one that moves into a worktree later is not guarded there. `light-step.py`, like Forge's other scripts, needs a source folder inside the project.
 
-An error of the hook lets the edit through with a visible line; a missing script lets it through without one. `FORGE_RUNNER_GUARD=0` in the environment turns it off, the light task's commit check included.
+An error of the hook lets the edit through with a visible line; a missing script does so with [one message](#when-a-hook-does-not-work). `FORGE_RUNNER_GUARD=0` in the environment turns it off, the light task's commit check included.
 
 Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/light_task.py`, `.claude/hooks/forge/task-review-guard.py`, `.claude/hooks/forge/settings-hooks.json`
 
