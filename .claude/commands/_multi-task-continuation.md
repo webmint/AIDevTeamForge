@@ -15,7 +15,7 @@ Context from the caller: the remaining task queue, the current feature directory
 After Phase 5.2 completes for the current task:
 
 1. Remove the completed task from the queue
-2. A `CONTEXT GUARD` message said to stop (step 3c says when it can): go to step 3c, whatever is left. If the queue is empty → run the **Batch Gate** below, then report the Multi-Task Final Report.
+2. A `CONTEXT GUARD` message said to stop: go to step 3c, whatever is left. If the queue is empty → run the **Batch Gate** below, then report the Multi-Task Final Report.
 3. If the queue has remaining tasks:
    a. **Wave boundary**: if the task just completed is the last task of its wave and more tasks remain in the queue, run the **Batch Gate** now (before the next wave starts).
    b. **Review checkpoint gate**: Read the next task's header. If `Review checkpoint: Yes`:
@@ -36,7 +36,7 @@ After Phase 5.2 completes for the current task:
       - **Continue**: proceed to step c.
       - **Review**: show `git diff` for the preceding tasks' commits. After user reviews, ask again: Continue or Pause.
       - **Pause**: run the **Batch Gate** over the tasks completed so far, stop execution. Report completed tasks so far.
-   c. **Context health**: Claude Code compacts this session by itself, and the run goes on from its files (`.claude/rules/forge.md` → "After a Compaction"): never pause for the context, and ask for no `/compact`. Only where that is switched off does the context guard hook (`.claude/hooks/forge/context-guard.py`) add a `CONTEXT GUARD` message that says to wind down (187k tokens, unless the project sets its own) or to stop (212k):
+   c. **Context health**: Only the context guard hook (`.claude/hooks/forge/context-guard.py`) decides about a pause, by a `CONTEXT GUARD` message on a tool result that says to wind down or to stop. Without one, or when it says to work on, never pause for the context and ask for no `/compact`: Claude Code compacts by itself, and the run goes on from its files (`.claude/rules/forge.md` → "After a Compaction").
       **Autonomous mode** (`_autonomous-mode.md`, point `context`): a runner skips this step and never pauses: the guard watches the main session only.
       - If a `CONTEXT GUARD` **stop** message appeared since the current task started: do not run the Batch Gate; record `Batch gate pending:` as "Batch Gate" says, then **pause execution** and present the compaction command below.
       - If a `CONTEXT GUARD` **wind-down** message appeared: run the **Batch Gate** over the tasks completed so far, then **pause execution** and present the compaction command:

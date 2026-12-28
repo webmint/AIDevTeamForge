@@ -330,11 +330,11 @@ Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.
 
 ## Context limits of the main session
 
-The conductor session fills up over several features. Claude Code compacts it by itself; runners that work meanwhile go on, and the conductor continues from its ledger and never asks you to compact or clear. Shortly before, the context guard (see [machine checks](machine-checks.md#context-guard)) tells it to bring the ledger up to date.
+The conductor session fills up over several features. With a compaction window set, as new installs have it, Claude Code compacts it by itself; runners that work meanwhile go on, and the conductor continues from its ledger and never asks you to compact or clear. Shortly before, the [context guard](machine-checks.md#context-guard) tells it to bring the ledger up to date.
+
+Without a window, or with compaction switched off, the guard stops it: at "wind down" the conductor finishes the current phase and starts nothing new, also when it measures that size itself between two phases (at most 250k tokens unless the project set `FORGE_CONTEXT_WARN` or `FORGE_CONTEXT_STOP`). At "stop" the last runner has returned and its output is committed, the exact next command is in the ledger's "Current" line, and you are told: "Context limit reached — clear the context, then resume with: /frg:conduct".
 
 After a compaction, the conductor re-reads its ledger and the phase table before launching the next runner. The rule "After a Compaction" in `.claude/rules/forge.md` has it re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
-
-Only where you switched Claude Code's own compaction off does the guard say to wind down (the conductor finishes the current phase and starts nothing new) and then to stop: the last runner returned and its output is committed, the exact next command is in the ledger's "Current" line, and you are told: "Context limit reached — clear the context, then resume with: /frg:conduct".
 
 Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 

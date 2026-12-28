@@ -160,9 +160,11 @@ STOP the run only when no eligible item remains, or for a STOP not confined to o
 
 ## Context Limit
 
-Claude Code compacts this session by itself; the ledger says where you are. Never ask the user to compact or clear.
-- **A `CONTEXT GUARD` message**: update the ledger (**Current**, the working runner's agent id, answers no runner has yet), then go on.
-- **It says to wind down or to stop** (only where compaction is switched off): finish the current phase, start no other. At the stop, once the last runner returned and its output is committed, tell the user: "Context limit reached — clear the context, then resume with: /frg:conduct".
+Do what a `CONTEXT GUARD` message says; without one, neither stop nor ask the user to compact or clear.
+- **Work on**: update the ledger (**Current**, the working runner's agent id, answers no runner has yet), go on.
+- **Wind down**: finish the current phase, start none.
+- **Stop**: once the last runner returned, its output committed, update **Current**, tell the user: "Context limit reached — clear the context, then resume with: /frg:conduct".
+- **Phase boundary**: guard `--report`; from a `phase boundary` it names on: "Stop".
 
 ## Status Ledger
 

@@ -110,7 +110,7 @@ check "update dry run with only Forge hooks completes" '[ $rc -eq 0 ] && grep -q
 echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-no-hooks.txt" 2>&1; rc=$?
 check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/dup-no-hooks.txt"'
-check "autoCompactWindow is suggested, not written" 'grep -q "SUGGESTION.*autoCompactWindow" "$WORK/dup-no-hooks.txt"'
+check "autoCompactWindow is suggested with what it brings, not written" 'grep -q "SUGGESTION.*autoCompactWindow.*goes on without a stop.*still stops a session at 212k" "$WORK/dup-no-hooks.txt"'
 check "new installs compact by themselves only near 250k" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 285000 ] && grep -q "SUGGESTION.*285000" "$WORK/dup-no-hooks.txt"'
 # the permission rules of new projects: offered once with the project's own servers in them, never written
 check "new installs name their MCP servers, refuse secrets and ask before a force push" 'jq -e "(has(\"enableAllProjectMcpServers\") | not) and .enabledMcpjsonServers == [\"context7\", \"chrome-devtools\"] and .permissions.deny[0:3] == [\"Read(.env)\", \"Read(.env.*)\", \"Read(!.env*.example)\"] and ([\"Bash(git push* --force*)\", \"Bash(git push* -uf*)\"] - .permissions.ask == [])" "$TPL/.claude/templates/settings.template.json" >/dev/null'
@@ -136,10 +136,14 @@ for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000
   "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
   check "no suggestion beside an own limit: $s" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
 done
-check "a stop of the project's own that no longer stops is named" 'grep -q "CONTEXT LIMIT  .claude/settings.json sets FORGE_CONTEXT_STOP or FORGE_CONTEXT_WARN" "$WORK/own-limit.txt"'
-echo '{"autoCompactWindow": 400000, "env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.json"
+check "a stop of the project's own without a window still stops: nothing is said" '! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
+echo '{"autoCompactWindow": 400000}' > "$P2/.claude/settings.json"; echo '{"env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.local.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
-check "it is not named beside autoCompactWindow" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
+check "a stop that the window beside it takes away is named" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && grep -q "CONTEXT LIMIT.*no longer stopped" "$WORK/own-limit.txt"'
+echo 1.86.0 > "$P2/.claude/template-version"
+"$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "it is named once only" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
+rm -f "$P2/.claude/settings.local.json"
 cp "$WORK/version" "$P2/.claude/template-version"
 # the old wizard's 1M answer, in either settings file, as a number or with a suffix; an own limit in the local file counts too
 echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"

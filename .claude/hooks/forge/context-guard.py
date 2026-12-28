@@ -8,15 +8,18 @@ its usage (input + cache creation + cache read + output tokens).
 Main session only: a call made inside a subagent (the payload has an `agent_id`) is ignored. Its
 size would be the main session's, and Claude Code compacts a subagent by itself.
 
-From the stop threshold on it says: write what stands only in this conversation into the files the work goes on from, and
-work on. Claude Code compacts by itself; nothing is stopped, and the user is asked for nothing. Said once per STEP tokens;
-to a light task (`/frg:light`, light_task.py), whose page holds its state, unless that page was written in the last ten minutes.
+Where Claude Code compacts by itself and a compaction window is set (compaction_window), nothing is stopped. From the stop
+threshold on, but at least COMPACTION_MARGIN below that window, it says: write what stands only in this conversation into the
+files the work goes on from, and work on. Said once per STEP tokens.
 
-Only where Claude Code's own compaction is switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT, `autoCompactEnabled`) is
-there something to run into. There, after every tool call:
+Everywhere else nothing would keep the session near Forge's window, or compact it at all. There, after every tool call:
 - >= warn (default 75 % of the window): wind down: finish the current task or command, start nothing new
   (.claude/commands/_multi-task-continuation.md, step c, "Context health");
 - >= stop (default 85 %): stop at the nearest safe point.
+
+A light task (`/frg:light`, light_task.py) needs no window: its state stands in its page. From the stop threshold on it is told
+to bring the page up to date and to go on, unless the page was written in the last ten minutes. Only where compaction is
+switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT, `autoCompactEnabled`) does it get the wind-down and the stop.
 
 Configuration (environment, e.g. the "env" block of .claude/settings.json):
 - FORGE_CONTEXT_WINDOW  window in tokens (default 250000, whatever the model
@@ -39,17 +42,19 @@ import os
 import re
 import sys
 import time
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from light_task import open_page  # noqa: E402  (sibling module; path set above)
 
 TAIL_BYTES = 8 * 1024 * 1024
 DEFAULT_WINDOW = 250_000
+PHASE_BOUNDARY = 250_000
 WARN_SHARE = 0.75
 STOP_SHARE = 0.85
 PAGE_FRESH_SECONDS = 600
 STEP = 10_000
+COMPACTION_MARGIN = 50_000  # Claude Code compacts about 33k below its window; the note has to come before that
 
 
 def _env_int(name: str) -> Optional[int]:
@@ -65,6 +70,16 @@ def thresholds() -> Tuple[int, int]:
         warn = int(stop * WARN_SHARE / STOP_SHARE) if stop else int(window * WARN_SHARE)
         stop = stop or int(window * STOP_SHARE)
     return warn, stop or int(warn * STOP_SHARE / WARN_SHARE)
+
+
+def phase_boundary() -> int:
+    """Return the size at which a conductor that is stopped starts no further phase.
+
+    The warn threshold, but never above 250k for a window alone: older setup wizards wrote a 1M window.
+    """
+    warn = thresholds()[0]
+    own = _env_int("FORGE_CONTEXT_WARN") or _env_int("FORGE_CONTEXT_STOP")
+    return warn if own else min(warn, PHASE_BOUNDARY)
 
 
 def last_sizes(transcript_path: str) -> Tuple[int, int]:
@@ -127,42 +142,59 @@ def report() -> int:
         print("context-guard: no usage entry in %s (a new session, or one just compacted)" % os.path.basename(path))
         return 1
     warn, stop = thresholds()
-    limits = ("Claude Code compacts by itself, note from %dk" % (stop // 1000) if compacts_by_itself()
-              else "compaction is switched off: warn %dk, stop %dk" % (warn // 1000, stop // 1000))
+    window = compaction_window()
+    limits = ("no stop, Claude Code compacts by itself; note from %dk" % (note_from(window) // 1000) if window
+              else "warn %dk, stop %dk; phase boundary %dk" % (warn // 1000, stop // 1000, phase_boundary() // 1000))
     print("main-session context ~%dk tokens (%s) - transcript %s; %s"
           % (round(tokens / 1000), format(tokens, ","), os.path.basename(path), limits))
     return 0
 
 
-def compacts_by_itself() -> bool:
-    """Whether Claude Code compacts on its own: neither variable switches it off, nor `autoCompactEnabled` in the highest
-    settings file that sets it (local, project, user; managed settings and `--settings` are not seen)."""
+def setting(name: str, valid: Callable[[object], bool]) -> object:
+    """The value of a Claude Code setting in the highest settings file that has a valid one (local, project, user), or None.
+
+    Managed settings, `--settings`, `--autocompact` and `modelSettings` (where `/autocompact` saves) are not seen.
+    """
     project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     user = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
     for path in (os.path.join(project, ".claude", "settings.local.json"), os.path.join(project, ".claude", "settings.json"),
                  os.path.join(user, "settings.json")):
         try:
             with open(path, encoding="utf-8") as handle:
-                value = json.load(handle).get("autoCompactEnabled")
+                value = json.load(handle).get(name)
         except (OSError, ValueError, AttributeError):
             continue
-        if isinstance(value, bool):
-            if not value:
-                return False
-            break
-    return not any(os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on") for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"))
+        if valid(value):
+            return value
+    return None
 
 
-def state_message(tokens: int, page: Optional[Tuple[str, str, str]], previous: int, stop: int) -> Optional[dict]:
-    """What a session is told that Claude Code will compact by itself, None when it was told not long ago."""
+def compacts_by_itself() -> bool:
+    """Whether Claude Code compacts on its own: neither a variable nor `autoCompactEnabled` switches it off."""
+    off = any(os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on") for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"))
+    return not off and setting("autoCompactEnabled", lambda value: isinstance(value, bool)) is not False
+
+
+def compaction_window() -> int:
+    """The window that Claude Code was told to compact by, 0 when there is none or it does not compact by itself."""
+    if not compacts_by_itself():
+        return 0
+    own = _env_int("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+    if own:
+        return max(own, 100_000)  # what Claude Code makes of a smaller number
+    return int(setting("autoCompactWindow", lambda value: isinstance(value, (int, float)) and value >= 100_000) or 0)
+
+
+def note_from(window: int) -> int:
+    """The size from which on a session that is not stopped is told to write its state down."""
+    return min(thresholds()[1], window - COMPACTION_MARGIN)
+
+
+def state_message(tokens: int, page: Optional[Tuple[str, str, str]] = None) -> dict:
+    """What a session is told that is not stopped; `page`: the light task under way."""
     if page:
-        closed = "\n**Status**: Complete" in page[2]  # everything is committed
-        if closed or time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS:
-            return None
         write = ("Bring specs/%s/light-plan.md up to date now (**Next** with what is half done, Answers, Departures, Findings), commit, "
                  "and work on." % page[0])
-    elif previous >= stop and previous // STEP >= tokens // STEP:
-        return None
     else:
         write = ("What stands only in this conversation (answers, decisions, what is half done, the next step) belongs now in the files "
                  "the work goes on from: a conductor's ledger .claude/delivery-status.md, .claude/session-state.md in an /frg:implement "
@@ -172,12 +204,17 @@ def state_message(tokens: int, page: Optional[Tuple[str, str, str]], previous: i
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
 
 
-def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, previous: int = 0, compacts: bool = False) -> Optional[dict]:
-    """The hook output for this context size, or None. `page`: the light task under way; `previous`: the size one turn
-    before; `compacts`: Claude Code compacts by itself."""
+def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, previous: int = 0, window: int = 0) -> Optional[dict]:
+    """The hook output for this context size, or None. `page`: the light task under way, when Claude Code compacts by itself;
+    `previous`: the size one turn before; `window`: compaction_window()."""
     warn, stop = thresholds()
-    if compacts:
-        return state_message(tokens, page, previous, stop) if tokens >= stop else None
+    if page:
+        quiet = "\n**Status**: Complete" in page[2] or time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS  # Complete: all is committed
+        return state_message(tokens, page) if tokens >= stop and not quiet else None
+    if window:
+        start = note_from(window)
+        told = previous >= start and previous // STEP >= tokens // STEP
+        return state_message(tokens) if tokens >= start and not told else None
     if tokens < min(warn, stop):
         return None
     k = round(tokens / 1000)
@@ -204,10 +241,9 @@ def main() -> None:
     if not path or not os.path.isfile(path):
         return
     tokens, previous = last_sizes(path)
-    if tokens < min(thresholds()):
-        return
-    page = open_page(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd(), ("Open", "Approved", "Complete"))
-    out = message_for(tokens, page, previous, compacts_by_itself())
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+    page = open_page(project, ("Open", "Approved", "Complete")) if compacts_by_itself() else None
+    out = message_for(tokens, page, previous, compaction_window())
     if out:
         print(json.dumps(out, ensure_ascii=False))
 

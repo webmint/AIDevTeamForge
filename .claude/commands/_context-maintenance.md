@@ -60,7 +60,7 @@ Keep the file under 40 lines: trim the oldest entries of "Key Decisions" and "Fi
 
 ## Context Health Check
 
-A batch with another task after this one skips this section (`/frg:implement` 5.3). Otherwise recommend a compaction, and leave the choice to the user, only when a `CONTEXT GUARD` message said to wind down or to stop since this task started; it does so where Claude Code's own compaction is switched off:
+A batch with another task after this one skips this section (`/frg:implement` 5.3). Otherwise recommend a compaction, and leave the choice to the user, only when a `CONTEXT GUARD` message said to wind down or to stop since this task started:
 
 ```
 🔴 Context maintenance: [the guard's message in a few words]. Recommended before continuing:
