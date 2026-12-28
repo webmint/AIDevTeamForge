@@ -144,4 +144,4 @@ Launched by the conductor when its own rebase of the spec branch hit conflicts a
   3. The checks, as above.
   4. `git push -u <PUSH_REMOTE> <branch>-r<n>`; `gh pr create` as above with `--head <branch>-r<n>`; `gh pr close <old> --comment "Superseded by #<new>"`.
 - Branch names start with a prefix of `PUSH_BRANCH_PREFIXES` (default `spec/ fix/ refactor/ chore/`).
-- The push guard (`.claude/hooks/forge/push-guard.py`) denies other pushes, `gh pr merge` and other writes to the remote. When it fails it blocks nothing: the rules bind anyway. A denial is final: no alias, other shell, interpreter, script or config edit around it; report the blocked action.
+- The push guard (`.claude/hooks/forge/push-guard.py`) denies other pushes, `gh pr merge` and other writes to the remote. When it fails, it blocks every command: report that. A denial is final: no alias, other shell, interpreter, script or config edit around it; report the blocked action.

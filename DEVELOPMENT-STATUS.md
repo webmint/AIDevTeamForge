@@ -108,8 +108,8 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 ### Hooks (`.claude/hooks/forge/`)
 - `context-guard.py` warns at 187k tokens and stops at 212k (75 % and 85 % of a 250k window); a light task is told to update its page instead.
 - `task-review-guard.py` refuses a task's completing commit without a review of its final code, and a light task's commit of code before the user's yes.
-- `push-guard.py` limits pushes in autonomous mode.
-- `nested-wait-guard.py`, the hand-back guard, refuses a runner's hand-back while work it launched is pending.
+- `push-guard.py` limits pushes in autonomous mode; when it fails there, the command is refused.
+- `nested-wait-guard.py`, the hand-back guard, refuses an agent that a runner starts in the background, and a runner's hand-back while a background command of its own runs.
 - `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
 - `rules-inject.py` gives writing and reviewing agents the rules of the constitution and of the area documents for their files when they start.

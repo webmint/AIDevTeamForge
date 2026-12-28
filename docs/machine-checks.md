@@ -15,7 +15,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 |---|---|---|---|
 | `context-guard.py` | The main session does not overflow its context | After every tool call | Tells Claude to wind down, then to stop |
 | `task-review-guard.py` | A task is reviewed before its "complete" commit; a light task commits no code before your yes | Before every Bash call | Refuses the commit |
-| `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
+| `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command, also when the guard itself fails |
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; after a compaction it tells a light task to read its page and rules again; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while a background command of its own still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
@@ -61,7 +61,7 @@ Forge's own hooks live in `.claude/hooks/forge/`, and `.claude/hooks/forge/setti
 
 The `.claude/hooks/forge/` directory belongs to Forge and is overwritten on update, so never put project hooks there.
 
-Every Forge hook is written to fail open: if the hook itself crashes, or cannot read its input, the tool call goes ahead. The hooks stop mistakes and instruction-following slips, not a hostile agent.
+Forge hooks are written to fail open: if the hook itself crashes, or cannot read its input, the tool call goes ahead. One does not: in autonomous mode a [push guard](#push-guard-autonomous-mode) that fails blocks the command. The hooks stop mistakes and instruction-following slips, not a hostile agent.
 
 Source: `.claude/hooks/forge/settings-hooks.json`, `.claude/commands/frg/setup-wizard.md` (step 3.3), `update.sh`
 
@@ -136,6 +136,8 @@ In autonomous delivery an agent pushes its own branch and opens a pull request; 
 | Git configuration (G7) | Config keys that re-route pushes, credentials or hooks; `git remote add/set-url/rename` |
 | The client's repository (G8) | In a wrapper project, any push and `gh pr create` from inside the source repository. `"SOURCE_REPO_PUSH": "allow"` in `.claude/project-config.json` lifts this one rule |
 
+**When the guard itself fails** (it crashes, takes longer than 8 seconds, `python3` or one of its files is missing, or the config is damaged), the command is refused, whatever it is, and the agent is told to stop and report it: nobody is there to notice an unchecked push. An interactive project is never blocked: the hook entry looks into the config before it starts Python, and leaves unless the mode there is autonomous. Three failures still let a command through: Claude Code stops the whole hook after 10 seconds, for example on a machine too busy to start Python; the config is gone or no longer says `autonomous`; the hook entry is not in `settings.json`. Claude Code's own setting for this (`onFailure`) is not used, because it would also block an interactive project when the hook runs into its time limit.
+
 The hook parses the shell text properly: it follows `bash -c`, `eval`, heredocs, command substitution, `xargs`, `env`, `sudo` and similar wrappers before applying the rules. A command it cannot parse that mentions git or gh with a guarded verb is refused. Scripts and interpreters (`python -c`) are out of its reach and covered by the written rule only. A refusal names the rule and suggests what to do instead, usually "report the pull request as ready for the user to merge".
 
 Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autonomous-mode.md)
@@ -144,7 +146,7 @@ Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autono
 
 The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while a background command of the runner still runs, found by replaying the runner's own transcript: after it nobody reads the result of such a command, which Claude Code stops or, for a runner started in the background, lets run on. Agents are not watched: a runner starts them in the foreground and so waits for them, and in the terminal Claude Code itself waits for the background ones ([subagents](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents)). An agent moved to the background in a `claude -p` run is not seen. This needs the [Claude Code version](install-update-files.md#installing) Forge supports.
 
-The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
+The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of its work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
 
 Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode](autonomous-mode.md)
 
