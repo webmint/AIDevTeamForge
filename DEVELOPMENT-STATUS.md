@@ -85,15 +85,15 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 ### Scripts (`scripts/forge/`) and the helper in `tools/`
 - `gate.sh` runs a check and keeps its output out of the agent's context.
 - `rules-for.py` picks the constitution's sections and the rules of the area documents for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them. `rules-for.py check` looks at the form of the rules in a constitution with `**Format**: 2`; `rules-for.py scope` adds `Applies to:` lines and nothing else.
-- `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved; the squash asks it whether the final review and the checks cover the code.
+- `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved; the squash asks it whether the final review and the checks cover the code, for a fix whether the checks do.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
 - Code quality: `ratchet.py`, `count-tools.py`, `hub-files.py`, `new-exports.py`, `check-canonical-sources.py`, `check-enforcement-map.py`, `check-decision-records.py`.
 - Comments and documents: `comment_lint.py`, `comment-claims.py`.
-- Reviews and evidence: `task-review.py`, `check-task-evidence.py`.
+- Reviews and evidence: `task-review.py` records the code review of a task or a fix, `check-task-evidence.py` asks for it at the end of a feature.
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, checks and stamps documents, and compares their confirmed business rules with the words the user approved; `rule_text.py` reads the sentences for it.
-- Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project.
+- Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project; a light task or a fix without its review and checks is refused.
 - Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review.
 - Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
 - Audit: `audit-gate.py`, `audit-register.py`.
@@ -155,6 +155,7 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 
 - The latest releases are not yet compared with the earlier 1.59 on real features (recorded answers replayed through both).
 - `/frg:light`: one finished run of nearly the released text ($45, 142 minutes, closed under a budget ceiling with open findings); the repairs that followed it have no finished run. Two reviewers who did not know the makers compared the results on that ticket: a short text of one page ($25, 105 minutes) came first, this command a close second, the delivered work of the full cycle third; no serious defect in any. On an earlier ticket the short text and an earlier long one were level. So for a well-described ticket the extra cost is not yet justified by better code; the trial project decides which parts stay. Limits: one run each, and the runs did not get identical answers. Four more finished runs used earlier drafts. Not tried live: light in a wrapper project, `/frg:decompose` creating GitHub issues, `/frg:evaluate` as a whole command.
+- The close of a fix ran live on small standalone projects, not in a wrapper project, with a blocking review or with several findings.
 - Business rules of older projects stay in the constitution, in whatever form they were written. Moving them into the documents waits until the constitution has one form for a rule.
 - The questions and the close of business rules ran live on the light path and in `/frg:fix`, not in `/frg:specify`, `/frg:finalize`, `/frg:onboard` and `/frg:constitute`.
 - No end-to-end run of the whole flow is recorded for each project type.
