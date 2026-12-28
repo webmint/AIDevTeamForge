@@ -42,7 +42,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `pr-tree.py` | A pull request or a local branch is read in a temporary checkout that carries the local harness | `/frg:review-pr` | On an error the review reads files with `git show` and says so; a local range stops |
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
-| `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
+| `task-review.py` | Records that the reviewer saw the final code of a task or a fix | The review step of `/frg:implement` and `/frg:fix`; the guard hook | Guard refuses the task's commit; the squash of a fix is refused |
 | `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:light`, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
@@ -438,7 +438,7 @@ Source: `scripts/forge/check-decision-records.py`
 
 These two scripts, plus the task review guard hook above, make "the reviewer approved this task" a checkable fact instead of a claim.
 
-**`task-review.py`** writes and checks `specs/<feature>/reviews/task-<NNN>.md`. At the end of each task review (`/frg:implement` Phase 3.3) the code reviewer runs `record --verdict APPROVE|WARNINGS|BLOCK`, which appends a block with the verdict, the branch and a hash of the task's changed files compared with the task's rollback commit (specs and `.claude/wip.md` are left out). When a Warning is fixed and confirmed by the type check, lint and tests alone, without a new review, `/frg:implement` runs `repair`, which records the new hash under the same verdict. `check` passes only when the last block's hash equals the current code and its verdict is not BLOCK; this is what the guard hook runs before the "complete" commit.
+**`task-review.py`** writes and checks `specs/<feature>/reviews/task-<NNN>.md`. At the end of each task review (`/frg:implement` Phase 3.3) the code reviewer runs `record --verdict APPROVE|WARNINGS|BLOCK`, which appends a block with the verdict, the branch and a hash of the task's changed files compared with the task's rollback commit (specs and `.claude/wip.md` are left out). When a Warning is fixed and confirmed by the type check, lint and tests alone, without a new review, `/frg:implement` runs `repair`, which records the new hash under the same verdict. `check` passes only when the last block's hash equals the current code and its verdict is not BLOCK; this is what the guard hook runs before the "complete" commit. In a `/frg:fix` run `record` and `repair` write the same block into `.claude/wip.md`, with the commit the reviewer saw in place of the hash; the squash reads it.
 
 **`check-task-evidence.py`** runs in `/frg:finalize` when the integration ref is set. For every task that became Complete on this branch, it requires: the task file and the index agree that it is Complete, the Completion Notes section holds real text rather than template placeholders, a review record exists whose last verdict is not BLOCK, and (while the branch is not yet squashed) a commit names the task. A task that was Complete in the feature's squash commit needs none when fixes follow. Any missing piece stops finalize. Older features are never re-checked.
 
@@ -472,9 +472,30 @@ Some closes are right without that. They pass with a line in `summary.md` under 
 | Only documents changed | no check is asked for, the review is |
 | Begun with an older Forge, or in another clone: the review or the runs do not say which code they saw | they run again, or one of the lines above |
 | Wrapper mode | the same, for the code in the source repository; both squashes ask |
-| Full path, `/frg:fix`, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+| Full path, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+| `/frg:fix` | the next section |
 
-The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true. `/frg:fix` has no such check: its review leaves no report to compare with.
+The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true.
+
+### The close of a fix
+
+`wip-commits.py squash --wip` refuses a run of `/frg:fix` in the same way, in both repositories of a wrapper project, and changes nothing. The kind of fix makes no difference: one bug, several findings or different behaviour, attended or autonomous. Two things are asked of the product code:
+
+- The last code review recorded in `.claude/wip.md` saw it and does not block. Warnings that you continue past do not stop it. After a repair that needs no second review, and after a doc comment corrected by the tech-writer, `/frg:fix` records with `task-review.py repair` that the checks confirmed the change.
+- At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the checkpoint failed at its last run. The rules for names, folders, branches and worktrees are those of a light task.
+
+What could not run, or what you did not want, passes with a line under `## Checks not run` in `.claude/wip.md`: `- Code review: <why>`, `- After the review: <the files>: <what changed>` or `- Checks: <names>: <why>`. The squash prints these lines, and the report repeats them under **Not checked**, because the marker is deleted at the end.
+
+| Case | What the squash asks |
+|---|---|
+| A fix begun with an older Forge | the review once more, when none is recorded, and a check, when none saw this code |
+| After a crash or a compaction | nothing new: the record is in the marker, the runs are in the gate log |
+| Every fix was taken back, only Forge's records changed | nothing |
+| One of several fixes was taken back | its failed check runs again under its name, or a line says that the fix was taken back; the same for a review that blocked because of it |
+| Only documents changed | no check, but the review |
+| Claude Code refused to write the marker | there is no squash: the `[WIP]` commits stay |
+
+It cannot tell whether a reason is true, nor whether a repair needed a second review. A document (`docs/`, `*.md`) changed after the review is not noticed.
 
 Source: `scripts/forge/task-review.py`, `scripts/forge/wip-commits.py`, `scripts/forge/check-task-evidence.py`, `.claude/hooks/forge/task-review-guard.py`; see also [build to finish](feature-flow-build-to-finish.md)
 

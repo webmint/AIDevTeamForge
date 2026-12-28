@@ -265,7 +265,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `memory/MEMORY.md` | Lessons and pitfalls appended by commands (budget 25 KB) | Yes |
 | `template-version`, `template-checksums`, `template-manifest.json` | Update bookkeeping | Yes |
 | `session-state.md` | A small, always-overwritten snapshot of the current feature and task, used to resume after a break or compaction; reset by `/frg:finalize` | No (ignored) |
-| `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
+| `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits, for a fix also the record of its code review; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
 | `delivery-status.md` | The autonomous conductor's ledger | No (local ignore list) |
 | `.gate-logs/<name>.log`, `.gate-logs/gate-timing.tsv` | Full output of every check run through `gate.sh`, and one timing line per check | No (ignored) |
 | `.update-backup/<old>-to-<new>-<time>/` | Every file `update.sh` changed, as it was before | No (ignored) |
