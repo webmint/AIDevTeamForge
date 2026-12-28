@@ -17,7 +17,7 @@ From its "Shared Steps" section:
 - `<AGENT>`: the implementing agent, which also runs the repairs.
 - `<OPEN>`: where findings left unfixed are recorded.
 - `<RERUN>`: the command to run again.
-- `<RECORD>`: whether the review writes the task review record.
+- `<RECORD>`: whether the review writes the review record.
 - `<checkpoint>`: the hash in `## Rollback Point` → `Commit:`.
 
 **Wrapper mode**: when `SOURCE_ROOT` is not `.`, git on product files runs in the source repository as `_source-repo.md` → "Source Root" says (`<checkpoint>` there is `$SOURCE_CHECKPOINT`), and each step below names the `_source-repo.md` section it adds.
