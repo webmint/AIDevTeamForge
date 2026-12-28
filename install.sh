@@ -151,6 +151,8 @@ if git -C "$TARGET_DIR" check-ignore -q .claude/rules/forge.md 2>/dev/null; then
   echo "Let git track it: change the ignore line that covers it."
 fi
 
+bash "$TEMPLATE_DIR/tools/claude-version.sh"
+
 # Wrapper mode: add inner folder to .gitignore
 if [ "$WRAPPER_MODE" = true ]; then
   GITIGNORE="$TARGET_DIR/.gitignore"

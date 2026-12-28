@@ -147,6 +147,12 @@ echo '{"env": {"FORGE_CONTEXT_WINDOW": "200000"}}' > "$P2/.claude/settings.local
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/small-window.txt" 2>&1
 check "a window of 250k or less is left alone" '! grep -qE "CONTEXT LIMIT|SUGGESTION" "$WORK/small-window.txt"'
 rm -f "$P2/.claude/settings.json" "$P2/.claude/settings.local.json"
+# an old Claude Code is named and blocks nothing
+mkdir -p "$WORK/old-bin" "$WORK/old-claude"; printf '#!/bin/sh\necho "2.1.300 (Claude Code)"\n' > "$WORK/old-bin/claude"; chmod +x "$WORK/old-bin/claude"
+PATH="$WORK/old-bin:$PATH" "$TPL/install.sh" "$WORK/old-claude" > "$WORK/old-install.txt" 2>&1; rc=$?
+check "install names an old Claude Code and finishes" '[ $rc -eq 0 ] && grep -q "Claude Code 2.1.300 is older than" "$WORK/old-install.txt" && grep -q "^Done\." "$WORK/old-install.txt"'
+PATH="$WORK/old-bin:$PATH" "$TPL/update.sh" --force "$WORK/old-claude" < /dev/null > "$WORK/old-update.txt" 2>&1; rc=$?
+check "update names an old Claude Code and finishes" '[ $rc -eq 0 ] && grep -q "Claude Code 2.1.300 is older than" "$WORK/old-update.txt"'
 check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/frg/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
 check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/push-guard.py" ] && [ -x "$P2/scripts/forge/wave-preflight.py" ]'
 check "nested-wait guard and nested-pending installed" '[ -f "$P2/.claude/hooks/forge/nested-wait-guard.py" ] && [ -x "$P2/scripts/forge/nested-pending.py" ]'

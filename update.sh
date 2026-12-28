@@ -178,6 +178,8 @@ header "AIDevTeamForge — Update"
 info "Template version: ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Target version:   ${BOLD}$TARGET_VERSION${NC}"
 info "Target path:      $TARGET_DIR"
+OLD_CLAUDE="$(bash "$TEMPLATE_DIR/tools/claude-version.sh")"
+[ -z "$OLD_CLAUDE" ] || warn "$OLD_CLAUDE"
 
 if [ "$TEMPLATE_VERSION" = "$TARGET_VERSION" ]; then
   warn "Target is already on version $TEMPLATE_VERSION."

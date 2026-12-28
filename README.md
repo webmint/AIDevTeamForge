@@ -6,7 +6,7 @@ It works on existing codebases and on new, empty projects.
 
 ## Requirements
 
-- Claude Code
+- Claude Code 2.1.352 or newer (`claude --version`)
 - git, Python 3.9 or newer, `jq` and `perl` (macOS and most Linux distributions have them)
 - Node.js (`npx`) for the Context7 documentation server
 - Optional: the `gh` CLI, for `/frg:review-pr` and pull requests on GitHub
