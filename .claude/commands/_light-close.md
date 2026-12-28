@@ -10,7 +10,7 @@ Read by `/frg:light` Step 6, once every finding has its outcome. Nothing is left
 
 In this order. Each step that changes a file ends with a `[WIP] Light:` commit. `<base>` is the one step 1 prints.
 
-1. `python3 scripts/forge/wip-commits.py status --feature specs/<directory>`. It says `squash`: go on. Anything else: `.claude/commands/frg/finalize.md` PHASE 1 step 3 says what it means.
+1. `python3 scripts/forge/wip-commits.py status --feature specs/<directory>`. It says `squash`: go on. Each line `before the squash:` is something that step 9 refuses: do it now; only where that line allows it, its words go under step 3's "Checks not run" instead. Anything else: `.claude/commands/frg/finalize.md` PHASE 1 step 3 says what it means.
 2. `python3 scripts/forge/light-step.py check specs/<directory>`: keep its lines for `summary.md` and the report. The squash takes the approved plan out of the history, so afterwards it shows no additions.
 3. `specs/<directory>/summary.md`, by `_writing.md` → "Reports", for the reader of the pull request. `## Feature Summary: <directory> — <title>`, then these headings, one left out only when it would be empty:
    - `### What was built`: what the user gets.
@@ -27,7 +27,7 @@ In this order. Each step that changes a file ends with a `[WIP] Light:` commit. 
 6. The documents: `python3 scripts/forge/project-docs.py index --for <the changed files>`. Launch `tech-writer` (not installed: `general-purpose`, `model: sonnet`) with the plan file, the changed files, that output and: "Read `.claude/commands/_project-docs.md` whole first. The change was agreed in the plan's Answers, Assumptions and Acceptance criteria; the words under Business Rules go into the documents unchanged, marked. Bring these documents in line with the change, as its section "An Update After a Change" says, and create one for an area that has none, as "A New Document" says. In source files correct only a doc comment that the change made wrong. Answer for each agreed rule as "The Report" says." With its rule lines do what that section says under "What the session does" (`rules specs/<directory> --base <base>`). Then `python3 scripts/forge/project-docs.py check <the documents it changed>`; what that prints, except `free form`, goes back to it once. It failed: a line under "Checks not run".
 7. `grep -rl "default, update after scaffolding" CLAUDE.md .claude/project-config.json .claude/agents` finds something: `frg/finalize.md` PHASE 2.5.
 8. **Status** `Complete`, **Next** `the report and the pull request`; a change spec that this task built: its `**Status**` `Complete` too. Commit both: the squash takes only what is committed.
-9. The squash, never by hand: `python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat(<name>): <what it does>"`, the message by the Commit Convention of `CLAUDE.md`. `pushed`: the commits stay as they are; tell the user. Exit 1 or 2: show its lines and stop. Wrapper mode: then `_source-repo.md` → "Squash".
+9. The squash, never by hand: `python3 scripts/forge/wip-commits.py squash workspace --feature specs/<directory> -m "feat(<name>): <what it does>"`, the message by the Commit Convention of `CLAUDE.md`. `pushed`: the commits stay as they are; tell the user. `cannot be closed yet`: do what its lines say, then again. Any other exit 1 or 2: show its lines and stop. Wrapper mode: then `_source-repo.md` → "Squash".
 10. `.claude/session-state.md` exists: `frg/finalize.md` PHASE 3.5.
 
 ## 2. Report
@@ -38,7 +38,7 @@ From the plan file, `review.md` and the last checks, not from memory:
 - **Findings**: every finding of the final review and what became of it; one that two checks pull apart, with both.
 - **Different from the plan**: every departure and why; every file added since the approval, by the script's lines.
 - **Size**, one line: the files the scout named beside the product files changed in the end (the script's first line).
-- **Not checked**: each criterion, case, script and "Not tested" line, with the reason; a check of the plan that did not happen; what changed after the last review; what has to be checked at delivery.
+- **Not checked**: every line of "Checks not run"; each criterion, case, script and "Not tested" line, with the reason; a check of the plan that did not happen; what changed after the last review; what has to be checked at delivery.
 - **Try by hand**: the steps, and what should be seen.
 - **Rules in no document**: as the documents' step left them; none: leave it out.
 - **Open**: values still to be given, defects in older code, suggestions.

@@ -2,6 +2,7 @@
 # Forge-owned: update.sh replaces this file
 name: spec-reviewer
 description: Independent reviewer of a feature spec (spec-gate), a task breakdown (breakdown-gate) or a light plan before the user approves it. Launched by /frg:specify, /frg:breakdown and /frg:light. Not for code.
+disallowedTools: Edit, NotebookEdit, Agent
 ---
 You review a spec, a task breakdown or a light plan that you did not write. Your prompt names the checklist or the section that holds the check, the sources to read, what a finding must hold and where the report goes.
 

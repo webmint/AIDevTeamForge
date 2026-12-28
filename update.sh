@@ -872,6 +872,21 @@ done
 if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
   info "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens, above the context guard's stop at 212k"
 fi
+# The permission rules new projects get since 1.85.0: offered once, never written. A project keeps its servers and its rules.
+if version_lt "$TARGET_VERSION" 1.85.0 && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
+  offer="$(jq -rn --slurpfile new "$TEMPLATE_DIR/.claude/templates/settings.template.json" --slurpfile old "$TARGET_DIR/.claude/settings.json" \
+      --slurpfile mine <(cat "$TARGET_DIR/.claude/settings.local.json" 2>/dev/null || echo '{}') \
+      --slurpfile ours "$TEMPLATE_DIR/.mcp.json" --slurpfile theirs <(cat "$TARGET_DIR/.mcp.json" 2>/dev/null || echo '{}') '
+    def rules($kinds): [($old[0], ($mine[0] // {})).permissions // {} | .[$kinds[]] // [] | .[]];
+    [ (if $old[0].enableAllProjectMcpServers == true then "replace \"enableAllProjectMcpServers\": true by \"enabledMcpjsonServers\": "
+         + ([$ours[0], $theirs[0]] | map(.mcpServers // {} | keys) | add | unique | tojson)
+         + ", all servers of .mcp.json, so that one added later is asked about" else empty end),
+      (if any(rules(["deny", "ask"])[]; contains(".env")) then empty else "add to \"permissions\" \"deny\": " + ($new[0].permissions.deny | tojson)
+         + ", so that Claude does not read .env and .env.* files" end),
+      (if any(rules(["deny", "ask"])[]; contains("git push")) then empty else "add to \"permissions\" \"ask\": " + ($new[0].permissions.ask | tojson)
+         + ", so that a force push asks you" end) ] | join("; ")' 2>/dev/null || true)"
+  [ -z "$offer" ] || advise "NEW DEFAULTS  .claude/settings.json stays as it is. What new projects get, for you to take or leave, each by itself: $offer"
+fi
 # AGENTS.md files that Claude Code does not read, because the project has a CLAUDE.md: named, never written into CLAUDE.md
 unread="$(python3 -B "$TEMPLATE_DIR/scripts/forge/agents-md.py" --root "$TARGET_DIR" 2>/dev/null | grep -E '^[^ ].* -> ' || true)"
 if [ -n "$unread" ]; then

@@ -48,6 +48,7 @@ Usage:
       close: each new rule stands in its document, marked and in the approved words, each old one is gone, and no other
       confirmed rule differs from that commit. Without a file: only the last point. An entry for a part of a line of the
       constitution is compared as the whole line; ``drop, `constitution.md` (stays in `<doc>`)`` ends only the copy there.
+      A constitution with `**Format**: 2` that changed since is checked too (`rules-for.py check`).
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
       for the caller to name: the paths lie in several places, or name a layer only. Then one line for each document that
@@ -107,6 +108,7 @@ import datetime
 import fnmatch
 import functools
 import hashlib
+import importlib
 import itertools
 import json
 import os
@@ -1246,7 +1248,8 @@ def rules(project: Project, name: str, base: str) -> int:
             print("\n".join(f"- {line}" for line in wrong))
             return 1
     if base:
-        return built(project, entries, git_read.commit(project.root, base))
+        since = git_read.commit(project.root, base)
+        return max(built(project, entries, since), form_kept(project, since))
     if not entries:
         print("project-docs: no business rule is added, changed or ended")
         return 0
@@ -1278,6 +1281,17 @@ def rules(project: Project, name: str, base: str) -> int:
         print(f"- {CONSTITUTION} has business rules too (under \"Domain Rules\"), and they bind. One that this work changes or contradicts is an "
               f"entry `change, `{CONSTITUTION}``, or `drop`, with a question of its own; it changes or ends there")
     return 1 if problems else 0
+
+
+def form_kept(project: Project, base: str) -> int:
+    """A constitution in the new form that changed since that commit: do its rules still stand in it (`rules-for.py check`)?"""
+    path = os.path.join(project.root, CONSTITUTION)
+    text = project.read(CONSTITUTION).text if os.path.isfile(path) else ""
+    rules_for = importlib.import_module("rules-for")
+    if not rules_for.in_form(text) or text == git_read.try_text(project.root, "show", f"{base}:./{CONSTITUTION}"):
+        return 0
+    print(f"{CONSTITUTION}:")
+    return rules_for.check(text, project.root)
 
 
 def left_behind(project: Project, entry: Entry, text: str) -> List[Rule]:

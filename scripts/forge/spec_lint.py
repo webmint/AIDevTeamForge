@@ -214,8 +214,8 @@ _FORMAT2_RE = re.compile(r"^\*\*Format\*\*:[ \t]*2(?![\w.])")
 _LABEL_PREFIXES = frozenset("AC DEC Q RISK CRIT WARN NOTE".split())
 # Forge's machine ids: checklist ids (`SG-26`, `PG-`, `BG-`, `TR-`, `TL-`), lint codes (`B3-9`, `A1`, `C1`), escape
 # ids (`E1`), audit theme, finding and lens ids (`T1`, `F-3`, `S2`), the `**Gate**:` counts and older finding ids
-# (`C<n> W<n> N<n> S<n>`, `W-1`), and waves (`W2`)
-_FORGE_ID_PREFIXES = frozenset("SG PG BG TR TL B A C E T F S W N".split())
+# (`C<n> W<n> N<n> S<n>`, `W-1`), and waves (`W2`); and the ids of the constitution's rules (`R-57`), defined only there
+_FORGE_ID_PREFIXES = frozenset("SG PG BG TR TL B A C E T F S W N R".split())
 # Standard and product names for the label checks: multi-letter prefixes (comment_lint.py's STANDARD_NAMES added), and
 # exact tokens for the short ones, so that a single letter (`S9`, `X-1`) does not pass as a definition
 _LABEL_STANDARD_PREFIXES = _STANDARD_PREFIXES | frozenset(

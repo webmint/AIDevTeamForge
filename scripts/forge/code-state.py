@@ -21,6 +21,10 @@ Usage:
                                              line, uncommitted changes when it was written, a commit that is gone, a rebase
                                              that changed the reviewed changes, a state that cannot be read, a change
                                              outside the listed files, unchanged code with another `--base` commit).
+  python3 scripts/forge/code-state.py snapshot
+      The product code as it stands, for a comparison later: `<commit>`, a tab, and as JSON each file that differs from it,
+      with its blob. `gate.sh` writes it beside each run. Product code is what `since` lists, without documents (`docs/`,
+      `*.md`), Forge's scripts and the ratchets' baseline.
 
 The code hash covers every file of the workspace and, in a wrapper project, of the source repository: path, mode and
 content, committed or not, untracked files included, whoever changed them. It leaves out what Forge itself writes between two
@@ -29,13 +33,14 @@ worktree, the source repository of a wrapper project, which is judged by its own
 The state cannot be read (`unknown`) when git is told to ignore changes of a file (`assume-unchanged`, `skip-worktree`) or
 a submodule has changes.
 
-Exit codes: 0 done; 1 `mark`: unknown; 2 bad input or git failed.
+Exit codes: 0 done; 1 `mark`, `snapshot`: unknown; 2 bad input or git failed.
 Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import stat
@@ -52,6 +57,7 @@ NOT_CODE = ("specs", "bugs", "research", "audits", "decompositions", ".claude", 
 LINE = re.compile(r"(?m)^\*\*(?:Reviewed|Verified)\*\*:.*?commit ([0-9a-f]{7,64}), base ([0-9a-f]{7,64}|none), code ([0-9a-f]{16})\b(?:, uncommitted changes in (.+))?")
 MAX_COMMITS = 200
 SHOWN = 3  # names of uncommitted files in the line
+MAX_DIRTY = 1000  # files that differ from the commit; more are build output that nobody ignores
 
 
 class Unknown(Exception):
@@ -190,11 +196,81 @@ def since(project: str, report: str, ref: Optional[str]) -> List[str]:
     return [f"changed since {start[:12]}: {len(names)} files{note}", *names]
 
 
+# --- product code alone: what a check run and a review saw ----------------------------------------------------------
+
+def product_paths(project: str, repo: str) -> List[str]:
+    """The pathspecs of the product code without documents, Forge's scripts and the ratchets' baseline."""
+    profile_path = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
+    baseline = (quality_profile.load(profile_path) if os.path.isfile(profile_path) else {}).get("baselineFile")
+    out = ["*.md", *(["docs", "scripts/forge"] if os.path.samefile(repo, project) else []), *([baseline] if baseline else [])]
+    return [*code_paths(project, repo), *(f":(exclude){name}" for name in out)]
+
+
+def contents(repo: str, names: Sequence[str]) -> Dict[str, str]:
+    """name -> its blob as it is on disk now, "" when there is no such file."""
+    full = {name: os.path.join(repo, name) for name in names}
+    found = {name: "" for name in names}
+    found.update(git_read.blobs(repo, [name for name in names if os.path.isfile(full[name]) and not os.path.islink(full[name])]))
+    for name in names:
+        if os.path.islink(full[name]):
+            found[name] = hashlib.sha1(os.fsencode(os.readlink(full[name]))).hexdigest()
+    return found
+
+
+def snapshot(project: str) -> str:
+    repo = quality_profile.source_root(project)
+    paths = product_paths(project, repo)
+    names = {*git_read.changed_paths(repo, "HEAD", "--", *paths), *git_read.untracked(repo, *paths)}
+    names = sorted(name for name in names if not name.endswith("/"))
+    if len(names) > MAX_DIRTY:
+        raise Unknown(f"{len(names)} files differ from the commit")
+    return f"{git_read.text(repo, 'rev-parse', 'HEAD').strip()}\t{json.dumps(contents(repo, names))}"
+
+
+def changed_since_snapshot(project: str, commit: str, dirty: str) -> Optional[List[str]]:
+    """The product files that git tracks and that differ from a snapshot; None when it cannot be compared."""
+    repo = quality_profile.source_root(project)
+    if git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}") is None:
+        return None
+    then = json.loads(dirty)
+    differ = set(git_read.changed_paths(repo, commit, "--", *product_paths(project, repo)))
+    known = {name for name in git_read.paths(repo, "ls-files") if name in then} | (differ & set(then))
+    now = contents(repo, sorted(known))
+    return sorted((differ - known) | {name for name in known if now[name] != then[name]})
+
+
+def changed_after_review(project: str, report: str, start: Optional[str]) -> Tuple[str, List[str]]:
+    """(why it cannot be told, the product files whose change is another one in HEAD than the report saw). `start`: the commit
+    the work starts from now. What a rebase or a merge brings in is no change of the work."""
+    with open(report, encoding="utf-8") as handle:
+        found = LINE.search(handle.read())
+    if not found:
+        return "it does not say which code it saw", []
+    repo, paths = quality_profile.source_root(project), product_paths(project, quality_profile.source_root(project))
+    seen, base = (git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{name}^{{commit}}") for name in found.groups()[:2])
+    if seen is None:
+        return f"the commit it saw, {found.group(1)}, is not in this repository", []
+    differ, seen = git_read.changed_paths(repo, seen.strip(), "HEAD", "--", *paths), seen.strip()
+    try:
+        left = base_commit(project, repo, None)  # behind what was merged in since
+    except git_read.GitError:
+        left = None
+    if left and (not start or git_read.try_text(repo, "merge-base", "--is-ancestor", start, left) is not None):
+        start = left
+    if not differ or not base or not start:
+        return "", differ
+    base = base.strip()
+    work = {*git_read.changed_paths(repo, base, seen, "--", *paths), *git_read.changed_paths(repo, start, "HEAD", "--", *paths)}
+    return "", [name for name in differ if name in work
+                and patch(repo, base, seen, [f":(literal){name}"]) != patch(repo, start, "HEAD", [f":(literal){name}"])]
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--project", default=quality_profile.REPO, help="default: the project this script is in")
     verbs = parser.add_subparsers(dest="verb", required=True)
     verbs.add_parser("mark").add_argument("--base")
+    verbs.add_parser("snapshot")
     changed = verbs.add_parser("since")
     changed.add_argument("report")
     changed.add_argument("--base")
@@ -208,6 +284,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             code, dirty = state(project)
             shown = [" ".join(name.split()) for name in dirty[:SHOWN]] + ([f"and {len(dirty) - SHOWN} more"] if len(dirty) > SHOWN else [])
             print(f"commit {head[:12]}, base {base[:12] if base else 'none'}, code {code}{', uncommitted changes in ' + '; '.join(shown) if dirty else ''}")
+        elif args.verb == "snapshot":
+            print(snapshot(project))
         else:
             print("\n".join(since(project, args.report, args.base)))
         return 0

@@ -112,6 +112,24 @@ echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/dup-no-hooks.txt"'
 check "autoCompactWindow is suggested, not written" 'grep -q "SUGGESTION.*autoCompactWindow" "$WORK/dup-no-hooks.txt"'
 check "new installs compact by themselves only near 250k" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 285000 ] && grep -q "SUGGESTION.*285000" "$WORK/dup-no-hooks.txt"'
+# the permission rules of new projects: offered once with the project's own servers in them, never written
+check "new installs name their MCP servers, refuse secrets and ask before a force push" 'jq -e "(has(\"enableAllProjectMcpServers\") | not) and .enabledMcpjsonServers == [\"context7\", \"chrome-devtools\"] and .permissions.deny[0:3] == [\"Read(.env)\", \"Read(.env.*)\", \"Read(!.env*.example)\"] and ([\"Bash(git push* --force*)\", \"Bash(git push* -uf*)\"] - .permissions.ask == [])" "$TPL/.claude/templates/settings.template.json" >/dev/null'
+check "every MCP server Forge ships is named" '[ "$(jq -r ".mcpServers | keys[]" "$TPL/.mcp.json")" = context7 ]'
+cp "$P2/.claude/template-version" "$WORK/version"; cp "$P2/.mcp.json" "$WORK/mcp.json"
+echo 1.84.0 > "$P2/.claude/template-version"
+jq '.mcpServers.tracker = {"command": "x"}' "$WORK/mcp.json" > "$P2/.mcp.json"
+echo '{"enableAllProjectMcpServers": true, "permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
+before="$(tree_sum "$P2")"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/offer.txt" 2>&1
+check "an older project is offered them, with its own servers" 'grep "NEW DEFAULTS" "$WORK/offer.txt" | grep -F "[\"context7\",\"tracker\"]" | grep -F "\"Read(.env)\"" | grep -qF "Bash(git push* --force*)" && [ "$before" = "$(tree_sum "$P2")" ]'
+echo '{"permissions": {"deny": ["Read(./.env)"], "ask": ["Bash(git push *)"]}}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/offer.txt" 2>&1
+check "a project with its own rules is offered nothing" 'grep -q "Dry run complete" "$WORK/offer.txt" && ! grep -q "NEW DEFAULTS" "$WORK/offer.txt"'
+echo 1.85.0 > "$P2/.claude/template-version"
+echo '{"enableAllProjectMcpServers": true}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/offer.txt" 2>&1
+check "they are offered once only" 'grep -q "Dry run complete" "$WORK/offer.txt" && ! grep -q "NEW DEFAULTS" "$WORK/offer.txt"'
+cp "$WORK/version" "$P2/.claude/template-version"; cp "$WORK/mcp.json" "$P2/.mcp.json"
 for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000"}}'; do
   echo "$s" > "$P2/.claude/settings.json"
   "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?

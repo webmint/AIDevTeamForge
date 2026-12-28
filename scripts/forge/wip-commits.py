@@ -40,6 +40,8 @@ Usage:
       branch that was squashed and then got `/frg:fix` commits; one commit alone stays as it is. It stops at a commit
       that Forge did not make for this feature and names the choices: `--base` / `--source-base` with the newest such
       commit rewrites nothing up to it and makes one commit of what is after it; `--all`, after the user's yes, takes it along.
+      A task of `/frg:light` is squashed only when its final review and its checks cover the code as it stands, or its
+      summary says why not (`unproven` in `light-step.py`); `status` shows what is still missing.
 
 A squash writes its commit down in `forge/squashed` in the git directory: for whom (the feature, or a fix on this workspace
 branch), the author time and the subject, which an amend and a rebase keep. By that Forge knows its own commits again. A
@@ -855,6 +857,16 @@ def feature_name(project: str, value: str) -> str:
     return name
 
 
+def light_close(project: str, feature: str) -> Tuple[List[str], List[str]]:
+    """(what the close of a light task still lacks, what to know about its checks); nothing for any other feature."""
+    light_step = importlib.import_module("light-step")
+    folder = f"specs/{feature}"
+    try:
+        return light_step.unproven(project, folder) if light_step.is_light(project, folder) else ([], [])
+    except light_step.Problem as exc:
+        raise BadInput(str(exc)) from exc
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     verbs = parser.add_subparsers(dest="verb", required=True)
@@ -898,14 +910,18 @@ def main(argv: Optional[List[str]] = None) -> int:
             given = {"workspace": args.base, "source": args.source_base}
             repos = repositories(project)
             if args.verb == "status":
-                feature, stopped = feature_name(project, args.feature), False
+                feature, stopped, open_work = feature_name(project, args.feature), False, False
                 for repo in repos:
                     try:
-                        print("\n".join(describe(repo, feature_span(project, repo, feature, given[repo.name], args.again,
-                                                                  args.all))))
+                        span = feature_span(project, repo, feature, given[repo.name], args.again, args.all)
+                        print("\n".join(describe(repo, span)))
+                        open_work = open_work or span.state in ("squash", "pushed")
                     except Stop as stop:
                         print("\n".join(stop.lines))
                         stopped = True
+                if open_work:
+                    lacks, notes = light_close(project, feature)
+                    print(*notes, *(f"before the squash: {line}" for line in lacks), sep="\n", end="\n" if lacks or notes else "")
                 return 1 if stopped else 0
             repo = next((one for one in repos if one.name == args.repository), None)
             if repo is None:
@@ -913,6 +929,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             owner = fixes_of(project) if args.wip else feature_name(project, args.feature)
             span = run_span(project, repo, path, args.all) if args.wip else \
                 feature_span(project, repo, owner, given[repo.name], args.again, args.all)
+            lacks = light_close(project, owner)[0] if not args.wip and span.state in ("squash", "pushed") else []
+            if lacks:
+                raise Stop([f"problem: the light task specs/{owner} cannot be closed yet. Nothing was changed.", *(f"  - {line}" for line in lacks),
+                            "  Commit what you add, then run the command again. Such a line stands in the report to the user too."])
             print(squash(repo, span, args.message, owner))
         return 0
     except Stop as stop:

@@ -19,10 +19,10 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; after a compaction it tells a light task to read its page and rules again; never blocks |
 | `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
-| `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute` and by hand | You see a `rules-inject:` line; never blocks |
+| `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
-| `light-step.py` | A light task touches only the files of the plan you approved | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read |
+| `light-step.py` | A light task touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
@@ -43,7 +43,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
 | `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
-| `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
+| `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:light`, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
 | `delivered-sizes.py` | Sizes of new tickets are compared with what finished ones delivered | `/frg:evaluate` | Informational; no finished ticket is said |
@@ -142,7 +142,7 @@ Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autono
 
 ### Hand-back guard (autonomous mode)
 
-The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: Claude Code stops a background shell at the hand-back, so its result would be lost. An agent whose own transcript shows that it has ended counts as finished even when no notification of it arrived.
+The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: after it nobody reads the result of such a shell, which Claude Code stops or, for a runner started in the background, lets run on. An agent whose own transcript shows that it has ended counts as finished even when no notification of it arrived.
 
 The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
 
@@ -179,7 +179,23 @@ python3 scripts/forge/rules-for.py section 3.4
 python3 scripts/forge/rules-for.py sizes    # what each pattern needs, and what is over the limit
 ```
 
+**Which files a section is for.** `/frg:constitute applies-to` proposes the lines for a constitution that has none, in any form: which section gets which paths, which stay for every file and why, and what some typical files would no longer get. After your yes `rules-for.py scope … --write` adds the lines and proves that without them the file equals the old one byte for byte. While no section has such a line and the rules need more than 16,000 tokens (also when you raised the limit), `rules-for.py check` says so, always, and `/frg:light` once per task; light is silent when the project set `FORGE_RULES_TOKENS` itself (16000 keeps the default). The script shows what a file loses and which kinds of files a section does not reach; whether a rule in it was needed is a judgement you confirm. In a constitution whose sections mix rules for the whole project with rules for one folder, few sections can get a line; the gain comes when such rules move into a subsection of their own, in a normal re-run.
+
 `sizes` first names each code block that is never closed or holds a heading (`code block of line …`): what is inside counts as example text, so rules there reach no agent. `/frg:constitute` shows these lines and offers the repair.
+
+#### The form of a rule
+
+`python3 scripts/forge/rules-for.py check` looks at a constitution with `**Format**: 2` ([the form](setup-and-configuration.md#42-how-it-works)). Problems (exit code 1):
+
+- something in a section that belongs to no rule and is neither its opening paragraph nor a title of a group; a section whose rules have no id. The `[universal]` sections, chapters 1 and 7, the open questions and the appendices are not asked;
+- an id that stands twice, or one that the constitution or the enforcement map cites and no rule has;
+- a numbered section of the template that is missing or renamed: commands cite them by number;
+- an `Applies to:` line that is not the first below its heading: it is not read;
+- a code block that is never closed or holds a heading, and a `rulePattern` of the enforcement map that does not find the ids.
+
+It only notes a pattern after `Applies to:` that matches no file, and a date, a ticket or a spec in a rule. A constitution without that line is in the old form: everything is information, the exit code is 0, and the rules are delivered as they stand. The check cannot see whether a rule is true, stands in the right section or contradicts another, nor a rule written as an opening paragraph.
+
+It runs at the end of `/frg:constitute`, in `/frg:audit`, and in `project-docs.py rules --base` when a task changed the constitution.
 
 **Rules of the area documents.** Every document under `docs/` that has the [structure](setup-and-configuration.md#the-structure-of-a-document), except the overview and the architecture, belongs to an area. Its `Rules` section follows the constitution's sections when one of the files is one of its `Sources` or lies in one; so do the rules of an area document that this section links to. A file in two documents brings both. The block says that a line marked `[confirmed]` binds like the constitution, and that the others were read from the code and confirmed by nobody, that the code may be newer, and that departing from one of those is a question to the user, not a violation. When the prompt names the directory of an approved spec or light plan, or an approved fix is under way, its "Business Rules" come first, so that an agent does not take the old words of a rule for the ones in force. It names the files that no such document covers, test files apart. For a prompt without a code file it only lists the documents.
 
@@ -221,7 +237,7 @@ Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/light_task.p
 
 `/frg:light`, `/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
-Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a timing line to `gate-timing.tsv` in the log directory.
+Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`, `cargo test`, `docker build`) count as heavy. A heavy command first takes one of a few machine-wide slots shared by every session and worktree of the repository, and runs at lower CPU priority. This keeps several parallel sessions from building at once and freezing the machine. Slots of dead processes are reclaimed. Each run appends a line to `gate-timing.tsv` in the log directory: the time, the exit code, and which code it saw (the commit and the product files that differed from it, or why that cannot be read).
 
 | Variable | Effect |
 |---|---|
@@ -434,6 +450,31 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 - `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
 - `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it.
 - `squash` makes one commit of them. Between its reset and its commit the old head is kept in `refs/forge/squash/<branch>`, so a squash that dies is finished by the next run; that ref is never pushed. `--source-base HEAD` leaves the client's commits as they are.
+
+### The close of a light task
+
+`wip-commits.py squash --feature` refuses a task of `/frg:light` whose close is not proven, and `status` names beforehand what is missing. Two things are asked of the product code as it stands (documents, Forge's records and the ratchets' baseline do not count):
+
+- `review.md` saw it. What a rebase or a merge brought in is no change of the task.
+- At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the task began failed at its last run, on this code or an earlier one. The same name in another folder is another check. Runs on another branch or in another worktree do not count. A run named `red`, in which a new test has to fail before its code is written, does not count.
+
+Some closes are right without that. They pass with a line in `summary.md` under "Checks not run", which the pull request and the report to you repeat:
+
+| Case | What lets it pass |
+|---|---|
+| The final review could not run, or you did not want it | `- Final review: <why>` |
+| Repairs after the last review | nothing, when the review ran once more; otherwise `- After the review: <the files>: <what changed>` |
+| A check fails for a reason outside the change | `- Checks: <its name>: <why>` |
+| A check was renamed or given up, or its folder is gone, after it failed | `- Checks: <its name>: replaced by <name>`, or why it is no longer run |
+| Which code the review or a check saw cannot be read: a sparse checkout, a submodule with changes, over 1,000 files that differ from the commit | the message names the reason; without it they run again, otherwise `- Final review: ran; the code it saw cannot be read: <why>` or the same after `- Checks: <its name>:` |
+| The project has no tests and no lint, or they cannot run here | `- Checks: <why>` |
+| You left findings open | nothing: the review took place; the findings stand in the summary |
+| Only documents changed | no check is asked for, the review is |
+| Begun with an older Forge, or in another clone: the review or the runs do not say which code they saw | they run again, or one of the lines above |
+| Wrapper mode | the same, for the code in the source repository; both squashes ask |
+| Full path, `/frg:fix`, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+
+The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true. `/frg:fix` has no such check: its review leaves no report to compare with.
 
 Source: `scripts/forge/task-review.py`, `scripts/forge/wip-commits.py`, `scripts/forge/check-task-evidence.py`, `.claude/hooks/forge/task-review-guard.py`; see also [build to finish](feature-flow-build-to-finish.md)
 

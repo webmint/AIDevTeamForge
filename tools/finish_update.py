@@ -198,7 +198,7 @@ def compose(records, places, plain, gates):
                    " `.claude/forge-local-edits`.\n")
         out += [f"- `{one['file']}`" + (f", our copy: `{one['at']}`" if one["kind"] == "replaced" else f": {one['text']}") for one in lost]
     if settings:
-        out.append("\n### Settings that no longer fit\n")
+        out.append("\n### Settings\n\nNothing below was changed. Say what each would change, and change only what the user wants.\n")
         out += [f"- {one['text']}" for one in settings]
     return "\n".join(out) + "\n", len(pairs) + len(back) + len(lost) + len(settings)
 

@@ -244,6 +244,15 @@ class LightStep(unittest.TestCase):
         with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
             rules = handle.read()
         self.assertLess(rules.index("GENERAL"), rules.index("- orders-RULE"))
+        self.write("constitution.md", "## 2. A\n\n- " + "word " * 14000 + "\n")
+        hint = "tell the user once, with your next message: no section of constitution.md says for which files"
+        self.assertNotIn(hint, self.run_it("rules", "specs/001-a", "1").stdout)  # the task has its file already
+        shutil.rmtree(os.path.join(self.root, ".claude", ".gate-logs"))
+        self.assertEqual([hint in self.run_it("rules", "specs/001-a", step).stdout for step in ("1", "2")], [True, False])
+        shutil.rmtree(os.path.join(self.root, ".claude", ".gate-logs"))
+        os.environ["FORGE_RULES_TOKENS"] = "16000"
+        self.addCleanup(os.environ.pop, "FORGE_RULES_TOKENS", None)
+        self.assertNotIn(hint, self.run_it("rules", "specs/001-a", "1").stdout)
         self.assertIn("- web-RULE", rules)
 
     def test_the_rules_are_those_of_the_step_and_every_shared_part(self):

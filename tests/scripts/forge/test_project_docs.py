@@ -416,6 +416,16 @@ class ConfirmedRules(RulesCase):
         self.assertEqual(self.asked("--base", "HEAD")[0], 0)
         self.assertEqual(self.run_docs("check")[0], 0)
 
+    def test_a_constitution_in_the_new_form_is_checked_when_it_changed(self):
+        text = "# C\n\n{}## 2. Architecture\n\n### 2.1 Layers\n\n- **R-1.** [convention] A layer calls the one below it.\n"
+        for head, code in (("**Format**: 2\n\n", 1), ("", 0)):
+            self.write("constitution.md", text.format(head) + "- a rule without an id\n")
+            self.commit("old")
+            self.assertEqual(self.run_docs("rules", "--base", "HEAD")[0], 0)  # unchanged: not asked
+            self.write("constitution.md", text.format(head) + "- another rule without an id\n")
+            got, out, _ = self.run_docs("rules", "--base", "HEAD")
+            self.assertEqual((got, "belongs to no rule: - another rule" in out), (code, bool(code)), out)
+
     def test_a_new_rule_does_not_go_into_the_constitution_unsaid(self):
         self.rules()
         self.write("constitution.md", "## 5. Domain Rules\n\n- A name has a letter.\n")
