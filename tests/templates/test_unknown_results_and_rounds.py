@@ -187,6 +187,8 @@ class LimitsAreVisibleAndOneFixScope(unittest.TestCase):
         state = read(COMMANDS, "_context-maintenance.md")
         self.assertIn("- Run: /frg:implement [the batch's argument as given", state)
         self.assertIn("the task just completed joins that line", state)
+        load = read(COMMANDS, "frg", "implement.md").split("### 1.2: Load Context")[1]
+        self.assertLess(load.index("**A batch**: write its line `- Run: /frg:implement"), load.index("3. Read the task index"))
         with open(os.path.join(COMMANDS, "..", "rules", "forge.md"), encoding="utf-8") as handle:
             after = handle.read().split("### After a Compaction")[1].split("\n### ")[0]
         self.assertIn("`.claude/session-state.md`, whose **Run** line is the run's argument", after)

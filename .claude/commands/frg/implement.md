@@ -113,7 +113,8 @@ In a batch the current task is always the first item; after it completes (Phase 
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
      - **Feature matches** → use the session state as-is.
      - **Feature does NOT match** → reset session-state.md to the empty placeholder: for a new feature, the earlier tracking is stale (a `Batch gate pending:` line: tell the user first which tasks were never built and tested together).
-   - **Autonomous mode**: a runner skips the reset (`_autonomous-mode.md` → "Session state"); reading the file stays.
+   - **A batch**: write its line `- Run: /frg:implement [the argument as given]` there now (no file: create it), so that it survives a compaction.
+   - **Autonomous mode**: a runner skips the reset and the line (`_autonomous-mode.md` → "Session state"); reading the file stays.
 3. Read the task index at `specs/<KEY|NNN>-feature/tasks/README.md`
 4. Read the specific task file (e.g., `specs/<KEY|NNN>-feature/tasks/001-title.md`)
 5. Read the feature's `spec.md` and `plan.md`

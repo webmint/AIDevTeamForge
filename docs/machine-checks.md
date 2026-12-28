@@ -13,7 +13,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 
 | Mechanism | What it enforces | When it runs | On failure |
 |---|---|---|---|
-| `context-guard.py` | The state of the work is in files before Claude Code compacts the main session | After every tool call | Tells Claude to write its state down and go on; without a compaction window, to wind down and stop |
+| `context-guard.py` | The state of the work is in files before Claude Code compacts the main session | After every turn with tool calls | Tells Claude to write its state down and go on; without a compaction window, to wind down and stop |
 | `task-review-guard.py` | A task is reviewed before its "complete" commit; a light task commits no code before your yes | Before every Bash call | Refuses the commit |
 | `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command, also when the guard itself fails |
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
@@ -73,14 +73,14 @@ Source: `.claude/templates/settings.template.json`, `update.sh`
 
 ### Context guard
 
-After every tool call, the context guard reads the session transcript, finds the latest main-session reply and adds up its token usage to estimate how full the context is. Subagent turns are ignored.
+After every turn with tool calls (once, also when it made several in parallel), the context guard reads the session transcript, finds the latest main-session reply and adds up its token usage to estimate how full the context is. Subagent turns are ignored.
 
 What it says depends on whether Claude Code was told where to compact, by `autoCompactWindow` in a settings file or by the variable `CLAUDE_CODE_AUTO_COMPACT_WINDOW`:
 
 | | With a compaction window | Without one, or compaction switched off |
 |---|---|---|
-| From 187k tokens (75 % of Forge's window) | nothing | "wind down", at every tool call: finish the current task or command, start nothing new. A batch of `/frg:implement` runs its batch gate over the finished tasks and pauses; the conductor starts no further phase |
-| From 212k (85 %) | "write and work on", once per 10,000 tokens: put what stands only in the conversation into the files the work goes on from (the conductor's ledger, `.claude/session-state.md`, the documents of the running command) | "stop", at every tool call: finish only the current atomic step, leave the tree consistent, update `.claude/session-state.md` or the ledger, then tell you to run `/compact` or `/clear`. A batch records its batch gate as pending |
+| From 187k tokens (75 % of Forge's window) | nothing | "wind down", after every such turn: finish the current task or command, start nothing new. A batch of `/frg:implement` runs its batch gate over the finished tasks and pauses; the conductor starts no further phase |
+| From 212k (85 %) | "write and work on", once per 10,000 tokens, and anew after a compaction: put what stands only in the conversation into the files the work goes on from (the conductor's ledger, `.claude/session-state.md`, the documents of the running command) | "stop", after every such turn: finish only the current atomic step, leave the tree consistent, update `.claude/session-state.md` or the ledger, then tell you to run `/compact` or `/clear`. A batch records its batch gate as pending |
 
 **With a window nothing is stopped** and you are not asked for anything: "Claude Code compacts automatically as you approach the auto-compact window, so a long conversation doesn't end your session" ([context window](https://code.claude.com/docs/en/context-window#when-your-context-fills-up)). After it the session reads its files again (`.claude/rules/forge.md` → "After a Compaction") and goes on at the same step. The note comes at least 50,000 tokens below the window, also when `FORGE_CONTEXT_STOP` is higher. New installs have the window: `"autoCompactWindow": 285000` in `settings.json`. **Without one** the stop keeps a session near Forge's 250,000 tokens, because Claude Code's own limit can be far higher (near 400k on a model with a 1M window). `update.sh` never writes the key; it suggests it.
 
