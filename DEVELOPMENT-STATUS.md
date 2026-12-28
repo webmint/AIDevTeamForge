@@ -115,6 +115,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `rules-inject.py` gives writing and reviewing agents the rules of the constitution and of the area documents for their files when they start.
 - `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty; after a compaction it tells a light task to read its page and rules again.
 - `forge_config.py` reads the project config for the others, `light_task.py` the page of the light task under way, and `own_agent.py` finds a project's own agent with the name of one of Forge's; they are no hooks.
+- `run-hook.sh` starts these hooks, except the push guard and the parts of the rules delivery that run when an agent starts or ends, and says once when one of them does not work; it is no hook.
 - `settings-hooks.json` lists the hook entries merged into `settings.json`.
 
 ### Checklists (`.claude/checklists/`, project-owned)

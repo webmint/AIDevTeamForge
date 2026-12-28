@@ -28,7 +28,8 @@ Configuration (environment, e.g. the "env" block of .claude/settings.json):
   override the window. With only one set, the other keeps its proportion to it.
 A value may end in k or M (400k, 1M).
 
-Never fails the tool call: any error results in a silent exit 0.
+An error ends it with the traceback: run-hook.sh lets the work go on and says once that this guard does not work. It also runs at
+the start of a session, where it measures nothing: a guard that is broken is named there.
 
 Report mode:
     python3 .claude/hooks/forge/context-guard.py --report
@@ -250,7 +251,7 @@ def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, noted:
 
 def main() -> None:
     payload = json.load(sys.stdin)
-    if payload.get("agent_id"):
+    if payload.get("agent_id") or payload.get("hook_event_name") == "SessionStart":
         return
     path = payload.get("transcript_path")
     if not path or not os.path.isfile(path):
@@ -267,7 +268,4 @@ def main() -> None:
 if __name__ == "__main__":
     if "--report" in sys.argv[1:]:
         sys.exit(report())
-    try:
-        main()
-    except Exception:  # noqa: BLE001 - a guard must never break tool calls; it simply stays silent
-        sys.exit(0)
+    main()

@@ -8,7 +8,8 @@ restores the file, and tells Claude (`additionalContext`).
 After a compaction (`source` is `compact`) files read before are gone from the context: a session with a light task under
 way is told to read its page, and the project's rules for it, again. Otherwise it prints nothing.
 
-The project is $CLAUDE_PROJECT_DIR, else the current directory. Always exits 0: a session is never blocked by this hook.
+The project is $CLAUDE_PROJECT_DIR, else the current directory. An error ends it with the
+traceback: run-hook.sh starts the session all the same and says so.
 """
 import json
 import os
@@ -60,24 +61,21 @@ def after_compaction(project, payload):
 
 
 def main():
+    project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     try:
-        project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-        try:
-            payload = json.loads(sys.stdin.read() or "{}")
-        except ValueError:
-            payload = {}
-        told, out = [after_compaction(project, payload)], {}
-        if lacks_rules(project):
-            command = restore_command(project)
-            out["systemMessage"] = (f"Forge's rules are not loaded: {RULES} is missing or empty. Restore it, then start a new "
-                                    f"session:\n{command}")
-            told.append(f"Forge's rules file {RULES} is missing or empty, so this session has no Forge rules. Before you start "
-                        f"any work, tell the user so and give this command: {command}")
-        if any(told):
-            out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": "\n".join(filter(None, told))}
-            print(json.dumps(out))
-    except Exception:  # noqa: BLE001 - a start hook must never fail a session
-        pass
+        payload = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        payload = {}
+    told, out = [after_compaction(project, payload)], {}
+    if lacks_rules(project):
+        command = restore_command(project)
+        out["systemMessage"] = (f"Forge's rules are not loaded: {RULES} is missing or empty. Restore it, then start a new "
+                                f"session:\n{command}")
+        told.append(f"Forge's rules file {RULES} is missing or empty, so this session has no Forge rules. Before you start "
+                    f"any work, tell the user so and give this command: {command}")
+    if any(told):
+        out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": "\n".join(filter(None, told))}
+        print(json.dumps(out))
     return 0
 
 

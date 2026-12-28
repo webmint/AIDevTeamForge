@@ -12,9 +12,9 @@ Activation: the config is a JSON object whose DELIVERY_MODE is the string "auton
 case), and the environment does not set FORGE_CONDUCTOR=0 (a launcher that wants a plain
 session, such as the review session /frg:conduct starts on a finished feature). The
 project is $CLAUDE_PROJECT_DIR; when that is unset, the first config found walking up from the
-current directory to the git toplevel. Anything else, or any error: print nothing.
+current directory to the git toplevel. Anything else, also a config that cannot be read: print nothing.
 
-Always exits 0: a session is never blocked by this hook.
+An error ends it with the traceback: run-hook.sh starts the session all the same and says so.
 """
 import os
 import sys
@@ -37,10 +37,7 @@ def note(env, cwd):
 
 
 def main():
-    try:
-        text = note(os.environ, os.getcwd())
-    except Exception:  # noqa: BLE001 - a start hook must never fail a session
-        text = ""
+    text = note(os.environ, os.getcwd())
     if text:
         sys.stdout.write(text + "\n")
     return 0

@@ -63,6 +63,7 @@ check "template-checksums installed" 'cmp -s "$TPL/.claude/template-checksums" "
 check "forge hook fragment installed" '[ -f "$P2/.claude/hooks/forge/settings-hooks.json" ]'
 check "gate.sh installed executable" '[ -x "$P2/scripts/forge/gate.sh" ]'
 check "context guard installed" '[ -f "$P2/.claude/hooks/forge/context-guard.py" ]'
+check "the script that starts the hooks installed" '[ -f "$P2/.claude/hooks/forge/run-hook.sh" ]'
 check "Forge's rules installed, and nothing else in .claude/rules" 'cmp -s "$TPL/.claude/rules/forge.md" "$P2/.claude/rules/forge.md" && [ "$(ls -A "$P2/.claude/rules")" = forge.md ]'
 check "rules check registered for SessionStart" 'jq -e "[.hooks.SessionStart[].hooks[].command] | any(contains(\"rules-check.py\"))" "$P2/.claude/hooks/forge/settings-hooks.json" >/dev/null'
 check "tests/ not installed" '[ ! -d "$P2/tests" ]'
