@@ -16,7 +16,8 @@ Usage:
   python3 scripts/forge/wip-commits.py claim --user|--run [<path> ...]
       The user's answer about the `files` of `check`: all of them, or these. `--user`: the marker lists them under `## Changed
       Before the Run`, so the run leaves them alone, and later tasks and `wave-preflight.py` know them until they are
-      committed (without a marker: name the paths). Named paths may also be files of the run that the user changed meanwhile. `--run`: the marker lists them under `## Files Being Modified`.
+      committed (without a marker: name the paths). In a `/frg:fix` named
+      paths may also be files of the run that the user changed meanwhile. `--run`: the marker lists them under `## Files Being Modified`.
   python3 scripts/forge/wip-commits.py clean
       Is the source repository clean for a new run? Prints the files that `claim --user` recorded, for the marker's `## Changed
       Before the Run`, or `none`. Any other uncommitted file: exit 1.
@@ -369,13 +370,14 @@ def claim(project: str, path: str, users: bool, names: List[str]) -> Iterator[st
             if any(line.startswith(("branch: ", "moved: ")) for line in stop.lines):
                 raise
     repos, found = repositories(project), {}
+    own = marker is not None and marker.fix and users and bool(names)  # the close of a fix asks about every file that is not committed
     for repo in repos:
         states = uncommitted(repo)
-        for name in foreign_files(project, repo, marker) if marker and not (users and names) else states:
+        for name in foreign_files(project, repo, marker) if marker and not own else states:
             found[repo.inside + name] = (repo, name, states[name])
     unknown = [name for name in names if name not in found]
     if unknown:
-        raise BadInput(f"{'not uncommitted' if users else 'not in the list of `check`'}: {', '.join(unknown)}")
+        raise BadInput(f"{'not uncommitted' if own else 'not in the list of `check`'}: {', '.join(unknown)}")
     chosen = {name: found[name] for name in names or found}
     if not chosen:
         yield "nothing to claim"
