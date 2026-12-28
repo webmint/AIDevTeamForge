@@ -16,7 +16,7 @@ Usage:
   python3 scripts/forge/wip-commits.py claim --user|--run [<path> ...]
       The user's answer about the `files` of `check`: all of them, or these. `--user`: the marker lists them under `## Changed
       Before the Run`, so the run leaves them alone, and later tasks and `wave-preflight.py` know them until they are
-      committed (without a marker: name the paths). `--run`: the marker lists them under `## Files Being Modified`.
+      committed (without a marker: name the paths). Named paths may also be files of the run that the user changed meanwhile. `--run`: the marker lists them under `## Files Being Modified`.
   python3 scripts/forge/wip-commits.py clean
       Is the source repository clean for a new run? Prints the files that `claim --user` recorded, for the marker's `## Changed
       Before the Run`, or `none`. Any other uncommitted file: exit 1.
@@ -43,7 +43,7 @@ Usage:
       A task of `/frg:light` is squashed only when its final review and its checks cover the code as it stands, or its
       summary says why not (`unproven` in `light-step.py`); `status` shows what is still missing.
       A run of `/frg:fix` (`--wip`) that changed code is squashed only when its last code review (`task-review.py record`) covers
-      that code and does not block, and its checks passed on it, or the marker's `## Checks not run` says why not, in the
+      that code and does not block, no product file but the user's is left uncommitted, and its checks passed on it, or the marker's `## Checks not run` says why not, in the
       lines `- Code review: ...`, `- After the review: <files>: ...`, `- Checks: <names of failed ones>: ...`, each with its
       reason. The squash prints them for the report.
 
@@ -371,11 +371,11 @@ def claim(project: str, path: str, users: bool, names: List[str]) -> Iterator[st
     repos, found = repositories(project), {}
     for repo in repos:
         states = uncommitted(repo)
-        for name in foreign_files(project, repo, marker) if marker else states:
+        for name in foreign_files(project, repo, marker) if marker and not (users and names) else states:
             found[repo.inside + name] = (repo, name, states[name])
     unknown = [name for name in names if name not in found]
     if unknown:
-        raise BadInput(f"not in the list of `check`: {', '.join(unknown)}")
+        raise BadInput(f"{'not uncommitted' if users else 'not in the list of `check`'}: {', '.join(unknown)}")
     chosen = {name: found[name] for name in names or found}
     if not chosen:
         yield "nothing to claim"
@@ -872,15 +872,21 @@ def light_close(project: str, feature: str) -> Tuple[List[str], List[str]]:
 
 
 def fix_close(project: str, path: str) -> List[str]:
-    """What the close of a `/frg:fix` run still lacks; nothing when its commits change nothing but Forge's records."""
+    """What the close of a `/frg:fix` run still lacks; only uncommitted code when its commits change nothing but Forge's records."""
     light_step, code_state, task_review = (importlib.import_module(name) for name in ("light-step", "code-state", "task-review"))
     marker, repo = read_marker(path), repositories(project)[-1]
     base, code = base_of(repo, marker.points[repo.name]), quality_profile.source_root(project)
+    users, inside = users_files(repo, marker.before), git_read.text(code, "rev-parse", "--show-prefix").strip()
+
+    def theirs(names: List[str]) -> Set[str]:
+        return {name for name in names if inside + name in users}
+
+    lacks = light_step.not_committed(project, theirs, "`python3 scripts/forge/wip-commits.py claim --user <the files>`")
     records = [f":(exclude){name}" for name in code_state.RECORDS] if os.path.samefile(code, project) else []
     if not git_read.changed_paths(code, base, "HEAD", "--", ".", *records):
-        return []
+        return lacks
     root = os.path.relpath(code, project).replace(os.sep, "/")
-    said, lacks = light_step.kinds_of(fix_words(path)), []
+    said = light_step.kinds_of(fix_words(path))
     place = f'under "## Checks not run" of {MARKER}'
     found = task_review.blocks(path)
     last = found[-1] if found else None
@@ -901,12 +907,10 @@ def fix_close(project: str, path: str) -> List[str]:
                 lacks.append(f"changed after the last code review: {', '.join(names)}. Run it over them, and it records again. A repair that needs no "
                              "second review (`_code-review.md`, \"Warning\"), once the checks have passed: `python3 scripts/forge/task-review.py repair`. "
                              f"Otherwise: `- After the review: <these files>: <what changed, and why nobody else has read it>` {place}")
-    users, inside = users_files(repo, marker.before), git_read.text(code, "rev-parse", "--show-prefix").strip()
     top = repositories(project)[0]
     began = top.ask("log", "-1", "--format=%at", marker.points["workspace"].commit)
     start = datetime.datetime.fromtimestamp(int(began), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if began else ""
-    return lacks + light_step.checks_lack(project, base, start, lambda names: {name for name in names if inside + name in users}, said, place,
-                                          '`_implement-pipeline.md`, "Verify",')[0]
+    return lacks + light_step.checks_lack(project, base, start, theirs, said, place, '`_implement-pipeline.md`, "Verify",')[0]
 
 
 def fix_words(path: str) -> str:

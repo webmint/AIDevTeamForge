@@ -320,6 +320,59 @@ class LightClose(Fixture):
         self.gate("test")
         self.assertNotIn("before the squash", self.run_it("status")[1])
 
+    def test_a_change_of_the_default_branch_and_of_the_task_after_the_review(self):
+        """What the merge brings in is not named, the task's own new file is, also when the task was merged since."""
+        self.review()
+        self.git("switch", "-q", "main")
+        self.write("src/other.ts", "merged\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "other work")
+        self.git("switch", "-q", "spec/001-a")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.write("src/unread.ts", "new\n")
+        self.commit("[WIP] Light: 001-a \u2014 more")
+        self.gate("test")
+        self.refused("changed after the final review: src/unread.ts.")
+
+    def later(self):
+        self.gate("test")
+        self.review()
+        self.write("src/unread.ts", "new\n")
+        self.commit("[WIP] Light: 001-a \u2014 more")
+        self.gate("test")
+
+    def test_a_file_after_the_review_is_named_on_the_default_branch(self):
+        for repo in dict.fromkeys((self.root, self.code)):
+            self.git("branch", "-M", "main", repo=repo)
+        self.later()
+        self.assertIn("changed after the final review: src/unread.ts.", self.run_it("status", "--base", self.git("rev-list", "--max-parents=0", "HEAD", repo=self.root))[1])
+
+    def test_a_file_after_the_review_is_named_when_the_default_branch_holds_it(self):
+        self.later()
+        self.git("branch", "-f", "main", "HEAD")
+        base = self.git("rev-list", "--max-parents=0", "HEAD", repo=self.root)
+        self.assertIn("changed after the final review: src/unread.ts.", self.run_it("status", "--base", base, "--source-base", self.base)[1])
+
+    def test_a_file_that_is_not_committed_is_committed_the_users_or_taken_back(self):
+        self.write("src/needed.ts", "new\n")
+        self.write("src/a.ts", "three\n")
+        self.write("src/theirs.ts", "theirs\n")
+        self.write("docs/a.md", "new\n", self.root)
+        self.gate("test")
+        self.git("stash", "-q", "-u")
+        self.review()
+        self.git("stash", "pop", "-q")
+        out = self.refused("changed, but not committed: src/a.ts, src/needed.ts.", "**Not mine**")
+        self.assertNotIn("theirs.ts", out)
+        self.git("checkout", "-q", "src/a.ts")
+        inside = "" if self.code == self.root else f"{self.source}/"
+        page = os.path.join(self.root, WORK, "light-plan.md")
+        with open(page, encoding="utf-8") as handle:
+            text = handle.read()
+        self.write(f"{WORK}/light-plan.md", text.replace("`src/theirs.ts`", f"`src/theirs.ts`, `{inside}src/needed.ts`"), self.root)
+        self.gate("test")
+        self.closes()
+
     def test_only_a_light_task_is_asked(self):
         for status, more in (("Full path (2026-01-01)", ""), ("Declined (2026-01-01): no", ""), ("Open", "**Scope**: divided\n")):
             self.page(status, more)
@@ -349,6 +402,11 @@ class LightCloseInAWrapper(Fixture):
     test_unread = LightClose.test_a_run_on_code_that_could_not_be_read_keeps_its_result
     test_other_branch = LightClose.test_a_failure_on_another_branch_is_not_asked
     test_uncommitted = LightClose.test_a_failure_on_the_uncommitted_code_of_the_task_counts
+    test_on_the_default_branch = LightClose.test_a_file_after_the_review_is_named_on_the_default_branch
+    test_held_by_the_default_branch = LightClose.test_a_file_after_the_review_is_named_when_the_default_branch_holds_it
+    test_merged_and_own = LightClose.test_a_change_of_the_default_branch_and_of_the_task_after_the_review
+    test_not_committed = LightClose.test_a_file_that_is_not_committed_is_committed_the_users_or_taken_back
+    later = LightClose.later
     test_merged = LightClose.test_what_a_merge_brings_in_is_no_change_of_the_task
 
     def test_the_squash_of_the_source_is_asked_too(self):

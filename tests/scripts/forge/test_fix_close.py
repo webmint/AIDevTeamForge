@@ -192,6 +192,42 @@ class FixClose(Run):
         self.write("src/theirs.ts", "theirs\n")
         self.closes()
 
+    def test_a_file_that_is_not_committed_is_committed_the_users_or_taken_back(self):
+        inside = "" if self.code == self.root else f"{self.source}/"
+        self.write("src/needed.ts", "new\n")
+        self.gate("fix-types")
+        self.record()
+        self.refused("changed, but not committed: src/needed.ts.", "claim --user")
+        self.commit("[WIP] Fix: total \u2014 tests")
+        self.refused("changed after the last code review: src/needed.ts")
+        self.record()
+        self.write("src/a.ts", "the user's, meanwhile\n")  # a file of the fix
+        self.refused("changed, but not committed: src/a.ts.")
+        done = subprocess.run([sys.executable, "scripts/forge/wip-commits.py", "claim", "--user", f"{inside}src/a.ts"], cwd=self.root,
+                              capture_output=True, text=True, env=ENV)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.closes()
+        with open(os.path.join(self.code, "src/a.ts"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "the user's, meanwhile\n")
+        self.assertEqual(self.git("show", "HEAD:src/a.ts"), "fixed")
+
+    def test_a_fix_that_was_never_committed_is_not_closed_as_empty(self):
+        self.git("revert", "--no-edit", "HEAD")
+        self.write("src/a.ts", "fixed\n")
+        self.refused("changed, but not committed: src/a.ts.")
+
+    def test_ignored_files_documents_and_records_may_stay_uncommitted(self):
+        self.gate("fix-types")
+        self.record()
+        self.write(".gitignore", "out/\napp/\n.claude/wip.md\n.claude/.gate-logs/\n__pycache__/\n")
+        self.commit("[WIP] Fix: total \u2014 ignore")
+        self.record("repair")
+        self.gate("fix-types")
+        for name in ("docs/a.md", "bugs/001-a.md", ".claude/session-state.md"):
+            self.write(name, "new\n", self.root)
+        self.write("out/report.txt", "x\n")
+        self.closes()
+
     def test_fixes_that_were_all_taken_back_ask_for_nothing(self):
         self.gate("fix-test", passes=False)
         self.git("revert", "--no-edit", "HEAD")

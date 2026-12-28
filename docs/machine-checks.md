@@ -453,7 +453,7 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 **`wip-commits.py`** is the one place where Forge rewrites history. It reads the crash marker, the task review records and git, looks at both repositories of a wrapper project first, and exits 1 without a change when something is not as expected.
 
 - `check` says whether the interrupted run can be resumed or rolled back: the right branch, the checkpoint in its history, no commits of others since, no uncommitted files that nothing connects with the run (exit 3 when that is all).
-- `claim --user|--run` records your answer about those files. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
+- `claim --user|--run` records your answer about those files; `--user` with names also takes a file of the run that you changed meanwhile. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
 - `clean` says whether the client's repository is clean but for such files; `stage` stages everything there except them.
 - `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
 - `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it.
@@ -461,8 +461,9 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 
 ### The close of a light task
 
-`wip-commits.py squash --feature` refuses a task of `/frg:light` whose close is not proven, and `status` names beforehand what is missing. Two things are asked of the product code as it stands (documents, Forge's records and the ratchets' baseline do not count):
+`wip-commits.py squash --feature` refuses a task of `/frg:light` whose close is not proven, and `status` names beforehand what is missing. Three things are asked of the product code as it stands (documents, Forge's records and the ratchets' baseline do not count):
 
+- It is committed. A changed or new product file that is not would be missing from the commit although the checks ran with it. The user's files (**Not mine** in the plan) may stay as they are; what `.gitignore` covers is not seen.
 - `review.md` saw it. What a rebase or a merge brought in is no change of the task.
 - At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the task began failed at its last run, on this code or an earlier one. The same name in another folder is another check. Runs on another branch or in another worktree do not count. A run named `red`, in which a new test has to fail before its code is written, does not count.
 
@@ -487,8 +488,9 @@ The script does not know which checks your project needs, only which ran and how
 
 ### The close of a fix
 
-`wip-commits.py squash --wip` refuses a run of `/frg:fix` in the same way, in both repositories of a wrapper project, and changes nothing. The kind of fix makes no difference: one bug, several findings or different behaviour, attended or autonomous. Two things are asked of the product code:
+`wip-commits.py squash --wip` refuses a run of `/frg:fix` in the same way, in both repositories of a wrapper project, and changes nothing. The kind of fix makes no difference: one bug, several findings or different behaviour, attended or autonomous. Three things are asked of the product code:
 
+- It is committed, except your files: those changed before the fix, and those you say are yours (`wip-commits.py claim --user <files>`, also a file of the fix that you changed meanwhile). They stay as they are.
 - The last code review recorded in `.claude/wip.md` saw it and does not block. Warnings that you continue past do not stop it. After a repair that needs no second review, and after a doc comment corrected by the tech-writer, `/frg:fix` records with `task-review.py repair` that the checks confirmed the change.
 - At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the checkpoint failed at its last run. The rules for names, folders, branches and worktrees are those of a light task.
 
@@ -498,7 +500,8 @@ What could not run, or what you did not want, passes with a line under `## Check
 |---|---|
 | A fix begun with an older Forge | the review once more, when none is recorded, and a check, when none saw this code |
 | After a crash or a compaction | nothing new: the record is in the marker, the runs are in the gate log |
-| Every fix was taken back, only Forge's records changed | nothing |
+| Every fix was taken back, only Forge's records changed | only that no code is left uncommitted |
+| A check or a tool left files behind | they are taken back, or `.gitignore` covers them |
 | One of several fixes was taken back | its failed check runs again under its name, or a line says that the fix was taken back; the same for a review that blocked because of it |
 | Only documents changed | no check, but the review |
 | Claude Code refused to write the marker | there is no squash: the `[WIP]` commits stay |

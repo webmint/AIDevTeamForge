@@ -239,6 +239,14 @@ def changed_since_snapshot(project: str, commit: str, dirty: str) -> Optional[Li
     return sorted((differ - known) | {name for name in known if now[name] != then[name]})
 
 
+def uncommitted(project: str) -> List[str]:
+    """The product files that differ from HEAD, new ones included; not what .gitignore covers."""
+    repo = quality_profile.source_root(project)
+    paths = product_paths(project, repo)
+    names = {*git_read.changed_paths(repo, "--ignore-submodules=dirty", "HEAD", "--", *paths), *git_read.untracked(repo, *paths)}
+    return sorted(name for name in names if not name.endswith("/"))
+
+
 def changed_after_review(project: str, report: str, start: Optional[str]) -> Tuple[str, List[str]]:
     """(why it cannot be told, the product files whose change is another one in HEAD than the report saw). `start`: the commit
     the work starts from now. What a rebase or a merge brings in is no change of the work."""
@@ -254,6 +262,9 @@ def changed_after_review(project: str, report: str, start: Optional[str]) -> Tup
     try:
         left = base_commit(project, repo, None)  # behind what was merged in since
     except git_read.GitError:
+        left = None
+    # The default branch may hold the work itself (made on it, or merged into it): then it says nothing about what is foreign.
+    if left and (left == git_read.commit(repo, "HEAD") or git_read.try_text(repo, "merge-base", "--is-ancestor", seen, left) is not None):
         left = None
     if left and (not start or git_read.try_text(repo, "merge-base", "--is-ancestor", start, left) is not None):
         start = left

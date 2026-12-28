@@ -20,8 +20,8 @@ Usage:
       and scripts, `docs/`, and the files under **Not mine**. The squash takes the approved page out of the history: run
       it before.
 
-`unproven` is what the close still lacks; `wip-commits.py` asks for it before the squash (`status` shows it). `review.md` has to
-cover the product code of HEAD. Of the checks that ran through `gate.sh` one has to have passed on the code as it stands, and the
+`unproven` is what the close still lacks; `wip-commits.py` asks for it before the squash (`status` shows it). No product file may
+be left uncommitted, except the files under **Not mine**: the squash would leave it out. `review.md` has to cover the product code of HEAD. Of the checks that ran through `gate.sh` one has to have passed on the code as it stands, and the
 last run of each name and folder since the task began has to have passed; a run named `red` or `red-...` is a new test that has to
 fail first and does not count. What cannot be so, or the user does not want, is said in the committed `summary.md` under
 "### Checks not run", in one of three lines, each with its reason: `- Final review: ...`, `- After the review: <files>: ...`,
@@ -60,6 +60,7 @@ MARK = re.compile(r"\s\((?:new|changed|deleted|removed|moved|renamed|generated)\
 SECOND = re.compile(r"(?:\w\.\w+|/|\*)`?" + MARK.pattern)  # a path with its mark, where only words are expected
 PIECE = re.compile(r"`([^`]+)`|((?:\{[^{}]*\}|[^\s,;`{}])+)")
 PART_CHARS = 50000  # one call of Read takes 25,000 tokens
+SHOWN = 20  # names of uncommitted files in a message
 WORD = re.compile(r"(?i)^(?:\*\*)?(final review|code review|after the review|checks)(?:\*\*)?[ \t]*:(?:\*\*)?(.*)$", re.S)
 NO_CHECKS = ("ratchet", "pr-ci", "pr-check")  # names that `gate.sh` gets for something else than a check of this code
 FAILS_FIRST = re.compile(r"(?:fix-)?red(?:[-_.]|$)")  # a new test that has to fail before its code is written
@@ -388,6 +389,16 @@ def unnamed(names: List[str], texts: List[str], root: str) -> List[str]:
     return names
 
 
+def not_committed(project: str, theirs: "Callable[[List[str]], set[str]]", claim: str) -> List[str]:
+    """What the close lacks when product files are not committed: the checks ran with them, the commit would not hold them. `theirs`:
+    which of these files are the user's; `claim`: how a file is said to be."""
+    names = code_state.uncommitted(project)
+    names = sorted(set(names) - theirs(names))
+    shown = ", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
+    return [f"changed, but not committed: {shown}. The squash leaves them out, while the checks run with them. Part of the work: commit them. "
+            f"Made by a check or a tool: take them back, or have .gitignore cover them. The user's, or you do not know: ask; theirs: {claim}"] if names else []
+
+
 def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
     """(what the close still lacks, what to know about the checks) of a light task."""
     page = read(os.path.join(project, directory, "light-plan.md"))
@@ -395,7 +406,12 @@ def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
     root = os.path.relpath(repo, project).replace(os.sep, "/")
     base = field(page, "Base").strip("`").split(" ")[0]
     base = base if base and git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is not None else ""
-    said, lacks = words(project, directory), []
+    said = words(project, directory)
+
+    def theirs(names: List[str]) -> "set[str]":
+        return not_mine(project, page, root, names)
+
+    lacks = not_committed(project, theirs, f"add them to **Not mine** of {directory}/light-plan.md")
     place = f'under "### Checks not run" of {directory}/summary.md'
     review = os.path.join(project, directory, "review.md")
     if "final review" not in said:
@@ -411,8 +427,7 @@ def unproven(project: str, directory: str) -> "Tuple[List[str], List[str]]":
         elif names:
             lacks.append(f"changed after the final review: {', '.join(names)}. `/frg:light` Step 5 says when the review runs once more. No review is "
                          f"due any more: `- After the review: <these files>: <what changed; nobody else has read it>` {place}")
-    more, notes = checks_lack(project, base, began(project, directory), lambda changed: not_mine(project, page, root, changed), said, place,
-                              "`/frg:light` Step 4")
+    more, notes = checks_lack(project, base, began(project, directory), theirs, said, place, "`/frg:light` Step 4")
     return lacks + more, notes
 
 
