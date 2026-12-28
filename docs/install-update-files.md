@@ -13,6 +13,8 @@ Forge is installed from a clone of the Forge repository into an existing project
 
 `install.sh` refuses a project that already has Forge and prints the `update.sh` command to use instead. It also stops before the first copy when `python3` does not run, or when the project has a `.claude/rules/forge.md` of its own. The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
 
+**Claude Code version.** Forge supports Claude Code 2.1.352 or newer. `install.sh` and `update.sh` name an older one and go on. They ask the `claude` command of your terminal; the desktop app and the VS Code extension have their own version, which they do not see. With an older one, a runner in autonomous mode may hand back while an agent it started still works: Forge no longer watches agents, because from this version on no such hand-back was found.
+
 **What it copies into the target:**
 
 | Copied | Notes |

@@ -266,7 +266,7 @@ Runners share one working tree. If a runner hands back while one of its own nest
 
 **The hand-back guard** (`.claude/hooks/forge/nested-wait-guard.py`) enforces both. When it cannot check, or lets a runner through, it writes a line to a log, and the conductor treats that runner as unverified. How it decides is in [machine checks](machine-checks.md#hand-back-guard-autonomous-mode).
 
-**The pre-wave check** runs before any runner starts in a tree that a previous runner used. It confirms that the previous runner and its nested agents are finished, and that the tree is clean: no uncommitted changes, no crash marker `.claude/wip.md`, no git operation in progress, and HEAD is the commit the previous runner reported. In wrapper mode the source repository is checked too. It also warns about leftover sleep loops. If it fails, the conductor waits, resumes the previous runner, or stops the straggler; it never starts a second writer.
+**The pre-wave check** runs before any runner starts in a tree that a previous runner used. It confirms that the previous runner is finished and no background command of it or its nested agents still runs, and that the tree is clean: no uncommitted changes, no crash marker `.claude/wip.md`, no git operation in progress, and HEAD is the commit the previous runner reported. In wrapper mode the source repository is checked too. It also warns about leftover sleep loops. If it fails, the conductor waits, resumes the previous runner, or stops the straggler; it never starts a second writer.
 
 Related rule: while a wave or `/frg:fix` runner is between its checkpoint and its squash, the conductor commits nothing in that tree, because the squash would swallow that commit.
 
@@ -296,7 +296,7 @@ Forge never merges. Only you do.
 
 An open pull request is never force-pushed. When the repository allows squash merging and there is no conflict with the default branch, the **PR update** runner merges the default branch into the feature's branch, re-runs the checks `/frg:verify` ran and pushes the fixes as new commits to the same pull request. The description follows when `summary.md` changed; one that you edited stays, and you get the changed lines. Merge it with "Squash and merge", or the fixes land as commits of their own. Otherwise it creates a new branch with a numbered suffix (`spec/…-r1`, `-r2`, …), rebases it if needed, squashes it to one commit with the original message, re-runs the checks `/frg:verify` ran, pushes it, opens a new pull request, and closes the old one with "Superseded by #new".
 
-**The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode: pushes go only to `PUSH_REMOTE` and to branches with an allowed prefix, never to the default branch, and merges and other repository writes are refused. A denial is final: the agent must report the blocked action, not find a way around it. Every rule is in [machine checks](machine-checks.md#push-guard-autonomous-mode).
+**The push guard** (`.claude/hooks/forge/push-guard.py`) backs these rules up in autonomous mode: pushes go only to `PUSH_REMOTE` and to branches with an allowed prefix, never to the default branch, and merges and other repository writes are refused. A denial is final: the agent must report the blocked action, not find a way around it. When the guard itself cannot run, every shell command is refused until it can. Every rule is in [machine checks](machine-checks.md#push-guard-autonomous-mode).
 
 Source: `.claude/commands/frg/conduct.md` ("Merge"), `.claude/commands/_autonomous-mode.md` ("Pull Requests"), `.claude/hooks/forge/push-guard.py`
 
@@ -330,13 +330,11 @@ Source: `.claude/commands/_review-after-pr.md`, `.claude/commands/frg/review-pr.
 
 ## Context limits of the main session
 
-The conductor session can still fill up over several features. The context guard hook reports its size after every tool call:
+The conductor session fills up over several features. Claude Code compacts it by itself; runners that work meanwhile go on, and the conductor continues from its ledger and never asks you to compact or clear. Shortly before, the context guard (see [machine checks](machine-checks.md#context-guard)) tells it to bring the ledger up to date.
 
-- At the **wind-down** message (see [machine checks](machine-checks.md#context-guard) for the thresholds), the conductor finishes the current phase and starts nothing new.
-- At the **stop** message, it stops at the nearest safe point: no half-applied edit, the last runner returned and its output committed. It writes the exact next command into the ledger's "Current" line and tells you: "Context limit reached — clear the context, then resume with: /frg:conduct".
-- At every phase boundary it also measures the size itself, and at the guard's phase boundary or above acts as on the stop message: the wind-down number, but at most 250k tokens unless the project set `FORGE_CONTEXT_WARN` or `FORGE_CONTEXT_STOP`.
+After a compaction, the conductor re-reads its ledger and the phase table before launching the next runner. The rule "After a Compaction" in `.claude/rules/forge.md` has it re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
 
-After a compaction, the conductor re-reads the phase table before launching the next runner. The rule "After a Compaction" in `.claude/rules/forge.md` has the conductor re-read `conduct.md` and continue at the same step. Runners are never asked to compact and never pause for context; Claude Code compacts a subagent by itself, and the same rule tells the runner to re-read its command and `_autonomous-mode.md`.
+Only where you switched Claude Code's own compaction off does the guard say to wind down (the conductor finishes the current phase and starts nothing new) and then to stop: the last runner returned and its output is committed, the exact next command is in the ledger's "Current" line, and you are told: "Context limit reached — clear the context, then resume with: /frg:conduct".
 
 Source: `.claude/commands/frg/conduct.md` ("Context Limit")
 

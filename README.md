@@ -6,7 +6,7 @@ It works on existing codebases and on new, empty projects.
 
 ## Requirements
 
-- Claude Code
+- Claude Code 2.1.352 or newer (`claude --version`)
 - git, Python 3.9 or newer, `jq` and `perl` (macOS and most Linux distributions have them)
 - Node.js (`npx`) for the Context7 documentation server
 - Optional: the `gh` CLI, for `/frg:review-pr` and pull requests on GitHub
@@ -98,7 +98,7 @@ You approve every spec, every plan and the pull request before it opens (`PR_APP
 - **Test rules**: every test must fail if the feature were broken.
 - **Constitution**: project rules checked before every task.
 - **Comment truth**: comments and docs that the change made false are reported.
-- **Context guard**: long batches pause safely before Claude's context fills up; a light task goes on by itself.
+- **Context guard**: before Claude Code compacts a long session, the state of the work is written into files, and the work goes on by itself.
 
 ## Where things are saved
 

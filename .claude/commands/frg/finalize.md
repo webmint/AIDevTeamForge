@@ -187,9 +187,6 @@ Last updated after /frg:finalize of [<KEY|NNN>-feature-name] ([YYYY-MM-DD])
 ## Current Feature
 None active. Last finalized: [<KEY|NNN>-feature-name]
 
-## Session Stats
-Tasks completed this session: 0
-
 ## Progress
 - Finalized: `[short hash]` [commit message] (wrapper mode: wrapper `[short hash]` [message]; source `[short hash]` [message], or "no source changes")
 - Pushed: [no (finalize never pushes) / WIP commits were already pushed, squash skipped]; PR: not created
@@ -202,7 +199,7 @@ Tasks completed this session: 0
 - [the constraints that outlive this feature; omit the section if there are none]
 ```
 
-Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions, file lists or task counters. Never stage the file: Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
+Write only facts read in this run (the Phase 3 commit hashes, the follow-ups from the feature's own files). Do not carry over the previous snapshot's decisions or file lists. Never stage the file: Phase 3 has already committed, and this write belongs to no commit. A later `/frg:fix` keeps the "Open Follow-ups" section while Current Feature is "None active".
 
 ## PHASE 4: Present Results
 

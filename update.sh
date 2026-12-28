@@ -178,6 +178,8 @@ header "AIDevTeamForge — Update"
 info "Template version: ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Target version:   ${BOLD}$TARGET_VERSION${NC}"
 info "Target path:      $TARGET_DIR"
+OLD_CLAUDE="$(bash "$TEMPLATE_DIR/tools/claude-version.sh")"
+[ -z "$OLD_CLAUDE" ] || warn "$OLD_CLAUDE"
 
 if [ "$TEMPLATE_VERSION" = "$TARGET_VERSION" ]; then
   warn "Target is already on version $TEMPLATE_VERSION."
@@ -865,12 +867,16 @@ for settings in settings.json settings.local.json; do
       | select($tokens > 250000)
       | "\($value): take \([$env | keys[] | select(startswith("FORGE_CONTEXT_"))] | join(" and "))"' \
       "$TARGET_DIR/.claude/$settings" 2>/dev/null || true)"
+  if version_lt "$TARGET_VERSION" 1.86.0 && jq -e '(.env // {} | has("FORGE_CONTEXT_STOP") or has("FORGE_CONTEXT_WARN")) and (has("autoCompactWindow") | not)' \
+      "$TARGET_DIR/.claude/$settings" >/dev/null 2>&1; then
+    advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_STOP or FORGE_CONTEXT_WARN. Since 1.86.0 no session stops there unless Claude Code's own compaction is switched off: FORGE_CONTEXT_STOP only says from where on Claude is told to write its state down. Where Claude Code compacts is \"autoCompactWindow\" in .claude/settings.json"
+  fi
   if [ -n "$large" ]; then
-    advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (stop at 212k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
+    advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (about 250k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
   fi
 done
 if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
-  info "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens, above the context guard's stop at 212k"
+  advise "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens. Since 1.86.0 Forge no longer stops a session at 212k: without the key, one on a model with a larger window grows until Claude Code's own limit"
 fi
 # The permission rules new projects get since 1.85.0: offered once, never written. A project keeps its servers and its rules.
 if version_lt "$TARGET_VERSION" 1.85.0 && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
