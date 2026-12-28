@@ -26,7 +26,7 @@
 #   FORGE_GATE_QOS=utility|background|none   macOS taskpolicy clamp (default utility; nice -n 10 elsewhere)
 # One TSV line per gate is appended to $FORGE_LOG_DIR/gate-timing.tsv:
 #   ISO time, run directory, gate name, heavy 0/1, waited s, ran s, exit code, and the code the run saw
-#   (`code-state.py snapshot`: two fields; `-` and the reason when it cannot be read). The close of a light task reads them.
+#   (`code-state.py snapshot`: two fields; `-` and the reason when it cannot be read). The close of a light task and of a fix reads them.
 set -uo pipefail
 
 usage() {

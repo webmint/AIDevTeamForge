@@ -13,12 +13,12 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 
 | Mechanism | What it enforces | When it runs | On failure |
 |---|---|---|---|
-| `context-guard.py` | The main session does not overflow its context | After every tool call | Tells Claude to wind down, then to stop |
+| `context-guard.py` | The state of the work is in files before Claude Code compacts the main session | After every turn with tool calls | Tells Claude to write its state down and go on; without a compaction window, to wind down and stop |
 | `task-review-guard.py` | A task is reviewed before its "complete" commit; a light task commits no code before your yes | Before every Bash call | Refuses the commit |
-| `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command |
+| `push-guard.py` | Agents push only feature branches; no merges, force pushes or settings changes | Before every Bash call, autonomous mode only | Refuses the command, also when the guard itself fails |
 | `conductor-start.py` | In an autonomous project, a request for work goes through the door (`_door.md`) | At session start, autonomous mode only | Adds a note to the session; never blocks |
 | `rules-check.py` | Forge's rules file reaches the session | At session start | Warns you, with the command that restores it, when `.claude/rules/forge.md` is missing or empty, and tells Claude; after a compaction it tells a light task to read its page and rules again; never blocks |
-| `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while its work still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
+| `nested-wait-guard.py` (the hand-back guard) | A runner starts its agents in the foreground and does not hand back while a background command of its own still runs | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
@@ -42,7 +42,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `pr-tree.py` | A pull request or a local branch is read in a temporary checkout that carries the local harness | `/frg:review-pr` | On an error the review reads files with `git show` and says so; a local range stops |
 | `check-enforcement-map.py` | Every constitution rule names a real enforcement mechanism | `/frg:constitute`, `/frg:audit` | Problems become audit findings |
 | `check-decision-records.py` | Decision log stays frozen; per-unit decision files are well-formed | `/frg:finalize`; lookup in autonomous mode | Stops finalize |
-| `task-review.py` | Records that the reviewer saw the task's final code | `/frg:implement` review step; the guard hook | Guard refuses the commit |
+| `task-review.py` | Records that the reviewer saw the final code of a task or a fix | The review step of `/frg:implement` and `/frg:fix`; the guard hook | Guard refuses the task's commit; the squash of a fix is refused |
 | `wip-commits.py` | A rollback undoes only its own run; a squash takes only the feature's commits; an interrupted squash is finished | Crash recovery, `/frg:light`, `/frg:finalize`, `/frg:fix` | Changes nothing and says what differs |
 | `check-task-evidence.py` | Every task marked Complete has notes, a review record and a commit | `/frg:finalize` | Stops finalize |
 | `nested-pending.py`, `wave-preflight.py` | A worktree is clean before the next autonomous runner starts | `/frg:conduct` pre-wave check | Conductor waits or resumes the runner |
@@ -61,7 +61,7 @@ Forge's own hooks live in `.claude/hooks/forge/`, and `.claude/hooks/forge/setti
 
 The `.claude/hooks/forge/` directory belongs to Forge and is overwritten on update, so never put project hooks there.
 
-Every Forge hook is written to fail open: if the hook itself crashes, or cannot read its input, the tool call goes ahead. The hooks stop mistakes and instruction-following slips, not a hostile agent.
+Forge hooks are written to fail open: if the hook itself crashes, or cannot read its input, the tool call goes ahead. One does not: in autonomous mode a [push guard](#push-guard-autonomous-mode) that fails blocks the command. The hooks stop mistakes and instruction-following slips, not a hostile agent.
 
 Source: `.claude/hooks/forge/settings-hooks.json`, `.claude/commands/frg/setup-wizard.md` (step 3.3), `update.sh`
 
@@ -73,27 +73,33 @@ Source: `.claude/templates/settings.template.json`, `update.sh`
 
 ### Context guard
 
-After every tool call, the context guard reads the session transcript, finds the latest main-session reply and adds up its token usage to estimate how full the context is. Subagent turns are ignored.
+After every turn with tool calls (once, also when it made several in parallel), the context guard reads the session transcript, finds the latest main-session reply and adds up its token usage to estimate how full the context is. Subagent turns are ignored.
 
-- At 187k tokens (75 % of the window) it adds a "wind down" note: finish the current task or command, start nothing new.
-- At 212k (85 %) it adds a "stop" note: finish only the current atomic step, leave the tree consistent (a WIP commit or checkpoint), update `.claude/session-state.md`, then stop and tell the user to run `/compact` or `/clear`.
+What it says depends on whether Claude Code was told where to compact, by `autoCompactWindow` in a settings file or by the variable `CLAUDE_CODE_AUTO_COMPACT_WINDOW`:
 
-**A light task is not stopped.** `/frg:light` keeps its state in files, so while its branch is checked out and its page is `Open`, `Approved` or `Complete`, there is no wind-down note, and from 212k on the note says: bring `light-plan.md` up to date, commit, work on. You are not asked for anything: "Claude Code compacts automatically as you approach the auto-compact window, so a long conversation doesn't end your session" ([context window](https://code.claude.com/docs/en/context-window)). Without `autoCompactWindow` this happens later on a model with a larger window. The note is left out while the page is younger than ten minutes. Once the page says `Complete` nothing is said. Where you switched compaction off (`DISABLE_COMPACT`, `DISABLE_AUTO_COMPACT`, or `"autoCompactEnabled": false`, which `/config` writes, in `.claude/settings.local.json`, `.claude/settings.json` or `~/.claude/settings.json`, the first that sets it), the stop stays; a value in managed settings or `--settings` is not seen.
+| | With a compaction window | Without one, or compaction switched off |
+|---|---|---|
+| From 187k tokens (75 % of Forge's window) | nothing | "wind down", after every such turn: finish the current task or command, start nothing new. A batch of `/frg:implement` runs its batch gate over the finished tasks and pauses; the conductor starts no further phase |
+| From 212k (85 %) | "write and work on", once per 10,000 tokens, and anew after a compaction: put what stands only in the conversation into the files the work goes on from (the conductor's ledger, `.claude/session-state.md`, the documents of the running command) | "stop", after every such turn: finish only the current atomic step, leave the tree consistent, update `.claude/session-state.md` or the ledger, then tell you to run `/compact` or `/clear`. A batch records its batch gate as pending |
 
-`/frg:implement` reacts to these notes in its continuation step: on wind-down it runs the batch gate over the finished tasks and pauses with a compaction prompt; on stop it skips the batch gate and records it as pending. Subagents never get these notes: the size would be the main session's, and Claude Code compacts a subagent by itself.
+**With a window nothing is stopped** and you are not asked for anything: "Claude Code compacts automatically as you approach the auto-compact window, so a long conversation doesn't end your session" ([context window](https://code.claude.com/docs/en/context-window#when-your-context-fills-up)). After it the session reads its files again (`.claude/rules/forge.md` → "After a Compaction") and goes on at the same step. The note comes at least 50,000 tokens below the window, also when `FORGE_CONTEXT_STOP` is higher. New installs have the window: `"autoCompactWindow": 285000` in `settings.json`. **Without one** the stop keeps a session near Forge's 250,000 tokens, because Claude Code's own limit can be far higher (near 400k on a model with a 1M window). `update.sh` never writes the key; it suggests it.
 
-The window is 250,000 tokens, also for a model that could hold more, and it never grows by itself: above the limit every tool call repeats the stop. Outside a light task the stop comes first, so that the work is committed and the state written before the context is summarized.
+**A light task** is not stopped, with or without a window: its state stands in its page. From 212k on it is told to bring `light-plan.md` up to date and to commit, while its branch is checked out and the page is `Open` or `Approved`, and not when the page is younger than ten minutes. Once the page says `Complete` nothing is said. Only where compaction is switched off does it get the wind-down and the stop.
 
-Claude Code's own compaction is only the backstop above it. New installs set `"autoCompactWindow": 285000` in `settings.json`. Compaction runs before that window is full: the Claude Code documentation says "On `auto` at 400K, compaction runs at about 367K tokens", and at 1M "compaction runs at about 967K tokens" ([model configuration](https://code.claude.com/docs/en/model-config)). That is about 33k below, so 285,000 − 33,000 ≈ 252,000 tokens (calculated, not measured). The key also covers subagents: "Compaction triggers as the subagent's own context approaches the auto-compact window" ([subagents](https://code.claude.com/docs/en/sub-agents)).
+**Switched off** means `DISABLE_COMPACT`, `DISABLE_AUTO_COMPACT`, or `"autoCompactEnabled": false`, which `/config` writes. Settings are read from `.claude/settings.local.json`, `.claude/settings.json` and `~/.claude/settings.json`, the first that sets a key; managed settings, `--settings`, `--autocompact` and a size saved with `/autocompact` are not seen, so with only one of these the stop stays.
 
-In an existing project `update.sh` changes neither limit. It suggests the key, and it names a `FORGE_CONTEXT_WINDOW` above 250,000, which earlier setup wizards wrote for a 1M session, with what to take out.
+Subagents never get these notes: the size would be the main session's, and Claude Code compacts a subagent by itself.
 
-A model with a 200k window compacts before the guard speaks. To have the guard warn there too, set `FORGE_CONTEXT_WINDOW` to `200000`. To work above 250k, raise `FORGE_CONTEXT_WINDOW` and `autoCompactWindow` together: the lower one acts first.
+Compaction runs before its window is full: the Claude Code documentation says "On `auto` at 400K, compaction runs at about 367K tokens", and at 1M "compaction runs at about 967K tokens" ([model configuration](https://code.claude.com/docs/en/model-config)). That is about 33k below, so 285,000 − 33,000 ≈ 252,000 tokens (calculated, not measured). The key also covers subagents: "Compaction triggers as the subagent's own context approaches the auto-compact window" ([subagents](https://code.claude.com/docs/en/sub-agents)).
+
+`update.sh` also names a `FORGE_CONTEXT_WINDOW` above 250,000, which earlier setup wizards wrote for a 1M session, and once a `FORGE_CONTEXT_STOP` or `FORGE_CONTEXT_WARN` beside a compaction window, which stopped the session until 1.86.0.
+
+For a model with a 200k window set `autoCompactWindow` to `200000`: with a larger value the note would come after the compaction. To work above 250k, raise `autoCompactWindow`, and `FORGE_CONTEXT_WINDOW` with it.
 
 | Variable | Effect |
 |---|---|
-| `FORGE_CONTEXT_WINDOW` | Window in tokens (default 250000) |
-| `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Absolute token thresholds that replace the 75 % / 85 % shares. With only one set, the other follows in the same proportion: a stop at 600000 warns at 529411 |
+| `FORGE_CONTEXT_WINDOW` | Window in tokens for the two shares above (default 250000) |
+| `FORGE_CONTEXT_WARN`, `FORGE_CONTEXT_STOP` | Absolute token thresholds that replace the 75 % / 85 % shares; with a compaction window only the stop value counts, for the note. With only one set, the other follows in the same proportion: a stop at 600000 warns at 529411 |
 
 A value may be written `400000`, `400k` or `1M`.
 
@@ -136,15 +142,17 @@ In autonomous delivery an agent pushes its own branch and opens a pull request; 
 | Git configuration (G7) | Config keys that re-route pushes, credentials or hooks; `git remote add/set-url/rename` |
 | The client's repository (G8) | In a wrapper project, any push and `gh pr create` from inside the source repository. `"SOURCE_REPO_PUSH": "allow"` in `.claude/project-config.json` lifts this one rule |
 
+**When the guard itself fails** (it crashes, takes longer than 8 seconds, `python3` or one of its files is missing, or the config is damaged), the command is refused, whatever it is, and the agent is told to stop and report it: nobody is there to notice an unchecked push. An interactive project is never blocked: the hook entry looks into the config before it starts Python, and leaves unless the mode there is autonomous. Three failures still let a command through: Claude Code stops the whole hook after 10 seconds, for example on a machine too busy to start Python; the config is gone or no longer says `autonomous`; the hook entry is not in `settings.json`. Claude Code's own setting for this (`onFailure`) is not used, because it would also block an interactive project when the hook runs into its time limit.
+
 The hook parses the shell text properly: it follows `bash -c`, `eval`, heredocs, command substitution, `xargs`, `env`, `sudo` and similar wrappers before applying the rules. A command it cannot parse that mentions git or gh with a guarded verb is refused. Scripts and interpreters (`python -c`) are out of its reach and covered by the written rule only. A refusal names the rule and suggests what to do instead, usually "report the pull request as ready for the user to merge".
 
 Source: `.claude/hooks/forge/push-guard.py`; details in [autonomous mode](autonomous-mode.md)
 
 ### Hand-back guard (autonomous mode)
 
-The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while an agent or a background shell the runner launched has not finished, found by replaying the runner's own transcript: after it nobody reads the result of such a shell, which Claude Code stops or, for a runner started in the background, lets run on. An agent whose own transcript shows that it has ended counts as finished even when no notification of it arrived.
+The hook `nested-wait-guard.py` is the hand-back guard. A runner subagent ends its run with the `SubagentHandback` tool. The hook refuses two things. An agent that a subagent launches with `run_in_background`: in the foreground its report comes back as the tool result, and several launches in one message still run in parallel. And a hand-back while a background command of the runner still runs, found by replaying the runner's own transcript: after it nobody reads the result of such a command, which Claude Code stops or, for a runner started in the background, lets run on. Agents are not watched: a runner starts them in the foreground and so waits for them, and in the terminal Claude Code itself waits for the background ones ([subagents](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents)). An agent moved to the background in a `claude -p` run is not seen. This needs the [Claude Code version](install-update-files.md#installing) Forge supports.
 
-The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of that work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
+The hand-back is allowed anyway when it is a real stop (the result block says `status: blocked`, names a STOP number under `blockers:` and lists every pending id under `nested:`), after two refused attempts with no news of its work in between (after a refusal Claude Code asks for the report only a few times and then ends the runner without one), or when the transcript cannot be read (fail open; a line goes to `<git common dir>/forge/nested-wait-guard.log`). It is active under the same condition as the push guard, with its own switch `FORGE_NESTED_WAIT_GUARD=1|0`. What the conductor does about a refusal is in [autonomous mode](autonomous-mode.md#one-writer-per-tree-the-safety-checks).
 
 Source: `.claude/hooks/forge/nested-wait-guard.py`; details in [autonomous mode](autonomous-mode.md)
 
@@ -438,14 +446,14 @@ Source: `scripts/forge/check-decision-records.py`
 
 These two scripts, plus the task review guard hook above, make "the reviewer approved this task" a checkable fact instead of a claim.
 
-**`task-review.py`** writes and checks `specs/<feature>/reviews/task-<NNN>.md`. At the end of each task review (`/frg:implement` Phase 3.3) the code reviewer runs `record --verdict APPROVE|WARNINGS|BLOCK`, which appends a block with the verdict, the branch and a hash of the task's changed files compared with the task's rollback commit (specs and `.claude/wip.md` are left out). When a Warning is fixed and confirmed by the type check, lint and tests alone, without a new review, `/frg:implement` runs `repair`, which records the new hash under the same verdict. `check` passes only when the last block's hash equals the current code and its verdict is not BLOCK; this is what the guard hook runs before the "complete" commit.
+**`task-review.py`** writes and checks `specs/<feature>/reviews/task-<NNN>.md`. At the end of each task review (`/frg:implement` Phase 3.3) the code reviewer runs `record --verdict APPROVE|WARNINGS|BLOCK`, which appends a block with the verdict, the branch and a hash of the task's changed files compared with the task's rollback commit (specs and `.claude/wip.md` are left out). When a Warning is fixed and confirmed by the type check, lint and tests alone, without a new review, `/frg:implement` runs `repair`, which records the new hash under the same verdict. `check` passes only when the last block's hash equals the current code and its verdict is not BLOCK; this is what the guard hook runs before the "complete" commit. In a `/frg:fix` run `record` and `repair` write the same block into `.claude/wip.md`, with the commit the reviewer saw in place of the hash; the squash reads it.
 
 **`check-task-evidence.py`** runs in `/frg:finalize` when the integration ref is set. For every task that became Complete on this branch, it requires: the task file and the index agree that it is Complete, the Completion Notes section holds real text rather than template placeholders, a review record exists whose last verdict is not BLOCK, and (while the branch is not yet squashed) a commit names the task. A task that was Complete in the feature's squash commit needs none when fixes follow. Any missing piece stops finalize. Older features are never re-checked.
 
 **`wip-commits.py`** is the one place where Forge rewrites history. It reads the crash marker, the task review records and git, looks at both repositories of a wrapper project first, and exits 1 without a change when something is not as expected.
 
 - `check` says whether the interrupted run can be resumed or rolled back: the right branch, the checkpoint in its history, no commits of others since, no uncommitted files that nothing connects with the run (exit 3 when that is all).
-- `claim --user|--run` records your answer about those files. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
+- `claim --user|--run` records your answer about those files; in a `/frg:fix`, `--user` with names also takes a file of the run that you changed meanwhile. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
 - `clean` says whether the client's repository is clean but for such files; `stage` stages everything there except them.
 - `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
 - `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it.
@@ -453,8 +461,9 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 
 ### The close of a light task
 
-`wip-commits.py squash --feature` refuses a task of `/frg:light` whose close is not proven, and `status` names beforehand what is missing. Two things are asked of the product code as it stands (documents, Forge's records and the ratchets' baseline do not count):
+`wip-commits.py squash --feature` refuses a task of `/frg:light` whose close is not proven, and `status` names beforehand what is missing. Three things are asked of the product code as it stands (documents, Forge's records and the ratchets' baseline do not count):
 
+- It is committed. A changed or new product file that is not would be missing from the commit although the checks ran with it. The user's files (**Not mine** in the plan) may stay as they are; what `.gitignore` covers is not seen.
 - `review.md` saw it. What a rebase or a merge brought in is no change of the task.
 - At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the task began failed at its last run, on this code or an earlier one. The same name in another folder is another check. Runs on another branch or in another worktree do not count. A run named `red`, in which a new test has to fail before its code is written, does not count.
 
@@ -472,9 +481,32 @@ Some closes are right without that. They pass with a line in `summary.md` under 
 | Only documents changed | no check is asked for, the review is |
 | Begun with an older Forge, or in another clone: the review or the runs do not say which code they saw | they run again, or one of the lines above |
 | Wrapper mode | the same, for the code in the source repository; both squashes ask |
-| Full path, `/frg:fix`, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+| Full path, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+| `/frg:fix` | the next section |
 
-The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true. `/frg:fix` has no such check: its review leaves no report to compare with.
+The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true.
+
+### The close of a fix
+
+`wip-commits.py squash --wip` refuses a run of `/frg:fix` in the same way, in both repositories of a wrapper project, and changes nothing. The kind of fix makes no difference: one bug, several findings or different behaviour, attended or autonomous. Three things are asked of the product code:
+
+- It is committed, except your files: those changed before the fix, and those you say are yours (`wip-commits.py claim --user <files>`, also a file of the fix that you changed meanwhile). They stay as they are. Where the commit holds the fix's version of such a file, the report says so under **Not checked**. In a wrapper project a source file that you change between the two squashes cannot be claimed: stash or commit it.
+- The last code review recorded in `.claude/wip.md` saw it and does not block. Warnings that you continue past do not stop it. After a repair that needs no second review, and after a doc comment corrected by the tech-writer, `/frg:fix` records with `task-review.py repair` that the checks confirmed the change.
+- At least one check that ran through `gate.sh` saw exactly this code and passed, and no check that ran since the checkpoint failed at its last run. The rules for names, folders, branches and worktrees are those of a light task.
+
+What could not run, or what you did not want, passes with a line under `## Checks not run` in `.claude/wip.md`: `- Code review: <why>`, `- After the review: <the files>: <what changed>` or `- Checks: <names>: <why>`. The squash prints these lines, and the report repeats them under **Not checked**, because the marker is deleted at the end.
+
+| Case | What the squash asks |
+|---|---|
+| A fix begun with an older Forge | the review once more, when none is recorded, and a check, when none saw this code |
+| After a crash or a compaction | nothing new: the record is in the marker, the runs are in the gate log |
+| Every fix was taken back, only Forge's records changed | only that no code is left uncommitted |
+| A check or a tool left files behind | they are taken back, or `.gitignore` covers them |
+| One of several fixes was taken back | its failed check runs again under its name, or a line says that the fix was taken back; the same for a review that blocked because of it |
+| Only documents changed | no check, but the review |
+| Claude Code refused to write the marker | there is no squash: the `[WIP]` commits stay |
+
+It cannot tell whether a reason is true, nor whether a repair needed a second review. A document (`docs/`, `*.md`) changed after the review is not noticed.
 
 Source: `scripts/forge/task-review.py`, `scripts/forge/wip-commits.py`, `scripts/forge/check-task-evidence.py`, `.claude/hooks/forge/task-review-guard.py`; see also [build to finish](feature-flow-build-to-finish.md)
 
@@ -482,7 +514,7 @@ Source: `scripts/forge/task-review.py`, `scripts/forge/wip-commits.py`, `scripts
 
 Besides the push guard and the hand-back guard, `/frg:conduct` uses two scripts between phases, before it starts a new writing runner in a worktree:
 
-- **`nested-pending.py <agent-id>`** replays a returned runner's transcript (with the same parser as the hand-back guard) and lists any agent or background shell it launched that has no final completion notification, looking into nested agents up to three levels deep. It prints only ids, kinds and timestamps, never commands or text.
+- **`nested-pending.py <agent-id>`** replays a returned runner's transcript (with the same parser as the hand-back guard) and lists any background shell it launched that has no final completion notification, looking into nested agents up to three levels deep. It prints only ids, tool names and timestamps, never commands or text.
 - **`wave-preflight.py <worktree> <expected-head> --runner <id>`** checks that the tree is clean: no uncommitted or untracked changes, no `.claude/wip.md` crash marker, no merge or rebase in progress, no stale index lock, and HEAD at the commit the previous runner reported. With `--runner` it includes the nested-pending check. In wrapper mode it checks the source repository too. It also warns, without failing, about old `sleep` loops in the worktree.
 
 If either finds a problem, the conductor waits for the straggler, resumes the previous runner, or stops it; it never starts a second writer in the same tree.

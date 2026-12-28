@@ -13,6 +13,8 @@ Forge is installed from a clone of the Forge repository into an existing project
 
 `install.sh` refuses a project that already has Forge and prints the `update.sh` command to use instead. It also stops before the first copy when `python3` does not run, or when the project has a `.claude/rules/forge.md` of its own. The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
 
+**Claude Code version.** Forge supports Claude Code 2.1.352 or newer. `install.sh` and `update.sh` name an older one and go on. They ask the `claude` command of your terminal; the desktop app and the VS Code extension have their own version, which they do not see. With an older one, a runner in autonomous mode may hand back while an agent it started still works: Forge no longer watches agents, because from this version on no such hand-back was found.
+
 **What it copies into the target:**
 
 | Copied | Notes |
@@ -265,7 +267,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `memory/MEMORY.md` | Lessons and pitfalls appended by commands (budget 25 KB) | Yes |
 | `template-version`, `template-checksums`, `template-manifest.json` | Update bookkeeping | Yes |
 | `session-state.md` | A small, always-overwritten snapshot of the current feature and task, used to resume after a break or compaction; reset by `/frg:finalize` | No (ignored) |
-| `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
+| `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits, for a fix also the record of its code review; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
 | `delivery-status.md` | The autonomous conductor's ledger | No (local ignore list) |
 | `.gate-logs/<name>.log`, `.gate-logs/gate-timing.tsv` | Full output of every check run through `gate.sh`, and one timing line per check | No (ignored) |
 | `.update-backup/<old>-to-<new>-<time>/` | Every file `update.sh` changed, as it was before | No (ignored) |

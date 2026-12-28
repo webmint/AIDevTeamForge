@@ -82,14 +82,23 @@ class NestedPendingCli(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "ok: no pending nested work (2 launched)"))
 
     def test_pending_runner_exits_1_with_one_line_per_item_and_no_text(self):
-        self.agent_file("RUN1", self.r.agent("u1", "AG1") + self.r.shell("u2", "bsh1"))
+        self.agent_file("RUN1", self.r.shell("u1", "bsh0") + self.r.shell("u2", "bsh1"))
         result = self.cli("RUN1")
         self.assertEqual(result.returncode, 1, result.stderr)
         lines = result.stdout.strip().splitlines()
         self.assertEqual(len([line for line in lines if line.startswith("pending:")]), 2)
-        self.assertIn("pending: agent AG1 (backend-engineer, launched ", result.stdout)
+        self.assertIn("pending: shell bsh0 (Bash, launched ", result.stdout)
         self.assertIn("pending: shell bsh1 (Bash, launched ", result.stdout)
         self.assertNotIn(SECRET, result.stdout + result.stderr)
+
+    def test_a_running_agent_is_not_judged_but_its_shells_are(self):
+        self.agent_file("RUN1", self.r.agent("u1", "AG1"))
+        self.agent_file("AG1", self.r.shell("u2", "bsh1") + [self.r.notify("bsh1")])
+        self.assertEqual((self.cli("RUN1").returncode, self.cli("RUN1").stdout.strip()), (0, "ok: no pending nested work (1 launched)"))
+        self.agent_file("AG1", self.r.shell("u2", "bsh1"))
+        result = self.cli("RUN1")
+        self.assertEqual((result.returncode, len(result.stdout.strip().splitlines())), (1, 1))
+        self.assertIn("shell bsh1 (Bash", result.stdout)
 
     def test_unresolvable_targets_exit_2(self):
         os.makedirs(self.projects)
@@ -100,7 +109,7 @@ class NestedPendingCli(unittest.TestCase):
                 self.assertIn("nested-pending:", result.stderr)
 
     def test_transcript_path_is_accepted_as_the_target(self):
-        path = self.agent_file("RUN1", self.r.agent("u1", "AG1"))
+        path = self.agent_file("RUN1", self.r.shell("u1", "bsh1"))
         self.assertEqual(self.cli(path).returncode, 1)
 
     def test_recursion_reports_a_nested_agents_pending_shell_via_its_parent(self):
@@ -136,7 +145,7 @@ class NestedPendingCli(unittest.TestCase):
         self.assertIn("unchecked: agent CH3", result.stdout)
 
     def test_functions_resolve_and_inspect(self):
-        path = self.agent_file("RUN1", self.r.agent("u1", "AG1"))
+        path = self.agent_file("RUN1", self.r.shell("u1", "bsh1"))
         self.assertEqual(self.np.resolve_target(path, self.projects), (path, "agent-RUN1.jsonl"))
         self.assertEqual(self.np.resolve_target("RUN1", self.projects), (path, "RUN1"))
         lines, launched, unchecked = self.np.inspect("RUN1", self.projects, recursive=False)
@@ -146,7 +155,7 @@ class NestedPendingCli(unittest.TestCase):
             self.np.resolve_target("NOPE", self.projects)
 
     def test_the_newest_transcript_of_an_id_wins(self):
-        old = self.agent_file("RUN1", self.r.agent("u1", "AG1"), session="sess-old")
+        old = self.agent_file("RUN1", self.r.shell("u1", "bsh1"), session="sess-old")
         new = self.agent_file("RUN1", [self.r.use("b1", "Bash"), self.r.result("b1")], session="sess-new")
         os.utime(old, (1_000, 1_000))
         os.utime(new, (2_000, 2_000))
@@ -190,13 +199,12 @@ class RunnerFlag(unittest.TestCase):
         return [line for line in stdout.strip().splitlines() if not line.startswith("warning: ")]
 
     def test_runner_with_pending_nested_work_is_a_problem(self):
-        path = self.transcript("RUN1", self.r.agent("u1", "AG1") + self.r.shell("u2", "bsh1"))
+        path = self.transcript("RUN1", self.r.shell("u2", "bsh1"))
         for target in (path, "RUN1"):
             with self.subTest(target=target):
                 result = self.run_preflight(target)
                 self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn(f"runner {target}: nested work still pending: agent AG1 (backend-engineer", result.stdout)
-                self.assertIn("shell bsh1 (Bash", result.stdout)
+                self.assertIn(f"runner {target}: nested work still pending: shell bsh1 (Bash", result.stdout)
                 self.assertNotIn(SECRET, result.stdout + result.stderr)
 
     def test_clean_runner_is_ok(self):

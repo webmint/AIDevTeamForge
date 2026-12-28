@@ -110,7 +110,7 @@ check "update dry run with only Forge hooks completes" '[ $rc -eq 0 ] && grep -q
 echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/dup-no-hooks.txt" 2>&1; rc=$?
 check "update dry run with no hooks key completes" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/dup-no-hooks.txt"'
-check "autoCompactWindow is suggested, not written" 'grep -q "SUGGESTION.*autoCompactWindow" "$WORK/dup-no-hooks.txt"'
+check "autoCompactWindow is suggested with what it brings, not written" 'grep -q "SUGGESTION.*autoCompactWindow.*goes on without a stop.*still stops a session at 212k" "$WORK/dup-no-hooks.txt"'
 check "new installs compact by themselves only near 250k" '[ "$(jq .autoCompactWindow "$TPL/.claude/templates/settings.template.json")" = 285000 ] && grep -q "SUGGESTION.*285000" "$WORK/dup-no-hooks.txt"'
 # the permission rules of new projects: offered once with the project's own servers in them, never written
 check "new installs name their MCP servers, refuse secrets and ask before a force push" 'jq -e "(has(\"enableAllProjectMcpServers\") | not) and .enabledMcpjsonServers == [\"context7\", \"chrome-devtools\"] and .permissions.deny[0:3] == [\"Read(.env)\", \"Read(.env.*)\", \"Read(!.env*.example)\"] and ([\"Bash(git push* --force*)\", \"Bash(git push* -uf*)\"] - .permissions.ask == [])" "$TPL/.claude/templates/settings.template.json" >/dev/null'
@@ -130,11 +130,24 @@ echo '{"enableAllProjectMcpServers": true}' > "$P2/.claude/settings.json"
 "$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/offer.txt" 2>&1
 check "they are offered once only" 'grep -q "Dry run complete" "$WORK/offer.txt" && ! grep -q "NEW DEFAULTS" "$WORK/offer.txt"'
 cp "$WORK/version" "$P2/.claude/template-version"; cp "$WORK/mcp.json" "$P2/.mcp.json"
+echo 1.85.0 > "$P2/.claude/template-version"
 for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000"}}'; do
   echo "$s" > "$P2/.claude/settings.json"
   "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
   check "no suggestion beside an own limit: $s" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
 done
+check "a stop of the project's own without a window still stops: nothing is said" '! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
+echo '{"autoCompactWindow": 400000}' > "$P2/.claude/settings.json"; echo '{"env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.local.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "a stop that the window beside it takes away is named" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && grep -q "CONTEXT LIMIT.*no longer stopped" "$WORK/own-limit.txt"'
+rm -f "$P2/.claude/settings.local.json"; echo '{"autoCompactWindow": 400000, "env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "it is named without a settings.local.json too" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && grep -q "CONTEXT LIMIT.*no longer stopped" "$WORK/own-limit.txt"'
+echo 1.86.0 > "$P2/.claude/template-version"
+"$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "it is named once only" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
+rm -f "$P2/.claude/settings.local.json"
+cp "$WORK/version" "$P2/.claude/template-version"
 # the old wizard's 1M answer, in either settings file, as a number or with a suffix; an own limit in the local file counts too
 echo '{"permissions": {"allow": ["Read"]}}' > "$P2/.claude/settings.json"
 for v in 1000000 1M 400k; do
@@ -147,6 +160,12 @@ echo '{"env": {"FORGE_CONTEXT_WINDOW": "200000"}}' > "$P2/.claude/settings.local
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/small-window.txt" 2>&1
 check "a window of 250k or less is left alone" '! grep -qE "CONTEXT LIMIT|SUGGESTION" "$WORK/small-window.txt"'
 rm -f "$P2/.claude/settings.json" "$P2/.claude/settings.local.json"
+# an old Claude Code is named and blocks nothing
+mkdir -p "$WORK/old-bin" "$WORK/old-claude"; printf '#!/bin/sh\necho "2.1.300 (Claude Code)"\n' > "$WORK/old-bin/claude"; chmod +x "$WORK/old-bin/claude"
+PATH="$WORK/old-bin:$PATH" "$TPL/install.sh" "$WORK/old-claude" > "$WORK/old-install.txt" 2>&1; rc=$?
+check "install names an old Claude Code and finishes" '[ $rc -eq 0 ] && grep -q "Claude Code 2.1.300 is older than" "$WORK/old-install.txt" && grep -q "^Done\." "$WORK/old-install.txt"'
+PATH="$WORK/old-bin:$PATH" "$TPL/update.sh" --force "$WORK/old-claude" < /dev/null > "$WORK/old-update.txt" 2>&1; rc=$?
+check "update names an old Claude Code and finishes" '[ $rc -eq 0 ] && grep -q "Claude Code 2.1.300 is older than" "$WORK/old-update.txt"'
 check "conduct command and autonomous partial installed" '[ -f "$P2/.claude/commands/frg/conduct.md" ] && [ -f "$P2/.claude/commands/_autonomous-mode.md" ]'
 check "push guard and wave preflight installed" '[ -f "$P2/.claude/hooks/forge/push-guard.py" ] && [ -x "$P2/scripts/forge/wave-preflight.py" ]'
 check "nested-wait guard and nested-pending installed" '[ -f "$P2/.claude/hooks/forge/nested-wait-guard.py" ] && [ -x "$P2/scripts/forge/nested-pending.py" ]'

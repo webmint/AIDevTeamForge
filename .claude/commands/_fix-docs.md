@@ -40,4 +40,4 @@ With its rule lines do what "The Report" says under "What the session does" (`ru
 
 ## Commit
 
-If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`). If it changed a source file (a doc comment), run the type check and lint of "Verify" (checks 2 and 3) on it first; a failure goes to its self-repair loop.
+If the tech-writer made changes, run `_implement-pipeline.md` → "WIP Commit" (`doc update`). If it changed a source file (a doc comment), run the type check and lint of "Verify" (checks 2 and 3) on it first; a failure goes to its self-repair loop. Then `python3 scripts/forge/task-review.py repair`: the code changed after its review.

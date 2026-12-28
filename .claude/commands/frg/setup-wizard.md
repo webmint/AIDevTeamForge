@@ -411,7 +411,7 @@ Save each agent's **baseline**, its template with the values of 3.2 and without 
 
 Read `.claude/templates/settings.template.json` and generate `.claude/settings.json`. On a re-run every server and permission rule already there stays.
 
-**Context limit**: not asked. The template's `autoCompactWindow` backs up the context guard's stop at 212k. On a re-run a value already there stays; beside a `FORGE_CONTEXT_*` value the key is not added. Only a 200k model needs one: `FORGE_CONTEXT_WINDOW` `200000`.
+**Context limit**: not asked. With the template's `autoCompactWindow` Claude Code compacts near 250k tokens and work is not stopped. On a re-run a value already there stays; beside a `FORGE_CONTEXT_*` value the key is not added. A 200k model gets `200000`.
 
 **Prompt cache** (Question 7): on **Yes** add the key `"promptCacheTtl": "1h"` (Claude Code 2.1.242 or later; the main session only). Not `ENABLE_PROMPT_CACHING_1H`: it also makes the subagents' cache writes dearer, and their calls rarely pause for five minutes.
 

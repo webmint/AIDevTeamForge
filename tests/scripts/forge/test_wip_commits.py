@@ -102,6 +102,13 @@ class Case(unittest.TestCase):
                    f"{self.git('branch', '--show-current', repo=self.root)}\n\n## Source Repo Checkpoint\n{source}\n\n"
                    f"## Changed Before the Run\n{before}\n", self.root)
 
+    def proven(self):
+        """What the squash of a fix asks for (test_fix_close.py): its review, and a check or the reason why none ran."""
+        done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "task-review.py"), "record", "--verdict", "APPROVE", "--wip",
+                               os.path.join(self.root, ".claude", "wip.md")], capture_output=True, text=True, env=ENV)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.write(".claude/wip.md", self.read(".claude/wip.md") + "## Checks not run\n- Checks: the project has none\n", self.root)
+
     def record(self, feature, base, branch=None, task=1):
         line = f"**Branch**: {branch}\n" if branch else ""
         self.write(f"specs/{feature}/reviews/task-{task:03d}.md",
@@ -672,6 +679,7 @@ class FixSquash(Case):
         self.start("fix")
         self.write("src/a.ts", "fixed\n")
         self.commit("[WIP] Fix: total — fix applied")
+        self.proven()
 
     def test_the_checkpoint_goes_also_when_only_the_source_changed(self):
         self.fix()
@@ -826,6 +834,7 @@ class WrapperSquash(Case):
         self.commit("[WIP] Fix: total — fix applied")
         self.write("docs/a.md", self.head(), self.root)
         self.commit("[WIP] Fix: total — doc update", self.root)
+        self.proven()
         self.ok("squash", "workspace", "--wip", "-m", "fix(total): a finding")
         self.ok("squash", "source", "--wip", "-m", message)
         os.remove(os.path.join(self.root, ".claude/wip.md"))

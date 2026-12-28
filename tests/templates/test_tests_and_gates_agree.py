@@ -226,6 +226,25 @@ class LayersOwnType(unittest.TestCase):
             self.assertRegex(rule, r"a layer's own type that one place converts is no copy, where the project separates the layers", name)
 
 
+class AFixIsClosedWithItsReview(unittest.TestCase):
+    """What `wip-commits.py squash --wip` asks for (tests/scripts/forge/test_fix_close.py) is what the steps of the fix write."""
+
+    def test_every_step_that_changes_code_after_the_review_records_it(self):
+        fix = read(COMMANDS, "frg", "fix.md")
+        self.assertIn("`<RECORD>` yes (without a marker: no)", fix)
+        self.assertRegex(line(read(COMMANDS, "_code-review.md"), "10. **Record**"), r"for `/frg:fix` a block in `\.claude/wip\.md` with the reviewed commit")
+        self.assertRegex(fix, r"inputs 1, 2, 3, 5 and 10; a finding is repaired once and confirmed by the checks, then `python3 scripts/forge/task-review\.py repair`; "
+                         r"after a BLOCK in its place the line `- Code review: <what blocked, how it was repaired>` under `## Checks not run`")
+        self.assertIn("Then `python3 scripts/forge/task-review.py repair`", read(COMMANDS, "_fix-docs.md"))
+
+    def test_a_refused_squash_is_answered_and_a_reason_reaches_the_report(self):
+        fix = read(COMMANDS, "frg", "fix.md")
+        self.assertRegex(fix, r"`cannot be closed yet`: .*Do what its lines say, then run it again\. .*under `## Checks not run` in the marker")
+        self.assertIn("**Not checked**: [each line that the squash printed for it", fix)
+        self.assertIn("`cannot be closed yet`: do what its lines say", read(COMMANDS, "_source-repo.md"))
+        self.assertIn("## Checks not run", read(REPO, "scripts", "forge", "wip-commits.py"))
+
+
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
         for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md",

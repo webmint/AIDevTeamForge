@@ -61,11 +61,15 @@ class ContextGuardTest(unittest.TestCase):
         self.addCleanup(os.remove, path)
         return path
 
-    def run_hook(self, path, **env):
-        full = dict(os.environ)
-        for key in CLEAN:
-            full.pop(key, None)
-        full.update({k: str(v) for k, v in env.items()})
+    def run_hook(self, path, window=None, **env):
+        """The hook in a project whose settings hold only the compaction window `window`, in a home without settings."""
+        full = {k: v for k, v in os.environ.items() if not k.startswith(("FORGE_CONTEXT", "DISABLE_", "CLAUDE_CODE_AUTO"))}
+        empty = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, empty)
+        full.update({"CLAUDE_CONFIG_DIR": empty, "CLAUDE_PROJECT_DIR": empty}, **{k: str(v) for k, v in env.items()})
+        os.makedirs(os.path.join(empty, ".claude"))
+        with open(os.path.join(empty, ".claude", "settings.json"), "w") as f:
+            json.dump({"autoCompactWindow": window} if window else {}, f)
         proc = subprocess.run([sys.executable, HOOK], input=json.dumps({"transcript_path": path}),
                               capture_output=True, text=True, env=full)
         return proc.returncode, proc.stdout
@@ -80,7 +84,7 @@ class ContextGuardTest(unittest.TestCase):
             self.assertEqual(guard.thresholds(), (187_500, 212_500))
 
     def test_messages_below_at_and_above_each_limit(self):
-        """One limit: it never jumps, and no size above it is silent."""
+        """Without a compaction window. One limit: it never jumps, and no size above it is silent."""
         cases = [(187_499, None), (187_500, "Wind down"), (187_501, "Wind down"),
                  (212_499, "Wind down"), (212_500, "STOP"), (212_501, "STOP"),
                  (249_999, "STOP"), (250_001, "STOP"), (400_000, "STOP"), (1_000_001, "STOP"), (3_000_000, "STOP")]
@@ -155,6 +159,82 @@ class ContextGuardTest(unittest.TestCase):
         out = self.run_hook(self.transcript([assistant(120_000)]), FORGE_CONTEXT_STOP=100_000)[1]
         self.assertIn("STOP at the nearest safe point", json.loads(out)["hookSpecificOutput"]["additionalContext"])
 
+    def test_nothing_is_stopped_with_a_compaction_window(self):
+        for tokens in (187_500, 212_499):
+            self.assertEqual(self.run_hook(self.transcript([assistant(tokens)]), window=285_000), (0, ""))
+        for tokens in (212_500, 300_000):
+            data = json.loads(self.run_hook(self.transcript([assistant(tokens)]), window=285_000)[1])
+            told = data["hookSpecificOutput"]["additionalContext"]
+            self.assertNotIn("systemMessage", data)
+            for part in (".claude/delivery-status.md", ".claude/session-state.md", "Then work on", "Do not stop, and do not ask the user for /compact"):
+                self.assertIn(part, told)
+            self.assertNotRegex(told, "STOP|Wind down")
+
+    def test_where_the_window_comes_from(self):
+        path = self.transcript([assistant(300_000)])
+        for value in ("200000", "285k", "50"):
+            self.assertIn("Do not stop", self.run_hook(path, CLAUDE_CODE_AUTO_COMPACT_WINDOW=value)[1], value)
+        for value in ("auto", "0", ""):
+            self.assertIn("STOP", self.run_hook(path, CLAUDE_CODE_AUTO_COMPACT_WINDOW=value)[1], value)
+        for value in ("285000", 50_000, True):  # values Claude Code does not accept
+            self.assertIn("STOP", self.run_hook(path, window=value)[1], value)
+        self.assertIn("STOP", self.run_hook(path, window=285_000, DISABLE_AUTO_COMPACT=1)[1])
+
+    def test_the_note_comes_before_the_compaction(self):
+        for window, stop, first in ((200_000, None, 150_000), (285_000, 600_000, 235_000), (400_000, 300_000, 300_000)):
+            env = {"FORGE_CONTEXT_STOP": stop} if stop else {}
+            self.assertEqual(self.run_hook(self.transcript([assistant(first - 1)]), window=window, **env), (0, ""))
+            self.assertIn("Do not stop", self.run_hook(self.transcript([assistant(first)]), window=window, **env)[1])
+
+    def test_the_projects_own_stop_holds_without_a_window(self):
+        self.assertIn("Wind down", self.run_hook(self.transcript([assistant(299_999)]), FORGE_CONTEXT_STOP=300_000)[1])
+        self.assertIn("(stop at 300k)", self.run_hook(self.transcript([assistant(300_000)]), FORGE_CONTEXT_STOP=300_000)[1])
+
+    def test_the_note_comes_once_per_step_and_again_after_a_compaction(self):
+        entries = []
+
+        def told(tokens):
+            """One more turn; what the hook adds goes into the transcript, as Claude Code records it."""
+            entries.append(assistant(tokens))
+            out = self.run_hook(self.transcript(entries), window=285_000)[1]
+            if out:
+                text = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+                entries.append({"type": "attachment", "isSidechain": False, "attachment": {"type": "hook_additional_context", "content": [text]}})
+            return bool(out)
+        self.assertEqual([told(size) for size in (211_000, 213_000, 213_000, 216_000, 221_000, 221_000, 229_000, 245_000)],
+                         [False, True, False, False, True, False, False, True])  # the same size twice: the transcript lags a turn behind
+        entries.append({"type": "system", "subtype": "compact_boundary", "isSidechain": False})
+        self.assertEqual([told(size) for size in (214_000, 215_000)], [True, False])
+
+    def test_only_what_the_hook_added_counts_as_a_note(self):
+        quoted = {"type": "user", "message": {"content": "CONTEXT GUARD: main-session context ~213k tokens now"}}
+        self.assertTrue(self.run_hook(self.transcript([quoted, assistant(214_000)]), window=285_000)[1])
+
+    def test_a_stop_is_repeated_as_long_as_it_holds(self):
+        note = {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["CONTEXT GUARD: main-session context ~300k tokens (stop at 212k)."]}}
+        self.assertIn("STOP", self.run_hook(self.transcript([assistant(300_000), note, assistant(300_000)]))[1])
+
+    def test_it_runs_once_per_turn(self):
+        with open(os.path.join(os.path.dirname(HOOK), "settings-hooks.json"), encoding="utf-8") as f:
+            hooks = json.load(f)["hooks"]
+        events = [event for event, groups in hooks.items() for group in groups for h in group["hooks"] if "context-guard.py" in h["command"]]
+        self.assertEqual(events, ["PostToolBatch"])  # PostToolUse runs once for each of several parallel calls
+        out = json.loads(self.run_hook(self.transcript([assistant(300_000)]))[1])
+        self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "PostToolBatch")
+
+    def test_the_report_says_which_of_the_two_holds(self):
+        with tempfile.TemporaryDirectory() as config:
+            folder = os.path.join(config, "projects", "-p")
+            os.makedirs(folder)
+            with open(os.path.join(folder, "mine.jsonl"), "w") as f:
+                f.write(json.dumps(assistant(1000)) + "\n")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("FORGE_CONTEXT", "DISABLE_", "CLAUDE_CODE_AUTO"))}
+            env.update(CLAUDE_CONFIG_DIR=config, CLAUDE_PROJECT_DIR="/p")
+            for more, wanted in (({"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "285000"}, "no stop, Claude Code compacts by itself; note from 212k"),
+                                 ({}, "warn 187k, stop 212k; phase boundary 187k"), ({"DISABLE_COMPACT": "1"}, "warn 187k, stop 212k")):
+                done = subprocess.run([sys.executable, HOOK, "--report"], capture_output=True, text=True, env={**env, **more})
+                self.assertIn(wanted, done.stdout)
+
     def test_silent_inside_a_subagent(self):
         payload = json.dumps({"transcript_path": self.transcript([assistant(300_000)]), "agent_id": "A1"})
         proc = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True)
@@ -204,7 +284,7 @@ class ContextGuardTest(unittest.TestCase):
         self.assertEqual(self.said(self.light("Open", age=5), 215_000), "")
 
     def test_the_stop_stays_where_state_would_be_lost(self):
-        self.assertIn("STOP", self.said(self.light("Full path (2026-01-01)"), 215_000))
+        self.assertIn("STOP", self.said(self.light("Full path (2026-01-01)"), 215_000, CLAUDE_CONFIG_DIR="/nonexistent"))
         for name in ("DISABLE_COMPACT", "DISABLE_AUTO_COMPACT"):
             self.assertIn("STOP", self.said(self.light("Open"), 215_000, **{name: "1"}))
 

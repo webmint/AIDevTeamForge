@@ -5,6 +5,44 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.86.0] - 2026-12-28
+
+A fix can no longer be closed without its review and its checks unless the report says why, and long work on the full path is no longer stopped for the context where Claude Code compacts by itself.
+
+**After the update**: Forge now needs Claude Code 2.1.352 or newer (`claude update`). To let long work go on without a stop, add `"autoCompactWindow": 285000` to `.claude/settings.json` (for a model with a 200k window: `200000`). The update suggests it and never writes it.
+
+**Known limits**
+- Tried live: `/frg:fix` on small projects (a normal fix, code changed after the review, a review that was not wanted), a batch with compactions, the hand-back guard and the push guard. Not tried live: a fix in wrapper mode, with a blocking review, or with several findings.
+- The close of a fix cannot tell whether a reason is true, nor whether a repair that only the checks confirmed needed a second review. It does not notice a document changed after the review, nor a file that `.gitignore` covers. When Claude Code refuses to write `.claude/wip.md`, there is no squash, as before.
+- In a wrapper project, a source file that you change between the two squashes of a fix cannot be claimed as yours: stash or commit it.
+- A compaction window set with `/autocompact`, `--autocompact`, `--settings` or managed settings is not seen: the stop then stays. A context note can come one turn late.
+- When the push guard's hook reaches Claude Code's limit of 10 seconds, the command goes through.
+- In `claude -p`, an agent that Claude Code itself moved to the background is not noticed at the hand-back.
+- The version check asks the `claude` of your terminal, not the desktop app or the VS Code extension.
+
+### Added
+- **The squash of a fix asks for evidence.** The last code review has to cover the code as it stands and must not block, a check has to have passed on that code, none may have failed at its last run, and no code but your own may be left uncommitted. Otherwise nothing is changed, and the message says what is missing and what to do. This holds for one bug, several findings and different behaviour, in wrapper mode for both repositories.
+- What could not run, or what you did not want, passes with a stated reason, which the report repeats under "Not checked". `wip-commits.py claim --user <files>` says which files are yours; one that the fix changed too is named there as well.
+- **A minimum version of Claude Code: 2.1.352.** Install and update name an older one and go on.
+
+### Changed
+- **Long work on the full path is not stopped at 212k tokens where the project has a compaction window** (`autoCompactWindow`, which new installs have). Claude writes the state into its files, Claude Code compacts by itself, and the batch or the conductor's run goes on. Without a window, or with automatic compaction switched off, the warning at 187k and the stop at 212k stay. Light tasks work as before.
+- A batch of `/frg:implement` keeps its argument and the tasks its next full check covers in `.claude/session-state.md`, so that it goes on after a compaction.
+- The context guard speaks once per turn, no longer once per parallel call. With a window its note comes once per 10,000 tokens between two compactions.
+- **Autonomous mode: a push guard that fails, or whose file is missing, refuses the command** and says what to do. Before, a guard that failed let it through.
+- The hand-back guard watches only background commands, no longer agents. It still refuses an agent that a runner starts in the background.
+- A new test that has to fail first runs under the name `red`, and a check keeps its name when it runs again.
+- Template version: 1.85.0 → 1.86.0
+
+### Fixed
+- **A light task is not closed while its code is not committed.** Before, a check could pass with a changed or new file that the commit then did not hold. The message names the files; your own go under **Not mine** in the plan.
+- **A file added after the final review of a light task is named also when the default branch already holds the work**, for example when you work on that branch. Before, it was taken for something a merge had brought in, and the task closed.
+- In an interactive project a missing push guard file no longer blocks commands.
+
+### For existing projects
+- A `FORGE_CONTEXT_STOP` or `FORGE_CONTEXT_WARN` beside `autoCompactWindow` no longer stops a session; the stop value says from where on the state is written down. The update says so once. To keep the stop, take `autoCompactWindow` out.
+- A fix begun before the update can still be closed: its review runs once more, and a check when none saw this code.
+
 ## [1.85.0] - 2026-12-28
 
 A light task can no longer be closed without its final review and its checks unless the report says why, and the rules of a large project can reach only the files they are for.

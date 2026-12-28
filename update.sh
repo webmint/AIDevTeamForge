@@ -178,6 +178,8 @@ header "AIDevTeamForge — Update"
 info "Template version: ${BOLD}$TEMPLATE_VERSION${NC}"
 info "Target version:   ${BOLD}$TARGET_VERSION${NC}"
 info "Target path:      $TARGET_DIR"
+OLD_CLAUDE="$(bash "$TEMPLATE_DIR/tools/claude-version.sh")"
+[ -z "$OLD_CLAUDE" ] || warn "$OLD_CLAUDE"
 
 if [ "$TEMPLATE_VERSION" = "$TARGET_VERSION" ]; then
   warn "Target is already on version $TEMPLATE_VERSION."
@@ -866,11 +868,17 @@ for settings in settings.json settings.local.json; do
       | "\($value): take \([$env | keys[] | select(startswith("FORGE_CONTEXT_"))] | join(" and "))"' \
       "$TARGET_DIR/.claude/$settings" 2>/dev/null || true)"
   if [ -n "$large" ]; then
-    advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (stop at 212k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
+    advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (about 250k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
   fi
 done
 if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
-  info "SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json, so Claude Code compacts by itself near 250k tokens, above the context guard's stop at 212k"
+  window_hint="SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json: long work then goes on without a stop, and Claude Code compacts the session by itself near 250k tokens. Without the key Forge still stops a session at 212k tokens and asks you to compact"
+  if version_lt "$TARGET_VERSION" 1.86.0; then advise "$window_hint"; else info "$window_hint"; fi
+fi
+# A stop of the project's own that the window beside it takes away since 1.86.0: said once.
+if version_lt "$TARGET_VERSION" 1.86.0 && { cat "$TARGET_DIR/.claude/settings.json" "$TARGET_DIR/.claude/settings.local.json" 2>/dev/null || true; } \
+    | jq -se 'any(.[]; has("autoCompactWindow")) and any(.[]; .env // {} | has("FORGE_CONTEXT_STOP") or has("FORGE_CONTEXT_WARN"))' >/dev/null 2>&1; then
+  advise "CONTEXT LIMIT  the project sets \"autoCompactWindow\" and a FORGE_CONTEXT_STOP or FORGE_CONTEXT_WARN. Since 1.86.0 a session with that window is no longer stopped: the stop value only says from where on Claude is told to write its state down. To keep the stop, take \"autoCompactWindow\" out"
 fi
 # The permission rules new projects get since 1.85.0: offered once, never written. A project keeps its servers and its rules.
 if version_lt "$TARGET_VERSION" 1.85.0 && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then

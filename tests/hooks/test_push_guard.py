@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -584,11 +585,15 @@ class HookProcessTest(unittest.TestCase):
     def test_missing_config_is_inactive(self):
         self.assertEqual(self.run_hook("gh pr merge 1"), (0, "", ""))
 
-    def test_invalid_config_is_inactive(self):
-        self.config(raw="{not json")
-        self.assertEqual(self.run_hook("gh pr merge 1"), (0, "", ""))
-        self.config(["autonomous"])
-        self.assertEqual(self.run_hook("gh pr merge 1"), (0, "", ""))
+    def test_a_damaged_config_is_a_failure(self):
+        for raw in ("{not json", '["autonomous"]', ""):
+            self.config(raw=raw)
+            code, err, _ = self.run_hook("ls")
+            self.assertEqual((code, len(err.splitlines())), (1, 1), raw)
+            self.assertIn("project-config.json is not a readable JSON object", err)
+        self.assertEqual(self.run_hook("ls", FORGE_PUSH_GUARD="1")[0], 0)  # forced on: the defaults hold
+
+    def test_a_mode_that_is_no_text_is_inactive(self):
         self.config({"DELIVERY_MODE": 1})
         self.assertEqual(self.run_hook("gh pr merge 1"), (0, "", ""))
 
@@ -648,12 +653,13 @@ class HookProcessTest(unittest.TestCase):
         self.assertEqual(self.run_hook("gh pr merge 1", cwd=inner, project_env=False),
                          (0, "", ""))
 
-    def test_other_tools_and_bad_payloads_are_allowed(self):
+    def test_other_tools_are_allowed_and_a_bad_payload_is_a_failure(self):
         self.config({"DELIVERY_MODE": "autonomous"})
         self.assertEqual(self.run_hook("git push origin main", tool="Write")[0], 0)
         self.assertEqual(self.run_hook("git push origin main", tool="Monitor")[0], 2)
-        self.assertEqual(self.run_hook(stdin="not json")[0], 0)
-        self.assertEqual(self.run_hook(stdin="git push origin main {")[0], 0)
+        for payload in ("not json", "git push origin main {", "[1]"):
+            code, err, _ = self.run_hook(stdin=payload)
+            self.assertEqual((code, err.startswith("push guard failed: ")), (1, True), payload)
         bad = json.dumps({"tool_name": "Bash", "tool_input": "git push origin main"})
         self.assertEqual(self.run_hook(stdin=bad)[0], 0)
         self.assertEqual(self.run_hook("")[0], 0)
@@ -679,14 +685,19 @@ class InternalErrorTest(unittest.TestCase):
     def payload(self, command):
         return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
 
-    def test_crash_in_analysis_allows(self):
+    def test_crash_in_analysis_is_a_failure(self):
         with mock.patch.dict(os.environ, {"FORGE_PUSH_GUARD": "1"}), \
                 mock.patch.object(guard, "analyse_text", side_effect=RuntimeError("bug")):
-            self.assertEqual(self.run_main(self.payload("git push origin main")), (0, ""))
+            self.assertEqual(self.run_main(self.payload("git push origin main")), (1, "push guard failed: RuntimeError: bug\n"))
 
-    def test_crash_in_settings_allows(self):
+    def test_an_analysis_that_never_ends_is_a_failure(self):
+        with mock.patch.dict(os.environ, {"FORGE_PUSH_GUARD": "1"}), mock.patch.object(guard, "DEADLINE", 1), \
+                mock.patch.object(guard, "analyse_text", side_effect=lambda *_: time.sleep(20)):
+            self.assertEqual(self.run_main(self.payload("ls")), (1, "push guard failed: RuntimeError: no answer after 1 seconds\n"))
+
+    def test_crash_in_settings_is_a_failure(self):
         with mock.patch.object(guard, "settings", side_effect=KeyError("x")):
-            self.assertEqual(self.run_main(self.payload("gh pr merge 1")), (0, ""))
+            self.assertEqual(self.run_main(self.payload("gh pr merge 1"))[0], 1)
 
     def test_main_denies_in_process(self):
         with mock.patch.dict(os.environ, {"FORGE_PUSH_GUARD": "1"}):
@@ -705,10 +716,107 @@ class RegistrationTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         hook = found[0]
         self.assertEqual(hook["type"], "command")
-        self.assertEqual(hook["command"],
-                         'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/forge/push-guard.py"')
-        self.assertLessEqual(hook["timeout"], 10)
-        self.assertNotIn("|| true", hook["command"])
+        self.assertIn('"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/push-guard.py"', hook["command"])
+        self.assertEqual(hook["timeout"], 10)
+        self.assertLess(guard.DEADLINE, hook["timeout"])
+        self.assertNotIn("onFailure", hook)  # it would block an interactive project at the timeout
+
+
+class HookEntryTest(unittest.TestCase):
+    """The command of the hook entry, run by the shell as Claude Code does, in a project with its own copy of the guard."""
+
+    PUSH = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push origin main"}})
+    HARMLESS = json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}})
+
+    def setUp(self):
+        self.project = tempfile.mkdtemp(prefix="push guard ")  # a space: the entry has to quote its paths
+        self.addCleanup(shutil.rmtree, self.project, True)
+        self.hooks = os.path.join(self.project, ".claude", "hooks", "forge")
+        os.makedirs(self.hooks)
+        for name in ("push-guard.py", "forge_config.py"):
+            shutil.copy(os.path.join(os.path.dirname(HOOK), name), self.hooks)
+        with open(FRAGMENT) as f:
+            self.command = next(h["command"] for group in json.load(f)["hooks"]["PreToolUse"] for h in group["hooks"]
+                                if "push-guard.py" in h["command"])
+
+    def config(self, raw):
+        with open(os.path.join(self.project, ".claude", "project-config.json"), "wb") as f:
+            f.write(raw)
+
+    def python(self, body):
+        """A `python3` of our own first on the PATH; returns that PATH."""
+        folder = os.path.join(self.project, "bin")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "python3")
+        with open(path, "w") as f:
+            f.write("#!/bin/sh\n" + body + "\n")
+        os.chmod(path, 0o755)
+        return folder + os.pathsep + os.environ["PATH"]
+
+    def run_entry(self, payload=None, **env):
+        full = {k: v for k, v in os.environ.items() if k != "FORGE_PUSH_GUARD"}
+        full.update({"CLAUDE_PROJECT_DIR": self.project, "PYTHONDONTWRITEBYTECODE": "1"}, **env)
+        done = subprocess.run(["/bin/sh", "-c", self.command], input=payload or self.HARMLESS, capture_output=True, text=True, env=full, timeout=30)
+        self.assertEqual(done.stdout, "")
+        return done.returncode, done.stderr
+
+    def broken(self):
+        """(name, what breaks it, the environment for it), one after another."""
+        yield "crash", lambda: self.write("raise SystemExit(1)"), {}
+        yield "syntax", lambda: self.write("def ("), {}
+        yield "killed", lambda: None, {"PATH": self.python("kill -9 $$")}
+        yield "no interpreter", lambda: None, {"PATH": self.python("exit 127")}
+        yield "script cannot be opened", lambda: os.remove(os.path.join(self.hooks, "push-guard.py")), {}
+
+    def write(self, text):
+        with open(os.path.join(self.hooks, "push-guard.py"), "w") as f:
+            f.write(text)
+
+    def test_autonomous_the_guard_answers(self):
+        for raw in (b'{"DELIVERY_MODE": "autonomous"}', b'{\n  "DELIVERY_MODE" :\n " Autonomous "\n}', b'{"X": "\xc3\xa9\xff", "DELIVERY_MODE":"autonomous"}'):
+            self.config(raw)
+            code, err = self.run_entry(self.PUSH)
+            self.assertEqual(code, 2, raw)
+        self.config(b'{"DELIVERY_MODE": "autonomous"}')
+        refusal = self.run_entry(self.PUSH)[1]
+        self.assertEqual((refusal[:16], len(refusal.splitlines())), ("push guard [G1]:", 1))
+        self.assertEqual(self.run_entry(), (0, ""))
+
+    def test_autonomous_a_failure_blocks(self):
+        self.config(b'{"DELIVERY_MODE": "autonomous"}')
+        for name, breaks, env in self.broken():
+            with self.subTest(name):
+                breaks()
+                code, err = self.run_entry(**env)
+                self.assertEqual(code, 2)
+                self.assertIn("push guard: it could not check this command", err)
+        self.assertIn("can't open file", err)  # Python's own exit code 2
+
+    def test_autonomous_a_damaged_config_blocks(self):
+        self.config(b'{"DELIVERY_MODE": "autonomous", ')
+        code, err = self.run_entry()
+        self.assertEqual(code, 2)
+        self.assertIn("could not check this command", err)
+        self.assertIn("project-config.json is not a readable JSON object", err)
+
+    def test_interactive_is_never_blocked_and_starts_no_python(self):
+        for raw in (b'{"DELIVERY_MODE": "interactive"}', b"{}", b"", b'{"DELIVERY_MODE": "interactive", ', b"\xff\xfe",
+                    b'{"NOTE": "set \\"DELIVERY_MODE\\": \\"autonomous\\" later"}', None):
+            if raw is not None:
+                self.config(raw)
+            else:
+                os.remove(os.path.join(self.project, ".claude", "project-config.json"))
+            self.assertEqual(self.run_entry(self.PUSH, PATH=self.python("exit 2")), (0, ""), raw)
+        for name, breaks, env in self.broken():
+            with self.subTest(name):
+                breaks()
+                self.assertEqual(self.run_entry(self.PUSH, **env), (0, ""))
+
+    def test_the_environment_switch(self):
+        self.config(b'{"DELIVERY_MODE": "interactive"}')
+        self.assertEqual(self.run_entry(self.PUSH, FORGE_PUSH_GUARD="1")[0], 2)
+        self.config(b'{"DELIVERY_MODE": "autonomous"}')
+        self.assertEqual(self.run_entry(self.PUSH, FORGE_PUSH_GUARD="0", PATH=self.python("exit 1")), (0, ""))
 
 
 if __name__ == "__main__":

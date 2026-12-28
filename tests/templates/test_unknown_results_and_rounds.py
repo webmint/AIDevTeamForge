@@ -174,9 +174,25 @@ class LimitsAreVisibleAndOneFixScope(unittest.TestCase):
         self.assertRegex(security, r"The callers that bring outside input .*More than 20: choose as for a directory; the rest go under \"Not Checked\"")
         self.assertIn("name those you did not read", security)
 
-    def test_the_conductor_uses_the_guards_phase_boundary(self):
-        self.assertIn("from its `phase boundary` on", read(COMMANDS, "frg", "conduct.md"))
-        self.assertIn("`phase boundary` number", read(COMMANDS, "_autonomous-mode.md"))
+    def test_only_the_guards_message_pauses_a_run_for_the_context(self):
+        conduct = read(COMMANDS, "frg", "conduct.md").split("## Context Limit")[1].split("\n## ")[0]
+        self.assertIn("Do what a `CONTEXT GUARD` message says; without one, neither stop nor ask the user to compact or clear", conduct)
+        self.assertIn("`--report`; from a `phase boundary` it names on: \"Stop\"", conduct)
+        self.assertIn("names a `phase boundary` it has reached", read(COMMANDS, "_autonomous-mode.md"))
+        batch = read(COMMANDS, "_multi-task-continuation.md").split("**Context health**")[1].split("**Loop back**")[0]
+        self.assertIn("never pause for the context", batch)
+        self.assertLess(batch.index("Only the context guard hook"), batch.index("pause execution"))
+
+    def test_a_batch_goes_on_from_its_files_after_a_compaction(self):
+        state = read(COMMANDS, "_context-maintenance.md")
+        self.assertIn("- Run: /frg:implement [the batch's argument as given", state)
+        self.assertIn("the task just completed joins that line", state)
+        load = read(COMMANDS, "frg", "implement.md").split("### 1.2: Load Context")[1]
+        self.assertLess(load.index("**A batch**: write its line `- Run: /frg:implement"), load.index("3. Read the task index"))
+        with open(os.path.join(COMMANDS, "..", "rules", "forge.md"), encoding="utf-8") as handle:
+            after = handle.read().split("### After a Compaction")[1].split("\n### ")[0]
+        self.assertIn("`.claude/session-state.md`, whose **Run** line is the run's argument", after)
+        self.assertIn("its ledger, `.claude/delivery-status.md`", after)
 
 
 if __name__ == "__main__":

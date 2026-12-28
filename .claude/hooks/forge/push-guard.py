@@ -59,7 +59,8 @@ Activation (Forge decision): active only when `.claude/project-config.json` (und
 $CLAUDE_PROJECT_DIR; when that is unset, the first one found walking up from the hook's cwd to
 the git toplevel) has DELIVERY_MODE "autonomous", or when the
 environment sets FORGE_PUSH_GUARD=1. FORGE_PUSH_GUARD=0 forces it off. A missing or invalid
-config file counts as interactive (inactive) unless FORGE_PUSH_GUARD=1. Inactive = exit 0.
+config file counts as interactive (inactive) unless FORGE_PUSH_GUARD=1; one that cannot be read
+is a failure (see below). Inactive = exit 0.
 
 Configuration (`.claude/project-config.json`; every value is a JSON string):
 - PUSH_REMOTE           the one remote agents push to (default "origin").
@@ -72,8 +73,14 @@ Output: allow = exit 0, silent. Deny = exit 2 plus one stderr line
 `push guard [G<n>]: <what was refused>. <alternative>.`, which Claude Code shows to Claude.
 There is no override flag beyond FORGE_PUSH_GUARD.
 
-Errors never block: an unreadable payload, an unreadable config or a bug in the analysis
-allows the command (exit 0). One deliberate exception: a command the tokenizer cannot parse
+When the guard fails (a bug, an unreadable payload or config, DEADLINE seconds passed) it exits
+1 with a line on stderr. The hook entry in settings-hooks.json decides what that means: before it
+starts Python it looks into the config itself, leaves at once unless the mode is autonomous (so
+an interactive project can never be blocked), and in autonomous mode turns every failure into a
+denial, a missing interpreter or script included. Only a hook that Claude Code itself stops at
+the entry's timeout lets the call through.
+
+A command the tokenizer cannot parse
 (unbalanced quotes, unterminated substitution) that mentions git or gh with a guarded verb is
 denied (G1); bash would refuse most such text too, and the rest is where tokenizer and shell
 disagree. Python 3.9+, standard library only.
@@ -82,13 +89,15 @@ import json
 import os
 import posixpath
 import re
+import signal
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from forge_config import is_autonomous, project_config  # noqa: E402  (sibling module; path set above)
+from forge_config import CONFIG_FILE, is_autonomous, load_config, project_config  # noqa: E402  (sibling module; path set above)
 
 MAX_DEPTH = 5
+DEADLINE = 8  # seconds; below the timeout of the hook entry, after which Claude Code lets the call through
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "!", "{", "}", "fi", "done"}
 ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -1098,6 +1107,9 @@ def settings(env, cwd):
     if force == "0":
         return False, None
     data = project_config(env, cwd)
+    project = env.get("CLAUDE_PROJECT_DIR")
+    if force != "1" and project and os.path.exists(os.path.join(project, CONFIG_FILE)) and load_config(project) is None:
+        raise ValueError(CONFIG_FILE + " is not a readable JSON object")
     active = force == "1" or is_autonomous(data)
     cfg = Config(text_value(data, "PUSH_REMOTE", DEFAULT_REMOTE),
                  parse_prefixes(data.get("PUSH_BRANCH_PREFIXES")),
@@ -1107,11 +1119,8 @@ def settings(env, cwd):
 
 def decide(raw, env):
     """(exit code, stderr line) for one PreToolUse payload."""
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        return 0, ""
-    if not isinstance(data, dict) or data.get("tool_name") not in ("Bash", "Monitor"):
+    data = json.loads(raw)
+    if data.get("tool_name") not in ("Bash", "Monitor"):
         return 0, ""
     tool_input = data.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
@@ -1132,12 +1141,22 @@ def decide(raw, env):
     return 0, ""
 
 
+def too_slow(*_):
+    raise RuntimeError("no answer after %d seconds" % DEADLINE)
+
+
 def main():
-    """Read the payload; allow (exit 0) or deny (exit 2). Any internal error allows."""
+    """Read the payload; allow (exit 0) or deny (exit 2). Any internal error: exit 1, and the hook entry decides."""
+    if hasattr(signal, "SIGALRM"):
+        signal.signal(signal.SIGALRM, too_slow)
+        signal.alarm(DEADLINE)
     try:
         code, line = decide(sys.stdin.read(), os.environ)
-    except Exception:  # a bug in the guard must never block the tool call
-        return 0
+    except Exception as error:
+        code, line = 1, "push guard failed: %s: %s" % (error.__class__.__name__, error)
+    finally:
+        if hasattr(signal, "SIGALRM"):
+            signal.alarm(0)
     if code:
         sys.stderr.write(line + "\n")
     return code
