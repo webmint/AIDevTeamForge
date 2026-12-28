@@ -3,9 +3,10 @@
 #
 #     sh run-hook.sh <event> <path of the hook> [its arguments]
 #
-# A hook that works is passed through: its input, its output, and its refusal (exit 2). A hook that does not (it crashes, its file
-# or a file it imports is missing, there is no python3) never blocks: this script exits 0 and tells the user and the session which
-# hook it is, why, and what is not checked now. The whole error goes to stderr, which Claude Code writes into its debug log.
+# A hook that works is passed through: its input, its output, and its refusal of a tool call. The refusal leaves here as exit 22,
+# which the entry turns into 2: `sh` itself ends with 2 when this file is damaged, and that must not refuse anything.
+# A hook that does not work (it crashes, its file or a file it imports is missing, there is no python3) never blocks: this script
+# exits 0 and tells the user and the session which hook it is, why, and what is not checked now. The whole error goes to stderr, which Claude Code writes into its debug log.
 #
 # It says so at every start of the session (also after a compaction) for the hooks that run there, and else once in a session: a
 # mark lies where rules-inject.py keeps its notes. Where no mark can be made, the session's transcript is asked whether it holds
@@ -23,13 +24,13 @@ if command -v python3 >/dev/null 2>&1; then
   [ -z "$error" ] || printf '%s\n' "$error" >&2
   [ $code -ne 0 ] || exit 0
   if [ -r "$hook" ]; then
-    [ $code -ne 2 ] || exit 2
+    [ $code -ne 2 ] || [ "$event" != PreToolUse ] || exit 22
     last=$(printf '%s\n' "$error" | LC_ALL=C tr -cd '\n -~' | sed '/^ *$/d' | tail -n 1)
     type=${last%%:*}
     case $last in
       SyntaxError:* | IndentationError:* | TabError:* | ModuleNotFoundError:* | NameError:* | AttributeError:*) why=$last ;;
       ImportError:*) why=${last%% (*} ;;
-      *Error:\ \[Errno*) why=${last%%: \'*} ;;
+      *Error:\ \[Errno*\]*) rest=${last#*\]} why=${last%%\]*}]${rest%%: *} ;;  # without the path
       *) case $type in *[!A-Za-z0-9_.]*) type="" ;; esac  # the last line of a longer message is no type
         case $type in *Error | *Exception | *Expired) why=$type ;; *) why="python3 ended with code $code" ;; esac ;;
     esac

@@ -78,13 +78,13 @@ It names the hook, the reason and what is not checked now, and blocks nothing. T
 | The context guard, the rules check or the start note is broken when a session starts, resumes, or was cleared or compacted | The message at each of these starts, not after every turn |
 | Any hook fails during the session: a crash, a file it imports is missing, its own file is missing, its input cannot be read | The message once in the session, also for several calls at once |
 | `python3` is not found | One message for all hooks |
-| `run-hook.sh` itself is missing | One message at the start of the session |
+| `run-hook.sh` itself is missing or damaged, for example by conflict markers of git or line ends of Windows | One message at the start of the session. Nothing is blocked, and the hooks it starts check nothing |
 
-**What stays silent**: a hook with nothing to say (a session without a transcript yet, a subagent for the context guard, a mode that is off); a `.claude/project-config.json` that cannot be read, which counts as interactive for the start note; a hook that Claude Code stops at its time limit. In `claude -p` the message reaches Claude, and the output only with `--output-format stream-json`.
+**What stays silent**: a hook with nothing to say (a session without a transcript yet, a subagent for the context guard, a mode that is off); a `.claude/project-config.json` that cannot be read, which counts as interactive for the start note; a hook that Claude Code stops at its time limit; a `run-hook.sh` that is empty or cut off between two commands. In `claude -p` the message reaches Claude, and the output only with `--output-format stream-json`.
 
 Not started this way: the [push guard](#push-guard-autonomous-mode), which refuses the command when it fails, and the parts of the [rules delivery](#rules-delivery) that run when an agent starts or ends; what breaks them breaks the part that runs at the launch as well, and that one speaks. An error inside `rules-inject.py` or `runner-guard.py` that the hook itself catches is told at every call it concerns, and one in the hand-back guard goes to its log.
 
-The mark for "said already" lies where the rules delivery keeps its notes: `forge-rules-<user id>/<session>/` in the temporary folder. Where it cannot be written, the session's transcript is asked instead; without a transcript only the start of a session speaks.
+The mark for "said already" lies where the rules delivery keeps its notes: `forge-rules-<user id>/<session>/` in the temporary folder. Where it cannot be written, the session's transcript is asked instead; without a transcript, or without the variable `CLAUDE_CODE_SESSION_ID` that Claude Code sets for hooks, only the start of a session speaks.
 
 Source: `.claude/hooks/forge/run-hook.sh`, `.claude/hooks/forge/settings-hooks.json`; Claude Code: [JSON output](https://code.claude.com/docs/en/hooks#json-output) (`systemMessage`), [other exit codes](https://code.claude.com/docs/en/hooks#other-exit-codes)
 

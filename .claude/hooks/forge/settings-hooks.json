@@ -103,7 +103,7 @@
           },
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PostToolBatch \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/context-guard.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PostToolBatch \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/context-guard.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 10
           }
         ]
@@ -125,7 +125,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/task-review-guard.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/task-review-guard.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 30
           }
         ]
@@ -135,7 +135,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" record",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-inject.py\" record; [ $? -ne 22 ] || exit 2",
             "timeout": 15
           }
         ]
@@ -145,7 +145,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/runner-guard.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/runner-guard.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 15
           }
         ]
@@ -155,7 +155,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/nested-wait-guard.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/nested-wait-guard.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 10
           }
         ]
@@ -166,17 +166,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; if [ -f \"$f\" ]; then sh \"$f\" SessionStart \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/context-guard.py\"; else echo '{\"systemMessage\": \"The Forge hooks do not work: .claude/hooks/forge/run-hook.sh is missing. Nothing says when this session grows too large, and no commit or edit is checked. Restore .claude/hooks/forge/ from git or run the update.sh of Forge for this project.\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The Forge hooks do not work: .claude/hooks/forge/run-hook.sh is missing. Nothing says when this session grows too large, and no commit or edit is checked. The user sees this message too.\"}}'; fi",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; sh -n \"$f\" 2>/dev/null && sh \"$f\" SessionStart \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/context-guard.py\" || echo '{\"systemMessage\": \"The Forge hooks do not work: .claude/hooks/forge/run-hook.sh is missing or damaged. Nothing says when this session grows too large, and no commit or edit is checked. Restore .claude/hooks/forge/ from git or run the update.sh of Forge for this project.\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The Forge hooks do not work: .claude/hooks/forge/run-hook.sh is missing or damaged. Nothing says when this session grows too large, and no commit or edit is checked. The user sees this message too.\"}}'",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" SessionStart \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/conductor-start.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" SessionStart \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/conductor-start.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" SessionStart \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-check.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" SessionStart \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/rules-check.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 10
           }
         ]

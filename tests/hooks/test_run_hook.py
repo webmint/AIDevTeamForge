@@ -27,6 +27,8 @@ def entries():
 
 
 class RunHookTest(unittest.TestCase):
+    SHELL = "/bin/sh"
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
@@ -37,6 +39,9 @@ class RunHookTest(unittest.TestCase):
         self.config = os.path.join(self.tmp, "config")
         self.transcript = os.path.join(self.config, "projects", "p", SESSION + ".jsonl")
         self.usage(1_000)
+        self.shell = os.path.join(self.tmp, "shell")  # the `sh` that the entry calls is the same shell
+        os.makedirs(self.shell)
+        os.symlink(self.SHELL, os.path.join(self.shell, "sh"))
 
     def write(self, path, text):
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -52,10 +57,11 @@ class RunHookTest(unittest.TestCase):
         given = {"hook_event_name": event, "session_id": session, "transcript_path": self.transcript, "cwd": self.project,
                  "tool_name": "Bash", "tool_input": {"command": "ls", "file_path": "a.py"}, **(payload or {})}
         base = {k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "CLAUDE", "DISABLE_"))}
+        base["PATH"] = self.shell + os.pathsep + base["PATH"]
         base.update(CLAUDE_PROJECT_DIR=self.project, CLAUDE_CODE_SESSION_ID=session, CLAUDE_CONFIG_DIR=self.config,
                     FORGE_RULES_STATE=self.state, PYTHONDONTWRITEBYTECODE="1", **env)
         raw = env.pop("RAW", None)
-        done = subprocess.run(["/bin/sh", "-c", command], input=raw if raw is not None else json.dumps(given), capture_output=True,
+        done = subprocess.run([self.SHELL, "-c", command], input=raw if raw is not None else json.dumps(given), capture_output=True,
                               text=True, cwd=self.project, env=base)
         return done.returncode, json.loads(done.stdout) if done.stdout.strip() else None, done.stderr
 
@@ -97,6 +103,8 @@ class RunHookTest(unittest.TestCase):
             "import light_tusk": "ModuleNotFoundError: No module named 'light_tusk'",
             "int('secret of the user')": "(ValueError)",
             "open('/no/private place')": "(FileNotFoundError: [Errno 2] No such file or directory)",
+            "open(\"/no/user's private place\")": "(FileNotFoundError: [Errno 2] No such file or directory)",
+            "open(b'/no/private place')": "(FileNotFoundError: [Errno 2] No such file or directory)",
             "import json; json.loads('{secret')": "(json.decoder.JSONDecodeError)",
             "raise RuntimeError('a\\nsecret: of \"two\" lines')": "python3 ended with code 1",
         }
@@ -122,19 +130,50 @@ class RunHookTest(unittest.TestCase):
     def test_without_python3_there_is_one_message(self):
         tools = os.path.join(self.tmp, "bin")
         os.makedirs(tools)
-        for tool in ("sh", "id", "mkdir", "cut", "sed"):
+        os.symlink(self.SHELL, os.path.join(tools, "sh"))
+        for tool in ("id", "mkdir", "cut", "sed"):
             os.symlink(shutil.which(tool), os.path.join(tools, tool))
         told = [self.said(event, hook, PATH=tools) for event, hook, _ in entries() if event == "SessionStart"]
         self.assertEqual(len([t for t in told if t]), 1)
         self.assertIn("python3 was not found", told[0])
         self.assertEqual([self.said(event, hook, PATH=tools) for event, hook, _ in entries() if event != "SessionStart"], [""] * 5)
 
-    def test_without_run_hook_the_start_says_so_and_nothing_is_blocked(self):
-        os.remove(os.path.join(self.hooks, "run-hook.sh"))
-        for event, hook, _ in entries():
-            code, out, _ = self.run_entry(event, hook)
-            self.assertEqual(code, 0)
-            self.assertEqual("run-hook.sh is missing" in str(out), (event, hook) == ("SessionStart", "context-guard.py"))
+    def test_a_missing_or_damaged_run_hook_blocks_nothing_and_the_start_says_so(self):
+        path = os.path.join(self.hooks, "run-hook.sh")
+        with open(path, encoding="utf-8") as handle:
+            whole = handle.read()
+        middle = whole.index("case $name in")
+        states = {
+            "missing": None,
+            "conflict at the top": "<<<<<<< HEAD\n" + whole + "=======\n>>>>>>> other\n",
+            "conflict in the message": whole[:middle] + "<<<<<<< HEAD\n=======\n>>>>>>> other\n" + whole[middle:],
+            "line ends of Windows": whole.replace("\n", "\r\n"),
+            "cut off inside a block": whole[:middle + 40],
+            "unreadable": whole,
+        }
+        for state, text in states.items():
+            if os.path.exists(path):
+                os.remove(path)
+            if text is not None:
+                with open(path, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(text)
+            if state == "unreadable":
+                if os.getuid() == 0:
+                    continue
+                os.chmod(path, 0)
+            for event, hook, _ in entries():
+                with self.subTest(state=state, event=event, hook=hook):
+                    code, out, _ = self.run_entry(event, hook)
+                    self.assertEqual(code, 0)
+                    self.assertEqual("run-hook.sh is missing or damaged" in str(out), (event, hook) == ("SessionStart", "context-guard.py"))
+
+    def test_a_hook_that_ends_with_2_refuses_only_before_a_tool(self):
+        for number, (event, hook, _) in enumerate(entries()):
+            with self.subTest(event=event, hook=hook):
+                self.damage(hook, "import sys\nsys.stderr.write('refused')\nsys.exit(2)\n")
+                code, out, err = self.run_entry(event, hook, session=f"s{number}")
+                self.assertEqual((code, err.strip()), (2 if event == "PreToolUse" else 0, "refused"))
+                self.assertEqual(bool(out), event != "PreToolUse")
 
     def test_input_that_cannot_be_read(self):
         self.assertIn("(json.decoder.JSONDecodeError)", self.said("PostToolBatch", "context-guard.py", RAW="not json"))
@@ -181,6 +220,11 @@ class RunHookTest(unittest.TestCase):
         self.write(os.path.join(self.project, "scripts", "forge", "task-review.py"), "")
         commit = {"tool_input": {"command": 'git commit -m "[WIP] Task 1: a — complete"'}}
         self.assertEqual(self.run_entry("PreToolUse", "task-review-guard.py", commit)[0], 2)
+
+
+@unittest.skipUnless(os.path.exists("/bin/dash"), "no dash here")
+class RunHookInDashTest(RunHookTest):
+    SHELL = "/bin/dash"
 
 
 if __name__ == "__main__":
