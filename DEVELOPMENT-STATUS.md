@@ -95,7 +95,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Reviews and evidence: `task-review.py` records the code review of a task or a fix, `check-task-evidence.py` asks for it at the end of a feature.
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, checks and stamps documents, and compares their confirmed business rules with the words the user approved; `rule_text.py` reads the sentences for it.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project; a light task or a fix without its review and checks is refused.
-- Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review.
+- Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review; `review-request.py` prints the user's words and answers for the independent one.
 - Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.

@@ -619,6 +619,53 @@ class ConfirmedRules(RulesCase):
         self.assertEqual((code, out.count("- docs/")), (1, 2), out)
 
 
+class ConfirmedRulesInAWrapper(RulesCase):
+    prefix = "app/"
+
+    def init(self, repo):
+        super().init(repo)
+        if repo == self.root:
+            super().init(os.path.join(repo, "app"))
+            self.write(".gitignore", "app/\n")
+            self.write(".claude/project-config.json", '{"SOURCE_ROOT": "app"}')
+
+    def test_the_base_may_be_a_commit_of_the_source_repository(self):
+        source = os.path.join(self.root, "app")
+        self.git("add", "-A", repo=source)
+        self.git("commit", "-qm", "client", repo=source)
+        base = subprocess.run(["git", "-C", source, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        place = self.PLACE.replace("src/", "app/src/")
+        other, mine = "- [confirmed] A name has a digit" + place, "- [confirmed] A name has a letter" + place
+
+        def rules(*lines):
+            self.rules(*lines)
+            self.write(DOC, self.text().replace("`src/auth/", "`app/src/auth/"))
+        rules(other)
+        self.commit("other work, after the source's base")
+        self.git("switch", "-qc", "spec/001-x")
+        self.write(self.SPEC, "# T\n**Base**: " + base + "\n\n## Business Rules\n- add, `docs/features/auth.md`\n  - new: A name has a letter\n")
+        self.commit("[WIP] page")
+        rules(other, mine)
+        self.commit("[WIP] rules")
+        code, out, err = self.run_docs("rules", "specs/001-x", "--base", base[:10])
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertRegex(out, rf"^{base[:10]} is a commit of app/; the documents are compared with [0-9a-f]{{12}}, where this work started in the workspace\n")
+        self.assertIn("1 agreed, 2 confirmed rules in the documents, 0 to repair", out)
+        self.git("switch", "-q", "main")
+        rules(other, other.replace("digit", "dash"))
+        self.commit("a colleague confirms a rule")
+        self.git("switch", "-q", "spec/001-x")
+        self.git("merge", "-q", "--no-ff", "-X", "ours", "-m", "Merge main", "main")
+        rules(other, mine, other.replace("digit", "dash"))
+        code, out, _ = self.run_docs("rules", "specs/001-x", "--base", base)
+        self.assertEqual(code, 0, out)
+        rules(mine)
+        self.assertIn("confirmed before, now gone or in other words: A name has a digit", self.run_docs("rules", "specs/001-x", "--base", base)[1])
+        code, out, err = self.run_docs("rules", "specs/001-x", "--base", "nowhere")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("--base nowhere is no commit of the project, nor of app/", err)
+
+
 class LinksBetweenDocuments(Case):
     """Documents written together link to each other before all of them are there."""
 

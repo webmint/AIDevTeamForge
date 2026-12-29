@@ -48,6 +48,8 @@ Usage:
       close: each new rule stands in its document, marked and in the approved words, each old one is gone, and no other
       confirmed rule differs from that commit. Without a file: only the last point. An entry for a part of a line of the
       constitution is compared as the whole line; ``drop, `constitution.md` (stays in `<doc>`)`` ends only the copy there.
+      In a wrapper project the commit may be one of the source repository, such as the **Base** of a light plan: the documents
+      are then compared with the workspace's commit from which the work's branch started, which the first line names.
       A constitution with `**Format**: 2` that changed since is checked too (`rules-for.py check`).
   python3 scripts/forge/project-docs.py place <path> ... [--root <dir>]
       Where a new document goes for one area whose sources are these paths (they need not exist yet). A part in `<>` is
@@ -1248,7 +1250,12 @@ def rules(project: Project, name: str, base: str) -> int:
             print("\n".join(f"- {line}" for line in wrong))
             return 1
     if base:
-        since = git_read.commit(project.root, base)
+        directory = name if name.startswith("specs/") else ""
+        since = quality_profile.workspace_base(project.root, base, directory)
+        if since is None:
+            raise DocsError(f"--base {base} is no commit of the project" + (f", nor of {project.shown(project.source)}/" if project.source != project.root else ""))
+        if git_read.try_text(project.root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
+            print(f"{base} is a commit of {project.shown(project.source)}/; the documents are compared with {since[:12]}, where this work started in the workspace")
         return max(built(project, entries, since), form_kept(project, since))
     if not entries:
         print("project-docs: no business rule is added, changed or ended")

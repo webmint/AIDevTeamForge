@@ -178,7 +178,7 @@ Source: `.claude/commands/frg/setup-wizard.md` (section 3.8), `.claude/commands/
   - On Bedrock not every model has the one-hour cache. To check, run `claude -p "hello" --output-format json` and look for `ephemeral_1h_input_tokens` above zero under `usage.cache_creation`.
   - The wizard looks at the names of environment variables and settings keys and never prints a value; a variable set to `0` or `false` does not count. It cannot see a sign-in with an Anthropic Console account, which is billed by use too: answer Yes then. It leaves a choice you made yourself alone, and your own `CLAUDE_CODE_PROMPT_CACHE_TTL` (`5m` or `1h`) wins over the project's key.
   - `update.sh` never adds the key. In an existing project, add `"promptCacheTtl": "1h"` to `.claude/settings.json`, or to `~/.claude/settings.json` for all your projects.
-- **`autoCompactWindow`: `285000`**: Claude Code, its subagents included, compacts by itself near 250k tokens, and long work goes on without a stop; without the key Forge stops a session at 212k and asks you to compact ([machine checks](machine-checks.md#context-guard)). `update.sh` never adds it; it suggests it.
+- **`autoCompactWindow`: `285000`**: Claude Code, its subagents included, compacts by itself near 250k tokens, and long work goes on without a stop. Without the key Forge stops a session at 212k and asks you to compact, except a light task, which goes on and can grow far beyond that ([machine checks](machine-checks.md#context-guard)). `update.sh` never adds it; it suggests it. Put it into the project's `.claude/settings.json` and commit it: it then holds for this project only, for everybody who works on it, and in each of its git worktrees.
 - **`env`**, when needed. `FORGE_CONTEXT_WARN` and `FORGE_CONTEXT_STOP` move the numbers of the context guard (187k and 212k tokens), `FORGE_CONTEXT_WINDOW` moves both; beside `autoCompactWindow` they stop nothing. `FORGE_PUSH_GUARD` and `FORGE_NESTED_WAIT_GUARD` can be forced on (`1`) or off (`0`). `FORGE_REVIEW_GUARD=0` turns the review guard off; it is on otherwise. `FORGE_CONDUCTOR=0` keeps one session from being told to follow `/frg:conduct`. All switches are listed in [machine checks](machine-checks.md#all-switches-in-one-place).
 
 Source: `.claude/templates/settings.template.json`, `.claude/commands/frg/setup-wizard.md` (section 3.3)
@@ -349,7 +349,7 @@ Source: `.claude/commands/frg/onboard.md`, `.claude/commands/_project-docs.md`, 
 | `canonicalSources` | Where the registry of shared single definitions lives | `/frg:onboard` |
 | `newExports` | How to recognise a newly added export per language | `/frg:onboard` |
 | `hubFiles` | Which commits count as features and how many touches make a hub file | `/frg:onboard` |
-| `ratchets`, `baselineFile`, `semanticClones` | Counted rules that may not grow, and a clone detector | By hand, when the project adopts them |
+| `ratchets`, `baselineFile`, `semanticClones` | Counted rules that may not grow, and a clone detector. A counted rule needs a `locationsCommand` too, one that prints every counted place, so that growth can be placed on the lines of a change ([machine checks](machine-checks.md#ratchetpy-and-count-toolspy)) | By hand, when the project adopts them |
 | `decisionRecords` | A frozen decision log plus one fragment file per unit of work | By hand |
 | `catalogTests` | Reserved; nothing reads it yet | none |
 

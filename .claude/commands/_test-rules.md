@@ -55,7 +55,7 @@ The boundary test is written even when the plan chose only unit tests for the cr
 
 ## Contract, not text
 
-The request a unit builds is checked against a documented contract: the API's documented limits and required headers, and the fields the contract names. Query, statement or template text that only the engine can judge is checked by the engine ("The real boundary"), never by matching the text in a unit test.
+The request a unit builds is checked against a documented contract: the API's documented limits and required headers, and the fields the contract names. Query, statement or template text that only the engine can judge is checked by the engine ("The real boundary"), never by matching the text in a unit test. Text that does not come out the same way each time is tested for what it must and must not hold, never for its exact wording.
 
 ## One per shape, not one per value
 

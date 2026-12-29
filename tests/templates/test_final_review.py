@@ -65,6 +65,31 @@ class FinalReview(unittest.TestCase):
         for script in ("ratchet.py check", "ratchet.py copies", "hub-files.py check", "comment_lint.py", "comment-claims.py"):
             self.assertIn(f"python3 scripts/forge/{script} ", PHASES.replace("check`", "check `"))
 
+    def test_growth_is_measured_on_the_lines_of_the_change(self):
+        for folder, _, files in os.walk(os.path.join(REPO, ".claude", "commands")):
+            for name in files:
+                with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                    for call in re.findall(r"ratchet\.py check[^`]*`", handle.read()):
+                        self.assertRegex(call, r"ratchet\.py check --added-since \S", name)
+        rule = phase("PHASE 4.6")
+        self.assertRegex(rule, r"An `ABOVE BASELINE` line is a \*\*Warning\*\*.*The spec did not cause it: drop it with the reason\. It did: the exceptions of `GREW` hold here too")
+        self.assertRegex(rule, r"A `NOT MEASURED` line.* is no finding.*\"Checks not run\"")
+
+    def test_what_the_code_review_skips_is_checked_by_another_phase(self):
+        text = phase("PHASE 4.8")
+        skipped = text.split("so skip only", 1)[1].split("All else is yours", 1)[0]
+        scripts = re.findall(r"`([a-z_-]+\.py(?: \w+)?)`", skipped)
+        self.assertGreaterEqual(len(scripts), 3)
+        others = phase("PHASE 4.5") + phase("PHASE 4.6")
+        for script in scripts:
+            self.assertRegex(others, rf"python3 scripts/forge/{re.escape(script)} [^`]*--", script)
+        self.assertEqual(len(scripts), skipped.count("`") // 2, "nothing is skipped that no script lists")
+
+    def test_an_agent_runs_only_the_scripts_it_is_given(self):
+        self.assertIn("Of `scripts/forge` run only what this prompt gives you as a command, and what prints a rule or a document", PHASES)
+        self.assertIn("the command that prints it, which the agent runs", phase("PHASE 4.7"))
+        self.assertIn("read its row (`python3 scripts/forge/check-canonical-sources.py --rows", phase("PHASE 4.5"))
+
     def test_the_report_holds_a_section_for_it(self):
         self.assertIn("## Code Review\n\n[Only when Phase 4.8 ran", read("_review-report.md"))
 

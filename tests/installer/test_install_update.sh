@@ -132,10 +132,16 @@ echo '{"enableAllProjectMcpServers": true}' > "$P2/.claude/settings.json"
 check "they are offered once only" 'grep -q "Dry run complete" "$WORK/offer.txt" && ! grep -q "NEW DEFAULTS" "$WORK/offer.txt"'
 cp "$WORK/version" "$P2/.claude/template-version"; cp "$WORK/mcp.json" "$P2/.mcp.json"
 echo 1.85.0 > "$P2/.claude/template-version"
-for s in '{"autoCompactWindow": 400000}' '{"env": {"FORGE_CONTEXT_STOP": "600000"}}'; do
-  echo "$s" > "$P2/.claude/settings.json"
+echo '{"autoCompactWindow": 400000}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
+check "no suggestion beside an own window" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
+echo '{"autoCompactWindow": 50000}' > "$P2/.claude/settings.json"
+"$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1
+check "a window that Claude Code does not accept counts as none" 'grep -q "Dry run complete" "$WORK/own-limit.txt" && grep -q "SUGGESTION.*285000" "$WORK/own-limit.txt"'
+for v in FORGE_CONTEXT_WARN FORGE_CONTEXT_STOP; do
+  echo "{\"env\": {\"$v\": \"600000\"}}" > "$P2/.claude/settings.json"
   "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/own-limit.txt" 2>&1; rc=$?
-  check "no suggestion beside an own limit: $s" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && ! grep -q "SUGGESTION" "$WORK/own-limit.txt"'
+  check "the window is suggested once beside $v, which a light task ignores" '[ $rc -eq 0 ] && grep -q "Dry run complete" "$WORK/own-limit.txt" && [ "$(grep -c "autoCompactWindow" "$WORK/own-limit.txt")" = 1 ] && grep -q "SUGGESTION.*285000.*this project only.*sets $v, which a light task .* does not stop at.*To keep that stop, leave the key out" "$WORK/own-limit.txt" && ! grep -q "212k" "$WORK/own-limit.txt"'
 done
 check "a stop of the project's own without a window still stops: nothing is said" '! grep -q "CONTEXT LIMIT" "$WORK/own-limit.txt"'
 echo '{"autoCompactWindow": 400000}' > "$P2/.claude/settings.json"; echo '{"env": {"FORGE_CONTEXT_STOP": "350000"}}' > "$P2/.claude/settings.local.json"
@@ -159,8 +165,19 @@ for v in 1000000 1M 400k; do
 done
 echo '{"env": {"FORGE_CONTEXT_WINDOW": "200000"}}' > "$P2/.claude/settings.local.json"
 "$TPL/update.sh" --dry-run "$P2" < /dev/null > "$WORK/small-window.txt" 2>&1
-check "a window of 250k or less is left alone" '! grep -qE "CONTEXT LIMIT|SUGGESTION" "$WORK/small-window.txt"'
+check "a window of 250k or less is left alone, and the compaction window suggested" '! grep -q "CONTEXT LIMIT" "$WORK/small-window.txt" && [ "$(grep -c "SUGGESTION.*autoCompactWindow" "$WORK/small-window.txt")" = 1 ]'
 rm -f "$P2/.claude/settings.json" "$P2/.claude/settings.local.json"
+# ratchets that cannot say where they count are named once
+[ ! -f "$P2/.claude/quality-profile.json" ] || cp "$P2/.claude/quality-profile.json" "$WORK/profile.json"
+echo '{"baselineFile": "b.json", "ratchets": [{"name": "alpha", "countCommand": "x"}, {"name": "beta", "countCommand": "x", "locationsCommand": "y"}, {"name": "gamma", "countCommand": "x"}]}' > "$P2/.claude/quality-profile.json"
+for v in 1.87.0 1.88.0; do
+  echo "$v" > "$P2/.claude/template-version"
+  "$TPL/update.sh" --force --dry-run "$P2" < /dev/null > "$WORK/ratchets-$v.txt" 2>&1
+done
+check "ratchets without a locationsCommand are named" 'grep -q "RATCHETS .*for: alpha, gamma\. " "$WORK/ratchets-1.87.0.txt" && grep -q "Dry run complete" "$WORK/ratchets-1.87.0.txt"'
+check "they are named once only" 'grep -q "Dry run complete" "$WORK/ratchets-1.88.0.txt" && ! grep -q "RATCHETS" "$WORK/ratchets-1.88.0.txt"'
+rm -f "$P2/.claude/quality-profile.json"; [ ! -f "$WORK/profile.json" ] || cp "$WORK/profile.json" "$P2/.claude/quality-profile.json"
+cp "$WORK/version" "$P2/.claude/template-version"
 # an old Claude Code is named and blocks nothing
 mkdir -p "$WORK/old-bin" "$WORK/old-claude"; printf '#!/bin/sh\necho "2.1.300 (Claude Code)"\n' > "$WORK/old-bin/claude"; chmod +x "$WORK/old-bin/claude"
 PATH="$WORK/old-bin:$PATH" "$TPL/install.sh" "$WORK/old-claude" > "$WORK/old-install.txt" 2>&1; rc=$?

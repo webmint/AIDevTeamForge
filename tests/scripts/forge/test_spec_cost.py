@@ -415,8 +415,8 @@ class AllTreesTests(unittest.TestCase):
 class ReviewSessionTests(SpecCostCase):
     """The headless `/frg:review-pr` session, whose transcripts lie under its temporary worktree's name."""
 
-    def review(self, tree: str) -> None:
-        cwd = f"/private/tmp/{tree}"
+    def review(self, tree: str, inside: str = "") -> None:
+        cwd = f"/private/tmp/{tree}{inside}"
         self.fx.dir = os.path.join(self.root, "projects", sc.transcript_dir_name(cwd))
         os.makedirs(self.fx.dir)
         moved = os.path.join("/private/tmp", "elsewhere")
@@ -447,6 +447,13 @@ class ReviewSessionTests(SpecCostCase):
         self.assertIn("cost=$3.00", self.cli("--all-trees", "--branch", SPEC))
         self.assertIn("cost=$12.00", self.cli("--all-trees"))
         self.assertNotIn("review-pr", self.cli())
+
+    def test_a_project_in_a_folder_of_its_repository(self) -> None:
+        self.fx.session("m1", [self.fx.assistant(ts(1))])
+        self.review("forge-review-pr-fixture-900-fixture", "/apps/shop")
+        self.assertIn("cost=$12.00", self.cli("--all-trees", "--branch", SPEC))
+        self.review("forge-review-pr-fixture-901-other", "/forge-review-pr-fixture-900-fixture")
+        self.assertIn("cost=$12.00", self.cli("--all-trees", "--branch", SPEC))
 
     def test_the_longest_repository_name_is_the_projects(self) -> None:
         self.fx.session("m1", [self.fx.assistant(ts(1))])

@@ -76,6 +76,75 @@ class WrapperCase(unittest.TestCase):
                               cwd=cwd or self.wrapper)
 
 
+class WorkspaceBaseTests(WrapperCase):
+    """Which commit of the workspace stands for the commit of the source repository that a work started from."""
+
+    def note(self, rel: str) -> str:
+        self.write(rel, "x\n")
+        return commit(self.wrapper, rel)
+
+    def base_of(self, *args: str) -> str:
+        return quality_profile.workspace_base(self.wrapper, *args)
+
+    def test_it_is_where_the_branch_left_the_default_branch_not_the_date(self) -> None:
+        start = self.note("docs/of-other-work.md")  # younger than the source's base
+        git(self.wrapper, "checkout", "-q", "-b", "spec/001-a")
+        self.assertEqual(self.base_of(self.base), start)  # nothing committed yet
+        first = self.note("specs/001-a/light-plan.md")
+        self.note("docs/a.md")
+        self.assertEqual(self.base_of(self.base), start)
+        self.assertEqual(self.base_of(first), first)  # a commit of the workspace is itself
+        self.assertIsNone(self.base_of("nowhere"))
+
+    def test_a_branch_cut_from_the_branch_of_other_work(self) -> None:
+        git(self.wrapper, "checkout", "-q", "-b", "spec/001-a")
+        self.note("specs/001-a/light-plan.md")
+        start = self.note("docs/a.md")
+        git(self.wrapper, "checkout", "-q", "-b", "spec/002-b")
+        self.note("specs/002-b/light-plan.md")
+        self.note("docs/b.md")
+        self.assertEqual(self.base_of(self.base), start)
+        git(self.wrapper, "checkout", "-q", "-b", "mine")
+        self.assertEqual(self.base_of(self.base, "specs/002-b"), start)
+
+    def test_after_a_merge_of_the_default_branch_its_files_are_not_the_works(self) -> None:
+        git(self.wrapper, "checkout", "-q", "-b", "spec/001-a")
+        self.note("specs/001-a/light-plan.md")
+        self.note("docs/a.md")
+        git(self.wrapper, "checkout", "-q", "main")
+        self.write("docs/colleague.md", "`new_name` is theirs.\n")
+        merged = commit(self.wrapper, "a colleague's")
+        git(self.wrapper, "checkout", "-q", "spec/001-a")
+        git(self.wrapper, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+        self.assertEqual(self.base_of(self.base), merged)
+        self.set_profile({})
+        done = self.run_script("comment-claims.py", "--profile", self.profile_path, "--base", self.base)
+        self.assertIn("; 1 changed documents of the workspace read", done.stdout)
+        self.assertNotIn("colleague", done.stdout)
+
+    def test_on_the_default_branch_the_date_decides(self) -> None:
+        start = git(self.wrapper, "rev-parse", "HEAD").strip()
+        env = {**os.environ, "GIT_COMMITTER_DATE": "2030-01-01T00:00:00Z"}
+        self.write("docs/a.md", "x\n")
+        git(self.wrapper, "add", "-A")
+        subprocess.run(["git", "-C", self.wrapper, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "later"], check=True, env=env)
+        self.assertEqual(self.base_of(self.base), start)
+
+    def test_the_documents_of_the_workspace_are_read_for_claims(self) -> None:
+        self.write("docs/earlier.md", "`new_name` was planned.\n")
+        commit(self.wrapper, "other work")
+        git(self.wrapper, "checkout", "-q", "-b", "spec/001-a")
+        self.write("docs/a.md", "# A\n\nThe name comes from `new_name`.\n")
+        self.write("specs/001-a/light-plan.md", "new_name\n")
+        self.set_profile({})
+        done = self.run_script("comment-claims.py", "--profile", self.profile_path, "--base", self.base)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), ["docs/a.md:3 (workspace): names new_name (src/old.py)", "    The name comes from `new_name`.",
+                                                    "comment-claims: 1 blocks in 1 files; 2 changed definitions; 1 changed documents of the workspace read"])
+        head = self.run_script("comment-claims.py", "--profile", self.profile_path, "--base", self.base, "--head", "HEAD")
+        self.assertNotIn("workspace", head.stdout)
+
+
 class SourceRootTests(WrapperCase):
     def test_source_root_reads_source_root_and_defaults_to_the_project(self) -> None:
         self.assertEqual(quality_profile.source_root(self.wrapper), os.path.normpath(self.app))

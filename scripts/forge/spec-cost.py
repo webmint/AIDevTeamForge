@@ -53,7 +53,8 @@ tree root, a subdirectory of one, or a sibling `<main>-<suffix>` path. Calls are
 is counted twice.
 
 Review rule: `/frg:conduct` runs `/frg:review-pr` as a session of its own in a temporary worktree
-`<temporary dir>/forge-review-pr-<repo>-<feature directory>` (`_review-after-pr.md`; `<repo>`: a tree root's name).
+`<temporary dir>/forge-review-pr-<repo>-<feature directory>` (`_review-after-pr.md`; `<repo>`: a tree root's name),
+or in the project's folder below it when the project is a folder of its repository.
 With `--all-trees` its transcript dir is read too, also after the worktree is gone. The whole session, its agents
 included, is one run of phase `review-pr` on the branch `spec/<feature directory>`, not a main session.
 
@@ -405,7 +406,7 @@ def review_dirs(projects_root: str, roots: list[str]) -> dict[str, str]:
         if f"-{REVIEW_DIR}" not in name:
             continue
         for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(projects_root, name)), "*.jsonl"))):
-            tree = os.path.basename(first_cwd(path) or "")
+            tree = next((part for part in (first_cwd(path) or "").split(os.sep) if part.startswith(REVIEW_DIR)), "")
             prefix = next((p for p in (f"{REVIEW_DIR}{repo}-" for repo in names) if tree.startswith(p)), None)
             if prefix and tree != prefix:
                 found[os.path.dirname(path)] = norm_branch(f"spec/{tree[len(prefix):]}")

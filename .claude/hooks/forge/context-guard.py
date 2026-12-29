@@ -18,7 +18,8 @@ Everywhere else nothing would keep the session near Forge's window, or compact i
 - >= stop (default 85 %): stop at the nearest safe point.
 
 A light task (`/frg:light`, light_task.py) needs no window: its state stands in its page. From the stop threshold on it is told
-to bring the page up to date and to go on, unless the page was written in the last ten minutes. Only where compaction is
+to bring the page up to date and to go on, unless the page was written in the last ten minutes. Without a compaction window it
+is told that too, and once per session, however fresh the page, the line for the user that sets one. Only where compaction is
 switched off (DISABLE_COMPACT, DISABLE_AUTO_COMPACT, `autoCompactEnabled`) does it get the wind-down and the stop.
 
 Configuration (environment, e.g. the "env" block of .claude/settings.json):
@@ -131,6 +132,21 @@ def last_note(transcript_path: str) -> int:
     return 0
 
 
+def window_named(transcript_path: str) -> bool:
+    """Whether an earlier note of this session, also one from before a compaction, held the line for the user."""
+    with open(transcript_path, "rb") as f:
+        for raw in f:
+            if b"CONTEXT GUARD" not in raw or b"autoCompactWindow" not in raw:
+                continue
+            try:
+                attachment = json.loads(raw).get("attachment")
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(attachment, dict) and attachment.get("type") == "hook_additional_context":
+                return True
+    return False
+
+
 def newest_transcript() -> Optional[str]:
     """Return the main-session transcript of this session, else the newest of this project, or None.
 
@@ -208,8 +224,12 @@ def note_from(window: int) -> int:
     return min(thresholds()[1], window - COMPACTION_MARGIN)
 
 
-def state_message(tokens: int, page: Optional[Tuple[str, str, str]] = None) -> dict:
-    """What a session is told that is not stopped; `page`: the light task under way."""
+def state_message(tokens: int, page: Optional[Tuple[str, str, str]] = None, window: int = 0, told: bool = False) -> dict:
+    """What a session is told that is not stopped; `page`: the light task under way; `window`: compaction_window(); `told`:
+    window_named()."""
+    soon, line = "; Claude Code compacts it by itself soon.", ""
+    if window and tokens < window - COMPACTION_MARGIN:
+        soon = "; Claude Code compacts it by itself a little below its window of %dk." % (window // 1000)
     if page:
         write = ("Bring specs/%s/light-plan.md up to date now (**Next** with what is half done, Answers, Departures, Findings), commit, "
                  "and work on." % page[0])
@@ -217,20 +237,26 @@ def state_message(tokens: int, page: Optional[Tuple[str, str, str]] = None) -> d
         write = ("What stands only in this conversation (answers, decisions, what is half done, the next step) belongs now in the files "
                  "the work goes on from: a conductor's ledger .claude/delivery-status.md, .claude/session-state.md in an /frg:implement "
                  "run, the documents of any other command. Without a command under way there is nothing to write. Then work on.")
-    text = ("CONTEXT GUARD: main-session context ~%dk tokens now (void after a compaction); Claude Code compacts it by itself soon. %s "
-            "Do not stop, and do not ask the user for /compact or a new session." % (round(tokens / 1000), write))
+    if not window:
+        soon = ". Forge finds no compaction window in the settings, so Claude Code may let this session grow far beyond this size."
+        line = "" if told else (" Tell the user once, with your next message: Forge finds no compaction window in the settings, and every turn costs more as "
+                                "it grows; `\"autoCompactWindow\": 285000` in this project's .claude/settings.json sets one, for this project only.")
+    text = ("CONTEXT GUARD: main-session context ~%dk tokens now (void after a compaction)%s %s "
+            "Do not stop, and do not ask the user for /compact or a new session.%s" % (round(tokens / 1000), soon, write, line))
     return {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": text}}
 
 
-def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, noted: int = 0, window: int = 0) -> Optional[dict]:
+def message_for(tokens: int, page: Optional[Tuple[str, str, str]] = None, noted: int = 0, window: int = 0,
+                told: bool = False) -> Optional[dict]:
     """The hook output for this context size, or None. `page`: the light task under way, when Claude Code compacts by itself;
-    `noted`: last_note(); `window`: compaction_window()."""
+    `noted`: last_note(); `window`: compaction_window(); `told`: window_named()."""
     warn, stop = thresholds()
     if page:
-        quiet = "\n**Status**: Complete" in page[2] or time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS  # Complete: all is committed
-        return state_message(tokens, page) if tokens >= stop and not quiet else None
+        fresh = time.time() - os.path.getmtime(page[1]) < PAGE_FRESH_SECONDS
+        quiet = "\n**Status**: Complete" in page[2] or fresh and bool(window or told)  # Complete: all is committed
+        return state_message(tokens, page, window, told) if tokens >= stop and not quiet else None
     if window:
-        return state_message(tokens) if tokens >= note_from(window) and tokens // STEP > noted // STEP else None
+        return state_message(tokens, window=window) if tokens >= note_from(window) and tokens // STEP > noted // STEP else None
     if tokens < min(warn, stop):
         return None
     k = round(tokens / 1000)
@@ -260,7 +286,8 @@ def main() -> None:
     project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
     page = open_page(project, ("Open", "Approved", "Complete")) if compacts_by_itself() else None
     window = compaction_window()
-    out = message_for(tokens, page, last_note(path) if window else 0, window)
+    told = bool(page) and not window and tokens >= thresholds()[1] and window_named(path)
+    out = message_for(tokens, page, last_note(path) if window else 0, window, told)
     if out:
         print(json.dumps(out, ensure_ascii=False))
 

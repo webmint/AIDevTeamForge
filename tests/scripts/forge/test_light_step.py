@@ -95,6 +95,85 @@ class LightStep(unittest.TestCase):
         self.assertEqual(self.check(), (1, ["src/other.ts"]))
         self.assertEqual(self.check(departures="- app/src/other.ts: needed"), (0, []))
 
+    def wrapper(self):
+        source = os.path.join(self.root, "app")
+        os.makedirs(source)
+        self.write("client.txt", "x\n", source)  # else both first commits are the same one
+        self.start(source)
+        self.write(".gitignore", "app/\n")
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "app", "DEFAULT_BRANCH": "main"}))
+        self.git(self.root, "branch", "-M", "main")
+        self.write("docs/earlier.md", "other work\n")
+        self.save("other work")
+        self.git(self.root, "switch", "-qc", "spec/001-a")
+        return source
+
+    def save(self, message):
+        self.git(self.root, "add", "-A")
+        self.git(self.root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message)
+
+    def test_a_change_of_documents_only_is_counted_in_a_wrapper_project(self):
+        self.wrapper()
+        self.with_page("Approved by user (2026-01-01)", "Open", self.commit_page)
+        self.write("docs/guide.md", "one\ntwo\n")
+        self.save("[WIP] Light: 001-a \u2014 the guide")
+        self.write("docs/more/new.md", "x\n")
+        self.write("README.md", "x\n")
+        self.write("specs/001-a/notes.md", "x\n")
+        done = self.files("- docs/guide.md, docs/more/ (new) \u2014 x")
+        self.assertIn("planned: 2 files, changed: 3 files (0 product files), 4 added lines", done.stdout)
+        self.assertEqual([line for line in done.stdout.splitlines() if "outside" in line], ["outside the plan: README.md"])
+        self.assertNotIn("earlier", done.stdout)
+        done = self.files("- README.md (new) \u2014 x")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("changed: 1 files", done.stdout)
+        self.assertIn("\ndocuments changed beside the plan, not counted: docs/guide.md, docs/more/new.md\n", done.stdout)
+
+    def test_a_colleagues_document_that_a_merge_brought_is_not_the_tasks(self):
+        self.wrapper()
+        self.with_page("Approved by user (2026-01-01)", "Open", self.commit_page)
+        self.write("docs/guide.md", "one\n")
+        self.save("the guide")
+        self.git(self.root, "switch", "-q", "main")
+        self.write("docs/theirs.md", "x\n")
+        self.write("THEIRS.md", "x\n")
+        self.save("a colleague's")
+        self.git(self.root, "switch", "-q", "spec/001-a")
+        self.git(self.root, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+        done = self.files("- docs/guide.md (new) \u2014 x")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertNotRegex(done.stdout, "(?i)theirs")
+        self.assertIn("changed: 1 files", done.stdout)
+
+    def test_a_planned_document_counts_in_a_standalone_project_too(self):
+        self.write("docs/guide.md", "one\n")
+        self.write("docs/b.md", "one\n")
+        done = self.files("- docs/guide.md (new) \u2014 x")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("changed: 1 files (0 product files), 1 added lines", done.stdout)
+        self.assertIn("beside the plan, not counted: docs/b.md\n", done.stdout)
+
+    def test_before_the_plan_is_written_nothing_is_wrong(self):
+        page = "# a\n**Status**: Open\n\n## Ticket\n> words\n"
+        self.write("specs/001-a/light-plan.md", page)
+        call = lambda *args: subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), *args, "--project", self.root], capture_output=True, text=True)
+        done = call("check", "specs/001-a")
+        self.assertEqual((done.returncode, done.stdout.count("\n"), done.stderr), (0, 1, ""), done.stdout)
+        self.assertIn("no ## Files yet", done.stdout)
+        for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-checks.md"):
+            self.write(f".claude/commands/{name}", f"FROM {name}\n")
+        self.write("scripts/forge/rules-for.py", "import sys\nprint('ARGS', *sys.argv[1:])\nprint('## 2 General')\n")
+        for step in ((), ("1",)):
+            done = call("rules", "specs/001-a", *step)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertRegex(done.stdout, r"^\.claude/\.gate-logs/001-a-rules\.md: .*; read it to its end\n.*no ## Files yet.*run it again")
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
+            self.assertIn("ARGS select\n", handle.read())
+        self.write("specs/001-a/light-plan.md", page.replace("Open", "Approved by user (2026-01-01)"))
+        self.assertEqual([call(what, "specs/001-a").returncode for what in ("check", "rules")], [2, 2])  # an approved page has lost its list
+        self.write("specs/001-a/light-plan.md", page + "\n## Files\nnone\n")
+        self.assertEqual(call("rules", "specs/001-a").returncode, 2)
+
     def test_a_path_with_brackets_and_two_files_in_one_line_can_be_explained(self):
         for rel in ("app/(shop)/[id]/page.tsx", "src/x.ts", "src/y.ts"):
             self.write(rel, "x\n")
@@ -274,6 +353,18 @@ class LightStep(unittest.TestCase):
         for sign in ("# Test Rules: What a Test Must Prove", "## Implementer Rules", "11. Add no option", "## Existing types"):
             self.assertIn(sign, rules)
         self.assertNotIn("## Reuse Section", rules)
+        self.assertNotIn("Isolation", rules)
+        os.makedirs(os.path.join(self.root, "app"))
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "app"}))
+        self.run_it("rules", "specs/001-a", "2")
+        with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules-2.md"), encoding="utf-8") as handle:
+            rules = handle.read()
+        for title in ("Source Root", "WIP Commit", "Isolation"):  # what building needs, each with its text
+            self.assertRegex(rules, rf"\n## {title}\n+[^\s#]")
+        for title in ("Clean Start", "Checkpoint", "Scope", "Squash", "Base Branch", "Rebase", "Push"):
+            self.assertNotIn(f"\n## {title}\n", rules)
+        self.assertIn("`$SOURCE_CHECKPOINT` is the page's **Base**", rules)
+        os.remove(os.path.join(self.root, ".claude", "project-config.json"))
         self.run_it("rules", "specs/001-a")
         with open(os.path.join(self.root, ".claude", ".gate-logs", "001-a-rules.md"), encoding="utf-8") as handle:
             self.assertIn("RULES FOR src/orders.ts src/new/ web/**/*.vue\n", handle.read())

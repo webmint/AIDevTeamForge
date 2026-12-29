@@ -32,7 +32,7 @@ The full path: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:o
 - **Hooks** (`.claude/hooks/forge/`): the push guard and the hand-back guard (autonomous mode), the task-review guard (a finished task's commit needs a review record of the same code), the runner guard (a runner edits no source file; in a light task nobody does before the user's yes), the rules delivery (an agent that writes or reviews code starts with the rules of the constitution and of the area documents for its files) and the context guard.
 
 ### Structural Checks
-- The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/frg:review`'s Structural Check: a grown ratchet or a copy the plan did not decide is Critical.
+- The project binding `.claude/quality-profile.json` (search scopes, ratchets, hubs, audit gate; empty keys run in their manual form) feeds `/frg:review`'s Structural Check: a ratchet that grew on the change's own lines, or a copy the plan did not decide, is Critical.
 
 ## Talking to the User
 
@@ -92,7 +92,7 @@ This applies while a Forge command is still running; a command that stopped and 
 
 ### Context Guard
 
-For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolBatch) measures its context and stays silent in subagents. When it is large, a `CONTEXT GUARD` message says what to do: write what stands only in the conversation into the files the work goes on from and work on, because Claude Code compacts by itself; or, in a project without a compaction window (`autoCompactWindow`) or with compaction switched off, wind down (187k tokens: finish the current task, start nothing new) and stop at the nearest safe point (212k). Without a message to stop, do not stop for the context, and do not ask the user for `/compact` or a new session. A light task is stopped only where compaction is switched off. A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
+For the main session only: the `.claude/hooks/forge/context-guard.py` hook (PostToolBatch) measures its context and stays silent in subagents. When it is large, a `CONTEXT GUARD` message says what to do: write what stands only in the conversation into the files the work goes on from and work on, because Claude Code compacts by itself; or, in a project without a compaction window (`autoCompactWindow`) or with compaction switched off, wind down (187k tokens: finish the current task, start nothing new) and stop at the nearest safe point (212k). Without a message to stop, do not stop for the context, and do not ask the user for `/compact` or a new session. A light task is stopped only where compaction is switched off; without a window its message names a line for the user: pass it on once. A project's own `FORGE_CONTEXT_*` values in the `env` block of `.claude/settings.json` win. `python3 .claude/hooks/forge/context-guard.py --report` prints the current size.
 
 ### Crash Recovery
 

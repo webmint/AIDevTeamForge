@@ -170,6 +170,12 @@ class ContextGuardTest(unittest.TestCase):
                 self.assertIn(part, told)
             self.assertNotRegex(told, "STOP|Wind down")
 
+    def test_soon_is_said_only_near_the_window(self):
+        out = self.run_hook(self.transcript([assistant(215_000)]), window=800_000)[1]
+        self.assertIn("a little below its window of 800k", out)
+        self.assertNotIn("soon", out)
+        self.assertIn("by itself soon", self.run_hook(self.transcript([assistant(750_000)]), window=800_000)[1])
+
     def test_where_the_window_comes_from(self):
         path = self.transcript([assistant(300_000)])
         for value in ("200000", "285k", "50"):
@@ -280,8 +286,55 @@ class ContextGuardTest(unittest.TestCase):
             self.assertIn("Do not stop, and do not ask the user for /compact", told)
             self.assertNotIn("STOP", told)
 
+    def test_without_a_window_a_light_task_hears_the_truth_and_the_user_one_line_once(self):
+        root, home = self.light("Open"), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        env = {"CLAUDE_CONFIG_DIR": home, "CLAUDE_CODE_AUTO_COMPACT_WINDOW": ""}
+        entries = []
+
+        def told(tokens):
+            entries.append(assistant(tokens))
+            done = subprocess.run([sys.executable, HOOK], input=json.dumps({"transcript_path": self.transcript(entries), "cwd": root}), capture_output=True, text=True,
+                                  env={**{k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "DISABLE_"))}, "CLAUDE_PROJECT_DIR": root, **env})
+            text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+            entries.append({"type": "attachment", "isSidechain": False, "attachment": {"type": "hook_additional_context", "content": [text]}})
+            return text
+        first, second = told(415_000), told(430_000)
+        for text in (first, second):
+            self.assertNotIn("compacts it by itself soon", text)
+            for part in ("~4", "Forge finds no compaction window in the settings", "grow far beyond", "Bring specs/001-a/light-plan.md up to date", "Do not stop"):
+                self.assertIn(part, text)
+        self.assertNotIn("this session has no", first)
+        entries.append({"type": "system", "subtype": "compact_boundary", "isSidechain": False})
+        self.assertEqual(['"autoCompactWindow": 285000' in text for text in (first, second, told(440_000))], [True, False, False])
+        entries[:] = [{"type": "user", "message": {"content": first}}]  # quoted, not told
+        self.assertIn("for this project only", told(450_000))
+        os.makedirs(os.path.join(root, ".claude"))
+        with open(os.path.join(root, ".claude", "settings.json"), "w") as f:
+            f.write('{"autoCompactWindow": 285000}')
+        with_one = told(230_000)
+        self.assertIn("compacts it by itself a little below its window of 285k", with_one)
+        self.assertIn("compacts it by itself soon", told(235_000))
+        self.assertNotIn("autoCompactWindow", with_one)
+
+    def test_without_a_window_the_line_for_the_user_comes_beside_a_page_just_written_too(self):
+        """A quick task writes its page all the time: it would never be told."""
+        root, home = self.light("Open", age=5), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "DISABLE_", "CLAUDE_CODE_AUTO"))}, "CLAUDE_PROJECT_DIR": root, "CLAUDE_CONFIG_DIR": home}
+        entries = [assistant(241_000)]
+
+        def output():
+            return subprocess.run([sys.executable, HOOK], input=json.dumps({"transcript_path": self.transcript(entries), "cwd": root}), capture_output=True, text=True,
+                                  env=env).stdout
+        first = output()
+        self.assertIn("for this project only", first)
+        entries.append({"type": "attachment", "isSidechain": False, "attachment": {
+            "type": "hook_additional_context", "content": [json.loads(first)["hookSpecificOutput"]["additionalContext"]]}})
+        self.assertEqual(output(), "")
+
     def test_a_page_just_written_gets_no_note(self):
-        self.assertEqual(self.said(self.light("Open", age=5), 215_000), "")
+        self.assertEqual(self.said(self.light("Open", age=5), 235_000, CLAUDE_CODE_AUTO_COMPACT_WINDOW="285000"), "")
 
     def test_the_stop_stays_where_state_would_be_lost(self):
         self.assertIn("STOP", self.said(self.light("Full path (2026-01-01)"), 215_000, CLAUDE_CONFIG_DIR="/nonexistent"))

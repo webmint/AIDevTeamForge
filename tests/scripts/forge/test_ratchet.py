@@ -106,11 +106,14 @@ class CheckTests(RatchetCase):
         self.assertIn("beta=6 (baseline 5, delta +1) GREW", out)
         self.assertEqual(self.baselines(), {"alpha": 7, "beta": 5})
 
-    def test_a_failing_command_fails_the_check(self) -> None:
-        self.set_profile([{"name": "alpha", "countCommand": "exit 3"}])
+    def test_a_command_that_cannot_run_is_not_measured_and_no_growth(self) -> None:
+        self.set_profile([{"name": "alpha", "countCommand": "exit 3"}, {"name": "beta", "countCommand": "no-such-tool-here --json"}])
         code, out, _ = self.run_ratchet("check")
         self.assertEqual(code, 1)
-        self.assertIn("alpha=ERROR", out)
+        first, second = out.splitlines()
+        self.assertRegex(first, r"^alpha=NOT MEASURED: count command failed \(exit 3\): exit 3\b.*no growth is shown.*did not run$")
+        self.assertRegex(second, r"^beta=NOT MEASURED: a tool of the count command is not installed or not on the PATH \(exit 127\): no-such-tool-here --json")
+        self.assertNotRegex(out, "ERROR|GREW")
 
     def test_a_command_without_an_integer_fails(self) -> None:
         self.set_profile([{"name": "alpha", "countCommand": "echo not-a-number"}])
@@ -171,6 +174,132 @@ class CheckTests(RatchetCase):
         with open(os.path.join(self.repo, ".quality", "baseline.json"), "w", encoding="utf-8") as handle:
             handle.write('{"baselines": {"alpha": "ten"}}')
         self.assertEqual(self.run_ratchet("check")[0], 2)
+
+
+class GrowthOfAChange(RatchetCase):
+    """`check --added-since`: a count above its baseline is the change's only when a counted place lies on its lines."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.source = self.repo
+        self.start()
+
+    def start(self) -> None:
+        self.write("src/old.ts", "".join(f"line {n}\n" for n in range(1, 31)))
+        self.write("src/app/(shop)/[id]/a b.ts", "one\ntwo\n")
+        self.git("init", "-q")
+        self.base = self.commit()
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", "-C", self.source, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self) -> str:
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "x")
+        return self.git("rev-parse", "HEAD")
+
+    def write(self, rel: str, text: str) -> None:
+        path = os.path.join(self.source, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def above(self, *places: str, command: str | None = "cat places.txt", stamp: str | None = None, base: str | None = None) -> tuple[int, str]:
+        """The check of a count two above its baseline, whose locations command prints `places`."""
+        entry = {"name": "alpha", "countCommand": "cat alpha.count"}
+        self.set_profile([{**entry, "locationsCommand": command} if command else entry])
+        with open(os.path.join(self.repo, "places.txt"), "w", encoding="utf-8") as handle:
+            handle.write("".join(f"{place}\n" for place in places))
+        ratchet.write_baselines(os.path.join(self.repo, ".quality", "baseline.json"), {"alpha": 8}, {"sourceSha": stamp} if stamp else None)
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            code = ratchet.main(["check", "--profile", self.profile, "--added-since", base or self.base])
+        return code, out.getvalue()
+
+    def test_growth_on_an_added_line_names_the_files(self) -> None:
+        self.write("src/old.ts", "".join(f"line {n}\n" for n in range(1, 31)) + "added\n")
+        self.write("src/new.ts", "a\nb\n")  # untracked
+        self.write("src/app/(shop)/[id]/a b.ts", "one\ntwo\nthree\n")
+        full = os.path.join(self.source, "src", "new.ts")
+        for place, named in (("src/old.ts:31:5: error no-x", "src/old.ts:31"), ("src/old.ts(31,5): error TS1", "src/old.ts:31"), (f"{full}:2:1", "src/new.ts:2"),
+                             ("app/(shop)/[id]/a b.ts:3", "src/app/(shop)/[id]/a b.ts:3"), ("12 src/old.ts 3 src/old.ts 25", "src/old.ts:31"),
+                             ("8 0.91 src/old.ts 2 src/new.ts 1", "src/new.ts:1"), ("3 11 src/old.ts:1-9 src/new.ts:1-9", "src/new.ts:1"), ("src/new.ts 2 no-x", "src/new.ts:2"), ("old.ts:31", "src/old.ts:31")):
+            code, out = self.above("src/old.ts:4", place)
+            self.assertEqual(code, 1, place + out)
+            self.assertEqual(out, f"alpha=10 (baseline 8, delta +2) GREW on added lines: {named}\n", place)
+
+    def test_an_old_number_is_no_growth_of_the_change(self) -> None:
+        self.write("src/old.ts", "".join(f"line {n}\n" for n in range(1, 31)) + "added\n")
+        code, out = self.above("src/old.ts:4", "old.ts:30", "3 src/old.ts 2 src/old.ts 10")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, "alpha=10 (baseline 8, delta +2) ABOVE BASELINE, none of the counted places on added lines; at which commit the baseline was measured is not "
+                         "known: look at the added lines, and at what the change removed or made longer\n")
+
+    def test_growth_away_from_the_added_lines_is_the_changes_when_the_baseline_is_of_the_base(self) -> None:
+        self.write("src/old.ts", "".join(f"line {n}\n" for n in range(1, 31)) + "added\n")  # the function that starts in line 4 got longer
+        for places, command, said in ((("src/old.ts:4",), "cat places.txt", "none of the counted places on added lines"), ((), None, "place not known (no locationsCommand)")):
+            code, out = self.above(*places, command=command, stamp=self.base)
+            self.assertEqual((code, out), (1, f"alpha=10 (baseline 8, delta +2) GREW since the base, where the baseline was measured; {said}: look at the added "
+                                              "lines, and at what the change removed or made longer\n"))
+
+    def test_a_place_whose_file_is_not_found_is_not_read(self) -> None:
+        self.write("src/b.ts", "x\n")
+        self.commit()
+        self.write("src/new.ts", "a\n")
+        for place in ("/container/src/new.ts:1", "packages/x/src/new.ts:1", "src/no such/b.ts:1", "3 11 src/no such/b.ts:1-2 src/old.ts:1-2", "3 src/old.ts 1 gone.ts 1",
+                      "src/old.ts:1 gone/x.ts:2"):
+            code, out = self.above("src/old.ts:4", place)
+            self.assertEqual(code, 0, out)
+            self.assertIn("ABOVE BASELINE, place not known (1 of 2 lines of the locationsCommand", out, place)
+
+    def test_a_moved_file_brings_no_growth_with_its_old_lines(self) -> None:
+        os.rename(os.path.join(self.source, "src", "old.ts"), os.path.join(self.source, "src", "moved.ts"))
+        self.write("src/moved.ts", "".join(f"line {n}\n" for n in range(1, 31)) + "added\n")
+        self.commit()
+        self.assertIn("none of the counted places", self.above("src/moved.ts:4")[1])
+        self.assertIn("GREW on added lines: src/moved.ts:31\n", self.above("src/moved.ts:4", "src/moved.ts:31")[1])
+
+    def test_places_that_are_not_known_are_said_with_the_age_of_the_baseline(self) -> None:
+        self.write("src/new.ts", "a\n")
+        later = self.commit()
+        for places, command, why in (((), None, "no locationsCommand"), ((), "cat places.txt", "prints nothing"), ((), "no-such-tool-here", "not installed"),
+                                     (("3 src/new.ts :: no-x", "src/old.ts:1"), "cat places.txt", "1 of 2 lines")):
+            code, out = self.above(*places, command=command)
+            self.assertEqual(code, 0, out)
+            self.assertRegex(out, r"^alpha=10 \(baseline 8, delta \+2\) ABOVE BASELINE, place not known \(.*" + why)
+            self.assertIn("at which commit the baseline was measured is not known", out)
+            self.assertIn("look at the added lines, and at what the change removed", out)
+        self.assertIn(f"the baseline was measured at another commit ({later[:10]})", self.above(command=None, stamp=later)[1])
+
+    def test_one_place_on_an_added_line_is_enough_beside_unread_ones(self) -> None:
+        self.write("src/new.ts", "a\n")
+        self.assertEqual(self.above("10 problems", "src/new.ts:1")[0], 1)
+
+    def test_a_base_that_is_no_commit_there_exits_2(self) -> None:
+        code, out = self.above(base="nowhere")
+        self.assertEqual(code, 2)
+        self.assertIn("--added-since nowhere is no commit of", out)
+
+    def test_without_the_option_nothing_changes(self) -> None:
+        self.above("src/old.ts:4")
+        self.assertEqual(self.run_ratchet("check")[:2], (1, "alpha=10 (baseline 8, delta +2) GREW\n"))
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            ratchet.main(["update", "--added-since", "HEAD"])
+
+
+class GrowthInAWrapper(GrowthOfAChange):
+    """The base and the added lines are those of the source repository; the commands run in the workspace."""
+
+    def start(self) -> None:
+        self.source = os.path.join(self.repo, "app")
+        super().start()
+        with open(os.path.join(self.repo, ".claude", "project-config.json"), "w", encoding="utf-8") as handle:
+            json.dump({"SOURCE_ROOT": "app"}, handle)
+
+    def test_a_place_written_from_the_workspace(self) -> None:
+        self.write("src/new.ts", "a\n")
+        self.assertIn("GREW on added lines: src/new.ts:1", self.above("app/src/new.ts:1")[1])
 
 
 class ReportTests(RatchetCase):
@@ -354,6 +483,26 @@ class CopyGroupTests(unittest.TestCase):
             self.assertIn("nor in its working tree: src/typo.ts; correct the path", out)
         git("rm", "-q", "src/d.ts")
         self.assertEqual(copies("--files", "src/d.ts")[0], 0)
+
+    def test_a_clone_detector_that_cannot_run_hides_nothing_of_the_others(self) -> None:
+        repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, repo)
+        os.makedirs(os.path.join(repo, ".claude"))
+        profile = os.path.join(repo, ".claude", "quality-profile.json")
+        for name, text in (("a.ts", "x\n"), ("groups.txt", "2 9 a.ts:1-9 b.ts:1-9\n"),
+                           (".claude/quality-profile.json", json.dumps({"baselineFile": "b.json", "ratchets": [
+                               {"name": "dup", "countCommand": "echo 1", "groupsCommand": "no-such-tool-here"},
+                               {"name": "similar", "countCommand": "echo 1", "groupsCommand": "cat groups.txt"}]}))):
+            with open(os.path.join(repo, name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = ratchet.main(["copies", "--profile", profile, "--files", "a.ts"])
+        lines = out.getvalue().splitlines()
+        self.assertEqual(code, 1)
+        self.assertRegex(lines[0], r"^dup=NOT MEASURED: a tool of the groups command is not installed")
+        self.assertIn("similar copies=2", lines[1])
+        self.assertEqual(lines[2], "copies: 1 group(s) with >= 2 copies in the 1 given file(s); not measured: dup")
 
     def test_copies_needs_files_and_a_groups_command(self) -> None:
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

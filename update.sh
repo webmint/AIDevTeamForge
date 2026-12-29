@@ -856,11 +856,12 @@ if [ -f "$TARGET_DIR/.claude/settings.json" ]; then
       "$TARGET_DIR/.claude/settings.json" 2>/dev/null || true)
 fi
 # The context limit: named only, never changed. A large window comes from the setup wizard's 1M answer (until 1.81.2).
-own_limit=false
+has_window=false own_limits="" large_window=false
 for settings in settings.json settings.local.json; do
   [ -f "$TARGET_DIR/.claude/$settings" ] || continue
-  if jq -e 'has("autoCompactWindow") or any((.env // {}) | keys[]; startswith("FORGE_CONTEXT_"))' \
-      "$TARGET_DIR/.claude/$settings" >/dev/null 2>&1; then own_limit=true; fi
+  # A smaller one Claude Code does not take: as if there were none.
+  if jq -e '.autoCompactWindow | type == "number" and . >= 100000' "$TARGET_DIR/.claude/$settings" >/dev/null 2>&1; then has_window=true; fi
+  own_limits="$own_limits $(jq -r '(.env // {}) | keys[] | select(startswith("FORGE_CONTEXT_"))' "$TARGET_DIR/.claude/$settings" 2>/dev/null || true)"
   large="$(jq -r '(.env // {}) as $env | ($env.FORGE_CONTEXT_WINDOW // "" | tostring) as $value
       | ($value | ascii_downcase | gsub("[_, ]"; "") | capture("^(?<n>[0-9]+)(?<u>[km]?)$")
          | (.n | tonumber) * ({"": 1, "k": 1000, "m": 1000000}[.u // ""])) as $tokens
@@ -868,17 +869,32 @@ for settings in settings.json settings.local.json; do
       | "\($value): take \([$env | keys[] | select(startswith("FORGE_CONTEXT_"))] | join(" and "))"' \
       "$TARGET_DIR/.claude/$settings" 2>/dev/null || true)"
   if [ -n "$large" ]; then
+    large_window=true
     advise "CONTEXT LIMIT  .claude/$settings sets FORGE_CONTEXT_WINDOW to $large out of \"env\" to get Forge's limit (about 250k tokens), and set \"autoCompactWindow\": 285000. Earlier setup wizards wrote it for a 1M session; keep it only if you want the larger one"
   fi
 done
-if [ "$own_limit" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
-  window_hint="SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json: long work then goes on without a stop, and Claude Code compacts the session by itself near 250k tokens. Without the key Forge still stops a session at 212k tokens and asks you to compact"
-  if version_lt "$TARGET_VERSION" 1.86.0; then advise "$window_hint"; else info "$window_hint"; fi
+own_limits="$(tr -s '[:space:]' '\n' <<< "$own_limits" | sort -u | sed '/^$/d' | paste -sd ' ' - | sed 's/ / and /g')"
+# A large window is named above, with the same key to set.
+if [ "$has_window" = false ] && [ "$large_window" = false ] && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then
+  window_hint="SUGGESTION  add \"autoCompactWindow\": 285000 to .claude/settings.json: long work then goes on without a stop, and Claude Code compacts the session by itself near 250k tokens. It holds for this project only. "
+  hint_since=1.86.0
+  if [ -z "$own_limits" ]; then
+    window_hint="${window_hint}Without the key Forge still stops a session at 212k tokens and asks you to compact, and a light task (/frg:light), which is never stopped, can grow far beyond that"
+  else
+    window_hint="${window_hint}The project sets $own_limits, which a light task (/frg:light) does not stop at: without the key its session can grow far beyond that. With the key no other session is stopped there either; Claude is then told to write its state down. To keep that stop, leave the key out"
+    hint_since=1.88.0
+  fi
+  if version_lt "$TARGET_VERSION" "$hint_since"; then advise "$window_hint"; else info "$window_hint"; fi
 fi
 # A stop of the project's own that the window beside it takes away since 1.86.0: said once.
 if version_lt "$TARGET_VERSION" 1.86.0 && { cat "$TARGET_DIR/.claude/settings.json" "$TARGET_DIR/.claude/settings.local.json" 2>/dev/null || true; } \
-    | jq -se 'any(.[]; has("autoCompactWindow")) and any(.[]; .env // {} | has("FORGE_CONTEXT_STOP") or has("FORGE_CONTEXT_WARN"))' >/dev/null 2>&1; then
+    | jq -se 'any(.[]; .autoCompactWindow | type == "number" and . >= 100000) and any(.[]; .env // {} | has("FORGE_CONTEXT_STOP") or has("FORGE_CONTEXT_WARN"))' >/dev/null 2>&1; then
   advise "CONTEXT LIMIT  the project sets \"autoCompactWindow\" and a FORGE_CONTEXT_STOP or FORGE_CONTEXT_WARN. Since 1.86.0 a session with that window is no longer stopped: the stop value only says from where on Claude is told to write its state down. To keep the stop, take \"autoCompactWindow\" out"
+fi
+# Ratchets that cannot say where they count: since 1.88.0 growth is held against the lines a task added. Said once.
+if version_lt "$TARGET_VERSION" 1.88.0; then
+  unplaced="$(jq -r '[(.ratchets // [])[] | select(.locationsCommand == null) | .name] | join(", ")' "$TARGET_DIR/.claude/quality-profile.json" 2>/dev/null || true)"
+  [ -z "$unplaced" ] || advise "RATCHETS  .claude/quality-profile.json has no \"locationsCommand\" for: $unplaced. Since 1.88.0 a count above its baseline is held against a task only when a counted place lies on a line it added; without the command nobody can tell, and it is a warning to look. Give each a command that prints one <file>:<line> per counted place, for example the tool of its countCommand with its list as output"
 fi
 # The permission rules new projects get since 1.85.0: offered once, never written. A project keeps its servers and its rules.
 if version_lt "$TARGET_VERSION" 1.85.0 && jq -e 'type == "object"' "$TARGET_DIR/.claude/settings.json" >/dev/null 2>&1; then

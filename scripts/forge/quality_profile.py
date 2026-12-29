@@ -500,6 +500,36 @@ def default_ref(profile: dict, repo: str) -> str | None:
                  if git_read.try_text(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") is not None), None)
 
 
+def workspace_base(repo: str, base: str, directory: str = "") -> str | None:
+    """The commit of the workspace that a work started from, for `base`, the commit of the repository of the code it started
+    from. The workspace's own commits are compared with it: documents, rules, records. A commit of the workspace is itself;
+    None when `base` is a commit of neither.
+
+    By branch, not by date: the source's base is often older than what other work brought into the workspace since. It is
+    where the branch left the default branch or, when it was cut from the branch of other work, the commit before the first
+    one of the work's directory (`specs/<directory>`; default: by the branch, `spec/<directory>`). On the default branch
+    itself: the workspace's last commit before the date of `base`."""
+    def ask(where: str, *args: str) -> str:
+        return (git_read.try_text(where, *args) or "").strip()
+
+    own = ask(repo, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+    if own:
+        return own
+    date = ask(source_root(repo), "log", "-1", "--format=%cI", f"{base}^{{commit}}")
+    if not date:
+        return None
+    path = os.path.join(repo, ".claude", BINDING_NAME)
+    ref = default_ref(load(path) if os.path.isfile(path) else {}, repo)
+    start, head, branch = ask(repo, "merge-base", ref, "HEAD") if ref else "", git_read.commit(repo, "HEAD"), ask(repo, "branch", "--show-current")
+    if not start or start == head and branch in (ref, ref.partition("/")[2]):
+        start = ask(repo, "rev-list", "-1", f"--before={date}", "HEAD") or ask(repo, "rev-list", "--max-parents=0", "HEAD").split()[-1]
+    directory = directory or (f"specs/{branch[len('spec/'):]}" if branch.startswith("spec/") else "")
+    first = ask(repo, "log", "--format=%H", f"{start}..HEAD", "--", directory).split() if directory else []
+    before = ask(repo, "rev-parse", "--verify", "--quiet", f"{first[-1]}^") if first else ""
+    # Not after a merge of the default branch: the commit before the work's first one then lacks what the merge brought.
+    return before if before and git_read.try_text(repo, "merge-base", "--is-ancestor", start, before) is not None else start
+
+
 def _expand(entry: str, base: str) -> list[str]:
     """The existing directories or files under `base` that `entry` names, relative to it; wildcards are expanded."""
     if os.path.exists(os.path.join(base, entry)):  # first: a route folder such as `[id]` is no wildcard
