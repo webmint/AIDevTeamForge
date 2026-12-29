@@ -27,6 +27,17 @@ check "failure prints error lines" 'echo "$out" | grep -q "error TS2304" && ! ec
 out="$("$GATE" quiet -- bash -c 'echo a; echo b; exit 1')"
 check "failure without error lines prints the tail" 'echo "$out" | grep -q "^b$"'
 
+# the lines of ratchet.py: a warning passes and is still shown, and one failed command hides no count that grew
+out="$("$GATE" ratchet -- bash -c 'echo "a b=3 (baseline 3, delta 0) ok"; echo "dup=9 (baseline 8, delta +1) ABOVE BASELINE, place not known (x)"; echo "old=1 (baseline 2, delta -1) LOWER: commit it"')"; rc=$?
+check "a count above its baseline is shown though the check passes" '[ $rc -eq 0 ] && echo "$out" | grep -q "^dup=9 .*ABOVE BASELINE" && echo "$out" | grep -q "^old=1 .*LOWER" && ! echo "$out" | grep -q " ok$"'
+out="$("$GATE" ratchet -- bash -c 'echo "any=9 (baseline 8, delta +1) GREW on added lines: a.ts:3"; echo "dup=NOT MEASURED: count command failed (exit 2): error"; exit 1')"
+check "a failed command does not hide a count that grew" 'echo "$out" | grep -q "^any=9 .*GREW" && echo "$out" | grep -q "^dup=NOT MEASURED"'
+out="$("$GATE" ratchet -- bash -c 'echo "any=9 (baseline 8, delta +1) GREW on added lines: a.ts:3"; echo "b=1 (baseline 1, delta 0) ok"; echo "src/a.ts: error TS1"; exit 1')"
+check "ratchet lines do not hide another tool's error" 'echo "$out" | grep -q "^any=9 .*GREW" && echo "$out" | grep -q "error TS1" && ! echo "$out" | grep -q "^b=1"'
+out="$("$GATE" ratchet -- bash -c 'echo "any=1 (baseline 8, delta -7) LOWER: x"; echo "Tests: 5 passed"')"
+check "nor its summary" 'echo "$out" | grep -q "^any=1 .*LOWER" && echo "$out" | grep -q "5 passed"'
+awk -F"\t" '$3!="ratchet"' "$FORGE_LOG_DIR/gate-timing.tsv" > "$WORK/timing" && mv "$WORK/timing" "$FORGE_LOG_DIR/gate-timing.tsv"
+
 check "timing line per gate" '[ "$(wc -l < "$FORGE_LOG_DIR/gate-timing.tsv" | tr -d " ")" = 3 ]'
 check "without the script that reads it, the code is unknown, with the reason" 'awk -F"\t" "\$3==\"ok\"{print NF \$8 \$9}" "$FORGE_LOG_DIR/gate-timing.tsv" | grep -q "^9-.*code-state.py"'
 check "light command not heavy" '[ "$(awk -F"\t" "\$3==\"ok\"{print \$4}" "$FORGE_LOG_DIR/gate-timing.tsv")" = 0 ]'

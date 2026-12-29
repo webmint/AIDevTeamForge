@@ -11,7 +11,8 @@
 # Full output goes to $FORGE_LOG_DIR/<name>.log (default <project>/.claude/.gate-logs, gitignored;
 # <project> is the directory that holds scripts/forge/, so logs stay out of a wrapped source repo).
 # Printed: "<name>=<exit> (waited Ns, ran Ns)  (log: <path>)"; on success up to 3 summary lines,
-# on failure the first <= 20 error lines (or the last 20 lines when none match).
+# on failure the first <= 20 error lines (or the last 20 lines when none match). What ratchet.py says about a count that is
+# not simply `ok` is always printed: a warning there passes, and an error line would hide a count that grew.
 # Exits with the command's exit code. Read the log further only with a targeted grep.
 #
 # Heavy commands (builds and test runs) first take one of FORGE_HEAVY_SLOTS machine-wide slots
@@ -189,15 +190,18 @@ printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$run
   >>"$log_dir/gate-timing.tsv"
 
 echo "$name=$code (waited ${waited}s, ran ${ran}s)  (log: $log)"
+count_line='^[^=]+=(NOT MEASURED: |[0-9]+ \((no baseline|baseline [0-9]+, delta [+-]?[0-9]+)\) )'
+counts=$(grep -E '^[^=]+=(NOT MEASURED: |[0-9]+ \((no baseline|baseline [0-9]+, delta [+-][0-9]+)\) (GREW|ABOVE BASELINE|LOWER|MISSING))' "$log" | head -n 40 | cut -c1-600)
+[[ -z "$counts" ]] || echo "$counts"
 if [[ $code -eq 0 ]]; then
-  tail -n 40 "$log" \
+  tail -n 40 "$log" | grep -v -E "$count_line" \
     | grep -E -i '(passed|failed|skipped|successful|total|tests?[: ]|errors?|warnings?|problems?)' \
     | tail -n 3 | cut -c1-200
 else
-  matches=$(grep -E -i -m 20 '(error|fail|✘|✗|×|ERR!|not ok|panic)' "$log" | cut -c1-200)
+  matches=$(grep -v -E "$count_line" "$log" | grep -E -i -m 20 '(error|fail|✘|✗|×|ERR!|not ok|panic)' | cut -c1-200)
   if [[ -n "$matches" ]]; then
     echo "$matches"
-  else
+  elif [[ -z "$counts" ]]; then
     tail -n 20 "$log" | cut -c1-200
   fi
 fi

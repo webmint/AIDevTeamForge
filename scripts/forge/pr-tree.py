@@ -5,7 +5,9 @@ read parts of files there, instead of whole files from `git show`, and the proje
 Usage:
   python3 scripts/forge/pr-tree.py add <N> [--ref <ref>] [--root <dir>]
       Checks the PR head out (`--ref`, default `refs/forge/review-pr/<N>`, already fetched) and prints two lines:
-      `tree: <dir>`, the PR's version of the source, and `root: <dir>`, what `remove` takes.
+      `tree: <dir>`, the PR's version of the source, and `root: <dir>`, what `remove` takes. A project that is a
+      folder of its repository gets a third, `project: <dir>`: that folder in the checkout. `tree` stays the repository's
+      top, from which git names the changed files; the project's commands run in `project`.
   python3 scripts/forge/pr-tree.py add '<base>...<branch>' [--root <dir>]
       The same for commits that are not pushed. Both sides are commits or branches of the source repository; nothing is
       fetched. Two more lines come first: `base: <commit>`, where the branch left the base, and `head: <commit>`.
@@ -19,14 +21,15 @@ The checkout is a detached linked worktree in the system's temporary directory. 
 branches are not touched. It is never inside the project: Claude Code takes every `CLAUDE.md` and `.claude/rules/` on the way to a
 file it reads below its own directory as instructions, and those of a pull request are written by its author.
 
-**The local harness wins.** In a standalone project (`SOURCE_ROOT` is `.`) the PR head has a harness of its own. The
+**The local harness wins.** Where project and source are one repository (`SOURCE_ROOT` is `.` or a folder of it) the PR head has a harness of its own. The
 checkout gets the local one in its place: `constitution.md`, `scripts/forge/`, the parts of `.claude/` listed in
 `HARNESS_PARTS`, and at every depth what `AGENT_FILES` names (`CLAUDE.md`, `.claude/`, ...), as far as the project tracks
 it; the PR's version of all of them is removed. What the PR changes there is still reviewed: the diff comes from git, not
 from the checkout, where `git status` and `git diff` show the exchanged files as changes. Forge's own records
-(`RECORDS`: the author's spec, plan and reports) are removed too: the review judges without them.
+(`RECORDS`: the author's spec, plan and reports) are removed too: the review judges without them. In a project that is a
+folder of its repository all this happens in that folder; what `AGENT_FILES` names also in the rest.
 
-In a wrapper project the checkout is of the source repository, left as the PR has it, with the local harness beside it
+With a source repository of its own (a wrapper project) the checkout is of that one, left as the PR has it, with the local harness beside it
 as in the project, so the scripts run there too.
 
 Safety of an unknown author's files: no git hook runs, no LFS file is downloaded, and a symbolic link is written as a
@@ -131,12 +134,18 @@ def restore(project: str, top: str) -> None:
             copy(os.path.join(project, *parts), target)
 
 
+def toplevel(folder: str) -> str:
+    return (git_read.try_text(folder, "rev-parse", "--show-toplevel") or folder).rstrip("\n")
+
+
 def places(project: str, top: str) -> Tuple[str, str]:
-    """(the source repository, the checkout's directory in `top`)."""
+    """(the source repository, the checkout's directory in `top`): `top` itself when project and source are one repository."""
     source = quality_profile.source_root(project)
     inner = os.path.relpath(source, project)
     if inner.startswith(os.pardir):
         raise TreeError(f"SOURCE_ROOT is outside the project: {source}")
+    if toplevel(source) == toplevel(project):
+        return source, top
     return source, os.path.normpath(os.path.join(top, inner))
 
 
@@ -215,16 +224,19 @@ def add(project: str, change: str, ref: Optional[str]) -> int:
         with open(os.path.join(record, MARKER), "w", encoding="utf-8", errors="surrogateescape") as handle:
             handle.write(mark(project, top))
         git_read.run(tree, *_NO_HOOKS, "reset", "--hard", "--quiet", "--no-recurse-submodules", env=env)
+        place = top
         if tree == top:
+            place = os.path.normpath(os.path.join(top, git_read.text(project, "rev-parse", "--show-prefix").rstrip("\n")))
             strip(top)
-            drop_records(top)
-        overlay(project, top)
+            for folder in {top, place}:
+                drop_records(folder)
+        overlay(project, place)
         if tree == top:
-            restore(project, top)
+            restore(toplevel(project), top)
     except BaseException:  # an interrupt too
         discard(source, top, tree)
         raise
-    print((f"base: {base}\nhead: {commit}\n" if local else "") + f"tree: {tree}\nroot: {top}")
+    print((f"base: {base}\nhead: {commit}\n" if local else "") + f"tree: {tree}\nroot: {top}" + (f"\nproject: {place}" if place != top else ""))
     return 0
 
 

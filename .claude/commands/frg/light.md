@@ -18,8 +18,8 @@ The way of every task that `.claude/commands/_door.md` does not send elsewhere. 
 
 - **The plan file is the memory of the work**: `specs/<directory>/light-plan.md`. A fact, an answer, a departure or the outcome of a finding is written there when it comes, not at the end. Its **Next** line names the step to do; bring it up to date with every commit. The page is read whole again and again: one line each, and what is done and decides nothing more is cut to its outcome.
 - **Going on**, in a new session or after a compaction: read the plan file whole, `git status` and `git diff --stat <Base>`. From Step 3 on do what its **Before code** line says before anything else. Then read what the step at **Next** names. Nothing under Answers is asked again; uncommitted files of the plan's list are the interrupted step's, those under **Not mine** the user's.
-- **The context fills up**: Claude Code compacts by itself. Keep the page up to date and work on. Never ask for a compaction or a new session.
-- **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first), so what the user staged stays out. The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` first; its "Clean Start" comes before step 1, its "WIP Commit" with every commit, its "Isolation" with every check.
+- **The context fills up**: keep the page up to date and work on. Never ask for a compaction or a new session. Claude Code compacts by itself near the project's compaction window; where none is set, only far later. What the context guard then gives you for the user, you pass on once.
+- **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first), so what the user staged stays out. The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` → "Source Root" and "Clean Start" before step 1. Its "WIP Commit" goes with every commit and its "Isolation" with every check: the file of **Before code** holds both. It holds no other step: each is read in `_source-repo.md` where a step names it.
 - **Nothing is decided in silence.** `_task-forming.md` section 1 says what is asked and what is shown, at every step.
 - **`constitution.md`, `CLAUDE.md` and other rule documents** change only after the user's yes to the exact new words, asked in a message of its own, before the plan's approval is asked for. The approval of the plan is not that yes.
 - To the user you write as `.claude/rules/forge.md` → "Talking to the User" says.
@@ -47,7 +47,7 @@ Do `_task-forming.md` to its end, with the plan file as the record. The way is n
    - **What the user decides**, short: what is done and what it reaches, in which steps; what is not done, and what stays as it is today although the request touches it or its like changes; what is given up, and what is hard to undo; last the business rules, each word for word as in the plan, a changed or ended one with its words of today, or that there are none.
    - **Details** below, for whoever wants them: every assumption as a numbered list ("say the number to change one"); what gets no test; what only shows after delivery; new dependencies and kept copies, with the reason; findings you rejected, with the reason; a check that did not happen. An assumption that somebody will notice and that the user has not seen yet stands in the first part.
 
-   When the answer alters what is built, change the plan, have the two readers check that part ("Only: <the changed criteria and sections>") and show it again before a yes counts. A yes confirms a Task that is `not confirmed yet` too: write it there. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit; nothing is built.
+   A criterion, a limit, who has access or what is stored changes after the readers' check, whoever changed it: the two readers check that part ("Only: <the changed criteria and sections>"); none is needed for a change of looks alone, nor for a correction that only does what a reader's finding asked for. Every change is shown again before a yes counts. A yes confirms a Task that is `not confirmed yet` too: write it there. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit; nothing is built.
 
 ## Step 4: Build
 
@@ -58,7 +58,7 @@ For each step of the plan, one after the other; **Status** is `Approved by user`
 4. **The borders**: `python3 scripts/forge/light-step.py check specs/<directory>`; they are those of the approved plan. A file outside is needed for the agreed behaviour: name it under Departures, with the reason. It changes behaviour that nobody agreed to: ask, or take it back.
 5. Commit, and name the next step in **Next**.
 
-**The user changes the request** after the yes: commit what is done, write it under Answers, change the page, **Status** `Open`, commit it: the next yes draws new borders. The two readers check that part; no code before the yes to the difference.
+**The user changes the request** after the yes: commit what is done, write it under Answers, change the page, **Status** `Open`, commit it: the next yes draws new borders. The two readers check it as Step 3.6 says; no code before the yes to the difference.
 
 ## Step 5: The Final Review
 
@@ -67,7 +67,7 @@ Read `.claude/commands/_final-review.md` and run it whole, with the values of it
 - It is not true: say so with the `file:line` that shows it, also as a line in `reviews/accepted.md` (`_fix-findings.md` → "Outcomes in the Records").
 - **Ask**, or you would close it because the plan asks for it or is silent: `.claude/commands/_serious-defect.md`; the answer goes under Answers.
 
-Each gets its outcome under Findings.
+Each finding but Info, Low and Suggestion gets its line under Findings, with its id and its outcome: the close asks for it.
 
 **After every change from here on**, whatever its reason, also in Step 6, as often as there is one:
 1. Run Step 4's checks and borders for what changed, and look at it again in the running application when it shows there.

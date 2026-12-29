@@ -49,11 +49,11 @@ class TheCommand(unittest.TestCase):
         self.assertRegex(build, r"^\nFor each step of the plan, one after the other; \*\*Status\*\* is `Approved by user`:\n")
         self.assertIn("findings you rejected, with the reason; a check that did not happen", plan)
         self.assertIn("what stays as it is today although the request touches it", plan)
-        self.assertRegex(plan, r"When the answer alters what is built, change the plan, have the two readers check that part .* show it again before a yes counts")
+        self.assertRegex(plan, r"A criterion, a limit, who has access or what is stored changes after the readers' check, whoever changed it: the two readers check that part .*none is needed for a change of looks alone.* Every change is shown again before a yes counts")
 
     def test_a_request_changed_after_the_yes_needs_a_yes_to_the_difference(self):
         rule = next(line for line in LIGHT.splitlines() if "**The user changes the request**" in line)
-        self.assertRegex(rule, r"change the page, \*\*Status\*\* `Open`, commit it: .*two readers check that part; no code before the yes to the difference")
+        self.assertRegex(rule, r"change the page, \*\*Status\*\* `Open`, commit it: .*two readers check it as Step 3\.6 says; no code before the yes to the difference")
 
     def test_the_rules_are_read_before_code_in_every_session_and_step(self):
         """What must hold while building stands once, in the plan page; the start, a new session and a compaction pass there."""
@@ -72,6 +72,14 @@ class TheCommand(unittest.TestCase):
     def test_the_page_never_asks_the_user_for_a_compaction(self):
         self.assertIn("ever ask for a compaction or a new session", section(LIGHT, "What Holds to the End"))
         self.assertNotIn("/compact", LIGHT + PLAN + CLOSE)
+
+    def test_each_part_of_the_source_repository_steps_is_read_at_its_step(self):
+        """The rules file holds only what building needs."""
+        rule = next(line for line in LIGHT.splitlines() if line.startswith("- **Commits**"))
+        named = re.findall(r'"([^"]+)"', rule.split("_source-repo.md` →", 1)[1]) + re.findall(r'_source-repo\.md` → "([^"]+)"', CLOSE)
+        self.assertLessEqual({"Source Root", "Clean Start", "WIP Commit", "Isolation", "Squash", "Push"}, set(named))
+        steps = read(".claude", "commands", "_source-repo.md")
+        self.assertEqual([title for title in named if f"\n## {title}\n" not in steps], [])
 
     def test_the_users_own_work_stays_out(self):
         rule = next(line for line in LIGHT.splitlines() if line.startswith("- **Commits**"))
@@ -170,6 +178,7 @@ class TheCommand(unittest.TestCase):
         for sign in ("as often as there is one", "in the running application", "each write and each wait that it touches"):
             self.assertIn(sign, always)
         self.assertIn("run the final review once more", once)
+        self.assertIn("Each finding but Info, Low and Suggestion gets its line under Findings, with its id and its outcome", review)
 
     def test_the_report_leaves_nothing_out(self):
         self.assertIn("Read `.claude/commands/_light-close.md` and do it to its end", section(LIGHT, "Step 6: Close and Report"))
@@ -287,7 +296,7 @@ class FormingTheTask(unittest.TestCase):
         self.assertRegex(plan, r"that somebody will notice and that the user has not seen yet stands in the first part")
 
     def test_the_reviews_judge_by_the_confirmed_task(self):
-        for name in ("_final-review.md", "_intent-check.md", "_review-after-pr.md"):
+        for name in ("_final-review.md", "_intent-check.md"):
             self.assertIn("## Task", self.command(name), name)
 
 

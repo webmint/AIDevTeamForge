@@ -118,7 +118,7 @@ Records where each defect of this feature came from and which gate should have s
 
 Skip when `.claude/quality-profile.json` does not set `ratchets`.
 
-**Baselines**: run `python3 scripts/forge/ratchet.py check`; for each `LOWER`, `python3 scripts/forge/ratchet.py update <name>`. For each `GREW` that `review.md` lists as kept by the user's answer or as repetition in test files, write the new count into the baseline file by hand (no script raises one) and name the reason in the commit message; repetition that one shared helper would take out, as its finding says, is an open item too. Any other `GREW` keeps its baseline and is an open item. When any baseline changed, commit the baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
+**Baselines**: run `python3 scripts/forge/ratchet.py check --added-since <base>` (Phase 1 step 4; wrapper mode: the source's); for each `LOWER`, `python3 scripts/forge/ratchet.py update <name>`. For growth that `review.md` lists as kept by the user's answer or as repetition in test files, write the new count into the baseline file by hand (no script raises one) and name the reason in the commit message; repetition that one shared helper would take out, as its finding says, is an open item too. Other growth it lists keeps its baseline and is an open item. Commit a changed baseline file (the binding's `baselineFile`) by path: `git add [baselineFile] && git commit -m "[WIP] Ratchet baselines: [feature-name]"`.
 
 ## PHASE 2: Feature Documentation
 

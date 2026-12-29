@@ -643,6 +643,99 @@ class Squash(Case):
         self.finish("--base", "trunk")
         self.assertEqual(self.subjects(), ["feat(cart): cart", "[WIP] old spike", "base"])
 
+    def merged(self, subject="other work"):
+        """The integration branch moves on and is merged into the feature's branch."""
+        self.git("switch", "-q", "main")
+        self.write("other.txt", "theirs\n")
+        theirs = self.commit(subject)
+        self.git("switch", "-q", f"spec/{FEATURE}")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge main", "main")
+        return theirs
+
+    def test_what_a_merge_of_the_integration_branch_brought_in_stays_out(self):
+        for args in ((), ("--base",), ("--base", "--again"), ("--base", "--all"), ("--again",)):
+            with self.subTest(args=args):
+                self.setUp()
+                start = self.head()
+                self.work(1)
+                theirs = self.merged()
+                self.work(2)
+                tree = self.git("rev-parse", "HEAD^{tree}")
+                given = [part for arg in args for part in ((arg, start) if arg == "--base" else (arg,))]
+                status = self.status(*given)
+                self.assertIn(f"  base: {theirs}", status)
+                self.assertNotIn("other work", status)
+                self.finish(*given)
+                self.assertEqual(self.subjects(), ["feat(cart): cart", "other work", "base"])
+                self.assertEqual((self.git("rev-parse", "HEAD^"), self.git("rev-parse", "HEAD^{tree}")), (theirs, tree))
+
+    def test_a_merge_of_which_nobody_knows_whose_it_is_is_refused(self):
+        self.work(1)
+        keep = self.commit("by hand")
+        theirs = self.merged()
+        self.work(2)
+        head = self.head()
+        out = self.stop("squash", "workspace", "--feature", FEATURE, "--base", keep, "-m", "x", says="a merge after it brought in 1 commit(s) of the integration branch")
+        self.assertIn(f"run again with `--base {theirs[:10]}`", out)
+        self.assertEqual(self.head(), head)
+
+    def test_a_base_with_a_later_merge_is_refused_with_all_too(self):
+        self.work(1)
+        keep = self.commit("by hand")
+        self.merged()
+        self.work(2)
+        out = self.stop("squash", "workspace", "--feature", FEATURE, "--base", keep, "--all", "-m", "x", says="a merge after it brought in 1 commit(s)")
+        self.assertNotIn("--all", out)
+
+    def test_a_work_subject_of_somebody_else_on_the_integration_branch_opens_nothing(self):
+        start = self.head()
+        self.work(1)
+        self.git("switch", "-q", "main")
+        self.commit("[WIP] somebody else's")
+        self.git("switch", "-q", f"spec/{FEATURE}")
+        theirs = self.merged()
+        self.work(2)
+        for more in ((), ("--all",), ("--again",)):
+            out = self.stop("squash", "workspace", "--feature", FEATURE, "--base", start, *more, "-m", "x")
+            self.assertNotIn("or with `--all`", out)
+        self.finish("--base", theirs)
+        self.assertEqual(self.subjects(), ["feat(cart): cart", "other work", "[WIP] somebody else's", "base"])
+
+    def test_two_integration_branches_merged_are_never_folded_in(self):
+        self.git("switch", "-q", "-c", "develop", "main")
+        self.commit("of develop")
+        self.git("switch", "-q", f"spec/{FEATURE}")
+        self.write(".claude/quality-profile.json", json.dumps({"integrationRef": "develop"}))
+        self.work(1)
+        self.git("merge", "-q", "--no-ff", "-m", "Merge develop", "develop")
+        self.merged()
+        self.work(2)
+        head = self.head()
+        for more in ((), ("--base", "main~1"), ("--base", "main"), ("--again",), ("--all",)):
+            out = self.stop("squash", "workspace", "--feature", FEATURE, *more, "-m", "x")
+            self.assertNotIn("`--all`", out, more)
+            self.assertIn("no base leaves them all out", out)
+        self.assertEqual(self.head(), head)
+
+    def test_all_reasons_of_a_refusal_come_at_once(self):
+        self.git("switch", "-q", "-c", "trunk", "main")
+        self.commit("[WIP] old spike")
+        self.git("switch", "-q", "-c", "both")
+        first = self.commit("[checkpoint] Pre-task 1: other")
+        self.work(1)
+        self.record("PROJ-6-other", first)
+        self.work(2)
+        self.write("staged.txt", "x\n")
+        self.git("add", "staged.txt")
+        self.write(f"specs/{FEATURE}/light-plan.md", "# a\n**Status**: Complete\n")
+        os.rename(os.path.join(self.root, "specs", FEATURE, "tasks"), os.path.join(self.tmp, "tasks"))
+        head = self.head()
+        for call in (("squash", "workspace", "-m", "x"), ("status",)):
+            out = self.stop(*call, "--feature", FEATURE, says="staged changes: staged.txt")
+            for reason in ("on `trunk` too", "specs/PROJ-6-other", "there is no review.md", "no check has passed"):
+                self.assertEqual(out.count(reason), 1, reason + out)
+        self.assertEqual(self.head(), head)
+
     def test_a_force_pushed_base_branch_leaves_its_old_commits_out(self):
         remote = os.path.join(self.tmp, "remote")
         self.git("init", "-q", "--bare", remote, repo=self.tmp)
@@ -771,6 +864,61 @@ class WrapperSquash(Case):
         self.assertIn(f"source: squash: 1 commit(s) to squash on `feature/PROJ-7`\n  base: {self.fork}", out)
         self.ok("squash", "source", "--feature", FEATURE, "-m", "[PROJ-7] - Total")
         self.assertEqual(self.subjects()[:2], ["[PROJ-7] - Total", "release"])
+
+    def test_earlier_commits_of_the_client_before_a_merge_are_asked_about(self):
+        """Without the merge the base moves up behind them; with it one commit cannot leave them out."""
+        self.git("push", "-q", "origin", "develop")
+        self.git("remote", "set-head", "origin", "develop")
+        self.git("switch", "-q", "-c", "feature/PROJ-7")
+        self.write("src/early.ts", "x\n")
+        self.commit("the client's early work")
+        self.write("src/total.ts", "x\n")
+        self.commit("[WIP] Task 1: t \u2014 complete")
+        self.commit("[WIP] Task 1: t \u2014 complete", self.root)
+        self.git("switch", "-q", "develop")
+        self.write("src/other.ts", "x\n")
+        theirs = self.commit("a colleague's")
+        self.git("push", "-q", "origin", "develop")
+        self.git("switch", "-q", "feature/PROJ-7")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge develop", "develop")
+        head = self.head()
+        out = self.stop("squash", "source", "--feature", FEATURE, "-m", "x", says="the client's early work")
+        self.assertIn(f"run again with `--source-base {theirs[:10]} --all`", out)
+        self.assertIn("No: leave the commits as they are, with `--source-base HEAD`.", out)
+        self.assertNotIn("a colleague's", out)
+        self.assertEqual(self.head(), head)
+        self.ok("squash", "source", "--feature", FEATURE, "--source-base", theirs[:10], "--all", "-m", "x")
+        self.assertEqual(self.subjects()[:2], ["x", "a colleague's"])
+
+    def test_all_is_not_offered_when_an_unpushed_integration_branch_was_merged(self):
+        self.git("push", "-q", "origin", "develop")
+        self.git("remote", "set-head", "origin", "develop")
+        self.git("switch", "-q", "-c", "feature/PROJ-7")
+        self.commit("the client's early work")
+        self.commit("[WIP] Task 1: t \u2014 complete")
+        self.commit("[WIP] Task 1: t \u2014 complete", self.root)
+        self.git("switch", "-q", "develop")
+        self.commit("pushed")
+        self.git("push", "-q", "origin", "develop")
+        self.commit("a colleague's, not pushed")
+        self.git("switch", "-q", "feature/PROJ-7")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge develop", "develop")
+        out = self.stop("squash", "source", "--feature", FEATURE, "-m", "x", says="the client's early work")
+        self.assertNotIn("--all", out)
+
+    def test_fixes_and_a_merge_after_the_squash_become_one_commit_again(self):
+        self.build()
+        self.ok("squash", "source", "--feature", FEATURE, "-m", "[PROJ-7] - Total")
+        self.git("switch", "-q", "develop")
+        self.write("src/other.ts", "x\n")
+        self.commit("a colleague's")
+        self.git("push", "-q", "origin", "develop")
+        self.git("switch", "-q", "feature/PROJ-7")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge develop", "develop")
+        self.write("src/total.ts", "y\n")
+        self.commit("[WIP] Light: a repair")
+        self.ok("squash", "source", "--feature", FEATURE, "--again", "-m", "[PROJ-7] - Total")
+        self.assertEqual(self.subjects()[:3], ["[PROJ-7] - Total", "a colleague's", "release"])
 
     def test_without_a_remote_the_first_tasks_checkpoint_is_the_base(self):
         self.build(push=False)

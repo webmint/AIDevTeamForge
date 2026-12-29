@@ -216,7 +216,7 @@ class RepetitionInTests(unittest.TestCase):
 
     def test_no_grown_baseline_is_left_unreported(self):
         rule = line(command("frg/finalize.md"), "**Baselines**")
-        for sign in ("as repetition in test files, write the new count", "that one shared helper would take out, as its finding says, is an open item too", "Any other `GREW` keeps its baseline and is an open item"):
+        for sign in ("as repetition in test files, write the new count", "that one shared helper would take out, as its finding says, is an open item too", "Other growth it lists keeps its baseline and is an open item"):
             self.assertIn(sign, rule)
         self.assertIn("with whether one shared helper takes it out", command("_final-review.md"))
         self.assertIn("made a ratchet grow and one shared helper takes it out", line(command("_review-report.md"), "- **Fix now**"))

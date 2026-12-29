@@ -15,7 +15,8 @@ lower-case letter followed by a capital) and has at least 5 characters. A schema
 Which blocks are listed: in each file the change touched (outside `specs/` and `.claude/`), every comment block
 (`comment_lint.comment_blocks`, SQL `COMMENT ON ... IS '...'` strings included) and every paragraph of a Markdown file
 that names a changed definition of ANOTHER file. A block that names only its own file's definitions is left to the
-per-task review. Documents the change did not touch are not listed. A text kept in several files (a schema file and
+per-task review. Documents the change did not touch are not listed. In a wrapper project the documents of the workspace that
+the work changed are read too (`<path>:<line> (workspace)`): they are in another repository than the code. A text kept in several files (a schema file and
 the migration that applies it) is listed once, outside a migrations directory when possible, naming the other places.
 
 Usage:
@@ -26,7 +27,8 @@ source root, as in comment_lint.py. The change is the working tree against the b
 `--head` (`/frg:review-pr`, whose working tree is not the pull request) it is `<base>..<head>`, files read at the head.
 
 Output: per block `<path>:<line>: names <name> (<file>), ...`, then the block's text indented by four spaces; last a
-line `comment-claims: <n> blocks in <m> files; <k> changed definitions`. Exit 0, or 2 on a usage or git error.
+line `comment-claims: <n> blocks in <m> files; <k> changed definitions`, in a wrapper project with the number of the
+workspace's documents that were read. Exit 0, or 2 on a usage or git error.
 """
 from __future__ import annotations
 
@@ -149,8 +151,16 @@ def content(repo: str, path: str, head: str | None) -> str | None:
     return read(full) if os.path.isfile(full) else None
 
 
-def claims(repo: str, base: str, head: str | None = None) -> Tuple[List[Tuple[str, int, List[Tuple[str, str]], str]], int]:
-    """(listed blocks as (path, line, [(name, defining file)], text), number of changed definitions)."""
+def workspace_documents(workspace: str, repo: str, base: str) -> List[str]:
+    """The documents of the workspace of a wrapper project that differ from where the work started."""
+    since = quality_profile.workspace_base(workspace, base)
+    root = os.path.relpath(repo, workspace).replace(os.sep, "/") + "/"
+    return [path for path in changed_files(workspace, since) if comment_lint.extension(path) == "md" and not path.startswith(root)]
+
+
+def claims(repo: str, base: str, head: str | None = None, documents: Tuple[str, List[str]] = ("", [])) -> Tuple[List[Tuple[str, int, List[Tuple[str, str]], str]], int]:
+    """(listed blocks as (path, line, [(name, defining file)], text), number of changed definitions). `documents`: the
+    workspace and its changed documents, listed with the line as `<line> (workspace)`."""
     defined = changed_definitions(repo, base, head)
     listed = []
     for path in changed_files(repo, base, head):
@@ -165,6 +175,11 @@ def claims(repo: str, base: str, head: str | None = None) -> Tuple[List[Tuple[st
                     named.append((name, elsewhere[0]))
             if named:
                 listed.append((path, line, named, text))
+    for path in documents[1]:
+        for line, text in file_blocks(path, content(documents[0], path, None) or ""):
+            named = [(name, min(defined[name], key=lambda f: ("migration" in f, f))) for name in sorted(set(IDENT.findall(text))) if name in defined]
+            if named:
+                listed.append((path, f"{line} (workspace)", named, text))
     return merge_copies(listed), len(defined)
 
 
@@ -176,11 +191,11 @@ def merge_copies(listed):
         groups.setdefault(re.sub(r"\s+", " ", entry[3]).strip(), []).append(entry)
     out = []
     for entries in groups.values():
-        entries.sort(key=lambda e: ("migration" in e[0], e[0], e[1]))
+        entries.sort(key=lambda e: ("migration" in e[0], e[0], str(e[1])))
         path, line, named, text = entries[0]
         also = [f"{p}:{n}" for p, n, _named, _t in entries[1:]]
         out.append((path, line, named + ([("same text also in", ", ".join(also))] if also else []), text))
-    return sorted(out, key=lambda e: (e[0], e[1]))
+    return sorted(out, key=lambda e: (e[0], int(str(e[1]).split()[0])))
 
 
 def main(argv: List[str] | None = None) -> int:
@@ -193,10 +208,12 @@ def main(argv: List[str] | None = None) -> int:
     except SystemExit as exc:
         return 2 if exc.code else 0
     try:
-        repo, base, _workspace = comment_lint._resolve(args.base, args.profile, args.head)
+        repo, base, workspace = comment_lint._resolve(args.base, args.profile, args.head)
         if args.head:
             git_read.text(repo, "rev-parse", "--verify", args.head + "^{commit}")
-        listed, count = claims(repo, base, args.head)
+        wrapper = not args.head and os.path.normpath(repo) != os.path.normpath(workspace) and git_read.try_text(workspace, "rev-parse", "HEAD") is not None
+        documents = workspace_documents(workspace, repo, base) if wrapper else []
+        listed, count = claims(repo, base, args.head, (workspace, documents))
     except (comment_lint.LintError, git_read.GitError, quality_profile.ProfileError) as exc:
         print("comment-claims: not checked, see the error")  # on stdout too: no output would read as a clean result
         print(f"comment-claims: {exc}", file=sys.stderr)
@@ -207,7 +224,8 @@ def main(argv: List[str] | None = None) -> int:
         print(f"{path}:{line}: names " + ", ".join(names) + (f"; same text also in {also[0]}" if also else ""))
         print("\n".join("    " + row for row in text.split("\n")))
     files = len({path for path, _l, _n, _t in listed})
-    print(f"comment-claims: {len(listed)} blocks in {files} files; {count} changed definitions")
+    print(f"comment-claims: {len(listed)} blocks in {files} files; {count} changed definitions"
+          + (f"; {len(documents)} changed documents of the workspace read" if wrapper else ""))
     return 0
 
 

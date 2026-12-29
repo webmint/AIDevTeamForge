@@ -5,6 +5,47 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.88.0] - 2026-12-29
+
+A light task no longer grows without anybody saying so, and its checks no longer blame it for what was there before. The final review and the independent review raise fewer findings about points that are settled.
+
+**Known limits**
+- Run live once: a small light task in a sample wrapper project, from the request to the close and the independent review. Old counts stayed warnings and were dropped, the missing clone tool was named as not measured, and the review raised none of the settled answers again. The independent review was started by hand there, because the sample's context stop was set too low. Not run live: the full path, a project in a subfolder, a merge of the integration branch during a task.
+- The independent review gets the user's answers, but not the text of findings of the final review that were left: it may name one of these again.
+- In a project whose ratchets have no `locationsCommand`, growth can only be shown as a Warning to look at, never as a finding by itself.
+- A light task is still never stopped for its size. Without a compaction window it only tells you.
+- In a project that is a subfolder of its repository, a feature begun before the update gets no independent review: the older version would show the reviewers the feature's own spec and reports. You are told so.
+- The independent review runs by the rules of the commit the feature started from: for a feature begun before the update, the older version gets your answers with one sentence on what is settled, and has no rule of its own for them.
+
+### Added
+- **Growth is held against the change, not against an old number**: `ratchet.py check --added-since <commit>`. `GREW` is Critical: a counted place lies on a line that the change added, or the baseline was measured at the commit the change started from. `ABOVE BASELINE` is a Warning that the review settles at once by looking at what the change added, removed or made longer. Every command that judges a change uses it.
+- **The independent review gets your decisions**: before a push it receives your answers and the copies that the plan keeps or calls no copy. A finding that only wants one of them otherwise is not raised; a defect that your answer did not foresee is. `review-request.py` puts this together; nothing in a pasted ticket passes for an answer.
+- **No finding without an outcome**: the close of a light task names each finding of the final review, but Info, Low and Suggestion, that has no line in the plan, and refuses the squash until it has one.
+- `update.sh` names the ratchets without a `locationsCommand`, once.
+
+### Changed
+- **The context guard tells the truth without a compaction window**: a light task is told that Claude Code may let the session grow far beyond the present size, and gives you once the line that sets a window. `update.sh` suggests the window also beside `FORGE_CONTEXT_WARN` or `FORGE_CONTEXT_STOP`, at which a light task does not stop.
+- A check that cannot run says `NOT MEASURED` with the reason. It is no finding and stands under "Checks not run".
+- The plan of a light task is checked again when a criterion, a limit, access or stored data changes, whoever changed it; not for a change of looks alone or a correction that a reader asked for.
+- On the light path the new exports and the copy groups that Forge's scripts list are checked in one place of the final review instead of two; the code review still looks for any other code that does what existing code does. The review's agents run no Forge checks of their own.
+- The rules file of a light task in a wrapper project holds only the steps in the source repository that building needs.
+- A test does not check the exact wording of text that comes out differently each time.
+- When the squash is refused, all reasons are named at once.
+- Template version: 1.87.0 → 1.88.0
+
+### Fixed
+- `gate.sh` always prints the lines of `ratchet.py` that are not `ok`; a warning in a check that passed was not shown.
+- "No check has passed" names the log folder that was read and whether `FORGE_LOG_DIR` is set.
+- Wrapper projects: `project-docs.py rules --base` accepts a commit of the source repository, and a change of the wrapper's documents is no longer measured as 0 files.
+- `light-step.py` no longer fails before the plan has its list of files.
+- After a merge of the integration branch the squash no longer counts the merged commits as the task's.
+- The independent review and `/frg:review-pr` work in a project that is a subfolder of its repository: the author's spec and reports were left in the reviewers' checkout there. The cost of such a review is counted too.
+
+### For existing projects
+- **Add `"autoCompactWindow": 285000` to the project's `.claude/settings.json` and commit it**, when it is not there. It holds for this project only and reaches every worktree. Tried live: it wins over your own value for the model, and compaction came about 33k tokens below it. `update.sh` suggests it and never writes it.
+- Give each ratchet in `.claude/quality-profile.json` a `locationsCommand` that prints one `<file>:<line>` per counted place.
+- When the rules file of a light task is large, run `/frg:constitute applies-to`: sections of the constitution that say which folders they are for are read only there.
+
 ## [1.87.0] - 2026-12-28
 
 `/frg:review-pr` now also looks for bugs, has its findings checked by a fresh agent, and blocks only for a proven defect. Until now it could block for a breach of a comment rule and rate a real regression as a Warning.

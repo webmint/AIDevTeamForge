@@ -8,7 +8,11 @@ project binding `.claude/quality-profile.json` (`ratchets`, `baselineFile`); thi
 command may run any tool the project uses, e.g. a clone detector such as jscpd or a lint run counted by a filter.
 
 Usage:
-  python3 scripts/forge/ratchet.py check  [name ...] [--profile <path>]   # exit 1 on growth, a missing baseline or a failed command
+  python3 scripts/forge/ratchet.py check  [name ...] [--added-since <rev>] [--profile <path>]
+      # exit 1 on growth, a missing baseline or a command that cannot run. --added-since: the commit the work started from
+      # (in a wrapper project one of the source repository). A count above its baseline is then the work's own growth
+      # for certain when a counted place (`locationsCommand`) lies on a line added since <rev>, untracked files whole, or when
+      # the baseline was measured at <rev>; otherwise somebody has to look. Without it every count above its baseline is `GREW`
   python3 scripts/forge/ratchet.py update [name ...] [--profile <path>]   # lower baselines; set missing ones; never raises one
   python3 scripts/forge/ratchet.py rebase [--profile <path>]
       # wrapper projects: the baselines live in the wrapper, so other people's merges into the source repository move
@@ -30,8 +34,17 @@ Usage:
 
 Output, one line per ratchet: `<name>=<count> (baseline <n>, delta <d>)` plus `ok`, `LOWER` (commit the new baseline with
 `update`) or `GREW`. Raising a baseline is a reviewed edit of the baseline file, never an `update`.
+With --added-since a count above its baseline is one of three:
+  `GREW on added lines: <file>:<line>, ...`            exit 1
+  `GREW since the base, where the baseline was measured; ...`  exit 1: `sourceSha` of the baseline file is <rev>
+  `ABOVE BASELINE, none of the counted places on added lines; ...` or `ABOVE BASELINE, place not known (<why>); ...`
+      exit 0, and somebody has to look: a function that got longer is reported at its first line, a removed use elsewhere
+A `locationsCommand` has to print every counted place, one a line: `<file>:<line>`, `<file>(<line>,<column>)`, `<file> <line>` or
+the rows of count-tools.py. A line counts as read when each file it names is found in the source root.
+`<name>=NOT MEASURED: <reason>` stands for a command that cannot run: exit 1, since nothing was checked, but no growth. The
+other ratchets are measured all the same; `copies` says it too.
 When `ratchets` is unset (`[]` or absent), every mode prints one line saying so and exits 0 (the manual form).
-Exit codes: 0 all ratchets hold, or `ratchets` unset; 1 a ratchet failed; 2 the profile (invalid) or the
+Exit codes: 0 all ratchets hold, or `ratchets` unset; 1 a ratchet failed or was not measured; 2 the profile (invalid) or the
 baseline file is unusable. A missing binding file counts as every key unset: one line (`no .claude/quality-profile.json; run python3
 scripts/forge/quality_profile.py init`) and exit 0.
 """
@@ -40,8 +53,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
+from typing import Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import git_read  # noqa: E402  (sibling module; path set above)
@@ -52,6 +67,11 @@ COMMAND_TIMEOUT_SECONDS = 600
 STRUCTURE_HEADING = "## Structure"
 TABLE_HEADER = "| Ratchet | Count | Baseline | Previous audit | Trend |"
 DEFAULT_LOCATIONS = 20
+SHOWN = 20  # places in a `GREW` line
+# The rows of count-tools.py: `<lines> [<similarity>] <file> <start> <file> <start>`.
+PAIR_ROW = re.compile(r"(\d+)(?: \d+(?:\.\d+)?)? (\S.*?) (\d+) (\S.*?) (\d+)$")
+PLACE = re.compile(r"([^\s:]*[./][^\s:]*?)(?::(\d+)(?:-(\d+))?|\((\d+)(?:,\d+)*\))(?!\w)")
+WHOLE_NAME = re.compile(r"(?:\d+ )?(\S.*?)(?::(\d+)(?:-(\d+))?(?!\w)|\((\d+)(?:,\d+)*\)| (\d+)(?=\s|$))")  # a path with spaces or brackets
 
 
 class RatchetError(Exception):
@@ -102,6 +122,16 @@ def read_baselines(path: str) -> dict[str, int]:
     return dict(values)
 
 
+def read_stamp(path: str) -> str:
+    """The commit at which `rebase` measured the baselines, "" when the file names none."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            value = json.load(handle).get("sourceSha")
+    except FileNotFoundError:
+        return ""
+    return value if isinstance(value, str) else ""
+
+
 def write_baselines(path: str, baselines: dict[str, int], stamp: dict[str, str] | None = None) -> None:
     """Write the baselines sorted by name so a diff shows only real changes; what else the file holds stays."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -120,6 +150,8 @@ def output_lines(kind: str, command: str, repo: str) -> list[str]:
                             errors="replace", timeout=COMMAND_TIMEOUT_SECONDS, check=False)
     if result.returncode != 0:
         tail = (result.stderr or result.stdout).strip().splitlines()[-3:]
+        if result.returncode == 127:  # the shell's own code for it
+            raise RatchetError(f"a tool of the {kind} command is not installed or not on the PATH (exit 127): {command}: {' | '.join(tail)}")
         raise RatchetError(f"{kind} command failed (exit {result.returncode}): {command}: {' | '.join(tail)}")
     return [line.rstrip() for line in result.stdout.splitlines() if line.strip()]
 
@@ -134,6 +166,98 @@ def measure(command: str, repo: str) -> int:
     if count < 0:
         raise RatchetError(f"count command printed a negative number, which is no count: {command}: {count}")
     return count
+
+
+def not_measured(name: str, exc: Exception) -> str:
+    """The line for a ratchet whose command cannot run."""
+    return (f"{name}=NOT MEASURED: {exc}. This is no pass, and no growth is shown: put the tool or the command right and run it again, or name "
+            "it as a check that did not run")
+
+
+def places(line: str, files: Callable[[str, bool], list[str]]) -> list[tuple[list[str], int, int]] | None:
+    """(the files a name stands for, first line, last line) of each place a line of a `locationsCommand` names; None when it
+    names none, or one whose file `files(name, loose)` does not find. `loose`: the name may be one from a folder below."""
+    row, group = PAIR_ROW.match(line), parse_group(line)
+    if row:
+        size = max(int(row.group(1)), 1)
+        named = [(files(row.group(at), True), int(row.group(at + 1)), int(row.group(at + 1)) + size - 1) for at in (2, 4)]
+    elif group:
+        named = [(files(name, True), first, last) for name, first, last in group[2]]
+    else:
+        named, whole = [], WHOLE_NAME.match(line)
+        found = files(whole.group(1), True) if whole else []
+        if found:
+            first = int(whole.group(2) or whole.group(4) or whole.group(5))
+            named, line = [(found, first, int(whole.group(3) or first))], line[whole.end():]
+        named += [(files(name, False), int(start or one), int(end or start or one)) for name, start, end, one in PLACE.findall(line)]
+    return named if named and all(place[0] for place in named) else None
+
+
+def finder(source: str, repo: str) -> Callable[[str, bool], list[str]]:
+    """What `places` asks: the files of the source root that a name stands for."""
+    known: dict[str, list[str]] = {}
+    for path in dict.fromkeys(git_read.paths(source, "ls-files") + git_read.untracked(source)):
+        known.setdefault(path.rsplit("/", 1)[-1], []).append(path)
+
+    def files(name: str, loose: bool) -> list[str]:
+        if os.path.isabs(name):
+            name = os.path.relpath(os.path.realpath(name), os.path.realpath(source))
+        path = quality_profile.source_path(os.path.normpath(name), repo)
+        if path.startswith(".."):
+            return []
+        same = known.get(path.rsplit("/", 1)[-1], [])
+        if path in same or os.path.isfile(os.path.join(source, path)):
+            return [path]
+        return [one for one in same if one.endswith("/" + path)] if loose else []
+    return files
+
+
+def added_since(source: str, base: str) -> dict[str, set[int]]:
+    """Every file with lines added since `base` -> their numbers; of a moved file only what changed in it."""
+    added = {path: set(lines) for path, lines in git_read.added(source, base).lines.items() if lines}
+    options = ("diff", "-M", "--diff-filter=R", "--relative", "--no-color", "--no-ext-diff", "--no-textconv")
+    names = git_read.text(source, *options, "--name-status", "-z", base).split("\0")
+    for old, new in zip(names[1::3], names[2::3]):
+        hunks = re.findall(r"(?m)^@@ -\S+ \+(\d+)(?:,(\d+))? @@", git_read.text(source, *options, "--unified=0", base, "--", old, new))
+        added[new] = {number for first, count in hunks for number in range(int(first), int(first) + int(count or 1))}
+    return added
+
+
+def on_added_lines(entry: dict, repo: str, files: Callable[[str, bool], list[str]], added: dict[str, set[int]]) -> tuple[list[str], str]:
+    """(the counted places of a ratchet that lie on added lines, why not every place is known; "" when all are)."""
+    command = entry.get("locationsCommand")
+    if not command:
+        return [], "no locationsCommand"
+    try:
+        lines = output_lines("locations", command, repo)
+    except (RatchetError, subprocess.TimeoutExpired) as exc:
+        return [], str(exc)
+    hits: list[str] = []
+    unread = 0
+    for line in lines:
+        found = places(line.strip(), files)
+        unread += found is None
+        for names, first, last in found or []:
+            for name in names:
+                number = min((n for n in added.get(name, ()) if first <= n <= last), default=0)
+                if number:
+                    hits.append(f"{name}:{number}")
+    why = "the locationsCommand prints nothing" if not lines else \
+        f"{unread} of {len(lines)} lines of the locationsCommand name no line of a file in the source root" if unread else ""
+    return list(dict.fromkeys(hits)), why
+
+
+def above(hits: list[str], why: str, at_base: bool, stamp: str) -> tuple[str, bool]:
+    """(what to say about a count above its baseline, whether the work since the base made it grow). Growth can lie away from
+    every added line (a function that got longer, a use that was removed), so no place there proves nothing."""
+    if hits:
+        return f"GREW on added lines: {', '.join(hits[:SHOWN])}" + (f" and {len(hits) - SHOWN} more" if len(hits) > SHOWN else ""), True
+    where = f"place not known ({why})" if why else "none of the counted places on added lines"
+    look = "look at the added lines, and at what the change removed or made longer"
+    if at_base:
+        return f"GREW since the base, where the baseline was measured; {where}: {look}", True
+    age = f"the baseline was measured at another commit ({stamp[:10]})" if stamp else "at which commit the baseline was measured is not known"
+    return f"ABOVE BASELINE, {where}; {age}: {look}", False
 
 
 def previous_counts(report_text: str) -> dict[str, int]:
@@ -229,8 +353,9 @@ def report(names: list[str], profile_path: str, previous_path: str | None, top: 
     return 1 if failed else 0
 
 
-def run(mode: str, names: list[str], profile_path: str) -> int:
-    """Check or update the selected ratchets (all when `names` is empty); return the process exit code."""
+def run(mode: str, names: list[str], profile_path: str, since: str | None = None) -> int:
+    """Check or update the selected ratchets (all when `names` is empty); return the process exit code. `since`: check only,
+    the commit the work started from."""
     try:
         loaded = configured_ratchets(profile_path)
         if loaded is None:
@@ -240,6 +365,11 @@ def run(mode: str, names: list[str], profile_path: str) -> int:
         repo = repo_of(profile_path)
         baseline_path = os.path.join(repo, baseline_file)
         baselines = read_baselines(baseline_path)
+        source = quality_profile.source_root(repo)
+        base = (git_read.try_text(source, "rev-parse", "--verify", "--quiet", f"{since}^{{commit}}") or "").strip() if since else ""
+        if since and not base:
+            raise RatchetError(f"--added-since {since} is no commit of {source}: give the one the work started from in that repository")
+        stamp = read_stamp(baseline_path) if since else ""
     except quality_profile.MissingProfile:
         print(f"ratchet: {quality_profile.MISSING}")
         return 0
@@ -255,6 +385,8 @@ def run(mode: str, names: list[str], profile_path: str) -> int:
 
     failed = False
     changed = False
+    added: dict[str, set[int]] | None = None  # read once, and only when a count is above its baseline
+    at_base = bool(stamp) and (git_read.try_text(source, "rev-parse", "--verify", "--quiet", f"{stamp}^{{commit}}") or "").strip() == base
     for entry in ratchets:
         name = entry["name"]
         if names and name not in names:
@@ -262,7 +394,7 @@ def run(mode: str, names: list[str], profile_path: str) -> int:
         try:
             count = measure(entry["countCommand"], repo)
         except (RatchetError, subprocess.TimeoutExpired) as exc:
-            print(f"{name}=ERROR {exc}")
+            print(not_measured(name, exc))
             failed = True
             continue
         baseline = baselines.get(name)
@@ -276,7 +408,17 @@ def run(mode: str, names: list[str], profile_path: str) -> int:
                 failed = True
             continue
         delta = count - baseline
-        if delta > 0:
+        if delta > 0 and since:
+            if added is None:
+                try:
+                    added, files = added_since(source, base), finder(source, repo)
+                except git_read.GitError as exc:
+                    print(f"ratchet: {exc}", file=sys.stderr)
+                    return 2
+            said, grew = above(*on_added_lines(entry, repo, files, added), at_base, stamp)
+            print(f"{name}={count} (baseline {baseline}, delta +{delta}) {said}")
+            failed = failed or grew
+        elif delta > 0:
             print(f"{name}={count} (baseline {baseline}, delta +{delta}) GREW")
             failed = True
         elif delta < 0:
@@ -405,12 +547,14 @@ def copies(names: list[str], profile_path: str, files: list[str], minimum: int, 
         return 2
     added_cache: dict[str, set[int]] = {}
     listed = 0
+    missed: list[str] = []
     for entry in selected:
         try:
             lines = output_lines("groups", entry["groupsCommand"], repo)
         except (RatchetError, subprocess.TimeoutExpired) as exc:
-            print(f"{entry['name']}=ERROR {exc}")
-            return 1
+            print(not_measured(entry["name"], exc))
+            missed.append(entry["name"])
+            continue
         for line in lines:
             group = parse_group(line)
             if group is None or group[0] < minimum:
@@ -438,8 +582,9 @@ def copies(names: list[str], profile_path: str, files: list[str], minimum: int, 
             print(f"{entry['name']} copies={group[0]} lines={group[1]}{marker} "
                   + " ".join(f"{n}:{a}-{b}" for n, a, b in group[2]))
     scope = f"; lines added since {since}" if since else ""
-    print(f"copies: {listed} group(s) with >= {minimum} copies in the {len(wanted)} given file(s){scope}")
-    return 1 if fail and listed else 0
+    print(f"copies: {listed} group(s) with >= {minimum} copies in the {len(wanted)} given file(s){scope}"
+          + (f"; not measured: {', '.join(missed)}" if missed else ""))
+    return 1 if missed or fail and listed else 0
 
 
 def main(argv: list[str]) -> int:
@@ -451,15 +596,20 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--locations", type=int, default=DEFAULT_LOCATIONS, help="report: locations shown per ratchet")
     parser.add_argument("--files", nargs="+", default=[], help="copies: the files a plan or a diff touches")
     parser.add_argument("--min-copies", type=int, default=2, help="copies: the smallest group listed (default 2)")
-    parser.add_argument("--added-since", help="copies: keep the groups whose copy in a given file has lines added since this revision")
+    parser.add_argument("--added-since", help="check: hold a count above its baseline against the lines added since this revision; "
+                        "copies: keep the groups whose copy in a given file has lines added since it")
     parser.add_argument("--fail", action="store_true", help="copies: exit 1 when any group is listed")
     args = parser.parse_args(argv)
     if args.mode == "copies":
         if not args.files:
             parser.error("copies needs --files")
         return copies(args.names, args.profile, args.files, max(args.min_copies, 2), args.added_since, args.fail)
-    if args.files or args.added_since or args.fail:
-        parser.error("--files, --added-since and --fail are valid only with copies")
+    if args.files or args.fail:
+        parser.error("--files and --fail are valid only with copies")
+    if args.added_since is not None and args.mode != "check":
+        parser.error("--added-since is valid only with check and copies")
+    if args.added_since == "":  # a variable that is empty, not an option left out
+        parser.error("--added-since needs a commit")
     if args.mode == "report":
         return report(args.names, args.profile, args.previous, max(args.locations, 0))
     if args.previous:
@@ -468,7 +618,7 @@ def main(argv: list[str]) -> int:
         if args.names:
             parser.error("rebase takes every ratchet")
         return rebase(args.profile)
-    return run(args.mode, args.names, args.profile)
+    return run(args.mode, args.names, args.profile, args.added_since)
 
 
 if __name__ == "__main__":
