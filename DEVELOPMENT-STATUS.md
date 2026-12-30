@@ -95,7 +95,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Reviews and evidence: `task-review.py` records the code review of a task or a fix, `check-task-evidence.py` asks for it at the end of a feature.
 - Project documents: `project-docs.py` finds the document that covers a file, says where a new one goes, lists deleted ones, checks and stamps documents, and compares their confirmed business rules with the words the user approved; `rule_text.py` reads the sentences for it.
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project; a light task or a fix without its review and checks is refused.
-- Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review; `review-request.py` prints the user's words and answers for the independent one.
+- Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review; `review-request.py` prints the user's words and answers, the business rules agreed for the change and the documents read in their old form for the independent one.
 - Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
@@ -110,7 +110,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `context-guard.py` has the session write its state into files from 212k tokens on (85 % of a 250k window) when a compaction window is set; without one, or with compaction switched off, it warns at 187k and stops at 212k.
 - `task-review-guard.py` refuses a task's completing commit without a review of its final code, and a light task's commit of code before the user's yes.
 - `push-guard.py` limits pushes in autonomous mode; when it fails there, the command is refused.
-- `nested-wait-guard.py`, the hand-back guard, refuses an agent that a runner starts in the background, and a runner's hand-back while a background command of its own runs.
+- `nested-wait-guard.py`, the hand-back guard, refuses an agent that a runner starts in the background, and a runner's hand-back while an agent or a background command of its own runs; a command that only waits does not count.
 - `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
 - `rules-inject.py` gives writing and reviewing agents the rules of the constitution and of the area documents for their files when they start.

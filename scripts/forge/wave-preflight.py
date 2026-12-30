@@ -24,11 +24,11 @@ Advisory only: it also lists `sleep` processes and `until`/`while ... sleep` she
 (default 15) whose working directory is inside the worktree, as `warning: stale wait: pid <pid> age <age> cwd <dir>:
 <command>`. It cannot tell an orphan from the bounded wait of a runner that is still alive, so it warns, never changes
 the exit code, and never kills anything. When `ps` is unavailable the check is skipped with one line saying so.
-Tree state cannot show a background shell that is still running but has not touched the tree yet. For that, pass the
-runner that just returned with `--runner <agent-id|transcript>` (repeatable): its transcript is replayed by
-`scripts/forge/nested-pending.py` (the background shells it launched, and, recursively, those of the agents it had in the
-background), and each one with no final completion notification becomes a problem line
-`runner <id>: nested work still pending: <item>`. Only ids, tool names and timestamps are printed.
+Tree state cannot show nested work that is still running but has not touched the tree yet. For that, pass the runner that
+just returned with `--runner <agent-id|transcript>` (repeatable): its transcript is replayed by
+`scripts/forge/nested-pending.py` (the agents and background shells it launched, and, recursively, those of the agents it
+had in the background), and each one that has not ended becomes a problem line
+`runner <id>: nested work still pending: <item>`. Only ids, kinds, types and timestamps are printed.
 
 Prints `ok`, or one line per problem. Exit codes: 0 ok; 1 problems; 2 bad usage, not a git repository, an unusable
 revision, or a runner whose transcript cannot be resolved or read.
@@ -302,8 +302,8 @@ def main(argv: list) -> int:
     parser.add_argument("--allow-untracked", action="append", default=[], metavar="PATH",
                         help="an untracked file or directory that is not a problem (repeatable)")
     parser.add_argument("--runner", action="append", default=[], metavar="AGENT_ID_OR_TRANSCRIPT",
-                        help="a runner that returned (agent id or transcript path): its unfinished background "
-                             "shells, and those of its nested agents, are problems (repeatable)")
+                        help="a runner that returned (agent id or transcript path): its unfinished nested agents and "
+                             "background shells are problems (repeatable)")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exit_:

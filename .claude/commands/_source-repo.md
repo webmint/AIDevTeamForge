@@ -14,6 +14,16 @@ Git on product files runs in the source repository: `git -C "$SOURCE_ROOT"`, alw
 
 `python3 scripts/forge/wip-commits.py clean` exits 0. Lines other than `none` are files the user claimed at an earlier resume: add them to the marker's `## Changed Before the Run`. Exit 1: stop: "The source repository has uncommitted changes: [files]. Commit or stash them, then run the command again." Autonomous mode: STOP 5, as `_implement-pipeline.md` → **Clean start** says: `blockers: STOP 5 (source repo not clean: <files>)`.
 
+## Work Branch
+
+After "Clean Start". `python3 scripts/forge/wip-commits.py branch --feature specs/<directory>` (`/frg:fix`: the option only with the bug's **Feature**) changes nothing and prints one answer:
+- `make`: the code goes to a new branch, made with the command it prints and named by the pattern of the repository's branches (`git -C "$SOURCE_ROOT" branch -a`), else `<KEY>-<slug>`, without a ticket `<slug>`; no Forge number, no name that exists. It names the branch of the feature's earlier tasks: propose that one; without a message, stop with this line (autonomous mode: STOP 5).
+- `stay`, `on`: the code goes to the branch that is checked out.
+
+**Said**, whatever the answer, as one line in the message that asks for the approval anyway: "The code goes to branch <name>", with the facts printed, commits only counted. It is no question and no stop of its own; the user may name another branch. `/frg:implement` and autonomous mode have no such message: the same line in the report (a runner: also `branch <name>` in `artifacts:`).
+
+**Done** after the yes, without such a message at once; always before the checkpoint and the first edit. What was agreed is written down first, in the light plan or the diagnosis, and not asked again. The user named another branch: a light plan's **Base** is then its HEAD, and the code that differs there is read again.
+
 ## Checkpoint
 
 No commit. For the WIP marker's `## Source Repo Checkpoint`: `Commit:` is `git -C "$SOURCE_ROOT" rev-parse --verify HEAD` (this hash is `$SOURCE_CHECKPOINT`; it fails in a repository without a commit: ask the user to make the first one), `Branch:` is `git -C "$SOURCE_ROOT" branch --show-current`, then the line `Clean start: yes`.
@@ -22,7 +32,7 @@ No commit. For the WIP marker's `## Source Repo Checkpoint`: `Commit:` is `git -
 
 With every workspace `[WIP]` commit of the run, with the same message. First `git -C "$SOURCE_ROOT" status --porcelain --untracked-files=all`: a line ending in `/` or `/"` is a new nested repository (with that flag git lists a directory only for one). When there is such a line, stage nothing: it is a failed "Verify" check (item 6, "Isolation") at whatever step runs this commit; run `_implement-pipeline.md` → "Verify"'s self-repair loop on it, then this commit again. Otherwise `python3 scripts/forge/wip-commits.py stage && (git -C "$SOURCE_ROOT" diff --cached --quiet || git -C "$SOURCE_ROOT" commit -q -m "<message>")`. When nothing changed, nothing is committed. `stage` leaves the user's files out; never `git add -A` instead. Run it as one command, as written: the `diff --cached --quiet ||` guard keeps a step with no source change from failing.
 
-A hook of the client's repository refuses the commit (a message format, a lint): show what it printed and stop with the marker in place; the files stay staged, and the step's commit is made again when the cause is gone. `--no-verify` only on the user's word, for the `[WIP]` commits of this run. Autonomous mode: STOP 4.
+A hook of the client's repository refuses the commit (a message format, a lint): show what it printed and stop with the marker in place (`/frg:light` has none: its **Next** names this step); the files stay staged, and the step's commit is made again when the cause is gone. `--no-verify` only on the user's word, for the `[WIP]` commits of this run. Autonomous mode: STOP 4.
 
 ## Scope
 
@@ -37,7 +47,7 @@ Verify the run created no Claude artifacts inside the Source Root. Among the fil
 Run by `/frg:fix` (8.1.1), `/frg:finalize` (Phase 3) and `/frg:light` (as finalize). `/frg:implement` leaves the source `[WIP]` commits for `/frg:finalize`. The caller gives `<range>` (`/frg:fix`: `--wip`; `/frg:finalize`: `--feature specs/<directory>`, with the options of its Phase 1 (`--source-base`, `--again`), if any) and where the description comes from.
 1. `python3 scripts/forge/wip-commits.py squash source <range>` without a message, when no source file changed: it drops empty commits and is done. It answers `nothing to squash`: done. `pushed` (some of the commits are on a remote branch, as last fetched): they stay as they are; warn the user. It asks for `-m`: go on.
 2. Exit 1 at any step: nothing was changed. `cannot be closed yet`: do what its lines say, then run it again. Other `problem:` lines, alone or beside these: show them and stop; what they ask for (a base, whether a commit belongs to the work) is the user's to say. Exit 2 (git failed): the same, with its message; run again, it goes on where it stopped. Autonomous mode: STOP 5.
-3. Ticket ID: the first `[A-Z][A-Z0-9]+-[0-9]+` in the source branch name, else in the name of the feature's `specs/` directory (`/frg:fix`: of the bug's **Feature**, when it has one). A `GH-<n>` is written `#<n>`. None: ask for it; autonomous mode, or the user has none: the message is the description alone, without brackets.
+3. Ticket ID: the first `[A-Z][A-Z0-9]+-[0-9]+` in the name of the feature's `specs/` directory (`/frg:fix`: of the bug's **Feature**, when it has one), else in the source branch name (autonomous mode: only for a `/frg:fix` without a feature). A `GH-<n>` is written `#<n>`. None: ask for it; autonomous mode, or the user has none: the message is the description alone, without brackets.
 4. The description, without spec paths or Forge ids (`AC-3`, `spec 007`): the source repo cannot resolve them.
 5. Present: `Proposed source commit: [AAA-123] - Description. Confirm or edit:`
    **Autonomous mode** (`_autonomous-mode.md`, point `commit`): use the proposed message.

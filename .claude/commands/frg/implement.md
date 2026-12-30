@@ -107,7 +107,7 @@ In a batch the current task is always the first item; after it completes (Phase 
 
 ### 1.2: Load Context
 
-1. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under the Source Root.
+1. Read the Source Root from `CLAUDE.md`: if it is not `.`, this is a wrapper project, with all source code under it.
 2. Read `.claude/session-state.md` if it exists.
    - If it does NOT exist, this is a fresh session — proceed normally.
    - If it exists, compare the "Current Feature" field with the feature you're about to execute.
@@ -138,7 +138,7 @@ Before writing code, verify:
      - If the precondition references something that should already exist in the codebase (no upstream task), report: **"Contract violation: Task [N] expects [X] but it's not present in the codebase. The breakdown may be based on stale assumptions."**
      - STOP execution — do not proceed to Phase 3. Autonomous mode: return `blocked` with `blockers: STOP 6 (contract violation: [X])`; the conductor parks the spec.
 
-Then run `_implement-pipeline.md` → "Checkpoint".
+Wrapper mode: `_source-repo.md` → "Clean Start", then "Work Branch". Then run `_implement-pipeline.md` → "Checkpoint".
 
 ### 2.5: WIP Marker Block
 
@@ -264,6 +264,8 @@ Provide a concise summary to the user:
 **Spec criteria addressed**: [each in a few words, its id in brackets], or none (<plan item>)
 
 **Open findings**: [a value still to be given, with its setting; what went to `<OPEN>`, one line each; a defect in older code with `/frg:report-bug "<what is wrong>" --file <path>`; or "none"]
+
+**Source branch**: [the line of "Work Branch", or omit]
 
 **Next task**: [NNN]-[title] (ready / blocked by [NNN])
 ```

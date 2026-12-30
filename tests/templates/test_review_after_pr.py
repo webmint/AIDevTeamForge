@@ -45,7 +45,7 @@ class Temporary(unittest.TestCase):
 class TheRequest(Temporary):
     def test_the_command_writes_the_request(self):
         self.write("specs/f/light-plan.md", "# T\n\n## Ticket\n> Show it.\n\n## Answers\n- Q-1 Where? \u2014 here\n")
-        command = block("review-request.py").replace("<feature>", "f").replace("<report folder>", ".").replace("scripts/forge", os.path.join(REPO, "scripts", "forge"))
+        command = block("review-request.py").replace("<feature>", "f").replace("<start>", "HEAD").replace("<report folder>", ".").replace("scripts/forge", os.path.join(REPO, "scripts", "forge"))
         done = self.run_in("", command)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         with open(os.path.join(self.top, "f-request.md"), encoding="utf-8") as handle:
@@ -118,6 +118,14 @@ class TheTree(Temporary):
 
     def test_the_session_starts_where_the_project_is(self):
         self.assertIn('cd "<project>" && FORGE_CONDUCTOR=0', block("claude -p"))
+
+
+class Refuted(unittest.TestCase):
+    def test_a_finding_the_code_refutes_is_shown_and_not_asked_about(self):
+        step = next(line for line in TEXT.splitlines() if line.startswith("4. **Findings.**"))
+        self.assertRegex(step, r"One that the code refutes is shown with the `file:line` that refutes it.*only the others are asked about")
+        self.assertRegex(step, r"The conductor reads no source")  # frg/conduct.md, "The Conductor's Role"
+        self.assertRegex(TEXT, r"(?m)^- Refuted by the code: .*`_fix-findings\.md`")
 
 
 if __name__ == "__main__":

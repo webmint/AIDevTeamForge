@@ -245,6 +245,25 @@ class AFixIsClosedWithItsReview(unittest.TestCase):
         self.assertIn("## Checks not run", read(REPO, "scripts", "forge", "wip-commits.py"))
 
 
+class AssumedNotAsked(unittest.TestCase):
+    def test_the_gate_accepts_what_the_writer_is_told_to_write(self):
+        form = "`assumed, not asked: <why>; instead of: <the other outcome>`"
+        self.assertIn(form, read(COMMANDS, "_specify-checks.md"))
+        item = line(read(CHECKLISTS, "spec-gate.md"), "- **SG-05**")
+        self.assertIn(form, item)
+        self.assertRegex(item, r"holds unless `\.claude/commands/_task-forming\.md` section 1 .* has the choice asked")
+        self.assertNotIn("no second outcome is valid", item)
+
+
+class ChangeByFix(unittest.TestCase):
+    def test_each_step_it_replaces_exists_in_fix(self):
+        fix, change = read(COMMANDS, "frg", "fix.md"), read(COMMANDS, "_fix-change.md")
+        replaced = [name for title in re.findall(r"(?m)^## .*\(replaces (.*)\)$", change) for name in re.findall(r'"([^"]+)"', title)]
+        self.assertGreaterEqual(len(replaced), 6)
+        self.assertEqual([name for name in replaced if not re.search(rf"(?m)^#+ .*{re.escape(name)}", fix)], [])
+        self.assertNotIn("Do NOT line", change)
+
+
 class PartsFitTheirLimit(unittest.TestCase):
     def test_the_full_files_stay_under_20000_bytes(self):
         for name in ("frg/breakdown.md", "frg/plan.md", "_autonomous-mode.md", "_independent-gate.md", "_plan-checks.md", "frg/fix.md", "frg/finalize.md",

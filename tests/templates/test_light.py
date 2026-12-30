@@ -73,6 +73,10 @@ class TheCommand(unittest.TestCase):
         self.assertIn("ever ask for a compaction or a new session", section(LIGHT, "What Holds to the End"))
         self.assertNotIn("/compact", LIGHT + PLAN + CLOSE)
 
+    def test_the_one_stop_for_a_full_context_is_named(self):
+        rule = next(line for line in LIGHT.splitlines() if line.startswith("- **The context fills up**"))
+        self.assertRegex(rule, r"automatic compaction is switched off; then the guard's stop holds")
+
     def test_each_part_of_the_source_repository_steps_is_read_at_its_step(self):
         """The rules file holds only what building needs."""
         rule = next(line for line in LIGHT.splitlines() if line.startswith("- **Commits**"))
@@ -335,7 +339,12 @@ class TheDoor(unittest.TestCase):
 
     def test_the_full_path_takes_over_the_answers(self):
         research = read(".claude", "commands", "frg", "research.md")
-        self.assertRegex(research, r"An unfinished `light-plan\.md` in it: .*its `## Task` and `## Answers` go word for word into the Request block")
+        self.assertRegex(research, r"An unfinished `light-plan\.md` in it, .*its `## Task` and `## Answers` go word for word into the Request block")
+
+    def test_a_light_task_without_a_ticket_is_found_by_its_branch(self):
+        """Not found, its page stays `Open`, and the guards refuse the code of the whole task."""
+        step = next(line for line in read(".claude", "commands", "frg", "research.md").splitlines() if line.startswith("7. **Existing spec**"))
+        self.assertRegex(step, r"An unfinished `light-plan\.md` in it, or in the directory of the checked-out `spec/<directory>` when it is the same request")
 
     def test_who_starts_work_names_the_door_and_holds_no_rule_of_its_own(self):
         for parts in ((".claude", "rules", "forge.md"), (".claude", "hooks", "forge", "conductor-start.py"),

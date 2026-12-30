@@ -92,7 +92,7 @@ After writing, the wizard reads every file back to make sure no `{{PLACEHOLDER}}
 
 ### Your team's AGENTS.md
 
-By default, Claude Code reads `AGENTS.md` by itself only where no `CLAUDE.md` stands in the working directory or above it ([memory](https://code.claude.com/docs/en/memory.md), "AGENTS.md"). Forge needs a `CLAUDE.md`, so without a line for it the rules in `AGENTS.md` would reach no session. (Whoever sets "Project instructions" to `claude-md-and-agents-md` in their own `/config` gets both files, each once; a project's settings cannot set it for the team.) The file stays the one place of these rules for every tool; `scripts/forge/agents-md.py` names each one that is not loaded, with what loads it, and the wizard writes that:
+By default, Claude Code reads `AGENTS.md` by itself only where no `CLAUDE.md` stands in the working directory or above it ([memory](https://code.claude.com/docs/en/memory.md), "AGENTS.md"). Forge needs a `CLAUDE.md`, so without a line for it the rules in `AGENTS.md` would reach no session. (Whoever sets "Project instructions" to `claude-md-and-agents-md` in their own `/config` gets both files, each once; a project's settings cannot set it for the team.) The file stays the one place of these rules for every tool; `scripts/forge/agents-md.py` names each one that is not loaded, with what loads it, and the wizard writes that (after it has written `project-config.json`: without that file a wrapper's source repository is not known, and the script says so):
 
 | Where the `AGENTS.md` is | What loads it |
 |---|---|
@@ -104,7 +104,7 @@ By default, Claude Code reads `AGENTS.md` by itself only where no `CLAUDE.md` st
 
 One that `CLAUDE.md` imports already is left as it is. When `CLAUDE.md` and `AGENTS.md` are one file through a link, the wizard asks, then leaves your text in `AGENTS.md` as a plain file and writes `CLAUDE.md` as another. Where `AGENTS.md` contradicts Forge's rules, the wizard's summary shows both texts and changes neither: Claude may follow either of them until you decide. `/frg:constitute` reads the files as a source of existing rules.
 
-Source: `.claude/commands/frg/setup-wizard.md` (3.1.2), `scripts/forge/agents-md.py`
+Source: `.claude/commands/frg/setup-wizard.md` (3.8.1), `scripts/forge/agents-md.py`
 
 ---
 

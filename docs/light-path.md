@@ -65,7 +65,7 @@ For very large work you always see the missing parts, what builds on each, and b
 
 They are the constitution's rules and those of the [area documents](machine-checks.md#rules-delivery) for the files of the plan. They cost context. In one project they were 51,000 tokens, read again after each compaction, because no section of its constitution said which folders it is for. `Applies to:` lines (`/frg:constitute` proposes them) make each step read only what holds for its plan; `python3 scripts/forge/rules-for.py sizes` shows what each section weighs.
 
-After a compaction or in a new session the work goes on from the page: name the task again, or type `/frg:light specs/<directory>`. When it came from a ticket, the ticket is read again; what changed there since is put to you. When the context fills up, the session is not stopped. With a compaction window Claude Code compacts it by itself near 250k tokens. Without one it does so far later, and until then each step reads the whole long conversation again, which costs; the session then tells you once which line to add. The window belongs into the `.claude/settings.json` of the project, committed ([setup](setup-and-configuration.md#3-settingsjson-and-environment-variables), [machine checks](machine-checks.md#context-guard)).
+After a compaction or in a new session the work goes on from the page: name the task again, or type `/frg:light specs/<directory>`. When it came from a ticket, the ticket is read again; what changed there since is put to you. When the context fills up, the session is not stopped, unless automatic compaction is switched off. With a compaction window Claude Code compacts it by itself near 250k tokens. Without one it does so far later, and until then each step reads the whole long conversation again, which costs; the session then tells you once which line to add. The window belongs into the `.claude/settings.json` of the project, committed ([setup](setup-and-configuration.md#3-settingsjson-and-environment-variables), [machine checks](machine-checks.md#context-guard)).
 
 ## What it leaves out, and why
 
@@ -76,6 +76,6 @@ After a compaction or in a new session the work goes on from the page: name the 
 
 What later work reads is kept: `summary.md`, the documents, lessons in `MEMORY.md`, the session state and the notes of a new project.
 
-In wrapper mode the plan file and the documents live in the wrapper, and the code is committed in the source repository as with `/frg:fix`; its commit message is shown to you first.
+In wrapper mode the plan file and the documents live in the wrapper, and the code is committed in the source repository as with `/frg:fix`; its commit message is shown to you first. The approval of the plan names the branch it goes to, a new one when the base branch is checked out there ([the branch in the source repository](install-update-files.md#wrapper-mode-end-to-end)).
 
 Source: `.claude/commands/_door.md`, `.claude/commands/_task-forming.md`, `.claude/commands/frg/light.md`, `.claude/commands/_scout.md`, `.claude/commands/_research-report.md`, `.claude/agents/scout.md`, `scripts/forge/light-step.py`, `scripts/forge/wip-commits.py`, `.claude/commands/_light-plan.md`, `.claude/commands/_light-close.md`, `.claude/commands/_final-review.md`, `.claude/hooks/forge/conductor-start.py`, `.claude/hooks/forge/rules-check.py`

@@ -355,10 +355,6 @@ This workspace wraps a client-owned project. Claude artifacts live here; source 
 
 For the three-way merge of `update.sh`, save the template with all placeholders substituted (the values of 3.1), **without** project-specific sections, to `.claude/.baseline/CLAUDE.md`.
 
-### 3.1.2: The Team's AGENTS.md
-
-Claude Code reads no `AGENTS.md` beside a `CLAUDE.md`. Run `python3 scripts/forge/agents-md.py` and write what it prints: a line for `CLAUDE.md` at its end, under `## Project Instructions` (not into the baseline; into a kept `CLAUDE.md` after a yes), the new files as printed. Read each `AGENTS.md` against `CLAUDE.md` and `.claude/rules/forge.md`; the summary lists every contradiction, and you change neither side.
-
 ### 3.2: Generate Agents
 
 Generate `.claude/agents/` from the templates in `.claude/templates/agents/`. Leave a file marked `# Forge-owned` there, list it nowhere.
@@ -528,6 +524,10 @@ The keys must be the exact placeholder names (without `{{ }}`). Example:
 
 Use the exact same values you substituted into the templates. For multi-line values, use `\n` for newlines in the JSON string. For values that don't apply, use `"N/A"` (not empty string).
 
+### 3.8.1: The Team's AGENTS.md
+
+Claude Code reads no `AGENTS.md` beside a `CLAUDE.md`. Run `python3 scripts/forge/agents-md.py` and write what it prints: a line for `CLAUDE.md` at its end, under `## Project Instructions` (not into the baseline; into a kept `CLAUDE.md` after a yes), the new files as printed. Read each `AGENTS.md` against `CLAUDE.md` and `.claude/rules/forge.md`; the summary lists every contradiction, and you change neither side.
+
 ### 3.9: Create the Project Binding
 
 Create `.claude/quality-profile.json`, the per-project binding of the generic quality mechanisms: `python3 scripts/forge/quality_profile.py init --integration-ref origin/<DEFAULT_BRANCH>` writes every key present and unset (an empty value; the mechanism then runs in its manual form), except `integrationRef` and `auditGate`, and in wrapper mode `sourceIntegrationRef`: when it prints that this one is unset, ask which branch the source's feature branches start from and write it (`origin/develop`). The audit gate is on by default, active from the first feature spec (an audit after every 3 merged feature specs), while patterns are cheap to fix. Then run `python3 scripts/forge/quality_profile.py validate`. Fill nothing else here: `/frg:constitute` and `/frg:onboard` fill most keys from the constitution and the codebase; `ratchets`, `baselineFile` and `semanticClones` are filled by hand when the project adopts a clone detector or a counted rule. A count ratchet gets a `locationsCommand` too (`file:line` per place). When `scripts/forge/` is not installed, write the same file by hand: a JSON object with every key of the validator set to `[]`, `{}` or `""`.
@@ -569,7 +569,7 @@ Keep `.claude/templates/`: `/frg:constitute` reads the constitution template nex
 - You push both
 
 ### AGENTS.md (when there is one):
-- Loaded through: [the lines and files of 3.1.2]
+- Loaded through: [the lines and files of 3.8.1]
 - Contradicts Forge's rules: [both texts with their files; Claude may follow either until you decide which holds | none]
 
 ### Next Steps:

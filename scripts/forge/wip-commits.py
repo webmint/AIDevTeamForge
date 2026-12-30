@@ -21,6 +21,12 @@ Usage:
   python3 scripts/forge/wip-commits.py clean
       Is the source repository clean for a new run? Prints the files that `claim --user` recorded, for the marker's `## Changed
       Before the Run`, or `none`. Any other uncommitted file: exit 1.
+  python3 scripts/forge/wip-commits.py branch [--feature specs/<dir>]
+      Where the code goes in the source repository; it only looks. Without `--feature`: the feature of the workspace's branch
+      `spec/<dir>`, else none. `make`: the base branch, or none, is checked out and holds no commit of this work, which gets a
+      branch of its own. `stay`: the base branch holds commits of this work that are on no remote (a new branch would leave
+      them out of the squash), or it is not known whether the branch is the base branch. `on`: any other branch, with what it
+      holds beyond the base branch; whose that is, it does not say.
   python3 scripts/forge/wip-commits.py stage
       Stages everything in the source repository but the user's files.
   python3 scripts/forge/wip-commits.py rollback [--pushed-ok]
@@ -91,8 +97,12 @@ import quality_profile  # noqa: E402
 preflight = importlib.import_module("wave-preflight")
 
 WORK = re.compile(r"^\[(WIP|checkpoint)\]")
+# A subject as Forge writes it, not a client's own `[WIP] spike`; NAMED: the one that says its feature.
+FORGE_WORK = re.compile(r"^(?:\[WIP\] [A-Z][\w -]*: |\[checkpoint\] Pre-)")
+NAMED = re.compile(r"^\[WIP\] (?:Light|Docs|Feature docs): (\S+)")
 HASH = r"\[?([0-9a-fA-F]{7,64})"
 SHOWN = 20
+NO_SOURCE = "no source repository: SOURCE_ROOT is the project itself"
 UNSQUASHED = "{}: run again with `--source-base HEAD`."
 MARKER = ".claude/wip.md"
 SNAPSHOT = "## Changed Before the Run"
@@ -175,9 +185,9 @@ def repositories(project: str) -> List[Repo]:
     return found
 
 
-def listed(commits: List[Tuple[str, str]]) -> List[str]:
-    more = len(commits) - SHOWN
-    return [f"  {sha[:10]} {subject}" for sha, subject in commits[:SHOWN]] + ([f"  +{more} more"] if more > 0 else [])
+def listed(commits: List[Tuple[str, str]], shown: int = SHOWN) -> List[str]:
+    more = len(commits) - shown
+    return [f"  {sha[:10]} {subject}" for sha, subject in commits[:shown]] + ([f"  +{more} more"] if more > 0 else [])
 
 
 # --- the marker of a run ---------------------------------------------------------------------------------------------
@@ -417,7 +427,7 @@ def claim(project: str, path: str, users: bool, names: List[str]) -> Iterator[st
 def source_of(project: str) -> Repo:
     repo = repositories(project)[-1]
     if not repo.inside:
-        raise BadInput("no source repository: SOURCE_ROOT is the project itself")
+        raise BadInput(NO_SOURCE)
     return repo
 
 
@@ -565,14 +575,19 @@ def settings(project: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def binding(project: str) -> Dict[str, object]:
+    """The quality profile; empty without one."""
+    try:
+        return quality_profile.load(os.path.join(project, ".claude", quality_profile.BINDING_NAME))
+    except quality_profile.MissingProfile:
+        return {}
+
+
 def base_branches(project: str, repo: Repo) -> List[str]:
     """Every ref that names a base branch and resolves, without the branch that is checked out."""
     config = settings(project)
     remote, default = config.get("PUSH_REMOTE") or "origin", config.get("DEFAULT_BRANCH") or "main"
-    try:
-        profile = quality_profile.load(os.path.join(project, ".claude", quality_profile.BINDING_NAME))
-    except quality_profile.MissingProfile:
-        profile = {}
+    profile = binding(project)
     names = [profile.get("integrationRef") or "", f"{remote}/{default}", default]
     if repo.name == "source":
         own = profile.get("sourceIntegrationRef") or ""
@@ -946,6 +961,88 @@ def squash(repo: Repo, span: Span, message: str, owner: str) -> str:
         f"{repo.name}: {len(span.commits)} commit(s) without a change dropped; HEAD is {now}"
 
 
+# --- the branch of the work in the source repository ------------------------------------------------------------------
+
+def base_refs(project: str, repo: Repo) -> List[Tuple[str, str]]:
+    """(ref, its branch name without the remote's) of what may be the base branch, the most certain first:
+    `sourceIntegrationRef`, else the source's own `origin/HEAD` and the first of the workspace's names that resolves."""
+    config, profile = settings(project), binding(project)
+    remote, default = config.get("PUSH_REMOTE") or "origin", config.get("DEFAULT_BRANCH") or "main"
+    remotes = sorted(repo.text("remote").splitlines(), key=len, reverse=True)
+
+    def named(ref: object) -> Optional[Tuple[str, str]]:
+        full = (repo.ask("rev-parse", "--symbolic-full-name", str(ref)) or "") if ref and repo.commit(str(ref)) else ""
+        kind, _, name = full.removeprefix("refs/").partition("/")
+        if kind == "heads":
+            return name, name
+        return next(((name, name[len(one) + 1:]) for one in remotes if kind == "remotes" and name.startswith(f"{one}/")), None)
+
+    own = named(profile.get("sourceIntegrationRef"))
+    if own:
+        return [own]
+    workspace = next(filter(None, (named(ref) for ref in (profile.get("integrationRef"), f"{remote}/{default}", default))), None)
+    return list(dict.fromkeys(filter(None, (named("refs/remotes/origin/HEAD"), workspace))))
+
+
+def feature_of(owner: str) -> str:
+    """The directory of a squash's owner; a fix on the branch of a feature is that feature's. Empty: a fix outside any."""
+    found = re.match(r"fix on (?:spec/(.+?)(?:-r\d+)?$)?", owner)
+    return (found.group(1) or "") if found else owner
+
+
+def on_the_base(project: str, repo: Repo, feature: str) -> Tuple[List[Tuple[str, str]], ...]:
+    """Forge's commits on the base branch that are on no remote: (of this feature, perhaps of it, the rest). A task's work commit does
+    not name its feature: the workspace has the same subject on the feature's branch, or a review record names the branch."""
+    try:
+        with open(squashed_path(repo), encoding="utf-8", errors="surrogateescape") as handle:
+            squashes = {mark: feature_of(owner) for owner, _, mark in (line.partition("\t") for line in handle.read().split("\n"))}
+    except OSError:
+        squashes = {}
+    top, folder = repositories(project)[0], os.path.join(project, "specs", feature)
+    here = {subject for _, subject in top.log("HEAD")} if feature and feature_of(f"fix on {top.branch()}") == feature else set()
+    recorded = repo.branch() in {name for _, name in records(project).get(feature, [])}
+    found: Tuple[List[Tuple[str, str]], ...] = ([], [], [])
+    for line in repo.text("log", "--format=%H%x09%at%x09%s", "HEAD", "--not", "--remotes").splitlines():
+        sha, _, mark = line.partition("\t")
+        subject = mark.partition("\t")[2]
+        named = NAMED.match(subject)
+        owner = squashes.get(mark, named.group(1) if named else None)
+        if owner is None and not FORGE_WORK.match(subject):
+            continue
+        if owner is None and feature and (recorded or subject in here):
+            owner = feature
+        maybe = owner is None and feature and (subject.startswith("[WIP] Fix: ") or os.path.isdir(os.path.join(folder, "tasks")))
+        found[0 if feature and owner == feature else 1 if maybe else 2].append((sha, subject))
+    return found
+
+
+def work_branch(project: str, repo: Repo, feature: str) -> List[str]:
+    """The lines of `branch`."""
+    if busy(repo):
+        raise Stop(busy(repo))
+    now, refs = repo.branch(), base_refs(project, repo)
+    if now and not refs:
+        return [f"source: stay: it is not known whether `{now}` is the base branch: no name of one resolves."]
+    if now and now not in [name for _, name in refs]:
+        base = refs[0][0]
+        beyond = repo.log(f"{base}..HEAD")
+        return [f"source: on: `{now}`: " + (f"{len(beyond)} commit(s) beyond `{base}`:" if beyond else
+                                            f"nothing beyond `{base}`, and {repo.count(f'HEAD..{base}')} behind it."), *listed(beyond, 5)]
+    make = repo.shown("checkout -q -b <name>")
+    names = sorted({name for _, name in records(project).get(feature, []) if name and name != now and repo.commit(f"refs/heads/{name}")})
+    built = [f"  The earlier tasks of this feature were built on `{name}`: {repo.shown(f'checkout -q {name}')} in place of a new branch."
+             for name in names if repo.count(f"{refs[0][0] if refs else 'HEAD'}..refs/heads/{name}")]
+    if not now:
+        return [f"source: make: no branch is checked out: {make}.", *built]
+    own, maybe, rest = on_the_base(project, repo, feature)
+    if own or maybe:
+        whose = "of this work" if own else "that may be of this work"
+        return [f"source: stay: `{now}` is the base branch and holds {len(own or maybe)} commit(s) {whose}; a new branch would leave them out of "
+                "the squash.", *listed(own or maybe)]
+    left = [f"  It also holds {len(rest)} work commit(s), on no remote, that nothing assigns to this work:", *listed(rest)] if rest else []
+    return [f"source: make: `{now}` is the base branch, and no commit of this work is there: {make}.", *built, *left]
+
+
 # --- command line ----------------------------------------------------------------------------------------------------
 
 def feature_name(project: str, value: str) -> str:
@@ -1028,7 +1125,7 @@ def fix_words(path: str) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     verbs = parser.add_subparsers(dest="verb", required=True)
-    for name in ("check", "claim", "clean", "stage", "rollback", "status", "squash"):
+    for name in ("check", "claim", "clean", "branch", "stage", "rollback", "status", "squash"):
         verb = verbs.add_parser(name)
         verb.add_argument("--root", default=quality_profile.REPO, help="the project (default: the one this script is in)")
         if name == "claim":
@@ -1036,6 +1133,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             whose.add_argument("--user", action="store_true")
             whose.add_argument("--run", action="store_true")
             verb.add_argument("paths", nargs="*")
+        if name == "branch":
+            verb.add_argument("--feature", default="")
         if name == "rollback":
             verb.add_argument("--pushed-ok", action="store_true")
         if name in ("status", "squash"):
@@ -1060,6 +1159,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("ok")
         elif args.verb == "stage":
             stage(project, path)
+        elif args.verb == "branch":
+            repos = repositories(project)
+            if len(repos) < 2:
+                raise BadInput(NO_SOURCE)
+            here = feature_of(f"fix on {repos[0].branch()}")
+            feature = feature_name(project, args.feature) if args.feature else \
+                here if here and os.path.isdir(os.path.join(project, "specs", here)) else ""
+            print("\n".join(work_branch(project, repos[1], feature)))
         elif args.verb in ("rollback", "claim", "clean"):
             for line in rollback(project, path, args.pushed_ok) if args.verb == "rollback" else \
                     claim(project, path, args.user, args.paths) if args.verb == "claim" else clean(project):
@@ -1083,7 +1190,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 return 1 if stopped else 0
             repo = next((one for one in repos if one.name == args.repository), None)
             if repo is None:
-                raise BadInput("no source repository: SOURCE_ROOT is the project itself")
+                raise BadInput(NO_SOURCE)
             owner = fixes_of(project) if args.wip else feature_name(project, args.feature)
             refused = None
             try:

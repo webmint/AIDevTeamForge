@@ -13,7 +13,8 @@ has one (code.claude.com/docs/en/memory.md, "AGENTS.md"). Writes nothing. One en
 
 Not named: a file that is imported already (also through another file, or from a rule), one that is the same file as a
 CLAUDE.md through a link, and one beside or below a CLAUDE.md of the team's own, which Claude Code read instead before too.
-A file above the project counts up to the top of its git repository. Exit 0; 2 when the project cannot be read.
+A file above the project counts up to the top of its git repository. Without `.claude/project-config.json` the source
+repository of a wrapper is not known: a line says so, and nothing is called read. Exit 0; 2 when the project cannot be read.
 """
 import argparse
 import os
@@ -29,6 +30,8 @@ NAME = "AGENTS.md"
 OWN = ("CLAUDE.md", os.path.join(".claude", "CLAUDE.md"))  # CLAUDE.local.md is one developer's
 IMPORT = re.compile(r"(?<!\S)[*_-]*@((?:\\ |[^\s`])+)")
 HOPS = 4  # how deep Claude Code follows imports
+UNKNOWN = ("agents-md: SOURCE_ROOT is not known yet (no .claude/project-config.json), so the source repository of a wrapper "
+           "is not looked into. Run this again once that file is written.")
 
 
 def imports(path):
@@ -122,7 +125,9 @@ def main():
         return 2
     for path, where, text in found:
         print(f"{path} -> {where}:" + (" " + text if "\n" not in text else "".join("\n    " + one for one in text.split("\n"))))
-    if not found:
+    if not os.path.isfile(os.path.join(root, ".claude", quality_profile.PROJECT_CONFIG_NAME)):
+        print(UNKNOWN)
+    elif not found:
         print("agents-md: Claude Code reads every AGENTS.md here")
     return 0
 

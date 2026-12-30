@@ -8,7 +8,7 @@ Read by `/frg:light` Step 6, once every finding has its outcome. Nothing is left
 
 ## 1. Close
 
-In this order. Each step that changes a file ends with a `[WIP] Light:` commit. `<base>` is the one step 1 prints.
+In this order. Each step that changes a file ends with a `[WIP] Light:` commit. `<base>` is the one step 1 prints; wrapper mode: it prints one for each repository, the source's goes with `git -C "$SOURCE_ROOT"` and `ratchet.py`, the workspace's with its own `git` and `project-docs.py`.
 
 1. `python3 scripts/forge/wip-commits.py status --feature specs/<directory>`. It says `squash`: go on. Each line `before the squash:` is something that step 9 refuses: do it now; only where that line allows it, its words go under step 3's "Checks not run" instead. Anything else: `.claude/commands/frg/finalize.md` PHASE 1 step 3 says what it means.
 2. `python3 scripts/forge/light-step.py check specs/<directory>`: keep its lines for `summary.md` and the report. The squash takes the approved plan out of the history, so afterwards it shows no additions.
@@ -23,7 +23,7 @@ In this order. Each step that changes a file ends with a `[WIP] Light:` commit. 
    - `### Structural follow-ups`: from `review.md`.
    - `### Checks not run`: each one in words, with the reason; a second review that did not take place too.
 4. Something the next task must know: `_implement-pipeline.md` → "Memory".
-5. `.claude/quality-profile.json` sets `ratchets`: `python3 scripts/forge/ratchet.py check --added-since <base>` (wrapper mode: the source's). `LOWER`: run the command it prints. Above its baseline: `frg/finalize.md` PHASE 1.6.
+5. `.claude/quality-profile.json` sets `ratchets`: `python3 scripts/forge/ratchet.py check --added-since <base>`. `LOWER`: run the command it prints. Above its baseline: `frg/finalize.md` PHASE 1.6.
 6. The documents: `python3 scripts/forge/project-docs.py index --for <the changed files>`. Launch `tech-writer` (not installed: `general-purpose`, `model: sonnet`) with the plan file, the changed files, that output and: "Read `.claude/commands/_project-docs.md` whole first. The change was agreed in the plan's Answers, Assumptions and Acceptance criteria; the words under Business Rules go into the documents unchanged, marked. Bring these documents in line with the change, as its section "An Update After a Change" says, and create one for an area that has none, as "A New Document" says. In source files correct only a doc comment that the change made wrong. Answer for each agreed rule as "The Report" says." With its rule lines do what that section says under "What the session does" (`rules specs/<directory> --base <base>`). Then `python3 scripts/forge/project-docs.py check <the documents it changed>`; what that prints, except `free form`, goes back to it once. It failed: a line under "Checks not run".
 7. `grep -rl "default, update after scaffolding" CLAUDE.md .claude/project-config.json .claude/agents` finds something: `frg/finalize.md` PHASE 2.5.
 8. **Status** `Complete`, **Next** `the report and the pull request`; a change spec that this task built: its `**Status**` `Complete` too. Commit both: the squash takes only what is committed.

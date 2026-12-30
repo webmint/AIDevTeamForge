@@ -22,6 +22,7 @@ class AgentsMd(unittest.TestCase):
         self.root = os.path.join(self.top, "p")
         self.repo(self.root)
         self.write("CLAUDE.md", "# Project\n")
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "."}))
 
     def repo(self, path):
         os.makedirs(path, exist_ok=True)
@@ -45,6 +46,18 @@ class AgentsMd(unittest.TestCase):
         done = subprocess.run([sys.executable, "-B", SCRIPT, "--root", self.root], capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         return done.stdout
+
+    def test_before_the_project_config_is_written(self):
+        os.remove(os.path.join(self.root, ".claude/project-config.json"))
+        self.repo(os.path.join(self.root, "client"))
+        self.write("client/AGENTS.md")
+        out = self.said()
+        self.assertIn("SOURCE_ROOT is not known yet", out)
+        self.assertNotIn("reads every", out)
+        self.write("AGENTS.md")
+        out = self.said()
+        self.assertTrue(out.startswith("AGENTS.md -> CLAUDE.md: @AGENTS.md\n"), out)
+        self.assertIn("SOURCE_ROOT is not known yet", out)
 
     def test_none_and_no_claude_md(self):
         self.assertEqual(self.said(), READ)
@@ -95,6 +108,7 @@ class AgentsMd(unittest.TestCase):
     def test_above_the_project_in_its_repository(self):
         self.root = os.path.join(self.root, "apps", "shop")
         self.write("CLAUDE.md")
+        self.write(".claude/project-config.json", json.dumps({"SOURCE_ROOT": "."}))
         self.write("../../AGENTS.md")
         self.write("../AGENTS.md")
         self.assertEqual(self.said(), READ, "a CLAUDE.md of the team's stands above")
@@ -127,6 +141,15 @@ class AgentsMd(unittest.TestCase):
         for path in ("pkg/AGENTS.md", "node_modules/x/AGENTS.md", ".cache/AGENTS.md"):
             self.write(path)
         self.assertEqual(self.said(), "pkg/AGENTS.md -> new file pkg/CLAUDE.md: @AGENTS.md\n")
+
+
+class InTheWizard(unittest.TestCase):
+    def test_the_step_comes_after_the_project_config_is_written(self):
+        """Before that file a wrapper's source repository is not known."""
+        with open(os.path.join(REPO, ".claude", "commands", "frg", "setup-wizard.md"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertEqual(text.count("python3 scripts/forge/agents-md.py"), 1)
+        self.assertLess(text.index("Write `.claude/project-config.json`"), text.index("python3 scripts/forge/agents-md.py"))
 
 
 if __name__ == "__main__":

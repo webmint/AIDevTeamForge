@@ -52,6 +52,12 @@ class Steps(unittest.TestCase):
             self.assertIn(sign, text)
 
 
+class Subfolder(unittest.TestCase):
+    def test_what_lies_outside_the_project_is_named_as_not_reviewed(self):
+        step = next(line for line in COMMAND.splitlines() if line.startswith("5a. "))
+        self.assertRegex(step, r"outside the folder git runs in.*`git diff --name-only <merge-base> <head>`.*Name each path left out under \"Not reviewed\"")
+
+
 class OneSeverity(unittest.TestCase):
     def test_the_command_rates_nothing_itself(self):
         for word in ("Critical", "Warning", "Suggestion"):

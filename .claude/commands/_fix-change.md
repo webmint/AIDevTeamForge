@@ -30,6 +30,7 @@ After the readings and before the Gate, each in its own message: write the entri
 **Test**: [the tests asserting Now that change, and After's test, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says)]
 **Agent**: [selected agent]
 **Risk**: [what could go wrong]
+**Source branch**: [as in `fix.md` 2.4]
 **Business rules**: [the entries, as "Business Rules First" settled them, or "none"; the user's confirmation is the yes to them]
 **Answers**: [each reading with the user's answer]
 ```
@@ -48,15 +49,16 @@ Answers: [each reading and answer]
 Approach: …
 Test: …
 Agent: …
+Source branch: [as in `fix.md` 3.1]
 ### Business Rules
 [the entries in the words the user confirmed, or none; several findings: one such section for all, last under `## Fix`]
 ```
 
 Where `fix.md` PHASE 7.5 is skipped (it says when: the feature is not finished), put these entries into "Business Rules" of the feature's `spec.md` or `light-plan.md` as well, right after the marker is written and before an agent starts: one that changes an entry there replaces it, any other is added. The marker is deleted, and the close of the feature writes only what stands there.
 
-## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach, the first sentence of rule 1 and the Do NOT line "Add features not related to the bug")
+## Agent Prompt (replaces "Launch Fix Agent"'s opening line, Diagnosis, Approved Fix Approach and the first sentence of rule 1)
 
-Open with "You are making an approved change." Give `## Now`, `## After` and `## Approved Approach`. Rule 1's first sentence: "Make the smallest change that delivers After: no behaviour beyond After, no refactoring of surrounding code, no "while I'm here" improvements." The Do NOT line: "Add behaviour beyond After". The consolidation sentence of rule 1 is replaced by "Copies" above. `## Test` carries the Gate's **Test** line; a test's title names the After behaviour.
+Open with "You are making an approved change." Give `## Now`, `## After` and `## Approved Approach`. Rule 1's first sentence: "Make the smallest change that delivers After: no behaviour beyond After, no refactoring of surrounding code, no "while I'm here" improvements." The consolidation sentence of rule 1 is replaced by "Copies" above. `## Test` carries the Gate's **Test** line; a test's title names the After behaviour.
 
 ## Commit and Close (replaces "Final Commit", "Source Repo Squash", "Update Bug File")
 
