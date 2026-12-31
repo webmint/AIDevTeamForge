@@ -61,6 +61,8 @@ The tech-writer is outside the tiers: its template says `sonnet`, whatever you c
 
 The answers are stored as `MODEL_THINK`, `MODEL_DO` and `MODEL_VERIFY` in `.claude/project-config.json` and written into each agent's `model:` line. Effort is fixed in the templates: `high` for the Think tier, `medium` for everyone else. A project may edit either later.
 
+**The session itself** has a tier too. The commands that plan (`/frg:light` up to the approval, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and `/frg:fix` while the cause is not known) want `MODEL_THINK` at effort `high` and ask you when the session runs below that; for the build of an approved light plan `MODEL_DO` at `medium` is enough ([the model and the effort](light-path.md#the-model-and-the-effort)). `CLAUDE_CODE_EFFORT_LEVEL` in your environment overrides the effort of the session and of every agent.
+
 Some commands override an agent's model for one call:
 
 - **The plan-gate architect lens** runs on `MODEL_ARCHITECT_LENS` from `.claude/project-config.json`, whichever agent runs it. When the key is missing it uses the `MODEL_DO` value, so by default the architect lens is a Sonnet review even though the architect agent itself is Think tier. Set the key to the `MODEL_THINK` value to turn this off. The security and QA lenses keep their own models.

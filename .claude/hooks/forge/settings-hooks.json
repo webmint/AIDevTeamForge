@@ -127,6 +127,11 @@
             "type": "command",
             "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/task-review-guard.py\"; [ $? -ne 22 ] || exit 2",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/run-hook.sh\"; [ ! -f \"$f\" ] || sh \"$f\" PreToolUse \"$CLAUDE_PROJECT_DIR/.claude/hooks/forge/session-model.py\"; [ $? -ne 22 ] || exit 2",
+            "timeout": 10
           }
         ]
       },

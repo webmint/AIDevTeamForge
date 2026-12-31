@@ -273,6 +273,7 @@ Feature folders are kept after completion as documentation, and completed specs 
 | `wip.md` | The crash marker: written before a task or fix changes code, holding the rollback commits, for a fix also the record of its code review; deleted when the work completes. If present at the next start, the command offers to resume or roll back | No (ignored) |
 | `delivery-status.md` | The autonomous conductor's ledger | No (local ignore list) |
 | `.gate-logs/<name>.log`, `.gate-logs/gate-timing.tsv` | Full output of every check run through `gate.sh`, and one timing line per check | No (ignored) |
+| `.gate-logs/session-model.json`, `.gate-logs/session-as-is.json` | What the last call of `session-tier.py` saw of the session's model and effort; your words when you went on below the planning tier | No (ignored) |
 | `.update-backup/<old>-to-<new>-<time>/` | Every file `update.sh` changed, as it was before | No (ignored) |
 
 Projects that set `decisionRecords` in `quality-profile.json` also keep one decision file per unit of work, in the folder that setting names.

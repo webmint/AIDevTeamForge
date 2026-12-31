@@ -95,6 +95,8 @@ A wave runner on a light model is enough because it only orchestrates `/frg:impl
 
 A structural spec takes a shorter path: it skips the breakdown-gate.
 
+**The check of the session's model** ([session tier](machine-checks.md#session-tier)) never stops a runner: the table above chose its model, and a difference is one line. `/frg:light` in a conductor project is no runner: its session is asked like any other. When you or a coordinator start sessions for others, plan with `claude --model opus --effort high` and build in a second session from the plan file ([the model and the effort](light-path.md#the-model-and-the-effort)).
+
 **Effort escalation.** When a phase is relaunched after a failure, the new runner runs one effort level higher; the last attempt before giving up runs at `xhigh`. A runner that is resumed rather than relaunched keeps its level. A wave relaunched after a failure runs on `MODEL_DO`.
 
 Source: `.claude/commands/frg/conduct.md` ("Phases", "Reference Prompts")

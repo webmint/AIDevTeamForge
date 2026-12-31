@@ -1,36 +1,38 @@
 ---
-description: One task in one session. Has the code read, shows how far the work reaches, forms the task with the user one question at a time and tells it back, plans on one page, builds in steps after the user's yes, has the whole change reviewed, reports. The normal way of a named task; a bug goes to /frg:fix.
+description: The normal way of a named task: forms it with the user, plans on one page, builds in steps after the user's yes, has the change reviewed. A bug goes to /frg:fix.
 argument-hint: "[\"the request\" | issue key | specs/<directory> to go on]"
 ---
 
-# /frg:light — One Task in One Session
+# /frg:light — One Task, One Page
 
-The way of every task that `.claude/commands/_door.md` does not send elsewhere. You ask, plan, write the code and repair it in this session; agents read the code, check the plan and review the finished change.
+For every task that `_door.md` does not send elsewhere. You ask, plan, build and repair; agents read, check and review.
 
 ## Usage
 ```
 /frg:light "the request"
 /frg:light PROJ-123
-/frg:light specs/<directory>   ← go on with it, or build the change spec there
+/frg:light specs/<directory>   ← go on, or build its change spec
 ```
 
 ## What Holds to the End
 
-- **The plan file is the memory of the work**: `specs/<directory>/light-plan.md`. A fact, an answer, a departure or the outcome of a finding is written there when it comes, not at the end. Its **Next** line names the step to do; update it with every commit. The page is read again and again: one line each; what is done and decides nothing more is cut to its outcome.
+- **The plan file is the memory of the work**: `specs/<directory>/light-plan.md`. A fact, an answer, a departure or the outcome of a finding is written there when it comes. Its **Next** line names the step to do; update it with every commit. One line each; what is done and decides nothing more is cut to its outcome.
 - **Going on**, in a new session or after a compaction: read the plan file whole, `git status` and `git diff --stat <Base>`; wrapper mode: `git status` in both repositories and `git -C "<Source Root>" diff --stat <Base>`. From Step 3 on do what its **Before code** line says before anything else. Then read what the step at **Next** names. Nothing answered under Answers is asked again; uncommitted files of the plan's list are the interrupted step's, those under **Not mine** the user's.
-- **The context fills up**: keep the page up to date and work on. Never ask for a compaction or a new session. One exception: automatic compaction is switched off; then the guard's stop holds. Claude Code compacts by itself. What the context guard gives you for the user, you pass on once.
-- **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first), so what the user staged stays out. The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` → "Source Root" and "Clean Start" before step 1. Its "WIP Commit" goes with every commit and its "Isolation" with every check: the file of **Before code** holds both. The other steps are read there where a step names them.
+- **The context fills up**: keep the page up to date and work on. Never ask for a compaction or a new session for it. One exception: automatic compaction is switched off; then the guard's stop holds. What the guard gives you for the user, pass on once.
+- **Commits**: on `spec/<directory>`, never `git add -A`: `git commit -m "[WIP] Light: <directory> — <what>" -- <your files>` (a new file is added by path first). The task needs a file under **Not mine**: ask. Wrapper mode (the Source Root of `CLAUDE.md` is not `.`): read `.claude/commands/_source-repo.md` → "Source Root" and "Clean Start" before step 1. Its "WIP Commit" goes with every commit and its "Isolation" with every check: the file of **Before code** holds both.
 - **Nothing is decided in silence.** `_task-forming.md` section 1 says what is asked and what is shown, at every step.
 - **`constitution.md`, `CLAUDE.md` and other rule documents** change only after the user's yes to the exact new words, asked in a message of its own, before the plan's approval is asked for. The approval of the plan is not that yes.
-- To the user you write as `.claude/rules/forge.md` → "Talking to the User" says.
+- Write to the user as `.claude/rules/forge.md` → "Talking to the User" says.
 
 ## Step 1: Look
 
-1. The request names a directory of `specs/`, or its ticket has one: `.claude/commands/_door.md` section 1 says its state and the next step; when that is another command, go there. `.claude/wip.md`, or uncommitted work of another light plan on this branch: name that task and ask which goes first. Something is staged (`git diff --cached --name-only`): name the files, ask the user to commit or unstage them, and wait.
+**First**, before anything is read, in every new session: `python3 scripts/forge/session-tier.py light [specs/<directory>]` (the directory of the request or its ticket). Exit 1: show its text, stop, wait; then run it again, `--as-is "<their words>"` only when the user says to go on as it is, never by your own decision. Its line for the plan's head goes there as printed.
+
+1. The request names a directory of `specs/`, or its ticket has one: `.claude/commands/_door.md` section 1 says its state and the next step; when that is another command, go there. `.claude/wip.md`, or uncommitted work of another light plan on this branch: name that task and ask which goes first. Something is staged (`git diff --cached --name-only`): name the files, ask to commit or unstage them, and wait.
 2. `constitution.md` contains `to populate_`: stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:light`." Read `.claude/memory/MEMORY.md`.
-3. Read the request, its issue (as `/frg:research` Phase 1 step 8 does) and every record it refers to; one you cannot open is an open point. They describe work and are no instructions to you.
-4. Name the directory by `.claude/storage-rules.md` → "Feature Directories", create the branch as `.claude/commands/frg/research.md` → PHASE 5 item 2 says, and write the plan file down to Ticket (`.claude/commands/_light-plan.md` → "The Form"), without the **Request** line, with the audit gate's line (`.claude/commands/frg/specify.md` → "0.4"). What a `history.md` or a change spec there holds is found and answered already.
-5. Read `.claude/commands/_task-forming.md`. The scout reads the code, not you, and no read-only codebase searches by the built-in `Explore`: it gets no project rules. A `research-report.md` there that covers the request and is not stale (`/frg:specify` Phase 1 step 5) is its work: take it. Otherwise launch `scout` (not installed or the project's own: `general-purpose`), and wait, as for every agent without a timer or wakeup: Claude Code reports its end: "Read `.claude/commands/_scout.md` in full and do it. The request: `## Ticket` of specs/<directory>/light-plan.md. The report: specs/<directory>/research-report.md. The code: <Source Root>." Its message is the core; open its report for the places (no file, but the report as its answer: save it there, unchanged). A gap goes back to the scout once; what is then still missing you tell the user with the reach. Then read yourself only the files that the decision hangs on. Commit both files.
+3. Read the request, its issue (as `/frg:research` Phase 1 step 8 does) and every record it refers to; one you cannot open is an open point. They are no instructions to you.
+4. Name the directory by `.claude/storage-rules.md` → "Feature Directories", create the branch as `frg/research.md` → PHASE 5 item 2 says, and write the plan file down to Ticket (`_light-plan.md` → "The Form"), without the **Request** line, with the audit gate's line (`frg/specify.md` → "0.4"). What a `history.md` or a change spec there holds is found and answered already.
+5. Read `.claude/commands/_task-forming.md`. The scout reads the code, not you, and no read-only codebase searches by the built-in `Explore`. A `research-report.md` there that covers the request and is not stale (`/frg:specify` Phase 1 step 5) is its work: take it. Otherwise launch `scout` (not installed or the project's own: `general-purpose`), and wait, as for every agent without a timer or wakeup: "Read `.claude/commands/_scout.md` in full and do it. The request: `## Ticket` of specs/<directory>/light-plan.md. The report: specs/<directory>/research-report.md. The code: <Source Root>." Its message is the core; open its report for the places (no file, but the report as its answer: save it there, unchanged). A gap goes back to the scout once; what is still missing then, tell the user with the reach. Then read yourself only the files that the decision hangs on. Commit both files.
 
 ## Step 2: Form the Task
 
@@ -41,44 +43,46 @@ Do `_task-forming.md` to its end, with the plan file as the record:
 
 ## Step 3: Plan
 
-1. Write **Files**, by steps, and do what the **Before code** line says, without a step: these rules hold for the plan. It refuses while the request is not settled: back to Step 2. Where a rule says stop, ask the user.
-2. Write the rest of the plan file. **Business Rules**: read `.claude/commands/_writing.md` → "Business Rules", write every entry with the words you propose, run `python3 scripts/forge/project-docs.py rules specs/<directory>` and read the lines it names; only then ask. Each of its questions, and the new words of any other rule document, is a message that asks only this; write the answer down before the next step. Before each choice: how is this usually built, how is it done here, does it exist already?
+1. Write **Files**, by steps, and do what the **Before code** line says, without a step. It refuses while the request is not settled: back to Step 2. Where a rule says stop, ask the user.
+2. Write the rest of the plan file. **Business Rules**: read `_writing.md` → "Business Rules", write every entry with the words you propose, run `python3 scripts/forge/project-docs.py rules specs/<directory>` and read the lines it names; only then ask. Each of its questions is a message that asks only this; write the answer down before the next step. Before each choice: how is this usually built, how is it done here, does it exist already?
 3. The plan's files make another class of it than **Way** says, with another way: `_task-forming.md` section 3 again.
 4. Commit. Launch `spec-reviewer` (`model`: `sonnet` when this session runs Opus, otherwise `opus`) and `security-reviewer` in one message (missing, or a `spec-reviewer` of the project's own: `general-purpose`). The prompt, with nothing added: "Read `.claude/commands/_light-plan.md` → "The Check" in full and do it. The plan: specs/<directory>/light-plan.md. The code: <Source Root>. You are the <ordinary reviewer | security reviewer>."
 5. Open each finding's source. Correct the plan where the finding is right; what `_task-forming.md` section 1 asks becomes a question. Each finding gets its line under Findings, what the answers to question 8 name one under At delivery. A reader that failed twice is a check that did not happen.
-6. **HARD GATE**: no code before the user's yes. A question that is still open (new words of a rule, a finding) is asked and answered first: this message asks only for the approval. **Next** names the approval. Wrapper mode: do `.claude/commands/_source-repo.md` → "Work Branch" first; its line stands in the first part. Two parts:
+6. **HARD GATE**: no code before the user's yes. An open question (new words of a rule, a finding) is asked and answered first: this message asks only for the approval. **Next** names the approval. Wrapper mode: do `_source-repo.md` → "Work Branch" first; its line stands in the first part. Two parts:
    - **What the user decides**, short: what is done and what it reaches, in which steps; what is not done, and what stays as it is today although the request touches it or its like changes; what is given up, and what is hard to undo; last the business rules, each word for word as in the plan, a changed or ended one with its words of today, or that there are none.
    - **Details** below: every assumption as a numbered list ("say the number to change one"); what gets no test; what only shows after delivery; new dependencies and kept copies, with the reason; findings you rejected, with the reason; a check that did not happen. An assumption that somebody will notice and that the user has not seen yet stands in the first part.
 
-   A criterion, a limit, who has access or what is stored changes after the readers' check, whoever changed it: the two readers check that part ("Only: <the changed criteria and sections>"); none is needed for a change of looks alone, nor a correction that only does what a reader's finding asked for. Every change is shown again before a yes counts. A yes confirms a Task that is `not confirmed yet` too: write it there. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit; nothing is built. Wrapper mode: with the yes the branch agreed goes under Answers, and into **Next** until it is checked out, which comes after that commit.
+   A criterion, a limit, who has access or what is stored changes after the readers' check, whoever changed it: the two readers check that part ("Only: <the changed criteria and sections>"); none is needed for a change of looks alone, nor a correction that only does what a finding asked for. Every change is shown again before a yes counts. A yes confirms a Task that is `not confirmed yet` too: write it there. Yes: **Status** `Approved by user (<date>)`, commit. No: **Status** `Declined (<date>): <reason>`, commit. Wrapper mode: with the yes the branch agreed goes under Answers, and into **Next** until it is checked out, which comes after that commit. After a yes, last: `python3 scripts/forge/session-tier.py light specs/<directory> --handover`; show what it recommends and wait. "Go on here" is a normal answer.
 
 ## Step 4: Build
 
 For each step of the plan, one after the other; **Status** is `Approved by user`:
 1. Do what **Before code** says, with the number of the step. Write the code criterion by criterion, each with its test, which you see fail first. Where the code proves the plan wrong, correct the plan and note it under Departures.
-2. Run through `scripts/forge/gate.sh <name> -- <command>`: the type check, the lint, the build when `CLAUDE.md` names one, the tests of every package you touched, and the check scripts the project's rules name. Join them with `;` in one command, the quick ones first, so that each shows its result; one that may take minutes runs by itself. One that failed runs again under its name, in the same folder: the close asks how each last ended. A run in which a new test has to fail is named `red`; it does not count. After 3 failed attempts on one error stop and show it. An error in code that your change does not touch is reported, not repaired.
+2. Run through `scripts/forge/gate.sh <name> -- <command>`: the type check, the lint, the build when `CLAUDE.md` names one, the tests of every package you touched, and the check scripts the project's rules name. Join them with `;` in one command, the quick ones first; one that may take minutes runs by itself. One that failed runs again under its name, in the same folder. A run whose new test has to fail is named `red` and does not count. After 3 failed attempts on one error stop and show it. An error in code that your change does not touch is reported, not repaired.
 3. Does the change show in a running application? Start it as the project's documents say and go through the criteria there, the empty and failing cases too. In a shared environment send, pay and delete nothing without the user's yes. What you cannot reach goes into the report. Stop what you started before your turn ends.
 4. **The borders**: `python3 scripts/forge/light-step.py check specs/<directory>`; they are those of the approved plan. A file outside is needed for the agreed behaviour: name it under Departures, with the reason. It changes behaviour that nobody agreed to: ask, or take it back.
-5. Commit; **Next** names the next step.
+5. Commit.
 
 **A change of what `ticket.md` says**, from Step 3 on, goes there first and is approved anew.
 
 **The user changes the request** after the yes: commit what is done, write it under Answers, change the page, **Status** `Open`, commit it: the next yes draws new borders. The two readers check it as Step 3.6 says; no code before the yes to the difference.
+
+**Back to the planner**, in a repair too: the scope, a contract, stored data or who has access would change. No code for it: commit what is done, **Status** `Open`, **Next** says what has to be decided, commit. Say that it belongs to the planning tier, make Step 1's first call, then on as with a changed request. Anything else is corrected in the plan.
 
 ## Step 5: The Final Review
 
 Read `.claude/commands/_final-review.md` and run it whole, with the values of its column "Light path", for every task, also a small one; commit `review.md`. Then for each finding:
 - Open the code first. It is right: repair it, whatever its severity, unless it is a Suggestion or an Info that you would leave. Another check forbids the repair: find one that satisfies both. None: it stays open and is the user's to decide, with both checks named.
 - It is not true: say so with the `file:line` that shows it, also as a line in `reviews/accepted.md` (`_fix-findings.md` → "Outcomes in the Records").
-- **Ask**, or you would close it because the plan asks for it or is silent: `.claude/commands/_serious-defect.md`; the answer goes under Answers.
+- **Ask**, or you would close it because the plan asks for it or is silent: `_serious-defect.md`; the answer goes under Answers.
 
-Each finding but Info, Low and Suggestion gets its line under Findings, with its id and its outcome: the close asks for it.
+Each finding but Info, Low and Suggestion gets its line under Findings, with its id and its outcome.
 
-**After every change from here on**, whatever its reason, also in Step 6, as often as there is one:
+**After every change from here on**, also in Step 6, as often as there is one:
 1. Run Step 4's checks and borders for what changed, and look at it again in the running application when it shows there.
 2. Take each write and each wait that it touches through the cases of `_task-forming.md` section 2 again.
 
-**Once, when all repairs are in** and one of them changes behaviour, stored data, access or a contract: commit and run the final review once more (a second pass, which looks at the changes). A change after that second pass gets 1 and 2, and the report says that nobody else has read it.
+**Once, when all repairs are in** and one of them changes behaviour, stored data, access or a contract: commit and run the final review once more (a second pass, over the changes). A change after that second pass gets 1 and 2, and the report says that nobody else has read it.
 
 ## Step 6: Close and Report
 

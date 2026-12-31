@@ -7,6 +7,8 @@ Turns a request that `/frg:research` has investigated into an unambiguous, revie
 /frg:specify specs/<KEY|NNN>-feature-name
 ```
 
+**First**, before anything is read: `python3 scripts/forge/session-tier.py specify`. Exit 1: show its text, stop, wait; then run it again, `--as-is "<their words>"` only when the user says to go on as it is, never by your own decision.
+
 ## Arguments
 - `$ARGUMENTS` — The feature directory `/frg:research` saved, the path of its report, or the request it was given. If empty, the directory of the current `spec/<directory>` branch.
 

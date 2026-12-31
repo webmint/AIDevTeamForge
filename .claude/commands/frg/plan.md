@@ -1,11 +1,13 @@
 # /frg:plan — Technical Implementation Plan
 
-Turns an approved spec into a technical plan, between `/frg:specify` and `/frg:breakdown`: it answers the technical questions the spec left open.
+Turns an approved spec into a technical plan: it answers the technical questions the spec left open.
 
 ## Usage
 ```
 /frg:plan [spec-file-or-feature-dir]
 ```
+
+**First**, before anything is read: `python3 scripts/forge/session-tier.py plan`. Exit 1: show its text, stop, wait; then run it again, `--as-is "<their words>"` only when the user says to go on as it is, never by your own decision.
 
 ## Arguments
 - `$ARGUMENTS` — Path to a spec file or feature directory in `specs/`. If empty:
@@ -14,7 +16,7 @@ Turns an approved spec into a technical plan, between `/frg:specify` and `/frg:b
 
 ## Prerequisites
 
-1. A spec must exist with **Status: Approved**; if it is still "Draft", stop and inform the user. A change spec (`**Type**: change`, from before 1.82.0) has no plan: stop: `/frg:light specs/<directory>` builds it
+1. A spec must exist with **Status: Approved**; still "Draft": stop and tell the user. A change spec (`**Type**: change`, from before 1.82.0) has no plan: stop: `/frg:light specs/<directory>` builds it
 2. Run `python3 scripts/forge/spec_lint.py hash specs/[feature-name] --check`. Its line (whether the spec changed after its last spec-gate review, and any unreviewed changes) goes into the HARD GATE summary; exit 2 (no gate report or no hash, e.g. gate off or a spec gated before 1.37.1) is noted there, not a stop
 3. A `plan.md` that exists is written again whole, as Draft, through the plan-gate and approval; a re-run after a breakdown stop (a plan gap, a changed spec, no Build Order: the user's message or the conductor's Inputs) settles each point it names. The old approval and gate report do not carry over.
 
@@ -89,7 +91,7 @@ Every plan, feature or structural, has a Reuse Map: no later gate asks "does thi
    - the search done: the query (name, signature and meaning: what it computes, not only what it is called) and the scope, with the hits as file:line, or "none";
    - the registry row it matches, if any;
    - the decision: `reuse <X>` · `extend <X>` · `new, because <reason>`. A `new` shared source adds its registry row in this plan (the registry's columns: a Kind from `check-canonical-sources.py`'s list, repo-root paths, its expected consumers).
-   - **Extraction threshold** (against over-engineering): the project's DRY rule, if any. A copy found by the search is moved to the shared layer by this spec only when this spec adds a consumer of it.
+   - **Extraction threshold**: the project's DRY rule, if any. A copy found by the search is moved to the shared layer by this spec only when this spec adds a consumer of it.
 2. **Responsibilities** (GRASP, named at the decision): for each use case the controller (the layer that orchestrates it; presentation code never orchestrates or calls the data layer, per the layer directions); for each derived figure or operation its owner (the module that holds the data it needs, *Information Expert*), or the reason for another owner.
 3. **Variation points**: read the upcoming items of the planning sources (`planningSources`) and list every variation point the spec consumes: a concept with evidence that it will vary (a planning source declares variants, a second implementation exists, a clone ratchet flags the same derivation in several places, a branch on a kind, type or status grows, an audit or escape traced a defect to scattered reads). Each gets its seam: `reuse <seam>` or `new seam <X>` with the planning item ids. Consumers never read the varying data directly. The first spec that consumes a known variation point creates its seam, even before the variation ships.
 4. **Seams and contracts** (SOLID, only on a confirmed axis):
@@ -97,7 +99,7 @@ Every plan, feature or structural, has a Reuse Map: no later gate asks "does thi
    - no abstraction without a confirmed axis (config for constants, plugin points, strategy hierarchies for fixed rules): that is soft-coding; a deliberate exception is named and justified in "Key Design Decisions";
    - a client (a screen, a role, a caller) gets only the operations it may use, not the whole entity API; one security mode per operation family;
    - business and application code depend on contracts named in the domain's language; infrastructure SDKs, ORMs and transport clients stay in the layers the layer directions allow.
-5. **Copies and Hubs on the touched files** (the same ratchets `/frg:audit` reads, so a plan cannot add what the next audit would flag), from `.claude/quality-profile.json`: the clone ratchets' `groupsCommand` (`ratchets`) and the hub list (`hubFiles`). Run, on the existing files of File Impact:
+5. **Copies and Hubs on the touched files** (the ratchets `/frg:audit` reads), from `.claude/quality-profile.json`: the clone ratchets' `groupsCommand` (`ratchets`) and the hub list (`hubFiles`). Run, on the existing files of File Impact:
    - `python3 scripts/forge/ratchet.py copies --files <files> --min-copies 2`: every copy group (exact, renamed or similar clones) with a copy in a touched file;
    - `python3 scripts/forge/hub-files.py check --files <files>`: every touched file that most feature changes edit (`hub`) or that this plan makes one (`new-hub`).
 
@@ -140,13 +142,13 @@ Save to `specs/[feature-name]/plan.md`. Read `.claude/commands/_writing.md` → 
 
 ## PHASE 2.5: Plan-Spec Cross-Reference Check
 
-Before presenting the plan, verify completeness:
+Before presenting the plan:
 
 1. Read every AC of the spec
 2. For each AC, verify the plan addresses it: files or components in "Layer Map" and "File Impact", approach decisions in "Key Design Decisions"
 3. If any AC has no clear implementation path in the plan:
    - Revise the plan to add the missing coverage
-   - If you cannot determine the implementation path, add it to the plan's Risk Assessment as: "AC-[N] has no clear implementation path", and ask it as an Open Decision (1.5): the breakdown stops on a criterion no step serves
+   - If you find none, add it to the plan's Risk Assessment as: "AC-[N] has no clear implementation path", and ask it as an Open Decision (1.5): the breakdown stops on a criterion no step serves
 4. Check the reverse: a File Impact file NOT in the spec's Affected Areas gets a note in File Impact as an addition discovered during planning.
 5. Every new symbol or concept in File Impact, the data model and the contracts has a Reuse Map row with its search (a type that only types a planned row's parameter or result: in its step's Produces instead); every "Prior art" candidate of the spec decided `reuse` or `extend` has its row (1.3 step 0); every theme of 1.4 whose files the plan touches has a decision in "Open Themes Touched".
 6. Every copy group and hub that 1.3 step 5 listed for a touched file has a row in "Copies and Hubs", and every group the plan would bring to a second copy has a seam task before the copy, or a copy item (`_approval.md`).
