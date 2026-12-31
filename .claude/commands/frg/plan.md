@@ -7,7 +7,7 @@ Turns an approved spec into a technical plan: it answers the technical questions
 /frg:plan [spec-file-or-feature-dir]
 ```
 
-**First**, before anything is read: `python3 scripts/forge/session-tier.py plan`. Exit 1: show its text, stop, wait; then run it again, `--as-is "<their words>"` only when the user says to go on as it is, never by your own decision.
+**First**, before anything is read: `python3 scripts/forge/session-tier.py plan`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
 
 ## Arguments
 - `$ARGUMENTS` — Path to a spec file or feature directory in `specs/`. If empty:
@@ -18,7 +18,7 @@ Turns an approved spec into a technical plan: it answers the technical questions
 
 1. A spec must exist with **Status: Approved**; still "Draft": stop and tell the user. A change spec (`**Type**: change`, from before 1.82.0) has no plan: stop: `/frg:light specs/<directory>` builds it
 2. Run `python3 scripts/forge/spec_lint.py hash specs/[feature-name] --check`. Its line (whether the spec changed after its last spec-gate review, and any unreviewed changes) goes into the HARD GATE summary; exit 2 (no gate report or no hash, e.g. gate off or a spec gated before 1.37.1) is noted there, not a stop
-3. A `plan.md` that exists is written again whole, as Draft, through the plan-gate and approval; a re-run after a breakdown stop (a plan gap, a changed spec, no Build Order: the user's message or the conductor's Inputs) settles each point it names. The old approval and gate report do not carry over.
+3. A `plan.md` that exists is written again whole, as Draft, through the plan-gate and approval; a re-run after a breakdown stop (a plan gap, a changed spec, no Build Order: the user's message or the conductor's Inputs) settles each point it names. The old approval and gate report lapse.
 
 ## PHASE 0: Research Evaluation
 
@@ -26,7 +26,7 @@ Turns an approved spec into a technical plan: it answers the technical questions
 
 Read `.claude/commands/_plan-checks.md` → "The /frg:research Report" first. The report's Open Points settle nothing: one that the spec does not answer and that concerns only how the feature is built is a candidate for 1.5, and one marked `check in the plan` is answered in the plan.
 
-**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, resolve all source file references relative to that path.
+**Source Root**: If `CLAUDE.md` specifies a Source Root other than `.`, source file references are relative to that path.
 
 ### Step 1: Codebase Research
 
@@ -78,7 +78,7 @@ Define the feature's data entities, if any, in `specs/[feature-name]/data-model.
 
 ### 1.2: API Contracts
 
-Define the contracts of the feature's API calls (REST, GraphQL, etc.), if any, in `specs/[feature-name]/contracts.md`, as `.claude/commands/_plan-templates.md` → "contracts.md" says.
+Define the contracts of the feature's API calls, if any, in `specs/[feature-name]/contracts.md`, as `.claude/commands/_plan-templates.md` → "contracts.md" says.
 
 Both are drafts until 1.5: an answer there updates them (`_plan-checks.md` → "Open Decisions"). For existing codebases, 1.1 and 1.2 reference the existing types, queries and endpoints and document only NEW or CHANGED ones; `_plan-checks.md` → "Existing types".
 
@@ -158,7 +158,7 @@ Before presenting the plan:
 
 ## PHASE 2.6: Independent Gate (plan-gate)
 
-Read `.claude/commands/_independent-gate.md` and run the **plan-gate** on the plan and its supporting documents. Apply its loop before presenting the plan.
+Read `.claude/commands/_independent-gate.md` and run the **plan-gate** on the plan and its supporting documents. Apply its loop first.
 
 ## PHASE 3: User Approval
 

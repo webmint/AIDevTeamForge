@@ -1,6 +1,6 @@
 # /frg:fix — Bug Fix
 
-Fixes bugs with the project's agents and all constitution rules, and what the user answered "fix now" to in a review. A new or changed behaviour goes to `/frg:light`.
+Fixes bugs, and what the user answered "fix now" to in a review. A new or changed behaviour goes to `/frg:light`.
 
 ## Usage
 ```
@@ -24,7 +24,7 @@ Everything else is a task of its own: `/frg:light`.
 
 ## Shared Steps
 
-**First**, when the cause is not known yet (the input does not name it, and there is no `.claude/wip.md`): `python3 scripts/forge/session-tier.py fix`. Exit 1: show its text, stop, wait; then run it again, `--as-is "<their words>"` only when the user says to go on as it is, never by your own decision.
+**First**, when the cause is not known yet (the input does not name it, and there is no `.claude/wip.md`): `python3 scripts/forge/session-tier.py fix`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
 
 Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase names the section it runs. Its values: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change its Now and After; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` yes (without a marker: no). Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
 

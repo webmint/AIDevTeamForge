@@ -274,30 +274,35 @@ Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/light_task.p
 
 The plan carries the quality of the code, so a command that plans first looks at what the session runs on. Two parts do it:
 
-- **The hook `session-model.py`** runs before a Bash call. Claude Code gives the model and the effort of a session to its hooks: `model` is "Present for events such as `PreToolUse`", `effort` is there "on models with effort" ([hook input](https://code.claude.com/docs/en/hooks#common-input-fields)). When the command runs `session-tier.py`, the hook writes both, the session's id, the time and whether a subagent calls into `.claude/.gate-logs/session-model.json`. Git ignores the file; it is overwritten each time. The hook decides nothing and blocks nothing.
+- **The hook `session-model.py`** runs before a Bash call. Claude Code gives the model and the effort of a session to its hooks: `model` is "Present for events such as `PreToolUse`", `effort` is there "on models with effort" ([hook input](https://code.claude.com/docs/en/hooks#common-input-fields)). When the command runs `session-tier.py`, the hook writes both, the session's id, the time and whether a subagent calls into `.claude/.gate-logs/session-model-<session>.json`. Git ignores the folder. Each session has one file, overwritten each time; files of other sessions older than a day are removed. When the session has entered a git worktree, the note is written there too. The hook decides nothing and blocks nothing.
 - **The script `session-tier.py`** compares them with what the step needs.
 
 | Step | Model | Effort |
 |------|-------|--------|
 | Planning: every command above | `MODEL_THINK` (default `opus`) or stronger | `high` or more |
 | Building: `/frg:light` with a plan that is `Approved` or `Complete` | any | any |
+| Your yes: a plan that is `Open` while its **Next** says only `Step 3.6: the user's approval` | any | any |
 
-Models are compared by family, haiku < sonnet < opus < fable, wherever that word stands in the name, so the names of other providers work. A `MODEL_THINK` without such a word (`inherit`, a name of your own): only the effort is compared.
+Models are compared by family, haiku < sonnet < opus < fable, wherever that word stands in the name, so the names of other providers work; `best` and `opusplan` count as opus. A `MODEL_THINK` without such a word (`inherit`, a name of your own): only the effort is compared.
 
 | What it finds | What happens |
 |---------------|--------------|
 | As wanted, or more | One line; for `/frg:light` also the line for the plan's head, `**Planned by**: <model>, <effort>, <date>` or `**Built by**: …` |
-| Below | Exit 1: the command stops and shows what runs, what is wanted, and the ways: a new session with `claude --model opus --effort high`, or here `/model` and `/effort`, each confirmed with `s` |
-| Below, and you say to go on as it is | Your words go into the head line (`--as-is "<your words>"`) and hold for the rest of the session. The session may not decide this itself; that is a rule in the text, the script cannot tell who spoke |
-| The model or the effort cannot be seen (no note, one older than an hour or of another session, a name without a family, a model without effort) | One line, no stop, also when the other of the two is below; the line then says so |
+| The model or the effort is below, also when the other cannot be seen | Exit 1: the command stops and shows what runs, what is wanted, and the ways: a new session with `claude --model opus --effort high`, or here `/model` and `/effort`, each confirmed with `s` |
+| Below, and you say to go on as it is | Your words go into the head line (`--as-is='<your words>'`) and hold for the rest of the session. The session may not decide this itself; that is a rule in the text, the script cannot tell who spoke |
+| Nothing is known to be below, but the model or the effort cannot be seen (no note or one older than an hour, a name without a family, a model without effort) | One line, no stop |
+| The directory has no `light-plan.md` | It is said, and the work counts as new |
+| A wrong call | Exit 2: the session repairs the call |
 | A subagent calls, such as a runner of `/frg:conduct` | One line, no stop: the conductor chose its model |
 | `CLAUDE_CODE_EFFORT_LEVEL` is set | One line: it overrides the effort of the session and of every agent, and `/effort` and `--effort` change nothing |
 
 **The key `s`** in the menus of `/model` and `/effort` applies the choice "for this session only"; Enter, or a value typed after the command, saves it as your default ([model configuration](https://code.claude.com/docs/en/model-config)). A new effort holds from your next message on.
 
-`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request.
+`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. Without an approved plan it refuses (exit 2).
 
-Two sessions that ask at the same moment in one checkout can overwrite each other's note; the one that finds a foreign note says that it cannot see its model.
+The directory may be written `specs/<directory>`, `<directory>`, as an absolute path or as the path of its `light-plan.md`. Work on something new is asked about without it, also on a ticket whose plan is finished: with it the script sees a plan that is built already.
+
+Your words are kept beside the note, for the checkout in which you gave them: after a change into a worktree you may be asked once more.
 
 Source: `.claude/hooks/forge/session-model.py`, `scripts/forge/session-tier.py`
 

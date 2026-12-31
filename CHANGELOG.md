@@ -18,13 +18,15 @@ On one task, code from a plan made on Opus at high effort and built on Sonnet at
 - The code reviewers stay on Sonnet at medium: in nine reviews of one change, Opus found its weak point no more often, for twice the price.
 - That the hook sees model and effort was measured in Claude Code 2.1.358. The stop, the hand-over and the way back to the planner have not run live yet, nor has a switch with `/model` or `/effort` in the middle of a session.
 - The script cannot tell whether the words given for "go on as it is" are the user's.
-- What Claude Code does not report is said and stops nothing: a model without effort, such as an older Haiku, plans on with one line.
+- What Claude Code does not report is said and is no reason to stop: a strong enough model that has no effort setting plans on with one line.
+- Your "go on as it is" holds for the checkout in which you gave it; after a change into a worktree you may be asked again.
+- Whether a plan waits only for your yes is read from its **Next** line. A session that changes the plan without changing that line is not asked.
 
 ### Added
-- **A check at the start** of `/frg:light`, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and of `/frg:fix` while the cause is not known: planning wants `MODEL_THINK` at effort high or more. Below that the command stops before it reads anything and shows the ways: a new session with the exact command line, or `/model` and `/effort` with the key `s`, for this session only. You may go on as it is; your words stand in the plan's head and hold for the session. Runners of `/frg:conduct` are never stopped.
+- **A check at the start** of `/frg:light`, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and of `/frg:fix` while the cause is not known: planning wants `MODEL_THINK` at effort high or more. Below that the command stops before it reads anything and shows the ways: a new session with the exact command line, or `/model` and `/effort` with the key `s`, for this session only. You may go on as it is; your words stand in the plan's head and hold for the session. A light plan that waits only for your yes stops nobody. Runners of `/frg:conduct` are never stopped.
 - **`session-tier.py`** makes the comparison, and the hook `session-model.py` writes down for it what Claude Code reports. Models are compared by family, so the names of other providers work.
 - **A new session for the build** is recommended after the approval of a light plan, with its command line and request, when this one runs above `MODEL_DO` at medium. "Go on here" is a normal answer.
-- **Back to the planner**: when the build or a repair would change the scope, a contract, stored data or who has access, the work is committed, the plan is `Open` again with what has to be decided, and the check comes again.
+- **Back to the planner**: when the build or a repair would change the scope, a contract, stored data or who has access, the work is committed, the plan is `Open` again with what has to be decided, and the check comes again; also when you change the request.
 - **`Planned by` and `Built by`** in the head of the light plan, from what Claude Code reported.
 - `CLAUDE_CODE_EFFORT_LEVEL` is named when it is set: it overrides the effort of the session and of every agent.
 

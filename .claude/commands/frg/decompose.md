@@ -21,7 +21,7 @@ It runs in the main session, where the user can be asked: typed by the user, or 
 /frg:decompose decompositions/<file>.md   ← create what a stopped run left out
 ```
 
-**First**, before anything is read: `python3 scripts/forge/session-tier.py decompose`. Exit 1: show its text, stop, wait; then run it again, `--as-is "<their words>"` only when the user says to go on as it is, never by your own decision.
+**First**, before anything is read: `python3 scripts/forge/session-tier.py decompose`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
 
 ## Arguments
 `$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/_review-pr-config.md` defines them, defaults included):

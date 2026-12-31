@@ -41,8 +41,27 @@ class TheCall(unittest.TestCase):
         for name in self.FIRST:
             with self.subTest(name):
                 line = next(line for line in read(COMMANDS, "frg", f"{name}.md").splitlines() if CALL + name in line)
+                self.assertRegex(line, r"Exit 2: repair the call, never skip it")
                 self.assertRegex(line, r"Exit 1: show its text, stop, wait")
-                self.assertRegex(line, r"`--as-is \"<their words>\"` only when the user says to go on as it is, never by your own decision")
+                self.assertRegex(line, r"`--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision")
+
+    def test_no_text_gives_the_words_to_the_shell_in_double_quotes(self):
+        for folder in (COMMANDS, os.path.join(REPO, "docs"), os.path.join(REPO, "scripts", "forge")):
+            for root, _, files in os.walk(folder):
+                for name in files:
+                    if name.endswith((".md", ".py")):
+                        self.assertNotRegex(read(root, name), r"--as-is[ =]\"", name)
+
+    def test_the_heads_of_the_commands_are_valid_yaml(self):
+        """An unquoted value ends at " #", and a ": " in it is an error."""
+        for folder in (COMMANDS, os.path.join(REPO, ".claude", "agents")):
+            for root, _, files in os.walk(folder):
+                for name in (n for n in files if n.endswith(".md")):
+                    text = read(root, name)
+                    for line in text.split("---\n", 2)[1].splitlines() if text.startswith("---\n") else ():
+                        value = re.match(r"[\w-]+: +([^\"'\s].*)$", line)
+                        if value:
+                            self.assertNotRegex(value.group(1), r": |:$| #|^[\[{*&!|>%@`]", f"{name}: {line}")
 
     def test_fix_asks_only_while_the_cause_is_unknown(self):
         line = next(line for line in read(COMMANDS, "frg", "fix.md").splitlines() if CALL in line)
@@ -52,15 +71,25 @@ class TheCall(unittest.TestCase):
 class TheLightPath(unittest.TestCase):
     def test_the_directory_goes_with_the_call_and_the_line_into_the_plan(self):
         line = next(line for line in section(LIGHT, "Step 1: Look").splitlines() if CALL in line)
-        self.assertIn(CALL + "light [specs/<directory>]", line)
-        self.assertRegex(line, r"line for the plan's head.*as printed")
+        self.assertIn(CALL + "light specs/<directory>` to go on", line)
+        self.assertRegex(line, r"at every start of this command")
+        self.assertRegex(line, r"new work, also on a ticket whose plan is finished: without the directory")
+        self.assertRegex(line, r"line goes into the plan's head as printed")
         plan = read(COMMANDS, "_light-plan.md")
         self.assertRegex(plan, r"\n<the line `\*\*Planned by\*\*: …` that `session-tier\.py light` printed, as printed; .*`\*\*Built by\*\*: …`.*\n\*\*Not mine\*\*|\*\*Planned by\*\*")
         self.assertLess(plan.index("**Planned by**"), plan.index("\n## Ticket\n"))
 
     def test_after_the_yes_a_new_session_is_recommended_not_forced(self):
         gate = section(LIGHT, "Step 3: Plan").split("**HARD GATE**", 1)[1]
-        self.assertRegex(gate, r"`python3 scripts/forge/session-tier\.py light specs/<directory> --handover`.*show what it recommends.*\"[Gg]o on here\" is a normal answer")
+        self.assertRegex(gate, r"`python3 scripts/forge/session-tier\.py light specs/<directory> --handover`.*show what it recommends.*\"[Gg]o on here\" is a normal answer.*Step 1's first call once more, for \*\*Built by\*\*")
+
+    def test_the_approval_has_its_words_under_next_and_a_change_takes_them_out(self):
+        plan = section(LIGHT, "Step 3: Plan")
+        self.assertIn("**Next**: `Step 3.6: the user's approval`", plan)
+        self.assertRegex(plan, r"Every change first goes into \*\*Next\*\* in place of the approval, with Step 1's first call")
+
+    def test_names_without_a_path_have_a_place(self):
+        self.assertIn("`_x.md` and `frg/x.md` without a path lie in `.claude/commands/`", LIGHT.split("\n## Usage\n")[0])
 
     def test_what_belongs_to_the_planner_goes_back_to_it(self):
         build = section(LIGHT, "Step 4: Build")
@@ -68,7 +97,7 @@ class TheLightPath(unittest.TestCase):
         for what in ("the scope", "a contract", "stored data", "who has access"):
             self.assertIn(what, rule)
         self.assertRegex(rule, r"in a repair too")
-        self.assertRegex(rule, r"commit.*\*\*Status\*\* `Open`.*\*\*Next\*\*.*what has to be decided.*planning tier, make Step 1's first call")
+        self.assertRegex(rule, r"commit what is done.*In both cases.*\*\*Status\*\* `Open` and \*\*Next\*\*.*what has to be decided.*first.*planning tier.*Step 1's first call.*then the page")
         self.assertRegex(rule, r"Anything else is corrected in the plan")
 
 
