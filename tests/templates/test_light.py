@@ -280,9 +280,9 @@ class FormingTheTask(unittest.TestCase):
         asking = section(FORMING, "2. The Questions")
         rule = asking.split("**An unclear line**", 1)[1].split("**The order.**", 1)[0]
         self.assertRegex(section(FORMING, "1. Who Decides What"), r"\*\*Asked\*\*[^\n]*an unclear line \(section 2\)")
-        self.assertRegex(rule, r"after the scout's report .*in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done")
+        self.assertRegex(rule, r"After the scout's report .*in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done")
         self.assertRegex(rule, r"the lines? of the request that it does not meet.*what becomes of the rest")
-        self.assertRegex(rule, r"None is recommended.*\"do as you think\" does not answer it")
+        self.assertRegex(rule, r"None is recommended.*\"Do as you think\" does not answer it")
         self.assertRegex(rule, r"No reading adds what no line asks for")
         self.assertRegex(rule, r"by `_ticket-form\.md`.*approve")
         self.assertRegex(rule, r"cannot decide it.*ready to send.*stop before the plan")
@@ -292,6 +292,11 @@ class FormingTheTask(unittest.TestCase):
         self.assertRegex(rule, r"A line that changes later is approved again")
         self.assertRegex(rule, r"under Answers of the light plan.*under `## Questions` of the report.*[Ww]ho gets the answer.*takes the question out")
         self.assertRegex(asking, r"\"I do not know\": record who decides; an unclear line stops there")
+        # two of three live runs marked a scope option as recommended while two rules spoke of that question
+        self.assertRegex(rule, r"How far the task goes is one whenever the request does not settle it")
+        self.assertRegex(rule, r"\*\*None is recommended\*\*, neither by a mark on an option nor in words, also in the message of a stop")
+        self.assertRegex(asking, r"the recommended one first \(an unclear line has none\)")
+        self.assertRegex(asking, r"First how far the task goes: [^\n]*not settled by the request, it is an unclear line")
         self.assertRegex(asking, r"\"Do as you think\" answers that one question, never an unclear line")
         self.assertRegex(section(FORMING, "5. When the Work Is Taken Up Again"), r"unclear line still open is asked first: without its answer nothing goes on")
         self.assertRegex(self.command("frg/research.md"), r"After a stop at an unclear line name no next command")
