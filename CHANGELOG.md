@@ -5,6 +5,25 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.92.1] - 2026-12-31
+
+A feature whose last verify failed can no longer be squashed.
+
+**Known limit**: a report that holds several verdicts which differ, or none that can be read, stops nothing. A line says so, and the session reads the file.
+
+Tried live once on each version, on a small sample feature with a failed second verify: 1.92.0 stopped too, because the session itself noticed the report, while its script let the feature pass. Now the script stops it.
+
+### Fixed
+- **`/frg:finalize` reads the verdict.** A verify that ends with NEEDS WORK or REJECTED leaves the spec Complete when an earlier one had approved it, and finalize looked at that status alone. 1.92.0 led there more often, as it asks for another verify when the code changed. `wip-commits.py status` now exits 1 unless `verification.md` says APPROVED. Only a verify that approves lifts it; the line `**After the verify**` does not.
+- The close of `/frg:light` and `/frg:fix` told you to repair a run in which no test ran. It now says that there is nothing to repair and names the line to write.
+- "Checks not run" in the summary of a feature names the checks that `/frg:verify` skipped, tests above all. A project without a build command gets no line about it.
+
+### Changed
+- Template version: 1.92.0 → 1.92.1
+
+### For existing projects
+- A feature that waits for `/frg:finalize` with NEEDS WORK or REJECTED in its report stops there. Repair what the report lists and verify it again.
+
 ## [1.92.0] - 2026-12-31
 
 A verdict holds for the code it saw. `/frg:finalize` packed a feature whose code had changed after `/frg:verify`; now it stops, names the files and asks for another verify.

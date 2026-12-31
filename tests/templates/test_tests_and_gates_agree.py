@@ -278,8 +278,10 @@ class TheVerdictAndTheCode(unittest.TestCase):
     def test_finalize_stops_and_carries_the_users_words_into_the_summary(self):
         finalize = read(COMMANDS, "frg", "finalize.md")
         self.assertLess(len(finalize.encode()), 20000)
-        self.assertRegex(line(finalize, "   - Exit 1: show"), r"lines and stop.*code changed after the verify.*Autonomous mode: STOP 5")
+        self.assertRegex(line(finalize, "   - Exit 1: show"), r"lines and stop: they say what is wrong and what to do.*Autonomous mode: STOP 5")
         self.assertRegex(line(finalize, "   - `verification.md`: the"), r"`\*\*After the verify\*\*` lines, whole")
+        self.assertRegex(line(finalize, "   - `verification.md`: the"), r"the SKIP lines of \"Code Quality\"")
+        self.assertRegex(read(COMMANDS, "frg", "verify.md"), r"### Code Quality\n(- .*\n)*- Tests: PASS/FAIL/SKIP")
         self.assertIn("**After the verify**", read(REPO, "scripts", "forge", "wip-commits.py"))
 
     def test_a_new_verify_writes_the_report_without_the_line(self):
