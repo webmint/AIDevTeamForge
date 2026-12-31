@@ -24,7 +24,7 @@ Everything else is a task of its own: `/frg:light`.
 
 ## Shared Steps
 
-**First**, when the cause is not known yet (the input does not name it, and there is no `.claude/wip.md`): `python3 scripts/forge/session-tier.py fix`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
+**First**: a bug file with `## Approved Diagnosis`: `.claude/commands/_fix-handover.md` → "Going On". Otherwise, when the cause is not known yet (the input does not name it, and there is no `.claude/wip.md`): `python3 scripts/forge/session-tier.py fix`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
 
 Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase names the section it runs. Its values: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change its Now and After; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` yes (without a marker: no). Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
 
@@ -64,7 +64,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 
 ### 1.2: Locate Affected Code
 
-Based on the bug description (and `--file` flag if provided):
+From the bug description:
 
 1. **If `--file` is provided** (or a bug file lists files): read them as the starting point
 2. **If no file specified**: search for the description's error messages, function and component names
@@ -94,7 +94,7 @@ Wait for the user's decision.
 
 **If the bug is a runtime error** (console errors, crashes, white screens, API failures, rendering issues):
 - Launch the **runtime-debugger** agent with the bug description (not installed: trace the error yourself)
-- It takes screenshots (if a browser is available), checks console/logs, traces the error to source code and reports the root cause; it fixes nothing yet. Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
+- Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
 
 **If the bug is a logic error** (wrong behavior, incorrect calculations, missing validation, data issues):
 - Trace the code path manually (Read, Grep), following the data flow from input to output
@@ -135,7 +135,7 @@ When the diagnosis goes beyond "When to Use", run 1.3's scope check again first.
 
 A finding you would close because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md` first; a serious one is asked.
 
-Present this to the user. **HARD GATE**: apply no fix until the user agrees with the diagnosis.
+Present this to the user, with what `python3 scripts/forge/session-tier.py fix [<bug file>] --handover` prints, if anything; they take the new session: `_fix-handover.md` → "Handing Over". **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and into 1.3's check. The code-review and test-assessment steps stay mandatory.
 
@@ -165,7 +165,7 @@ Source branch: [the one agreed, or omit]
 
 ### 4.1: Launch Fix Agent
 
-Use the Agent tool to launch the agent selected in Phase 2.3. You are the orchestrator — delegate the fix, do not write implementation code yourself.
+Launch the agent selected in 2.3; you write no code yourself.
 
 Provide the agent with all context (its code rules come under `## Project rules`; the rest is all from this prompt):
 

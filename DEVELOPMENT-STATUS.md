@@ -29,7 +29,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (40 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (41 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
@@ -40,7 +40,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_ticket-form` is the form of a ticket, for `decompose` and for the `ticket.md` of an unclear request.
 - `_final-review` holds the phases of the final review for `review` and the light path.
 - `_fix-change` holds the steps `fix` uses when a finding asks for different behaviour.
-- `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.
+- `_fix-findings` holds the steps `fix` uses for several findings in one run, `_fix-docs` its documentation step, and `_fix-handover` how an approved diagnosis is built in a new session.
 - `_implement-pipeline` holds the steps `fix` and `implement` share.
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.

@@ -373,6 +373,7 @@ The ids that specs, plans, tasks and gate reports define and cite.
 **Field notes:**
 - `Feature` and `AC` are populated by `/frg:verify`. `/frg:report-bug` sets them to N/A.
 - `Expected Behavior` and `Actual Behavior` are populated by `/frg:verify` (from spec + verification evidence). `/frg:report-bug` may omit them if unknown.
+- `## Approved Diagnosis`, above Fix Notes: written by `/frg:fix` when the build goes to a new session (`_fix-handover.md`).
 - `Related Issues` is populated when multiple bugs are filed in the same batch. Helps `/frg:fix` know what else is being addressed.
 - `File(s)` should use area/function references, not line numbers — line numbers shift after other fixes are applied.
 

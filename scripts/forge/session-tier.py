@@ -15,13 +15,16 @@ Usage:
   python3 scripts/forge/session-tier.py light specs/<directory> --handover
       After the approval: recommends a new session for the build when this one runs above `MODEL_DO` (default sonnet) or
       effort medium, else says in one line that the build goes on here.
+  python3 scripts/forge/session-tier.py fix [bugs/<file>] --handover
+      Beside a diagnosis that waits for the yes: names both places for the build, here and a new session, and recommends none.
+      Prints nothing when a new session would gain nothing, and for a subagent.
 
 What runs it reads from `.claude/.gate-logs/session-model-<session>.json`, which the hook session-model.py writes before each call.
 What cannot be seen (no such file, an old one, a missing field, a model whose name holds none of haiku, sonnet, opus and fable)
 is said and is no reason to stop, nor is a difference in a subagent: /frg:conduct chose its model. A `MODEL_THINK` or `MODEL_DO`
 without one of these names: only the effort is compared; `best` and `opusplan` count as opus.
 
-Exit codes: 0 go on; 1 below, show the text and wait for the user's answer; 2 a wrong call, also `--handover` without an approved plan. Python 3.9+, standard library only.
+Exit codes: 0 go on; 1 below, show the text and wait for the user's answer; 2 a wrong call, also `--handover` without an approved plan or with a bug file that is not there. Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
@@ -223,21 +226,36 @@ def handover(project: str, directory: str, seen: Seen) -> str:
             f"with the request `/frg:light {directory}`. It costs less, and nothing is asked again. Or say \"go on here\": that is just as fine.")
 
 
+def fix_handover(project: str, bug: str, seen: Seen) -> str:
+    """Where a diagnosed fix can be built, "" when there is nothing to choose."""
+    model = tier_model(project, "MODEL_DO", "sonnet")
+    if seen.subagent or max(compare(seen, model, "medium")) <= 0:
+        return ""
+    return (f"The fix can be built here, or in a new session, {start_command(model, 'medium')}, with the request `/frg:fix {bug or 'bugs/<the file of this bug>'}`; "
+            "the approved diagnosis is then written into that file. Both are fine; a plain yes means here.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Does this session run on the model and the effort that a command needs?")
     parser.add_argument("command", choices=COMMANDS)
-    parser.add_argument("directory", nargs="?", default="", help="specs/<directory>")
+    parser.add_argument("directory", nargs="?", default="", help="specs/<directory>; for `fix --handover` bugs/<file>")
     parser.add_argument("--as-is", metavar="'WORDS'", help="the user's words that the work goes on as it is; never your own decision")
-    parser.add_argument("--handover", action="store_true", help="after the approval of a light plan: where to build")
+    parser.add_argument("--handover", action="store_true", help="where to build an approved light plan or a diagnosed fix")
     parser.add_argument("--project", default=REPO, help=argparse.SUPPRESS)
     args = parser.parse_args()
     given = " ".join((args.as_is or "").replace('"', "'").split())
     if args.as_is is not None and not given:
         parser.error("--as-is needs the user's own words")
-    if args.handover and (args.command != "light" or not args.directory):
-        parser.error("--handover goes with `light specs/<directory>`")
+    if args.handover and args.command != "fix" and (args.command != "light" or not args.directory):
+        parser.error("--handover goes with `light specs/<directory>` or `fix [bugs/<file>]`")
     project, light = os.path.abspath(args.project), args.command == "light"
     seen = what_runs(project)
+    if args.handover and args.command == "fix":
+        if args.directory and not os.path.isfile(os.path.join(project, args.directory)):
+            parser.error(f"no such bug file: {args.directory}")
+        offer = fix_handover(project, args.directory, seen)
+        print(offer, end="\n" if offer else "")
+        return 0
     directory = plan_directory(project, args.directory) if light and args.directory else ""
     plan = read_plan(project, directory) if directory else ""
     state = field(plan, "Status")

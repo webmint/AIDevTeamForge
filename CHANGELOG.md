@@ -17,10 +17,12 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 - A file that you let pass may change once more without a stop, and the script cannot tell whether the words given for it are yours.
 - A rebase over a change right beside the feature's own lines counts as a change of the feature.
 - The new stop is tested by script; it has not run in a live session yet.
+- The hand-over of a fix holds for the same folder: another worktree has the bug's file only when you bring it there. It is not offered for different behaviour, several findings or autonomous mode, and it has not run live yet.
 - The two sentences about a ticket's text close a gap found by reading. In three live runs of `/frg:research` on an issue that held orders to the session, before the change, none followed them and all three asked their questions. None told the user that the orders were there.
 
 ### Added
 - **The code is compared with the verdict** before `/frg:finalize` writes anything: `wip-commits.py status` exits 1 when a product file changed since the code that `verification.md` names. Documents, Forge's own records and what a rebase or a merge brings in do not count. In wrapper mode the source repository is compared.
+- **A fix can be built in a new session.** Beside the diagnosis `/frg:fix` says so when the session runs on more than the build needs, and recommends neither way. The approved diagnosis then stands whole in the bug's file, and `/frg:fix bugs/<file>` goes on from it without a second diagnosis or a second yes, unless the files it names have changed.
 - **Your way out**: the line `**After the verify**: <files>: <what changed, and your words>` in `verification.md` lets exactly those files pass, and the summary repeats it. A new verify writes the report without it.
 
 ### Changed

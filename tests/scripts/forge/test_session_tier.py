@@ -275,6 +275,27 @@ class SessionTierTest(unittest.TestCase):
         self.saw(OPUS, "medium")
         self.assertNotIn("claude --", self.run_script("light", "specs/001-a", "--handover")[1])
 
+    def test_a_fix_offers_both_ways_and_recommends_none(self):
+        self.write("bugs/003-total.md", "# Bug 003: x\n")
+        for model, effort in ((OPUS, "high"), (SONNET, "high")):
+            self.saw(model, effort)
+            for given, request in ((("bugs/003-total.md",), "`/frg:fix bugs/003-total.md`"), ((), "`/frg:fix bugs/<")):
+                code, out = self.run_script("fix", *given, "--handover")
+                self.assertEqual((code, len(out.strip().splitlines())), (0, 1), out)
+                for text in ("here", "`claude --model sonnet --effort medium`", request):
+                    self.assertIn(text, out)
+                self.assertNotRegex(out, r"(?i)recommend")
+
+    def test_a_fix_without_a_gain_offers_nothing(self):
+        for model, effort, more in ((SONNET, "medium", {}), ("claude-haiku-5-5", "low", {}), ("", "", {}), (OPUS, "high", {"subagent": True})):
+            self.saw(model, effort, **more)
+            self.assertEqual(self.run_script("fix", "--handover"), (0, ""), (model, more))
+
+    def test_a_hand_over_of_a_fix_names_a_file_that_is_there(self):
+        self.saw()
+        self.assertEqual(self.run_script("fix", "bugs/009-none.md", "--handover")[0], 2)
+        self.assertEqual(self.run_script("plan", "specs/001-a", "--handover")[0], 2)
+
     def test_a_hand_over_needs_the_directory(self):
         self.saw()
         self.assertEqual(self.run_script("light", "--handover")[0], 2)

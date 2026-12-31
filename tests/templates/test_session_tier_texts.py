@@ -68,6 +68,43 @@ class TheCall(unittest.TestCase):
         self.assertRegex(line, r"cause is not known yet")
 
 
+class TheHandOverOfAFix(unittest.TestCase):
+    FIX, PART = read(COMMANDS, "frg", "fix.md"), read(COMMANDS, "_fix-handover.md")
+
+    def test_the_offer_stands_with_the_diagnosis(self):
+        self.assertLess(len(self.FIX.encode()), 20000)
+        gate = self.FIX.split("### 2.4: Present Diagnosis", 1)[1].split("## PHASE 3", 1)[0]
+        rule = next(line for line in gate.splitlines() if "**HARD GATE**" in line)
+        self.assertRegex(rule, r"`python3 scripts/forge/session-tier\.py fix \[<bug file>\] --handover`.*`_fix-handover\.md` \u2192 \"Handing Over\"")
+
+    def test_a_new_session_reads_the_part_before_it_asks_for_the_planning_tier(self):
+        rule = next(line for line in self.FIX.splitlines() if CALL + "fix`" in line)
+        self.assertRegex(rule, r"^\*\*First\*\*.*`## Approved Diagnosis`.*`\.claude/commands/_fix-handover\.md` \u2192 \"Going On\"")
+
+    def test_the_section_holds_every_line_of_the_diagnosis_and_of_the_marker(self):
+        form = re.sub(r"(?m)^ +", "", self.PART.split("```markdown\n", 1)[1].split("```", 1)[0])
+        diagnosis = self.FIX.split("```\n## Diagnosis\n", 1)[1].split("```", 1)[0]
+        for name in re.findall(r"(?m)^\*\*([^*]+)\*\*:", diagnosis):
+            self.assertRegex(form, rf"(?m)^\*\*{re.escape(name)}\*\*: ")
+        marker = self.FIX.split("```markdown\n## Fix\n", 1)[1].split("```", 1)[0]
+        for name in re.findall(r"(?m)^([A-Z][\w ]+): ", marker):
+            if name not in ("Bug file", "Type"):  # the file itself; always a bug
+                self.assertRegex(form, rf"(?m)^\*\*{re.escape(name)}\*\*: ")
+        for name in ("Approved", "Code", "Answers"):
+            self.assertRegex(form, rf"(?m)^\*\*{name}\*\*: ")
+
+    def test_when_it_does_not_count(self):
+        going = section(self.PART, "Going On")
+        self.assertRegex(going, r"`git diff --stat <Code> -- <")
+        for what in ("changed", "missing", "`Fixed`"):
+            self.assertIn(what, going)
+        self.assertRegex(going, r"(?s)does not count.*the tier check of \"Shared Steps\"")
+        self.assertRegex(going, r"1\.1 and 1\.2.*1\.3 and 2\.1 to 2\.4 do not")
+
+    def test_whom_it_is_not_for(self):
+        self.assertRegex(self.PART, r"(?i)different behaviour.*several findings.*autonomous mode")
+
+
 class TheLightPath(unittest.TestCase):
     def test_the_directory_goes_with_the_call_and_the_line_into_the_plan(self):
         line = next(line for line in section(LIGHT, "Step 1: Look").splitlines() if CALL in line)

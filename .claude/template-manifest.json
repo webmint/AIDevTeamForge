@@ -62,6 +62,7 @@
       ".claude/commands/_fix-change.md",
       ".claude/commands/_fix-docs.md",
       ".claude/commands/_fix-findings.md",
+      ".claude/commands/_fix-handover.md",
       ".claude/commands/_implement-pipeline.md",
       ".claude/commands/_source-repo.md",
       ".claude/commands/frg/conduct.md",
