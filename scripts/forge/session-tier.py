@@ -14,7 +14,8 @@ Usage:
       as it is: `--as-is` takes their words, puts them into the head line and holds for the rest of the session (a day without a call ends it).
   python3 scripts/forge/session-tier.py light specs/<directory> --handover
       After the approval: recommends a new session for the build when this one runs above `MODEL_DO` (default sonnet) or
-      effort medium, else says in one line that the build goes on here.
+      effort medium, else says in one line that the build goes on here. So it does for a plan of one step and at most two
+      product files, where a new session saves nothing.
   python3 scripts/forge/session-tier.py fix [bugs/<file>] --handover
       Beside a diagnosis that waits for the yes: names both places for the build, here and a new session, and recommends none.
       Prints nothing when a new session would gain nothing, and for a subagent.
@@ -30,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import importlib
 import json
 import os
 import re
@@ -217,11 +219,22 @@ def head_line(what: str, seen: Seen, words: str) -> str:
     return f"**{what} by**: {runs}, {datetime.date.today().isoformat()}" + (f', as it is: "{words}"' if words else "")
 
 
-def handover(project: str, directory: str, seen: Seen) -> str:
+def small_build(project: str, plan: str) -> bool:
+    """As light-step.py counts; False when it cannot say."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        return importlib.import_module("light-step").small_build(project, plan)
+    except Exception:  # an advice: whatever is wrong with the plan or the project stops nobody here
+        return False
+
+
+def handover(project: str, directory: str, plan: str, seen: Seen) -> str:
     """Where to build an approved plan."""
     model = tier_model(project, "MODEL_DO", "sonnet")
     if max(compare(seen, model, "medium")) <= 0:
         return "The build goes on in this session."
+    if small_build(project, plan):
+        return "The build goes on in this session: for so small a plan a new one costs about the same."
     return (f"The plan is approved and holds all that the build needs. Recommended: build in a new session, {start_command(model, 'medium')}, "
             f"with the request `/frg:light {directory}`. It costs less, and nothing is asked again. Or say \"go on here\": that is just as fine.")
 
@@ -262,7 +275,7 @@ def main() -> int:
     if args.handover:
         if not state.startswith("Approved"):
             parser.error(f"no approved plan in {directory}: " + (f"its **Status** is `{state}`" if plan else "no light-plan.md there"))
-        print(handover(project, directory, seen))
+        print(handover(project, directory, plan, seen))
         return 0
     if state.startswith("Open") and WAITS.fullmatch(field(plan, "Next")):
         print(f"{directory} waits only for the user's yes, and any model will do for that. A change of the plan first goes into its **Next**, "

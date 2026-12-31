@@ -298,7 +298,7 @@ Models are compared by family, haiku < sonnet < opus < fable, wherever that word
 
 **The key `s`** in the menus of `/model` and `/effort` applies the choice "for this session only"; Enter, or a value typed after the command, saves it as your default ([model configuration](https://code.claude.com/docs/en/model-config)). A new effort holds from your next message on.
 
-`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. Without an approved plan it refuses (exit 2).
+`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. For a plan of one step and at most two product files (counted [as on the scale](light-path.md#the-scale)) it says that a new session costs about the same, and the build goes on without a question; files that it cannot read or count, a folder or a pattern among them, change nothing in the recommendation. Without an approved plan it refuses (exit 2).
 
 `session-tier.py fix [bugs/<file>] --handover` runs beside a diagnosis of `/frg:fix`. Above the same line it names both places for the build, here and a new session, and recommends none; otherwise, and for a subagent, it prints nothing.
 

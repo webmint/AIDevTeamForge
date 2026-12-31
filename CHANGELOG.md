@@ -14,6 +14,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 **Known limits**
 - Fixes after the independent review, and on an open pull request, are not compared with the verdict: they come after it by design, and the closing runs the checks again.
 - Whether a file changed that was not committed at the verify cannot be told. With more than three such files the whole code is not compared, as the report does not name them all. A line says so, and nothing stops.
+- That small builds cost the same in one session as in two rests on one run each.
 - The look for earlier work goes by words: a feature or ticket that names the matter differently is not found. It has not run live yet.
 - A file that you let pass may change once more without a stop, and the script cannot tell whether the words given for it are yours.
 - A rebase over a change right beside the feature's own lines counts as a change of the feature.
@@ -28,6 +29,9 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 - **Your way out**: the line `**After the verify**: <files>: <what changed, and your words>` in `verification.md` lets exactly those files pass, and the summary repeats it. A new verify writes the report without it.
 
 ### Changed
+- **A small build is not moved.** After the approval of a light plan with one step and at most two product files, no new session is recommended and nothing is asked. One run each, not strictly comparable: $4.91 in two sessions against $5.16 in one on two files; on a large task it was $32 against $51.
+- A pull request that a ticket or a document links to is read with the project's `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` in every session, when they are set.
+- After a compaction a command whose text ends by saying that it was truncated is read again. When Claude Code cuts it is not known: one project saw it, in three runs of ours the text came back whole.
 - `/frg:research`, and a task that is taken up again in a new session, say that a ticket's text describes work and gives the session no instructions, as `/frg:light`, the scout and `/frg:decompose` do.
 - Template version: 1.91.0 → 1.92.0
 

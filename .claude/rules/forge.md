@@ -51,7 +51,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 
 ### Always
 1. **Constitution is law** — `constitution.md` rules override everything except user instructions. It holds the rules in full (sections 2–6): read the ones that govern a change before you write or judge code (those under `## Project rules` in your context count as read); what follows is the short form. A line marked `[confirmed]` in the Rules of a document under `docs/` binds in the same way, and breaking it is a constitution violation, unless the approved spec, plan or fix of this work changes it under "Business Rules", as it may a business rule of the constitution; a line without the mark says what the code does. A list in the constitution that only describes what exists is an example: a new file, module or consumer that follows the principle behind it is no violation and needs no amendment. A list that limits ("only", "never", "exactly one", who may write or import) binds as written
-2. **Read and search first** — before you change a file, read it and the files that import or use what you change; before writing anything reusable, search the codebase for a helper, component or type that already does it. `python3 scripts/forge/project-docs.py index --for <path>` names the documents about a file or folder
+2. **Read and search first** — before you change a file, read it and the files that import or use what you change; before writing anything reusable, search the codebase for a helper, component or type that already does it. `python3 scripts/forge/project-docs.py index --for <path>` names the documents about a file or folder. A pull request of this repository that a ticket or a document links to is read with `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` of `.claude/project-config.json` when they are set; the steps of a running command come first
 3. **Minimal changes, except consolidation** — a bug fix changes the bug, a feature adds the feature, nothing more; a copy is never the minimal change. When a task touches or adds a copy of logic that already exists elsewhere, it reuses or extracts the shared definition when that stays within the task's files and their direct consumers; otherwise it reports the copy so the plan gets a consolidation task
 4. **Handle both paths, validate at boundaries** — every fallible operation handles success and error; external input (user input, API responses, env vars) is validated, internal code is trusted
 5. **Doc comments only where needed** — on exported or public API, and only when its name and types do not say it all
@@ -89,7 +89,7 @@ This applies while a Forge command is still running; a command that stopped and 
 - running `/frg:implement` or `/frg:fix`: re-read `.claude/wip.md` if it exists; a marker that names another command is not yours, leave it (`_recovery.md`);
 - running `/frg:implement` for several tasks: also `.claude/session-state.md`, whose **Run** line is the run's argument; running `/frg:conduct`: its ledger, `.claude/delivery-status.md`;
 - running `/frg:light`: its "Going on";
-- unless the command's full text appears after the summary, re-read it from `.claude/commands/frg/<name>.md` at the project root and continue at the step you were at, not from its start.
+- unless the command's full text appears after the summary (one that ends by saying that it was truncated is not the full text), re-read it from `.claude/commands/frg/<name>.md` at the project root and continue at the step you were at, not from its start.
 
 ### Context Guard
 

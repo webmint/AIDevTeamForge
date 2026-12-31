@@ -229,6 +229,12 @@ Everything comes from `.claude/project-config.json`, set by `/frg:setup-wizard` 
 
 Without the two required commands a pull request review stops and says what to set. It only ever uses the configured commands and tracker; it never falls back to another host.
 
+#### What the project shows of a pull request
+
+A pull request of this repository that a ticket or a document links to is read with `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` in every session, not only in a review: a sentence in `.claude/rules/forge.md` says so. A project whose commands leave something out therefore needs no such sentence in its tickets. Sessions and the project's agents load that file; the built-in Explore and Plan do not ([subagents](https://code.claude.com/docs/en/sub-agents)). `/frg:review-pr` goes on reading the changes through git.
+
+It is a text, so it hides nothing for certain, and the local git history shows the same files. A file that must stay hidden needs a `Read(...)` rule under `permissions.deny` in the settings, which subagents inherit. That rule covers the file tools and the shell commands Claude Code recognises, not a script that opens the file itself ([permissions](https://code.claude.com/docs/en/permissions)).
+
 ### Where the criteria come from
 
 The review judges the code against a numbered list of criteria, and it is careful about who said what. When the linked issue can be read, the criteria are the issue's summary and description plus the **reporter's** comments that answer or settle a point. The parent, the subtasks and the linked issues are read the same way (at most five), and a decision there that settles a point of this issue counts too. Other comments are context only. A comment describing an implementation is, from the PR's author, a claim to check against the code, and from anyone else, never a requirement. Anything marked provisional ("temporary", "until ... is answered") is an open question. The PR description is the author's claim to verify, not a criterion. With no tracker, or when no issue can be found, the criteria come from the PR description. A PR that names no issue at all, in a project with a tracker, gets a traceability warning.

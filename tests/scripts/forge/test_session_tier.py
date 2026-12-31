@@ -275,6 +275,30 @@ class SessionTierTest(unittest.TestCase):
         self.saw(OPUS, "medium")
         self.assertNotIn("claude --", self.run_script("light", "specs/001-a", "--handover")[1])
 
+    def files(self, *steps):
+        """An approved plan with these files, a list for each step."""
+        text = "".join(f"### Step {n}: x\n" + "".join(f"- {line} \u2014 x\n" for line in lines) + "\n" for n, lines in enumerate(steps, 1)) \
+            if len(steps) > 1 else "".join(f"- {line} \u2014 x\n" for line in steps[0])
+        self.write("specs/001-a/light-plan.md", f"# a\n**Status**: Approved by user (2026-12-31)\n\n## Files\n\n{text}\n## Findings\n")
+
+    def test_a_small_build_goes_on_here_without_a_question(self):
+        self.saw()
+        for files in (["src/a.ts", "src/b.ts", "tests/a.test.ts", "docs/a.md", "src/migrations/1.sql"], ["docs/a.md"], ["`src/[id].ts` (new)"]):
+            self.files(files)
+            code, out = self.run_script("light", "specs/001-a", "--handover")
+            self.assertEqual((code, len(out.strip().splitlines())), (0, 1))
+            self.assertIn("goes on in this session", out)
+            self.assertIn("about the same", out)
+            self.assertNotIn("claude --", out)
+
+    def test_a_larger_build_or_one_that_cannot_be_read_is_recommended_as_before(self):
+        self.saw()
+        os.makedirs(os.path.join(self.project, "src", "folder"))
+        for steps in ((["src/a.ts", "src/b.ts", "src/c.ts"],), (["src/a.ts"], ["src/b.ts"]), (["src/new/"],), (["src/folder"],), (["src/**/a.ts"],),
+                      (["src/a.ts and some words"],), ([],)):
+            self.files(*steps)
+            self.assertIn("Recommended: build in a new session", self.run_script("light", "specs/001-a", "--handover")[1], steps)
+
     def test_a_fix_offers_both_ways_and_recommends_none(self):
         self.write("bugs/003-total.md", "# Bug 003: x\n")
         for model, effort in ((OPUS, "high"), (SONNET, "high")):

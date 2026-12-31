@@ -118,7 +118,7 @@ class TheLightPath(unittest.TestCase):
 
     def test_after_the_yes_a_new_session_is_recommended_not_forced(self):
         gate = section(LIGHT, "Step 3: Plan").split("**HARD GATE**", 1)[1]
-        self.assertRegex(gate, r"`python3 scripts/forge/session-tier\.py light specs/<directory> --handover`.*show what it recommends.*\"[Gg]o on here\" is a normal answer.*Step 1's first call once more, for \*\*Built by\*\*")
+        self.assertRegex(gate, r"`python3 scripts/forge/session-tier\.py light specs/<directory> --handover`\. A new session recommended: show it, wait; \"go on here\" is a normal answer.*Step 1's first call once more, for \*\*Built by\*\*")
 
     def test_the_approval_has_its_words_under_next_and_a_change_takes_them_out(self):
         plan = section(LIGHT, "Step 3: Plan")
