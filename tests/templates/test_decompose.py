@@ -142,7 +142,7 @@ class TheReader(unittest.TestCase):
 
     def test_no_finding_is_taken_over_unread_and_each_has_an_outcome(self):
         self.assertRegex(self.PHASE, r"Open the source of each finding before you act on it")
-        self.assertRegex(self.PHASE, r"No second round")
+        self.assertRegex(self.PHASE, r"No second round; a leaf that is new after it is read once")
         self.assertIn("<fixed: how | asked: the answer | not true: file:line | left: reason>", FILE)
 
     def test_it_checks_what_two_blind_runs_found(self):
@@ -195,6 +195,7 @@ class TheApproval(unittest.TestCase):
 
     def test_a_drop_that_leaves_no_leaf_or_takes_a_container(self):
         self.assertRegex(line(self.REVIEW, "- **Drop**"), r"No leaf left: as \*\*cancel\*\*\. A container dropped: the tree is shown again")
+        self.assertRegex(line(self.REVIEW, "- **Drop**"), r"created already is not edited: tell the user which line to change by hand")
 
 
 class Tracker(unittest.TestCase):
@@ -217,7 +218,7 @@ class Tracker(unittest.TestCase):
         self.assertRegex(line(create, "- **Keys at creation.**"), r"Nothing else changes from the approved text")
 
     def test_what_waits_is_named_and_not_created(self):
-        self.assertRegex(section(TEXT, "## PHASE 7"), r"not approved stays, and so do the children of a container that is not")
+        self.assertRegex(section(TEXT, "## PHASE 7"), r"not approved stays, and so do the children of a container that is not and what depends on it, directly or through others")
         self.assertRegex(section(TRACKER, "## Confirm"), r"each ticket that waits, and why")
         self.assertRegex(section(TRACKER, "## Create"), r"^\s*Only approved ones")
         self.assertRegex(section(TEXT, "## PHASE 8"), r"waits for a decision.*who decides")

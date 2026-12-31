@@ -447,7 +447,7 @@ class Approval(Base):
         self.ok("create")
 
     def test_approve_refuses_what_the_owner_check_refuses(self):
-        for text in (build(notes={"borrow": READER}), build(added=""), build(ret=RETURN.replace("Stays separate: —\n", ""))):
+        for text in (build(notes={"borrow": READER}), build(added=""), build(borrow=BORROW.replace("Stays separate: reservations stay as they are\n", ""))):
             self.put(text)
             before = self.raw()
             done = self.run_it("approve", self.path, "2")
@@ -601,6 +601,29 @@ class Repairs(Base):
         self.put(build(tree=created(TREE, 1), notes={"epic": ""}))
         self.approve(2)
         self.ok("create", 2)
+
+    def test_a_ticket_waits_for_the_one_it_depends_on(self):
+        self.put(build())
+        self.approve(1, 3)
+        self.faults("issue 3: depends on 2, which is not approved", who="create", number=3)
+        self.approve(2)
+        self.ok("create", 3)
+        self.put(build(tree=created(TREE, 2), notes={"borrow": ""}))
+        self.approve(1, 3)
+        self.ok("create", 3)
+
+    def test_a_ticket_waits_through_another(self):
+        more = TREE + "   4. Ticket: A member extends a loan · depends on: 3 · key: —\n"
+        extend = RETURN.replace("### 3. Ticket: A member returns a book", "### 4. Ticket: A member extends a loan")
+        self.put(build(tree=more) + "\n" + extend + "\n" + SCOPE_RETURN + "\n" + NONE)
+        self.approve(1, 3, 4)
+        self.faults("issue 4: depends on 2, which is not approved", who="create", number=4)
+
+    def test_the_form_of_another_ticket_does_not_stop_an_approval(self):
+        self.put(build(ret=RETURN.replace(". Check: a second member borrows it", "")))
+        self.faults("issue 3, Outcome", who="owner")
+        self.approve(1, 2)
+        self.assertEqual(self.run_it("approve", self.path, "3").returncode, 1)
 
 
 class Status(Base):

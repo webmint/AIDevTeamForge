@@ -93,7 +93,7 @@ Before any leaf is written or shown: hold the tree against the user's words, the
 Write each issue into the file (PHASE 6) by `.claude/commands/_ticket-form.md` (read it now).
 - **A leaf's request**, for a `<start>` without a key: its summary (the heading without `### <n>. <level>: `), then its sections, as the file holds them, never the notes below them, and with every issue by its title alone: a key in a request is taken as the feature's ticket.
 
-**The reader.** `python3 scripts/forge/decomposition.py check <file> --for reader`: repair what it names until it says `ok`. Then launch `spec-reviewer` once for the whole tree (`model`: `sonnet`; missing, or the project's own: `general-purpose`), and wait: "Read `.claude/commands/_decompose-reader.md` in full and do it. The tree: <file>. The code: <Source Root>. An issue is read with: <the call of PHASE 1 for this tracker | none>." Open the source of each finding before you act on it: some are wrong. A right one corrects the leaf or becomes a question at it (PHASE 5); one about the whole tree goes back to "What the Session Added". Its outcome goes under `#### Reader` of each issue it concerns. No second round. It failed twice: `- not read — left: <reason>`.
+**The reader.** `python3 scripts/forge/decomposition.py check <file> --for reader`: repair what it names until it says `ok`. Then launch `spec-reviewer` once for the whole tree (`model`: `sonnet`; missing, or the project's own: `general-purpose`), and wait: "Read `.claude/commands/_decompose-reader.md` in full and do it. The tree: <file>. The code: <Source Root>. An issue is read with: <the call of PHASE 1 for this tracker | none>." Open the source of each finding before you act on it: some are wrong. A right one corrects the leaf or becomes a question at it (PHASE 5); one about the whole tree goes back to "What the Session Added". Its outcome goes under `#### Reader` of each issue it concerns. No second round; a leaf that is new after it is read once, alone. It failed twice: `- not read — left: <reason>`.
 
 **The scope table**, `#### Scope` of each leaf: each `Outcome:` line by the places it concerns: `do`; `there already`, with the `file:line` you opened, each place by itself; `not done`, with the user's answer, quoted. What nobody has settled stays an empty cell.
 
@@ -122,7 +122,7 @@ Then each new issue in a message of its own, containers too, in dependency order
 Ask (`AskUserQuestion`): **approve**, **change** (the user says what), **drop** or **wait**; none is marked as recommended. An answer for several tickets counts for the one shown.
 - **Approve**: only then, and at once, `python3 scripts/forge/decomposition.py approve <file> <n>`. A ticket edited afterwards has lost its approval: it is shown again.
 - **Change**: correct it and show it again.
-- **Drop**: it goes out of the file, the user's words under **Answers**; the other numbers stay. The tickets that lean on it are corrected and shown again. One leaf left: PHASE 3, "Shape". No leaf left: as **cancel**. A container dropped: the tree is shown again.
+- **Drop**: it goes out of the file, the user's words under **Answers**; the other numbers stay. The tickets that lean on it are corrected and shown again. A text that names it and is created already is not edited: tell the user which line to change by hand. One leaf left: PHASE 3, "Shape". No leaf left: as **cancel**. A container dropped: the tree is shown again.
 - **Wait**: the user cannot decide it now. It stays not approved, a **Waits** line below **Answers** names who decides and the question, and the next ticket follows.
 
 The request is divided once the tree is accepted and every ticket in it is approved or waits for a named decision; until then nothing about it changes. **From a feature directory**, each outcome is recorded there, so that it is not asked again: the `**Scope**:` line of `.claude/storage-rules.md` → "Feature Size" → "The record", `divided` then, else `whole` with the reason. Write it on the branch `spec/<directory>` and commit it alone (`[WIP] Scope: <directory>`).
@@ -137,7 +137,7 @@ Its form: `.claude/commands/_decompose-file.md` (read it before you write).
 
 ## PHASE 7: Create the Issues
 
-An issue has no key: `python3 scripts/forge/decomposition.py status <file>`, then `check <file> --for create <n>` for each approved one, without a tracker too; what it refuses goes back to PHASE 5. What is not approved stays, and so do the children of a container that is not: a run on the file with the answer takes them up.
+An issue has no key: `python3 scripts/forge/decomposition.py status <file>`, then `check <file> --for create <n>` for each approved one, without a tracker too; what it refuses goes back to PHASE 5. What is not approved stays, and so do the children of a container that is not and what depends on it, directly or through others: a run on the file with the answer takes them up.
 
 With the file's **Tracker** `jira` or `github`, read `.claude/commands/_decompose-tracker.md` and follow it, also to resume from a file (Arguments, item 2: no look or slicing then). With `none` the file is the output.
 

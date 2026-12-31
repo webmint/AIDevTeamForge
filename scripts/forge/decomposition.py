@@ -5,10 +5,10 @@ Usage:
   python3 scripts/forge/decomposition.py check <file> --for reader
       "## Added by the session", the tree against the issues, and the sections of every issue not created yet.
   python3 scripts/forge/decomposition.py check <file> --for owner [<n>]
-      The same, and the notes of every issue (`#### Scope` of a leaf, `#### Reader`); with <n>, the notes of that issue only.
+      The same, and the notes of every issue (`#### Scope` of a leaf, `#### Reader`); with <n>, the sections and notes of that issue only.
   python3 scripts/forge/decomposition.py check <file> --for create [<n>]
       The same with a valid approval, for every issue not created yet; with <n>, for that issue and the containers above it
-      that are not created. A created or existing <n> is refused: it is never created again.
+      that are not created. What it depends on, directly or through others, is created or approved too. A created or existing <n> is refused: it is never created again.
   python3 scripts/forge/decomposition.py approve <file> <n>
       Refuses as `check --for owner <n>` does; else writes `**Approved**: <date> · <checksum>` as the last line of the
       issue's notes, prints it, and changes no other line. The checksum covers the heading and the sections.
@@ -231,6 +231,17 @@ class File:
                 found.insert(0, node)
                 level = LEVELS[node.level]
         return [node for node in found if not node.key and not node.existing]
+
+    def leaned_on(self, node: Node) -> "List[Node]":
+        """What the issue depends on, directly or through others, and is still to be created."""
+        found: "List[Node]" = []
+        waiting = list(node.depends)
+        while waiting:
+            other = self.node(waiting.pop())
+            if other and other is not node and other not in found and not other.key and not other.existing and other.number in self.blocks:
+                found.append(other)
+                waiting += other.depends
+        return found
 
     def notes_start(self, number: int) -> int:
         start, end = self.blocks[number][:2]
@@ -538,10 +549,7 @@ def check(file: File, who: str, number: Optional[int]) -> "List[str]":
         if target:
             above = [node.number for node in file.with_containers(number)]
             chosen = [node for node in open_nodes if node.number in above]
-        formed = chosen
-    else:
-        formed = open_nodes
-    for node in formed:
+    for node in chosen:
         faults += form_faults(file, node)
     if who != "reader":
         for node in chosen:
@@ -549,6 +557,8 @@ def check(file: File, who: str, number: Optional[int]) -> "List[str]":
     if who == "create":
         for node in chosen:
             faults += approval_faults(file, node.number)
+            faults += [f"issue {node.number}: depends on {other.number}, which is {file.state(other.number)} -> it waits for that one"
+                       for other in file.leaned_on(node) if file.state(other.number) != "approved"]
     return list(dict.fromkeys(faults))
 
 

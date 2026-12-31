@@ -26,7 +26,7 @@ In a project, one unclear ticket gave three different scopes in three runs, also
 - **An unclear line of a request goes back to its owner** before the plan, the spec or the division. The question shows each reading and what it leaves undone, without a recommendation. Whoever cannot decide it gets the question ready to send, and the work stops there. A clear request sees nothing of this.
 
 ### Changed
-- `/frg:decompose` asks for the tree first (the cut and the order), then for each ticket in a message of its own: approve, change, drop, or let it wait for somebody else's decision, which holds up only that ticket. One "accept" for all of them no longer exists.
+- `/frg:decompose` asks for the tree first (the cut and the order), then for each ticket in a message of its own: approve, change, drop, or let it wait for somebody else's decision, which holds up that ticket and what depends on it. One "accept" for all of them no longer exists.
 - The confirmation before creating shows where and how many; the texts were approved before.
 - Work without a visible difference goes into the first ticket that needs it, unless several need it first or "everything works as before" is itself the aim.
 - Only a ticket's text goes to the tracker, never the notes below it.

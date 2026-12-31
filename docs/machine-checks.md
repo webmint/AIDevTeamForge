@@ -342,8 +342,8 @@ Checks the file of [`/frg:decompose`](other-commands.md#frgdecompose-divide-a-la
 | Call | What it does |
 |------|--------------|
 | `check <file> --for reader` | The section "Added by the session" with your answer, the tree against the tickets, and every section of each ticket; each result has its `Check:` |
-| `check <file> --for owner [<n>]` | The same, and the scope table and the reader's findings: a place that is there already has its `file:line`, one that is not done has your answer |
-| `check <file> --for create [<n>]` | The same, and a valid approval; with a number for that ticket and the containers above it |
+| `check <file> --for owner [<n>]` | The same (with a number for that ticket only), and the scope table and the reader's findings: a place that is there already has its `file:line`, one that is not done has your answer |
+| `check <file> --for create [<n>]` | The same, and a valid approval; with a number for that ticket and the containers above it. What it depends on is created or approved too |
 | `approve <file> <n>` | Writes the date and a checksum of the ticket's heading and sections, when `check` finds nothing |
 | `status <file>` | One line for each ticket: existing, created, approved, changed since the approval, not approved |
 

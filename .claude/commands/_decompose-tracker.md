@@ -31,7 +31,7 @@ Look first at what exists ("Resume From a File", its last paragraph, for every a
 
 ## Create
 
-Only approved ones: the containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again, edited or deleted (a link is not an edit). Before each one `python3 scripts/forge/decomposition.py check <file> --for create <n>`; refused: stop as for a failure below, and that ticket goes back to PHASE 5.
+Only approved ones that depend on nothing that waits: the containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again, edited or deleted (a link is not an edit). Before each one `python3 scripts/forge/decomposition.py check <file> --for create <n>`; refused: stop as for a failure below, and that ticket goes back to PHASE 5.
 - **Only the text above the first `#### ` line** of an issue is ever sent, never the notes or the approval below it.
 - **The summary** is the heading without `### <n>. <level>: `.
 - **Keys at creation.** Before sending, put the key before the title of each issue of this decomposition already created, wherever the text names it (`PROJ-123 <title>`, `#42 <title>`): the parent in `Context:`, the leaves in `Out of scope:` and `Depends on:`. An issue not yet created stays a title, and `Split into:` stays titles: no issue is edited after creation. Nothing else changes from the approved text.
