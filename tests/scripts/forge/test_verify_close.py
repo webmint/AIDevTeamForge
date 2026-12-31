@@ -119,7 +119,8 @@ class VerifyClose(Verified):
         for text, verdict in (("### Overall Verdict\nAPPROVED", "APPROVED"), ("### Overall Verdict: APPROVED", "APPROVED"),
                               ("## Overall Verdict: **NEEDS WORK**\n\nTwo issues", "NEEDS WORK"), ("## Overall Verdict\n\n**APPROVED.** All pass", "APPROVED"),
                               ("## Overall Verdict\n\n### \u2705 APPROVED", "APPROVED"), ("## Overall Verdict\n\n**NEEDS WORK** \u2014 not APPROVED", "NEEDS WORK"),
-                              ("### Overall Verdict\nREJECTED", "REJECTED"), (f"{two}NEEDS WORK", "NEEDS WORK"), (f"{two}APPROVED", ""), (f"{two}see above", ""),
+                              ("### Overall Verdict\nREJECTED", "REJECTED"), (f"{two}NEEDS WORK", "NEEDS WORK"), (f"{two}APPROVED", ""), (f"{two}see above", "NEEDS WORK"),
+                              ("### Test Verdict\nADEQUATE\n\n### Overall Verdict\nAPPROVED\n\n### Verdict rationale\nAll pass", "APPROVED"),
                               ("### Overall Verdict\nNot APPROVED yet", ""), ("### Overall Verdict\n\nIt is APPROVED", ""), ("all APPROVED", "")):
             with self.subTest(text):
                 self.assertEqual(wip_commits.verdict_of(f"## Verification Report\n\n{text}\n"), verdict)

@@ -1070,9 +1070,9 @@ def light_close(project: str, feature: str) -> Tuple[List[str], List[str]]:
 
 
 def verdict_of(report: str) -> str:
-    """The verdict of a `verification.md`: the word right after "Verdict" in a heading, or the one that begins the line below. "" when none
-    can be read, and when several headings do not say the same: older reports hold more than one run, in either order."""
-    found = {" ".join((beside or below).split()) for beside, below in VERDICT.findall(report)}
+    """The verdict of a `verification.md`: the word right after "Verdict" in a heading, or the one that begins the line below; a heading
+    without either says nothing. "" when none can be read, and when several do not say the same: older reports hold more than one run, in either order."""
+    found = {" ".join((beside or below).split()) for beside, below in VERDICT.findall(report) if beside or below}
     return found.pop() if len(found) == 1 else ""
 
 
