@@ -52,7 +52,7 @@ You ──► command ──► agents (do the work)
 | **Independent gate** | A fresh agent that reviews a spec, plan or task list against a checklist before you see it, so the author does not review its own work. |
 | **Reader's version** | A plain-language version of a spec or plan, written for you to read before you approve it. |
 | **Constitution** | `constitution.md`: your project's non-negotiable rules. Every task is checked against it. |
-| **Light path** | The normal way of a task: `/frg:light`, one session with one plan page (`light-plan.md`), your yes and the whole final review. |
+| **Light path** | The normal way of a task: `/frg:light`, one plan page (`light-plan.md`), written in one session and built there or in a second one, your yes and the whole final review. |
 | **Full path** | `/frg:research` to `/frg:finalize`, by hand or by the conductor: when you ask for it, or nobody is there to answer. |
 | **Change spec** | Before 1.82.0: a short spec for a small change. One that is not built goes to `/frg:light`. |
 | **Wrapper mode** | Forge lives in a workspace around a client's repository, so the client's repository gets no AI files. |

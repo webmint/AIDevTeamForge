@@ -53,7 +53,7 @@ class TheCommand(unittest.TestCase):
 
     def test_a_request_changed_after_the_yes_needs_a_yes_to_the_difference(self):
         rule = next(line for line in LIGHT.splitlines() if "**The user changes the request**" in line)
-        self.assertRegex(rule, r"change the page, \*\*Status\*\* `Open`, commit it: .*two readers check it as Step 3\.6 says; no code before the yes to the difference")
+        self.assertRegex(rule, r"the order of Step 3\.6.*the next yes draws new borders\. The two readers check it as Step 3\.6 says; no code before the yes to the difference")
 
     def test_the_rules_are_read_before_code_in_every_session_and_step(self):
         """What must hold while building stands once, in the plan page; the start, a new session and a compaction pass there."""

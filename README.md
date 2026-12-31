@@ -36,7 +36,7 @@ add CSV export to the reports page
 
 ## How a task goes
 
-A task you name runs in one session (`/frg:light`; you need not type it): an agent reads the code, Forge asks you one question at a time, tells the task back with its reach and the way it recommends, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. For very large work it recommends the full path, or dividing it. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
+A task you name is planned in one session and built there or in a second one (`/frg:light`; you need not type it): an agent reads the code, Forge asks you one question at a time, tells the task back with its reach and the way it recommends, shows a one-page plan that two other agents have checked, builds in steps after your yes, has the whole change reviewed and reports what was and was not checked. For very large work it recommends the full path, or dividing it. A bug goes to `/frg:fix`. More: [docs/light-path.md](docs/light-path.md).
 
 ## The full path
 
@@ -64,7 +64,7 @@ Before you approve a spec or a plan, a separate agent reviews it against a check
 
 | Command | Use it for |
 |---------|------------|
-| `/frg:light "task"` | New or changed behaviour, in one session. Runs by itself when you name a task. |
+| `/frg:light "task"` | New or changed behaviour, with one plan page. Runs by itself when you name a task. |
 | `/frg:fix "bug"` | A bug with one cause. Also `/frg:fix bugs/003-name.md` from the bug list. |
 | `/frg:review-pr 42` | Strict review of a pull request that had no spec; `main...my-branch` reviews local commits. |
 | `/frg:security [path \| --full]` | Security review. Read-only. |

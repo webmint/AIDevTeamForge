@@ -104,5 +104,26 @@ class Citations(unittest.TestCase):
                 self.assertRegex(always if kind == "Always" else never, rf"(?m)^{number}\. \*\*", f"{path}: {kind} {number}")
 
 
+class WhatTheRulesAdd(unittest.TestCase):
+    def test_a_linked_pull_request_is_read_the_projects_way(self):
+        rule = next(line for line in read(RULES).splitlines() if line.startswith("2. **Read and search first**"))
+        self.assertRegex(rule, r"pull request of this repository.*`PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` of `\.claude/project-config\.json`.*when they are set.*command")
+
+    def test_a_text_that_says_it_was_cut_is_not_the_full_text(self):
+        rule = next(line for line in read(RULES).splitlines() if line.startswith("- unless the command's full text appears"))
+        self.assertRegex(rule, r"ends by saying that it was (?:cut|truncated).*is not the full text")
+        self.assertNotRegex(rule, r"\d{2},?\d{3}")
+
+
+class WhereWorkRuns(unittest.TestCase):
+    def test_the_build_may_go_on_in_a_second_session(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        for name in (".claude/rules/forge.md", "README.md", "docs/README.md", "docs/light-path.md", "docs/autonomous-mode.md",
+                     "docs/feature-flow-build-to-finish.md", "DEVELOPMENT-STATUS.md"):
+            with open(os.path.join(root, *name.split("/")), encoding="utf-8") as handle:
+                self.assertNotRegex(handle.read(), r"runs in one session|task in one session|one session(?:,| with) one (?:plan )?page|behaviour, in one session|"
+                                                   r"light-path\.md\) in one session|Nobody but this session", name)
+
+
 if __name__ == "__main__":
     unittest.main()

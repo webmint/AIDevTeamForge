@@ -11,7 +11,8 @@ Usage:
       The same with a valid approval, for every issue not created yet; with <n>, for that issue and the containers above it
       that are not created. What it depends on, directly or through others, is created or approved too. A created or existing <n> is refused: it is never created again.
   python3 scripts/forge/decomposition.py approve <file> <n>
-      Refuses as `check --for owner <n>` does; else writes `**Approved**: <date> · <checksum>` as the last line of the
+      Refuses as `check --for owner <n>` does, and a leaf with an open check (`Check: open, <who> decides`): it waits, and
+      nothing is created that depends on it. Else writes `**Approved**: <date> · <checksum>` as the last line of the
       issue's notes, prints it, and changes no other line. The checksum covers the heading and the sections; in a file of
       one ticket everything but the approval, the scope table too.
   python3 scripts/forge/decomposition.py ticket <file> [--for owner]
@@ -370,8 +371,8 @@ def added_faults(file: File) -> "List[str]":
     return faults
 
 
-def form_faults(file: File, node: Node) -> "List[str]":
-    """The heading and the sections of one issue."""
+def form_faults(file: File, node: Node, final: bool = False) -> "List[str]":
+    """The heading and the sections of one issue. `final`: a check that is still open is a fault too."""
     expected = CONTAINER if file.is_container(node) else LEAF
     number, issue = node.number, f"issue {node.number}"
     faults: List[str] = []
@@ -399,7 +400,7 @@ def form_faults(file: File, node: Node) -> "List[str]":
         faults.append(f"{issue}: sections out of order -> {', '.join(expected)}")
     for name, inline, body in found:
         if name == "Outcome":
-            faults += outcome_faults(file, node, inline, body)
+            faults += outcome_faults(file, node, inline, body, final)
         elif not inline and not body:
             faults.append(f"{issue}, {name}: empty -> write it, or `—`")
     return faults
@@ -417,7 +418,7 @@ def outcome_items(file: File, inline: str, body: "List[int]") -> "Tuple[List[Lis
     return items, before
 
 
-def outcome_faults(file: File, node: Node, inline: str, body: "List[int]") -> "List[str]":
+def outcome_faults(file: File, node: Node, inline: str, body: "List[int]", final: bool) -> "List[str]":
     where = f"issue {node.number}, Outcome"
     items, before = outcome_items(file, inline, body)
     if (not items and not before) or inline in ("—", "–", "-"):
@@ -443,7 +444,7 @@ def outcome_faults(file: File, node: Node, inline: str, body: "List[int]") -> "L
             faults.append(f"{where}: the check of item {index + 1} is only a code block -> say in words what shows the result")
         elif not mark or not re.search(r"\w", check):
             faults.append(f"{where}: item {index + 1} has no `Check:` -> add `Check: <what shows it>`")
-        elif file.ticket and re.match(r"(?i)\s*open\s*(?:[,.:;—–-]|$)", check):
+        elif final and re.match(r"(?i)\s*open\s*(?:[,.:;—–-]|$)", check):
             faults.append(f"{where}: the check of item {index + 1} is open -> the ticket waits for who decides it")
         elif not re.search(r"\w", result):
             faults.append(f"{where}: item {index + 1} names no result before `Check:` -> say what works")
@@ -583,7 +584,15 @@ def never_created(node: Node) -> str:
     return f"issue {node.number}: {what} -> do not create or approve it"
 
 
+def lean_fault(file: File, other: Node) -> str:
+    """Why an issue that depends on `other` cannot be created yet, "" when nothing stands in the way."""
+    if file.state(other.number) != "approved":
+        return f"is {file.state(other.number)}"
+    return "has an open check" if form_faults(file, other, final=True) != form_faults(file, other) else ""
+
+
 def check(file: File, who: str, number: Optional[int]) -> "List[str]":
+    """`who`: reader, owner, create, or approve, which asks what owner does and that no check is open."""
     faults = [*file.faults, *added_faults(file)]
     open_nodes = [node for node in file.tree if not node.key and not node.existing and node.number in file.blocks]
     target = None if number is None else file.node(number)
@@ -595,22 +604,22 @@ def check(file: File, who: str, number: Optional[int]) -> "List[str]":
             above = [node.number for node in file.with_containers(number)]
             chosen = [node for node in open_nodes if node.number in above]
     for node in chosen:
-        faults += form_faults(file, node)
+        faults += form_faults(file, node, final=who in ("approve", "create"))
     if who != "reader":
         for node in chosen:
             faults += notes_faults(file, node)
     if who == "create":
         for node in chosen:
             faults += approval_faults(file, node.number)
-            faults += [f"issue {node.number}: depends on {other.number}, which is {file.state(other.number)} -> it waits for that one"
-                       for other in file.leaned_on(node) if file.state(other.number) != "approved"]
+            faults += [f"issue {node.number}: depends on {other.number}, which {lean_fault(file, other)} -> it waits for that one"
+                       for other in file.leaned_on(node) if lean_fault(file, other)]
     return list(dict.fromkeys(faults))
 
 
 def checked_ticket(file: File, path: str, approval: bool) -> "List[str]":
     faults = list(file.faults)
     for node in file.tree:
-        faults += form_faults(file, node) + notes_faults(file, node) + (approval_faults(file, node.number) if approval else [])
+        faults += form_faults(file, node, final=True) + notes_faults(file, node) + (approval_faults(file, node.number) if approval else [])
     return list(dict.fromkeys(re.sub(r"^issue 1\b", "ticket", fault).replace("<file>", path) for fault in faults))
 
 
@@ -630,7 +639,7 @@ def ticket_faults(path: str, approval: bool = True, shown: str = "") -> "List[st
 
 def approve(path: str, file: File, number: int) -> int:
     # `check` refuses a created or existing issue too
-    faults = checked_ticket(file, path, False) if file.ticket else check(file, "owner", number)
+    faults = checked_ticket(file, path, False) if file.ticket else check(file, "approve", number)
     if faults:
         print(*faults, sep="\n")
         return 1

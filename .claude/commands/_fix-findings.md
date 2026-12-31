@@ -56,6 +56,7 @@ Run "Checkpoint" once. `<SCOPE>` is the files of all the fixes, `<ASKED>` all th
 Type: findings
 Report: [the report's path | none]
 Settled: [each finding that ended at its diagnosis, with its outcome line | none]
+Source branch: [the one agreed, or omit]
 
 ### [ids of the first fix]
 State: pending

@@ -13,7 +13,12 @@
 # Printed: "<name>=<exit> (waited Ns, ran Ns)  (log: <path>)"; on success up to 3 summary lines,
 # on failure the first <= 20 error lines (or the last 20 lines when none match). What ratchet.py says about a count that is
 # not simply `ok` is always printed: a warning there passes, and an error line would hide a count that grew.
-# Exits with the command's exit code. Read the log further only with a targeted grep.
+# Exits with the command's exit code, with one exception. Read the log further only with a targeted grep.
+#
+# A test command that ends with 0 although no test ran is no pass: "<name>=NOT MEASURED: no test ran (<the runner's line>)", exit 1.
+# Only when the output says so in the words of a known runner and nowhere shows a test that ran; what no pattern knows stays what
+# the exit code says. Every test skipped: exit 0 and a line. The command itself allows an empty run (`--passWithNoTests` and its
+# like): exit 0 and a line.
 #
 # Heavy commands (builds and test runs) first take one of FORGE_HEAVY_SLOTS machine-wide slots
 # (default 2; directories under <git-common-dir>/forge-gate-slots/, shared by every worktree and
@@ -186,6 +191,88 @@ code=$?
 ran=$(( $(date +%s) - run_start ))
 release_slot
 
+# --- a test command that ran no test --------------------------------------------------------------
+# Reads the log, prints "none <the line that says so>", "skipped <n>" or nothing. A test that ran, passed or failed, decides for
+# the whole output: one empty package beside others is a pass. The words count wherever they stand in the line, since a tool that
+# starts others writes something before them. In doubt nothing is printed.
+tests_run() {
+  LC_ALL=C awk '
+    # the first number in the first part of the line that matches
+    function num(re,   part) {
+      if (!match(line, re)) return 0
+      part = substr(line, RSTART, RLENGTH)
+      match(part, /[0-9]+/)
+      return substr(part, RSTART, RLENGTH) + 0
+    }
+    # the first numbers of all parts that match, added
+    function sum(re,   rest, part, n) {
+      for (rest = line; match(rest, re); rest = substr(rest, RSTART + RLENGTH)) {
+        part = substr(rest, RSTART, RLENGTH)
+        at = RSTART; long = RLENGTH
+        match(part, /[0-9]+/); n += substr(part, RSTART, RLENGTH)
+        RSTART = at; RLENGTH = long
+      }
+      return n + 0
+    }
+    function most(a, b) { return a > b ? a : b }
+    {
+      line = $0
+      gsub(/\033\[[0-9;]*[A-Za-z]/, "", line); gsub(/\r/, "", line)
+      if (line ~ /# SKIP/) next
+      if (line ~ /No test(s| files) found, exiting with code 0|(^|[^0-9.])0 passing( |$)|(#|\342\204\271) tests 0 *$|Ran 0 tests in |No tests to run\.|Tests run: 0,|Executed 0 tests|Test run with 0 tests|running 0 tests *$|\[no test files\]|\[no tests to run\]|No test is available in |No test matches the given testcase filter|No tests executed!|No examples found\.|(^|[^0-9.])0 examples, 0 failures|No tasks were executed as part of this run|No projects matched the filters in /) {
+        if (zero == "") zero = line
+        if (line ~ /\[no tests to run\]/) next
+      }
+      if (line ~ /[1-9][0-9]* (tests? )?(skipped|pending|todo|ignored)|(skipped|todo)[:= ] *[1-9]/) doubt = 1
+      if (line ~ /Tests run: [0-9]+/) {                                           # surefire: a line per class, then the sum; Ant: no sum
+        if (line ~ /Time elapsed/) { class += num("run: [0-9]+") - num("Skipped: [0-9]+"); classskipped += num("Skipped: [0-9]+") }
+        else { jvm += num("run: [0-9]+") - num("Skipped: [0-9]+"); jvmskipped += num("Skipped: [0-9]+") }
+      } else if (line ~ /Executed [0-9]+ tests?, with/) {                         # XCTest: a line per suite, the largest is the sum
+        xc = most(xc, num("Executed [0-9]+")); xcskipped = most(xcskipped, num("with [0-9]+ tests? skipped"))
+      } else if (line ~ /Test run with [0-9]+ tests?/) { ran += num("with [0-9]+")
+      } else if (line ~ /(^|[^A-Za-z])Test .*\) skipped/) { ran--; skipped++        # Swift Testing counts it as run
+      } else if (line ~ /Ran [0-9]+ tests? in /) { ran += num("Ran [0-9]+")
+      } else if (line ~ /(OK|FAILED) \(.*skipped=[0-9]+/) { ran -= num("skipped=[0-9]+"); skipped += num("skipped=[0-9]+")
+      } else if (line ~ /[0-9]+ examples?, [0-9]+ failures?/) { ran += num("[0-9]+ examples?") - num("[0-9]+ pending"); skipped += num("[0-9]+ pending")
+      } else if (line ~ /Tests: [0-9]+, Assertions: /) { ran += num("Tests: [0-9]+") - num("Skipped: [0-9]+"); skipped += num("Skipped: [0-9]+")
+      } else if (line ~ /Failed: +[0-9]+, Passed: +[0-9]+, Skipped: /) {
+        ran += num("Failed: +[0-9]+") + num("Passed: +[0-9]+"); skipped += num("Skipped: +[0-9]+")
+      } else if (line ~ /(#|\342\204\271) (pass|fail) [0-9]+ *$/) { ran += num("(pass|fail) [0-9]+ *$")
+      } else if (line ~ /(#|\342\204\271) (skipped|todo) [0-9]+ *$/) { skipped += num("(skipped|todo) [0-9]+ *$")
+      } else {
+        ran += sum("[0-9]+ (tests? )?(x?pass(ed|ing)?|x?fail(ed|ing)?|flaky)") + num("[Pp]assed[:=] *[0-9]+") + num("OK \\([0-9]+")
+        if (line ~ /(^|[^A-Za-z0-9])ok[ \t]+[^ \t]+[ \t]+(\(cached\)|[0-9.]+s)/ || line ~ /(^|[^A-Za-z0-9])ok [0-9]+( |$)/ || line ~ /--- (PASS|FAIL): /) ran++
+        if (line ~ /Test (Files|Suites):? /) next                                  # skipped files are no skipped tests
+        # a count of its own, not one in a list whose other counts are not known
+        if (line ~ /Tests:? +[0-9]+ skipped/ || line ~ /(^|[^A-Za-z0-9, ]) *[0-9]+ ((tests? )?skipped( in [0-9.]+s.*|,.* in [0-9.]+s.*)?|pending) *$/) skipped += num("[0-9]+ ((tests? )?skipped|pending)")
+        if (line ~ /test result: /) skipped += num("[0-9]+ ignored")
+      }
+    }
+    END {
+      ran += xc - xcskipped + most(jvm, class); skipped += xcskipped + most(jvmskipped, classskipped)
+      if (ran > 0) exit
+      if (skipped > 0) print "skipped " skipped
+      else if (zero != "" && !doubt) { sub(/^[ \t]+/, "", zero); print "none " substr(zero, 1, 160) }
+    }' "$1"
+}
+test_re='(^|[^[:alnum:]])(tests?|e2e|vitest|jest|mocha|ava|pytest|unittest|tox|nox|playwright|cypress|phpunit|rspec|nextest)([-:][^[:space:]]+)?([[:space:];&|)]|$)'
+empty_ok_re='pass-?with-?no-?tests|fail(ifno|-if-no-)[a-z]*tests=false'
+tests_line=""
+lower_cmd="$(printf '%s' "$cmd_text" | tr '[:upper:]' '[:lower:]')"
+if [[ $code -eq 0 && "$lower_cmd" =~ $test_re ]]; then
+  verdict="$(tests_run "$log")"
+  case "$verdict" in
+    skipped\ *) tests_line="all ${verdict#skipped } tests skipped: nothing is proven by them" ;;
+    none\ *)
+      if [[ "$lower_cmd" =~ $empty_ok_re ]]; then
+        tests_line="no test ran; the command allows that, nothing is proven by it"
+      else
+        tests_line="$name=NOT MEASURED: no test ran (${verdict#none })"
+        code=1
+      fi ;;
+  esac
+fi
+
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$run_dir" "$name" "$heavy" "$waited" "$ran" "$code" "$seen" \
   >>"$log_dir/gate-timing.tsv"
 
@@ -193,6 +280,8 @@ echo "$name=$code (waited ${waited}s, ran ${ran}s)  (log: $log)"
 count_line='^[^=]+=(NOT MEASURED: |[0-9]+ \((no baseline|baseline [0-9]+, delta [+-]?[0-9]+)\) )'
 counts=$(grep -E '^[^=]+=(NOT MEASURED: |[0-9]+ \((no baseline|baseline [0-9]+, delta [+-][0-9]+)\) (GREW|ABOVE BASELINE|LOWER|MISSING))' "$log" | head -n 40 | cut -c1-600)
 [[ -z "$counts" ]] || echo "$counts"
+[[ -z "$tests_line" ]] || echo "$tests_line"
+[[ "$tests_line" != "$name=NOT MEASURED"* ]] || exit 1
 if [[ $code -eq 0 ]]; then
   tail -n 40 "$log" | grep -v -E "$count_line" \
     | grep -E -i '(passed|failed|skipped|successful|total|tests?[: ]|errors?|warnings?|problems?)' \

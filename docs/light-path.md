@@ -35,7 +35,7 @@ The steps need different sessions:
 | Building, the final review, closing | `MODEL_DO` (default `sonnet`) is enough | `medium` |
 
 - **At every start** of the command, also for the next task in the same session, a script looks at what the session runs on, before anything is read. Below the first row the work stops, and you see what is missing and how to change it: a new session with `claude --model opus --effort high`, or here `/model` and `/effort`, each confirmed with `s` (this session only; Enter would save it as your default). Choosing the stronger model alone is not enough: the present Opus and Sonnet models start at effort `medium`. You may also go on as it is; your words then stand in the plan. More than the table asks for is always fine.
-- **After your yes to the plan**, a session above the second row recommends a new one for the build: `claude --model sonnet --effort medium` with the request `/frg:light specs/<directory>`. The plan file holds all it needs. "Go on here" is a normal answer. To give your yes in a cheaper session is fine too, as long as nothing in the plan changes.
+- **After your yes to the plan**, a session above the second row recommends a new one for the build: `claude --model sonnet --effort medium` with the request `/frg:light specs/<directory>`. The plan file holds all it needs. "Go on here" is a normal answer. A plan of one step and at most two product files is built where it was planned, without a question: there the two ways cost about the same. To give your yes in a cheaper session is fine too, as long as nothing in the plan changes.
 - **Back to the planner**: while building, or in a repair, the scope, a contract, stored data or who has access would have to change. The session commits what is done, sets the plan to `Open` with what has to be decided, and the start's question about the model comes again. The same holds when you change the request after your yes, or the plan before it. Smaller corrections of the plan are made on the way.
 - **The plan's head** says who did what: `**Planned by**` and `**Built by**`, one line for each session, written from what Claude Code reported.
 
@@ -102,7 +102,7 @@ After a compaction or in a new session the work goes on from the page: name the 
 
 ## What it leaves out, and why
 
-- **The spec, the plan and the task list**: one page holds what they hold. Nobody but this session builds from it.
+- **The spec, the plan and the task list**: one page holds what they hold. Only the sessions of this task build from it.
 - **The independent gates**: two agents check the page instead.
 - **`/frg:verify`**: the criteria are checked while building and again after each change that follows the review; the report says how each was seen.
 - **The escape analysis**: it teaches the checklists of the gates that light does not have.

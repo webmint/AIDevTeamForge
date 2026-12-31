@@ -39,7 +39,11 @@ Usage:
       commits. States: `squash`; `interrupted` (an earlier squash died before its commit; `squash` finishes it);
       `pushed` (some are on a remote: `squash` leaves them); `done` (squashed: the feature's summary, in the source
       repository its squash commit, is there and no work commit is left); `none`. Exit 1 with a `problem:` line when the
-      base or the branch is not certain.
+      base or the branch is not certain, and when product code of a feature of the full path is no longer what its
+      `verification.md` saw (`**Verified**`). Documents, Forge's records, what a rebase or a merge brought in and the source
+      comments that `/frg:finalize` corrected are no such change. A committed line `**After the verify**: <files>: <what changed,
+      and the user's words>` in that file covers the files it names. A line `not compared:` (it stops nothing): what
+      cannot be told, a file that was not committed at the verify among it. Not asked with `--again`, nor once a squash of the feature has begun.
   python3 scripts/forge/wip-commits.py squash workspace|source (--feature specs/<dir> | --wip) -m <message>
       Makes one commit of them. `--wip`: the run of `.claude/wip.md` (`/frg:fix`), from its checkpoint; `--all`, after the
       user's yes, takes commits along that are not the run's. `--base` / `--source-base` as above; `--source-base HEAD`
@@ -102,6 +106,8 @@ FORGE_WORK = re.compile(r"^(?:\[WIP\] [A-Z][\w -]*: |\[checkpoint\] Pre-)")
 NAMED = re.compile(r"^\[WIP\] (?:Light|Docs|Feature docs): (\S+)")
 HASH = r"\[?([0-9a-fA-F]{7,64})"
 SHOWN = 20
+FEATURE_DOCS = "[WIP] Feature docs: "  # finalize's own commit: documents, and source comments that the feature made wrong
+AFTER_VERIFY = re.compile(r"(?m)^(?:[-*+] +)?\*\*After the verify\*\*:[ \t]*(.+?):[ \t]+(?=.*[^\W\d_]{2})")  # its files
 NO_SOURCE = "no source repository: SOURCE_ROOT is the project itself"
 UNSQUASHED = "{}: run again with `--source-base HEAD`."
 MARKER = ".claude/wip.md"
@@ -1062,6 +1068,54 @@ def light_close(project: str, feature: str) -> Tuple[List[str], List[str]]:
         raise BadInput(str(exc)) from exc
 
 
+def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> Tuple[List[str], List[str]]:
+    """(why a feature of the full path has to be verified again, what cannot be told): the product code as committed against the code
+    that `verification.md` saw. Nothing without that file: only an APPROVED verify, which writes it, makes a spec Complete, and
+    `/frg:finalize` stops at any other status. Nothing once the feature was squashed: what comes later has a review of its own."""
+    light_step, code_state = (importlib.import_module(name) for name in ("light-step", "code-state"))
+    folder = f"specs/{feature}"
+    report = os.path.join(project, folder, "verification.md")
+    if spans[0][1].state not in ("squash", "pushed") or not os.path.isfile(report) or light_step.is_light(project, folder) \
+            or any(span.state == "done" or written_down(repo, {feature}, f"{span.base}..{span.tip}") for repo, span in spans):
+        return [], []
+    with open(report, encoding="utf-8") as handle:
+        seen = code_state.LINE.search(handle.read())
+    dirty = seen.group(4) or "" if seen else ""  # the files that were not committed then, joined by "; "
+    if dirty and code_state.since(project, report, None)[0].startswith("same:"):
+        return [], []
+    if re.search(r"(?:^|; )and \d+ more$", dirty):
+        why, names = f"files were not committed when it was written: {dirty}", []
+    else:
+        why, names = code_state.changed_after_review(project, report, None)
+    if why:
+        return [], [f"not compared: whether the code changed after {folder}/verification.md cannot be told: {why}. Say so in the summary."]
+    code = quality_profile.source_root(project)
+    root = os.path.relpath(code, project).replace(os.sep, "/")
+    decided = AFTER_VERIFY.findall(git_read.try_text(project, "show", f"HEAD:./{folder}/verification.md") or "")
+
+    # The commit that wrote the verdict down: after a rebase the code it saw is no ancestor any more, and the feature's own commits
+    # would count as later ones. In wrapper mode it is in the other repository.
+    written = (git_read.try_text(project, "log", "-1", "--format=%H", f"-S{seen.group(1)}", "HEAD", "--", f"./{folder}/verification.md") or "").strip()
+    start = written if written and git_read.try_text(code, "merge-base", "--is-ancestor", written, "HEAD") is not None else seen.group(1)
+
+    def by_finalize(name: str) -> bool:
+        subjects = git_read.text(code, "log", "--format=%s", f"{start}..HEAD", "--", f":(literal){name}").splitlines()
+        return bool(subjects) and all(subject.startswith(FEATURE_DOCS) for subject in subjects)
+
+    names = [name for name in names if not any(light_step.is_named(text, name, root) for text in decided) and not by_finalize(name)]
+    inside = git_read.text(code, "rev-parse", "--show-prefix").strip()
+    unsure = [name for name in names if f"; {' '.join((inside + name).split())}; " in f"; {dirty}; "]
+    notes = [f"not compared: not committed when {folder}/verification.md was written, so whether they changed since cannot be told: "
+             f"{', '.join(unsure)}. Say so in the summary."] if unsure else []
+    names = [name for name in names if name not in unsure]
+    if not names:
+        return [], notes
+    # all of them: the way out has to name each
+    return [f"problem: the code changed after its verdict: {', '.join(names)}. {folder}/verification.md does not hold for it. Run `/frg:verify {folder}` again. "
+            "Only when the user, shown these files, says to go on without it: add the line `**After the verify**: <each of these files>: <what "
+            "changed, and the user's words>` to that file, commit it, and run the command again."], notes
+
+
 def fix_close(project: str, path: str) -> List[str]:
     """What the close of a `/frg:fix` run still lacks; only uncommitted code when its commits change nothing but Forge's records."""
     light_step, code_state, task_review = (importlib.import_module(name) for name in ("light-step", "code-state", "task-review"))
@@ -1176,10 +1230,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             repos = repositories(project)
             if args.verb == "status":
                 feature, stopped, open_work = feature_name(project, args.feature), False, False
+                spans: List[Tuple[Repo, Span]] = []
                 for repo in repos:
                     try:
                         span = feature_span(project, repo, feature, given[repo.name], args.again, args.all)
                         print("\n".join(describe(repo, span)))
+                        spans.append((repo, span))
                         open_work = open_work or span.state in ("squash", "pushed")
                     except Stop as stop:
                         print("\n".join(stop.lines))
@@ -1187,6 +1243,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if open_work:
                     lacks, notes = light_close(project, feature)
                     print(*notes, *(f"before the squash: {line}" for line in lacks), sep="\n", end="\n" if lacks or notes else "")
+                if not stopped and not args.again:
+                    problems, notes = verify_close(project, feature, spans)
+                    print(*problems, *notes, sep="\n", end="\n" if problems or notes else "")
+                    stopped = bool(problems)
                 return 1 if stopped else 0
             repo = next((one for one in repos if one.name == args.repository), None)
             if repo is None:

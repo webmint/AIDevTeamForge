@@ -76,10 +76,10 @@ check "plan templates partial installed" '[ -f "$P2/.claude/commands/_plan-templ
 check "research report partial installed" '[ -f "$P2/.claude/commands/_research-report.md" ]'
 check "specify checks partial installed" '[ -f "$P2/.claude/commands/_specify-checks.md" ]'
 check "test rules partial installed" '[ -f "$P2/.claude/commands/_test-rules.md" ]'
-check "decompose parts partial installed" '[ -f "$P2/.claude/commands/_decompose-parts.md" ]'
+check "decompose parts and earlier work partials installed" '[ -f "$P2/.claude/commands/_decompose-parts.md" ] && [ -f "$P2/.claude/commands/_decompose-earlier.md" ]'
 check "the ticket form, the reader of a tree, the form of its file and the script of the approvals installed" '[ -f "$P2/.claude/commands/_ticket-form.md" ] && [ -f "$P2/.claude/commands/_decompose-reader.md" ] && [ -f "$P2/.claude/commands/_decompose-file.md" ] && [ -x "$P2/scripts/forge/decomposition.py" ]'
 check "fix change partial installed" '[ -f "$P2/.claude/commands/_fix-change.md" ]'
-check "several findings, second pass and their scripts installed" '(for f in commands/_fix-findings commands/_fix-docs commands/_second-pass commands/_serious-defect commands/_review-report commands/_verify-issues commands/_code-review; do [ -f "$P2/.claude/$f.md" ] || exit 1; done) && [ -x "$P2/scripts/forge/code-state.py" ] && [ -x "$P2/scripts/forge/check-breakdown.py" ]'
+check "several findings, second pass and their scripts installed" '(for f in commands/_fix-findings commands/_fix-handover commands/_fix-docs commands/_second-pass commands/_serious-defect commands/_review-report commands/_verify-issues commands/_code-review; do [ -f "$P2/.claude/$f.md" ] || exit 1; done) && [ -x "$P2/scripts/forge/code-state.py" ] && [ -x "$P2/scripts/forge/check-breakdown.py" ]'
 check "implement pipeline partial installed" '[ -f "$P2/.claude/commands/_implement-pipeline.md" ]'
 check "source repo partial installed" '[ -f "$P2/.claude/commands/_source-repo.md" ]'
 # partials are read by path, never run as commands: hidden from the / menu and from the model's skill listing

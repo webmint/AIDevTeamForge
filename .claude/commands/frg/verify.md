@@ -20,7 +20,7 @@ These take the longest and need no document, so they run while your context is s
 2. The commands of CLAUDE.md, one after another in **one** call (in the Source Root, Bash timeout 600000), each as `scripts/forge/gate.sh verify-<check> -- <command>`, past build caches (`_implement-pipeline.md` → "Verify", "Build caches"). The full set runs every time, whatever passed before this command:
    - **type checker**, **linter** and **build** (no Build Command: skip the build);
    - **tests**: the full suite, as `_multi-task-continuation.md` → "Batch Gate" step 2 finds it: fixes and a rebase came after the last wave's run.
-   A failed check does not stop you: it is an issue (3.4). Known to take longer than 10 minutes: start the call in the background, go on with Phase 1, and read its lines before Phase 4.2; still running then: wait with `sleep 170` (Bash `timeout` 200000), never with short polls.
+   A failed check does not stop you: it is an issue (3.4). `NOT MEASURED: no test ran` is no failed check: SKIP in the report, no issue. Known to take longer than 10 minutes: start the call in the background, go on with Phase 1, and read its lines before Phase 4.2; still running then: wait with `sleep 170` (Bash `timeout` 200000), never with short polls.
 
 ## PHASE 1: Load Context
 
@@ -191,7 +191,7 @@ Read `.claude/commands/_writing.md` → "Reports" first, then save the report to
 - Type checker: PASS/FAIL
 - Linter: PASS/FAIL
 - Build: PASS/FAIL/SKIP [SKIP: no Build Command]
-- Tests: PASS/FAIL/SKIP [SKIP: no test runner]
+- Tests: PASS/FAIL/SKIP [SKIP: no test runner / no test ran; all skipped: say so]
 - Cross-task consistency: PASS/FAIL [details if fail]
 - No scope creep: PASS/FAIL [details if fail]
 - No leftover artifacts: PASS/FAIL [details if fail]

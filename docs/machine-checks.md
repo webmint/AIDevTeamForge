@@ -22,7 +22,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `session-model.py`, `session-tier.py` | Planning starts on the model and effort the project plans with, or on your word | First step of `/frg:light`, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and of `/frg:fix` while the cause is not known; after the approval of a light plan | The command stops before it reads anything and shows you the ways to change it; what cannot be seen is said and stops nothing ([session tier](#session-tier)) |
-| `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
+| `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through; exit 1 when a test command ran no test |
 | `light-step.py` | A light task has a clear request or your approved ticket before its plan, touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; in a wrapper project the wrapper's documents too; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
@@ -298,7 +298,9 @@ Models are compared by family, haiku < sonnet < opus < fable, wherever that word
 
 **The key `s`** in the menus of `/model` and `/effort` applies the choice "for this session only"; Enter, or a value typed after the command, saves it as your default ([model configuration](https://code.claude.com/docs/en/model-config)). A new effort holds from your next message on.
 
-`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. Without an approved plan it refuses (exit 2).
+`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. For a plan of one step and at most two product files (counted [as on the scale](light-path.md#the-scale)) it says that a new session costs about the same, and the build goes on without a question; files that it cannot read or count, a folder or a pattern among them, change nothing in the recommendation. Without an approved plan it refuses (exit 2).
+
+`session-tier.py fix [bugs/<file>] --handover` runs beside a diagnosis of `/frg:fix`. Above the same line it names both places for the build, here and a new session, and recommends none; otherwise, and for a subagent, it prints nothing.
 
 The directory may be written `specs/<directory>`, `<directory>`, as an absolute path, as the path of its `light-plan.md`, or as the ticket's key (`GH-7` for `#7`) when the ticket has one plan that is neither finished nor declined; of several the script names all. Work on something new is asked about without it, also on a ticket whose plan is finished: with it the script sees a plan that is built already.
 
@@ -308,7 +310,7 @@ Source: `.claude/hooks/forge/session-model.py`, `scripts/forge/session-tier.py`
 
 ## The check runner: gate.sh
 
-`scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. The lines of `ratchet.py` that are not `ok` are always printed as well: a count above its baseline would otherwise pass unseen. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
+`scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. The lines of `ratchet.py` that are not `ok` are always printed as well: a count above its baseline would otherwise pass unseen. It exits with the command's own exit code, except when [no test ran](#when-no-test-ran). Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
 
 `/frg:light`, `/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
@@ -322,6 +324,30 @@ Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`,
 | `FORGE_GATE_HEAVY` (0 or 1), `FORGE_GATE_HEAVY_RE` | Override the heavy classification or its pattern |
 | `FORGE_GATE_MAX_WAIT` | Seconds to wait for a slot before running anyway (default 1800) |
 | `FORGE_GATE_QOS` | macOS priority class: `utility` (default), `background` or `none`; elsewhere `nice -n 10` |
+
+### When no test ran
+
+Many test runners end with exit code 0 when they found no test. For a test command (a pattern of its own: `test`, `vitest`, `jest`, `pytest` and the like as a word of the command) that ended with 0 the script reads the whole output:
+
+| What the output shows | Result |
+|---|---|
+| A test that ran, passed or failed, anywhere | The exit code, as always. One empty package beside others is a pass |
+| The runner says that nothing ran | `<name>=NOT MEASURED: no test ran (<its line>)`, exit 1, also in `gate-timing.tsv` |
+| Every test was skipped | Exit 0 and the line `all <n> tests skipped: nothing is proven by them`: a test that needs credentials skips itself so that the run passes |
+| Nothing ran, and the command itself allows that (`--passWithNoTests`, `--pass-with-no-tests`, `-DfailIfNoTests=false`) | Exit 0 and a line. The option inside a package script does not count; put it into the command when an empty run is right for the project |
+| Nothing the script knows | The exit code, as always |
+
+`NOT MEASURED: no test ran` is neither a pass nor a failure. `/frg:implement`, its batch gate and `/frg:verify` treat it like a project without a test runner: SKIP, named in the report, no repair attempt, no issue. `/frg:review-pr` puts it under "Not reviewed". The close of `/frg:light` and `/frg:fix` asks for a line about it under "Checks not run".
+
+Known are vitest, jest, mocha, ava, `node --test`, playwright, pytest, unittest, Maven Surefire, swift, and turbo and pnpm around them, each checked against its real output. go, cargo, dotnet, phpunit, rspec and cypress are known from their source or documentation and were not run.
+
+**What it does not find**
+- A run that prints nothing: `mvn -q`, `playwright test --pass-with-no-tests`, `npm run test --if-present`; also `pnpm -r test` when no package has the script.
+- `node --test` with a file that holds no test, or with a name filter that hits nothing: node counts the file as a passed test.
+- `go test` without `-v` when every test skipped itself, cypress when every test is pending, and gradle, whose output does not tell these cases apart.
+- A script in place of the tests that only prints a text.
+- A name filter that hits nothing in vitest or jest is reported as "all skipped", as they print it.
+- The other way round: an empty package beside one whose runner the script does not know counts as "no test ran".
 
 Source: `scripts/forge/gate.sh`
 
@@ -381,11 +407,11 @@ Checks the file of [`/frg:decompose`](other-commands.md#frgdecompose-divide-a-la
 | `check <file> --for reader` | The section "Added by the session" with your answer, the tree against the tickets, and every section of each ticket; each result has its `Check:` |
 | `check <file> --for owner [<n>]` | The same (with a number for that ticket only), and the scope table and the reader's findings: a place that is there already has its `file:line`, one that is not done has your answer |
 | `check <file> --for create [<n>]` | The same, and a valid approval; with a number for that ticket and the containers above it. What it depends on is created or approved too |
-| `approve <file> <n>` | Writes the date and a checksum of the ticket's heading and sections, when `check` finds nothing |
+| `approve <file> <n>` | Writes the date and a checksum of the ticket's heading and sections, when `check` finds nothing and no check of the ticket is open |
 | `ticket <file> [--for owner]` | The `ticket.md` of an [unclear request](light-path.md#an-unclear-line): the sections, the scope table and a valid approval; with `--for owner` without the approval. `approve <file> 1` approves it |
 | `status <file>` | One line for each ticket: existing, created, approved, changed since the approval, not approved |
 
-An edit of the text makes the approval invalid; the notes below a ticket and its line in the tree, with the order, are not covered. In a `ticket.md` the scope table is covered too, and a check that is still open stops the approval. Of a ticket that has its key in the tree nothing is asked any more. Exit 0 with `ok`, 1 with one line for each fault, 2 for a wrong call or a file that cannot be read or written. It cannot tell who gave the approval, or whether the text was read.
+An edit of the text makes the approval invalid; the notes below a ticket and its line in the tree, with the order, are not covered. In a `ticket.md` the scope table is covered too. A check that is still open (`Check: open, <who> decides`) stops the approval and the creation, in both kinds of file, and what depends on such a ticket waits with it. Of a ticket that has its key in the tree nothing is asked any more. Exit 0 with `ok`, 1 with one line for each fault, 2 for a wrong call or a file that cannot be read or written. It cannot tell who gave the approval, or whether the text was read.
 
 `light-step.py` asks for the same: in a light plan that is still `Open`, `rules` refuses while the head has no **Request** line, or says `unclear` and `ticket.md` is missing, has a fault or is not approved (a `ticket.md` that is there is checked whatever the line says, and a line that was committed as `unclear` once keeps asking for it); `check` does so while building. A plan approved before 1.90.0 has no such line and passes. `/frg:specify` runs `ticket` before it writes, when the report says `unclear` or the file is there.
 
@@ -552,7 +578,7 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 - `claim --user|--run` records your answer about those files; in a `/frg:fix`, `--user` with names also takes a file of the run that you changed meanwhile. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
 - `clean` says whether the client's repository is clean but for such files; `stage` stages everything there except them.
 - `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
-- `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it. What a merge of the integration branch brought in is not the feature's: the one commit comes on top of it. When something stops the squash, all reasons are named at once.
+- `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it. What a merge of the integration branch brought in is not the feature's: the one commit comes on top of it. When something stops the squash, all reasons are named at once. It also compares the code with [the verdict of the full path](#the-verdict-of-the-full-path).
 - `squash` makes one commit of them. Between its reset and its commit the old head is kept in `refs/forge/squash/<branch>`, so a squash that dies is finished by the next run; that ref is never pushed. `--source-base HEAD` leaves the client's commits as they are.
 
 ### The close of a light task
@@ -577,12 +603,33 @@ Some closes are right without that. They pass with a line in `summary.md` under 
 | Only documents changed | no check is asked for, the review is |
 | Begun with an older Forge, or in another clone: the review or the runs do not say which code they saw | they run again, or one of the lines above |
 | Wrapper mode | the same, for the code in the source repository; both squashes ask |
-| Full path, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+| Full path, a declined or divided task | not asked: `/frg:finalize` has its own evidence check, and `status` [compares the code with the verdict](#the-verdict-of-the-full-path) |
 | `/frg:fix` | the next section |
 
 When no check has passed, the message names the log folder it read and whether `FORGE_LOG_DIR` is set: a wrapper script of the project's own may write the logs somewhere else.
 
 The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true.
+
+### The verdict of the full path
+
+`/frg:verify` writes into `verification.md` which code it saw. Before `/frg:finalize` writes anything, `wip-commits.py status` compares the committed product code with it. A product file that changed since stops finalize, with the names of the files: run `/frg:verify specs/<dir>` again, it looks at what changed. In autonomous mode the closing runner returns the same line.
+
+When you want to go on without that, the session adds a line to `verification.md`, with your words, and commits it: `**After the verify**: <files>: <what changed, and your words>`. It covers the files it names and no other; the summary, and with it the pull request, repeats it. The next verify writes the report anew, without the line.
+
+| Case | What happens |
+|---|---|
+| Documents, Forge's records, the ratchets' baseline changed | nothing |
+| A rebase, or a merge of the default branch, without another change of the feature | nothing |
+| A source comment that finalize itself corrected, and the run was interrupted before the squash | nothing |
+| The report has no **Verified** line, or its commit is gone | a line `not compared:` with the reason; it does not stop |
+| A changed file was not committed when the report was written | the same line, for this file; a changed file beside it stops as always |
+| More than three files were not committed then, so that the report does not name them all | the line, for the whole code |
+| Fixes after the independent review or on an open pull request (`--again`), and any other after the squash | not compared: they come after the verdict, and the closing runs the checks again |
+| A squash that was interrupted, or is done in one of two repositories | it goes on |
+| Wrapper mode | the code in the source repository is compared |
+| No `verification.md` | not compared: only an approved verify, which writes it, makes a spec Complete, and finalize stops at any other status |
+
+Limits: a file that was not committed at the verify and still is not is no part of the comparison. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. In wrapper mode a source comment that an interrupted `/frg:finalize` corrected counts as one after a rebase of the source branch, because the commit of the verdict is in the other repository. The script cannot tell whether the words are yours.
 
 ### The close of a fix
 

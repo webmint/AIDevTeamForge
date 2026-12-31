@@ -150,7 +150,7 @@ These mirror the template placeholders. Commands mostly read them through `CLAUD
 | `PUSH_BRANCH_PREFIXES` | Branch prefixes that may be pushed: a space-separated string, or a JSON list of strings | `spec/ fix/ refactor/ chore/` (also when blank or malformed) | Push guard |
 | `SOURCE_REPO_PUSH` | Wrapper projects: `allow` lets agents push the source repository under the other push rules | `deny` when missing | Push guard |
 | `PR_CHECK_COMMAND` | Runs the project's tests on a pull request under review, in a temporary checkout. Executes the author's code | empty: nothing of the PR is executed | `/frg:review-pr` |
-| `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/frg:review-pr` |
+| `PR_VIEW_COMMAND`, `PR_DIFF_COMMAND`, `PR_SEARCH_COMMAND`, `PR_HEAD_REF` | How to show a pull request, its diff, search PRs by issue key, and the git ref of its head | the host preset, else empty | `/frg:review-pr`; the first two also in every session that reads a pull request a ticket or a document links to ([what this cannot do](other-commands.md#what-the-project-shows-of-a-pull-request)) |
 | `PR_REMOTE` | The remote that holds pull requests (fork workflows) | `PUSH_REMOTE`, else `origin` | `/frg:review-pr` |
 | `ISSUE_TRACKER` | `jira`, `github` or `none` | `none` | `/frg:research`, `/frg:review-pr`, `/frg:decompose`, `/frg:evaluate` |
 | `ISSUE_KEY_PATTERN` | Regex of an issue key | `[A-Z][A-Z0-9]+-[0-9]+` (Jira), `#[0-9]+` (GitHub) | The same commands, plus the spec and comment lint scripts, which use it to tell a real ticket key from a stray id |

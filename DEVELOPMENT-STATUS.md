@@ -2,7 +2,7 @@
 
 ## What this is
 
-A template for Claude Code that carries a task from request to merged code: normally in one session with one plan page (`light`), or on the full path: research, specify, plan, breakdown, implement, review, verify, finalize. You approve before code is written. Independent reviewers, agents and machine checks keep each step honest. How it works is in [`docs/`](docs/README.md); this page only lists what the template holds.
+A template for Claude Code that carries a task from request to merged code: normally with one plan page (`light`), or on the full path: research, specify, plan, breakdown, implement, review, verify, finalize. You approve before code is written. Independent reviewers, agents and machine checks keep each step honest. How it works is in [`docs/`](docs/README.md); this page only lists what the template holds.
 
 ## What the template holds
 
@@ -10,7 +10,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `setup-wizard` sets up a project: detects the stack or interviews you, writes the config, agents and hooks.
 - `constitute` writes the project constitution, from the code or from an interview.
 - `onboard` scans an existing codebase and writes `docs/` through the tech-writer agent.
-- `light` is the normal way of a task: one session, one plan page, the whole final review.
+- `light` is the normal way of a task: one plan page, built in the same session or a second one, the whole final review.
 - `research` finds what already exists for a request and which points such work leaves open; it decides nothing.
 - `specify` writes the feature spec with acceptance criteria and asks the open decisions.
 - `plan` writes the technical plan from the spec.
@@ -18,7 +18,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `implement` builds the tasks with the assigned agents, one review per task.
 - `review` is the expert review of a finished feature.
 - `verify` checks every acceptance criterion and the integration of the tasks.
-- `finalize` closes a feature: squashes commits, writes feature docs, records what to learn.
+- `finalize` closes a feature: stops when code changed after the verify, squashes commits, writes feature docs, records what to learn.
 - `fix` repairs a bug without a plan.
 - `review-pr` reviews a pull request or a local range of commits, without a spec.
 - `security` is a security review.
@@ -29,18 +29,18 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (40 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (42 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
 - `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
-- `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub, `_decompose-file` is the form of its file, `_decompose-reader` is what the independent reader checks in a tree.
+- `_decompose-parts` splits one intent across several repositories; `_decompose-earlier` looks for finished features and open tickets on the same matter; `_decompose-tracker` creates the issues in Jira or GitHub, `_decompose-file` is the form of its file, `_decompose-reader` is what the independent reader checks in a tree.
 - `_ticket-form` is the form of a ticket, for `decompose` and for the `ticket.md` of an unclear request.
 - `_final-review` holds the phases of the final review for `review` and the light path.
 - `_fix-change` holds the steps `fix` uses when a finding asks for different behaviour.
-- `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.
+- `_fix-findings` holds the steps `fix` uses for several findings in one run, `_fix-docs` its documentation step, and `_fix-handover` how an approved diagnosis is built in a new session.
 - `_implement-pipeline` holds the steps `fix` and `implement` share.
 - `_independent-gate` runs the fresh-context review before a gate.
 - `_intent-check` compares a change with the user's request.

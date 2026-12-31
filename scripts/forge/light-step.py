@@ -207,9 +207,10 @@ def unsettled(project: str, directory: str, page: str) -> str:
     name = f"{directory}/ticket.md"
     path = os.path.join(project, name)
     if not os.path.exists(path):
+        approval = f"have it approved by the user: on their yes `python3 scripts/forge/decomposition.py approve {name} 1`"
         if kind != "unclear" and git_read.try_text(project, "log", "-1", "--format=%h", "-G", r"^\*\*Request\*\*: unclear", "--", f"{directory}/light-plan.md"):
-            return f"{name} is missing -> the request was unclear, an answer alone does not settle it: write the ticket, and have it approved"
-        return f"{name} is missing -> the request is unclear: ask, write the ticket, and approve it" if kind == "unclear" else ""
+            return f"{name} is missing -> the request was unclear, an answer alone does not settle it: write the ticket, and {approval}"
+        return f"{name} is missing -> the request is unclear: ask, write the ticket, and {approval}" if kind == "unclear" else ""
     try:
         faults = decomposition.ticket_faults(path, shown=name)
     except (OSError, UnicodeDecodeError) as error:
@@ -305,6 +306,28 @@ def documents(project: str, repo: str, base: str, directory: str) -> "Tuple[str,
     return since, {name for name in names if name.startswith("docs/") or name.lower().endswith(DOCUMENT)}
 
 
+def product_files(project: str, names: "Iterable[str]") -> List[str]:
+    """Those of these files that count as product files on the scale of `_door.md`."""
+    binding = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
+    generated = (quality_profile.load(binding) if os.path.isfile(binding) else {}).get("generatedDirs") or []
+    return [name for name in names if delivered.is_product(name, generated) and not BESIDES.search(name)]
+
+
+def small_build(project: str, page: str, most: int = 2) -> bool:
+    """Whether the plan has one step and at most so many product files; False when its files cannot be read or counted."""
+    if unread(page) or len(re.findall(r"(?m)^### Step ", files_of(page))) > 1:
+        return False
+    try:
+        paths = set(planned(page))
+    except Problem:
+        return False
+    source = quality_profile.source_root(project)
+    root = os.path.relpath(source, project).replace(os.sep, "/")
+    if any("*" in path or path.endswith("/") or os.path.isdir(os.path.join(source, in_source(path, root))) for path in paths):
+        return False  # a folder or a pattern: nobody knows how many files
+    return len(product_files(project, {in_source(path, root) for path in paths})) <= most
+
+
 def check(project: str, directory: str, page: str) -> int:
     if not_planned(project, directory, page):
         print("the page has no ## Files yet, so there are no borders to compare with: run it again once the plan is written")
@@ -336,9 +359,7 @@ def check(project: str, directory: str, page: str) -> int:
         reason = next((line for line, paths in reasons if is_named(line, name, root) or rules_for.matches(paths, [name])), "")
         added.setdefault(reason, []).append(name)
     outside = added.pop("", [])
-    binding = os.path.join(project, ".claude", quality_profile.BINDING_NAME)
-    generated = (quality_profile.load(binding) if os.path.isfile(binding) else {}).get("generatedDirs") or []
-    product = sum(delivered.is_product(name, generated) and not BESIDES.search(name) for name in changed)
+    product = len(product_files(project, changed))
     print(f"planned: {len(plan)} files, changed: {len(changed) + len(texts)} files ({product} product files), "
           f"{added_lines(repo, base, changed, root) + added_lines(project, since, texts, '.')} added lines")
     print(f"compared with the plan approved in {commit}" if agreed else "no approved plan is committed: compared with the page as it stands")

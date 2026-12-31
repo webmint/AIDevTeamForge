@@ -60,6 +60,8 @@ Find only what the slicing needs:
 
 No deeper search and no web research: that is done when a leaf is started.
 
+**Earlier work**, last: read `.claude/commands/_decompose-earlier.md` and do it: finished features, and open tickets outside the parent, on the same matter.
+
 **An unfamiliar technology**: when slicing needs facts this look cannot give (a technology neither the project nor you know well enough to name the steps of its path), say so and stop. Recommend `/frg:research "<the intent>"` on the whole intent first, then `/frg:decompose specs/<directory>`.
 
 **A restructuring intent** (no user or consumer would see a difference): in place of "End to end" and "Thinnest path first" below, a leaf is a piece after which everything still works and that is worth keeping when the next one never comes.

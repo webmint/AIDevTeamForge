@@ -619,6 +619,28 @@ class Repairs(Base):
         self.approve(1, 3, 4)
         self.faults("issue 4: depends on 2, which is not approved", who="create", number=4)
 
+    def test_an_open_check_stops_its_own_ticket_and_what_leans_on_it(self):
+        """It is an allowed state of a ticket that waits: the reader and the showing of all tickets go on."""
+        says = "issue 2, Outcome: the check of item 1 is open -> the ticket waits for who decides it"
+        waits = BORROW.replace("Check: the loan shows in the member's list", "Check: open, the client decides", 1)
+        for args in (("reader",), ("owner",), ("owner", 2)):
+            self.ok(*args, text=build(borrow=waits))
+        before = self.text()
+        done = self.run_it("approve", self.path, "2")
+        self.assertEqual((done.returncode, done.stdout, self.text()), (1, says + "\n", before))
+        self.approve(1, 3)
+        # approved by an earlier version
+        digest = hashlib.sha256(waits.rstrip("\n").encode("utf-8")).hexdigest()[:12]
+        self.edit("\n### 3. Ticket", f"\n**Approved**: 2026-01-01 · {digest}\n\n### 3. Ticket")
+        self.assertIn("2. Ticket: A member borrows a book: approved", self.run_it("status", self.path).stdout)
+        self.faults(says, who="create", number=2)
+        self.faults(says, who="create")
+        self.faults("issue 3: depends on 2, which has an open check -> it waits for that one", who="create", number=3)
+        self.ok("create", 1)
+        self.put(build(borrow=waits, tree=created(TREE, 2)))
+        self.approve(1, 3)
+        self.ok("create", 3)
+
     def test_the_form_of_another_ticket_does_not_stop_an_approval(self):
         self.put(build(ret=RETURN.replace(". Check: a second member borrows it", "")))
         self.faults("issue 3, Outcome", who="owner")

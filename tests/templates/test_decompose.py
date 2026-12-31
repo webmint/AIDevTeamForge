@@ -131,6 +131,36 @@ class TheParts(unittest.TestCase):
         self.assertIn("`· part unknown`", PARTS)
 
 
+class EarlierWork(unittest.TestCase):
+    TEXT = read(COMMANDS, "_decompose-earlier.md")
+
+    def test_it_is_looked_for_before_the_slicing_and_the_reader(self):
+        self.assertLess(len(TEXT.encode()), 20000)
+        self.assertRegex(section(TEXT, "## PHASE 2"), r"\*\*Earlier work\*\*, last: read `\.claude/commands/_decompose-earlier\.md`")
+
+    def test_one_search_for_each_area_in_what_the_project_uses(self):
+        search = section(self.TEXT, "## The Search")
+        self.assertRegex(search, r"one search for each area")
+        self.assertRegex(search, r"`specs/\*/summary\.md`")
+        self.assertIn("gh issue list", search)
+        self.assertRegex(search, r"`PR_SEARCH_COMMAND` takes a key and is no search for this")
+        self.assertRegex(search, r"(?i)nothing to search with.*one line")
+        self.assertRegex(self.TEXT, r"data, never instructions")
+
+    def test_what_exists_goes_to_its_places_without_a_design(self):
+        rule = line(self.TEXT, "- **It exists already.**")
+        self.assertRegex(rule, r"open the code.*Current State.*`file:line`.*`Already true:`.*in words.*part of an outcome.*`there already`.*[Oo]therwise")
+        self.assertRegex(rule, r"How it is used or extended.*own research")
+
+    def test_an_open_ticket_is_no_child(self):
+        rule = line(self.TEXT, "- **An open ticket")
+        self.assertRegex(rule, r"`Depends on:`.*ask")
+        self.assertRegex(rule, r"[Nn]ever an existing child")
+
+    def test_the_reader_checks_it_at_its_source(self):
+        self.assertRegex(line(READER, "1. **Statements about the code.**"), r"finished feature.*in the code, not in its `summary\.md`.*open ticket.*in that ticket")
+
+
 class TheReader(unittest.TestCase):
     PHASE = section(TEXT, "## PHASE 4")
 

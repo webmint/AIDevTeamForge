@@ -339,13 +339,14 @@ class LightStep(unittest.TestCase):
                     self.assertIn("**Request**", said)
         for status in ("Approved by user (2026-01-01)", "Complete", "Declined (2026-01-01): no", "Full path (2026-01-01)"):
             self.assertNotIn("**Request**", calls("", status=status)[1])
-        refused("specs/001-a/ticket.md is missing", unclear)
+        approval = r".*approved by the user: on their yes `python3 scripts/forge/decomposition\.py approve specs/001-a/ticket\.md 1`"
+        refused("specs/001-a/ticket.md is missing" + approval, unclear)
         self.assertEqual(calls(clear)[0], 0)
         # a live run answered the question, rewrote the line to clear and planned without a ticket
         calls(unclear)
         self.git(self.root, "add", "specs/001-a/light-plan.md")
         self.git(self.root, "commit", "-q", "-m", "asked")
-        refused("specs/001-a/ticket.md is missing -> the request was unclear, an answer alone does not settle it", clear)
+        refused("specs/001-a/ticket.md is missing -> the request was unclear, an answer alone does not settle it" + approval, clear)
         refused("the request was unclear", "", status="Approved by user (2026-01-01)")  # the line taken out
         ticket = ("### 1. Ticket: x\n\nContext: c\nOutcome: it works. Check: it is seen\nStays separate: —\nAlready true: —\nDecided: —\n"
                   "Out of scope: —\nDepends on: —\nOpen questions: —\n\n#### Scope\n\n| Outcome | Place | State | Proof or answer |\n|---|---|---|---|\n| 1 | page | do | |\n")

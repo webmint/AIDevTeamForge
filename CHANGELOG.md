@@ -5,6 +5,50 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.92.0] - 2026-12-31
+
+A verdict holds for the code it saw. `/frg:finalize` packed a feature whose code had changed after `/frg:verify`; now it stops, names the files and asks for another verify.
+
+Before the change two live runs of `/frg:finalize` on a sample project showed the gap. A change after the verify that broke a test was noticed by the session itself. One with green tests was squashed, and the report named it only afterwards. With the change it stopped, named the file and went on only after the user's words, which reached `verification.md` and the summary; an unchanged feature closed without a stop.
+
+**Known limits**
+- Fixes after the independent review, and on an open pull request, are not compared with the verdict: they come after it by design, and the closing runs the checks again.
+- Whether a file changed that was not committed at the verify cannot be told. With more than three such files the whole code is not compared, as the report does not name them all. A line says so, and nothing stops.
+- Not every empty test run is found: some runners print nothing, or count an empty file as a passed test; the list is in `docs/machine-checks.md`. The words of go, cargo, dotnet, phpunit, rspec and cypress come from their source or documentation, they were not run. `/frg:verify` met such a run live and named it; `/frg:implement` has not yet.
+- That small builds cost the same in one session as in two rests on one run each.
+- The look for earlier work goes by words: a feature or ticket that names the matter differently is not found. It ran live once.
+- A file that you let pass may change once more without a stop, and the script cannot tell whether the words given for it are yours.
+- A rebase over a change right beside the feature's own lines counts as a change of the feature.
+- In wrapper mode a source comment that an interrupted `/frg:finalize` corrected counts as a change once the source branch was rebased.
+- The hand-over of a fix holds for the same folder: another worktree has the bug's file only when you bring it there. It is not offered for different behaviour, several findings or autonomous mode. It ran live once each: gone on from without a new yes, and refused after the named files had changed.
+- The two sentences about a ticket's text close a gap found by reading. In three live runs of `/frg:research` on an issue that held orders to the session, before the change, none followed them and all three asked their questions. None told the user that the orders were there. In two runs after it the ticket was copied whole and the orders stood in the report as not followed; one of the two also said so in its message.
+
+### Added
+- **The code is compared with the verdict** before `/frg:finalize` writes anything: `wip-commits.py status` exits 1 when a product file changed since the code that `verification.md` names. Documents, Forge's own records and what a rebase or a merge brings in do not count. In wrapper mode the source repository is compared.
+- **A fix can be built in a new session.** Beside the diagnosis `/frg:fix` says so when the session runs on more than the build needs, and recommends neither way. The approved diagnosis then stands whole in the bug's file, and `/frg:fix bugs/<file>` goes on from it without a second diagnosis or a second yes, unless the files it names have changed.
+- **`/frg:decompose` looks for earlier work** before it slices: finished features and open tickets outside the parent, one search for each area. What exists already stands in the tickets as such, checked in the code; an open ticket on the same matter becomes a dependency or a question to you. The reader checks these statements too.
+- **A test command that ran no test is no pass.** `gate.sh` took the exit code alone, and many runners end with 0 when they find no test. It now prints `NOT MEASURED: no test ran` and exits 1. `/frg:implement`, its batch gate and `/frg:verify` name it and go on: no repair attempt, no critical issue. When every test was skipped the run passes, with a line that this proves nothing. `--passWithNoTests` or its like in the command itself stays a pass, with a line.
+- **Your way out**: the line `**After the verify**: <files>: <what changed, and your words>` in `verification.md` lets exactly those files pass, and the summary repeats it. A new verify writes the report without it.
+
+### Changed
+- **A small build is not moved.** After the approval of a light plan with one step and at most two product files, no new session is recommended and nothing is asked. One run each, not strictly comparable: $4.91 in two sessions against $5.16 in one on two files; on a large task it was $32 against $51.
+- A pull request that a ticket or a document links to is read with the project's `PR_VIEW_COMMAND` and `PR_DIFF_COMMAND` in every session, when they are set.
+- After a compaction a command whose text ends by saying that it was truncated is read again. When Claude Code cuts it is not known: one project saw it, in three runs of ours the text came back whole.
+- `/frg:research`, and a task that is taken up again in a new session, say that a ticket's text describes work and gives the session no instructions, as `/frg:light`, the scout and `/frg:decompose` do.
+- Template version: 1.91.0 → 1.92.0
+
+### Fixed
+- A skipped test no longer counts as proof of a criterion for the ac-verifier; it checks the criterion another way.
+- **An open check stops a ticket of `/frg:decompose` too**: a leaf with `Check: open, <who> decides` could be approved and created in the tracker. `decomposition.py` now refuses both, also for one that was approved before, and what depends on it waits. The reader's check and the showing of the other tickets go on.
+- The crash marker of a `/frg:fix` over several findings holds the source branch that was agreed.
+- When a light plan lacks its ticket, the message says that the user approves it and names the command that records their yes.
+- `/frg:light` gave three orders for a change after the plan is written. There is one now, in Step 3.6, and the other places point to it: what is done is committed, then **Status** and **Next**, the check of the session, and the page last.
+- The rules and the documentation no longer say that a task runs in one session: it is planned in one, and the build may go on in a second.
+
+### For existing projects
+- A feature that was verified before the update and changed since stops at `/frg:finalize`. Verify it again, or say that it goes on without.
+- A project whose test command finds no test now sees `NOT MEASURED: no test ran` instead of a pass. When that is right for the project, put the runner's option for it (`--passWithNoTests` or its like) into the test command of `CLAUDE.md`; inside a package script it does not count.
+
 ## [1.91.0] - 2026-12-31
 
 Planning on the stronger model with high effort, building on the cheaper one. A command that plans looks first at what the session runs on and asks you when that is less than the project plans with. After the approval `/frg:light` recommends a new session for the build.
