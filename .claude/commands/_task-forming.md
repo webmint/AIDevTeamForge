@@ -8,7 +8,7 @@ Nothing is planned, specified or divided before the task is confirmed; a confirm
 
 ## 1. Who Decides What
 
-- **Asked**, never assumed, however good the recommendation: what the work is for, for whom, when it counts as done, what is left out, what is given up for what; and what is costly to get wrong: data lost, doubled or given another meaning, money, a contract, a new dependency, behaviour that stops somebody, and **who may see, edit or start something**, also when the code has a rule for its like. So is the change or the end of a business rule marked `[confirmed]` or standing in `constitution.md`, with its words of today and the new ones.
+- **Asked**, never assumed, however good the recommendation: what the work is for, for whom, when it counts as done, what is left out, what is given up for what; and what is costly to get wrong: data lost, doubled or given another meaning, money, a contract, a new dependency, behaviour that stops somebody, and **who may see, edit or start something**, also when the code has a rule for its like. So is an unclear line (section 2), and the change or the end of a business rule marked `[confirmed]` or standing in `constitution.md`, with its words of today and the new ones.
 - **Shown**, not asked: any other difference that somebody will notice, chosen by you, as a numbered line ("say the number to change one").
 - **Yours**: what nobody outside notices.
 
@@ -28,12 +28,18 @@ For yourself, first **collect widely**: the report's Open Points, the points of 
 
 Then **strike** what is settled (name the line) and what changes nothing for anybody. A struck point that can still hurt (time, volume, going live) is marked `check in the plan` in the report's Open Points.
 
+**An unclear line**, before the other questions: after the scout's report a result that the request asks for can be met in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done; and nothing settles it (section 1). No such line: say nothing of it. The question goes to who owns the request:
+- It shows each reading with what it covers, the lines of the request that it does not meet, and what becomes of the rest. No reading adds what no line asks for. None is recommended, and "do as you think" does not answer it.
+- From the answer write the lines by `_ticket-form.md`: `Outcome:`, and of its other sections those that the answer fills. They are shown below the task in the retelling, which the user approves with it, and the criteria come from them. A line that changes later is approved again.
+- When whoever is here cannot decide it: record the question with its readings as open, ready to send, name who decides, commit, and stop before the plan, the spec or the division.
+- The issue in the tracker changes only on a yes of its own; otherwise hand over the text for it.
+
 **The order.** First how far the task goes: which places and parts belong to it, what comes first; never recommend the literal reading as if settled. Offer a part usable alone, for which the rest need not wait, as a task of its own. A gap that the scout found: ask whether it belongs here before how to close it. Last, as far as open, once: what is not done, what is given up, what must be true before it goes live.
 
 **A question** (`AskUserQuestion`), one in a message, whatever carries it: the situation and why it is open, each option with what follows from it, the recommended one first. An option holds one decision; what else it would settle stands on its own line. The first question also shows what was found so far: what is missing, what changes in how many places, what depends on it, what stays. Never ask whether the user knows the subject. Before you send it, and the retelling too, compare each option or line, the recommended one first, with the report, the request and the recorded answers: correct one that contradicts a line there, or name the contradiction. An answer brings in an area that nobody has read: the scout reads it alone, only when the way or a costly question depends on it; otherwise mark it `check in the plan`. A single fact you look up yourself. In very large work a point about one part only waits for that part.
 
 **Short answers**
-- "I do not know": record who decides. A value (`_writing.md` → "A Value Not Given Yet") gets no default and stops nothing. What else depends on the answer is not built before that: it waits under Out of scope, as an Open Question of a spec, or in a leaf.
+- "I do not know": record who decides; an unclear line stops there. A value (`_writing.md` → "A Value Not Given Yet") gets no default and stops nothing. What else depends on the answer is not built before that: it waits under Out of scope, as an Open Question of a spec, or in a leaf.
 - "Do as you think" answers that one question: record it as left to us, take the recommendation. Of the rest only what is costly is still asked. Purpose and "done" are asked once more in other words.
 - A mere "yes" to options: ask which one.
 - After two bare agreements: one open question without a recommendation.
@@ -41,7 +47,7 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 ## 3. The Retelling and the Way
 
 After the last question, never earlier, also when a brief asks for the way or the size before. One message, one answer:
-1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not repeat the user's answers.
+1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not repeat the user's answers. Below it the lines of an unclear request, whole.
 2. **What was left to us**, the costly points first, each with its consequence.
 3. **Numbered lines**. First what stops the changed action today (What Stops It, else look it up), and what still will; nothing: half a sentence in the task. Then only those that somebody would plausibly want otherwise. The rest is recorded as not shown, for the plan's approval.
 4. **The reach**, corrected by the answers, for each part too: what was found so far; in the end more is usually changed.
@@ -53,16 +59,16 @@ After a correction show the whole retelling again. A way the user asked for is a
 
 ## 4. The Record
 
-**When it comes**, each question with its options and each answer; then the retelling, `not confirmed yet` until the user has answered it or the plan it opens, then `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
+**When it comes**, each question with its options and each answer; then the retelling, with the approved lines below it, `not confirmed yet` until the user has answered it or the plan it opens, then `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
 
 ## 5. When the Work Is Taken Up Again
 
-In a new session read the ticket again. It differs from the record: show what changed, ask whether it changes the task, record the new text beside the old; a runner returns it.
+In a new session read the ticket again. It differs from the record: show what changed, ask whether it changes the task, record the new text beside the old; a runner returns it. An unclear line still open is asked first: without its answer nothing goes on.
 
 ## 6. Nobody Is There to Answer
 
 **Autonomous mode** (`_autonomous-mode.md`, point `task`), no confirmed task in the directory. Record the retelling and the numbered lines, each sentence with its source (request, recorded decision, planning source), marked `not confirmed, from the sources`.
-- An asked point stays open: write each question into `## Questions` of the report, return `blocked (user gate task)`.
+- An asked point, an unclear line too, stays open: write each question into `## Questions` of the report, return `blocked (user gate task)`.
 - Very large and no **Scope** is recorded (point `scope`): `blocked (user gate scope)`.
 - Neither: go on; the spec's approval asks about the retelling.
 

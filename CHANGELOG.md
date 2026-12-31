@@ -5,6 +5,36 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.90.0] - 2026-12-31
+
+Tickets that hold their scope. `/frg:decompose` writes each ticket so that two people would build the same, has the tree checked by an independent reader, and you approve every ticket by itself. `/frg:light` and the full path no longer decide what an unclear request means: they ask its owner before the plan.
+
+In a project, one unclear ticket gave three different scopes in three runs, also after its question had been answered in the session. With a clear text of the same ticket five runs kept one scope, and the plan cost less.
+
+**Known limits**
+- Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. The new commands themselves have not run live yet.
+- The script sees that an approval stands in the file, not that somebody read the ticket.
+- Tickets that stand in a tracker already are not checked for an approval; an unclear one is caught when its work starts.
+- The reader costs about 200,000 tokens of Sonnet for a tree of 12 tickets. The approvals cost your time: one message for each ticket.
+
+### Added
+- **The form of a ticket** (`_ticket-form.md`): each result with the check that shows it and with its kinds and places by name; what stays separate; what is already true in the code; what you decided.
+- **What the session added** is said before you see the tree: groups of work, limits, defaults and the order that your words do not hold, with what follows. Your answer stands in the file.
+- **An independent reader** goes through the tree, the linked issues and the code once. The session opens the source of each finding before it acts on it, and every outcome stands in the file.
+- **A scope table for each ticket**: each result by the places it concerns: to do, there already with the line that shows it, or not done with your answer. An open place is asked before the approval.
+- **`decomposition.py`** checks the file before the reader, before the tree is shown and before each issue is created, and binds your approval to the text: an edit makes it invalid.
+- **An unclear line of a request goes back to its owner** before the plan, the spec or the division. The question shows each reading and what it leaves undone, without a recommendation. Whoever cannot decide it gets the question ready to send, and the work stops there. A clear request sees nothing of this.
+
+### Changed
+- `/frg:decompose` asks for the tree first (the cut and the order), then for each ticket in a message of its own: approve, change or drop. One "accept" for all of them no longer exists.
+- The confirmation before creating shows where and how many; the texts were approved before.
+- Work without a visible difference goes into the first ticket that needs it, unless several need it first or "everything works as before" is itself the aim.
+- Only a ticket's text goes to the tracker, never the notes below it.
+- Template version: 1.89.0 → 1.90.0
+
+### For existing projects
+- A decomposition file from an earlier version still works. Issues that are not created yet get the new form, the reader and your approval when you resume it; created ones stay as they are.
+
 ## [1.89.0] - 2026-12-31
 
 Defects only, most of them found while Forge was ported to a plugin and checked here one by one. In wrapper projects Forge says to which branch of the source repository the code goes and makes one when the default branch is checked out, and the independent review no longer judges a change by documents that the change replaces.

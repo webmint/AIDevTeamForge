@@ -275,6 +275,39 @@ class FormingTheTask(unittest.TestCase):
         self.assertRegex(asking, r"ask nothing until it has reported.*end your turn until it comes")
         self.assertRegex(section(FORMING, "4. The Record"), r"\*\*When it comes\*\*, each question with its options and each answer; then the retelling.*Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened")
 
+    def test_an_unclear_line_goes_back_to_its_owner_before_the_plan(self):
+        """Measured: with an unclear ticket the scope differed from run to run, also after an answer in the session."""
+        asking = section(FORMING, "2. The Questions")
+        rule = asking.split("**An unclear line**", 1)[1].split("**The order.**", 1)[0]
+        self.assertRegex(section(FORMING, "1. Who Decides What"), r"\*\*Asked\*\*[^\n]*an unclear line \(section 2\)")
+        self.assertRegex(rule, r"after the scout's report .*in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done")
+        self.assertRegex(rule, r"the lines? of the request that it does not meet.*what becomes of the rest")
+        self.assertRegex(rule, r"None is recommended.*\"do as you think\" does not answer it")
+        self.assertRegex(rule, r"No reading adds what no line asks for")
+        self.assertRegex(rule, r"by `_ticket-form\.md`.*approve")
+        self.assertRegex(rule, r"cannot decide it.*ready to send.*stop before the plan")
+        self.assertRegex(rule, r"The issue in the tracker changes only on a yes of its own")
+        self.assertRegex(rule, r"No such line: say nothing of it")
+        self.assertRegex(section(FORMING, "6. Nobody Is There to Answer"), r"An asked point, an unclear line too, stays open: .*`blocked \(user gate task\)`")
+        self.assertRegex(section(LIGHT, "Step 2: Form the Task"), r"unclear line that nobody here can decide: .*\*\*Next\*\*.*stop")
+
+    def test_the_approved_lines_stand_in_the_task_and_reach_the_review(self):
+        """`review-request.py` prints the quoted lines of `## Task`, and those alone."""
+        task = section(PLAN, "Task")
+        lines = [one for one in task.splitlines() if "approved lines" in one]
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("> "))
+        self.assertLess(task.index("the retelling"), task.index("approved lines"))
+        self.assertRegex(PLAN, r"approved lines of Task: the criteria come from them")
+        spec = importlib.util.spec_from_file_location("review_request", os.path.join(REPO, "scripts", "forge", "review-request.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "light-plan.md"), "w", encoding="utf-8") as handle:
+                handle.write("# a\n**Status**: Open\n\n## Ticket\n> asked\n\n## Task\n> told\n>\n> Outcome:\n> - a result. Check: seen\n\n"
+                             "confirmed by the user (2026-01-01)\n\n## Answers\nnone\n")
+            self.assertIn("> - a result. Check: seen", module.light(root)[0])
+
     def test_a_struck_point_that_can_hurt_reaches_the_plan(self):
         self.assertRegex(section(FORMING, "2. The Questions"), r"A struck point that can still hurt .* is marked `check in the plan` in the report's Open Points")
         for name in ("_light-plan.md", "frg/plan.md"):

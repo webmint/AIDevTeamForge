@@ -15,6 +15,7 @@ The full path: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:o
 - Spec approval → before `/frg:plan` can run
 - Plan approval → before `/frg:breakdown` can run
 - Task breakdown approval → before `/frg:implement` can start
+- Approval of each ticket by itself → before `/frg:decompose` creates it
 - Acceptance criteria → verified in `/frg:verify`, which also checks the change against the user's verbatim request (`.claude/commands/_intent-check.md`): only the user's answer excludes a surface the request describes
 
 ### Independent Gates (run before each HARD GATE)

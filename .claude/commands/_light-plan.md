@@ -25,6 +25,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 
 ## Task
 > <the retelling, copied; every line after `> `>
+> <only for a request with an unclear line: the approved lines, by `_ticket-form.md`>
 
 <not confirmed yet | confirmed by the user (<date>), only after the answer>
 
@@ -70,6 +71,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 - <the files added since the approval, or from what in the plan> — <why>
 ```
 
+- The approved lines of Task: the criteria come from them, each with its check, and go no further.
 - What the user would notice stands under Assumptions, never only under Choices or Files.
 - Files is the agreed area: callers, registrations, settings, texts and tests too; a change "everywhere" as a folder or a pattern with the number of hits. A script compares the change with this list as it was approved: each file by its whole path, none in words. As many steps as the work needs, a small one has one. After each the whole works, is tested and can be committed.
 - A kept copy, a hub file (`hubFiles` in `.claude/quality-profile.json`) and a new dependency are Choices with their reason; for a copy `copy kept (<count>): <reason>`, or `not a copy: <reason>`.

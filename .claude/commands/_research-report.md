@@ -23,7 +23,7 @@ The one report on what the code says about a request. **S** marks what the agent
 > [the issue's description from step 8, quoted the same way; omit these lines when no issue was read]
 >
 > Task, [not confirmed yet | confirmed by the user (<date>) | not confirmed, from the sources]:
-> [the retelling, then each question and answer word for word (`_task-forming.md` → "The Record")]
+> [the retelling, with the approved lines of an unclear request, then each question and answer word for word (`_task-forming.md` → "The Record")]
 
 **Depends on**:
 > [KEY] — [title]:
@@ -99,5 +99,5 @@ Candidates, not requirements: nothing here is decided or recommended.
 
 ## Questions
 
-[Only while a runner's questions wait for the user (`_task-forming.md` section 6)]
+[Only while questions wait for the user: a runner's, or an unclear line that nobody there could decide (`_task-forming.md` sections 2 and 6)]
 ```

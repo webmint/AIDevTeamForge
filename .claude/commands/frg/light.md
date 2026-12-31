@@ -34,7 +34,7 @@ The way of every task that `.claude/commands/_door.md` does not send elsewhere. 
 
 ## Step 2: Form the Task
 
-Do `_task-forming.md` to its end, with the plan file as the record. The way is not light: commit both files, then go there. Nothing of the plan is written before the task is confirmed, or needs no stop of its own.
+Do `_task-forming.md` to its end, with the plan file as the record. The way is not light: commit both files, then go there. An unclear line that nobody here can decide: it stands under Answers without an answer, **Next** names it and who decides; commit, hand over the question and stop. Nothing of the plan is written before the task is confirmed, or needs no stop of its own.
 
 ## Step 3: Plan
 

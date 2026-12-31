@@ -23,20 +23,21 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `review-pr` reviews a pull request or a local range of commits, without a spec.
 - `security` is a security review.
 - `audit` is the adversarial audit of the codebase and keeps a findings register.
-- `decompose` divides a large intent into parts, each a feature of its own, and creates them as Jira or GitHub issues.
+- `decompose` divides a large intent into parts, each a feature of its own, shows each ticket for approval, and creates them as Jira or GitHub issues.
 - `evaluate` sizes the tickets of a backlog before anyone starts them and names what is unclear.
 - `conduct` is autonomous delivery: one subagent per phase, run by the user.
 - `refresh-docs` updates the docs that went stale since the last change.
 - `report-bug` saves a bug for later in `bugs/`.
 
-### Shared parts (36 files `_*.md` in `.claude/commands/`, never run by hand)
+### Shared parts (39 files `_*.md` in `.claude/commands/`, never run by hand)
 - `_agent-assignment` maps a task's files to an agent.
 - `_approval` shows the reader's version of a spec or plan and takes the answers one at a time.
 - `_autonomous-mode` holds the rules for conductor runs.
 - `_code-review` is the code review `fix` and `implement` share, and the repair of its findings.
 - `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
-- `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub.
+- `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub, `_decompose-reader` is what the independent reader checks in a tree.
+- `_ticket-form` is the form of a ticket, for `decompose` and for the lines of an unclear request.
 - `_final-review` holds the phases of the final review for `review` and the light path.
 - `_fix-change` holds the steps `fix` uses when a finding asks for different behaviour.
 - `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.
@@ -97,6 +98,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project; a light task or a fix without its review and checks is refused.
 - Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review; `review-request.py` prints the user's words and answers, the business rules agreed for the change and the documents read in their old form for the independent one.
 - Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
+- Tickets: `decomposition.py` checks the form of a decomposition file and binds the user's approval of each ticket to its text.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.
@@ -131,7 +133,7 @@ Three command files are over the 20,000-byte budget and may not grow: `audit`, `
 ## Design decisions that still hold
 
 1. **The user's workflow is primary.** Hard gates and agents come first; borrowed ideas serve them.
-2. **Every phase transition needs approval.** Spec, plan and breakdown are approved by the user; on the light path the one plan page.
+2. **Every phase transition needs approval.** Spec, plan and breakdown are approved by the user; on the light path the one plan page; of a divided request each ticket by itself.
 3. **One folder per feature.** Everything lives in `specs/<KEY|NNN>-name/`, tasks as numbered files.
 4. **Agents are templates and the wizard picks them.** A project gets only the agents its stack needs.
 5. **Universal rules are built in.** `/frg:constitute` keeps the universal sections verbatim and fills only the project-specific ones.

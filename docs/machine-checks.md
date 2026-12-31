@@ -29,6 +29,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
 | `spec_paths.py` | Gives the spec-gate reviewer the files the spec cites | Spec-gate, before the reviewer | Informational |
 | `verify_citations.py` | Every reviewer finding quotes real code | Spec-gate, after each review round | Finding goes back to the reviewer, then "unverified" |
+| `decomposition.py` | Each ticket of a divided request has every section and the user's approval of exactly this text | `/frg:decompose`, before the reader, before the tree is shown, before each issue is created | Names each fault; nothing is created until it is repaired |
 | `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:light`, `/frg:research` and `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
 | `audit-register.py` | Audit findings are kept once across audits and developers; only new code can block, old code is counted as debt | `/frg:audit` (broad mode) | Information: closed findings drop out; severity never changes |
 | `ratchet.py` | Counted problems (duplication, suppressions) never grow; copies are decided | `/frg:review`, `/frg:verify`, `/frg:finalize`, `/frg:audit`, `/frg:plan`, task review, implementers | A `GREW` line or an undecided copy is Critical; `ABOVE BASELINE` is a Warning to look at; `NOT MEASURED` is no finding |
@@ -333,6 +334,22 @@ After every review round, `verify_citations.py report` checks the reviewer's rep
 `spec_refs.py` is the shared library behind both (citation syntax, path resolution, quote matching); it is not run directly.
 
 Source: `scripts/forge/spec_paths.py`, `scripts/forge/verify_citations.py`, `scripts/forge/spec_refs.py`; `.claude/commands/_independent-gate.md`
+
+### decomposition.py
+
+Checks the file of [`/frg:decompose`](other-commands.md#frgdecompose-divide-a-large-request-into-parts) and holds your approval of each ticket.
+
+| Call | What it does |
+|------|--------------|
+| `check <file> --for reader` | The section "Added by the session" with your answer, the tree against the tickets, and every section of each ticket; each result has its `Check:` |
+| `check <file> --for owner [<n>]` | The same, and the scope table and the reader's findings: a place that is there already has its `file:line`, one that is not done has your answer |
+| `check <file> --for create [<n>]` | The same, and a valid approval; with a number for that ticket and the containers above it |
+| `approve <file> <n>` | Writes the date and a checksum of the ticket's heading and sections, when `check` finds nothing |
+| `status <file>` | One line for each ticket: existing, created, approved, changed since the approval, not approved |
+
+An edit of the text makes the approval invalid; the notes below a ticket are not covered. Of a ticket that has its key in the tree nothing is asked any more. Exit 0 with `ok`, 1 with one line for each fault, 2 for a wrong call or a file that cannot be read or written. It cannot tell who gave the approval, or whether the text was read.
+
+Source: `scripts/forge/decomposition.py`; `.claude/commands/frg/decompose.md`
 
 ### audit-gate.py
 
