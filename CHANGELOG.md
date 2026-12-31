@@ -12,8 +12,9 @@ Tickets that hold their scope. `/frg:decompose` writes each ticket so that two p
 In a project, one unclear ticket gave three different scopes in three runs, also after its question had been answered in the session. With a clear text of the same ticket five runs kept one scope, and the three with the same model and effort as before cost less up to the plan.
 
 **Known limits**
-- Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. The question on an unclear request ran live three times; its ticket and the script behind it have not.
-- The script sees that an approval stands in the file, not that somebody read the ticket. The approval covers the title and the sections, not the notes below or the order in the tree.
+- Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. With the final texts three live runs of the unclear one asked, recommended nothing and got an approved ticket; two earlier runs that went on from such a ticket planned the same scope. No run was built to its end, and the ticket has not run live on the full path.
+- The session judges by itself whether a request is clear. In three runs on another ticket none asked about a line that said only "described once"; their plans still covered the same places.
+- The script sees that an approval stands in the file, not that somebody read the ticket. In a decomposition file the approval covers the title and the sections, not the notes below or the order in the tree.
 - Tickets that stand in a tracker already are not checked for an approval; an unclear one is caught when its work starts.
 - The reader costs about 200,000 tokens of Sonnet for a tree of 12 tickets. The approvals cost your time: one message for each ticket.
 
