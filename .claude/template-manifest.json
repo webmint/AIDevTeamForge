@@ -53,6 +53,7 @@
       ".claude/commands/_specify-checks.md",
       ".claude/commands/_test-rules.md",
       ".claude/commands/_verify-issues.md",
+      ".claude/commands/_decompose-earlier.md",
       ".claude/commands/_decompose-file.md",
       ".claude/commands/_decompose-parts.md",
       ".claude/commands/_decompose-reader.md",

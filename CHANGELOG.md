@@ -14,6 +14,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 **Known limits**
 - Fixes after the independent review, and on an open pull request, are not compared with the verdict: they come after it by design, and the closing runs the checks again.
 - Whether a file changed that was not committed at the verify cannot be told. With more than three such files the whole code is not compared, as the report does not name them all. A line says so, and nothing stops.
+- The look for earlier work goes by words: a feature or ticket that names the matter differently is not found. It has not run live yet.
 - A file that you let pass may change once more without a stop, and the script cannot tell whether the words given for it are yours.
 - A rebase over a change right beside the feature's own lines counts as a change of the feature.
 - The new stop is tested by script; it has not run in a live session yet.
@@ -23,6 +24,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 ### Added
 - **The code is compared with the verdict** before `/frg:finalize` writes anything: `wip-commits.py status` exits 1 when a product file changed since the code that `verification.md` names. Documents, Forge's own records and what a rebase or a merge brings in do not count. In wrapper mode the source repository is compared.
 - **A fix can be built in a new session.** Beside the diagnosis `/frg:fix` says so when the session runs on more than the build needs, and recommends neither way. The approved diagnosis then stands whole in the bug's file, and `/frg:fix bugs/<file>` goes on from it without a second diagnosis or a second yes, unless the files it names have changed.
+- **`/frg:decompose` looks for earlier work** before it slices: finished features and open tickets outside the parent, one search for each area. What exists already stands in the tickets as such, checked in the code; an open ticket on the same matter becomes a dependency or a question to you. The reader checks these statements too.
 - **Your way out**: the line `**After the verify**: <files>: <what changed, and your words>` in `verification.md` lets exactly those files pass, and the summary repeats it. A new verify writes the report without it.
 
 ### Changed
