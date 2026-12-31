@@ -104,5 +104,15 @@ class Citations(unittest.TestCase):
                 self.assertRegex(always if kind == "Always" else never, rf"(?m)^{number}\. \*\*", f"{path}: {kind} {number}")
 
 
+class WhereWorkRuns(unittest.TestCase):
+    def test_the_build_may_go_on_in_a_second_session(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        for name in (".claude/rules/forge.md", "README.md", "docs/README.md", "docs/light-path.md", "docs/autonomous-mode.md",
+                     "docs/feature-flow-build-to-finish.md", "DEVELOPMENT-STATUS.md"):
+            with open(os.path.join(root, *name.split("/")), encoding="utf-8") as handle:
+                self.assertNotRegex(handle.read(), r"runs in one session|task in one session|one session(?:,| with) one (?:plan )?page|behaviour, in one session|"
+                                                   r"light-path\.md\) in one session|Nobody but this session", name)
+
+
 if __name__ == "__main__":
     unittest.main()

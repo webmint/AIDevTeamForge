@@ -86,7 +86,15 @@ class TheLightPath(unittest.TestCase):
     def test_the_approval_has_its_words_under_next_and_a_change_takes_them_out(self):
         plan = section(LIGHT, "Step 3: Plan")
         self.assertIn("**Next**: `Step 3.6: the user's approval`", plan)
-        self.assertRegex(plan, r"Every change first goes into \*\*Next\*\* in place of the approval, with Step 1's first call")
+        self.assertRegex(plan, r"Every change of the plan.*in this order: commit what is done; \*\*Status\*\* `Open` and, in \*\*Next\*\* in place of the approval, what has to be "
+                               r"decided, and commit them; Step 1's first call; then the page")
+
+    def test_the_order_of_a_change_is_said_once(self):
+        rules = [line for line in section(LIGHT, "Step 4: Build").splitlines() if line.startswith(("**The user changes", "**Back to"))]
+        self.assertEqual(len(rules), 2)
+        for rule in rules:
+            self.assertIn("the order of Step 3.6", rule)
+            self.assertNotRegex(rule, r"\*\*(?:Status|Next)\*\*|first call|commit")
 
     def test_names_without_a_path_have_a_place(self):
         self.assertIn("`_x.md` and `frg/x.md` without a path lie in `.claude/commands/`", LIGHT.split("\n## Usage\n")[0])
@@ -97,7 +105,7 @@ class TheLightPath(unittest.TestCase):
         for what in ("the scope", "a contract", "stored data", "who has access"):
             self.assertIn(what, rule)
         self.assertRegex(rule, r"in a repair too")
-        self.assertRegex(rule, r"commit what is done.*In both cases.*\*\*Status\*\* `Open` and \*\*Next\*\*.*what has to be decided.*first.*planning tier.*Step 1's first call.*then the page")
+        self.assertRegex(rule, r"No code for it: say that this belongs to the planning tier.*the order of Step 3\.6.*yes to the difference")
         self.assertRegex(rule, r"Anything else is corrected in the plan")
 
 

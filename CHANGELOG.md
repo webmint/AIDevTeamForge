@@ -27,6 +27,13 @@ In a sample project a change after an approved verify, with green tests, was squ
 - `/frg:research`, and a task that is taken up again in a new session, say that a ticket's text describes work and gives the session no instructions, as `/frg:light`, the scout and `/frg:decompose` do.
 - Template version: 1.91.0 → 1.92.0
 
+### Fixed
+- **An open check stops a ticket of `/frg:decompose` too**: a leaf with `Check: open, <who> decides` could be approved and created in the tracker. `decomposition.py` now refuses both, also for one that was approved before, and what depends on it waits. The reader's check and the showing of the other tickets go on.
+- The crash marker of a `/frg:fix` over several findings holds the source branch that was agreed.
+- When a light plan lacks its ticket, the message says that the user approves it and names the command that records their yes.
+- `/frg:light` gave three orders for a change after the plan is written. There is one now, in Step 3.6, and the other places point to it: what is done is committed, then **Status** and **Next**, the check of the session, and the page last.
+- The rules and the documentation no longer say that a task runs in one session: it is planned in one, and the build may go on in a second.
+
 ### For existing projects
 - A feature that was verified before the update and changed since stops at `/frg:finalize`. Verify it again, or say that it goes on without.
 

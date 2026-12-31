@@ -102,7 +102,7 @@ After a compaction or in a new session the work goes on from the page: name the 
 
 ## What it leaves out, and why
 
-- **The spec, the plan and the task list**: one page holds what they hold. Nobody but this session builds from it.
+- **The spec, the plan and the task list**: one page holds what they hold. Only the sessions of this task build from it.
 - **The independent gates**: two agents check the page instead.
 - **`/frg:verify`**: the criteria are checked while building and again after each change that follows the review; the report says how each was seen.
 - **The escape analysis**: it teaches the checklists of the gates that light does not have.

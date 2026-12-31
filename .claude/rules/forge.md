@@ -4,7 +4,7 @@ How work runs in this project, the same in every project with Forge. The project
 
 ## Workflow Commands
 
-**Where work starts**: a request for work in the main session, in either delivery mode, goes through `.claude/commands/_door.md`: read it first. Its normal way is `/frg:light`: one task in one session, with one plan page, the user's yes, and the whole final review.
+**Where work starts**: a request for work in the main session, in either delivery mode, goes through `.claude/commands/_door.md`: read it first. Its normal way is `/frg:light`: one task, planned in one session (the build may go on in a second one), with one plan page, the user's yes, and the whole final review.
 
 The full path: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:onboard` (once, existing projects) → `/frg:research` → `/frg:specify` → `/frg:plan` → `/frg:breakdown` → `/frg:implement` (per task) → `/frg:review` → `/frg:verify` → `/frg:finalize` (per feature). Standalone: `/frg:fix` (bugs with one cause), `/frg:security`, `/frg:audit` (periodic; the audit gate makes it due), `/frg:review-pr` (a pull request without a spec), `/frg:decompose` (a large intent into parts, each a feature of its own), `/frg:evaluate` (sizes a backlog before anyone starts it), `/frg:refresh-docs`, `/frg:report-bug`, `/frg:setup-wizard` (re-run to regenerate the config files). Autonomous mode: `/frg:conduct` drives the full path (see "Delivery Mode"). Each command is described in its own file under `.claude/commands/`.
 

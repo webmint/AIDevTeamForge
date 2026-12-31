@@ -219,7 +219,7 @@ Undecided hub edits stay Warnings and go to the follow-ups. No check is skipped 
 
 For a change spec (from before 1.82.0, built by `/frg:fix` without a plan or tasks), `/frg:review` skips the parts that need tasks; for every feature it takes the changed files from git (the diff against the merge base, without Forge's own files).
 
-**One text for every path.** The phases above stand in `_final-review.md`. `/frg:review` gives it the spec, the plan and the tasks as its inputs; the light path (one session, one page `light-plan.md`) gives it that page instead and adds a code review of the whole change, because its work had no review per task.
+**One text for every path.** The phases above stand in `_final-review.md`. `/frg:review` gives it the spec, the plan and the tasks as its inputs; the light path (one page, `light-plan.md`) gives it that page instead and adds a code review of the whole change, because its work had no review per task.
 
 Source: `.claude/commands/frg/review.md`, `.claude/commands/_final-review.md`, `.claude/commands/_review-report.md`, `.claude/commands/_second-pass.md`, `.claude/commands/_serious-defect.md`
 

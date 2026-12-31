@@ -2,7 +2,7 @@
 
 ## What this is
 
-A template for Claude Code that carries a task from request to merged code: normally in one session with one plan page (`light`), or on the full path: research, specify, plan, breakdown, implement, review, verify, finalize. You approve before code is written. Independent reviewers, agents and machine checks keep each step honest. How it works is in [`docs/`](docs/README.md); this page only lists what the template holds.
+A template for Claude Code that carries a task from request to merged code: normally with one plan page (`light`), or on the full path: research, specify, plan, breakdown, implement, review, verify, finalize. You approve before code is written. Independent reviewers, agents and machine checks keep each step honest. How it works is in [`docs/`](docs/README.md); this page only lists what the template holds.
 
 ## What the template holds
 
@@ -10,7 +10,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `setup-wizard` sets up a project: detects the stack or interviews you, writes the config, agents and hooks.
 - `constitute` writes the project constitution, from the code or from an interview.
 - `onboard` scans an existing codebase and writes `docs/` through the tech-writer agent.
-- `light` is the normal way of a task: one session, one plan page, the whole final review.
+- `light` is the normal way of a task: one plan page, built in the same session or a second one, the whole final review.
 - `research` finds what already exists for a request and which points such work leaves open; it decides nothing.
 - `specify` writes the feature spec with acceptance criteria and asks the open decisions.
 - `plan` writes the technical plan from the spec.

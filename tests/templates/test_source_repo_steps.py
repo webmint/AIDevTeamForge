@@ -72,6 +72,8 @@ class WorkBranch(unittest.TestCase):
             self.assertRegex(text, r"(?m)^\*\*Source branch\*\*: ")
             self.assertRegex(text, r"(?m)^Source branch: ")
         self.assertRegex(read("frg", "implement.md"), r"(?m)^\*\*Source branch\*\*: ")
+        same = next(line for line in read("frg", "fix.md").splitlines() if line.startswith("Source branch: "))
+        self.assertRegex(read("_fix-findings.md"), rf"(?s)\n## Fix\nType: findings\n[^#]*\n{re.escape(same)}\n")
 
 
 class LightTask(Wrapper):

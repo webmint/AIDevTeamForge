@@ -207,9 +207,10 @@ def unsettled(project: str, directory: str, page: str) -> str:
     name = f"{directory}/ticket.md"
     path = os.path.join(project, name)
     if not os.path.exists(path):
+        approval = f"have it approved by the user: on their yes `python3 scripts/forge/decomposition.py approve {name} 1`"
         if kind != "unclear" and git_read.try_text(project, "log", "-1", "--format=%h", "-G", r"^\*\*Request\*\*: unclear", "--", f"{directory}/light-plan.md"):
-            return f"{name} is missing -> the request was unclear, an answer alone does not settle it: write the ticket, and have it approved"
-        return f"{name} is missing -> the request is unclear: ask, write the ticket, and approve it" if kind == "unclear" else ""
+            return f"{name} is missing -> the request was unclear, an answer alone does not settle it: write the ticket, and {approval}"
+        return f"{name} is missing -> the request is unclear: ask, write the ticket, and {approval}" if kind == "unclear" else ""
     try:
         faults = decomposition.ticket_faults(path, shown=name)
     except (OSError, UnicodeDecodeError) as error:
