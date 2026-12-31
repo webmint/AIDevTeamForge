@@ -13,7 +13,7 @@ Usage:
   python3 scripts/forge/decomposition.py approve <file> <n>
       Refuses as `check --for owner <n>` does; else writes `**Approved**: <date> · <checksum>` as the last line of the
       issue's notes, prints it, and changes no other line. The checksum covers the heading and the sections; in a file of
-      one ticket everything above the approval, the scope table too.
+      one ticket everything but the approval, the scope table too.
   python3 scripts/forge/decomposition.py ticket <file> [--for owner]
       A file of one ticket: the heading `### 1. Ticket: <title>`, its sections, `#### Scope` and the approval line, nothing
       else; with `--for owner` without the approval. `approve <file> 1` works on it and refuses what `--for owner` refuses.
@@ -292,13 +292,11 @@ class File:
         start, end = self.blocks[number][:2]
         return [n for n in range(start + 1, end) if not self.hidden[n] and self.lines[n].startswith("**Approved**:")]
 
-    def _covered_end(self, number: int) -> int:
-        if not self.ticket:
-            return self.notes_start(number)
-        return next(iter(self.approvals(number)), self.blocks[number][1])  # the table is the scope of the one ticket
-
     def checksum(self, number: int) -> str:
-        covered = [line.rstrip(" \t\r") for line in self.lines[self.blocks[number][0]:self._covered_end(number)]]
+        start, end = self.blocks[number][:2]
+        approvals = self.approvals(number) if self.ticket else []  # the table is the scope of the one ticket
+        end = end if self.ticket else self.notes_start(number)
+        covered = [self.lines[n].rstrip(" \t\r") for n in range(start, end) if n not in approvals]
         while covered and not covered[-1]:
             covered.pop()
         return hashlib.sha256("\n".join(covered).encode("utf-8")).hexdigest()[:12]
@@ -445,7 +443,7 @@ def outcome_faults(file: File, node: Node, inline: str, body: "List[int]") -> "L
             faults.append(f"{where}: the check of item {index + 1} is only a code block -> say in words what shows the result")
         elif not mark or not re.search(r"\w", check):
             faults.append(f"{where}: item {index + 1} has no `Check:` -> add `Check: <what shows it>`")
-        elif file.ticket and re.match(r"\s*open\s*,.*\bdecides\b", check):
+        elif file.ticket and re.match(r"(?i)\s*open\s*(?:[,.:;—–-]|$)", check):
             faults.append(f"{where}: the check of item {index + 1} is open -> the ticket waits for who decides it")
         elif not re.search(r"\w", result):
             faults.append(f"{where}: item {index + 1} names no result before `Check:` -> say what works")

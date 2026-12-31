@@ -13,7 +13,7 @@ In a project, one unclear ticket gave three different scopes in three runs, also
 
 **Known limits**
 - Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. With the final texts three live runs of the unclear one asked, recommended nothing and got an approved ticket; two earlier runs that went on from such a ticket planned the same scope. No run was built to its end, and the ticket has not run live on the full path.
-- The session judges by itself whether a request is clear. In three runs on another ticket none asked about a line that said only "described once"; their plans still covered the same places.
+- The session judges by itself whether a request is clear. In three runs on another ticket none asked about a line that said only "described once"; their draft plans still covered the same places, while three runs with an earlier text had differed.
 - The script sees that an approval stands in the file, not that somebody read the ticket. In a decomposition file the approval covers the title and the sections, not the notes below or the order in the tree.
 - Tickets that stand in a tracker already are not checked for an approval; an unclear one is caught when its work starts.
 - The reader costs about 200,000 tokens of Sonnet for a tree of 12 tickets. The approvals cost your time: one message for each ticket.

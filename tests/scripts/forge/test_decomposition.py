@@ -669,9 +669,19 @@ class TicketFile(Base):
                 self.approve(1)
                 self.assertEqual(self.says(0), "ok\n")
 
+    def test_a_row_added_below_the_approval_is_approved_in_one_go(self):
+        self.put(ONE + "\n" + SCOPE_BORROW)
+        self.approve(1)
+        self.put(self.text().rstrip("\n") + "\n| 1 | list page | do | |\n")
+        self.says(1, "changed since the approval")
+        self.approve(1)
+        self.assertEqual(self.says(0), "ok\n")
+
     def test_a_ticket_with_an_open_check_waits(self):
         old, good = "Check: the loan shows in the member's list", ONE + "\n" + SCOPE_BORROW
-        self.says(1, "the check of item 1 is open", owner=True, text=good.replace(old, "Check: open, Anna decides"))
+        for check in ("open, Anna decides", "Open, Anna decides", "open: Anna decides", "open", "open."):
+            with self.subTest(check=check):
+                self.says(1, "the check of item 1 is open", owner=True, text=good.replace(old, "Check: " + check))
         self.says(0, owner=True, text=good.replace(old, "Check: open the list, the loan is in it"))
 
     def test_the_form_and_the_table(self):
