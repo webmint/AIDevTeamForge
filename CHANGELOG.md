@@ -16,7 +16,7 @@ On one task, code from a plan made on Opus at high effort and built on Sonnet at
 - Those builds came from an unclear ticket. From a clear one only plans were compared: 8.5 at high effort, 6.5 to 7.5 on Sonnet at medium, for about twice the price. Whether that pays in the code of a clear ticket is open.
 - At high effort the plans of Opus and Sonnet got the same marks. `MODEL_THINK` stays the project's choice.
 - The code reviewers stay on Sonnet at medium: in nine reviews of one change, Opus found its weak point no more often, for twice the price.
-- That the hook sees model and effort was measured in Claude Code 2.1.358. The stop, the hand-over and the way back to the planner have not run live yet, nor has a switch with `/model` or `/effort` in the middle of a session.
+- The stop, a switch with `/model` and `/effort` in the middle of a session, the hand-over, a build in a second session, the way back to the planner and "go on as it is" ran live once or twice each, with `/frg:light` in a small sample project on Claude Code 2.1.358. The other commands and wrapper mode did not.
 - The script cannot tell whether the words given for "go on as it is" are the user's.
 - What Claude Code does not report is said and is no reason to stop: a strong enough model that has no effort setting plans on with one line.
 - Your "go on as it is" holds for the checkout in which you gave it; after a change into a worktree you may be asked again.
