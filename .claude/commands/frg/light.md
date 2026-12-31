@@ -24,7 +24,7 @@ For every task that `_door.md` does not send elsewhere. `_x.md` and `frg/x.md` w
 
 ## Step 1: Look
 
-**First**, at every start of this command, before anything is read: `python3 scripts/forge/session-tier.py light <specs/<directory> or ticket key>`; new work on a finished plan or without a ticket: only `light`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it. Its `… by` line goes into the plan's head as printed.
+**First**, at every start, before anything is read: `python3 scripts/forge/session-tier.py light <specs/<directory> or ticket key>` (`#7`: `GH-7`); new work on a finished plan or without a ticket: only `light`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it. Its `… by` line goes into the plan's head as printed.
 
 1. The request names a directory of `specs/`, or its ticket has one: `.claude/commands/_door.md` section 1 says its state and the next step; when that is another command, go there. `.claude/wip.md`, or uncommitted work of another light plan on this branch: name that task and ask which goes first. Something is staged: name the files, ask to commit or unstage them, and wait.
 2. `constitution.md` contains `to populate_`: stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` first." Read `.claude/memory/MEMORY.md`.

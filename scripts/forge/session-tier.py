@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import glob
 import json
 import os
 import re
@@ -75,9 +74,20 @@ def note_path(kind: str, session: str) -> str:
     return os.path.join(NOTES, f"session-{kind}-{re.sub(r'[^A-Za-z0-9_-]', '_', session)[:100]}.json")
 
 
+def begun_plans(project: str, key: str) -> list[str]:
+    """The directories of a ticket whose light plan is neither finished nor declined."""
+    try:
+        names = sorted(os.listdir(os.path.join(project, "specs")))
+    except OSError:
+        return []
+    found = [os.path.join("specs", name) for name in names if name.lower().startswith(key.lower() + "-")]
+    plans = ((directory, read_plan(project, directory)) for directory in found)
+    return [directory for directory, plan in plans if plan and not field(plan, "Status").startswith(("Complete", "Declined"))]
+
+
 def plan_directory(project: str, given: str) -> str:
-    """`specs/<directory>` for every way to name it; a path outside the project stays as it is."""
-    path = given
+    """`specs/<directory>` for every way to name it, a ticket's key too; a path outside the project stays as it is."""
+    path = re.sub(r"^#(?=\d+$)", "GH-", given)  # as storage-rules.md writes it in names
     if os.path.isabs(path):
         path = os.path.relpath(os.path.realpath(path), os.path.realpath(project))
         if path.startswith(os.pardir):
@@ -88,10 +98,9 @@ def plan_directory(project: str, given: str) -> str:
     if os.path.dirname(path):
         return path
     if not os.path.isdir(os.path.join(project, "specs", path)):
-        begun = [found for found in glob.glob(os.path.join(glob.escape(os.path.join(project, "specs", path)) + "-*", "light-plan.md"))
-                 if not field(read_plan(project, os.path.dirname(found)), "Status").startswith("Complete")]
-        if len(begun) == 1:  # the key of a ticket
-            return os.path.relpath(os.path.dirname(begun[0]), project)
+        begun = begun_plans(project, path)
+        if len(begun) == 1:
+            return begun[0]
     return os.path.join("specs", path)
 
 
@@ -252,6 +261,9 @@ def main() -> int:
     below = less_model or less_effort
 
     absent = f"No light-plan.md in {directory}: taken as new work." if directory and not plan else ""
+    several = begun_plans(project, os.path.basename(directory)) if absent else []
+    if several:
+        absent = f"Several plans are begun for it: {', '.join(several)}. Make this call again with the right one."
     if below and not seen.subagent and not words:
         print(below_text(seen, model, (less_model, less_effort), bool(forced)))
         if forced:

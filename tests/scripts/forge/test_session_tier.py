@@ -313,7 +313,18 @@ class SessionTierTest(unittest.TestCase):
         for key in ("PROJ-1", "PROJ-3"):  # a finished plan: new work on the ticket; no plan at all
             self.assertEqual(self.run_script("light", key)[0], 1, key)
         self.write("specs/PROJ-12-second/light-plan.md", "# a\n**Status**: Open\n")
-        self.assertEqual(self.run_script("light", "PROJ-12")[0], 1)  # two of them: nobody can tell which
+        code, out = self.run_script("light", "PROJ-12")  # two of them: nobody can tell which
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"PROJ-12-limit.*PROJ-12-second")
+        self.assertNotIn("taken as new work", out)
+
+    def test_a_key_in_the_trackers_own_form(self):
+        self.saw(SONNET, "medium")
+        self.write("specs/GH-123-limit/light-plan.md", "# a\n**Status**: Approved by user (2026-12-31)\n")
+        self.write("specs/GH-123-first/light-plan.md", "# a\n**Status**: Declined (2026-12-30): no\n")
+        for key in ("#123", "GH-123", "gh-123"):
+            code, out = self.run_script("light", key)
+            self.assertEqual((code, "specs/GH-123-limit " in out), (0, True), out)
 
     def test_a_plan_that_is_not_there_is_said(self):
         self.saw()

@@ -300,7 +300,7 @@ Models are compared by family, haiku < sonnet < opus < fable, wherever that word
 
 `session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. Without an approved plan it refuses (exit 2).
 
-The directory may be written `specs/<directory>`, `<directory>`, as an absolute path or as the path of its `light-plan.md`. Work on something new is asked about without it, also on a ticket whose plan is finished: with it the script sees a plan that is built already.
+The directory may be written `specs/<directory>`, `<directory>`, as an absolute path, as the path of its `light-plan.md`, or as the ticket's key (`GH-7` for `#7`) when the ticket has one plan that is neither finished nor declined; of several the script names all. Work on something new is asked about without it, also on a ticket whose plan is finished: with it the script sees a plan that is built already.
 
 Your words are kept beside the note, for the checkout in which you gave them: after a change into a worktree you may be asked once more.
 
