@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Running shells of a runner: which background shells it launched have no final completion notification yet?
+"""Pending nested work of a runner: which agents and background shells it launched have not ended yet?
 
 The conductor runs it on a runner that returned, before it starts the next phase in that tree (`/frg:conduct` ->
 "Pre-Wave Check"; it is also what `scripts/forge/wave-preflight.py --runner <id>` calls):
@@ -8,16 +8,17 @@ The conductor runs it on a runner that returned, before it starts the next phase
 An agent id is resolved to its transcript, the newest `<projects-dir>/*/*/subagents/agent-<id>.jsonl` (default projects
 dir `$CLAUDE_CONFIG_DIR/projects`, else `~/.claude/projects`). The transcript is replayed by the parser of
 `.claude/hooks/forge/nested-wait-guard.py` (loaded by path, so there is one parser). By default the check is recursive
-(depth limit 3): a nested agent can hand back while its own shell still runs, so the shells of every agent the runner had
-in the background are reported too, marked `via <parent id>`. The agents themselves are not judged: a runner starts them in
-the foreground and waits for them (the hand-back guard refuses the rest).
+(depth limit 3): a nested agent can hand back while its own shell still runs, so the pending work of every agent
+the runner had in the background is reported too, marked `via <parent id>`. An agent whose own transcript shows that it has
+ended, and has not changed for a minute, is not pending, nor is a command that only waits (`sleep`, `echo`, `true`).
 
-Prints only ids, tool names and timestamps, never commands, descriptions or text (a transcript can
+Prints only ids, kinds, agent types, tool names and timestamps, never commands, descriptions or text (a transcript can
 hold restricted material). Output: `ok: no pending nested work (<n> launched)` and exit 0; one `pending: ...` line per
 item and exit 1; an unresolvable id or an unreadable file: a message on stderr and exit 2.
 
 A launched agent whose own transcript cannot be found is not inspected: it prints one
-`unchecked: agent <id> (no transcript found)` line, and that line never changes the exit code. Known false positive: an agent stopped with TaskStop may still show the
+`unchecked: agent <id> (no transcript found)` line, and that line never changes the exit code (the
+agent itself is still judged by the runner's own transcript). Known false positive: an agent stopped with TaskStop may still show the
 shells it had started as pending, because its transcript holds no notification for them; the conductor checks that
 the shell is really gone before it waits.
 
@@ -100,6 +101,7 @@ def _walk(hook, path: str, label: str, projects_dir: str, recursive: bool, depth
     if not any(isinstance(record, dict) and record.get("type") in ("user", "assistant") for record in records):
         raise Unresolvable(f"{path} holds no message of a transcript (empty, or a format this script does not know)")
     result = hook.scan(records)
+    result = result._replace(pending=hook.still_running(result.pending, os.path.dirname(path)))
     suffix = f" via {parent}" if parent else ""
     lines = [f"pending: {hook.describe(item)}{suffix}" for item in result.pending]
     unchecked: list[str] = []

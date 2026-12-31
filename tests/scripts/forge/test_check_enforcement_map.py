@@ -196,6 +196,20 @@ class EnforcementMapTests(MapCase):
         text = checker.read_all(self.repo, ["gates/a.md", "gates/b.md"])
         self.assertEqual(("SG-1" in text, "SG-2" in text), (False, True))
 
+    def test_what_stands_in_a_code_fence_is_an_example(self) -> None:
+        example = "```markdown\n## Enforcement\n\n| Rule | Enforcement |\n|---|---|\n| R-7 | `gate:G-7` |\n\n**R-8. An example.**\n```\n"
+        self.write("rules.md", DOC.replace("## Enforcement\n", example + "\n## Enforcement\n~~~\n# an example\n| R-9 | none |\n~~~\n", 1))
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("2 rules, 1 machine-checked", out)
+
+    def test_a_longer_fence_holds_a_shorter_one(self) -> None:
+        self.write("rules.md", DOC + "\n````\n```\n**R-8. Still an example.**\n```\n````\n\n**R-3. A real one.**\n")
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("R-3: declared", out)
+        self.assertNotIn("R-8", out)
+
     def test_an_unset_key_prints_one_line_and_passes(self) -> None:
         for profile in ({"enforcementMap": {}, "ratchets": []}, {}):
             self.write_raw_profile(profile)

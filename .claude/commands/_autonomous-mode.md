@@ -86,7 +86,7 @@ The breakdown's HARD GATE self-approves only after its independent gate (`_indep
 ## What Every Runner Follows
 
 - **Run the skill**: a phase runner invokes the Forge command its prompt names (Skill tool) and runs it to completion, applying "When It Applies" and, at each interactive point, the text at the place the index names. It launches the command's specialist agents itself.
-- **Nested agents in the foreground**: launch every agent without `run_in_background`, so its report comes back as the tool result; parallel agents are several Agent calls in one message. A check that may outlast the Bash timeout gets a longer `timeout`. Before you hand back, no background command of yours still runs: nobody reads its result, and it may go on writing in the tree. Wait for one with a short foreground command (`sleep 170` with the Bash `timeout` 200000, again until its notification has come), never with a loop, a background timer or short polls. `.claude/hooks/forge/nested-wait-guard.py` refuses an agent launched in the background, and a hand-back while such a command runs.
+- **Every report before the hand-back**: launch every agent without `run_in_background`; parallel agents are several Agent calls in one message. A report is the tool result or comes later as a notification: hand back only when every one is in and no background command of yours still runs. Nobody reads what ends later, and it may still write in the tree. Wait with a short foreground command (`sleep 170` with the Bash `timeout` 200000, again until all is in), never with a loop, a background timer or short polls. A check that may outlast the Bash timeout gets a longer `timeout`. `.claude/hooks/forge/nested-wait-guard.py` refuses that parameter, and a hand-back while something is pending.
 - **Check output stays out of context**: run every check (type check, lint, tests, build) through `scripts/forge/gate.sh <name> -- <command>`; read the log only with a targeted search, to diagnose a failure.
 - **Searches on the light model**: launch read-only codebase searches as `subagent_type: Explore` with the Agent tool's `model` set to `MODEL_LIGHT` of `.claude/project-config.json` (missing = `haiku`). What the command tells you to read, and what you review or change, you read yourself.
 - **Reading budget**: read each file once per run, and only the part you need (`offset`/`limit`, a heading, `grep`) unless you need all of it; re-read it only when it changed since. A Bash command whose output may run past ~50 lines (other than the checks, which go through `gate.sh`) writes to a file that you read with `tail` or `grep`.
@@ -105,14 +105,14 @@ The breakdown's HARD GATE self-approves only after its independent gate (`_indep
 phase: <phase>[ task NNN | wave W<n>]
 spec: <specs/<KEY|NNN>-slug>
 status: done | blocked (<reason>) | failed
-artifacts: <paths created or changed; the last commit's short sha>
+artifacts: <paths created or changed; the last commit's short sha[; branch <name>]>
 gates: <name=exit (counts)>, …[; quality: <the line of escapes.md, closing only>]
 blockers: <one line each, with its STOP number, finding id, or severity and location; past the line cap, Criticals first, then "+<n> more: <report path>"> | none
 nested: all completed (<n>) | none | pending <ids> (a STOP only)
 next: <exact next command>
 follow-ups: "<request>"; … (older defects) | none
 ```
-- `nested` says how many agents it launched and that all of them completed and no background command of its own still runs. A block without it is unverified. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return comes after that work has ended.
+- `nested` says how many agents it launched and that all completed and no background command of its own still runs. A block without it is unverified. Only a STOP returns while nested work is pending: `status: blocked`, the STOP number on `blockers:` and `nested: pending <every pending id>`; every other return comes after that work has ended.
 - The runner that ran a gate (`_independent-gate.md` → "When It Runs") puts each `**Gate**:` line in its run report and `<gate> C<n> W<n> N<n>` in `gates:`.
 - `follow-ups` holds defects in older code (`_review-report.md`), each as the user will start it.
 

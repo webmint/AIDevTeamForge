@@ -13,7 +13,7 @@ Forge is installed from a clone of the Forge repository into an existing project
 
 `install.sh` refuses a project that already has Forge and prints the `update.sh` command to use instead. It also stops before the first copy when `python3` does not run, or when the project has a `.claude/rules/forge.md` of its own. The target folder must already exist. In wrapper mode the inner folder must exist too; if it has no `.git/`, the script warns and continues.
 
-**Claude Code version.** Forge supports Claude Code 2.1.352 or newer. `install.sh` and `update.sh` name an older one and go on. They ask the `claude` command of your terminal; the desktop app and the VS Code extension have their own version, which they do not see. With an older one, a runner in autonomous mode may hand back while an agent it started still works: Forge no longer watches agents, because from this version on no such hand-back was found.
+**Claude Code version.** Forge supports Claude Code 2.1.352 or newer. `install.sh` and `update.sh` name an older one and go on. They ask the `claude` command of your terminal; the desktop app and the VS Code extension have their own version, which they do not see. With an older one, a runner in autonomous mode may hand back while an agent it started still works; Forge's hand-back guard catches most of these, not all.
 
 **What it copies into the target:**
 
@@ -52,7 +52,9 @@ my-workspace/            ← the wrapper: your repository, holds all Forge files
 
 **The rules** (written into the generated `CLAUDE.md`): never create Forge files inside the source root; scan the source root for code; commit to both repositories as described below; use workspace-relative paths.
 
-**Before a run, check out a feature branch in the source repository.** Forge creates its `spec/` branch only in the wrapper. In the source repository it commits onto whatever branch is checked out, `main` included.
+**The branch in the source repository.** Forge creates its `spec/` branch only in the wrapper. In the source repository the code goes to the branch you have checked out, with one exception: on the base branch (`sourceIntegrationRef`, else the default branch of the source), or on no branch, the work gets a branch of its own, named as your other branches are, else `<KEY>-<slug>`. Commits of this work that are on the base branch already and on no remote keep it there, because a new branch would leave them out of the squash; so does a base branch that cannot be determined.
+
+You are always told in one line which branch the code goes to and what is on it beyond the base branch. Whose commits those are, Forge does not judge: a branch that is merged already, or that belongs to another task, you recognise by that line. `/frg:light` and `/frg:fix` have it in the message that asks for your approval anyway, and you can name another branch there. `/frg:implement` and an autonomous run have it in the report.
 
 **Who commits where.** Each repository gets its own commits:
 
@@ -61,10 +63,10 @@ my-workspace/            ← the wrapper: your repository, holds all Forge files
 | `/frg:implement` starts a task | `[checkpoint] Pre-task N` (empty) | No commit: its current commit is recorded as the checkpoint. It must be clean; with uncommitted changes the task stops and asks you to commit or stash them |
 | Each step of the task (agent, repairs, completion) | `[WIP]` commits: task file, review record, docs | A `[WIP]` commit with the same message and all source edits, each time the wrapper commits |
 | Across tasks | Accumulate | Accumulate; not squashed per task |
-| `/frg:finalize` | Squashed into one `feat(<feature>): …` commit following your commit convention | Squashed into one commit `[PROJ-123] - Description`; the key comes from the source branch, else from the feature's folder, else you are asked |
+| `/frg:finalize` | Squashed into one `feat(<feature>): …` commit following your commit convention | Squashed into one commit `[PROJ-123] - Description`; the key comes from the feature's folder, else from the source branch, else you are asked |
 | `/frg:fix` | Its own checkpoint and squash | The same clean start and `[WIP]` commits, then its own squash, with a message proposed from the bug or the change |
 
-For the source squash, `/frg:finalize` takes the ticket key from the source branch name (the first match such as `PROJ-123`), else from the name of the feature's folder, else asks you; without a key the message is the description alone. A GitHub key is written `#123`. The description says what the feature does, from the spec overview, with no spec paths or Forge ids, because the client's repository cannot resolve them. It shows you the proposed message to confirm or edit (an autonomous runner uses it as proposed). Source commits never carry a `Co-Authored-By` line, AI traces or conventional-commit prefixes. If any of the WIP commits were already pushed, the squash is skipped with a warning, because rewriting shared history is not safe. When a git hook of the client's repository refuses the message, the `[WIP]` commits are put back and you are asked for another. When a rollback resets the source repository, its uncommitted changes are first saved in a stash named `forge rollback <date> <checkpoint>`.
+For the source squash, `/frg:finalize` takes the ticket key from the name of the feature's folder (the first match such as `PROJ-123`), else from the source branch name, else asks you; without a key the message is the description alone. A GitHub key is written `#123`. The description says what the feature does, from the spec overview, with no spec paths or Forge ids, because the client's repository cannot resolve them. It shows you the proposed message to confirm or edit (an autonomous runner uses it as proposed). Source commits never carry a `Co-Authored-By` line, AI traces or conventional-commit prefixes. If any of the WIP commits were already pushed, the squash is skipped with a warning, because rewriting shared history is not safe. When a git hook of the client's repository refuses the message, the `[WIP]` commits are put back and you are asked for another. When a rollback resets the source repository, its uncommitted changes are first saved in a stash named `forge rollback <date> <checkpoint>`.
 
 **How the client repository stays clean:**
 

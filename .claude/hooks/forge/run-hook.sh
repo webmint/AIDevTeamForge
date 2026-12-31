@@ -49,7 +49,7 @@ case $name in
   rules-inject.py) means="Agents that write or review code start without the project's rules; constitution.md has them." ;;
   task-review-guard.py) means="A commit is not checked for a missing review, nor for code of a light task without the user's yes." ;;
   runner-guard.py) means="An edit is not checked: a runner, or a light task without the user's yes, could change source files." ;;
-  nested-wait-guard.py) means="In autonomous mode a hand-back is not checked for commands that still run." ;;
+  nested-wait-guard.py) means="In autonomous mode a hand-back is not checked for agents and commands that still run." ;;
   *) means="What it checks is not checked." ;;
 esac
 [ "$why" != "python3 was not found" ] || { name="and every other hook that needs python3"; means="$means Nor do the rules reach the agents, and no commit or edit is checked."; }

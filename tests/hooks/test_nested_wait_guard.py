@@ -71,14 +71,31 @@ class Rec:
                     "message": {"content": [{"type": "text", "text": "system event"}, {"type": "text", "text": text}]}}
         return {"type": "user", "timestamp": self.ts(), "isMeta": True, "message": {"content": "\n " + text}}
 
-    def agent(self, use_id, agent_id):
-        """An agent in the background: Claude Code moved it there, or an older version let the runner do it."""
-        return [self.use(use_id, "Agent", {"subagent_type": "backend-engineer", "description": SECRET, "prompt": SECRET}),
+    def waiting(self, task_id, kind="attachment"):
+        """Status completed, but the agent stopped with background work of its own."""
+        return self.notify(task_id, kind=kind, summary='Agent "d" is waiting on its own background work',
+                           note="This agent stopped with background work of its own still running. "
+                                "It may resume on its own")
+
+    def peer(self, agent_id, kind="attachment"):
+        """A subagent's report arriving as a message: attachment (while the runner works) | origin (a turn of its own)."""
+        origin = {"kind": "peer", "from": agent_id, "senderTaskId": agent_id, "handback": True}
+        if kind == "attachment":
+            return {"type": "attachment", "timestamp": self.ts(), "attachment": {
+                "type": "queued_command", "prompt": f'<agent-message from="{agent_id}">', "origin": origin}}
+        return {"type": "user", "timestamp": self.ts(), "origin": origin, "message": {"content": "[Subagent hand-back]"}}
+
+    def agent(self, use_id, agent_id, agent_type="backend-engineer", name=None, tool="Agent"):
+        """An agent that Claude Code runs in the background, as it does in the terminal without being asked."""
+        tool_input = {"subagent_type": agent_type, "description": SECRET, "prompt": SECRET}
+        if name:
+            tool_input["name"] = name
+        return [self.use(use_id, tool, tool_input),
                 self.result(use_id, {"agentId": agent_id, "status": "async_launched", "isAsync": True},
                             text=f"Async agent launched successfully. (internal metadata)\nagentId: {agent_id} (internal ID)")]
 
-    def shell(self, use_id, shell_id):
-        return [self.use(use_id, "Bash", {"command": SECRET, "run_in_background": True}),
+    def shell(self, use_id, shell_id, command=SECRET):
+        return [self.use(use_id, "Bash", {"command": command, "run_in_background": True}),
                 self.result(use_id, {"backgroundTaskId": shell_id})]
 
     def timed_out_shell(self, use_id, shell_id):
@@ -112,6 +129,16 @@ class GuardParser(unittest.TestCase):
         records = [record for part in parts for record in (part if isinstance(part, list) else [part])]
         return ids(guard.scan(records).pending)
 
+    def test_an_agent_without_a_notification_is_pending(self):
+        result = guard.scan(self.r.agent("u1", "AG1") + [self.r.use("h1", HANDBACK, {"message": "status: in-progress"})])
+        self.assertEqual([(i.kind, i.id, i.label) for i in result.pending], [("agent", "AG1", "backend-engineer")])
+
+    def test_final_notification_finishes_the_agent_in_every_trusted_shape(self):
+        for kind in ("attachment", "origin", "origin-blocks", "meta"):
+            for status in ("completed", "failed", "killed", "stopped"):
+                with self.subTest(kind=kind, status=status):
+                    self.assertEqual(self.pending(self.r.agent("u1", "AG1"), self.r.notify("AG1", kind, status)), [])
+
     def test_final_notification_finishes_the_shell_in_every_trusted_shape(self):
         for kind in ("attachment", "origin", "origin-blocks", "meta"):
             with self.subTest(kind=kind):
@@ -119,7 +146,13 @@ class GuardParser(unittest.TestCase):
 
     def test_launches_are_read_from_the_result_text_when_the_structured_result_is_missing(self):
         # Observed shape since Claude Code 2.1.332: a subagent's transcript has no `toolUseResult`.
+        agent = ("Async agent launched successfully. (This tool result is internal metadata \u2014 never quote it, "
+                 "including the agentId below.)\nagentId: AG1 (internal ID - do not mention to user.)")
         for name, text, wanted in (
+                ("Agent", agent, "AG1"),
+                ("Agent", "The agent has not finished. It is waiting for the user to answer a permission request that is shown "
+                          "in the chat.\nagentId: AG1", "AG1"),
+                ("Bash", "Command was manually backgrounded by user with ID: bsh1. Output is being written to: /x", "bsh1"),
                 ("Bash", "Command running in background with ID: bsh1. Output is being written to: /x", "bsh1"),
                 ("Bash", "Command did not complete within its 120s timeout and was moved to the background (ID: bsh1). "
                          "Output is being written to: /x", "bsh1"),
@@ -136,9 +169,61 @@ class GuardParser(unittest.TestCase):
         self.assertEqual(self.pending(moved), ["SH1"])
         self.assertEqual(self.pending(moved, self.r.notify("SH1")), [])
 
-    def test_an_agent_in_the_background_is_launched_work_but_never_pending(self):
-        result = guard.scan(self.r.agent("u1", "AG1") + self.r.shell("u2", "SH1"))
-        self.assertEqual(([i.kind for i in result.launched], ids(result.pending)), (["agent", "shell"], ["SH1"]))
+    def test_an_agent_is_launched_when_only_the_structured_result_says_so(self):
+        launch = [self.r.use("u1", "Agent"), self.r.result("u1", {"agentId": "AG1", "status": "async_launched"})]
+        self.assertEqual(self.pending(launch), ["AG1"])
+
+    def test_an_agent_that_ran_in_the_foreground_is_not_pending(self):
+        done = [self.r.use("u1", "Agent", {"subagent_type": "x"}),
+                self.r.result("u1", {"agentId": "AG9", "status": "completed"}, text="the report")]
+        self.assertEqual(guard.scan(done), guard.Scan([], [], 0))
+
+    def test_waiting_notification_keeps_the_agent_pending_until_its_report_or_a_final_one(self):
+        # Observed shape: status completed, summary "is waiting on its own background work".
+        for kind in ("attachment", "origin"):
+            with self.subTest(kind=kind):
+                waiting = self.r.agent("u1", "AG1") + [self.r.waiting("AG1", kind)]
+                self.assertEqual(self.pending(waiting), ["AG1"])
+                self.assertEqual(self.pending(waiting, self.r.peer("AG1", kind)), [])
+                self.assertEqual(self.pending(waiting, self.r.notify("AG1")), [])
+
+    def test_a_message_resumes_a_finished_agent_only(self):
+        def message(to):
+            return [self.r.use("m1", "SendMessage", {"to": to}), self.r.result("m1")]
+
+        finished = self.r.agent("u1", "AG1", name="reviewer") + [self.r.notify("AG1")]
+        for to in ("AG1", "reviewer"):
+            self.assertEqual(self.pending(finished, message(to)), ["AG1"])
+            self.assertEqual(self.pending(finished, message(to), self.r.notify("AG1")), [])
+        refused = [self.r.use("m1", "SendMessage", {"to": "AG1"}), self.r.result("m1", error=True)]
+        self.assertEqual(self.pending(finished, refused), [])
+        self.assertEqual(self.pending(self.r.shell("u1", "bsh1"), self.r.notify("bsh1"), message("bsh1")), [])
+
+    def test_a_foreground_agent_resumed_by_a_message_is_pending_until_it_reports_again(self):
+        done = [self.r.use("u1", "Agent", {"subagent_type": "x"}), self.r.result("u1", text="the report\nagentId: AG1 (use SendMessage)")]
+        answer = {"success": True, "message": "Resuming agent AG1", "resumedAgentId": "AG1"}
+        for structured in (answer, None):  # a subagent's transcript mostly has the text alone
+            with self.subTest(structured=bool(structured)):
+                resumed = done + [self.r.use("m1", "SendMessage", {"to": "helper"}),
+                                  self.r.result("m1", structured, text=json.dumps(answer, separators=(",", ":")))]
+                self.assertEqual(self.pending(done), [])
+                self.assertEqual(self.pending(resumed), ["AG1"])
+                for report in (self.r.notify("AG1"), self.r.peer("AG1")):
+                    self.assertEqual(self.pending(resumed, report), [])
+                    again = [self.r.use("m2", "SendMessage", {"to": "helper"}), self.r.result("m2", structured, text=json.dumps(answer))]
+                    self.assertEqual(self.pending(resumed, report, again), ["AG1"])
+
+    def test_a_message_to_a_session_that_was_not_resumed_is_no_launch(self):
+        queued = '{"success":true,"message":"Message queued for the main conversation\'s next turn."}'
+        self.assertEqual(self.pending([self.r.use("m1", "SendMessage", {"to": "main"}), self.r.result("m1", text=queued)]), [])
+
+    def test_legacy_task_tool_is_recognised(self):
+        self.assertEqual(self.pending(self.r.agent("u1", "AG1", tool="Task")), ["AG1"])
+
+    def test_notification_is_matched_by_tool_use_id_when_the_task_id_is_unknown(self):
+        text = ("<task-notification><task-id>other</task-id><tool-use-id>u1</tool-use-id><status>completed</status>"
+                "<summary>finished</summary></task-notification>")
+        self.assertEqual(self.pending(self.r.agent("u1", "AG1"), self.r.notify_text(text)), [])
 
     def test_a_foreground_report_or_quoted_text_is_no_launch(self):
         report = "This agent's report was delivered to you as a message from \"AG1\".\nagentId: AG1 (use SendMessage)"
@@ -157,6 +242,30 @@ class GuardParser(unittest.TestCase):
         self.assertEqual(self.pending(wait), [])
         self.assertEqual(self.pending(self.r.shell("u1", "bsh1"), wait), ["bsh1"])
 
+    def test_a_command_that_only_waits_is_never_pending(self):
+        for command in ("sleep 170", " sleep 170 ; echo done\n", "sleep 60 && sleep 60 && true", "echo 'a; b'\nsleep 5",
+                        'sleep 5; echo "still waiting"', "true"):
+            with self.subTest(command=command):
+                self.assertEqual(guard.scan(self.r.shell("w1", "wait1", command)).pending, [])
+                moved = [self.r.use("w1", "Bash", {"command": command}),
+                         self.r.result("w1", text="Command was moved to the background (ID: wait1) after running for 9s.")]
+                self.assertEqual(self.pending(moved), [])
+                self.assertEqual(self.pending(self.r.shell("u1", "bsh1"), moved), ["bsh1"])
+
+    def test_anything_beside_the_wait_counts(self):
+        for command in ("", "sleep 170; make", "make && sleep 5", "sleep 5 & make", "sleep 5 &", "sleep 5 || true", "sleep 5 | cat",
+                        "echo x > f", "echo x >> f", "echo $(make)", "echo `make`", 'echo "$(make)"', "sleep $N", "sleep 5 < f",
+                        "(sleep 5)", "sleepy 5", "echo 'open", "until false; do sleep 5; done", "sleep 5 \\\nmake"):
+            with self.subTest(command=command):
+                self.assertEqual(self.pending(self.r.shell("w1", "sh1", command)), ["sh1"])
+
+    def test_the_end_of_a_wait_does_not_reset_the_denial_count(self):
+        # Else a runner that waits between its attempts would never be let go.
+        records = self.r.shell("u1", "SH1")
+        for i in range(2):
+            records += self.r.refused_handback(f"h{i}") + self.r.shell(f"w{i}", f"wait{i}", "sleep 170") + [self.r.notify(f"wait{i}")]
+        self.assertEqual(guard.scan(records).denials, 2)
+
     def test_run_in_background_shell_is_pending_with_its_tool_name_as_label(self):
         result = guard.scan(self.r.shell("u1", "bsh1"))
         self.assertEqual([(i.kind, i.id, i.label) for i in result.pending], [("shell", "bsh1", "Bash")])
@@ -166,6 +275,11 @@ class GuardParser(unittest.TestCase):
         self.assertEqual(self.pending(self.r.shell("u1", "SH1"), stop), [])
         stop_shell = [self.r.use("k2", "TaskStop", {"task_id": "bsh1"}), self.r.result("k2")]
         self.assertEqual(self.pending(self.r.shell("u2", "bsh1"), stop_shell), [])
+
+    def test_task_stop_finishes_an_agent_by_id_and_by_name(self):
+        for ref in ("AG1", "reviewer"):
+            stop = [self.r.use("k1", "TaskStop", {"task_id": ref}), self.r.result("k1")]
+            self.assertEqual(self.pending(self.r.agent("u1", "AG1", name="reviewer"), stop), [], ref)
 
     def test_failed_task_stop_does_not_finish_the_shell(self):
         stop = [self.r.use("k1", "TaskStop", {"task_id": "SH1"}), self.r.result("k1", error=True)]
@@ -241,6 +355,7 @@ class GuardParser(unittest.TestCase):
         self.assertEqual(guard.scan(base + refused + [self.r.notify("SH1", status="running")]).denials, 0)
         agent = self.r.agent("u2", "AG1")
         self.assertEqual(guard.scan(base + agent + refused + [self.r.notify("AG1")]).denials, 0)
+        self.assertEqual(guard.scan(base + agent + refused + [self.r.peer("AG1")]).denials, 0)
         ok = [self.r.use("hx", HANDBACK, {"message": "m"}), self.r.result("hx")]
         self.assertEqual(guard.scan(base + refused + ok).denials, 0)
 
@@ -325,6 +440,17 @@ class GuardHelpers(unittest.TestCase):
         self.assertIn("SH1", guard.notification_text(r.notify("SH1", "meta")))
         self.assertTrue(guard.is_final(r.block("SH1")))
         self.assertFalse(guard.is_final(r.block("SH1", status="running")))
+        self.assertFalse(guard.is_final(r.block("AG1", summary="is waiting on its own background work")))
+        self.assertFalse(guard.is_final(r.block("AG1", note="It may resume on its own")))
+
+    def test_peer_handback_directly(self):
+        r = Rec()
+        for kind in ("attachment", "origin"):
+            self.assertEqual(guard.peer_handback(r.peer("AG1", kind)), "AG1")
+            self.assertIsNone(guard.peer_handback(r.notify("AG1", kind)))
+        no_flag = r.peer("AG1", "origin")
+        no_flag["origin"]["handback"] = False
+        self.assertIsNone(guard.peer_handback(no_flag))
 
     def test_file_contains_finds_a_needle_across_a_chunk_boundary(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -411,10 +537,58 @@ class GuardHook(HookCase):
             result = self.run_with(records)
             self.assertEqual((result.returncode, result.stderr), (0, ""))
 
-    def test_a_running_agent_alone_lets_the_hand_back_through(self):
-        self.assertEqual(self.run_with(self.r.agent("u1", "AG1")).returncode, 0)
-        both = self.run_with(self.r.agent("u1", "AG1") + self.r.shell("u2", "SH1"))
-        self.assertEqual((both.returncode, "SH1" in both.stderr, "AG1" in both.stderr), (2, True, False))
+    def test_a_running_agent_is_denied_and_both_reports_let_it_through(self):
+        agents = self.r.agent("u1", "AG1") + self.r.agent("u2", "AG2")
+        refused = self.run_with(agents + [self.r.notify("AG1")])
+        self.assertEqual((refused.returncode, "agent AG2 (backend-engineer" in refused.stderr, "AG1" in refused.stderr),
+                         (2, True, False))
+        self.assertNotIn(SECRET, refused.stderr + self.log_text())
+        # Observed: the `sleep` of the wait is moved to the background when the report arrives.
+        waited = self.r.refused_handback("h1") + self.r.shell("w1", "wait1", "sleep 170")
+        done = self.run_with(agents + waited + [self.r.notify("AG1"), self.r.peer("AG2")])
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_a_lost_agent_releases_the_runner_after_the_limit(self):
+        records = self.r.agent("u1", "AG1")
+        for i in range(guard.LOOP_LIMIT):
+            records += self.r.refused_handback(f"h{i}") + self.r.shell(f"w{i}", f"wait{i}", "sleep 170") + [self.r.notify(f"wait{i}")]
+        self.assertEqual(self.run_with(records).returncode, 0)
+
+    def nested(self, agent_id, records):
+        return self.write_transcript(records, os.path.join(self.tmp, f"agent-{agent_id}.jsonl"))
+
+    def turn(self, stop="end_turn"):
+        return {"type": "assistant", "timestamp": self.r.ts(),
+                "message": {"stop_reason": stop, "content": [{"type": "text", "text": "done"}]}}
+
+    def test_an_agent_that_ended_counts_until_its_report_is_in_or_it_was_quiet_for_a_minute(self):
+        launched = self.r.agent("u1", "AG1")
+        handback = [self.r.use("h1", HANDBACK, {"message": "status: done"}), self.r.result("h1")]
+        worked = self.r.shell("s1", "b1") + [self.r.notify("b1"), self.turn()]
+        for records in ([self.turn()], handback, worked):
+            path = self.nested("AG1", records)
+            self.assertEqual(self.run_with(launched).returncode, 2, records)  # its report is still on the way
+            for report in (self.r.notify("AG1"), self.r.peer("AG1")):
+                self.assertEqual(self.run_with(launched + [report]).returncode, 0, records)
+            refused = [record for i in range(guard.LOOP_LIMIT) for record in self.r.refused_handback(f"r{i}")]
+            self.assertEqual(self.run_with(launched + refused).returncode, 0, records)
+            os.utime(path, (1, 1))
+            self.assertEqual(self.run_with(launched).returncode, 0, records)
+            self.assertEqual(self.run_with(launched + [self.r.waiting("AG1")]).returncode, 0, records)
+
+    def test_a_foreground_agent_that_just_ended_does_not_hold_the_runner(self):
+        self.nested("AG1", [self.turn()])
+        done = [self.r.use("u1", "Agent"), self.r.result("u1", text="the report\nagentId: AG1 (use SendMessage)")]
+        self.assertEqual((self.run_with(done).returncode, self.run_with(done).stderr), (0, ""))
+
+    def test_an_agent_that_still_works_stays_pending(self):
+        launched = self.r.agent("u1", "AG1")
+        again = {"type": "user", "timestamp": self.r.ts(), "message": {"content": "one more thing"}}
+        for records in ([self.r.use("b1", "Bash", {"command": "ls"})], [self.turn(), again],
+                        self.r.refused_handback("h1"), self.r.shell("s1", "b1") + [self.turn()],
+                        self.r.agent("u9", "AG9") + [self.turn()]):
+            os.utime(self.nested("AG1", records), (1, 1))
+            self.assertEqual(self.run_with(launched).returncode, 2, records)
 
     def test_a_blocked_report_with_a_vague_nested_line_is_denied(self):
         self.assertEqual(self.run_with(self.r.shell("u1", "SH1"), message="status: blocked\nnested: 1 still running").returncode, 2)
@@ -493,6 +667,7 @@ class GuardHook(HookCase):
             refused = launch(background)
             self.assertEqual(refused.returncode, 2)
             self.assertIn("without run_in_background", refused.stderr)
+            self.assertIn("notification", refused.stderr)
             self.assertNotIn(SECRET, refused.stderr)
         self.assertEqual(launch(None).returncode, 0)
         self.assertEqual(launch(False).returncode, 0)

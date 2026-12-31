@@ -5,6 +5,42 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.89.0] - 2026-12-31
+
+Defects only, most of them found while Forge was ported to a plugin and checked here one by one. In wrapper projects Forge says to which branch of the source repository the code goes and makes one when the default branch is checked out, and the independent review no longer judges a change by documents that the change replaces.
+
+**Known limits**
+- Run live: the hand-back guard in a real terminal, and one small light task in a sample wrapper project whose source stood on its default branch, from the request over a new session to the close and the independent review. The branch was named with the approval and made, and the review did not hold the old document against the change. Not run live: the full path, the conductor, `/frg:fix`.
+- The independent review gets your answers, but not the assumptions of the plan that you approved: it may raise one of these as a finding.
+- The hand-back guard sees an agent that ended without a report as finished only after it has been quiet for a minute.
+- An integration branch that neither `sourceIntegrationRef` nor the remote's default names counts as an ordinary branch: the work goes on there, and the message names it.
+- `/frg:implement` started by hand has no approval message: it makes the branch and names it in its report.
+
+### Added
+- **A branch for the work in the source repository** (wrapper projects): the message that asks for your approval says to which branch the code goes, with the commits that branch holds beyond the base branch. When the source stands on its base branch, or on no branch, that is a new one, made after your yes; work that was begun on the base branch stays there. You may name another. `wip-commits.py branch` looks and changes nothing.
+- **The independent review gets the business rules agreed for the change**, word for word, and is told which documents it reads as they were before the change: in a wrapper project those of the workspace, in one repository `constitution.md` and the agents' files. That one of them does not match the change yet is no finding; code that breaks an agreed rule is one.
+
+### Changed
+- **The hand-back guard watches agents again**, not only background commands. In the terminal an agent started by a runner mostly runs in the background, also when nobody asked for it, and its report arrives later. The texts say so now. A resumed agent counts too.
+- `review-pr`: in a project that is a subfolder of its repository, changed files outside it stand under "Not reviewed".
+- A finding of the independent review that the code refutes is shown with the place that refutes it and is not asked about.
+- The ticket in the commit message of the source repository comes from the feature's directory first, then from the branch name.
+- Template version: 1.88.0 → 1.89.0
+
+### Fixed
+- **A runner's own wait no longer counts as unfinished work.** Claude Code moves a waiting `sleep` to the background when a message arrives; the guard then refused the complete report once more.
+- A command that you move to the background by hand is seen by the guard.
+- `/frg:light` in a wrapper project: going on in a new session compared the source with the wrong repository's git and failed.
+- `/frg:research` finds the unfinished light task whose branch is checked out, also without a ticket; before, its page stayed open and the guards refused the code.
+- The setup wizard looks for the team's `AGENTS.md` after it has written the configuration: in a wrapper project the source repository was not looked at. `agents-md.py` says when it does not know the source repository yet.
+- `check-enforcement-map.py` no longer takes headings, rows and rules from an example in a code fence.
+- `/frg:conduct` with `PR_APPROVAL` `auto`: defects from before the change no longer keep a clean feature from its pull request.
+- The spec gate no longer finds fault with an assumption that the writer was told to record in that way.
+- Light and fix texts: which `base:` line goes with which repository, what a refused commit means for a light task, and the one case in which a full context stops the work.
+
+### For existing projects
+- Nothing to do. With a coordinator that starts workers in wrapper projects: it no longer has to make the branch in the source repository first.
+
 ## [1.88.0] - 2026-12-29
 
 A light task no longer grows without anybody saying so, and its checks no longer blame it for what was there before. The final review and the independent review raise fewer findings about points that are settled.

@@ -1188,5 +1188,120 @@ class WrapperSquash(Case):
         self.assertIn("source: done", self.status()[1])
 
 
+class WorkBranch(Case):
+    """`branch`: where the code goes in the source repository, and that its squash is right afterwards."""
+    source = "apps/shop"
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q", "--bare", os.path.join(self.tmp, "remote"), repo=self.tmp)
+        self.git("remote", "add", "origin", os.path.join(self.tmp, "remote"))
+        self.commit("[WIP] old client spike")
+        self.git("push", "-q", "origin", "develop")
+        self.git("remote", "set-head", "origin", "develop")
+        self.fork = self.head()
+
+    def work(self, name, workspace=True):
+        """One step of the feature: the same subject in both repositories, as `_source-repo.md` says."""
+        self.write(f"src/{name}.ts", "x\n")
+        self.commit(f"[WIP] Task 1: {name} — complete")
+        if workspace:
+            self.commit(f"[WIP] Task 1: {name} — complete", self.root)
+
+    def answer(self, kind, *args):
+        out = self.ok("branch", *args)
+        self.assertTrue(out.startswith(f"source: {kind}: "), out)
+        return out
+
+    def squashed_whole(self, branch, commits):
+        self.assertIn(f"source: squash: {commits} commit(s) to squash on `{branch}`\n  base: {self.fork}", self.script("status", "--feature", FEATURE)[1])
+        self.ok("squash", "source", "--feature", FEATURE, "-m", "[PROJ-7] - Total")
+        self.assertEqual(self.subjects(None, f"{self.fork}..HEAD"), ["[PROJ-7] - Total"])
+
+    def test_on_the_base_branch_a_branch_is_made_and_the_squash_takes_all_of_the_work(self):
+        self.assertIn("`develop` is the base branch", self.answer("make", "--feature", FEATURE))
+        self.git("checkout", "-q", "-b", "PROJ-7-cart")
+        self.assertIn("`PROJ-7-cart`: nothing beyond `origin/develop`, and 0 behind it", self.answer("on"))
+        self.work("a")
+        self.work("b")
+        self.assertRegex(self.answer("on"), r"`PROJ-7-cart`: 2 commit\(s\) beyond `origin/develop`:\n  \w+ \[WIP\] Task 1: b .*\n  \w+ \[WIP\] Task 1: a ")
+        self.squashed_whole("PROJ-7-cart", 2)
+
+    def test_the_branch_of_the_earlier_tasks_is_named_when_the_base_branch_is_checked_out_again(self):
+        self.git("checkout", "-q", "-b", "PROJ-7-cart")
+        self.work("a", workspace=False)
+        self.record(FEATURE, self.fork, "PROJ-7-cart")
+        self.git("checkout", "-q", "develop")
+        self.assertIn("The earlier tasks of this feature were built on `PROJ-7-cart`", self.answer("make", "--feature", FEATURE))
+        self.git("merge", "-q", "PROJ-7-cart")
+        self.git("push", "-q", "origin", "develop")
+        self.git("fetch", "-q", "origin")
+        self.assertNotIn("earlier tasks", self.answer("make", "--feature", FEATURE))
+
+    def test_a_detached_head_gets_a_branch_also_when_no_base_resolves(self):
+        self.git("checkout", "-q", "--detach")
+        self.assertIn("no branch is checked out", self.answer("make"))
+        self.git("remote", "remove", "origin")
+        self.git("branch", "-q", "-m", "develop", "trunk")
+        self.answer("make")
+
+    def test_a_feature_begun_on_the_base_branch_stays_there_and_is_squashed_whole(self):
+        self.work("a")
+        self.assertRegex(self.answer("stay"), r"`develop` is the base branch and holds 1 commit\(s\) of this work.*\n  \w+ \[WIP\] Task 1: a ")
+        self.work("b")
+        self.squashed_whole("develop", 2)
+        self.answer("stay")  # squashed, and not on the remote yet
+        self.git("push", "-q", "origin", "develop")
+        self.answer("make")
+
+    def test_work_on_the_base_branch_that_nothing_names_keeps_it_only_when_it_may_be_this_work(self):
+        self.work("a", workspace=False)
+        self.assertRegex(self.answer("stay"), r"1 commit\(s\) that may be of this work")
+        os.makedirs(os.path.join(self.root, "specs", "PROJ-9-light"))  # a light task's commits name it
+        self.assertRegex(self.answer("make", "--feature", "PROJ-9-light"), r"It also holds 1 work commit\(s\), .*\n  \w+ \[WIP\] Task 1: a ")
+        self.git("switch", "-q", "main", repo=self.root)
+        self.answer("make")  # a fix outside a feature
+
+    def test_a_light_task_begun_on_the_base_branch_is_known_by_its_directory(self):
+        self.commit(f"[WIP] Light: {FEATURE} — a")
+        self.answer("stay")
+        os.makedirs(os.path.join(self.root, "specs", "PROJ-9-light"))
+        self.answer("make", "--feature", "PROJ-9-light")
+
+    def test_a_merged_branch_that_is_still_checked_out_has_nothing_beyond_the_base(self):
+        self.git("checkout", "-q", "-b", "PROJ-8-other")
+        self.work("other", workspace=False)
+        self.git("switch", "-q", "develop")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge PROJ-8", "PROJ-8-other")
+        self.git("push", "-q", "origin", "develop")
+        self.git("switch", "-q", "PROJ-8-other")
+        self.assertEqual("source: on: `PROJ-8-other`: nothing beyond `origin/develop`, and 1 behind it.\n", self.answer("on"))
+
+    def test_a_second_fix_on_the_users_branch_goes_on_there(self):
+        self.git("switch", "-q", "main", repo=self.root)
+        self.git("checkout", "-q", "-b", "PROJ-9-returns")
+        for title in ("[PROJ-9] - First", "[PROJ-9] - Second"):
+            self.assertIn("`PROJ-9-returns`", self.answer("on"))
+            self.start("fix")
+            self.write("src/a.ts", title)
+            self.commit("[WIP] Fix: total — fix applied")
+            self.proven()
+            self.ok("squash", "source", "--wip", "-m", title)
+        self.assertRegex(self.answer("on"), r"2 commit\(s\) beyond `origin/develop`:\n  \w+ \[PROJ-9\] - Second\n  \w+ \[PROJ-9\] - First")
+
+    def test_the_ref_of_the_quality_profile_names_the_base_branch(self):
+        self.write(".claude/quality-profile.json", json.dumps({"sourceIntegrationRef": "origin/release/one"}), self.root)
+        self.git("switch", "-q", "-c", "release/one")
+        self.git("push", "-q", "origin", "release/one")
+        self.answer("make")
+        self.git("switch", "-q", "develop")
+        self.assertIn("beyond `origin/release/one`", self.answer("on"))
+
+    def test_no_base_branch_is_known(self):
+        self.git("remote", "remove", "origin")
+        self.git("branch", "-q", "-m", "develop", "trunk")
+        self.assertIn("not known whether `trunk` is the base branch", self.answer("stay"))
+
+
 if __name__ == "__main__":
     unittest.main()

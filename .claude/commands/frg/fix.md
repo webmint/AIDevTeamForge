@@ -58,7 +58,7 @@ If it exists, read `.claude/commands/_recovery.md` and follow its instructions w
 1. Read `constitution.md`. If it contains `to populate_`, stop: "⛔ constitution.md has not been populated yet. Run `/frg:constitute` before using `/frg:fix`."
 2. Read `.claude/memory/MEMORY.md`
 3. Read `CLAUDE.md` — note the Source Root (if not `.`, this is a wrapper project)
-4. Run `_implement-pipeline.md` → "Checkpoint", its **Clean start** paragraph only, now, so a staged change or a dirty source repository stops the run before the diagnosis; Phase 3 runs it again.
+4. Run `_implement-pipeline.md` → "Checkpoint", its **Clean start** paragraph only, now, so a staged change or a dirty source repository stops the run before the diagnosis; Phase 3 runs it again. Wrapper mode: then `_source-repo.md` → "Work Branch".
 
 ### 1.2: Locate Affected Code
 
@@ -126,6 +126,7 @@ Read `.claude/commands/_agent-assignment.md` and select the agent based on the a
 **Test**: [the regression test the fix adds (file; the behaviour it proves; it fails without the fix) and the existing tests whose assertions the fix changes, or "none" with the reason (that it cannot be tested: only as `_test-rules.md` → "Cannot be tested" says); constitution 3.4 says when a test is required]
 **Fix agent**: [selected agent name]
 **Risk**: [what could go wrong]
+**Source branch**: [wrapper mode only: the line of "Work Branch"]
 ```
 
 When the diagnosis goes beyond "When to Use", run 1.3's scope check again first.
@@ -138,7 +139,7 @@ Present this to the user. **HARD GATE**: apply no fix until the user agrees with
 
 ## PHASE 3: Pre-Flight Check
 
-Before writing any code, run `_implement-pipeline.md` → "Checkpoint". A bug file given as input: set its **Status** to "In Progress" now.
+Before writing any code, check out the source branch agreed in 2.4, then run `_implement-pipeline.md` → "Checkpoint". A bug file given as input: set its **Status** to "In Progress" now.
 
 ### 3.1: WIP Marker Block
 
@@ -154,6 +155,7 @@ Copies: …
 Class: …
 Test: …
 Fix agent: …
+Source branch: [the one agreed, or omit]
 ```
 `Phase: 4 (Apply Fix)`
 

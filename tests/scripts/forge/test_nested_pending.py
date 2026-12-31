@@ -91,14 +91,30 @@ class NestedPendingCli(unittest.TestCase):
         self.assertIn("pending: shell bsh1 (Bash, launched ", result.stdout)
         self.assertNotIn(SECRET, result.stdout + result.stderr)
 
-    def test_a_running_agent_is_not_judged_but_its_shells_are(self):
+    def test_a_running_agent_is_pending_and_so_are_its_shells(self):
         self.agent_file("RUN1", self.r.agent("u1", "AG1"))
-        self.agent_file("AG1", self.r.shell("u2", "bsh1") + [self.r.notify("bsh1")])
-        self.assertEqual((self.cli("RUN1").returncode, self.cli("RUN1").stdout.strip()), (0, "ok: no pending nested work (1 launched)"))
         self.agent_file("AG1", self.r.shell("u2", "bsh1"))
         result = self.cli("RUN1")
-        self.assertEqual((result.returncode, len(result.stdout.strip().splitlines())), (1, 1))
+        self.assertEqual((result.returncode, len(result.stdout.strip().splitlines())), (1, 2))
+        self.assertIn("pending: agent AG1 (backend-engineer, launched ", result.stdout)
         self.assertIn("shell bsh1 (Bash", result.stdout)
+        self.assertNotIn(SECRET, result.stdout + result.stderr)
+
+    def test_an_agent_that_ended_without_a_notification_is_not_pending(self):
+        self.agent_file("RUN1", self.r.agent("u1", "AG1"))
+        path = self.agent_file("AG1", [self.r.use("h1", "SubagentHandback", {"message": "status: done"}), self.r.result("h1")])
+        self.assertEqual(self.cli("RUN1").returncode, 1)  # it ended this second: its report may still be on the way
+        os.utime(path, (1, 1))
+        result = self.cli("RUN1")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ok: no pending nested work (1 launched)"))
+
+    def test_a_command_that_only_waits_is_not_pending_at_any_depth(self):
+        wait = self.r.shell("w1", "wait1", "sleep 170; echo done")
+        self.agent_file("RUN1", self.r.agent("u1", "AG1") + [self.r.notify("AG1")] + wait)
+        self.agent_file("AG1", wait)
+        self.assertEqual(self.cli("RUN1").returncode, 0)
+        self.agent_file("AG1", self.r.shell("w1", "wait1", "sleep 170; make"))
+        self.assertEqual(self.cli("RUN1").returncode, 1)
 
     def test_unresolvable_targets_exit_2(self):
         os.makedirs(self.projects)
@@ -199,11 +215,12 @@ class RunnerFlag(unittest.TestCase):
         return [line for line in stdout.strip().splitlines() if not line.startswith("warning: ")]
 
     def test_runner_with_pending_nested_work_is_a_problem(self):
-        path = self.transcript("RUN1", self.r.shell("u2", "bsh1"))
+        path = self.transcript("RUN1", self.r.agent("u1", "AG1") + self.r.shell("u2", "bsh1"))
         for target in (path, "RUN1"):
             with self.subTest(target=target):
                 result = self.run_preflight(target)
                 self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"runner {target}: nested work still pending: agent AG1 (backend-engineer", result.stdout)
                 self.assertIn(f"runner {target}: nested work still pending: shell bsh1 (Bash", result.stdout)
                 self.assertNotIn(SECRET, result.stdout + result.stderr)
 
