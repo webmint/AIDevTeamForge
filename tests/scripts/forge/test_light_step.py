@@ -346,6 +346,7 @@ class LightStep(unittest.TestCase):
         self.git(self.root, "add", "specs/001-a/light-plan.md")
         self.git(self.root, "commit", "-q", "-m", "asked")
         refused("specs/001-a/ticket.md is missing -> the request was unclear, an answer alone does not settle it", clear)
+        refused("the request was unclear", "", status="Approved by user (2026-01-01)")  # the line taken out
         ticket = ("### 1. Ticket: x\n\nContext: c\nOutcome: it works. Check: it is seen\nStays separate: —\nAlready true: —\nDecided: —\n"
                   "Out of scope: —\nDepends on: —\nOpen questions: —\n\n#### Scope\n\n| Outcome | Place | State | Proof or answer |\n|---|---|---|---|\n| 1 | page | do | |\n")
         self.write("specs/001-a/ticket.md", ticket)

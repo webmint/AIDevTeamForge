@@ -348,9 +348,9 @@ Checks the file of [`/frg:decompose`](other-commands.md#frgdecompose-divide-a-la
 | `ticket <file> [--for owner]` | The `ticket.md` of an [unclear request](light-path.md#an-unclear-line): the sections, the scope table and a valid approval; with `--for owner` without the approval. `approve <file> 1` approves it |
 | `status <file>` | One line for each ticket: existing, created, approved, changed since the approval, not approved |
 
-An edit of the text makes the approval invalid; the notes below a ticket and its line in the tree, with the order, are not covered. Of a ticket that has its key in the tree nothing is asked any more. Exit 0 with `ok`, 1 with one line for each fault, 2 for a wrong call or a file that cannot be read or written. It cannot tell who gave the approval, or whether the text was read.
+An edit of the text makes the approval invalid; the notes below a ticket and its line in the tree, with the order, are not covered. In a `ticket.md` the scope table is covered too, and a check that is still open stops the approval. Of a ticket that has its key in the tree nothing is asked any more. Exit 0 with `ok`, 1 with one line for each fault, 2 for a wrong call or a file that cannot be read or written. It cannot tell who gave the approval, or whether the text was read.
 
-`light-step.py` asks for the same: in a light plan that is still `Open`, `rules` refuses while the head has no **Request** line, or says `unclear` and `ticket.md` is missing, has a fault or is not approved (a `ticket.md` that is there is checked whatever the line says); `check` does so while building. A plan approved before 1.90.0 has no such line and passes. `/frg:specify` runs `ticket` before it writes.
+`light-step.py` asks for the same: in a light plan that is still `Open`, `rules` refuses while the head has no **Request** line, or says `unclear` and `ticket.md` is missing, has a fault or is not approved (a `ticket.md` that is there is checked whatever the line says, and a line that was committed as `unclear` once keeps asking for it); `check` does so while building. A plan approved before 1.90.0 has no such line and passes. `/frg:specify` runs `ticket` before it writes, when the report says `unclear` or the file is there.
 
 Source: `scripts/forge/decomposition.py`; `.claude/commands/frg/decompose.md`, `.claude/commands/_task-forming.md`
 

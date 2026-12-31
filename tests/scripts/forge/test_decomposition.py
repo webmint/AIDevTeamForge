@@ -657,6 +657,23 @@ class TicketFile(Base):
         self.says(1, "ticket: changed since the approval")
         self.says(0, owner=True)
 
+    def test_the_scope_table_is_approved_too(self):
+        """The table is the scope of the one ticket: a place cannot leave it after the yes."""
+        for eol in ("\n", "\r\n"):
+            with self.subTest(eol=eol):
+                self.put(ONE + "\n" + SCOPE_BORROW, eol)
+                self.approve(1)
+                self.says(0)
+                self.edit("| do | |", '| not done | "later" (2026-12-31) |')
+                self.says(1, "ticket: changed since the approval")
+                self.approve(1)
+                self.assertEqual(self.says(0), "ok\n")
+
+    def test_a_ticket_with_an_open_check_waits(self):
+        old, good = "Check: the loan shows in the member's list", ONE + "\n" + SCOPE_BORROW
+        self.says(1, "the check of item 1 is open", owner=True, text=good.replace(old, "Check: open, Anna decides"))
+        self.says(0, owner=True, text=good.replace(old, "Check: open the list, the loan is in it"))
+
     def test_the_form_and_the_table(self):
         good = ONE + "\n" + SCOPE_BORROW
         for old, new, wanted in (

@@ -8,7 +8,7 @@
 Printed: the request and the ticket, every line quoted (`> `); under `## Answers` what the user answered, under `## Copies` the
 copies that the plan keeps or calls no copy, and then one sentence that these are settled. A heading without content is left
 out, and without both so is the sentence. The plan's other reasons are never printed: the review is a look from outside.
-With a `ticket.md` beside a light plan: then `## Ticket the user approved`, the text of that file above its
+With a `ticket.md` in the directory: then `## Ticket the user approved`, the text of that file above its
 `#### Scope`, quoted. A `ticket.md` without a valid approval is left out, stderr says why, and the exit is 1.
 
 Then `## Rules agreed for this change`, the entries of "Business Rules" word for word, without what stands in brackets behind
@@ -260,9 +260,9 @@ def changed_documents(directory, base):
 
 
 def approved_ticket(directory):
-    """(the lines of the approved ticket of a light task, why they are not there)."""
+    """(the lines of the approved ticket, why they are not there)."""
     path = os.path.join(directory, "ticket.md")
-    if not on_light_path(read(directory, "light-plan.md")) or not os.path.exists(path):
+    if not os.path.exists(path):
         return [], ""
     try:
         faults = decomposition.ticket_faults(path)

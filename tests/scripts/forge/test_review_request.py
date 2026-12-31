@@ -418,6 +418,9 @@ class ReviewRequest(unittest.TestCase):
         self.assertNotIn("**Approved**", done.stdout)
         with open(os.path.join(self.top, "ticket.md"), encoding="utf-8") as handle:
             approved = handle.read()
+        os.remove(os.path.join(self.top, "light-plan.md"))
+        done = self.run_it(history=HISTORY)[0]  # the full path
+        self.assertIn("\n## Ticket the user approved\n> ### 1. Ticket: totals\n", done.stdout)
         done = self.run_it(ticket=approved.replace("the old report", "nothing"))[0]
         self.assertEqual((done.returncode, "## Ticket the user approved" in done.stdout), (1, False))
         self.assertIn("changed since the approval", done.stderr)
