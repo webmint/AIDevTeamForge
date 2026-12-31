@@ -20,11 +20,11 @@ The user has agreed to the diagnosis and builds in another session. Choosing tha
    **Answers**: [each question of this run and its answer, word for word, a yes to a larger fix (1.3) too; or none]
    **Bug**: [these lines as 2.4 has them, as the user approved them]
    **Root cause**: …
-   **File(s)**: … [paths from the Source Root]
+   **File(s)**: … [paths from the Source Root; a file the fix makes: "(new)"]
    **Fix approach**: …
    **Copies**: …
    **Class**: [here every sibling with its file:line, not only the first 10]
-   **Test**: … [paths from the Source Root; a file the fix makes: "(new)"]
+   **Test**: … [the same]
    **Fix agent**: …
    **Risk**: …
    **Source branch**: [wrapper mode: the branch agreed, and whether it has to be made; otherwise leave the line out]
@@ -34,7 +34,7 @@ The user has agreed to the diagnosis and builds in another session. Choosing tha
 
 ## Going On
 
-The cause is known: no tier check. With a `.claude/wip.md` the fix has begun already: read no further, PHASE 0 takes it up. Otherwise look first whether the section counts:
+The cause is known: no tier check. With a `.claude/wip.md` at the start of the command the fix has begun already: read no further, PHASE 0 takes it up. Otherwise look first whether the section counts:
 - none of its files has changed since. In the Source Root, for each path under **File(s)** and **Test**, without their line numbers: `git diff --stat <Code> -- <path>` prints nothing, and `git cat-file -e "<Code>:./<path>"` succeeds. The first alone proves nothing: it is silent for a path that is not there. A file marked "(new)" needs neither, but must not be there yet;
 - no line of the form above is missing or empty;
 - the bug's **Status** is not `Fixed`.
