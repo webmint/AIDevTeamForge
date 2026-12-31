@@ -337,7 +337,7 @@ Many test runners end with exit code 0 when they found no test. For a test comma
 | Nothing ran, and the command itself allows that (`--passWithNoTests`, `--pass-with-no-tests`, `-DfailIfNoTests=false`) | Exit 0 and a line. The option inside a package script does not count; put it into the command when an empty run is right for the project |
 | Nothing the script knows | The exit code, as always |
 
-`NOT MEASURED: no test ran` is neither a pass nor a failure. `/frg:implement`, its batch gate and `/frg:verify` treat it like a project without a test runner: SKIP, named in the report, no repair attempt, no issue. `/frg:review-pr` puts it under "Not reviewed". The close of `/frg:light` and `/frg:fix` asks for a line about it under "Checks not run".
+`NOT MEASURED: no test ran` is neither a pass nor a failure. `/frg:implement`, its batch gate and `/frg:verify` treat it like a project without a test runner: SKIP, named in the report, no repair attempt, no issue. `/frg:review-pr` puts it under "Not reviewed". The close of `/frg:light` and `/frg:fix` asks for a line about it under "Checks not run" and says that there is nothing to repair; `/frg:finalize` lists it there too.
 
 Known are vitest, jest, mocha, ava, `node --test`, playwright, pytest, unittest, Maven Surefire, swift, and turbo and pnpm around them, each checked against its real output. go, cargo, dotnet, phpunit, rspec and cypress are known from their source or documentation and were not run.
 
@@ -612,7 +612,7 @@ The script does not know which checks your project needs, only which ran and how
 
 ### The verdict of the full path
 
-`/frg:verify` writes into `verification.md` which code it saw. Before `/frg:finalize` writes anything, `wip-commits.py status` compares the committed product code with it. A product file that changed since stops finalize, with the names of the files: run `/frg:verify specs/<dir>` again, it looks at what changed. In autonomous mode the closing runner returns the same line.
+`/frg:verify` writes its verdict into `verification.md`, and which code it saw. Before `/frg:finalize` writes anything, `wip-commits.py status` reads both. A verdict of NEEDS WORK or REJECTED stops finalize, also when an earlier verify had approved the feature and the spec still says Complete; no line lifts that, only a verify that approves. Then the script compares the committed product code with the code of the report. A product file that changed since stops finalize, with the names of the files: run `/frg:verify specs/<dir>` again, it looks at what changed. In autonomous mode the closing runner returns the same line.
 
 When you want to go on without that, the session adds a line to `verification.md`, with your words, and commits it: `**After the verify**: <files>: <what changed, and your words>`. It covers the files it names and no other; the summary, and with it the pull request, repeats it. The next verify writes the report anew, without the line.
 
@@ -621,13 +621,14 @@ When you want to go on without that, the session adds a line to `verification.md
 | Documents, Forge's records, the ratchets' baseline changed | nothing |
 | A rebase, or a merge of the default branch, without another change of the feature | nothing |
 | A source comment that finalize itself corrected, and the run was interrupted before the squash | nothing |
+| The report has no verdict that the script can read, or several that differ | a line `not compared:`: the session reads the file and goes on only when it approves the feature |
 | The report has no **Verified** line, or its commit is gone | a line `not compared:` with the reason; it does not stop |
 | A changed file was not committed when the report was written | the same line, for this file; a changed file beside it stops as always |
 | More than three files were not committed then, so that the report does not name them all | the line, for the whole code |
 | Fixes after the independent review or on an open pull request (`--again`), and any other after the squash | not compared: they come after the verdict, and the closing runs the checks again |
 | A squash that was interrupted, or is done in one of two repositories | it goes on |
 | Wrapper mode | the code in the source repository is compared |
-| No `verification.md` | not compared: only an approved verify, which writes it, makes a spec Complete, and finalize stops at any other status |
+| No `verification.md` | not compared: a feature that was never verified has no Complete spec, and finalize stops at any other status |
 
 Limits: a file that was not committed at the verify and still is not is no part of the comparison. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. In wrapper mode a source comment that an interrupted `/frg:finalize` corrected counts as one after a rebase of the source branch, because the commit of the verdict is in the other repository. The script cannot tell whether the words are yours.
 

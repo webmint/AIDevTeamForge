@@ -39,10 +39,10 @@ Usage:
       commits. States: `squash`; `interrupted` (an earlier squash died before its commit; `squash` finishes it);
       `pushed` (some are on a remote: `squash` leaves them); `done` (squashed: the feature's summary, in the source
       repository its squash commit, is there and no work commit is left); `none`. Exit 1 with a `problem:` line when the
-      base or the branch is not certain, and when product code of a feature of the full path is no longer what its
-      `verification.md` saw (`**Verified**`). Documents, Forge's records, what a rebase or a merge brought in and the source
-      comments that `/frg:finalize` corrected are no such change. A committed line `**After the verify**: <files>: <what changed,
-      and the user's words>` in that file covers the files it names. A line `not compared:` (it stops nothing): what
+      base or the branch is not certain, when the verdict in the `verification.md` of a feature of the full path is not
+      APPROVED, and when its product code is no longer what that file saw (`**Verified**`). Documents, Forge's records, what
+      a rebase or a merge brought in and the source comments that `/frg:finalize` corrected are no such change. A committed line
+      `**After the verify**: <files>: <what changed, and the user's words>` in that file covers the files it names. A line `not compared:` (it stops nothing): what
       cannot be told, a file that was not committed at the verify among it. Not asked with `--again`, nor once a squash of the feature has begun.
   python3 scripts/forge/wip-commits.py squash workspace|source (--feature specs/<dir> | --wip) -m <message>
       Makes one commit of them. `--wip`: the run of `.claude/wip.md` (`/frg:fix`), from its checkpoint; `--all`, after the
@@ -107,6 +107,7 @@ NAMED = re.compile(r"^\[WIP\] (?:Light|Docs|Feature docs): (\S+)")
 HASH = r"\[?([0-9a-fA-F]{7,64})"
 SHOWN = 20
 FEATURE_DOCS = "[WIP] Feature docs: "  # finalize's own commit: documents, and source comments that the feature made wrong
+VERDICT = re.compile(r"(?m)^#{1,6} .*\b[Vv]erdict\b(?:[^\w\n]*(APPROVED|NEEDS\s+WORK|REJECTED)\b)?(?:.*\n\s*[^\w\n]*(APPROVED|NEEDS\s+WORK|REJECTED)\b)?")
 AFTER_VERIFY = re.compile(r"(?m)^(?:[-*+] +)?\*\*After the verify\*\*:[ \t]*(.+?):[ \t]+(?=.*[^\W\d_]{2})")  # its files
 NO_SOURCE = "no source repository: SOURCE_ROOT is the project itself"
 UNSQUASHED = "{}: run again with `--source-base HEAD`."
@@ -1068,10 +1069,18 @@ def light_close(project: str, feature: str) -> Tuple[List[str], List[str]]:
         raise BadInput(str(exc)) from exc
 
 
+def verdict_of(report: str) -> str:
+    """The verdict of a `verification.md`: the word right after "Verdict" in a heading, or the one that begins the line below. "" when none
+    can be read, and when several headings do not say the same: older reports hold more than one run, in either order."""
+    found = {" ".join((beside or below).split()) for beside, below in VERDICT.findall(report)}
+    return found.pop() if len(found) == 1 else ""
+
+
 def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> Tuple[List[str], List[str]]:
-    """(why a feature of the full path has to be verified again, what cannot be told): the product code as committed against the code
-    that `verification.md` saw. Nothing without that file: only an APPROVED verify, which writes it, makes a spec Complete, and
-    `/frg:finalize` stops at any other status. Nothing once the feature was squashed: what comes later has a review of its own."""
+    """(why a feature of the full path has to be verified again, what cannot be told): its verdict, which has to be APPROVED (a
+    verify that fails after an approved one leaves the spec Complete), and the product code as committed against the code that
+    `verification.md` saw. Nothing without that file: a feature that was never verified has no Complete spec, and `/frg:finalize` stops.
+    Nothing once the feature was squashed: what comes later has a review of its own."""
     light_step, code_state = (importlib.import_module(name) for name in ("light-step", "code-state"))
     folder = f"specs/{feature}"
     report = os.path.join(project, folder, "verification.md")
@@ -1079,16 +1088,25 @@ def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> 
             or any(span.state == "done" or written_down(repo, {feature}, f"{span.base}..{span.tip}") for repo, span in spans):
         return [], []
     with open(report, encoding="utf-8") as handle:
-        seen = code_state.LINE.search(handle.read())
+        text = handle.read()
+    seen, verdict, unread = code_state.LINE.search(text), verdict_of(text), []
+    if verdict and verdict != "APPROVED":
+        way = f"Repair what it lists (`/frg:fix`) and run `/frg:verify {folder}` again" if verdict == "NEEDS WORK" else \
+            "The spec itself needs revisiting: start the rework as a new task, `/frg:light`, that names this report"
+        return [f"problem: the last verify did not approve this feature: {folder}/verification.md says {verdict}, whatever the status of the spec. "
+                f"{way}."], []
+    if not verdict:
+        unread = [f"not compared: {folder}/verification.md has no single verdict that can be read (APPROVED, NEEDS WORK or REJECTED under "
+                  "\"Overall Verdict\"). Read the file: go on only when it approves the feature."]
     dirty = seen.group(4) or "" if seen else ""  # the files that were not committed then, joined by "; "
     if dirty and code_state.since(project, report, None)[0].startswith("same:"):
-        return [], []
+        return [], unread
     if re.search(r"(?:^|; )and \d+ more$", dirty):
         why, names = f"files were not committed when it was written: {dirty}", []
     else:
         why, names = code_state.changed_after_review(project, report, None)
     if why:
-        return [], [f"not compared: whether the code changed after {folder}/verification.md cannot be told: {why}. Say so in the summary."]
+        return [], [*unread, f"not compared: whether the code changed after {folder}/verification.md cannot be told: {why}. Say so in the summary."]
     code = quality_profile.source_root(project)
     root = os.path.relpath(code, project).replace(os.sep, "/")
     decided = AFTER_VERIFY.findall(git_read.try_text(project, "show", f"HEAD:./{folder}/verification.md") or "")
@@ -1105,8 +1123,8 @@ def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> 
     names = [name for name in names if not any(light_step.is_named(text, name, root) for text in decided) and not by_finalize(name)]
     inside = git_read.text(code, "rev-parse", "--show-prefix").strip()
     unsure = [name for name in names if f"; {' '.join((inside + name).split())}; " in f"; {dirty}; "]
-    notes = [f"not compared: not committed when {folder}/verification.md was written, so whether they changed since cannot be told: "
-             f"{', '.join(unsure)}. Say so in the summary."] if unsure else []
+    notes = unread + ([f"not compared: not committed when {folder}/verification.md was written, so whether they changed since cannot be told: "
+             f"{', '.join(unsure)}. Say so in the summary."] if unsure else [])
     names = [name for name in names if name not in unsure]
     if not names:
         return [], notes

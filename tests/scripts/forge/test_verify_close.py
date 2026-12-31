@@ -3,6 +3,7 @@
 
 Run: python3 tests/scripts/forge/test_verify_close.py
 """
+import importlib
 import os
 import subprocess
 import sys
@@ -10,6 +11,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_light_close import ENV, WORK, Fixture  # noqa: E402  (sibling module; path set above)
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "scripts", "forge"))
+wip_commits = importlib.import_module("wip-commits")
 
 SAYS = "problem: the code changed after its verdict"
 REPORT = f"{WORK}/verification.md"
@@ -24,15 +28,15 @@ class Verified(Fixture):
         if self.kind != "change":
             self.write(f"{WORK}/tasks/001-a.md", "# Task 001\n**Status**: Complete\n", self.root)
 
-    def verify(self, mark=True):
-        self.mark(mark)
+    def verify(self, mark=True, verdict="### Overall Verdict\nAPPROVED"):
+        self.mark(mark, verdict)
         self.commit("[WIP] Verification: 001-a")
 
-    def mark(self, mark=True):
+    def mark(self, mark=True, verdict="### Overall Verdict\nAPPROVED"):
         done = subprocess.run([sys.executable, "scripts/forge/code-state.py", "mark", "--base", "main"], cwd=self.root, capture_output=True, text=True, env=ENV)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         line = f"**Verified**: {done.stdout.strip()}\n" if mark else ""
-        self.write(REPORT, f"## Verification Report\n\n**Date**: x\n{line}**Scope**: full\n\n### Overall Verdict\nAPPROVED\n", self.root)
+        self.write(REPORT, f"## Verification Report\n\n**Date**: x\n{line}**Scope**: full\n\n{verdict}\n", self.root)
 
     def decide(self, text):
         with open(os.path.join(self.root, REPORT), encoding="utf-8") as handle:
@@ -94,6 +98,37 @@ class VerifyClose(Verified):
         self.assertIn("squash: ", out)
         self.assertIn("`**After the verify**: <", out)
         self.assertNotIn("before the squash:", out)
+
+    def test_a_failed_verify_after_an_approved_one_stops_although_the_code_is_the_same(self):
+        for verdict, way in (("NEEDS WORK", f"run `/frg:verify {WORK}` again"), ("REJECTED", "start the rework as a new task")):
+            with self.subTest(verdict):
+                self.verify()
+                self.passes()
+                self.verify(verdict=f"### Overall Verdict\n{verdict}\n\n2 Critical issues; not APPROVED")
+                code, out = self.run_it("status")
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"problem: the last verify did not approve this feature: {WORK}/verification.md says {verdict}", out)
+                self.assertIn(way, out)
+        self.decide("src/a.ts: the user said to go on")
+        self.assertEqual(self.run_it("status")[0], 1)
+        self.verify()
+        self.passes()
+
+    def test_the_forms_in_which_a_verdict_is_written(self):
+        two = "### Verdict\nNEEDS WORK\n\n### Verdict after the second run\n"
+        for text, verdict in (("### Overall Verdict\nAPPROVED", "APPROVED"), ("### Overall Verdict: APPROVED", "APPROVED"),
+                              ("## Overall Verdict: **NEEDS WORK**\n\nTwo issues", "NEEDS WORK"), ("## Overall Verdict\n\n**APPROVED.** All pass", "APPROVED"),
+                              ("## Overall Verdict\n\n### \u2705 APPROVED", "APPROVED"), ("## Overall Verdict\n\n**NEEDS WORK** \u2014 not APPROVED", "NEEDS WORK"),
+                              ("### Overall Verdict\nREJECTED", "REJECTED"), (f"{two}NEEDS WORK", "NEEDS WORK"), (f"{two}APPROVED", ""), (f"{two}see above", ""),
+                              ("### Overall Verdict\nNot APPROVED yet", ""), ("### Overall Verdict\n\nIt is APPROVED", ""), ("all APPROVED", "")):
+            with self.subTest(text):
+                self.assertEqual(wip_commits.verdict_of(f"## Verification Report\n\n{text}\n"), verdict)
+
+    def test_a_verdict_that_cannot_be_read_is_said_and_stops_nothing(self):
+        self.verify(verdict="### Overall Verdict\nNot APPROVED yet")
+        self.untold("no single verdict that can be read", "only when it approves")
+        self.change()
+        self.stops("src/a.ts")
 
     def test_a_new_verify_lifts_it(self):
         self.verify()

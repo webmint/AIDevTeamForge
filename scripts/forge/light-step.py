@@ -586,7 +586,8 @@ def checks_lack(project: str, base: str, start: str, theirs: "Callable[[List[str
                          else "failed on earlier code and did not run again", []).append(name)
     for kind, names in kinds.items():
         do = "Run it again under the same name, after a repair if it still fails" if kind.startswith("failed on earlier") else "Repair it and run it again under the same name"
-        lacks.append(f"{kind}: {', '.join(names)}. {do}; it cannot pass, for a reason outside this change: `- Checks: {', '.join(names)}: <why>` "
+        lacks.append(f"{kind}: {', '.join(names)}. {do}; it cannot pass, for a reason outside this change, or no "
+                     f"test ran (`NOT MEASURED` in its output: nothing to repair): `- Checks: {', '.join(names)}: <why>` "
                      f"{place}; renamed, given up or its folder is gone: `- Checks: {', '.join(names)}: <replaced by which, or why it is no longer run>` there")
     touched = git_read.changed_paths(repo, base, "HEAD", "--", *code_state.product_paths(project, repo)) if base else True
     passed = [name for name in runs if name in fresh and runs[name].passed]

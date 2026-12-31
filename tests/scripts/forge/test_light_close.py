@@ -168,7 +168,7 @@ class LightClose(Fixture):
         self.review()
         self.gate("test")
         self.gate("lint", passes=False)
-        self.refused("failed on the code as it stands: lint")
+        self.assertIn("no test ran (`NOT MEASURED` in its output: nothing to repair): `- Checks: lint: <why>`", self.refused("failed on the code as it stands: lint"))
         self.gate("lint")
         self.assertNotIn("before the squash", self.run_it("status")[1])
         self.gate("lint", passes=False)
