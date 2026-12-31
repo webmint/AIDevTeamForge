@@ -9,10 +9,10 @@ Referenced by `/frg:specify` (the request record), `/frg:verify` (Phase 3.5 and 
 ## The Request Record
 
 Where it is kept follows the spec's format, never mixed:
-- **A `**Format**: 2` spec** (that header line; a new spec takes the format of the template in `/frg:specify`): `specs/<KEY|NNN>-*/history.md`; `/frg:specify` creates it in Phase 4. The request is read from exactly two places: the `**Request (verbatim)**` block of the feature's own `specs/<KEY|NNN>-*/research-report.md`, which item 2 then leaves there (not copied), and `history.md`, which holds every other item, a `research/YYYY-MM-DD-<slug>.md` report's block or Topic line included.
+- **A `**Format**: 2` spec** (that header line; a new spec takes the format of the template in `/frg:specify`): `specs/<KEY|NNN>-*/history.md`; `/frg:specify` creates it in Phase 4. The request is read from exactly these places: the `**Request (verbatim)**` block of the feature's own `specs/<KEY|NNN>-*/research-report.md`, which item 2 then leaves there (not copied), and `history.md`, which holds every other item, a `research/YYYY-MM-DD-<slug>.md` report's block or Topic line included; and `ticket.md` in the same directory, when it is there: the ticket the user approved, left there too.
 - **An older spec**: its own `## Request (verbatim)` section, as below.
 
-- **The light path** (`/frg:light`): `## Ticket`, `## Task` and `## Answers` of its `light-plan.md`; an answer to a later question goes under Answers.
+- **The light path** (`/frg:light`): `## Ticket`, `## Task` and `## Answers` of its `light-plan.md`, and `ticket.md` beside it, when it is there; an answer to a later question goes under Answers.
 
 "The request record" means that place. For a spec it holds, each as a quoted or fenced block:
 1. `$ARGUMENTS` exactly as `/frg:specify` received it, unless it is only a path.
@@ -50,7 +50,7 @@ Rules:
 4. **Auditor**: launch one fresh `general-purpose` agent, on a different model from this session where possible (as `_independent-gate.md` → "Model"), with the prompt below and nothing else: not the spec, the plan, the tasks or the review. A subagent runs in this session's directory (the Agent tool has no working-directory parameter). Add only facts to the prompt (`.claude/rules/forge.md` → "Prompts for Agents"). After the prompt block, append:
    - always: `Do not read specs/, .claude/, bugs/, research/ or docs/.`
    - in wrapper mode: `The repository after the change is <absolute Source Root path, from CLAUDE.md's Source Root>; read its code there.`
-5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, then `history.md` without its `/frg:plan HARD GATE` entries: they are design, and would hide what the design left out), and `<DIFF_PATH>` with the absolute diff path:
+5. **Prompt**: substitute `<REQUEST>` with the full request record, appended answers included (Format 2: the report's block, `ticket.md` down to its `#### Scope`, then `history.md` without its `/frg:plan HARD GATE` entries: they are design, and would hide what the design left out), and `<DIFF_PATH>` with the absolute diff path:
 
 ```
 You are an intent-alignment auditor. You have no other context about how this change was produced. Here is the verbatim request this work started from:

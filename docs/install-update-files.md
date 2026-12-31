@@ -224,8 +224,9 @@ All paths are relative to the project root (the wrapper root in wrapper mode). T
 
 | File or folder | Written by | What it is |
 |----------------|------------|------------|
-| `light-plan.md` | `/frg:light` | The light path: the request, facts, your answers, the plan, how far the work is and what became of each finding. With it stand only `research-report.md`, `review.md`, `reviews/accepted.md` and `summary.md` |
+| `light-plan.md` | `/frg:light` | The light path: the request, facts, your answers, the plan, how far the work is and what became of each finding. With it stand only `research-report.md`, `ticket.md`, `review.md`, `reviews/accepted.md` and `summary.md` |
 | `research-report.md` | the agent `scout`, for `/frg:light` or `/frg:research`; `/frg:specify` needs it | What exists in the code for the request, what is missing, what must change and the points it leaves open; `/frg:research` adds the request, the constitution's rules and outside sources |
+| `ticket.md` | `/frg:light`, `/frg:research` | Only for an [unclear request](light-path.md#an-unclear-line): what you approved, each result with its check and its places |
 | `spec.md` | `/frg:specify` | The specification and its status |
 | `history.md` | `/frg:specify`, `/frg:plan`, `/frg:verify` | Your request and your answers, word for word; append-only |
 | `plan.md` | `/frg:plan` | The technical plan |

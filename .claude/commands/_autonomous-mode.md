@@ -55,7 +55,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 | `audit-gate` | `/frg:specify` 0.4; `/frg:research` Phase 1 step 10 | Audit due: STOP 8 |
 | `spec-type` | `/frg:specify` Phase 1.6 | An unsure spec type: choose, record |
 | `ticket` | `.claude/storage-rules.md` → "Feature Directories"; `/frg:research` Phase 1 step 6 | Several ticket keys: `blocked (user gate ticket)` |
-| `task` | `_task-forming.md` section 6 (`/frg:research` Phase 5; `clarify`) | A point that is asked is open: `blocked (user gate task)` |
+| `task` | `_task-forming.md` section 6 (`/frg:research` Phase 5; `/frg:specify` 0.1; `clarify`) | An asked point is open: `blocked (user gate task)` |
 | `scope` | `_task-forming.md` section 6; `.claude/storage-rules.md` → "Feature Size" (`/frg:specify` Phase 4) | Too large: `blocked (user gate scope)` |
 | `existing-spec` | `/frg:research` Phase 1 step 7 | Return `blocked (existing spec …)` |
 | `jira-site` | `/frg:research` Phase 1 step 8 | Several Jira sites, no `JIRA_SITE`: proceed without the issue |
@@ -79,7 +79,7 @@ A point is autonomous only when "When It Applies" holds; then its behaviour is t
 ## Self-Approval at a HARD GATE
 
 The breakdown's HARD GATE self-approves only after its independent gate (`_independent-gate.md`):
-- The gate must run. When its checklist says `**Gate**: off` (or the file is missing), the point is interactive: stop as at a point kept interactive. A breakdown-gate that `_independent-gate.md` skips for a structural spec is not off: the runner checks itself that every copy the plan lists and every Reuse Map row lands in a task, records that in its run report, and self-approves.
+- The gate must run. When its checklist says `**Gate**: off` (or is missing), the point is interactive: stop as at a point kept interactive. A breakdown-gate that `_independent-gate.md` skips for a structural spec is not off: the runner checks itself that every copy the plan lists and every Reuse Map row lands in a task, records that in its run report, and self-approves.
 - The gate's loop ends with no open Critical. A Critical the author `rejected` stays open unless the fresh re-check reviewer (`_independent-gate.md` → "Loop" step 1) accepts the rejection. A Critical still open after the loop, or a finding that Loop step 2 or 5 sends to the HARD GATE as open, is STOP 6 (the conductor parks the spec).
 - Then set the artifact's `**Status**: Approved` (the breakdown: in `tasks/README.md`, with the Edit tool, committed with the breakdown; its task files stay Pending), add `Self-approved (autonomous mode, <date>): <checks performed>; gate <gate> C<n> W<n> N<n>, open Critical: none` under the header, and continue.
 

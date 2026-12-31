@@ -261,9 +261,9 @@ class FormingTheTask(unittest.TestCase):
 
     def test_the_task_is_confirmed_before_anything_is_built_on_it(self):
         self.assertIn("Nothing is planned, specified or divided before the task is confirmed", FORMING)
-        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*No stop of its own\*\*: nothing had to be asked and the way is light.*that yes confirms it")
+        self.assertRegex(section(FORMING, "3. The Retelling and the Way"), r"\*\*No stop of its own\*\*: nothing had to be asked, or only what the approved ticket holds, and the way is light.*that yes confirms it")
         self.assertRegex(section(DOOR, "1. What Is There Already"), r"\*\*Before the full path or a division, the task is confirmed\*\*.*Otherwise form it here.*commit what is changed in the directory and take the recorded \*\*Way\*\*")
-        self.assertRegex(section(LIGHT, "Step 2: Form the Task"), r"Do `_task-forming\.md` to its end.*The way is not light: commit both files, then go there")
+        self.assertRegex(section(LIGHT, "Step 2: Form the Task"), r"(?s)Do `_task-forming\.md` to its end.*The way is not light: commit the files, then go there")
         self.assertRegex(self.command("frg/research.md"), r"The Request block says `confirmed by the user`: go on\. Otherwise do `\.claude/commands/_task-forming\.md`")
 
     def test_an_answer_is_read_for_what_it_says_and_written_down_at_once(self):
@@ -274,6 +274,87 @@ class FormingTheTask(unittest.TestCase):
         self.assertRegex(asking, r"(?s)An option holds one decision.*After two bare agreements: one open question without a recommendation")
         self.assertRegex(asking, r"ask nothing until it has reported.*end your turn until it comes")
         self.assertRegex(section(FORMING, "4. The Record"), r"\*\*When it comes\*\*, each question with its options and each answer; then the retelling.*Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened")
+
+    def test_an_unclear_line_goes_back_to_its_owner_before_the_plan(self):
+        """Measured: with an unclear ticket the scope differed from run to run, also after an answer in the session."""
+        asking = section(FORMING, "2. The Questions")
+        rule = asking.split("**An unclear line**", 1)[1].split("**The order.**", 1)[0]
+        self.assertRegex(section(FORMING, "1. Who Decides What"), r"\*\*Asked\*\*[^\n]*an unclear line \(section 2\)")
+        self.assertRegex(rule, r"in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done")
+        self.assertRegex(rule, r"the lines? of the request that it does not meet.*what becomes of the rest")
+        self.assertRegex(rule, r"None is recommended.*\"Do as you think\" does not answer it")
+        self.assertRegex(rule, r"No reading adds what no line asks for")
+        self.assertRegex(rule, r"cannot decide it.*ready to send.*stop before the plan")
+        self.assertRegex(rule, r"The issue in the tracker changes only on a yes of its own")
+        self.assertRegex(rule, r"under Answers of the light plan.*under `## Questions` of the report.*[Ww]ho gets the answer.*takes the question out")
+        self.assertRegex(asking, r"\"I do not know\": record who decides; an unclear line stops there")
+        self.assertRegex(LIGHT, r'\(section 2\) and commit it')
+        self.assertRegex(LIGHT, r"without the \*\*Request\*\* line")  # judged after the scout only
+        self.assertRegex(LIGHT, r"\*\*A change of what `ticket.md` says\*\*, from Step 3 on, goes there first and is approved anew")
+        for name in ("_independent-gate.md", "_intent-check.md", "frg/specify.md"):
+            with open(os.path.join(REPO, ".claude", "commands", name), encoding="utf-8") as handle:
+                self.assertIn("`ticket.md`", handle.read(), name)
+        # three plans from one approved ticket differed where a line said "described once" and not what the description holds
+        self.assertRegex(rule, r"makes something one, shared or the same without saying what of it is an unclear line too")
+        self.assertRegex(rule, r"the request's own words quoted again settle nothing")
+        # two of three live runs marked a scope option as recommended while two rules spoke of that question
+        self.assertRegex(rule, r"How far the task goes is one whenever the request does not settle it")
+        self.assertRegex(rule, r"\*\*None is recommended\*\*, neither by a mark on an option nor in words, also in the message of a stop")
+        self.assertRegex(asking, r"the recommended one first \(an unclear line has none\)")
+        self.assertRegex(asking, r"First how far the task goes: [^\n]*not settled by the request, it is an unclear line")
+        self.assertRegex(asking, r"\"Do as you think\" answers that one question, never an unclear line")
+        self.assertRegex(section(FORMING, "5. When the Work Is Taken Up Again"), r"unclear line still open is asked first: without its answer nothing goes on")
+        self.assertRegex(self.command("frg/research.md"), r"After a stop at an unclear line name no next command")
+        self.assertRegex(section(LIGHT, "What Holds to the End"), r"Nothing answered under Answers is asked again")
+        self.assertRegex(section(FORMING, "6. Nobody Is There to Answer"), r"An asked point, an unclear line too, stays open: .*`blocked \(user gate task\)`")
+        self.assertRegex(section(LIGHT, "Step 2: Form the Task"), r"Nobody here can decide it: .*\*\*Next\*\*.*stop")
+
+    def test_the_request_is_judged_in_writing_before_anything_is_asked(self):
+        """Three live runs asked the question and then went on without the ticket: a rule in a partial did not reach the step."""
+        form = section(LIGHT, "Step 2: Form the Task")
+        self.assertRegex(form, r"\n1\. Before anything is asked, write the \*\*Request\*\* line")
+        self.assertRegex(form, r"Clear: say nothing of it")
+        for text in (PLAN, FORMING):
+            self.assertRegex(text, r"\*\*Request\*\*: <?clear — <")
+            self.assertRegex(text, r"unclear — <the line, quoted>")
+        self.assertIn("\n**Request**: ", self.command("_research-report.md"))
+
+    def test_an_answer_becomes_an_approved_ticket_before_the_task_is_told_back(self):
+        form = section(LIGHT, "Step 2: Form the Task")
+        call = "python3 scripts/forge/decomposition.py ticket specs/<directory>/ticket.md"
+        self.assertRegex(form, r"\n2\. Unclear: .*" + re.escape(call) + r".*only `ok` ends this, an answer alone does not")
+        self.assertLess(form.index(call), form.index("the retelling"))
+        rule = section(FORMING, "2. The Questions").split("**An unclear line**", 1)[1].split("**The order.**", 1)[0]
+        self.assertRegex(rule, r"After each answer the same test again: a result whose places are not all settled is still unclear")
+        self.assertRegex(rule, r"`ticket\.md` .*by `_ticket-form\.md`.*empty state.*one in a message.*ticket <file> --for owner`.*a message of its own.*full text and the scope table.*\*\*approve\*\* or \*\*change\*\*, none recommended.*approve <file> 1`")
+        self.assertRegex(rule, r"The criteria come from it and go no further")
+        self.assertRegex(rule, r"changed later is approved again")
+
+    def test_the_ticket_of_a_request_has_its_form_in_one_place(self):
+        form = section(self.command("_ticket-form.md"), "The Ticket of a Request")
+        self.assertIn("### 1. Ticket: <title>", form)
+        self.assertIn("| Outcome | Place | State | Proof or answer |", form)
+        self.assertRegex(form, r"[Nn]othing else stands in the file")
+        self.assertRegex(form, r"a row for each result and each place")
+        self.assertNotIn("approved lines", PLAN + FORMING + self.command("_research-report.md"))
+
+    def test_the_plan_does_not_start_while_the_script_refuses(self):
+        self.assertRegex(section(LIGHT, "Step 3: Plan"), r"^\n1\. Write \*\*Files\*\*[^\n]*refuses while the request is not settled: back to Step 2")
+
+    def test_who_checks_and_who_builds_on_the_request_reads_its_ticket(self):
+        self.assertRegex(section(PLAN, "The Check"), r"Ticket, Task and Answers, `ticket\.md` when it is there")
+        asked = next(line for line in self.command("_final-review.md").splitlines() if line.startswith("| `<ASKED>` |"))
+        self.assertEqual(asked.count("`ticket.md`"), 2)
+        self.assertIn("`ticket.md`", next(line for line in self.command("_intent-check.md").splitlines() if line.startswith("- **The light path**")))
+        self.assertIn("    ticket.md ", read(".claude", "storage-rules.md"))
+
+    def test_the_full_path_settles_the_same_ticket_before_the_spec(self):
+        call = "python3 scripts/forge/decomposition.py ticket specs/<directory>/ticket.md"
+        research, specify = self.command("frg/research.md"), self.command("frg/specify.md")
+        self.assertIn(call, section(research, "PHASE 5: Form the Task and Save"))
+        self.assertRegex(research, r"git add specs/<directory>/research-report\.md \[[^\n]*ticket\.md")
+        self.assertLess(specify.index(call), specify.index("### 0.2: Detect Default Branch"))
+        self.assertRegex(specify, r"\*\*Request\*\* line says `unclear`[^\n]*" + re.escape(call) + r"[^\n]*nothing is written before it says `ok`[^\n]*`blocked \(user gate task\)`")
 
     def test_a_struck_point_that_can_hurt_reaches_the_plan(self):
         self.assertRegex(section(FORMING, "2. The Questions"), r"A struck point that can still hurt .* is marked `check in the plan` in the report's Open Points")
@@ -309,7 +390,7 @@ class TheDoor(unittest.TestCase):
         full = section(DOOR, "3. The Full Path")
         self.assertRegex(full, r"no report with a filled `\*\*Request \(verbatim\)\*\*` block \(a light task's has none\): `/frg:research`\. A report: `/frg:specify`")
         research = read(".claude", "commands", "frg", "research.md")
-        self.assertRegex(research, r"its \*\*Way\*\* and \*\*Scope\*\* lines go into the report's header")
+        self.assertRegex(research, r"its \*\*Way\*\*, \*\*Scope\*\* and \*\*Request\*\* lines go into the report's header")
         self.assertRegex(research, r"\*\*Commit\*\* the report, with a `light-plan\.md` that step 7 changed")
 
     def test_other_work_on_the_branch_of_an_unapproved_plan_gets_its_own(self):

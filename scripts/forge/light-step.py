@@ -23,6 +23,10 @@ Usage:
       its `## Files`: one line, exit 0. The squash takes the approved page out of the history: run
       it before.
 
+Both first ask what the plan's head says of the request, `**Request**: clear — <what settles it>` or `unclear — <the line>`.
+A plan with `Open` has to say it; an approved or complete one without the line is older than the line and passes. With
+`unclear`, and whenever the directory has a `ticket.md`, that file has to pass `decomposition.py ticket`, approval included.
+
 `unproven` is what the close still lacks; `wip-commits.py` asks for it before the squash (`status` shows it). No product file may
 be left uncommitted, except the files under **Not mine**: the squash would leave it out. Each finding of `review.md` above Info, Low and
 Suggestion needs a line under the page's "## Findings", those apart that the report lists as older code, follow-ups, fixed since or left by the user; one
@@ -38,7 +42,7 @@ whole paths with commas between them, `(new | changed)`, ` - ` and what changes.
 pattern (`src/**/*.ts`), a choice (`src/{a,b}.ts`) or hold a part not known yet (`<timestamp>_x.sql`). In a wrapper project
 they are written from the workspace or from the source repository.
 
-Exit codes: 0 done; 1 files outside the plan, or a line of it that cannot be read; 2 bad input or git failed. Python 3.9+, standard library only.
+Exit codes: 0 done; 1 files outside the plan, a line of it that cannot be read, or the request not settled (one line on stderr says what to do); 2 bad input or git failed. Python 3.9+, standard library only.
 """
 from __future__ import annotations
 
@@ -54,6 +58,7 @@ from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import git_read  # noqa: E402  (sibling modules; path set above)
 import quality_profile  # noqa: E402
+import decomposition  # noqa: E402
 
 code_state = importlib.import_module("code-state")
 delivered = importlib.import_module("delivered-sizes")
@@ -76,6 +81,8 @@ ID_LIST = re.compile(r"(?i)\bREV-\d+(?:(?:\s*[,/&+]\s*|\s+and\s+)(?:REV-)?\d+)+(
 PART_CHARS = 50000  # one call of Read takes 25,000 tokens
 SHOWN = 20  # names of uncommitted files in a message
 WORD = re.compile(r"(?i)^(?:\*\*)?(final review|code review|after the review|checks)(?:\*\*)?[ \t]*:(?:\*\*)?(.*)$", re.S)
+REQUEST = re.compile(r"(clear|unclear) — (?!<)\S(?:(?!\| *(?:un)?clear —).)*$")
+REQUEST_FORM = "`**Request**: clear — <what settles which kinds, places and layers each result covers>` or `**Request**: unclear — <the line, quoted>`"
 NO_CHECKS = ("ratchet", "pr-ci", "pr-check")  # names that `gate.sh` gets for something else than a check of this code
 FAILS_FIRST = re.compile(r"(?:fix-)?red(?:[-_.]|$)")  # a new test that has to fail before its code is written
 TOKEN_CHARS = 2.5  # measured on such a file: 130,000 characters were 51,000 tokens
@@ -179,6 +186,38 @@ def approved(project: str, directory: str) -> "Tuple[str, str]":
 def not_planned(project: str, directory: str, page: str) -> bool:
     """Whether the page is one from before Step 3: no Files yet, and nobody has approved it."""
     return not (re.search(r"(?m)^## Files(?!\w)", page) or field(page, "Status").startswith(("Approved", "Complete")) or approved(project, directory)[1])
+
+
+def unsettled(project: str, directory: str, page: str) -> str:
+    """What keeps the request from being settled, in one line; "" when nothing does."""
+    status = field(page, "Status")
+    if status.startswith(("Declined", "Full path")):
+        return ""
+    head = re.split(r"(?m)^## ", page, maxsplit=1)[0]
+    said = [line.strip() for line in re.findall(r"(?m)^\*\*Request\*\*:(.*)$", head)]
+    found = REQUEST.match(said[0]) if len(said) == 1 else None
+    if not said and status.startswith(("Approved", "Complete")):
+        kind = ""  # a page from before the line
+    elif not said:
+        return f"{directory}/light-plan.md has no **Request** line -> write under **Status**: {REQUEST_FORM}"
+    elif not found:
+        return f"{directory}/light-plan.md: cannot read the **Request** line -> one such line in the head: {REQUEST_FORM}"
+    else:
+        kind = found.group(1)
+    name = f"{directory}/ticket.md"
+    path = os.path.join(project, name)
+    if not os.path.exists(path):
+        if kind != "unclear" and git_read.try_text(project, "log", "-1", "--format=%h", "-G", r"^\*\*Request\*\*: unclear", "--", f"{directory}/light-plan.md"):
+            return f"{name} is missing -> the request was unclear, an answer alone does not settle it: write the ticket, and have it approved"
+        return f"{name} is missing -> the request is unclear: ask, write the ticket, and approve it" if kind == "unclear" else ""
+    try:
+        faults = decomposition.ticket_faults(path, shown=name)
+    except (OSError, UnicodeDecodeError) as error:
+        return f"cannot read {name}: {type(error).__name__} -> repair the file"
+    if not faults:
+        return ""
+    more = f" (and {len(faults) - 1} more: `python3 scripts/forge/decomposition.py ticket {name}`)" if len(faults) > 1 else ""
+    return f"{name}: {faults[0]}{more}"
 
 
 def in_source(path: str, root: str) -> str:
@@ -581,6 +620,10 @@ def main() -> int:
     try:
         project = os.path.abspath(args.project)
         page = read(os.path.join(project, args.directory.rstrip("/"), "light-plan.md"))
+        refusal = unsettled(project, args.directory.rstrip("/"), page)
+        if refusal:
+            print(f"light-step: {refusal}", file=sys.stderr)
+            return 1
         if args.what == "check":
             return check(project, args.directory.rstrip("/"), page)
         print(write_rules(project, args.directory.rstrip("/"), page, args.step), *unread(page), sep="\n")

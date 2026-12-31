@@ -14,7 +14,7 @@ Read by `/frg:review` and by the light path (`/frg:light`) once the work is buil
 |---|---|---|
 | `<base>` | its PHASE 1 step 6 | the `**Base**:` line, the commit the work started from (after a rebase: the new one) |
 | `<changed>` | the same step | the same command with this `<base>` |
-| `<ASKED>` | `spec.md` | `## Ticket`, `## Task` and `## Answers`, which win over the rest of the plan; `## Out of scope` |
+| `<ASKED>` | `spec.md`; `ticket.md`, when it is there | `## Ticket`, `## Task` and `## Answers`, and `ticket.md`, when it is there, which win over the rest of the plan; `## Out of scope` |
 | `<CRITERIA>` | the spec's acceptance criteria | `## Acceptance criteria`: `- AC-<n> …` |
 | `<PLAN>` | `plan.md`: its decisions, "Runtime", Reuse Map, "Copies and Hubs" | `## Choices` and `## Assumptions`: each design choice with its reason; `copy kept (<count>): <reason>` with the user's answer, or `not a copy: <reason>`; an edit of a hub file with its reason |
 | `<PROOF>` | the levels in the Serves column of the plan's Build Order (`AC-7 (manual)`) | `## Tests`: per criterion its test, or how it is checked by hand and why |

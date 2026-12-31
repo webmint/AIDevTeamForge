@@ -8,6 +8,9 @@
 Printed: the request and the ticket, every line quoted (`> `); under `## Answers` what the user answered, under `## Copies` the
 copies that the plan keeps or calls no copy, and then one sentence that these are settled. A heading without content is left
 out, and without both so is the sentence. The plan's other reasons are never printed: the review is a look from outside.
+With a `ticket.md` in the directory: then `## Ticket the user approved`, the text of that file above its
+`#### Scope`, quoted. A `ticket.md` without a valid approval is left out, stderr says why, and the exit is 1.
+
 Then `## Rules agreed for this change`, the entries of "Business Rules" word for word, without what stands in brackets behind
 a document (but `stays in`). Before them `## Documents from before the change`: documents that the task changed (git, since
 that commit) and that the review reads as they were before it; that one of them does not match the change yet is no finding.
@@ -27,7 +30,7 @@ The rules: "Business Rules" of light-plan.md; on the full path, or without that 
 A heading inside a quotation or a fence is text of the ticket or of an answer, never a place of its own, and so is any other
 heading inside an answer.
 
-Exit 0; 1 when there is no request, one of these headings of the light page stands twice or a fence has no end, or a line
+Exit 0; 1 when there is no request, the ticket has no valid approval, one of these headings of the light page stands twice or a fence has no end, or a line
 under "Business Rules" cannot be read (stderr says what to do); 2 without such a directory.
 """
 import argparse
@@ -37,7 +40,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import git_read  # noqa: E402  (sibling module; path set above)
+import decomposition  # noqa: E402  (sibling modules; path set above)
+import git_read  # noqa: E402
 import quality_profile  # noqa: E402
 import spec_refs  # noqa: E402
 
@@ -255,6 +259,24 @@ def changed_documents(directory, base):
     return lines, ""
 
 
+def approved_ticket(directory):
+    """(the lines of the approved ticket, why they are not there)."""
+    path = os.path.join(directory, "ticket.md")
+    if not os.path.exists(path):
+        return [], ""
+    try:
+        faults = decomposition.ticket_faults(path)
+        if faults:
+            return [], faults[0]
+        with open(path, encoding="utf-8-sig") as handle:
+            text = handle.read()
+    except (OSError, UnicodeDecodeError) as error:
+        return [], f"cannot read it: {type(error).__name__}"
+    ticket = decomposition.File(text, ticket=True)
+    above = ticket.lines[ticket.blocks[1][0]:ticket.notes_start(1)]
+    return [f"> {line}".rstrip() for line in trimmed(above)], ""
+
+
 def gathered(directory):
     """(request, answers, copies, "Business Rules" of the light page) from every file that exists."""
     request, answers, copies, section = light(directory)
@@ -292,7 +314,10 @@ def main():
     settled = [*(["## Answers", *answers, ""] if answers else []), *(["## Copies", *copies, ""] if copies else [])]
     rules, wrong = agreed_rules(directory, section)
     documents, untold = changed_documents(directory, args.base)
+    ticket, unapproved = approved_ticket(directory)
     lines = [*request, *(["", *settled, SETTLED] if settled else [])]
+    if ticket:
+        lines += ["", "## Ticket the user approved", *ticket]
     if documents:
         lines += ["", "## Documents from before the change", *documents]
     if rules:
@@ -310,7 +335,9 @@ def main():
         print(f"review-request: no request in {directory}: neither a light-plan.md with a ticket, nor a **Request (verbatim)** block in research-report.md, "
               "nor `### Request` in history.md", file=sys.stderr)
         return 1
-    return 1 if wrong else 0
+    if unapproved:
+        print(f"review-request: specs/{name}/ticket.md has no valid approval, so the request does not hold it: {unapproved}", file=sys.stderr)
+    return 1 if wrong or unapproved else 0
 
 
 if __name__ == "__main__":

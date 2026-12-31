@@ -11,12 +11,12 @@ Read by `/frg:decompose` (PHASE 1, when `RELATED_WORKSPACES` lists two or more p
 Each `decompose.md` line below is replaced by the rule named after it, in a run these rules apply to:
 - PHASE 2 "Scope": the working tree, for the other parts → "The Look Across Parts".
 - PHASE 3 "Within this workspace" → "Slicing Across Parts".
-- PHASE 3 "End to end": "A leaf whose only outcome is internal … is not a leaf" and "Leaves are never cut by layer", for the agreement leaf and across parts → "Slicing Across Parts", "The Agreement Leaf".
+- PHASE 3 "End to end": "What nobody would see by itself … goes into the first leaf that needs it" and "Leaves are never cut by layer", for the agreement leaf and across parts → "Slicing Across Parts", "The Agreement Leaf".
 - PHASE 3 "Thinnest path first": its first sentence and "there is no foundation-only leaf", for the agreement leaf → "Slicing Across Parts".
 - PHASE 3 "Shape": the counts and subtasks → "Shape and Texts".
-- PHASE 4, the leaf template: "checkable statements", for the agreement and the check → "The Agreement Leaf", "The Check of the Whole Flow"; "Without a parent, `Context:` ends after the intent" → "Shape and Texts".
-- PHASE 5 item 2: "indented under its container" → "Shape and Texts".
-- PHASE 6 "Current State": its `file:line` → "Shape and Texts".
+- `_ticket-form.md`: `Outcome:`, for the agreement and the check → "The Agreement Leaf", "The Check of the Whole Flow"; `Context:` → "Shape and Texts".
+- PHASE 5 "The Tree": "indented under its container" → "Shape and Texts".
+- `_decompose-file.md` "Current State": its `file:line` → "Shape and Texts".
 - PHASE 8: a `<start>` with the key, and its order → "Jira, Next Steps, Resume".
 
 ## The Parts
@@ -44,7 +44,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 - **Only one part, of another workspace**: stop. Name that part and why (the `<role>: <path>:<line>` the look found), and the workspace to run `/frg:decompose` in (`cd <path>`), or, for a part with no path, say that its workspace must be installed first. If the user means this workspace's part too, they run again with an intent that says what this part must do. Nothing is saved.
 - **Two or more parts** (two roles of one repository count as two): the rules below apply. This workspace need not be one of them; it still holds the file and runs the check.
 
-**Under an existing epic**: its children stay in the tree and are not created again (PHASE 3, "Existing children"). An existing child's part is the part whose role starts its summary (`<role>: …`). A child with no such prefix is shown at the review as "part unknown", where the user can assign it; Next Steps lists it under "existing, part unknown", with no command. An existing child whose summary, the roles aside, is the agreement's or the check's fixed summary is that leaf, and no second one is proposed; one in other wording the user catches at the review.
+**Under an existing epic**: its children stay in the tree and are not created again (PHASE 3, "Existing children"). An existing child's part is the part whose role starts its summary (`<role>: …`). A child with no such prefix is shown at the review as "part unknown", where the user can assign it; its tree line ends with `· part: <role>` or `· part unknown`; Next Steps lists it under "existing, part unknown", with no command. An existing child whose summary, the roles aside, is the agreement's or the check's fixed summary is that leaf, and no second one is proposed; one in other wording the user catches at the review.
 
 ## The Look Across Parts
 
@@ -70,7 +70,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 
 - **One per epic**, when two or more parts pass something to each other (calls, events, shared data). None when they do not.
 - **Its fixed summary**: `<role>: the interface between <the roles it covers, separated by commas, the last after "and"> is agreed`.
-- **Its `Outcome:`** is one `- ` item per boundary. In words, what must be agreed: each boundary between two parts (which part gives what to which), and for each, the calls or events, the data, the configuration and secrets each side needs, and who owns each. No shapes and no fields: those are the agreement's own work. "No design" (PHASE 4) stays.
+- **Its `Outcome:`** is one `- ` item per boundary. In words, what must be agreed: each boundary between two parts (which part gives what to which), and for each, the calls or events, the data, the configuration and secrets each side needs, and who owns each. No shapes and no fields: those are the agreement's own work. "No design" (`_ticket-form.md`) stays. Its `Check:`: the owner of each side has accepted the text that stands in the issue.
 - **Its `Out of scope:`** says that building any of it belongs to the parts' own leaves.
 - **It blocks every leaf that uses an interface it covers**, not only each part's first leaf: a leaf that does not name it in `Depends on:` never sees it. It comes first in every `Depends on:` that names it, so it is never past the five issues that are read at a start.
 - **Where it starts**: in the workspace of the part that provides most of the interfaces (usually the back end); its role prefix names that part. The user can move it at the review.
@@ -80,16 +80,16 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 ## The Check of the Whole Flow
 
 - When the tree has leaves in two or more parts: a last leaf with the fixed summary `<role>: the whole flow works on the shared environment`, `<role>` being this workspace's role. It depends on every other leaf.
-- **Its `Outcome:`** is one `- ` item per capability, its user-visible outcome, checkable on the shared environment.
+- **Its `Outcome:`** is one `- ` item per capability, its user-visible outcome; its `Check:` says how that is seen on the shared environment.
 
 ## Shape and Texts
 
 - **Shape**: without a parent, always an epic, whatever the number of leaves: the check needs a container shared by all parts, and no part's ticket can hold the others. Leaves are tickets directly under the epic; this run makes no subtasks. A part's ticket can later get subtasks from `/frg:decompose <KEY>` run in that part's workspace.
 - **The summary** of every new leaf starts with its part's role: `<role>: <outcome>` (`backend API: a signed-in user's identity is returned to the front end`).
 - **`Context:`** of a part's leaf: `<one line on the whole intent>; part of <the epic's title>; capability: <its user-visible outcome>`. The agreement and the check end after `part of <the epic's title>`. The epic's title appears with or without a parent.
-- **The templates are otherwise unchanged.**
+- **The templates are otherwise unchanged.** A place in a scope table names its part.
 - **The review** (PHASE 5) shows the tree under the epic, grouped by capability (a line `Capability: <its user-visible outcome>` above that capability's leaves), each line as PHASE 5 writes it (the title already starts with the role); the agreement first, the check last, existing children with their part or "part unknown". Grouping is in the file and the console only; the tracker has no container per capability.
-- **Current State** cites `<role>: <path>:<line>`, since paths in different parts can be the same.
+- **Current State** and the notes of an issue cite `<role>: <path>:<line>`, since paths in different parts can be the same.
 - **The file**: the header gains `**Parts**:`, then one `- ` item per part, in the list's order: `<role> — <path | none> — <ref and commit read | working tree | no look>`. The tree is as reviewed.
 
 ## Jira, Next Steps, Resume

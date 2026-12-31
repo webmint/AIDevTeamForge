@@ -1,5 +1,5 @@
 {
-  "version": "1.89.0",
+  "version": "1.90.0",
   "description": "Manifest for AIDevTeamForge update system",
   "templateOwned": {
     "description": "Files 100% owned by the template — overwritten on update. A file whose content differs from the checksum recorded at install/update time (.claude/template-checksums) is a local edit: update.sh backs it up to .claude/.update-backup/<from>-to-<to>-<timestamp>/ before overwriting. Forge ships its own scripts and hooks only under scripts/forge/ and .claude/hooks/forge/; everything else under scripts/ and .claude/hooks/, and every other file in .claude/rules/, belongs to the project.",
@@ -53,8 +53,11 @@
       ".claude/commands/_specify-checks.md",
       ".claude/commands/_test-rules.md",
       ".claude/commands/_verify-issues.md",
+      ".claude/commands/_decompose-file.md",
       ".claude/commands/_decompose-parts.md",
+      ".claude/commands/_decompose-reader.md",
       ".claude/commands/_decompose-tracker.md",
+      ".claude/commands/_ticket-form.md",
       ".claude/commands/_approval.md",
       ".claude/commands/_fix-change.md",
       ".claude/commands/_fix-docs.md",

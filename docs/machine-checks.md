@@ -22,13 +22,14 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
-| `light-step.py` | A light task touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; in a wrapper project the wrapper's documents too; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
+| `light-step.py` | A light task has a clear request or your approved ticket before its plan, touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; in a wrapper project the wrapper's documents too; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
 | `quality_profile.py` | The project binding file is valid | `/frg:setup-wizard`, `/frg:constitute`, `/frg:onboard`; prints search scopes for many commands | Lists problems |
 | `spec_lint.py` | Spec structure, spec hash, plan labels, reuse wording, reader's version | `/frg:specify`, spec-gate, `/frg:plan`, plan-gate, breakdown-gate, approvals | Blocking findings must be fixed |
 | `spec_paths.py` | Gives the spec-gate reviewer the files the spec cites | Spec-gate, before the reviewer | Informational |
 | `verify_citations.py` | Every reviewer finding quotes real code | Spec-gate, after each review round | Finding goes back to the reviewer, then "unverified" |
+| `decomposition.py` | Each ticket of a divided request has every section and the user's approval of exactly this text | `/frg:decompose`, before the reader, before the tree is shown, before each issue is created | Names each fault; a ticket with one is not created |
 | `audit-gate.py` | No new feature spec while an audit is due or its blocking findings are open | `/frg:light`, `/frg:research` and `/frg:specify` start; `/frg:audit` triage | User decides; autonomous mode stops |
 | `audit-register.py` | Audit findings are kept once across audits and developers; only new code can block, old code is counted as debt | `/frg:audit` (broad mode) | Information: closed findings drop out; severity never changes |
 | `ratchet.py` | Counted problems (duplication, suppressions) never grow; copies are decided | `/frg:review`, `/frg:verify`, `/frg:finalize`, `/frg:audit`, `/frg:plan`, task review, implementers | A `GREW` line or an undecided copy is Critical; `ABOVE BASELINE` is a Warning to look at; `NOT MEASURED` is no finding |
@@ -334,6 +335,25 @@ After every review round, `verify_citations.py report` checks the reviewer's rep
 
 Source: `scripts/forge/spec_paths.py`, `scripts/forge/verify_citations.py`, `scripts/forge/spec_refs.py`; `.claude/commands/_independent-gate.md`
 
+### decomposition.py
+
+Checks the file of [`/frg:decompose`](other-commands.md#frgdecompose-divide-a-large-request-into-parts) and holds your approval of each ticket.
+
+| Call | What it does |
+|------|--------------|
+| `check <file> --for reader` | The section "Added by the session" with your answer, the tree against the tickets, and every section of each ticket; each result has its `Check:` |
+| `check <file> --for owner [<n>]` | The same (with a number for that ticket only), and the scope table and the reader's findings: a place that is there already has its `file:line`, one that is not done has your answer |
+| `check <file> --for create [<n>]` | The same, and a valid approval; with a number for that ticket and the containers above it. What it depends on is created or approved too |
+| `approve <file> <n>` | Writes the date and a checksum of the ticket's heading and sections, when `check` finds nothing |
+| `ticket <file> [--for owner]` | The `ticket.md` of an [unclear request](light-path.md#an-unclear-line): the sections, the scope table and a valid approval; with `--for owner` without the approval. `approve <file> 1` approves it |
+| `status <file>` | One line for each ticket: existing, created, approved, changed since the approval, not approved |
+
+An edit of the text makes the approval invalid; the notes below a ticket and its line in the tree, with the order, are not covered. In a `ticket.md` the scope table is covered too, and a check that is still open stops the approval. Of a ticket that has its key in the tree nothing is asked any more. Exit 0 with `ok`, 1 with one line for each fault, 2 for a wrong call or a file that cannot be read or written. It cannot tell who gave the approval, or whether the text was read.
+
+`light-step.py` asks for the same: in a light plan that is still `Open`, `rules` refuses while the head has no **Request** line, or says `unclear` and `ticket.md` is missing, has a fault or is not approved (a `ticket.md` that is there is checked whatever the line says, and a line that was committed as `unclear` once keeps asking for it); `check` does so while building. A plan approved before 1.90.0 has no such line and passes. `/frg:specify` runs `ticket` before it writes, when the report says `unclear` or the file is there.
+
+Source: `scripts/forge/decomposition.py`; `.claude/commands/frg/decompose.md`, `.claude/commands/_task-forming.md`
+
 ### audit-gate.py
 
 The audit gate stops new feature work from piling up on top of unaddressed structural problems. Its state is computed from git history each time, never stored. When it blocks, why, and what the user may do are in [other commands](other-commands.md#the-audit-gate); the keys are in [setup and configuration](setup-and-configuration.md#6-the-quality-profile).
@@ -453,7 +473,7 @@ Source: `scripts/forge/project-docs.py`, `.claude/commands/_project-docs.md`
 
 ### review-request.py
 
-Prints what the [independent review](autonomous-mode.md#the-independent-review) gets before a push: the request and the ticket, quoted; your answers; the copies that the plan keeps or calls no copy; and, when there are any, one sentence that answers and copies are settled. It also prints the business rules agreed for the change, word for word (from the light plan, or the spec on the full path), and names the documents the task changed that the review reads as they were before it. It reads each only from the place Forge writes it to (`light-plan.md`, `research-report.md`, `history.md`, `plan.md`). A heading or an answer inside a pasted ticket stays the ticket's. When it cannot tell, it says which file to put right.
+Prints what the [independent review](autonomous-mode.md#the-independent-review) gets before a push: the request and the ticket, quoted; your answers; the copies that the plan keeps or calls no copy; and, when there are any, one sentence that answers and copies are settled. It also prints the business rules agreed for the change, word for word (from the light plan, or the spec on the full path), and names the documents the task changed that the review reads as they were before it. It reads each only from the place Forge writes it to (`light-plan.md`, `ticket.md`, `research-report.md`, `history.md`, `plan.md`). The `ticket.md` of a light task goes along without its table, under a heading of its own; one without a valid approval is named as missing. A heading or an answer inside a pasted ticket stays the ticket's. When it cannot tell, it says which file to put right.
 
 Source: `scripts/forge/review-request.py`
 

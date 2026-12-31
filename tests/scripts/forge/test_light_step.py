@@ -154,7 +154,7 @@ class LightStep(unittest.TestCase):
         self.assertIn("beside the plan, not counted: docs/b.md\n", done.stdout)
 
     def test_before_the_plan_is_written_nothing_is_wrong(self):
-        page = "# a\n**Status**: Open\n\n## Ticket\n> words\n"
+        page = "# a\n**Status**: Open\n**Request**: clear — the ticket names every page\n\n## Ticket\n> words\n"
         self.write("specs/001-a/light-plan.md", page)
         call = lambda *args: subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), *args, "--project", self.root], capture_output=True, text=True)
         done = call("check", "specs/001-a")
@@ -301,6 +301,71 @@ class LightStep(unittest.TestCase):
 
     def test_without_an_approval_in_git_it_says_what_it_compared_with(self):
         self.assertIn("no approved plan is committed: compared with the page as it stands", self.run_it("check", "specs/001-a").stdout)
+
+    def test_an_open_plan_says_whether_the_request_is_clear(self):
+        head = "# a\n**Status**: {status}\n{line}\n## Ticket\n> words, unclear or not\n> **Request**: clear — x\n\n## Task\n> unclear — too\n"
+        self.write("scripts/forge/rules-for.py", "print('## 2 General')\n")
+        for name in ("_test-rules.md", "_implement-pipeline.md", "_plan-checks.md"):
+            self.write(f".claude/commands/{name}", "x\n")
+
+        def calls(line, status="Open", eol="\n"):
+            self.write("specs/001-a/light-plan.md", head.format(status=status, line=line).replace("\n", eol))
+            found = []
+            for what in ("rules", "check"):
+                done = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "light-step.py"), what, "specs/001-a", "--project", self.root],
+                                      capture_output=True, text=True)
+                self.assertNotIn("Traceback", done.stderr)
+                found.append((done.returncode, done.stderr))
+            self.assertEqual(found[0][0], found[1][0], found)
+            return found[0]
+
+        def refused(wanted, line, **more):
+            code, said = calls(line, **more)
+            self.assertEqual((code, said.count("\n")), (1, 1), said)
+            self.assertRegex(said, wanted)
+
+        clear, unclear = "**Request**: clear — the ticket names every page\n", '**Request**: unclear — "added once"\n'
+        for eol in ("\n", "\r\n"):
+            self.assertEqual(calls(clear, eol=eol)[0], 0)
+        refused(r"no \*\*Request\*\* line.*write under \*\*Status\*\*: `\*\*Request\*\*: clear", "")
+        refused(r"no \*\*Request\*\* line", "", status="")
+        for line in ("**Request**:\n", "**Request**: clear\n", "**Request**: clear - x\n", "**Request**: maybe — x\n",
+                     "**Request**: clear — <what settles it>\n", clear + unclear):
+            for status in ("Open", "Approved by user (2026-01-01)"):
+                with self.subTest(line=line, status=status):
+                    code, said = calls(line, status=status)
+                    if status == "Open":
+                        self.assertEqual(code, 1, said)
+                    self.assertIn("**Request**", said)
+        for status in ("Approved by user (2026-01-01)", "Complete", "Declined (2026-01-01): no", "Full path (2026-01-01)"):
+            self.assertNotIn("**Request**", calls("", status=status)[1])
+        refused("specs/001-a/ticket.md is missing", unclear)
+        self.assertEqual(calls(clear)[0], 0)
+        # a live run answered the question, rewrote the line to clear and planned without a ticket
+        calls(unclear)
+        self.git(self.root, "add", "specs/001-a/light-plan.md")
+        self.git(self.root, "commit", "-q", "-m", "asked")
+        refused("specs/001-a/ticket.md is missing -> the request was unclear, an answer alone does not settle it", clear)
+        refused("the request was unclear", "", status="Approved by user (2026-01-01)")  # the line taken out
+        ticket = ("### 1. Ticket: x\n\nContext: c\nOutcome: it works. Check: it is seen\nStays separate: —\nAlready true: —\nDecided: —\n"
+                  "Out of scope: —\nDepends on: —\nOpen questions: —\n\n#### Scope\n\n| Outcome | Place | State | Proof or answer |\n|---|---|---|---|\n| 1 | page | do | |\n")
+        self.write("specs/001-a/ticket.md", ticket)
+        for status in ("Open", "Approved by user (2026-01-01)", "Complete"):
+            refused(r"specs/001-a/ticket.md: ticket: not approved.*approve specs/001-a/ticket.md 1", unclear, status=status)
+        subprocess.run([sys.executable, os.path.join(REPO, "scripts", "forge", "decomposition.py"), "approve", "specs/001-a/ticket.md", "1"],
+                       cwd=self.root, check=True, capture_output=True)
+        for status in ("Open", "Approved by user (2026-01-01)"):
+            code, said = calls(unclear, status=status)
+            self.assertNotIn("ticket", said)
+            self.assertNotIn("**Request**", said)
+        self.assertEqual(calls(unclear)[0], 0)
+        with open(os.path.join(self.root, "specs/001-a/ticket.md"), encoding="utf-8") as handle:
+            approved = handle.read()
+        self.write("specs/001-a/ticket.md", approved.replace("it works", "it half works"))
+        for line in (unclear, clear):  # the line rewritten to clear does not take the check of the file away
+            refused("changed since the approval", line)
+        self.write("specs/001-a/ticket.md", approved.replace("Context: c\n", ""))
+        refused(r"ticket, Context: missing.*and 1 more: `python3 scripts/forge/decomposition.py ticket specs/001-a/ticket.md`", unclear)
 
     def test_bad_input_is_said(self):
         done = self.run_it("check", "specs/001-a", base="nothing")

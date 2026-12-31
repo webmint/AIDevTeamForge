@@ -141,7 +141,7 @@ Every Forge command has points where, run by hand, it would stop and ask you. In
 |-------|---------|-------------------|
 | Spec approval and plan approval | `blocked (user gate specify)`, `blocked (user gate plan)` | You approve every spec and plan (next section) |
 | Several ticket keys in one request (a remediation request takes the first issue it names) | `blocked (user gate ticket)` | One feature has exactly one ticket; only you know which |
-| The request, recorded decisions and planning sources leave open what you would be asked: intent, or what is costly to get wrong | `blocked (user gate task)` | These points are yours. A task run asks you at once and goes on; a roadmap run parks the item with its questions |
+| The request, recorded decisions and planning sources leave open what you would be asked: intent, or what is costly to get wrong; or a line of the request can be met in different ways | `blocked (user gate task)` | These points are yours. A task run asks you at once and goes on; a roadmap run parks the item with its questions |
 | The work is very large, or a size signal fired, and no choice is recorded | `blocked (user gate scope)` | Dividing a feature or keeping it whole is your call |
 | A boundary test needs a dev dependency that neither the plan nor the package has | `blocked (user gate breakdown)` | A new dependency is your decision |
 | A same-ticket research report that is uncommitted or changed | `blocked (user gate research-save)` | Only you know whether it may be overwritten |
@@ -240,7 +240,7 @@ A blocker confined to one feature **parks** it: the conductor adds a row to the 
 
 A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command, and every open pull request.
 
-When the work is too large and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you accept the parts, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
+When the work is too large and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you have accepted the parts and approved each ticket, or let it wait for a named decision, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
 
 Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes")
 

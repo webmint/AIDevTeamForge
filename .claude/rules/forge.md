@@ -15,6 +15,7 @@ The full path: `/frg:setup-wizard` → `/frg:constitute` (once each) → `/frg:o
 - Spec approval → before `/frg:plan` can run
 - Plan approval → before `/frg:breakdown` can run
 - Task breakdown approval → before `/frg:implement` can start
+- Approval of each ticket by itself → before `/frg:decompose` creates it
 - Acceptance criteria → verified in `/frg:verify`, which also checks the change against the user's verbatim request (`.claude/commands/_intent-check.md`): only the user's answer excludes a surface the request describes
 
 ### Independent Gates (run before each HARD GATE)
@@ -73,7 +74,7 @@ When a Forge command gives an agent's prompt, fill it as written: its fixed text
 
 ## Artifact Storage
 
-Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; the light path: `light-plan.md`, `research-report.md`, `review.md`, `summary.md`; the full path: `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs in `docs/` (`overview.md`, `architecture.md`, `api/`, `guides/`, and one document per area where its code lies in the source tree, see `.claude/commands/_project-docs.md`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside the Source Root that `CLAUDE.md` names.
+Features live in `specs/<KEY|NNN>-kebab-name/` (`<KEY|NNN>`: the ticket key, or a number when there is none; the light path: `light-plan.md`, `research-report.md`, `review.md`, `summary.md`; on both paths `ticket.md` for an unclear request; the full path: `research-report.md`, `spec.md`, `history.md` (Format 2 specs: the request and the user's answers), `plan.md`, optional `research.md`, `data-model.md`, `contracts.md`, `tasks/` with `README.md` and `NNN-short-title.md`, `reviews/`, `review.md`, `verification.md`, `summary.md`, `gates/`, `escapes.md`); docs in `docs/` (`overview.md`, `architecture.md`, `api/`, `guides/`, and one document per area where its code lies in the source tree, see `.claude/commands/_project-docs.md`). Full conventions: `.claude/storage-rules.md`. **Wrapper mode**: all artifacts (`specs/`, `docs/`, `constitution.md`) live in the wrapper root, NOT inside the Source Root that `CLAUDE.md` names.
 
 ## Session Continuity
 

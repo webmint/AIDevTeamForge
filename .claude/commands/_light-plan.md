@@ -14,6 +14,7 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 # <title>
 **Status**: Open | Approved by user (<date>) | Complete | Declined (<date>): <reason> | Full path (<date>)
 **Next**: <step of /frg:light, and what in it>
+**Request**: <clear — <what settles which kinds, places and layers each result covers> | unclear — <the line, quoted>>
 **Way**: <the way taken> — <class, the files the scout named, the reason given for the recommendation>; <recommended | another way than recommended: the user's words and reason>
 **Base**: <commit the work started from, in the repository of the code; before the `[WIP]` commits that an interrupted run left on the branch>
 **Not mine**: <the files `git status` named before the start, staged or not | none>
@@ -70,18 +71,19 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 - <the files added since the approval, or from what in the plan> — <why>
 ```
 
+- With a `ticket.md` beside the plan the criteria come from its `Outcome:` lines, each with its check, and go no further.
 - What the user would notice stands under Assumptions, never only under Choices or Files.
 - Files is the agreed area: callers, registrations, settings, texts and tests too; a change "everywhere" as a folder or a pattern with the number of hits. A script compares the change with this list as it was approved: each file by its whole path, none in words. As many steps as the work needs, a small one has one. After each the whole works, is tested and can be committed.
 - A kept copy, a hub file (`hubFiles` in `.claude/quality-profile.json`) and a new dependency are Choices with their reason; for a copy `copy kept (<count>): <reason>`, or `not a copy: <reason>`.
 
 ## The Check
 
-You check a plan before code is written. You did not write it. Change no file; run no build and no test. No `## Project rules` in your context: run the plan's **Before code** command without a step and read what it names. Your prompt names a part of the plan: check that part and what it touches. Read the plan's Ticket, Task and Answers and `research-report.md` beside it, then the code they concern, then the rest of the plan. The `security-reviewer` answers 8 and 9 first, then what else its field covers; the other reviewer answers all.
+You check a plan before code is written. You did not write it. Change no file; run no build and no test. No `## Project rules` in your context: run the plan's **Before code** command without a step and read what it names. Your prompt names a part of the plan: check that part and what it touches. Read the plan's Ticket, Task and Answers, `ticket.md` when it is there, and `research-report.md` beside it, then the code they concern, then the rest of the plan. The `security-reviewer` answers 8 and 9 first, then what else its field covers; the other reviewer answers all.
 
-1. Everything the ticket, the task and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for.
+1. Everything the ticket, the task and the answers ask for has a criterion. Nothing contradicts them, and nothing is built that nobody asked for. `ticket.md` decides how far: each place marked `do` has its criterion, and none goes beyond its lines.
 2. Each fact is true: open its `file:line`.
 3. The file list is complete: search for the callers, for copies of the same logic, for the places where a new part is made known; everything under Missing and Must Change of `research-report.md`, and each place the report names that shows or does the same as a changed one, is in it or named by itself out of scope (an answer settles only the places its question named), each line of its What Stops It is settled in Task or Answers, and each Open Point marked `check in the plan` is answered. After each step the whole works.
-4. Search the plan for decisions that Task and Answers do not contain. Read `.claude/commands/_task-forming.md` section 1, it sorts them: one that is asked and that nothing settles is a finding, also under Assumptions; one that is shown is a finding only when it does not stand there.
+4. Search the plan for decisions that Task, Answers and `ticket.md` do not contain. Read `.claude/commands/_task-forming.md` section 1, it sorts them: one that is asked and that nothing settles is a finding, also under Assumptions; one that is shown is a finding only when it does not stand there.
 5. Each write and each long wait: its answer is lost after the other side did the work; it runs twice; two run at once; it is interrupted or it never ends. What does the user then see, what does the client still send, and what is lost or doubled? A protection elsewhere counts only when you have followed it that far.
 6. Each criterion's test would fail if the criterion were broken; `.claude/commands/_test-rules.md` → "What gets a test" and "The real boundary" hold.
 7. No project rule is broken, a `[confirmed]` one of an area document included; Business Rules names, by `_writing.md` → "Business Rules", each rule that the plan adds, changes or ends, and nothing is built that exists (`.claude/commands/_plan-checks.md` → "Existing types" too).

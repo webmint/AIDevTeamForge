@@ -20,13 +20,16 @@ audits/
   register/debt-<hash>.md              # Old-code debt of one source file (counts per audit); never blocks
 
 decompositions/
-  YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed
+  YYYY-MM-DD-[slug].md                 # A large intent as a tree of tickets (/frg:decompose) — dated, not auto-committed;
+                                       # what the session added, and below each ticket its scope table, the reader's findings
+                                       # and the user's approval (written by scripts/forge/decomposition.py), never sent on
   YYYY-MM-DD-evaluation.md             # Sizes and likely paths of a backlog (/frg:evaluate) — dated, not auto-committed
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
-    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only research-report.md, review.md, reviews/ and summary.md
+    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only research-report.md, ticket.md, review.md, reviews/ and summary.md
     research-report.md             # What the code says about the request, by the agent scout (/frg:light, /frg:research)
+    ticket.md                      # Only for an unclear request: what the user approved, each result with its check and its places (`_ticket-form.md`; /frg:light, /frg:research)
     spec.md                        # Feature specification (/frg:specify)
     history.md                     # Request and the user's answers, word for word (Format 2 specs; /frg:specify, /frg:verify); append-only
     plan.md                        # Technical implementation plan (/frg:plan)
@@ -101,9 +104,9 @@ The thresholds are constants in `scripts/forge/spec_lint.py`. The script counts 
 - **Recording the answer**: the options as offered, then the user's answer in the user's words, as a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record").
 - **The record** is one line, in the header of the spec or the light plan, or of the report while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
   - `**Scope**: whole, <reason>`: the request goes on.
-  - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts.
+  - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts and each ticket is approved or waits for a named decision.
   - `**Scope**: part 1 of <m>`: from before 1.82.0, also when that report's "Split" section holds the answer; the part goes on.
-- **"Divide"** decides nothing yet. `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
+- **"Divide"** decides nothing yet. `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted, each ticket approved or waiting for a named decision: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
 - **A divided item is finished here; its parts are the work.** No command goes on with it: name the file and its parts, and stop (an autonomous runner returns `blocked (divided: <file>)`). A request for one of its parts is that part's own work. Only the user takes a division back: the line then says `whole`.
 
 ## Task File Format
@@ -236,7 +239,7 @@ Run a wave with `/frg:implement W1`. The batch gate (full build + full test suit
 /frg:report-bug   → creates bugs/NNN-description.md
 /frg:fix      → updates bugs/NNN-description.md status to Fixed (each bug file it was given)
 /frg:audit    → creates audits/YYYY-MM-DD-audit.md (dated, not overwritten; standalone, not in workflow chain); broad mode updates audits/register/
-/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed); with a tracker, creates issues and their links after confirmation
+/frg:decompose    → creates decompositions/YYYY-MM-DD-<slug>.md (not committed); each ticket approved by itself; with a tracker, creates the issues and their links after confirmation
 /frg:evaluate     → creates decompositions/YYYY-MM-DD-evaluation.md (not committed; standalone, not in workflow chain); changes nothing in the tracker
 /frg:conduct  → autonomous mode only: runs the commands above as subagents; keeps the local ledger .claude/delivery-status.md (never committed); each runner writes specs/<KEY|NNN>-name/runs/<phase>.md
 ```
