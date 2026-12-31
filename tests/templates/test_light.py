@@ -288,6 +288,9 @@ class FormingTheTask(unittest.TestCase):
         self.assertRegex(rule, r"The issue in the tracker changes only on a yes of its own")
         self.assertRegex(rule, r"under Answers of the light plan.*under `## Questions` of the report.*[Ww]ho gets the answer.*takes the question out")
         self.assertRegex(asking, r"\"I do not know\": record who decides; an unclear line stops there")
+        # three plans from one approved ticket differed where a line said "described once" and not what the description holds
+        self.assertRegex(rule, r"makes something one, shared or the same without saying what of it is an unclear line too")
+        self.assertRegex(rule, r"the request's own words quoted again settle nothing")
         # two of three live runs marked a scope option as recommended while two rules spoke of that question
         self.assertRegex(rule, r"How far the task goes is one whenever the request does not settle it")
         self.assertRegex(rule, r"\*\*None is recommended\*\*, neither by a mark on an option nor in words, also in the message of a stop")

@@ -145,6 +145,11 @@ class TheReader(unittest.TestCase):
         self.assertRegex(self.PHASE, r"No second round; a leaf that is new after it is read once")
         self.assertIn("<fixed: how | asked: the answer | not true: file:line | left: reason>", FILE)
 
+    def test_what_is_made_one_says_what_it_holds(self):
+        """Three plans from one approved ticket differed where a line said "described once" and nothing more."""
+        self.assertRegex(read(COMMANDS, "_ticket-form.md"), r"makes something one, shared or the same says what it holds, part by part; a part left as it is stands under `Stays separate:`")
+        self.assertRegex(section(READER, "## The Check"), r"calls one, shared or the same, does it say what of it\?")
+
     def test_it_checks_what_two_blind_runs_found(self):
         points = re.findall(r"(?m)^\d\. \*\*([^*]+)\*\*", section(READER, "## The Check"))
         self.assertEqual(points, ["Statements about the code.", "Outcome.", "Scope.", "A leaf of its own.", "Agreement.", "Not the user's."])

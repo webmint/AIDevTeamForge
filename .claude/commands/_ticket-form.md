@@ -23,7 +23,7 @@ Depends on: <other leaves; outside work>
 Open questions: <what the requester or the client must decide; not questions for the developer>
 ```
 
-- **`Outcome:`** Two people who both meet a line deliver the same. "All", "every", "the same" and a number name their members. A check says how somebody sees the result, never how it is built; nobody can say it yet: `Check: open, <who> decides`, and the ticket waits. The lines are not acceptance criteria: those are the plan's or the spec's.
+- **`Outcome:`** Two people who both meet a line deliver the same. "All", "every", "the same" and a number name their members. A line that makes something one, shared or the same says what it holds, part by part; a part left as it is stands under `Stays separate:`. A check says how somebody sees the result, never how it is built; nobody can say it yet: `Check: open, <who> decides`, and the ticket waits. The lines are not acceptance criteria: those are the plan's or the spec's.
 - **A promise about later work** (one more of a kind will be easy to add): which kinds and layers it covers is the user's to say, and the line names them; the check counts the places that a new one touches, and that number is yours to set.
 - **`Already true:`** holds only what you have opened in the code. The `file:line` stands under Current State of the decomposition file, Facts of the light plan or the report of the full path, never in the ticket.
 
