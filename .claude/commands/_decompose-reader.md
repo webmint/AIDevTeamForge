@@ -8,7 +8,7 @@ Read by the agent that `/frg:decompose` PHASE 4 starts before the user sees the 
 
 ## Sources
 
-- **The tree**: the file your prompt names. The user's words are its intent, its **Answers**, the **Owner's answer** and, with a `**From**` line, the ticket and the answers in that directory (`light-plan.md`, `research-report.md`, `history.md`). All the rest was written by the session. The form of a leaf: `.claude/commands/_ticket-form.md`.
+- **The tree**: the file your prompt names. The user's words are its intent, its **Answers**, the **Owner's answer** and, with a `**From**` line, the ticket and the answers in that directory (`light-plan.md`, `ticket.md`, `research-report.md`, `history.md`). All the rest was written by the session. The form of a leaf: `.claude/commands/_ticket-form.md`.
 - **The issues it names by key**, read as your prompt says.
 - **The code** at the place your prompt names. With a `**Parts**` header: each part at the path and the ref written there (`git show <ref>:./<path>`), never another working tree.
 - **The project's rules**: `constitution.md` and `docs/`.

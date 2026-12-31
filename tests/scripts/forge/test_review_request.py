@@ -398,6 +398,30 @@ class ReviewRequest(unittest.TestCase):
             self.assertNotIn(sign, done.stdout)
         self.assertRegex(copies, r"What stands under `## Answers` and `## Copies` of this request is settled: .*\n$")
 
+    def test_the_approved_ticket_comes_whole_above_the_scope_table(self):
+        ticket = ("### 1. Ticket: totals\n\nContext: c\nOutcome: the total is shown. Check: it is on the page\nStays separate: the old report\n"
+                  "Already true: —\nDecided: —\nOut of scope: —\nDepends on: —\nOpen questions: —\n\n#### Scope\n\n"
+                  "| Outcome | Place | State | Proof or answer |\n|---|---|---|---|\n| 1 | the secret page | do | |\n")
+        plain = self.run_it(light_plan=LIGHT)[0]
+        self.assertNotIn("## Ticket the user approved", plain.stdout)
+        done = self.run_it(ticket=ticket)[0]
+        self.assertEqual(done.returncode, 1)
+        self.assertRegex(done.stderr, r"ticket.md has no valid approval, so the request does not hold it: .*not approved")
+        self.assertEqual(done.stdout, plain.stdout)
+        approve = [sys.executable, os.path.join(REPO, "scripts", "forge", "decomposition.py"), "approve", os.path.join(self.top, "ticket.md"), "1"]
+        subprocess.run(approve, check=True, capture_output=True)
+        done = self.run_it()[0]
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        wanted = ticket.split("\n\n#### Scope")[0].split("\n")
+        self.assertIn("\n## Ticket the user approved\n" + "".join(f"> {line}".rstrip() + "\n" for line in wanted), done.stdout)
+        self.assertNotIn("secret page", done.stdout)
+        self.assertNotIn("**Approved**", done.stdout)
+        with open(os.path.join(self.top, "ticket.md"), encoding="utf-8") as handle:
+            approved = handle.read()
+        done = self.run_it(ticket=approved.replace("the old report", "nothing"))[0]
+        self.assertEqual((done.returncode, "## Ticket the user approved" in done.stdout), (1, False))
+        self.assertIn("changed since the approval", done.stderr)
+
     def test_earlier_answers_of_the_record_come_on_the_light_path_too(self):
         _, request, answers, _ = self.run_it(light_plan=LIGHT, history=HISTORY)
         self.assertIn("A: keep them", answers)

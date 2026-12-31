@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The form of the tickets of a decomposition file and the owner's approval of each (`/frg:decompose`, Forge-owned).
+"""The form of tickets and the owner's approval of each: of a decomposition file (`/frg:decompose`) and of the one ticket
+of a task, `specs/<directory>/ticket.md` (`/frg:light`, `/frg:specify`). Forge-owned.
 
 Usage:
   python3 scripts/forge/decomposition.py check <file> --for reader
@@ -12,8 +13,14 @@ Usage:
   python3 scripts/forge/decomposition.py approve <file> <n>
       Refuses as `check --for owner <n>` does; else writes `**Approved**: <date> · <checksum>` as the last line of the
       issue's notes, prints it, and changes no other line. The checksum covers the heading and the sections.
+  python3 scripts/forge/decomposition.py ticket <file> [--for owner]
+      A file of one ticket: the heading `### 1. Ticket: <title>`, its sections, `#### Scope` and the approval line, nothing
+      else; with `--for owner` without the approval. `approve <file> 1` works on it and refuses what `--for owner` refuses.
   python3 scripts/forge/decomposition.py status <file>
       One line for each issue: existing, created, approved, changed since the approval, not approved.
+
+Which of the two a file is, is told by its content: a decomposition file has `## Tree` or `## Issues`, or begins with
+`# Decomposition`. The one kind given to a command of the other is a fault.
 
 A heading, a label or `####` in a fenced block or a quotation is no structure. An issue with a key in "## Tree" is created:
 its text is the text sent, and nothing is asked of it.
@@ -67,9 +74,10 @@ class Node(NamedTuple):
 
 
 class File:
-    """The file as read: its lines, which of them are structure, the tree and the block of each issue."""
+    """The file as read: its lines, which of them are structure, the tree and the block of each issue. A file of one
+    ticket has a tree and a block of that one."""
 
-    def __init__(self, raw: str):
+    def __init__(self, raw: str, ticket: bool = False):
         self.raw = raw.split("\n")
         self.lines = [line.rstrip("\r") for line in self.raw]
         self.lines[0] = self.lines[0].lstrip("\ufeff")
@@ -86,11 +94,42 @@ class File:
             self.hidden.append(inside or line.lstrip().startswith(">"))
         if fence is not None:
             self.faults.append(f"the code block of line {opened + 1} is never closed -> close it")
+        self.ticket = ticket
+        if ticket:
+            self._one_ticket()
+            return
         self.parts = self._parts()
         self.tree = self._tree()
         self.blocks = self._blocks()
         self._pair()
         self.faults += self.empty_epics()
+
+    def decomposition(self) -> bool:
+        first = next((line for line in self.lines if line.strip()), "")
+        return first.startswith("# Decomposition") or any(self.heading(n, 2) in (TREE, ISSUES) for n in range(len(self.lines)))
+
+    def ticket_like(self) -> bool:
+        return not self.decomposition() and any(self.heading(n, 3) is not None for n in range(len(self.lines)))
+
+    def _one_ticket(self) -> None:
+        self.parts, self.tree, self.blocks = {}, [], {}
+        heads = [n for n in range(len(self.lines)) if self.heading(n, 3) is not None]
+        if not heads:
+            self.faults.append("no `### 1. Ticket: <title>` heading -> write the ticket under it")
+            return
+        start = heads[0]
+        found = ISSUE_HEADING.match(self.lines[start].strip())
+        if not found or found.group(1, 2) != ("1", "Ticket"):
+            self.faults.append(f"the heading is `{self.lines[start].strip()}` -> `### 1. Ticket: <title>`")
+        above = next((line.strip() for line in self.lines[:start] if line.strip()), "")
+        if above:
+            self.faults.append(f"`{above}` stands above the heading -> nothing else belongs in the file")
+        self.faults += [f"`{self.lines[n].strip()}`: a second heading of a ticket -> one ticket a file" for n in heads[1:]]
+        self.faults += [f"`{self.lines[n].strip()}` is no heading of a ticket file -> take it out" for n in range(start, len(self.lines))
+                        if self.heading(n, 1) is not None or self.heading(n, 2) is not None]
+        title = found.group(3).strip() if found else ""
+        self.tree = [Node(1, "Ticket", title, "", False, ())]
+        self.blocks = {1: (start, len(self.lines), "Ticket", title)}
 
     def heading(self, number: int, level: int) -> Optional[str]:
         if self.hidden[number]:
@@ -421,7 +460,7 @@ def outcome_count(file: File, number: int) -> int:
 def notes_faults(file: File, node: Node) -> "List[str]":
     """`#### Scope` of a leaf and `#### Reader`."""
     issue, leaf = f"issue {node.number}", not file.is_container(node)
-    wanted = ("Scope", "Reader") if leaf else ("Reader",)
+    wanted = ("Scope",) if file.ticket else ("Scope", "Reader") if leaf else ("Reader",)
     faults: List[str] = []
     found: Dict[str, List[int]] = {}
     current = None
@@ -562,8 +601,30 @@ def check(file: File, who: str, number: Optional[int]) -> "List[str]":
     return list(dict.fromkeys(faults))
 
 
+def checked_ticket(file: File, path: str, approval: bool) -> "List[str]":
+    faults = list(file.faults)
+    for node in file.tree:
+        faults += form_faults(file, node) + notes_faults(file, node) + (approval_faults(file, node.number) if approval else [])
+    return list(dict.fromkeys(re.sub(r"^issue 1\b", "ticket", fault).replace("<file>", path) for fault in faults))
+
+
+def read_text(path: str) -> str:
+    with open(path, "rb") as handle:
+        return handle.read().decode("utf-8")
+
+
+def ticket_faults(path: str, approval: bool = True, shown: str = "") -> "List[str]":
+    """What is wrong with a file of one ticket, `[]` when nothing is; `shown` is the path that the lines name. Raises OSError
+    or UnicodeDecodeError when the file cannot be read."""
+    raw = read_text(path)
+    if File(raw).decomposition():
+        return [f"{shown or path} is a decomposition file -> `check {shown or path} --for owner | create`"]
+    return checked_ticket(File(raw, ticket=True), shown or path, approval)
+
+
 def approve(path: str, file: File, number: int) -> int:
-    faults = check(file, "owner", number)  # refuses a created or existing issue too
+    # `check` refuses a created or existing issue too
+    faults = checked_ticket(file, path, False) if file.ticket else check(file, "owner", number)
     if faults:
         print(*faults, sep="\n")
         return 1
@@ -626,6 +687,9 @@ def main() -> int:
     approving.add_argument("file")
     approving.add_argument("number", type=int)
     commands.add_parser("status").add_argument("file")
+    single = commands.add_parser("ticket")
+    single.add_argument("file")
+    single.add_argument("--for", dest="owner", choices=("owner",))
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -636,10 +700,19 @@ def main() -> int:
             parser.error("--for takes: reader | owner [n] | create [n]")
         number = int(rest[0]) if rest else None
     try:
-        with open(args.file, "rb") as handle:
-            file = File(handle.read().decode("utf-8"))
+        if args.what == "ticket":
+            faults = ticket_faults(args.file, approval=not args.owner)
+            print(*(faults or ["ok"]), sep="\n")
+            return 1 if faults else 0
+        raw = read_text(args.file)
+        file = File(raw)
+        if file.ticket_like():
+            if args.what != "approve":
+                print(f"{args.file} is a ticket file (no `## {ISSUES}`) -> `ticket {args.file}`")
+                return 1
+            file = File(raw, ticket=True)
         if number is not None and file.node(number) is None:
-            if file.faults:
+            if file.faults and not file.ticket:
                 print(*file.faults, sep="\n")
                 return 1
             print(f"decomposition: {args.file} has no issue {number}", file=sys.stderr)

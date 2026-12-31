@@ -28,11 +28,11 @@ For yourself, first **collect widely**: the report's Open Points, the points of 
 
 Then **strike** what is settled (name the line) and what changes nothing for anybody. A struck point that can still hurt (time, volume, going live) is marked `check in the plan` in the report's Open Points.
 
-**An unclear line**, before the other questions. How far the task goes is one whenever the request does not settle it. After the scout's report a result that the request asks for can be met in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done; and nothing settles it (section 1). No such line: say nothing of it. The question goes to who owns the request:
+**An unclear line**, before the other questions: a result that the request asks for can be met in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done; and nothing settles it (section 1). How far the task goes is one whenever the request does not settle it. After the scout's report judge each result and write one line into the head of the light plan, on the full path of the report: `**Request**: clear — <what settles which kinds, places and layers each result covers>`, or `**Request**: unclear — <the line, quoted>`. Clear: say nothing of it. Unclear: the question goes to who owns the request:
 - It shows each reading with what it covers, the lines of the request that it does not meet, and what becomes of the rest. No reading adds what no line asks for. **None is recommended**, neither by a mark on an option nor in words, also in the message of a stop, whatever is said below about recommending; what speaks for each stands with it. "Do as you think" does not answer it.
-- From the answer write the lines by `_ticket-form.md`: `Outcome:`, and of its other sections those that the answer fills. They are shown below the task in the retelling, which the user approves with it, and the criteria come from them. A line that changes later is approved again.
+- After each answer the same test again: a result whose places are not all settled is still unclear. Write `ticket.md` into the feature's directory by `_ticket-form.md` → "The Ticket of a Request"; each empty state in its table is such a question too, one in a message. When `python3 scripts/forge/decomposition.py ticket <file> --for owner` says `ok`, a message of its own shows its full text and the scope table and asks: **approve** or **change**, none recommended. Approve: at once `python3 scripts/forge/decomposition.py approve <file> 1`. The criteria come from it and go no further; a ticket changed later is approved again.
 - When whoever is here cannot decide it: write the question with its readings, ready to send, and who decides: under Answers of the light plan without an answer, on the full path under `## Questions` of the report. Commit, and stop before the plan, the spec or the division. Who gets the answer records it (section 4) and takes the question out of `## Questions`. While work is divided, a line that concerns one leaf only stops that leaf alone.
-- The issue in the tracker changes only on a yes of its own; otherwise hand over the text for it.
+- The issue in the tracker changes only on a yes of its own; otherwise hand over the ticket's text for it.
 
 **The order.** First how far the task goes: which places and parts belong to it, what comes first; not settled by the request, it is an unclear line. Offer a part usable alone, for which the rest need not wait, as a task of its own. A gap that the scout found: ask whether it belongs here before how to close it. Last, as far as open, once: what is not done, what is given up, what must be true before it goes live.
 
@@ -47,7 +47,7 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 ## 3. The Retelling and the Way
 
 After the last question, never earlier, also when a brief asks for the way or the size before. One message, one answer:
-1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not repeat the user's answers. Below it the lines of an unclear request, whole.
+1. **The task** in one paragraph, no list: what will be different, how it is seen that it is done, what is left out or waits. Do not repeat the user's answers.
 2. **What was left to us**, the costly points first, each with its consequence.
 3. **Numbered lines**. First what stops the changed action today (What Stops It, else look it up), and what still will; nothing: half a sentence in the task. Then only those that somebody would plausibly want otherwise. The rest is recorded as not shown, for the plan's approval.
 4. **The reach**, corrected by the answers, for each part too: what was found so far; in the end more is usually changed.
@@ -55,11 +55,11 @@ After the last question, never earlier, also when a brief asks for the way or th
 
 After a correction show the whole retelling again. A way the user asked for is a question again only for very large work; the scale says another: say so once. The user takes another than you recommend: ask why.
 
-**No stop of its own**: nothing had to be asked and the way is light. Say so; the retelling opens the plan's approval, and that yes confirms it.
+**No stop of its own**: nothing had to be asked, or only what the approved ticket holds, and the way is light. Say so; the retelling opens the plan's approval, and that yes confirms it.
 
 ## 4. The Record
 
-**When it comes**, each question with its options and each answer; then the retelling, with the approved lines below it, `not confirmed yet` until the user has answered it or the plan it opens, then `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
+**When it comes**, each question with its options and each answer; then the retelling, `not confirmed yet` until the user has answered it or the plan it opens, then `confirmed by the user (<date>)`. Quotations, whatever language the project's files are in: copied as the user saw them, never translated or shortened: under Answers and Task of the light plan, else in the report's Request block; for `/frg:decompose` on an intent, in its file. **Way** of the light plan or the report: the way, the reason, the answer. Very large work kept whole: also `**Scope**: whole, <reason>`. A later answer changes the retelling, dated.
 
 ## 5. When the Work Is Taken Up Again
 

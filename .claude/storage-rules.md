@@ -27,8 +27,9 @@ decompositions/
 
 specs/
   <KEY|NNN>-feature-name/          # One directory per feature: PROJ-1305-feature-name or 001-feature-name
-    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only research-report.md, review.md, reviews/ and summary.md
+    light-plan.md                  # The light path (/frg:light): request, answers, plan, progress and outcome in one file; then only research-report.md, ticket.md, review.md, reviews/ and summary.md
     research-report.md             # What the code says about the request, by the agent scout (/frg:light, /frg:research)
+    ticket.md                      # Only for an unclear request: what the user approved, each result with its check and its places (`_ticket-form.md`; /frg:light, /frg:research)
     spec.md                        # Feature specification (/frg:specify)
     history.md                     # Request and the user's answers, word for word (Format 2 specs; /frg:specify, /frg:verify); append-only
     plan.md                        # Technical implementation plan (/frg:plan)

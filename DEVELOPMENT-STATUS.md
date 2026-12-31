@@ -37,7 +37,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `_door` says which way a request for work takes, also when its ticket has a directory already; `_light-plan` holds the form and the check of the light plan, `_light-close` its closing and report.
 - `_context-maintenance` writes the session state after a task.
 - `_decompose-parts` splits one intent across several repositories; `_decompose-tracker` creates the issues in Jira or GitHub, `_decompose-file` is the form of its file, `_decompose-reader` is what the independent reader checks in a tree.
-- `_ticket-form` is the form of a ticket, for `decompose` and for the lines of an unclear request.
+- `_ticket-form` is the form of a ticket, for `decompose` and for the `ticket.md` of an unclear request.
 - `_final-review` holds the phases of the final review for `review` and the light path.
 - `_fix-change` holds the steps `fix` uses when a finding asks for different behaviour.
 - `_fix-findings` holds the steps `fix` uses for several findings in one run, and `_fix-docs` its documentation step.
@@ -98,7 +98,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - Work commits: `wip-commits.py` rolls an interrupted run back and squashes a run's or a feature's commits, in both repositories of a wrapper project; a light task or a fix without its review and checks is refused.
 - Pull requests: `pr-tree.py` checks a pull request's head or a local branch out into a temporary directory for its review; `review-request.py` prints the user's words and answers, the business rules agreed for the change and the documents read in their old form for the independent one.
 - Sizing: `delivered-sizes.py` lists the finished tickets with what each one delivered.
-- Tickets: `decomposition.py` checks the form of a decomposition file and binds the user's approval of each ticket to its text.
+- Tickets: `decomposition.py` checks the form of a decomposition file and binds the user's approval of each ticket to its text, also of the `ticket.md` of an unclear request, without which `light-step.py` gives no rules.
 - Audit: `audit-gate.py`, `audit-register.py`.
 - Autonomous mode: `wave-preflight.py`, `nested-pending.py`.
 - Cost: `spec-cost.py`, with `model-prices.json`.

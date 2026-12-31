@@ -50,11 +50,12 @@ A ticket can be clear to the person who wrote it and still be built in different
 
 - **When**: after the scout's report, a result that the request asks for can be met in two ways that differ in the kinds, places or layers they cover, or nobody can say how it is seen to be done. A clear request sees nothing of this and gets no extra stop.
 - **The question** shows each reading, the lines of the request that it does not meet, and what becomes of the rest. No option is recommended, and "do as you think" is no answer to it.
-- **The answer** becomes lines in the [form of a ticket](other-commands.md#the-form-of-a-ticket): each result with the check that shows it, what stays separate. You approve them with the retelling. They stand in the plan under `## Task`, and the criteria come from them.
+- **The answer** becomes a ticket, `ticket.md` beside the plan, in the [form of a ticket](other-commands.md#the-form-of-a-ticket): each result with the check that shows it, what stays separate, and a table of each result by the places it concerns: to do, there already, or not done with your words. A place that your answer left open is asked too. You approve or change it in a message of its own; an edit after that needs your approval again. The criteria come from it and go no further.
+- **A script holds it**: the plan's head says whether the request is clear or unclear, and `light-step.py` gives no rules for the plan before that line stands there and an unclear request has its approved ticket ([machine checks](machine-checks.md#decompositionpy)). In trial runs the question alone was not enough: after the answer no run wrote the ticket by itself.
 - **You cannot decide it**: the question is recorded, ready to send to the person who can, and the work stops before the plan. It goes on with their answer.
 - **The ticket in the tracker** changes only on a separate yes; otherwise you get the text for it.
 
-The full path does the same after its research.
+The full path does the same after its research, and `/frg:specify` writes nothing before the ticket is approved.
 
 ## The scale
 

@@ -40,6 +40,8 @@ A new spec, of any type, size or source, starts from the finished `/frg:research
    ```
    The request is `$ARGUMENTS`, or the Request block of an unfinished report; with neither, the command alone. **Autonomous mode**: return `blocked (no research report)`.
 
+6. The report's **Request** line says `unclear`: run `python3 scripts/forge/decomposition.py ticket specs/<directory>/ticket.md`; nothing is written before it says `ok`: settle it first by `.claude/commands/_task-forming.md` section 2, "An unclear line". The criteria come from that ticket and go no further. **Autonomous mode** (`_autonomous-mode.md`, point `task`): not `ok`: `blocked (user gate task)`.
+
 ### 0.2: Detect Default Branch
 
 Use `DEFAULT_BRANCH` from `.claude/project-config.json`. Only when it is missing, detect it with these methods in order:

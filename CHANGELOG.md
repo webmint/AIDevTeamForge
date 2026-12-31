@@ -12,7 +12,7 @@ Tickets that hold their scope. `/frg:decompose` writes each ticket so that two p
 In a project, one unclear ticket gave three different scopes in three runs, also after its question had been answered in the session. With a clear text of the same ticket five runs kept one scope, and the three with the same model and effort as before cost less up to the plan.
 
 **Known limits**
-- Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. The new commands themselves have not run live yet.
+- Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. The question on an unclear request ran live three times; its ticket and the script behind it have not.
 - The script sees that an approval stands in the file, not that somebody read the ticket. The approval covers the title and the sections, not the notes below or the order in the tree.
 - Tickets that stand in a tracker already are not checked for an approval; an unclear one is caught when its work starts.
 - The reader costs about 200,000 tokens of Sonnet for a tree of 12 tickets. The approvals cost your time: one message for each ticket.
@@ -24,15 +24,18 @@ In a project, one unclear ticket gave three different scopes in three runs, also
 - **A scope table for each ticket**: each result by the places it concerns: to do, there already with the line that shows it, or not done with your answer. An open place is asked before the approval.
 - **`decomposition.py`** checks the file before the reader, before the tree is shown and before each issue is created, and binds your approval to the text: an edit makes it invalid.
 - **An unclear line of a request goes back to its owner** before the plan, the spec or the division. The question shows each reading and what it leaves undone, without a recommendation. Whoever cannot decide it gets the question ready to send, and the work stops there. A clear request sees nothing of this.
+- **The answer becomes a ticket that you approve**: `ticket.md` in the feature's directory, in the same form, with the scope table; what a loose answer left open is asked. The head of the light plan and of the research report says whether the request is clear. A script asks for it: no rules for the plan, and no spec, before an unclear request has its approved ticket. In three trial runs the question came as it should, and none wrote its answer down in this form without the script.
 
 ### Changed
 - `/frg:decompose` asks for the tree first (the cut and the order), then for each ticket in a message of its own: approve, change, drop, or let it wait for somebody else's decision, which holds up that ticket and what depends on it. One "accept" for all of them no longer exists.
 - The confirmation before creating shows where and how many; the texts were approved before.
 - Work without a visible difference goes into the first ticket that needs it, unless several need it first or "everything works as before" is itself the aim.
 - Only a ticket's text goes to the tracker, never the notes below it.
+- The readers of a light plan, the final review and the independent review judge by the approved ticket too.
 - Template version: 1.89.0 → 1.90.0
 
 ### For existing projects
+- A light task whose plan is approved goes on as it is. One that is still open is asked for the **Request** line first.
 - A decomposition file from an earlier version still works. Issues that are not created yet get the new form, the reader and your approval when you resume it; created ones stay as they are.
 
 ## [1.89.0] - 2026-12-31

@@ -626,6 +626,76 @@ class Repairs(Base):
         self.assertEqual(self.run_it("approve", self.path, "3").returncode, 1)
 
 
+ONE = BORROW.replace("### 2.", "### 1.")
+
+
+class TicketFile(Base):
+    def ticket(self, *args):
+        return self.run_it("ticket", self.path, *args)
+
+    def says(self, code, *wanted, owner=False, text=None, eol="\n"):
+        if text is not None:
+            self.put(text, eol)
+        done = self.ticket(*(["--for", "owner"] if owner else []))
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        for each in wanted:
+            self.assertRegex(done.stdout, each)
+        return done.stdout
+
+    def test_form_then_approval(self):
+        for eol in ("\n", "\r\n"):
+            with self.subTest(eol=eol):
+                self.assertEqual(self.says(0, owner=True, text=ONE + "\n" + SCOPE_BORROW, eol=eol), "ok\n")
+                self.says(1, "^ticket: not approved -> .*approve " + re.escape(self.path) + " 1")
+                self.approve(1)
+                self.assertEqual(self.says(0), "ok\n")
+
+    def test_edited_after_the_approval(self):
+        self.put(ONE + "\n" + SCOPE_BORROW)
+        self.approve(1)
+        self.edit("most five", "most six")
+        self.says(1, "ticket: changed since the approval")
+        self.says(0, owner=True)
+
+    def test_the_form_and_the_table(self):
+        good = ONE + "\n" + SCOPE_BORROW
+        for old, new, wanted in (
+                ("Already true: —\n", "", "ticket, Already true: missing"),
+                (". Check: the loan shows in the member's list", "", "item 1 has no `Check:`"),
+                ("| do |", "| |", "has the state ``"),
+                ("| 1 | book page | do | |\n", "", "no row for outcome 1"),
+                ("#### Scope", "#### Reader", "Reader.*no note"),
+                ("### 1. Ticket", "### 2. Ticket", "### 1. Ticket: <title>"),
+                ("### 1. Ticket", "### 1. Epic", "### 1. Ticket: <title>"),
+                ("### 1. Ticket", "A word first.\n\n### 1. Ticket", "A word first"),
+                ("### 1. Ticket", "# Ticket\n\n### 1. Ticket", "# Ticket"),
+                ("#### Scope", "## Notes\n\n#### Scope", "## Notes"),
+                ("#### Scope", "### 2. Ticket: another\n\n#### Scope", "one ticket"),
+                ("Open questions: —\n", "Open questions: —\n```\n", "never closed")):
+            with self.subTest(new=new):
+                self.says(1, wanted, owner=True, text=good.replace(old, new))
+                before = self.raw()
+                self.assertEqual(self.run_it("approve", self.path, "1").returncode, 1)
+                self.assertEqual(self.raw(), before)
+        self.says(1, "no `### 1. Ticket: <title>`", text="")
+        self.says(1, "#### Scope: missing", owner=True, text=ONE)
+
+    def test_the_kind_of_the_file_is_not_guessed(self):
+        self.says(1, "a decomposition file.*check", text=build())
+        self.says(1, "a decomposition file", owner=True)
+        self.put(ONE + "\n" + SCOPE_BORROW)
+        for args in (("check", self.path, "--for", "owner"), ("check", self.path, "--for", "create", "1"), ("status", self.path)):
+            done = self.run_it(*args)
+            self.assertEqual(done.returncode, 1, done.stdout)
+            self.assertRegex(done.stdout, "a ticket file.*`ticket ")
+        self.assertEqual(self.run_it("approve", self.path, "2").returncode, 2)
+
+    def test_wrong_calls(self):
+        self.put(ONE)
+        for args in (("ticket",), ("ticket", self.path, "--for", "create"), ("ticket", self.path + "x"), ("ticket", self.path, "1")):
+            self.assertEqual(self.run_it(*args).returncode, 2, args)
+
+
 class Status(Base):
     def test_one_line_for_each_issue(self):
         self.put(build())
