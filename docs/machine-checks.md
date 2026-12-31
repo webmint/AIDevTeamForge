@@ -595,13 +595,15 @@ When you want to go on without that, the session adds a line to `verification.md
 | Documents, Forge's records, the ratchets' baseline changed | nothing |
 | A rebase, or a merge of the default branch, without another change of the feature | nothing |
 | A source comment that finalize itself corrected, and the run was interrupted before the squash | nothing |
-| The report has no **Verified** line, files were not committed when it was written, or its commit is gone | a line `not compared:` with the reason; it does not stop |
+| The report has no **Verified** line, or its commit is gone | a line `not compared:` with the reason; it does not stop |
+| A changed file was not committed when the report was written | the same line, for this file; a changed file beside it stops as always |
+| More than three files were not committed then, so that the report does not name them all | the line, for the whole code |
 | Fixes after the independent review or on an open pull request (`--again`), and any other after the squash | not compared: they come after the verdict, and the closing runs the checks again |
 | A squash that was interrupted, or is done in one of two repositories | it goes on |
 | Wrapper mode | the code in the source repository is compared |
 | No `verification.md` | not compared: only an approved verify, which writes it, makes a spec Complete, and finalize stops at any other status |
 
-Limits: a file that lay uncommitted in the tree during the verify, also one that has nothing to do with the feature, makes the comparison impossible. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. The script cannot tell whether the words are yours.
+Limits: a file that was not committed at the verify and still is not is no part of the comparison. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. The script cannot tell whether the words are yours.
 
 ### The close of a fix
 

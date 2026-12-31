@@ -25,11 +25,14 @@ class Verified(Fixture):
             self.write(f"{WORK}/tasks/001-a.md", "# Task 001\n**Status**: Complete\n", self.root)
 
     def verify(self, mark=True):
+        self.mark(mark)
+        self.commit("[WIP] Verification: 001-a")
+
+    def mark(self, mark=True):
         done = subprocess.run([sys.executable, "scripts/forge/code-state.py", "mark", "--base", "main"], cwd=self.root, capture_output=True, text=True, env=ENV)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         line = f"**Verified**: {done.stdout.strip()}\n" if mark else ""
         self.write(REPORT, f"## Verification Report\n\n**Date**: x\n{line}**Scope**: full\n\n### Overall Verdict\nAPPROVED\n", self.root)
-        self.commit("[WIP] Verification: 001-a")
 
     def decide(self, text):
         with open(os.path.join(self.root, REPORT), encoding="utf-8") as handle:
@@ -149,6 +152,29 @@ class VerifyClose(Verified):
         self.passes()  # committed since, unchanged
         self.change("src/a.ts", "four\n")
         self.untold("src/a.ts", "not committed")
+        self.change("src/[id].ts")  # was not among them: it has changed for certain
+        self.assertRegex(self.stops("src/[id].ts"), r"(?m)^not compared: .*src/a\.ts")
+        self.decide("src/a.ts, src/[id].ts: a text")
+        self.passes()
+
+    def test_a_stray_file_does_not_switch_the_comparison_off(self):
+        self.write("stray one.ts", "x\n")
+        self.mark()
+        os.remove(os.path.join(self.code, "stray one.ts"))
+        self.commit("[WIP] Verification: 001-a")
+        self.passes()
+        self.change()
+        self.stops("src/a.ts")
+
+    def test_more_uncommitted_files_than_the_line_names(self):
+        for number in range(4):
+            self.write(f"stray{number}.ts", "x\n")
+        self.mark()
+        for number in range(4):
+            os.remove(os.path.join(self.code, f"stray{number}.ts"))
+        self.commit("[WIP] Verification: 001-a")
+        self.change()
+        self.untold("not committed", "and 1 more")
 
     def test_a_commit_that_is_gone(self):
         self.verify()
@@ -240,6 +266,8 @@ class VerifyCloseInAWrapper(Verified):
     test_documents = VerifyClose.test_documents_and_forges_records_stop_nothing
     test_squashed = VerifyClose.test_a_squashed_feature_is_not_compared
     test_rebase = VerifyClose.test_a_rebase_and_a_merge_bring_nothing_of_the_feature
+    test_uncommitted = VerifyClose.test_code_that_was_not_committed_when_it_was_verified
+    test_stray = VerifyClose.test_a_stray_file_does_not_switch_the_comparison_off
     test_decision = VerifyClose.test_the_users_decision_covers_the_files_it_names
 
     def test_code_of_the_workspace_is_not_the_product(self):

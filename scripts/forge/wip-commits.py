@@ -42,8 +42,8 @@ Usage:
       base or the branch is not certain, and when product code of a feature of the full path is no longer what its
       `verification.md` saw (`**Verified**`). Documents, Forge's records, what a rebase or a merge brought in and the source
       comments that `/frg:finalize` corrected are no such change. A committed line `**After the verify**: <files>: <what changed,
-      and the user's words>` in that file covers the files it names. A line `not compared:` (exit 0): it cannot be told. Not
-      asked with `--again`, nor once a squash of the feature has begun.
+      and the user's words>` in that file covers the files it names. A line `not compared:` (it stops nothing): what
+      cannot be told, a file that was not committed at the verify among it. Not asked with `--again`, nor once a squash of the feature has begun.
   python3 scripts/forge/wip-commits.py squash workspace|source (--feature specs/<dir> | --wip) -m <message>
       Makes one commit of them. `--wip`: the run of `.claude/wip.md` (`/frg:fix`), from its checkpoint; `--all`, after the
       user's yes, takes commits along that are not the run's. `--base` / `--source-base` as above; `--source-base HEAD`
@@ -1080,10 +1080,11 @@ def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> 
         return [], []
     with open(report, encoding="utf-8") as handle:
         seen = code_state.LINE.search(handle.read())
-    if seen and seen.group(4):
-        if code_state.since(project, report, None)[0].startswith("same:"):
-            return [], []
-        why, names = f"files were not committed when it was written: {seen.group(4)}", []
+    dirty = seen.group(4) or "" if seen else ""  # the files that were not committed then, joined by "; "
+    if dirty and code_state.since(project, report, None)[0].startswith("same:"):
+        return [], []
+    if re.search(r"(?:^|; )and \d+ more$", dirty):
+        why, names = f"files were not committed when it was written: {dirty}", []
     else:
         why, names = code_state.changed_after_review(project, report, None)
     if why:
@@ -1097,12 +1098,17 @@ def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> 
         return bool(subjects) and all(subject.startswith(FEATURE_DOCS) for subject in subjects)
 
     names = [name for name in names if not any(light_step.is_named(text, name, root) for text in decided) and not by_finalize(name)]
+    inside = git_read.text(code, "rev-parse", "--show-prefix").strip()
+    unsure = [name for name in names if f"; {' '.join((inside + name).split())}; " in f"; {dirty}; "]
+    notes = [f"not compared: not committed when {folder}/verification.md was written, so whether they changed since cannot be told: "
+             f"{', '.join(unsure)}. Say so in the summary."] if unsure else []
+    names = [name for name in names if name not in unsure]
     if not names:
-        return [], []
+        return [], notes
     # all of them: the way out has to name each
     return [f"problem: the code changed after its verdict: {', '.join(names)}. {folder}/verification.md does not hold for it. Run `/frg:verify {folder}` again. "
             "Only when the user, shown these files, says to go on without it: add the line `**After the verify**: <each of these files>: <what "
-            "changed, and the user's words>` to that file, commit it, and run the command again."], []
+            "changed, and the user's words>` to that file, commit it, and run the command again."], notes
 
 
 def fix_close(project: str, path: str) -> List[str]:
