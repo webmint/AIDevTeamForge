@@ -88,6 +88,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `gate.sh` runs a check and keeps its output out of the agent's context.
 - `rules-for.py` picks the constitution's sections and the rules of the area documents for a set of files; `rules-arrived.py` shows from a transcript whether an agent got them. `rules-for.py check` looks at the form of the rules in a constitution with `**Format**: 2`; `rules-for.py scope` adds `Applies to:` lines and nothing else.
 - `light-step.py` writes the rules for a light task's files and compares the changed files with the plan as it was approved; the squash asks it whether the final review and the checks cover the code, for a fix whether the checks do.
+- `session-tier.py` compares the session's model and effort with what planning needs, stops a planning command below it until the user has answered, and recommends a session for the build.
 - `code-state.py` names what changed in the code since a review or verify report.
 - `quality_profile.py` loads and validates `.claude/quality-profile.json`; `git_read.py` is the one way the scripts read git.
 - Checks of specs and plans: `spec_lint.py`, `spec_paths.py`, `spec_refs.py`, `verify_citations.py`; of a breakdown: `check-breakdown.py`.
@@ -114,6 +115,7 @@ Models and effort: [docs/agents.md](docs/agents.md), section "Model tiers".
 - `push-guard.py` limits pushes in autonomous mode; when it fails there, the command is refused.
 - `nested-wait-guard.py`, the hand-back guard, refuses an agent that a runner starts in the background, and a runner's hand-back while an agent or a background command of its own runs; a command that only waits does not count.
 - `runner-guard.py` refuses a runner's edits of source files, and everybody's in a light task without the user's yes.
+- `session-model.py` writes the model and the effort Claude Code reports down for `session-tier.py`; it refuses nothing.
 - `conductor-start.py` tells an autonomous session to follow `/frg:conduct`.
 - `rules-inject.py` gives writing and reviewing agents the rules of the constitution and of the area documents for their files when they start.
 - `rules-check.py` warns at session start when `.claude/rules/forge.md` is missing or empty; after a compaction it tells a light task to read its page and rules again.

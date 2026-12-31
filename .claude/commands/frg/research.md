@@ -8,6 +8,8 @@ The first step of every spec: `/frg:specify` starts none without this report. Th
 /frg:research "what about WebSockets for real-time updates?"
 ```
 
+**First**, before anything is read: `python3 scripts/forge/session-tier.py research`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
+
 ## Arguments
 - `$ARGUMENTS`: the topic, idea or question; it can be vague (`_task-forming.md` section 2: one question before the scout). Empty: Phase 1 step 5 asks for it.
 

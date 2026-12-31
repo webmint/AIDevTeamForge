@@ -25,6 +25,24 @@ New work goes by the first line that fits:
 
 This holds in both delivery modes. A session with a role of its own (a coordinator that hands out tickets) keeps it. You can also type `/frg:light "..."`.
 
+## The model and the effort
+
+The steps need different sessions:
+
+| Steps | Model | Effort |
+|---|---|---|
+| Looking, forming the task, the plan | `MODEL_THINK` (default `opus`) | `high` |
+| Building, the final review, closing | `MODEL_DO` (default `sonnet`) is enough | `medium` |
+
+- **At every start** of the command, also for the next task in the same session, a script looks at what the session runs on, before anything is read. Below the first row the work stops, and you see what is missing and how to change it: a new session with `claude --model opus --effort high`, or here `/model` and `/effort`, each confirmed with `s` (this session only; Enter would save it as your default). Choosing the stronger model alone is not enough: the present Opus and Sonnet models start at effort `medium`. You may also go on as it is; your words then stand in the plan. More than the table asks for is always fine.
+- **After your yes to the plan**, a session above the second row recommends a new one for the build: `claude --model sonnet --effort medium` with the request `/frg:light specs/<directory>`. The plan file holds all it needs. "Go on here" is a normal answer. To give your yes in a cheaper session is fine too, as long as nothing in the plan changes.
+- **Back to the planner**: while building, or in a repair, the scope, a contract, stored data or who has access would have to change. The session commits what is done, sets the plan to `Open` with what has to be decided, and the start's question about the model comes again. The same holds when you change the request after your yes, or the plan before it. Smaller corrections of the plan are made on the way.
+- **The plan's head** says who did what: `**Planned by**` and `**Built by**`, one line for each session, written from what Claude Code reported.
+
+**Whoever starts sessions for others** (a coordinator, a script): plan with `claude --model opus --effort high`, with the user there to answer; build in a second session with `claude --model sonnet --effort medium` and `/frg:light specs/<directory>`. A session started below the first row stops with its first message.
+
+What is known: on one task, plans made at high effort led to better code than plans made on Sonnet at medium, and a plan from Opus at high, built by Sonnet at medium in a new session, came close to Opus for everything at about two thirds of the price. It was one task and one run each. How it works, and what the script cannot see: [session tier](machine-checks.md#session-tier).
+
 ## What happens
 
 1. **Looking.** The session reads the request with every record it refers to and creates `specs/<directory>/` and the branch `spec/<directory>`. Then the agent `scout` reads the code in a context of its own and writes `research-report.md`: what exists, what is missing and what builds on it, what must change with counted places, what the request leaves open, what is needed from outside, what stops the changed action today, and what it searched and did not find. When the task touches something a user sees and your project names a design source, that is read too, before the first question. The session itself reads only what the decision hangs on. Staged files, or another task that was interrupted, are named first; your own uncommitted files stay out of its commits. When an audit is due (audit gate), it says so and asks; a light task counts for the gate like any other.
@@ -93,4 +111,4 @@ What later work reads is kept: `summary.md`, the documents, lessons in `MEMORY.m
 
 In wrapper mode the plan file and the documents live in the wrapper, and the code is committed in the source repository as with `/frg:fix`; its commit message is shown to you first. The approval of the plan names the branch it goes to, a new one when the base branch is checked out there ([the branch in the source repository](install-update-files.md#wrapper-mode-end-to-end)).
 
-Source: `.claude/commands/_door.md`, `.claude/commands/_task-forming.md`, `.claude/commands/_ticket-form.md`, `.claude/commands/frg/light.md`, `.claude/commands/_scout.md`, `.claude/commands/_research-report.md`, `.claude/agents/scout.md`, `scripts/forge/light-step.py`, `scripts/forge/wip-commits.py`, `.claude/commands/_light-plan.md`, `.claude/commands/_light-close.md`, `.claude/commands/_final-review.md`, `.claude/hooks/forge/conductor-start.py`, `.claude/hooks/forge/rules-check.py`
+Source: `.claude/commands/_door.md`, `.claude/commands/_task-forming.md`, `.claude/commands/_ticket-form.md`, `.claude/commands/frg/light.md`, `.claude/commands/_scout.md`, `.claude/commands/_research-report.md`, `.claude/agents/scout.md`, `scripts/forge/light-step.py`, `scripts/forge/session-tier.py`, `scripts/forge/wip-commits.py`, `.claude/commands/_light-plan.md`, `.claude/commands/_light-close.md`, `.claude/commands/_final-review.md`, `.claude/hooks/forge/conductor-start.py`, `.claude/hooks/forge/rules-check.py`

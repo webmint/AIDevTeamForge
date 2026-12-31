@@ -21,6 +21,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `nested-wait-guard.py` (the hand-back guard) | A runner does not hand back while an agent or a background command of its own still runs, and asks for no background launch | Before an agent launch or a hand-back inside a subagent, autonomous mode only | Refuses the call |
 | `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
+| `session-model.py`, `session-tier.py` | Planning starts on the model and effort the project plans with, or on your word | First step of `/frg:light`, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and of `/frg:fix` while the cause is not known; after the approval of a light plan | The command stops before it reads anything and shows you the ways to change it; what cannot be seen is said and stops nothing ([session tier](#session-tier)) |
 | `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
 | `light-step.py` | A light task has a clear request or your approved ticket before its plan, touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; in a wrapper project the wrapper's documents too; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
@@ -268,6 +269,42 @@ A runner (the agent `runner`, which runs a whole command for the conductor) does
 An error of the hook lets the edit through with a visible line; a missing script does so with [one message](#when-a-hook-does-not-work). `FORGE_RUNNER_GUARD=0` in the environment turns it off, the light task's commit check included.
 
 Source: `.claude/hooks/forge/runner-guard.py`, `.claude/hooks/forge/light_task.py`, `.claude/hooks/forge/task-review-guard.py`, `.claude/hooks/forge/settings-hooks.json`
+
+### Session tier
+
+The plan carries the quality of the code, so a command that plans first looks at what the session runs on. Two parts do it:
+
+- **The hook `session-model.py`** runs before a Bash call. Claude Code gives the model and the effort of a session to its hooks: `model` is "Present for events such as `PreToolUse`", `effort` is there "on models with effort" ([hook input](https://code.claude.com/docs/en/hooks#common-input-fields)). When the command runs `session-tier.py`, the hook writes both, the session's id, the time and whether a subagent calls into `.claude/.gate-logs/session-model-<session>.json`. Git ignores the folder. Each session has one file, overwritten each time; files of other sessions older than a day are removed. When the session has entered a git worktree, the note is written there too. The hook decides nothing and blocks nothing.
+- **The script `session-tier.py`** compares them with what the step needs.
+
+| Step | Model | Effort |
+|------|-------|--------|
+| Planning: every command above | `MODEL_THINK` (default `opus`) or stronger | `high` or more |
+| Building: `/frg:light` with a plan that is `Approved` or `Complete` | any | any |
+| Your yes: a plan that is `Open` while its **Next** says only `Step 3.6: the user's approval` | any | any |
+
+Models are compared by family, haiku < sonnet < opus < fable, wherever that word stands in the name, so the names of other providers work; `best` and `opusplan` count as opus. A `MODEL_THINK` without such a word (`inherit`, a name of your own): only the effort is compared.
+
+| What it finds | What happens |
+|---------------|--------------|
+| As wanted, or more | One line; for `/frg:light` also the line for the plan's head, `**Planned by**: <model>, <effort>, <date>` or `**Built by**: …` |
+| The model or the effort is below, also when the other cannot be seen | Exit 1: the command stops and shows what runs, what is wanted, and the ways: a new session with `claude --model opus --effort high`, or here `/model` and `/effort`, each confirmed with `s` |
+| Below, and you say to go on as it is | Your words go into the head line (`--as-is='<your words>'`) and hold for the rest of the session (a day without a call ends it). The session may not decide this itself; that is a rule in the text, the script cannot tell who spoke |
+| Nothing is known to be below, but the model or the effort cannot be seen (no note or one older than an hour, a name without a family, a model without effort) | One line, no stop |
+| The directory has no `light-plan.md` | It is said, and the work counts as new |
+| A wrong call | Exit 2: the session repairs the call |
+| A subagent calls, such as a runner of `/frg:conduct` | One line, no stop: the conductor chose its model |
+| `CLAUDE_CODE_EFFORT_LEVEL` is set | One line: it overrides the effort of the session and of every agent, and `/effort` and `--effort` change nothing |
+
+**The key `s`** in the menus of `/model` and `/effort` applies the choice "for this session only"; Enter, or a value typed after the command, saves it as your default ([model configuration](https://code.claude.com/docs/en/model-config)). A new effort holds from your next message on.
+
+`session-tier.py light specs/<directory> --handover` runs after your approval of a light plan. When the session runs above `MODEL_DO` (default `sonnet`) or effort `medium`, it recommends a new session for the build, with the command line and the request. Without an approved plan it refuses (exit 2).
+
+The directory may be written `specs/<directory>`, `<directory>`, as an absolute path, as the path of its `light-plan.md`, or as the ticket's key (`GH-7` for `#7`) when the ticket has one plan that is neither finished nor declined; of several the script names all. Work on something new is asked about without it, also on a ticket whose plan is finished: with it the script sees a plan that is built already.
+
+Your words are kept beside the note, for the checkout in which you gave them: after a change into a worktree you may be asked once more.
+
+Source: `.claude/hooks/forge/session-model.py`, `scripts/forge/session-tier.py`
 
 ## The check runner: gate.sh
 

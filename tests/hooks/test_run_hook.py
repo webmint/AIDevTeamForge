@@ -74,7 +74,7 @@ class RunHookTest(unittest.TestCase):
         return out["systemMessage"] if out else ""
 
     def test_working_hooks_say_nothing(self):
-        self.assertEqual(len(entries()), 8)
+        self.assertEqual(len(entries()), 9)
         for event, hook, _ in entries():
             with self.subTest(event=event, hook=hook):
                 self.assertEqual(self.run_entry(event, hook), (0, None, ""))
@@ -136,7 +136,7 @@ class RunHookTest(unittest.TestCase):
         told = [self.said(event, hook, PATH=tools) for event, hook, _ in entries() if event == "SessionStart"]
         self.assertEqual(len([t for t in told if t]), 1)
         self.assertIn("python3 was not found", told[0])
-        self.assertEqual([self.said(event, hook, PATH=tools) for event, hook, _ in entries() if event != "SessionStart"], [""] * 5)
+        self.assertEqual([self.said(event, hook, PATH=tools) for event, hook, _ in entries() if event != "SessionStart"], [""] * 6)
 
     def test_a_missing_or_damaged_run_hook_blocks_nothing_and_the_start_says_so(self):
         path = os.path.join(self.hooks, "run-hook.sh")

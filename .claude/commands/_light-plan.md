@@ -13,9 +13,10 @@ Read by `/frg:light` ("The Form") and by the two agents that check the plan ("Th
 ```markdown
 # <title>
 **Status**: Open | Approved by user (<date>) | Complete | Declined (<date>): <reason> | Full path (<date>)
-**Next**: <step of /frg:light, and what in it>
+**Next**: <step of /frg:light, and what in it; `Step 3.6: the user's approval` only while nothing but the yes is missing>
 **Request**: <clear — <what settles which kinds, places and layers each result covers> | unclear — <the line, quoted>>
 **Way**: <the way taken> — <class, the files the scout named, the reason given for the recommendation>; <recommended | another way than recommended: the user's words and reason>
+<the line `**Planned by**: …` that `session-tier.py light` printed, as printed; each later session's line, also `**Built by**: …`, below it>
 **Base**: <commit the work started from, in the repository of the code; before the `[WIP]` commits that an interrupted run left on the branch>
 **Not mine**: <the files `git status` named before the start, staged or not | none>
 **Before code**, in every session, after every compaction and at every step: `python3 scripts/forge/light-step.py rules specs/<directory> <step>`, then read the file it names to its end, in the line ranges it gives; one that you have read since the last compaction only when it has new rules.

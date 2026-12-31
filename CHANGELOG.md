@@ -5,6 +5,40 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.91.0] - 2026-12-31
+
+Planning on the stronger model with high effort, building on the cheaper one. A command that plans looks first at what the session runs on and asks you when that is less than the project plans with. After the approval `/frg:light` recommends a new session for the build.
+
+On one task, code from a plan made on Opus at high effort and built on Sonnet at medium was rated 8 of 10 at $32, Opus for both 8.5 at $51, and Sonnet at medium for both 5.5 at $12.
+
+**Known limits**
+- Measured was one task, with one run each for the plans at high effort. The readers who gave the marks were Opus too.
+- Those builds came from an unclear ticket. From a clear one only plans were compared: 8.5 at high effort, 6.5 to 7.5 on Sonnet at medium, for about twice the price. Whether that pays in the code of a clear ticket is open.
+- At high effort the plans of Opus and Sonnet got the same marks. `MODEL_THINK` stays the project's choice.
+- The code reviewers stay on Sonnet at medium: in nine reviews of one change, Opus found its weak point no more often, for twice the price.
+- The stop, a switch with `/model` and `/effort` in the middle of a session, the hand-over, a build in a second session, the way back to the planner and "go on as it is" ran live once or twice each, with `/frg:light` in a small sample project on Claude Code 2.1.358. The other commands and wrapper mode did not.
+- The script cannot tell whether the words given for "go on as it is" are the user's.
+- What Claude Code does not report is said and is no reason to stop: a strong enough model that has no effort setting plans on with one line.
+- Your "go on as it is" holds for the checkout in which you gave it; after a change into a worktree you may be asked again.
+- Whether a plan waits only for your yes is read from its **Next** line. A session that changes the plan without changing that line is not asked.
+
+### Added
+- **A check at the start** of `/frg:light`, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and of `/frg:fix` while the cause is not known: planning wants `MODEL_THINK` at effort high or more. Below that the command stops before it reads anything and shows the ways: a new session with the exact command line, or `/model` and `/effort` with the key `s`, for this session only. You may go on as it is; your words stand in the plan's head and hold for the session. A light plan that waits only for your yes stops nobody. Runners of `/frg:conduct` are never stopped.
+- **`session-tier.py`** makes the comparison, and the hook `session-model.py` writes down for it what Claude Code reports. Models are compared by family, so the names of other providers work.
+- **A new session for the build** is recommended after the approval of a light plan, with its command line and request, when this one runs above `MODEL_DO` at medium. "Go on here" is a normal answer.
+- **Back to the planner**: when the build or a repair would change the scope, a contract, stored data or who has access, the work is committed, the plan is `Open` again with what has to be decided, and the check comes again; also when you change the request.
+- **`Planned by` and `Built by`** in the head of the light plan, from what Claude Code reported.
+- `CLAUDE_CODE_EFFORT_LEVEL` is named when it is set: it overrides the effort of the session and of every agent.
+
+### Changed
+- `/frg:light` and `/frg:plan` say some things in fewer words to make room; no rule left them.
+- Template version: 1.90.0 → 1.91.0
+
+### For existing projects
+- `update.sh` registers the new hook. Until a session is restarted after the update, the script may say that it cannot see the model, and nothing stops.
+- A light plan without the two new lines is fine everywhere.
+- A session on a default effort of medium is asked at its next planning command. `/effort` with `s` settles it for the session; a project that wants to plan on Sonnet sets `MODEL_THINK` to `sonnet`.
+
 ## [1.90.0] - 2026-12-31
 
 Tickets that hold their scope. `/frg:decompose` writes each ticket so that two people would build the same, has the tree checked by an independent reader, and you approve every ticket by itself. `/frg:light` and the full path no longer decide what an unclear request means: they ask its owner before the plan.
