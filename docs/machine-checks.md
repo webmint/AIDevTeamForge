@@ -289,7 +289,7 @@ Models are compared by family, haiku < sonnet < opus < fable, wherever that word
 |---------------|--------------|
 | As wanted, or more | One line; for `/frg:light` also the line for the plan's head, `**Planned by**: <model>, <effort>, <date>` or `**Built by**: …` |
 | The model or the effort is below, also when the other cannot be seen | Exit 1: the command stops and shows what runs, what is wanted, and the ways: a new session with `claude --model opus --effort high`, or here `/model` and `/effort`, each confirmed with `s` |
-| Below, and you say to go on as it is | Your words go into the head line (`--as-is='<your words>'`) and hold for the rest of the session. The session may not decide this itself; that is a rule in the text, the script cannot tell who spoke |
+| Below, and you say to go on as it is | Your words go into the head line (`--as-is='<your words>'`) and hold for the rest of the session (a day without a call ends it). The session may not decide this itself; that is a rule in the text, the script cannot tell who spoke |
 | Nothing is known to be below, but the model or the effort cannot be seen (no note or one older than an hour, a name without a family, a model without effort) | One line, no stop |
 | The directory has no `light-plan.md` | It is said, and the work counts as new |
 | A wrong call | Exit 2: the session repairs the call |

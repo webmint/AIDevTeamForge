@@ -2,7 +2,7 @@
 """Does this session run on the model and the effort that a command needs? (Forge-owned)
 
 Usage:
-  python3 scripts/forge/session-tier.py <command> [specs/<directory>] [--as-is='<the user's words>']
+  python3 scripts/forge/session-tier.py <command> [specs/<directory> | <ticket key>] [--as-is='<the user's words>']
       <command>: light, decompose, research, specify, plan or fix. They plan, and planning wants the project's `MODEL_THINK`
       (`.claude/project-config.json`, default opus) at effort high. `light` with a directory whose `light-plan.md` is
       `Approved` or `Complete` builds: any model and effort will do; so does one that waits only for the user's yes (`Open`,
@@ -11,7 +11,7 @@ Usage:
       Prints one line, for `light` also the line for the plan's head, `**Planned by**: ...` or `**Built by**: ...` (not when
       it stands there already, nor for a plan that is finished or waits for the yes).
       The model or the effort is below: exit 1 and the text for the user, with the two ways to change it. Only the user can say that the work goes on
-      as it is: `--as-is` takes their words, puts them into the head line and holds for the rest of the session.
+      as it is: `--as-is` takes their words, puts them into the head line and holds for the rest of the session (a day without a call ends it).
   python3 scripts/forge/session-tier.py light specs/<directory> --handover
       After the approval: recommends a new session for the build when this one runs above `MODEL_DO` (default sonnet) or
       effort medium, else says in one line that the build goes on here.
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import glob
 import json
 import os
 import re
@@ -43,7 +44,7 @@ NOTES = os.path.join(".claude", ".gate-logs")
 MAX_AGE = 3600  # seconds: a permission prompt may stand between the hook and this script
 UNKNOWN = "not known"
 # The one form of **Next** that /frg:light writes while only the user's yes is missing; anything beside it is work on the plan.
-WAITS = re.compile(r"(?:step\W+3\.6\W+)?(?:the\s+)?(?:user['\u2019]?s\s+)?(?:approval(?: of the plan)?|yes)\W*", re.IGNORECASE)
+WAITS = re.compile(r"\W*(?:step\W+3\.6\W+)?(?:the\s+)?(?:user['\u2019]?s\s+)?(?:approval(?: of the plan)?|yes)\W*", re.IGNORECASE)
 
 
 class Seen(NamedTuple):
@@ -84,7 +85,14 @@ def plan_directory(project: str, given: str) -> str:
     path = os.path.normpath(path)
     if os.path.basename(path) == "light-plan.md":
         path = os.path.dirname(path)
-    return path if os.path.dirname(path) else os.path.join("specs", path)
+    if os.path.dirname(path):
+        return path
+    if not os.path.isdir(os.path.join(project, "specs", path)):
+        begun = [found for found in glob.glob(os.path.join(glob.escape(os.path.join(project, "specs", path)) + "-*", "light-plan.md"))
+                 if not field(read_plan(project, os.path.dirname(found)), "Status").startswith("Complete")]
+        if len(begun) == 1:  # the key of a ticket
+            return os.path.relpath(os.path.dirname(begun[0]), project)
+    return os.path.join("specs", path)
 
 
 def what_runs(project: str) -> Seen:

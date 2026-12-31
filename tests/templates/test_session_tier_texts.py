@@ -71,9 +71,9 @@ class TheCall(unittest.TestCase):
 class TheLightPath(unittest.TestCase):
     def test_the_directory_goes_with_the_call_and_the_line_into_the_plan(self):
         line = next(line for line in section(LIGHT, "Step 1: Look").splitlines() if CALL in line)
-        self.assertIn(CALL + "light specs/<directory>` to go on", line)
+        self.assertIn(CALL + "light <specs/<directory> or ticket key>`", line)
         self.assertRegex(line, r"at every start of this command")
-        self.assertRegex(line, r"new work, also on a ticket whose plan is finished: without the directory")
+        self.assertRegex(line, r"new work on a finished plan or without a ticket: only `light`")
         self.assertRegex(line, r"line goes into the plan's head as printed")
         plan = read(COMMANDS, "_light-plan.md")
         self.assertRegex(plan, r"\n<the line `\*\*Planned by\*\*: …` that `session-tier\.py light` printed, as printed; .*`\*\*Built by\*\*: …`.*\n\*\*Not mine\*\*|\*\*Planned by\*\*")

@@ -124,6 +124,16 @@ class SessionModelTest(unittest.TestCase):
         self.assertIn("run-hook.sh", hits[0][1]["command"])
         self.assertIn("timeout", hits[0][1])
 
+    def test_an_answer_in_use_grows_no_older(self):
+        """The user's answer is written once: each note of its session keeps it for another day."""
+        path = os.path.join(self.project, ".claude", ".gate-logs", "session-as-is-s1.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        os.utime(path, (time.time() - 90000,) * 2)
+        self.run_hook(session_id="s1")
+        self.assertLess(time.time() - os.path.getmtime(path), 60)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,6 +57,10 @@ def write(project, name, note):
     with open(part, "w", encoding="utf-8") as handle:
         json.dump(note, handle)
     os.replace(part, path)  # nobody reads half a file
+    try:
+        os.utime(os.path.join(folder, "session-as-is-%s.json" % name))  # the answer is in use
+    except OSError:
+        pass  # none was given
     for other in os.listdir(folder):
         if not other.startswith(("session-model-", "session-as-is-")) or other == "session-as-is-%s.json" % name:
             continue

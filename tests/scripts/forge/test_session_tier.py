@@ -304,6 +304,17 @@ class SessionTierTest(unittest.TestCase):
         self.saw()
         self.assertIn("`/frg:light specs/001-a`", self.run_script("light", full + "/", "--handover")[1])
 
+    def test_a_tickets_key_finds_its_unfinished_plan(self):
+        self.saw(SONNET, "medium")
+        self.write("specs/PROJ-12-limit/light-plan.md", "# a\n**Status**: Approved by user (2026-12-31)\n")
+        self.write("specs/PROJ-1-other/light-plan.md", "# a\n**Status**: Complete\n")
+        code, out = self.run_script("light", "PROJ-12")
+        self.assertEqual((code, "**Built by**" in out), (0, True), out)
+        for key in ("PROJ-1", "PROJ-3"):  # a finished plan: new work on the ticket; no plan at all
+            self.assertEqual(self.run_script("light", key)[0], 1, key)
+        self.write("specs/PROJ-12-second/light-plan.md", "# a\n**Status**: Open\n")
+        self.assertEqual(self.run_script("light", "PROJ-12")[0], 1)  # two of them: nobody can tell which
+
     def test_a_plan_that_is_not_there_is_said(self):
         self.saw()
         code, out = self.run_script("light", "PROJ-1")
@@ -323,7 +334,7 @@ class SessionTierTest(unittest.TestCase):
 
     def test_a_plan_that_waits_only_for_the_yes_stops_nobody(self):
         self.saw(SONNET, "medium")
-        for text in ("Step 3.6: the user's approval", "Step 3.6: the user’s approval.", "the approval of the plan", "the user's yes"):
+        for text in ("Step 3.6: the user's approval", "Step 3.6: the user’s approval.", "the approval of the plan", "the user's yes", "`Step 3.6: the user's approval`", "**Step 3.6**: the user's approval"):
             self.plan("Open", f"**Next**: {text}")
             code, out = self.run_script("light", "specs/001-a")
             self.assertEqual((code, len(out.strip().splitlines())), (0, 1), text)
