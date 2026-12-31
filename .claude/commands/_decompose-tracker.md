@@ -25,13 +25,13 @@ The picks of steps 2 and 3 go in one `AskUserQuestion` call.
 
 ## Confirm
 
-Look first at what exists ("Resume From a File", its last paragraph, for every issue without a key). Then show where, and how many: the repository with its `visibility`, or the project, the issue type of each level (Jira), the number of issues, the number of links with their kind; each text was approved by itself, so not the texts again. A `PUBLIC` repository: say that everyone can read them. Without what a link needs, name what is missing and say that the dependencies stay text only, recorded as not linked so that a later run on the file creates them; the issues are still created. Ask (`AskUserQuestion`): **yes** or **no**.
+Look first at what exists ("Resume From a File", its last paragraph, for every approved issue without a key). Then show where, and how many: the repository with its `visibility`, or the project, the issue type of each level (Jira), the number of issues, the number of links with their kind; each text was approved by itself, so not the texts again; each ticket that waits, and why. A `PUBLIC` repository: say that everyone can read them. Without what a link needs, name what is missing and say that the dependencies stay text only, recorded as not linked so that a later run on the file creates them; the issues are still created. Ask (`AskUserQuestion`): **yes** or **no**.
 
 **No, a failed read, or no type fitting a level** (say why): the choices made in this run are removed from the header (recorded ones the created issues used stay); nothing is created; the file stays, and `/frg:decompose decompositions/<file>.md` creates them later. Go to PHASE 8.
 
 ## Create
 
-The containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again, edited or deleted (a link is not an edit). Before each one `python3 scripts/forge/decomposition.py check <file> --for create <n>`; refused: stop as for a failure below, and that ticket goes back to PHASE 5.
+Only approved ones: the containers top down, then the leaves, each after the leaves it depends on. An existing parent or child is never created again, edited or deleted (a link is not an edit). Before each one `python3 scripts/forge/decomposition.py check <file> --for create <n>`; refused: stop as for a failure below, and that ticket goes back to PHASE 5.
 - **Only the text above the first `#### ` line** of an issue is ever sent, never the notes or the approval below it.
 - **The summary** is the heading without `### <n>. <level>: `.
 - **Keys at creation.** Before sending, put the key before the title of each issue of this decomposition already created, wherever the text names it (`PROJ-123 <title>`, `#42 <title>`): the parent in `Context:`, the leaves in `Out of scope:` and `Depends on:`. An issue not yet created stays a title, and `Split into:` stays titles: no issue is edited after creation. Nothing else changes from the approved text.
@@ -46,6 +46,6 @@ The containers top down, then the leaves, each after the leaves it depends on. A
 
 ## Resume From a File
 
-Read the file. Nothing is missing: say so and go to PHASE 8. Only links are missing and what they need is missing too: name it and go to PHASE 8. Otherwise start at "What Is Needed" with the choices the file records (one not recorded is asked or read as on a first run), counting, confirming and creating only the issues with `key: —` and the relations `(not linked)` (GitHub, both issues there: `gh issue edit <leaf> --add-blocked-by <n>`, `gh issue edit <child> --parent <n>`, when `gh issue edit --help` lists the option); keys at creation use the keys the file records.
+Read the file. Nothing is missing, or only what waits: say so and go to PHASE 8. Only links are missing and what they need is missing too: name it and go to PHASE 8. Otherwise start at "What Is Needed" with the choices the file records (one not recorded is asked or read as on a first run), counting, confirming and creating only the approved issues with `key: —` and the relations `(not linked)` (GitHub, both issues there: `gh issue edit <leaf> --add-blocked-by <n>`, `gh issue edit <child> --parent <n>`, when `gh issue edit --help` lists the option); keys at creation use the keys the file records.
 
 **An issue that may exist already**: a create whose answer was lost may have made it. For each issue with `key: —`, look for its exact title in the tracker (GitHub: `gh issue list --state all --limit 1000 --json number,title`; Jira: the search tool; without one, say so and ask the user whether it exists). Found: show each hit and ask whether one of them is that issue. Yes: record its key and create none. Never create one whose title was found before the user has answered.

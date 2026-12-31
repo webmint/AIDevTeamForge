@@ -46,13 +46,14 @@ KEY = r"(?:#\d+|[A-Za-z][A-Za-z0-9_]*-\d+)"
 TREE_LINE = re.compile(r"^(\s*)(?:[-*+]\s+)?(\d+)\.\s+(Epic|Ticket|Subtask):\s+(\S.*)$")
 TREE_PART = re.compile(rf"^(?:depends on: (?:none|\d+(?: \((?:not )?linked\))?(?:, ?\d+(?: \((?:not )?linked\))?)*)"
                        rf"|key: (?:—|{KEY})|parent: \d+(?: \((?:not )?linked\))?|existing)$")
+PART_NAME = re.compile(r"^part(?: unknown|: \S.*)$")  # of an existing issue only
 ISSUE_HEADING = re.compile(r"^###[ \t]+(\d+)\.\s+(Epic|Ticket|Subtask):[ \t]*(\S.*)$")
 APPROVED = re.compile(r"^\*\*Approved\*\*: (\d{4}-\d\d-\d\d) · ([0-9a-f]{12})$")
 ANSWER = re.compile(r"^\*\*Owner's answer\*\* \((\d{4}-\d\d-\d\d)\):$")
 NOTHING = "Nothing added; the owner's words that hold every leaf:"
 FINDING = re.compile(r"\S.*?\s—\s+(?:fixed|asked|left):\s*\S|\S.*?\s—\s+not true:\s*\S")
 NOT_TRUE = re.compile(r"\s—\s+not true:(.*)$")
-FILE_LINE = re.compile(r"(?<![\w/.-])(?!//)(?=[^\s`|:,;]*[A-Za-z_])(?:[^\s`|:,;]*[./][^\s`|:,;]*|Makefile|Dockerfile):\d+")
+FILE_LINE = re.compile(r"`(?=[^`]*[A-Za-z_])[^`\s](?:[^`\n]*[^`\s])?`:\d+|`(?=[^`]*[A-Za-z_])[^`\s]+:\d+`|(?<![\w/.-])(?!//)(?=[^\s`|:,;]*[A-Za-z_])(?:[^\s`|:,;]*[./][^\s`|:,;]*|Makefile|Dockerfile):\d+")
 QUOTED = re.compile(r"\"[^\"]*\w[^\"]*\"|“[^”]*\w[^”]*”|«[^»]*\w[^»]*»|„[^“”]*\w[^“”]*[“”]")
 
 
@@ -62,6 +63,7 @@ class Node(NamedTuple):
     title: str
     key: str
     existing: bool
+    depends: Tuple[int, ...]
 
 
 class File:
@@ -129,10 +131,15 @@ class File:
                 continue
             number, level = int(found.group(2)), found.group(3)
             title, *rest = [part.strip() for part in found.group(4).split(" · ")]
-            unknown = [part for part in rest if not TREE_PART.match(part)]
+            known = [TREE_PART]
+            if "existing" in rest:
+                known.append(PART_NAME)
+                first = next(index for index, part in enumerate(rest) if TREE_PART.match(part) or PART_NAME.match(part))
+                title, rest = " · ".join([title, *rest[:first]]), rest[first:]
+            unknown = [part for part in rest if not any(each.match(part) for each in known)]
             if unknown:
                 self.faults.append(f"`## {TREE}`, issue {number}: cannot read `{' · '.join(unknown)}` -> depends on:, key: <KEY | —>, parent: or existing")
-            kinds = [part.split(":")[0] for part in rest]
+            kinds = [part.split(":")[0].replace("part unknown", "part") for part in rest]
             if len(kinds) != len(set(kinds)):
                 self.faults.append(f"`## {TREE}`, issue {number}: a part of the line stands twice -> keep one")
             key = next((part[5:] for part in rest if part.startswith("key: ") and part != "key: —"), "")
@@ -141,9 +148,23 @@ class File:
                 self.faults.append(f"`## {TREE}`, issue {number}: an existing issue starts with its key -> `<n>. <level>: <KEY> <title> · existing`")
             if any(node.number == number for node in nodes):
                 self.faults.append(f"`## {TREE}`: number {number} stands twice -> give each issue its own")
-            nodes.append(Node(number, level, title, key, existing))
+            depends = tuple(int(each) for part in rest if part.startswith("depends on:") for each in re.findall(r"\d+", part))
+            nodes.append(Node(number, level, title, key, existing, depends))
         if TREE in self.parts and not nodes:
             self.faults.append(f"`## {TREE}` names no issue -> add one line for each")
+        elif nodes and all(node.existing for node in nodes):
+            self.faults.append(f"`## {TREE}` holds no issue to create, only existing ones -> add the new issues")
+        numbers, above = {node.number for node in nodes}, []
+        for node in nodes:
+            for other in node.depends:
+                if other == node.number:
+                    self.faults.append(f"`## {TREE}`, issue {node.number}: depends on itself -> take the number out")
+                elif other not in numbers:
+                    self.faults.append(f"`## {TREE}`, issue {node.number}: depends on {other}, which the tree does not have -> name a number of the tree")
+            above = [each for each in above if LEVELS[each] < LEVELS[node.level]]
+            if node.level == "Subtask" and above[-1:] != ["Ticket"]:
+                self.faults.append(f"issue {node.number}: a subtask with no ticket above it in `## {TREE}` -> put its ticket's line before it")
+            above.append(node.level)
         return nodes
 
     def _blocks(self) -> "Dict[int, Tuple[int, int, str, str]]":
@@ -258,7 +279,8 @@ def added_faults(file: File) -> "List[str]":
     if STATE not in file.parts or file.parts[STATE][0] < start or (TREE in file.parts and file.parts[TREE][0] < start):
         return [f"{where} has to stand before `## {STATE}` and `## {TREE}`"]
     faults: List[str] = []
-    items, nothing, answers, quoted = 0, 0, 0, 0
+    items, nothing, answers = 0, 0, 0
+    quoted: List[int] = []  # the quoted lines under each answer header
     for n in range(start + 1, end):
         line = file.lines[n].rstrip()
         answer = ANSWER.match(line)
@@ -267,14 +289,16 @@ def added_faults(file: File) -> "List[str]":
             continue
         if line.startswith(">") and not file.fenced[n]:
             if nothing or answers:
-                quoted += bool(line.lstrip("> \t"))
+                quoted[-1] += bool(line.lstrip("> \t"))
                 continue
         elif not file.hidden[n]:
             if line == NOTHING:
                 nothing += 1
+                quoted.append(0)
                 continue
             if answer and is_date(answer.group(1)) and items:
                 answers += 1
+                quoted.append(0)
                 continue
             if item and not answers:
                 items += 1
@@ -285,9 +309,9 @@ def added_faults(file: File) -> "List[str]":
                       f"or `{NOTHING}` and quoted words")
     if nothing and (items or answers or nothing > 1):
         faults.append(f"{where}: both items and `Nothing added` -> keep one of the two")
-    elif not nothing and not (items and answers == 1):
-        faults.append(f"{where}: needs numbered items and one `**Owner's answer** (<YYYY-MM-DD>):`, or `{NOTHING}`")
-    elif not quoted:
+    elif not nothing and not (items and answers):
+        faults.append(f"{where}: needs numbered items and an `**Owner's answer** (<YYYY-MM-DD>):`, or `{NOTHING}`")
+    elif not all(quoted):
         faults.append(f"{where}: no quoted words -> quote the owner's words, each line after `> `")
     return faults
 
@@ -351,15 +375,19 @@ def outcome_faults(file: File, node: Node, inline: str, body: "List[int]") -> "L
         return faults
     for index, lines in enumerate(items):
         said, fence = [inline[2:] if inline.startswith("- ") else inline] if inline else [], None
+        code = any(file.fenced[n] for n in lines)
         for n in lines:
             text = file.lines[n].strip()
             new = spec_refs.fence_update(fence, text)
             if not (file.hidden[n] or fence or new):
                 said.append(text[2:] if text.startswith("- ") else text)
             fence = new
-        joined = re.sub(r"`[^`]*`", "x", re.sub(r"<!--.*?(?:-->|$)", " ", " ".join(said)))
+        # a backtick after a letter is an apostrophe, not the start of a code span
+        joined = re.sub(r"(?<![\w`])`[^`]*`", "x", re.sub(r"<!--.*?(?:-->|$)", " ", " ".join(said)))
         result, mark, check = joined.partition("Check:")
-        if not mark or not re.search(r"\w", check):
+        if mark and code and not re.search(r"\w", check):
+            faults.append(f"{where}: the check of item {index + 1} is only a code block -> say in words what shows the result")
+        elif not mark or not re.search(r"\w", check):
             faults.append(f"{where}: item {index + 1} has no `Check:` -> add `Check: <what shows it>`")
         elif not re.search(r"\w", result):
             faults.append(f"{where}: item {index + 1} names no result before `Check:` -> say what works")
@@ -400,7 +428,9 @@ def notes_faults(file: File, node: Node) -> "List[str]":
                 faults.append(f"{issue}: `{file.lines[n].strip()}` stands after the `**Approved**` line -> move it above")
             else:
                 found[current].append(n)
-    faults += [f"{issue}, #### {name}: missing -> add it after the sections" for name in wanted if name not in found]
+    missing = {"Scope": "add its table after the sections",
+               "Reader": "run the reader on the tree (PHASE 4) and write here what became of its findings"}
+    faults += [f"{issue}, #### {name}: missing -> {missing[name]}" for name in wanted if name not in found]
     if leaf and "Scope" in found:
         faults += scope_faults(file, node.number, found["Scope"])
     if "Reader" in found:

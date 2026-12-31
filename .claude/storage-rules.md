@@ -103,9 +103,9 @@ The thresholds are constants in `scripts/forge/spec_lint.py`. The script counts 
 - **Recording the answer**: the options as offered, then the user's answer in the user's words, as a `### Q-N` entry in `history.md`, source `size check` (`_intent-check.md` → "The Request Record").
 - **The record** is one line, in the header of the spec or the light plan, or of the report while there is no spec; `/frg:specify` copies it from the report. Without this line nothing is decided:
   - `**Scope**: whole, <reason>`: the request goes on.
-  - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts, each ticket by itself.
+  - `**Scope**: divided, <date>, decompositions/<file>.md`: written by `/frg:decompose` alone, once the user has accepted the parts and each ticket is approved or waits for a named decision.
   - `**Scope**: part 1 of <m>`: from before 1.82.0, also when that report's "Split" section holds the answer; the part goes on.
-- **"Divide"** decides nothing yet. `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
+- **"Divide"** decides nothing yet. `/frg:specify` stops before its gate, and `/frg:decompose specs/<directory>` starts with everything found and answered there as its input; an autonomous runner commits and returns `done` with that command as `next:`, and the conductor starts it. The parts accepted, each ticket approved or waiting for a named decision: divided. Kept whole, cancelled or one part only: it writes `whole` with that reason, and the work goes on where it stopped (cancelled: when the user takes it up again).
 - **A divided item is finished here; its parts are the work.** No command goes on with it: name the file and its parts, and stop (an autonomous runner returns `blocked (divided: <file>)`). A request for one of its parts is that part's own work. Only the user takes a division back: the line then says `whole`.
 
 ## Task File Format

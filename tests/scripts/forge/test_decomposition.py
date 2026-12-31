@@ -514,6 +514,95 @@ class WrongOk(Base):
         self.assertEqual(self.run_it("approve", self.path, "3").returncode, 1)
 
 
+class Repairs(Base):
+    RETURNS = "   3. Ticket: A member returns a book · depends on: 2 (not linked) · key: —"
+
+    def existing(self, line):
+        return build(tree=TREE.replace(self.RETURNS, "   3. Ticket: " + line), ret="")
+
+    def test_an_existing_line_with_its_part_and_a_dot_in_its_title(self):
+        for line in ("PROJ-4 Returns · existing · part: web front end", "PROJ-4 Returns · part: web · existing",
+                     "PROJ-4 Returns · part unknown · existing", "PROJ-4 Returns · late fees · existing · part unknown",
+                     "#4 Returns · late fees · depends on: none · existing"):
+            with self.subTest(line=line):
+                self.ok("owner", text=self.existing(line))
+        done = self.run_it("status", self.path)
+        self.assertIn("3. Ticket: #4 Returns · late fees: existing", done.stdout)
+        for line, wanted in (("PROJ-4 Returns · existing · something", "something"), ("PROJ-4 Returns · existing · part: a · part unknown", "twice"),
+                             ("Returns · late · existing", "starts with its key")):
+            with self.subTest(line=line):
+                self.faults(wanted, text=self.existing(line))
+        self.faults("part: web", text=build(tree=TREE.replace("· key: —\n   3.", "· part: web · key: —\n   3.")))
+
+    def test_a_missing_reader_says_to_run_it(self):
+        lines = self.faults("issue 3, #### Reader: missing.*run the reader.*PHASE 4", who="owner", text=build(notes={"ret": SCOPE_RETURN}))
+        self.assertNotIn("add it", "\n".join(lines))
+
+    def test_depends_on_a_number_that_is_not_there_or_its_own(self):
+        for new, wanted in (("depends on: 9", "issue 3.*depends on 9"), ("depends on: 2, 3", "issue 3.*itself")):
+            with self.subTest(new=new):
+                self.faults(wanted, text=build(tree=TREE.replace("depends on: 2 (not linked)", new)))
+        self.faults("issue 3.*depends on 9", text=self.existing("PROJ-4 Returns · depends on: 9 · existing"))
+
+    def test_a_subtask_with_no_ticket_above_it(self):
+        ret = RETURN.replace("3. Ticket:", "3. Subtask:")
+        borrow = BORROW.replace("2. Ticket:", "2. Subtask:")
+        tree = TREE.replace("2. Ticket:", "2. Subtask:").replace("3. Ticket:", "3. Subtask:")
+        self.faults("issue 2: a subtask with no ticket above it", "issue 3: a subtask with no ticket", text=build(tree=tree, borrow=borrow, ret=ret))
+
+    def test_a_tree_with_nothing_to_create(self):
+        tree = "## Tree\n\n1. Ticket: PROJ-4 Returns · existing\n"
+        self.faults("no issue to create", text=build(tree=tree, epic="", borrow="", ret=""))
+        self.ok(text=build(tree=created(created(created(TREE, 1), 2), 3)))
+
+    def test_a_path_in_backticks_is_a_file_line(self):
+        for proof in ("`Procfile:3`", "`LICENSE`:3", "`bin/run`:12", "src/a.py:4"):
+            with self.subTest(proof=proof):
+                self.ok("owner", text=build(notes={"borrow": SCOPE_BORROW.replace("`src/audio.py:12`", proof) + "\n" + READER}))
+        for proof in ("`10:30`", "`LICENSE`", "Procfile:3"):
+            with self.subTest(proof=proof):
+                self.faults("file:line", who="owner", text=build(notes={"borrow": SCOPE_BORROW.replace("`src/audio.py:12`", proof) + "\n" + READER}))
+
+    def test_an_apostrophe_typed_as_a_backtick(self):
+        said = "Check: a second member borrows it"
+        self.ok(text=build(ret=RETURN.replace("a returned book can be lent again. " + said, "the member`s book is free. Check: the `loans` list")))
+        self.faults("item 1 has no `Check:`", text=build(ret=RETURN.replace(said, "the label `Check:` with the reader`s name")))
+
+    def test_a_check_that_is_only_a_code_block(self):
+        ret = RETURN.replace("Check: a second member borrows it", "Check:\n  ```\n  run it\n  ```")
+        self.faults("item 1 is only a code block -> say in words", text=build(ret=ret))
+
+    def test_several_dated_answers(self):
+        more = ADDED + "\n**Owner's answer** (2026-01-06):\n> and no fees\n"
+        self.ok(text=build(added=more))
+        self.faults("quote", text=build(added=more.replace("> and no fees\n", "")))
+        self.faults("quote", text=build(added=more.replace("> five is right\n", "")))
+        self.faults("Owner's answer", text=build(added=more.replace("2026-01-06", "2026-02-30")))
+        self.faults("2\\. late", text=build(added=more + "\n2. late — follows: x\n"))
+
+    def test_an_impossible_date_in_the_approval_line(self):
+        self.all_approved()
+        self.put(re.sub(r"(\*\*Approved\*\*: )\d{4}-\d\d-\d\d", r"\g<1>2026-02-30", self.text()))
+        self.faults("issue 1: not approved", who="create")
+
+    def test_two_rows_for_one_outcome_and_place(self):
+        notes = SCOPE_BORROW.replace("| 2 | shelf list |", "| 2 | book page |")
+        self.faults("two rows for outcome 2 and book page", who="owner", text=build(notes={"borrow": notes + "\n" + READER}))
+
+    def test_one_approved_ticket_is_created_while_others_wait(self):
+        open_cell = SCOPE_RETURN.replace("| do |", "| |")
+        self.put(build(notes={"ret": open_cell}))
+        self.approve(1, 2)
+        self.ok("create", 2)
+        self.faults("issue 3", who="create")
+        self.put(build())
+        self.approve(2, 3)
+        self.faults("issue 1: not approved", who="create", number=2)
+        self.put(build(tree=created(TREE, 1), notes={"epic": ""}))
+        self.approve(2)
+        self.ok("create", 2)
+
+
 class Status(Base):
     def test_one_line_for_each_issue(self):
         self.put(build())

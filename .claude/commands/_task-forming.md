@@ -31,7 +31,7 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 **An unclear line**, before the other questions: after the scout's report a result that the request asks for can be met in two ways that differ in the kinds, places or layers covered, or nobody can say how it is seen to be done; and nothing settles it (section 1). No such line: say nothing of it. The question goes to who owns the request:
 - It shows each reading with what it covers, the lines of the request that it does not meet, and what becomes of the rest. No reading adds what no line asks for. None is recommended, and "do as you think" does not answer it.
 - From the answer write the lines by `_ticket-form.md`: `Outcome:`, and of its other sections those that the answer fills. They are shown below the task in the retelling, which the user approves with it, and the criteria come from them. A line that changes later is approved again.
-- When whoever is here cannot decide it: record the question with its readings as open, ready to send, name who decides, commit, and stop before the plan, the spec or the division.
+- When whoever is here cannot decide it: write the question with its readings, ready to send, and who decides: under Answers of the light plan without an answer, on the full path under `## Questions` of the report. Commit, and stop before the plan, the spec or the division. Who gets the answer records it (section 4) and takes the question out of `## Questions`. While work is divided, a line that concerns one leaf only stops that leaf alone.
 - The issue in the tracker changes only on a yes of its own; otherwise hand over the text for it.
 
 **The order.** First how far the task goes: which places and parts belong to it, what comes first; never recommend the literal reading as if settled. Offer a part usable alone, for which the rest need not wait, as a task of its own. A gap that the scout found: ask whether it belongs here before how to close it. Last, as far as open, once: what is not done, what is given up, what must be true before it goes live.
@@ -40,7 +40,7 @@ Then **strike** what is settled (name the line) and what changes nothing for any
 
 **Short answers**
 - "I do not know": record who decides; an unclear line stops there. A value (`_writing.md` → "A Value Not Given Yet") gets no default and stops nothing. What else depends on the answer is not built before that: it waits under Out of scope, as an Open Question of a spec, or in a leaf.
-- "Do as you think" answers that one question: record it as left to us, take the recommendation. Of the rest only what is costly is still asked. Purpose and "done" are asked once more in other words.
+- "Do as you think" answers that one question, never an unclear line: record it as left to us, take the recommendation. Of the rest only what is costly is still asked. Purpose and "done" are asked once more in other words.
 - A mere "yes" to options: ask which one.
 - After two bare agreements: one open question without a recommendation.
 

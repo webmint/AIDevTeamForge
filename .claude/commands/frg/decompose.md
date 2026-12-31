@@ -24,7 +24,7 @@ It runs in the main session, where the user can be asked: typed by the user, or 
 ## Arguments
 `$ARGUMENTS`, read in this order (`ISSUE_TRACKER`, `ISSUE_KEY_PATTERN`, `JIRA_MCP_SERVER` and `JIRA_SITE` in `.claude/project-config.json`, as `.claude/commands/_review-pr-config.md` defines them, defaults included):
 1. Empty: ask for the intent (`AskUserQuestion`), unless the session starts this command for a request it already has.
-2. A path to an existing `decompositions/*.md` file: resume it. No **Tree** in it yet: PHASE 1, its answers count as given. An issue without a key: `python3 scripts/forge/decomposition.py status <file>`; what is not approved, or changed since, goes through PHASE 5 before PHASE 7. A file from before 1.90.0: first "What the Session Added" and PHASE 4 for these issues. When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first.
+2. A path to an existing `decompositions/*.md` file: resume it. No **Tree** in it yet: PHASE 1, its answers count as given. An issue without a key: `python3 scripts/forge/decomposition.py status <file>`. One without its text or its `#### Reader`, or a file from before 1.90.0 (there "What the Session Added" too): PHASE 4 first, for the issues without a key. What is not approved, or changed since, goes through PHASE 5 before PHASE 7; when one is approved or created already, only through "Each Ticket". When the file has a `**Parts**` header, read `.claude/commands/_decompose-parts.md` first.
 3. A feature directory of `specs/`: `## Ticket` of its `light-plan.md` or the Request block of its `research-report.md` is the intent; the plan's Task, Facts and Answers, the report, `history.md` and a `spec.md` there hold what was found and answered; the ticket of the report's `**Issue**` line, or of the light plan's directory, is the parent, as in item 4. Already divided: go to PHASE 1 step 5.
 4. The whole argument matches `ISSUE_KEY_PATTERN` and `ISSUE_TRACKER` is `jira` or `github`: that issue is the parent (PHASE 1).
 5. Anything else is an intent. Keys inside an intent are never read: to build under a parent, pass the key alone. With `ISSUE_TRACKER` `none`, a key-shaped argument is an intent.
@@ -86,7 +86,7 @@ No deeper search and no web research: that is done when a leaf is started.
 
 ### What the Session Added
 
-Before any leaf is written or shown: hold the tree against the user's words, the intent and the answers. Each group of work, limit, default or order that they do not hold is an item, with what follows from it. Write `## Added by the session` into the file (PHASE 6) and show it in a message of its own; nothing added: say so, with the words that hold every leaf. An item that decides which leaves there are, their order or a promise to other work is asked here, one question in a message (`_task-forming.md` section 2); a choice inside one leaf is named here and asked at that leaf (PHASE 5). Last ask whether the rest stands. The answers go below the items; what they change is sliced again.
+Before any leaf is written or shown: hold the tree against the user's words, the intent and the answers. Each group of work, limit, default or order that they do not hold is an item of one line, with what follows from it. Write `## Added by the session` into the file (PHASE 6) and show it in a message of its own; nothing added: say so, with the words that hold every leaf. An item that decides which leaves there are, their order or a promise to other work is asked here, one question in a message (`_task-forming.md` section 2); a choice inside one leaf is named here and asked at that leaf (PHASE 5). Last ask whether the rest stands. The answers go below the items, a later answer in a dated block of its own; what they change is sliced again.
 
 ## PHASE 4: Write the Issues
 
@@ -119,75 +119,31 @@ Then each new issue in a message of its own, containers too, in dependency order
 2. a leaf's scope table;
 3. what the reader found in it and what became of that.
 
-Ask (`AskUserQuestion`): **approve**, **change** (the user says what) or **drop**; none is marked as recommended. An answer for several tickets counts for the one shown.
+Ask (`AskUserQuestion`): **approve**, **change** (the user says what), **drop** or **wait**; none is marked as recommended. An answer for several tickets counts for the one shown.
 - **Approve**: only then, and at once, `python3 scripts/forge/decomposition.py approve <file> <n>`. A ticket edited afterwards has lost its approval: it is shown again.
 - **Change**: correct it and show it again.
-- **Drop**: it goes out of the file, the user's words under **Answers**; the other numbers stay. The tickets that lean on it are corrected and shown again. One leaf left: PHASE 3, "Shape".
+- **Drop**: it goes out of the file, the user's words under **Answers**; the other numbers stay. The tickets that lean on it are corrected and shown again. One leaf left: PHASE 3, "Shape". No leaf left: as **cancel**. A container dropped: the tree is shown again.
+- **Wait**: the user cannot decide it now. It stays not approved, a **Waits** line below **Answers** names who decides and the question, and the next ticket follows.
 
-The request is divided once the tree is accepted and every ticket in it is approved; until then nothing about it changes. **From a feature directory**, each outcome is recorded there, so that it is not asked again: the `**Scope**:` line of `.claude/storage-rules.md` → "Feature Size" → "The record", `divided` then, else `whole` with the reason. Write it on the branch `spec/<directory>` and commit it alone (`[WIP] Scope: <directory>`).
+The request is divided once the tree is accepted and every ticket in it is approved or waits for a named decision; until then nothing about it changes. **From a feature directory**, each outcome is recorded there, so that it is not asked again: the `**Scope**:` line of `.claude/storage-rules.md` → "Feature Size" → "The record", `divided` then, else `whole` with the reason. Write it on the branch `spec/<directory>` and commit it alone (`[WIP] Scope: <directory>`).
 
-**Under the Conductor**: a divided item is finished here, its parts are the work. Write a "Completed" row with `divided: <file>` under Merged and set **Current** to `none`; a task run stops. In a roadmap the file's leaves take the row's place, in their order, each an item of its own by its `<start>`; one that waits for outside work is eligible once the user says that it is there. The row counts as merged when all its leaves are.
+**Under the Conductor**: a divided item is finished here, its parts are the work. Write a "Completed" row with `divided: <file>` under Merged and set **Current** to `none`; a task run stops. In a roadmap the file's leaves take the row's place, in their order, each an item of its own by its `<start>`; one that waits for outside work or a decision is eligible once the user says that it is there and, for a decision, the ticket is approved. The row counts as merged when all its leaves are.
 
 ## PHASE 6: The File
 
 The head, to **Answers**, is written from the first answer on, unless a feature directory holds the answers; the rest where its phase says, before it is shown. Write `decompositions/YYYY-MM-DD-<slug>.md` (`<slug>`: lowercase kebab-case, 2–4 English words; when that file exists, add `-2`, `-3`). The directory sits at the workspace root, the directory that holds `CLAUDE.md`; in wrapper mode the wrapper root, never inside the Source Root. Write it by `.claude/commands/_writing.md` → "Rules" and "Reports". Do not commit it.
 
-```markdown
-# Decomposition: <the capability, in English>
-
-**Date**: <YYYY-MM-DD>
-**Tracker**: <`ISSUE_TRACKER` at this run: jira | github | none>
-<With a tracker, the lines that `_decompose-tracker.md` names, each once it is chosen.>
-**Intent (verbatim)**:
-> <the intent, word for word; every line prefixed `> `, a blank line as `>`>
-
-**Task**: <the retelling as confirmed, with the date>
-
-<With a parent instead: **Parent**: <KEY> — <summary> (<issue type>), its description quoted the same way, then **Existing children**: <KEY> <summary> (<type>), one per line, none, or not checked. From a feature directory also: **From**: specs/<directory>.>
-
-<**Answers**: each question about the intent and the user's answer, word for word, those from before this command too; omit when there is none.>
-
-## Added by the session
-
-1. <what the tree rests on that the owner's words do not hold> — follows: <what follows from it>
-
-**Owner's answer** (<YYYY-MM-DD>):
-> <the answers, word for word>
-
-<Nothing added, instead: `Nothing added; the owner's words that hold every leaf:`, below it the words, each line after `> `.>
-
-## Current State
-
-<A few lines on what exists in the touched areas, with `file:line`; those of the `Already true:` lines too; the absence finding when nothing exists.>
-
-## Tree
-
-<The tree of PHASE 5. With a tracker, each new issue's line ends with `· key: <KEY | —>`, and each number after `depends on:` carries its link's state, `(linked)` or `(not linked)`; with GitHub, so does a child: `· parent: <n> (linked)`.>
-
-## Issues
-
-<Each new issue's text, in tree order; once the issue is created, the text sent (PHASE 7). Below each its notes, for this file only:>
-
-#### Scope
-| Outcome | Place | State | Proof or answer |
-|---|---|---|---|
-| <number of the `Outcome:` line> | <place> | <do | there already | not done> | <— | `file:line` | "<the answer>" (<date>)> |
-
-#### Reader
-- <the finding> — <fixed: how | asked: the answer | not true: file:line | left: reason>
-<or `none`>
-
-<The `**Approved**` line is written by the script alone. A container has no Scope.>
-```
+Its form: `.claude/commands/_decompose-file.md` (read it before you write).
 
 ## PHASE 7: Create the Issues
 
-An issue has no key: `python3 scripts/forge/decomposition.py check <file> --for create` first, without a tracker too; what it refuses goes back to PHASE 5.
+An issue has no key: `python3 scripts/forge/decomposition.py status <file>`, then `check <file> --for create <n>` for each approved one, without a tracker too; what it refuses goes back to PHASE 5. What is not approved stays, and so do the children of a container that is not: a run on the file with the answer takes them up.
 
 With the file's **Tracker** `jira` or `github`, read `.claude/commands/_decompose-tracker.md` and follow it, also to resume from a file (Arguments, item 2: no look or slicing then). With `none` the file is the output.
 
 ## PHASE 8: Next Steps
 
-Name the file, then list the leaves in dependency order, each with its `<start>` (a leaf without a key: no tracker, or not created). Name the answers that stayed in the file, with their leaf.
+Name the file, then list the leaves in dependency order, each with its `<start>` (a leaf without a key: no tracker, or not created). Name the answers that stayed in the file, with their leaf, and apart from the list each ticket that waits for a decision, with who decides and the question.
 - Mark the leaves that depend on no other leaf: two or more of them can start in parallel.
 - **When everything waits on one leaf** (every other leaf depends on it, directly or through other leaves), say so plainly: start with that leaf; the rest after it.
+- Never imply that leaves can start in parallel when they cannot.

@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Tickets that hold their scope. `/frg:decompose` writes each ticket so that two people would build the same, has the tree checked by an independent reader, and you approve every ticket by itself. `/frg:light` and the full path no longer decide what an unclear request means: they ask its owner before the plan.
 
-In a project, one unclear ticket gave three different scopes in three runs, also after its question had been answered in the session. With a clear text of the same ticket five runs kept one scope, and the plan cost less.
+In a project, one unclear ticket gave three different scopes in three runs, also after its question had been answered in the session. With a clear text of the same ticket five runs kept one scope, and the three with the same model and effort as before cost less up to the plan.
 
 **Known limits**
 - Measured were a clear and an unclear text of one ticket, and the reader on one tree of 12 tickets, where 50 of 70 findings were useful and 2 wrong. The new commands themselves have not run live yet.
-- The script sees that an approval stands in the file, not that somebody read the ticket.
+- The script sees that an approval stands in the file, not that somebody read the ticket. The approval covers the title and the sections, not the notes below or the order in the tree.
 - Tickets that stand in a tracker already are not checked for an approval; an unclear one is caught when its work starts.
 - The reader costs about 200,000 tokens of Sonnet for a tree of 12 tickets. The approvals cost your time: one message for each ticket.
 
@@ -26,7 +26,7 @@ In a project, one unclear ticket gave three different scopes in three runs, also
 - **An unclear line of a request goes back to its owner** before the plan, the spec or the division. The question shows each reading and what it leaves undone, without a recommendation. Whoever cannot decide it gets the question ready to send, and the work stops there. A clear request sees nothing of this.
 
 ### Changed
-- `/frg:decompose` asks for the tree first (the cut and the order), then for each ticket in a message of its own: approve, change or drop. One "accept" for all of them no longer exists.
+- `/frg:decompose` asks for the tree first (the cut and the order), then for each ticket in a message of its own: approve, change, drop, or let it wait for somebody else's decision, which holds up only that ticket. One "accept" for all of them no longer exists.
 - The confirmation before creating shows where and how many; the texts were approved before.
 - Work without a visible difference goes into the first ticket that needs it, unless several need it first or "everything works as before" is itself the aim.
 - Only a ticket's text goes to the tracker, never the notes below it.

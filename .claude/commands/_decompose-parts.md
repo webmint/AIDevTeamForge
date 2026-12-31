@@ -16,7 +16,7 @@ Each `decompose.md` line below is replaced by the rule named after it, in a run 
 - PHASE 3 "Shape": the counts and subtasks → "Shape and Texts".
 - `_ticket-form.md`: `Outcome:`, for the agreement and the check → "The Agreement Leaf", "The Check of the Whole Flow"; `Context:` → "Shape and Texts".
 - PHASE 5 "The Tree": "indented under its container" → "Shape and Texts".
-- PHASE 6 "Current State": its `file:line` → "Shape and Texts".
+- `_decompose-file.md` "Current State": its `file:line` → "Shape and Texts".
 - PHASE 8: a `<start>` with the key, and its order → "Jira, Next Steps, Resume".
 
 ## The Parts
@@ -44,7 +44,7 @@ Otherwise the look decides which parts the intent touches; a part with no path i
 - **Only one part, of another workspace**: stop. Name that part and why (the `<role>: <path>:<line>` the look found), and the workspace to run `/frg:decompose` in (`cd <path>`), or, for a part with no path, say that its workspace must be installed first. If the user means this workspace's part too, they run again with an intent that says what this part must do. Nothing is saved.
 - **Two or more parts** (two roles of one repository count as two): the rules below apply. This workspace need not be one of them; it still holds the file and runs the check.
 
-**Under an existing epic**: its children stay in the tree and are not created again (PHASE 3, "Existing children"). An existing child's part is the part whose role starts its summary (`<role>: …`). A child with no such prefix is shown at the review as "part unknown", where the user can assign it; Next Steps lists it under "existing, part unknown", with no command. An existing child whose summary, the roles aside, is the agreement's or the check's fixed summary is that leaf, and no second one is proposed; one in other wording the user catches at the review.
+**Under an existing epic**: its children stay in the tree and are not created again (PHASE 3, "Existing children"). An existing child's part is the part whose role starts its summary (`<role>: …`). A child with no such prefix is shown at the review as "part unknown", where the user can assign it; its tree line ends with `· part: <role>` or `· part unknown`; Next Steps lists it under "existing, part unknown", with no command. An existing child whose summary, the roles aside, is the agreement's or the check's fixed summary is that leaf, and no second one is proposed; one in other wording the user catches at the review.
 
 ## The Look Across Parts
 

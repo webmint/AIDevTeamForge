@@ -45,4 +45,4 @@ Depends on: <the outside work of its leaves, listed for the reader>
 - **Names that people use** for kinds and places (a screen, a type of document, an endpoint).
 - **No design** and no implementation steps.
 - **No Forge traces**: no command names, no `decompositions/` paths, no `file:line` into the workspace. People outside this workspace read the tracker; in wrapper mode, the client does. No `@name`: it notifies that person.
-- **English** in a decomposition file and in the tracker, whatever the intent's language.
+- **English** in a decomposition file and in the tracker, whatever the intent's language. Quoted source text (the intent, the parent's text, the answers) stays word for word in its own language.

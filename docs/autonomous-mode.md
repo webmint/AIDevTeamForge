@@ -240,7 +240,7 @@ A blocker confined to one feature **parks** it: the conductor adds a row to the 
 
 A roadmap run stops when no eligible item remains or when a run-wide STOP happens. The final report lists every parked feature with its blocker, options, recommendation and resume command, and every open pull request.
 
-When the work is too large and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you have accepted the parts and approved each ticket, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
+When the work is too large and you answer "divide", the conductor runs `/frg:decompose specs/<directory>` itself, since only the main session can ask you. When you have accepted the parts and approved each ticket, or let it wait for a named decision, the request is finished here: the ledger lists it as `divided`, a task run stops, and in a roadmap its parts take the row's place, those waiting for outside work once you say it is there. When you do not, the run goes on with the whole request.
 
 Source: `.claude/commands/frg/conduct.md` ("Park and Continue", "Runner Outcomes")
 

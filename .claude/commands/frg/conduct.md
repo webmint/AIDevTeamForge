@@ -26,7 +26,7 @@ This session runs only the loop:
 3. Accept its result block. Of the run report read only the `## For the register` section, the `Taken without asking:` list (show it whole), for `fix` its `## Outcomes` and two verdicts, and with a blocker the part that names it.
 4. Update the ledger. Runners commit their own output and run reports.
 
-- It does no phase's work itself, also not after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_task-forming.md`, `_source-repo.md`, `_review-after-pr.md` and `frg/decompose.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch before the closing), what `/frg:decompose` and `_task-forming.md` write, findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
+- It does no phase's work itself, nor after a user's answer or a resume: it never checks the running app, never reads sources, specs, plans or task files, never loads other commands (`_approval.md` with the items it asks, `_task-forming.md`, `_ticket-form.md`, `_source-repo.md`, `_review-after-pr.md` and `frg/decompose.md` excepted), and never writes spec, plan, task, review or QA artifacts. Its writes are the ledger, content a runner could not write (committed on the spec branch before the closing), what `/frg:decompose` and `_task-forming.md` write, findings the user leaves, the rebases under "Rebase Points" and the local fast-forward under "Merge"; it stages by explicit path.
 - To the user: a line per phase, in words.
 - Side work goes to a separate session.
 
@@ -115,7 +115,7 @@ A runner that ends on an API error is resumed first via `SendMessage`: "resume w
 - **`blocked (crash marker …)`**: another command's or task's marker: STOP 6, naming it.
 - **`blocked (user files: …)`**: ask at once, also in a roadmap run: theirs or the run's? A fresh runner of the phase gets the answer in its Inputs.
 - **`blocked (user gate <point>)`**: `task`, `specify`, `plan`: "Task and Roadmap Runs"; `pr`: "Merge". Other points: a roadmap run parks too; a task run shows the user the runner's summary and the point, and resumes the same runner with the answer (after a park: a fresh one).
-- **`next: /frg:decompose …`** (`scope`): run it here. Parts not accepted: go on with the phase that would have followed. Accepted, or `blocked (divided: <file>)`: `frg/decompose.md` → "Under the Conductor".
+- **`next: /frg:decompose …`** (`scope`): run it here. Parts not accepted: go on with the phase that follows. Divided, or `blocked (divided: <file>)`: `frg/decompose.md` → "Under the Conductor".
 - **`follow-ups:`**: tell the user each in one line; never start them.
 - **`blocked (intent: <n> questions)`** from verify (STOP 1): asked or parked like a user gate, the questions in the ledger row. Asking: each surface with Include/Exclude, each `ask` line with its options; then a fresh **verify** runner with the answers, an `ask` line's as `Record first`.
 - **A check in the running app** that waited for the user: `_review-after-pr.md` → "A Check in the Running App", read then.

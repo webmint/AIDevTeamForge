@@ -30,7 +30,7 @@ PARTS = read(COMMANDS, "_decompose-parts.md")
 TRACKER = read(COMMANDS, "_decompose-tracker.md")
 FORM = read(COMMANDS, "_ticket-form.md")
 READER = read(COMMANDS, "_decompose-reader.md")
-FILE = TEXT.split("\n## PHASE 6: The File\n", 1)[-1].split("\n## PHASE 7", 1)[0]  # its template holds `## ` headings
+FILE = read(COMMANDS, "_decompose-file.md")
 SCRIPT = "python3 scripts/forge/decomposition.py "
 SIZE = section(read(REPO, ".claude", "storage-rules.md"), "## Feature Size")
 
@@ -61,6 +61,7 @@ class WhatALeafIs(unittest.TestCase):
         rest = TEXT.replace(start, "")
         self.assertEqual(re.findall(r"/frg:research[^`]*`", rest), ['/frg:research "<the intent>"`'])  # an unfamiliar technology
         self.assertIn("each with its `<start>`", section(TEXT, "## PHASE 8"))
+        self.assertIn("Never imply that leaves can start in parallel when they cannot", section(TEXT, "## PHASE 8"))
 
     def test_an_answer_stands_in_every_leaf_it_binds(self):
         self.assertIn("written into every leaf it concerns", line(TEXT, "- **Answers travel.**"))
@@ -76,6 +77,12 @@ class TheFormOfATicket(unittest.TestCase):
     def test_an_outcome_line_has_its_check_and_names_its_members(self):
         self.assertRegex(line(FORM, "Outcome: <an item"), r"by name.*Check: <")
         self.assertRegex(line(FORM, "- **`Outcome:`**"), r"name their members.*how somebody sees the result, never how it is built")
+
+    def test_an_empty_section_is_marked(self):
+        self.assertRegex(section(FORM, "## The Leaf"), r"An empty one holds `—`; `Outcome:` is never empty")
+
+    def test_quoted_source_text_keeps_its_language(self):
+        self.assertRegex(line(FORM, "- **English**"), r"[Qq]uoted source text .*word for word in its own language")
 
     def test_what_the_outcome_leans_on_was_opened_and_its_proof_stays_in_the_file(self):
         self.assertRegex(line(FORM, "- **`Already true:`**"), r"opened in the code.*`file:line` stands under Current State.*never in the ticket")
@@ -110,8 +117,18 @@ class WhatTheSessionAdded(unittest.TestCase):
     def test_what_shapes_the_tree_is_asked_here_and_the_rest_at_its_leaf(self):
         self.assertRegex(self.ADDED, r"which leaves there are, their order or a promise to other work is asked here, one question in a message.*inside one leaf .*asked at that leaf")
 
+    def test_an_item_is_one_line_and_a_later_answer_a_block_of_its_own(self):
+        self.assertRegex(self.ADDED, r"item of one line")
+        self.assertRegex(self.ADDED, r"a later answer in a dated block of its own")
+
     def test_the_answer_or_the_words_that_hold_the_tree_stand_in_the_file(self):
         self.assertRegex(FILE, r"(?s)\n## Added by the session\n.*\*\*Owner's answer\*\* \(<YYYY-MM-DD>\):.*Nothing added; the owner's words that hold every leaf:.*\n## Current State\n")
+
+
+class TheParts(unittest.TestCase):
+    def test_the_tree_line_names_the_part_of_an_existing_child(self):
+        self.assertIn("`· part: <role>`", PARTS)
+        self.assertIn("`· part unknown`", PARTS)
 
 
 class TheReader(unittest.TestCase):
@@ -164,7 +181,20 @@ class TheApproval(unittest.TestCase):
         rule = line(TEXT, "2. A path to an existing `decompositions/*.md` file")
         self.assertIn(SCRIPT + "status <file>", rule)
         self.assertRegex(rule, r"PHASE 5.*before PHASE 7")
-        self.assertRegex(rule, r"from before 1\.90\.0")
+        self.assertRegex(rule, r"without its text or its `#### Reader`.*from before 1\.90\.0.*PHASE 4 first")
+
+    def test_a_ticket_that_cannot_be_decided_now_holds_up_only_itself(self):
+        self.assertRegex(line(self.REVIEW, "- **Wait**"), r"cannot decide it now.*not approved.*\*\*Answers\*\*.*who decides.*the next ticket follows")
+        self.assertIn("**Waits**: ", FILE)
+        self.assertRegex(line(SIZE, "  - `**Scope**: divided"), r"approved or waits for a named decision")
+        self.assertRegex(line(SIZE, '- **"Divide"**'), r"approved or waiting for a named decision: divided")
+        self.assertRegex(read(COMMANDS, "_task-forming.md"), r"that concerns one leaf only stops that leaf alone")
+
+    def test_approve_is_run_only_after_the_yes_and_at_once(self):
+        self.assertRegex(line(self.REVIEW, "- **Approve**"), r"only then, and at once, `python3 scripts/forge/decomposition\.py approve <file> <n>`")
+
+    def test_a_drop_that_leaves_no_leaf_or_takes_a_container(self):
+        self.assertRegex(line(self.REVIEW, "- **Drop**"), r"No leaf left: as \*\*cancel\*\*\. A container dropped: the tree is shown again")
 
 
 class Tracker(unittest.TestCase):
@@ -182,7 +212,15 @@ class Tracker(unittest.TestCase):
         create = section(TRACKER, "## Create")
         self.assertIn(SCRIPT + "check <file> --for create <n>", create)
         self.assertLess(create.index("--for create <n>"), create.index("**Keys at creation.**"))
-        self.assertIn(SCRIPT + "check <file> --for create`", section(TEXT, "## PHASE 7"))
+        phase = section(TEXT, "## PHASE 7")
+        self.assertLess(phase.index(SCRIPT + "status <file>"), phase.index("check <file> --for create <n>` for each approved one"))
+        self.assertRegex(line(create, "- **Keys at creation.**"), r"Nothing else changes from the approved text")
+
+    def test_what_waits_is_named_and_not_created(self):
+        self.assertRegex(section(TEXT, "## PHASE 7"), r"not approved stays, and so do the children of a container that is not")
+        self.assertRegex(section(TRACKER, "## Confirm"), r"each ticket that waits, and why")
+        self.assertRegex(section(TRACKER, "## Create"), r"^\s*Only approved ones")
+        self.assertRegex(section(TEXT, "## PHASE 8"), r"waits for a decision.*who decides")
 
     def test_nothing_is_created_before_the_yes(self):
         """A create reaches other people and cannot be taken back, so the question itself is held here."""
@@ -204,7 +242,7 @@ class Tracker(unittest.TestCase):
         self.assertRegex(TRACKER, r"`gh issue create --help` lists the options `--parent` and `--blocked-by`.*stays text, recorded `\(not linked\)`")
         self.assertIn("`gh api --paginate repos/<Repository>/issues/<n>/sub_issues`", TEXT)
         self.assertIn("`gh issue edit <child> --parent <n>`", section(TRACKER, "## Resume"))
-        self.assertIn("`· parent: <n> (linked)`", TEXT)
+        self.assertIn("`· parent: <n> (linked)`", FILE)
 
     def test_no_issue_is_created_twice(self):
         self.assertRegex(section(TRACKER, "## Resume"), r"look for its exact title in the tracker.*Found: show each hit and ask.*Yes: record its key and create none\. "
@@ -234,7 +272,7 @@ class SizeChecks(unittest.TestCase):
         self.assertRegex(line(SIZE, "  - `**Scope**: divided"), r"written by `/frg:decompose` alone, once the user has accepted the parts")
         self.assertRegex(line(SIZE, '- **"Divide"**'), r"Kept whole, cancelled or one part only: it writes `whole`")
         review = section(TEXT, "## PHASE 5")
-        self.assertRegex(review, r"The request is divided once the tree is accepted and every ticket in it is approved.*until then nothing about it changes")
+        self.assertRegex(review, r"The request is divided once the tree is accepted and every ticket in it is approved or waits for a named decision.*until then nothing about it changes")
         self.assertRegex(review, r"each outcome is recorded there, so that it is not asked again.*`divided` then, else `whole`")
         self.assertIn('go on as with "keep it whole"', section(TEXT, "## PHASE 3"))
 
