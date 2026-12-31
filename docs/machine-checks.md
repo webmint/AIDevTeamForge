@@ -629,7 +629,7 @@ When you want to go on without that, the session adds a line to `verification.md
 | Wrapper mode | the code in the source repository is compared |
 | No `verification.md` | not compared: only an approved verify, which writes it, makes a spec Complete, and finalize stops at any other status |
 
-Limits: a file that was not committed at the verify and still is not is no part of the comparison. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. The script cannot tell whether the words are yours.
+Limits: a file that was not committed at the verify and still is not is no part of the comparison. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. In wrapper mode a source comment that an interrupted `/frg:finalize` corrected counts as one after a rebase of the source branch, because the commit of the verdict is in the other repository. The script cannot tell whether the words are yours.
 
 ### The close of a fix
 

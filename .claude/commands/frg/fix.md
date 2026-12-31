@@ -24,11 +24,11 @@ Everything else is a task of its own: `/frg:light`.
 
 ## Shared Steps
 
-**First**: a bug file with `## Approved Diagnosis`: `.claude/commands/_fix-handover.md` → "Going On". Otherwise, when the cause is not known yet (the input does not name it, and there is no `.claude/wip.md`): `python3 scripts/forge/session-tier.py fix`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
+**First**: a bug file with `## Approved Diagnosis`, and no `.claude/wip.md`: `.claude/commands/_fix-handover.md` → "Going On". Otherwise, when the cause is not known yet (the input does not name it, and there is no `.claude/wip.md`): `python3 scripts/forge/session-tier.py fix`. Exit 1: show its text, stop, wait; then run it again, `--as-is='<their words, each ' written as ’>'` only when the user says to go on as it is, never by your own decision. Exit 2: repair the call, never skip it.
 
 Read `.claude/commands/_implement-pipeline.md` now: its "Rules for the Whole Run" hold from here on, and each phase names the section it runs. Its values: `<LABEL>` `Fix: [short description]`; `<GATE>` `fix`; `<CHECKPOINT>` `Pre-fix: [short description]`; `<SCOPE>` the diagnosis's File(s) and the test files of its **Test** line; `<ASKED>` the bug, its root cause, the approved approach and the test decision (2.4), or for a change its Now and After; `<AGENT>` the agent 2.3 selected; `<OPEN>` the report's **Open findings** line (8.3), and for a fix that belongs to a spec what its review accepted (comment-lint false positives, copies and suppressions the user keeps) also in `specs/<dir>/reviews/accepted.md`; `<RERUN>` `/frg:fix`; `<RECORD>` yes (without a marker: no). Every agent prompt carries only facts (`.claude/rules/forge.md` → "Prompts for Agents").
 
-Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read again before the next step: `_implement-pipeline.md`, `_code-review.md`, `_source-repo.md` (wrapper mode), `_fix-findings.md` (several findings), `_fix-change.md` (a change).
+Wrapper mode: read `.claude/commands/_source-repo.md` now as well; 8.1.1 squashes the source repository with its "Squash". After a compaction, read again before the next step: `_implement-pipeline.md`, `_code-review.md`, `_source-repo.md` (wrapper mode), `_fix-findings.md` (several findings), `_fix-change.md` (a change), `_fix-handover.md` (gone on from).
 
 ## PHASE 0: Recovery Check
 
@@ -97,8 +97,8 @@ Wait for the user's decision.
 - Its prompt includes: "Diagnose only. Do NOT apply any fixes. Report: (1) exact error, (2) root cause file and line, (3) why it happens, (4) suggested minimal fix."
 
 **If the bug is a logic error** (wrong behavior, incorrect calculations, missing validation, data issues):
-- Trace the code path manually (Read, Grep), following the data flow from input to output
-- Identify where the actual behavior diverges from expected behavior
+- Trace the code path from input to output
+- Find where actual and expected behavior diverge
 - Check type definitions for mismatches
 
 **If the bug is a build/compilation error** (type errors, import issues, dependency problems):
@@ -135,7 +135,7 @@ When the diagnosis goes beyond "When to Use", run 1.3's scope check again first.
 
 A finding you would close because the spec asks for the behaviour or does not mention it: read `.claude/commands/_serious-defect.md` first; a serious one is asked.
 
-Present this to the user, with what `python3 scripts/forge/session-tier.py fix [<bug file>] --handover` prints, if anything; they take the new session: `_fix-handover.md` → "Handing Over". **HARD GATE**: apply no fix until the user agrees with the diagnosis.
+Present this to the user, for one bug with what `python3 scripts/forge/session-tier.py fix [<bug file>] --handover` prints, if anything; they take the new session: `_fix-handover.md` → "Handing Over". **HARD GATE**: apply no fix until the user agrees with the diagnosis.
 
 **Autonomous mode** (`_autonomous-mode.md`, point `fix`): self-confirm the diagnosis once the evidence shows the root cause (a reproduction, a failing test or a quoted code path), and record it in the fix report. Without such evidence after 3 attempts: STOP 6. Where a later step says approved (the fix agent's approach and **Test** line, `<ASKED>`), write `self-confirmed (autonomous)` instead: nobody approved it; the **Copies** line lists the copies found and ends `none decided (self-confirmed)`, the **Class** line lists the siblings and covers none; the copies' files still go into **File(s)** (an extraction changes them) and into 1.3's check. The code-review and test-assessment steps stay mandatory.
 

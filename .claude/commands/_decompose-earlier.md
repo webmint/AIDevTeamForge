@@ -19,6 +19,6 @@ Nothing to search with (no finished feature; no tracker, no search tool, no acce
 
 ## What Becomes of It
 
-- **It exists already.** A summary says what was built then: open the code and see that it is so today. Then it stands under Current State, with its `file:line` and the feature; under `Already true:` of each leaf that leans on it, in words; and as `there already` in that leaf's scope table. A leaf whose whole outcome is there is not proposed. How it is used or extended is left to the leaf's own research: a ticket holds no design.
+- **It exists already.** A summary says what was built then: open the code and see that it is so today. Then it stands under Current State, with its `file:line` and the feature; under `Already true:` of each leaf that leans on it, in words. Only what is part of an outcome of the leaf is also a `there already` in its scope table. Otherwise it is a condition and stands under `Already true:` alone. A leaf whose whole outcome is there is not proposed. How it is used or extended is left to the leaf's own research: a ticket holds no design.
 - **An open ticket on the same matter.** A leaf needs its result: its key and title go into the leaf's `Depends on:`, as outside work. It would do the same as a leaf, or it is not clear which of the two does what: ask the user before the tree is drawn (PHASE 1 step 7). Never an existing child, not in the tree, never edited.
 - **Nothing found**: no word about it in a leaf.

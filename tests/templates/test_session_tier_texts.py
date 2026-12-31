@@ -79,7 +79,7 @@ class TheHandOverOfAFix(unittest.TestCase):
 
     def test_a_new_session_reads_the_part_before_it_asks_for_the_planning_tier(self):
         rule = next(line for line in self.FIX.splitlines() if CALL + "fix`" in line)
-        self.assertRegex(rule, r"^\*\*First\*\*.*`## Approved Diagnosis`.*`\.claude/commands/_fix-handover\.md` \u2192 \"Going On\"")
+        self.assertRegex(rule, r"^\*\*First\*\*.*`## Approved Diagnosis`, and no `\.claude/wip\.md`.*`\.claude/commands/_fix-handover\.md` \u2192 \"Going On\"")
 
     def test_the_section_holds_every_line_of_the_diagnosis_and_of_the_marker(self):
         form = re.sub(r"(?m)^ +", "", self.PART.split("```markdown\n", 1)[1].split("```", 1)[0])
@@ -96,10 +96,18 @@ class TheHandOverOfAFix(unittest.TestCase):
     def test_when_it_does_not_count(self):
         going = section(self.PART, "Going On")
         self.assertRegex(going, r"`git diff --stat <Code> -- <")
-        for what in ("changed", "missing", "`Fixed`"):
+        self.assertRegex(going, r"`git cat-file -e \"<Code>:\./<path>\"`")
+        for what in ("changed", "missing", "`Fixed`", "without their line numbers"):
             self.assertIn(what, going)
+        self.assertRegex(going, r"(?s)does not count.*`## Earlier Diagnosis`.*PHASE 0")
+        self.assertRegex(going, r"reading shows that the diagnosis is wrong.*`## Earlier Diagnosis`")
         self.assertRegex(going, r"(?s)does not count.*the tier check of \"Shared Steps\"")
         self.assertRegex(going, r"1\.1 and 1\.2.*1\.3 and 2\.1 to 2\.4 do not")
+
+    def test_a_compaction_and_several_findings(self):
+        self.assertRegex(next(l for l in self.FIX.splitlines() if "After a compaction, read again" in l), r"`_fix-handover\.md`")
+        gate = next(l for l in self.FIX.splitlines() if "**HARD GATE**" in l)
+        self.assertRegex(gate, r"for one bug.*--handover`")
 
     def test_whom_it_is_not_for(self):
         self.assertRegex(self.PART, r"(?i)different behaviour.*several findings.*autonomous mode")

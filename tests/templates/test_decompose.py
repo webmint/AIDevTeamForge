@@ -149,7 +149,7 @@ class EarlierWork(unittest.TestCase):
 
     def test_what_exists_goes_to_its_places_without_a_design(self):
         rule = line(self.TEXT, "- **It exists already.**")
-        self.assertRegex(rule, r"open the code.*Current State.*`file:line`.*`Already true:`.*in words.*`there already`")
+        self.assertRegex(rule, r"open the code.*Current State.*`file:line`.*`Already true:`.*in words.*part of an outcome.*`there already`.*[Oo]therwise")
         self.assertRegex(rule, r"How it is used or extended.*own research")
 
     def test_an_open_ticket_is_no_child(self):

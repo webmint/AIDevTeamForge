@@ -121,6 +121,34 @@ class VerifyClose(Verified):
         self.change("src/[id].ts", "four\n")
         self.stops("src/[id].ts")
 
+    def corrected_and_rebased(self):
+        """The task's own commit touches the file, the interrupted finalize corrects its comment, then a rebase."""
+        self.change("src/a.ts", "task\n", "[WIP] Task 001: a")
+        self.verify()
+        self.change("src/a.ts", "corrected\n", "[WIP] Feature docs: 001-a")
+        self.passes()
+        self.upstream("src/theirs.ts", "merged\n")
+        self.git("rebase", "-q", "main")
+
+    def test_the_corrected_comment_after_a_rebase(self):
+        self.corrected_and_rebased()
+        self.passes()
+        self.decide("`src/other.ts`: x")
+        self.passes()
+        self.change()
+        self.stops("src/a.ts")
+
+    def test_a_fix_after_the_verdict_is_seen_beside_a_corrected_comment_after_a_rebase(self):
+        self.change("src/a.ts", "task\n", "[WIP] Task 001: a")
+        self.verify()
+        self.change()
+        self.decide("`src/other.ts`: x")
+        self.change("src/a.ts", "corrected\n", "[WIP] Feature docs: 001-a")
+        self.stops("src/a.ts")
+        self.upstream("src/theirs.ts", "merged\n")
+        self.git("rebase", "-q", "main")
+        self.stops("src/a.ts")
+
     def test_the_closing_after_the_review_is_not_compared(self):
         self.verify()
         self.change()

@@ -1093,8 +1093,13 @@ def verify_close(project: str, feature: str, spans: List[Tuple[Repo, Span]]) -> 
     root = os.path.relpath(code, project).replace(os.sep, "/")
     decided = AFTER_VERIFY.findall(git_read.try_text(project, "show", f"HEAD:./{folder}/verification.md") or "")
 
+    # The commit that wrote the verdict down: after a rebase the code it saw is no ancestor any more, and the feature's own commits
+    # would count as later ones. In wrapper mode it is in the other repository.
+    written = (git_read.try_text(project, "log", "-1", "--format=%H", f"-S{seen.group(1)}", "HEAD", "--", f"./{folder}/verification.md") or "").strip()
+    start = written if written and git_read.try_text(code, "merge-base", "--is-ancestor", written, "HEAD") is not None else seen.group(1)
+
     def by_finalize(name: str) -> bool:
-        subjects = git_read.text(code, "log", "--format=%s", f"{seen.group(1)}..HEAD", "--", f":(literal){name}").splitlines()
+        subjects = git_read.text(code, "log", "--format=%s", f"{start}..HEAD", "--", f":(literal){name}").splitlines()
         return bool(subjects) and all(subject.startswith(FEATURE_DOCS) for subject in subjects)
 
     names = [name for name in names if not any(light_step.is_named(text, name, root) for text in decided) and not by_finalize(name)]
