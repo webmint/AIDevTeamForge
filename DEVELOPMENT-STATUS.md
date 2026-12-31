@@ -18,7 +18,7 @@ A template for Claude Code that carries a task from request to merged code: norm
 - `implement` builds the tasks with the assigned agents, one review per task.
 - `review` is the expert review of a finished feature.
 - `verify` checks every acceptance criterion and the integration of the tasks.
-- `finalize` closes a feature: squashes commits, writes feature docs, records what to learn.
+- `finalize` closes a feature: stops when code changed after the verify, squashes commits, writes feature docs, records what to learn.
 - `fix` repairs a bug without a plan.
 - `review-pr` reviews a pull request or a local range of commits, without a spec.
 - `security` is a security review.

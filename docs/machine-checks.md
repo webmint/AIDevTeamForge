@@ -552,7 +552,7 @@ These two scripts, plus the task review guard hook above, make "the reviewer app
 - `claim --user|--run` records your answer about those files; in a `/frg:fix`, `--user` with names also takes a file of the run that you changed meanwhile. Yours stay uncommitted: no commit of the run takes them, a rollback gives them back, and later tasks and `wave-preflight.py` leave them alone until you commit them.
 - `clean` says whether the client's repository is clean but for such files; `stage` stages everything there except them.
 - `rollback` stashes what is uncommitted, resets to the checkpoint and gives your own edits back. It names the stash and the commit each branch was at. A commit that a tag or another branch also holds is not lost, so it does not stop the rollback.
-- `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it. What a merge of the integration branch brought in is not the feature's: the one commit comes on top of it. When something stops the squash, all reasons are named at once.
+- `status --feature specs/<dir>` lists the commits `/frg:finalize` would squash, their base and the state of each repository. After fixes to a feature that was squashed before, they are its squash commit and the fixes; a commit that Forge did not make for the feature stops it, and you say whether it goes into the feature's commit (`--all`) or stays: `--base` or `--source-base` with that commit rewrites nothing up to it and squashes only what is after it. What a merge of the integration branch brought in is not the feature's: the one commit comes on top of it. When something stops the squash, all reasons are named at once. It also compares the code with [the verdict of the full path](#the-verdict-of-the-full-path).
 - `squash` makes one commit of them. Between its reset and its commit the old head is kept in `refs/forge/squash/<branch>`, so a squash that dies is finished by the next run; that ref is never pushed. `--source-base HEAD` leaves the client's commits as they are.
 
 ### The close of a light task
@@ -577,12 +577,31 @@ Some closes are right without that. They pass with a line in `summary.md` under 
 | Only documents changed | no check is asked for, the review is |
 | Begun with an older Forge, or in another clone: the review or the runs do not say which code they saw | they run again, or one of the lines above |
 | Wrapper mode | the same, for the code in the source repository; both squashes ask |
-| Full path, a declined or divided task | not asked: `/frg:finalize` has its own evidence check |
+| Full path, a declined or divided task | not asked: `/frg:finalize` has its own evidence check, and `status` [compares the code with the verdict](#the-verdict-of-the-full-path) |
 | `/frg:fix` | the next section |
 
 When no check has passed, the message names the log folder it read and whether `FORGE_LOG_DIR` is set: a wrapper script of the project's own may write the logs somewhere else.
 
 The script does not know which checks your project needs, only which ran and how they ended (`status` also lists those that passed on earlier code only), and it cannot tell whether a reason is true.
+
+### The verdict of the full path
+
+`/frg:verify` writes into `verification.md` which code it saw. Before `/frg:finalize` writes anything, `wip-commits.py status` compares the committed product code with it. A product file that changed since stops finalize, with the names of the files: run `/frg:verify specs/<dir>` again, it looks at what changed. In autonomous mode the closing runner returns the same line.
+
+When you want to go on without that, the session adds a line to `verification.md`, with your words, and commits it: `**After the verify**: <files>: <what changed, and your words>`. It covers the files it names and no other; the summary, and with it the pull request, repeats it. The next verify writes the report anew, without the line.
+
+| Case | What happens |
+|---|---|
+| Documents, Forge's records, the ratchets' baseline changed | nothing |
+| A rebase, or a merge of the default branch, without another change of the feature | nothing |
+| A source comment that finalize itself corrected, and the run was interrupted before the squash | nothing |
+| The report has no **Verified** line, files were not committed when it was written, or its commit is gone | a line `not compared:` with the reason; it does not stop |
+| Fixes after the independent review or on an open pull request (`--again`), and any other after the squash | not compared: they come after the verdict, and the closing runs the checks again |
+| A squash that was interrupted, or is done in one of two repositories | it goes on |
+| Wrapper mode | the code in the source repository is compared |
+| No `verification.md` | not compared: only an approved verify, which writes it, makes a spec Complete, and finalize stops at any other status |
+
+Limits: a file that lay uncommitted in the tree during the verify, also one that has nothing to do with the feature, makes the comparison impossible. A file that your line names may change once more without a stop. A rebase over a change right beside the feature's lines counts as a change. The script cannot tell whether the words are yours.
 
 ### The close of a fix
 

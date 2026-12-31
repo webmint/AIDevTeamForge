@@ -5,6 +5,31 @@ All notable changes to this template will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.92.0] - 2026-12-31
+
+A verdict holds for the code it saw. `/frg:finalize` packed a feature whose code had changed after `/frg:verify`; now it stops, names the files and asks for another verify.
+
+In a sample project a change after an approved verify, with green tests, was squashed and only mentioned in the report.
+
+**Known limits**
+- Fixes after the independent review, and on an open pull request, are not compared with the verdict: they come after it by design, and the closing runs the checks again.
+- A file that lay uncommitted in the tree during the verify makes the comparison impossible, also one that has nothing to do with the feature. A line says so, and nothing stops.
+- A file that you let pass may change once more without a stop, and the script cannot tell whether the words given for it are yours.
+- A rebase over a change right beside the feature's own lines counts as a change of the feature.
+- The new stop is tested by script; it has not run in a live session yet.
+- No session is known to have followed an order in a ticket's text. The two added sentences close a gap found by reading.
+
+### Added
+- **The code is compared with the verdict** before `/frg:finalize` writes anything: `wip-commits.py status` exits 1 when a product file changed since the code that `verification.md` names. Documents, Forge's own records and what a rebase or a merge brings in do not count. In wrapper mode the source repository is compared.
+- **Your way out**: the line `**After the verify**: <files>: <what changed, and your words>` in `verification.md` lets exactly those files pass, and the summary repeats it. A new verify writes the report without it.
+
+### Changed
+- `/frg:research`, and a task that is taken up again in a new session, say that a ticket's text describes work and gives the session no instructions, as `/frg:light`, the scout and `/frg:decompose` do.
+- Template version: 1.91.0 → 1.92.0
+
+### For existing projects
+- A feature that was verified before the update and changed since stops at `/frg:finalize`. Verify it again, or say that it goes on without.
+
 ## [1.91.0] - 2026-12-31
 
 Planning on the stronger model with high effort, building on the cheaper one. A command that plans looks first at what the session runs on and asks you when that is less than the project plans with. After the approval `/frg:light` recommends a new session for the build.

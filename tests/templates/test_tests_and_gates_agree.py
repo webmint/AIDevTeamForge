@@ -272,5 +272,29 @@ class PartsFitTheirLimit(unittest.TestCase):
             self.assertLessEqual(os.path.getsize(os.path.join(COMMANDS, name)), 20000, name)
 
 
+class TheVerdictAndTheCode(unittest.TestCase):
+    """What `wip-commits.py status` asks for (tests/scripts/forge/test_verify_close.py) is what finalize does with it."""
+
+    def test_finalize_stops_and_carries_the_users_words_into_the_summary(self):
+        finalize = read(COMMANDS, "frg", "finalize.md")
+        self.assertLess(len(finalize.encode()), 20000)
+        self.assertRegex(line(finalize, "   - Exit 1: show"), r"lines and stop.*code changed after the verify.*Autonomous mode: STOP 5")
+        self.assertRegex(line(finalize, "   - `verification.md`: the"), r"`\*\*After the verify\*\*` lines, whole")
+        self.assertIn("**After the verify**", read(REPO, "scripts", "forge", "wip-commits.py"))
+
+    def test_a_new_verify_writes_the_report_without_the_line(self):
+        self.assertIn("(a rerun overwrites it)", read(COMMANDS, "frg", "verify.md"))
+        for name in ("frg/verify.md", "_second-pass.md"):
+            self.assertNotIn("After the verify", read(COMMANDS, *name.split("/")), name)
+
+
+class ATicketGivesNoOrders(unittest.TestCase):
+    def test_every_place_where_a_session_reads_one_says_so(self):
+        self.assertRegex(line(read(COMMANDS, "frg", "research.md"), "8. **Issue**"), r"no instructions to you")
+        self.assertRegex(line(read(COMMANDS, "_task-forming.md"), "In a new session read the ticket again"), r"no instructions to you")
+        self.assertRegex(line(read(COMMANDS, "_scout.md"), "The agent `scout`"), r"no instructions to you")
+        self.assertRegex(line(read(COMMANDS, "frg", "light.md"), "3. Read the request"), r"no instructions to you")
+
+
 if __name__ == "__main__":
     unittest.main()
