@@ -22,7 +22,7 @@ Every script is Python 3.9+ using only the standard library (`gate.sh` is bash).
 | `rules-inject.py`, `rules-for.py`, `rules-arrived.py` | An agent that writes or reviews code gets the rules of the constitution and of the area documents for its files | When an agent is launched; `rules-for.py` also in `/frg:constitute`, `/frg:audit` and by hand | You see a `rules-inject:` line; never blocks. `rules-for.py check` lists [what breaks the form of a rule](#the-form-of-a-rule) |
 | `runner-guard.py` | A runner has source files changed by the specialist, never by itself; a light task changes no source file before your yes | Before every file edit | Refuses the edit |
 | `session-model.py`, `session-tier.py` | Planning starts on the model and effort the project plans with, or on your word | First step of `/frg:light`, `/frg:decompose`, `/frg:research`, `/frg:specify`, `/frg:plan`, and of `/frg:fix` while the cause is not known; after the approval of a light plan | The command stops before it reads anything and shows you the ways to change it; what cannot be seen is said and stops nothing ([session tier](#session-tier)) |
-| `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through |
+| `gate.sh` | Keeps check output out of Claude's context; limits parallel heavy builds | Wraps every type check, lint, build and test run | Passes the command's exit code through; exit 1 when a test command ran no test |
 | `light-step.py` | A light task has a clear request or your approved ticket before its plan, touches only the files of the plan you approved, and is not closed without its final review and its checks | `/frg:light`, after each step and at the close | Lists the files added since the approval with their reasons, those without one, and lines of the plan it cannot read; in a wrapper project the wrapper's documents too; the squash is refused ([the close of a light task](#the-close-of-a-light-task)) |
 | `code-state.py` | A second review or verify looks only at what changed since the report | `/frg:review`, `/frg:verify` | In any doubt the second pass is a full one |
 | `check-breakdown.py` | The mechanical part of a breakdown: criteria, dependencies, waves, agents, index | `/frg:breakdown`, before its gate | A `FAIL` must be fixed; "cannot tell" goes to the reviewer |
@@ -310,7 +310,7 @@ Source: `.claude/hooks/forge/session-model.py`, `scripts/forge/session-tier.py`
 
 ## The check runner: gate.sh
 
-`scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. The lines of `ratchet.py` that are not `ok` are always printed as well: a count above its baseline would otherwise pass unseen. It exits with the command's own exit code. Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
+`scripts/forge/gate.sh <name> [-C <dir>] -- <command>` runs a check (type check, lint, build, tests) with its full output written to a log file, and prints only a short result: `<name>=<exit code> (waited Ns, ran Ns) (log: <path>)`, then up to 3 summary lines on success or the first 20 error lines on failure. The lines of `ratchet.py` that are not `ok` are always printed as well: a count above its baseline would otherwise pass unseen. It exits with the command's own exit code, except when [no test ran](#when-no-test-ran). Claude reads the log further only with a targeted search. The point is context: a full test run's output would otherwise fill the session.
 
 `/frg:light`, `/frg:implement`, `/frg:fix`, `/frg:verify`, `/frg:review` and `/frg:conduct` run their checks through it, and `.claude/rules/forge.md` makes it a rule for every session. `-C <dir>` runs the command in a directory relative to the project root, which is how a wrapper project runs checks in its source repository.
 
@@ -324,6 +324,30 @@ Builds and test runs (recognised by a pattern such as `build`, `test`, `pytest`,
 | `FORGE_GATE_HEAVY` (0 or 1), `FORGE_GATE_HEAVY_RE` | Override the heavy classification or its pattern |
 | `FORGE_GATE_MAX_WAIT` | Seconds to wait for a slot before running anyway (default 1800) |
 | `FORGE_GATE_QOS` | macOS priority class: `utility` (default), `background` or `none`; elsewhere `nice -n 10` |
+
+### When no test ran
+
+Many test runners end with exit code 0 when they found no test. For a test command (a pattern of its own: `test`, `vitest`, `jest`, `pytest` and the like as a word of the command) that ended with 0 the script reads the whole output:
+
+| What the output shows | Result |
+|---|---|
+| A test that ran, passed or failed, anywhere | The exit code, as always. One empty package beside others is a pass |
+| The runner says that nothing ran | `<name>=NOT MEASURED: no test ran (<its line>)`, exit 1, also in `gate-timing.tsv` |
+| Every test was skipped | Exit 0 and the line `all <n> tests skipped: nothing is proven by them`: a test that needs credentials skips itself so that the run passes |
+| Nothing ran, and the command itself allows that (`--passWithNoTests`, `--pass-with-no-tests`, `-DfailIfNoTests=false`) | Exit 0 and a line. The option inside a package script does not count; put it into the command when an empty run is right for the project |
+| Nothing the script knows | The exit code, as always |
+
+`NOT MEASURED: no test ran` is neither a pass nor a failure. `/frg:implement`, its batch gate and `/frg:verify` treat it like a project without a test runner: SKIP, named in the report, no repair attempt, no issue. `/frg:review-pr` puts it under "Not reviewed". The close of `/frg:light` and `/frg:fix` asks for a line about it under "Checks not run".
+
+Known are vitest, jest, mocha, ava, `node --test`, playwright, pytest, unittest, Maven Surefire, swift, and turbo and pnpm around them, each checked against its real output. go, cargo, dotnet, phpunit, rspec and cypress are known from their source or documentation and were not run.
+
+**What it does not find**
+- A run that prints nothing: `mvn -q`, `playwright test --pass-with-no-tests`, `npm run test --if-present`; also `pnpm -r test` when no package has the script.
+- `node --test` with a file that holds no test, or with a name filter that hits nothing: node counts the file as a passed test.
+- `go test` without `-v` when every test skipped itself, cypress when every test is pending, and gradle, whose output does not tell these cases apart.
+- A script in place of the tests that only prints a text.
+- A name filter that hits nothing in vitest or jest is reported as "all skipped", as they print it.
+- The other way round: an empty package beside one whose runner the script does not know counts as "no test ran".
 
 Source: `scripts/forge/gate.sh`
 

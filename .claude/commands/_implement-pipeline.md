@@ -118,6 +118,8 @@ After the caller's own checks run these, each through `scripts/forge/gate.sh <GA
 5. **Affected tests pass** (also in batch mode; the full suite runs in the batch gate): run the tests of the changed files, found by the repository's conventions (constitution 3.4, the existing tests), with the test command of CLAUDE.md (or one from package.json or the build file); no such files or no runner: skip.
 6. Wrapper mode: `_source-repo.md` → "Isolation".
 
+**`NOT MEASURED: no test ran`** (from any run of tests here): as without a test runner: SKIP, named in the report with the runner's words, no repair attempt. `all <n> tests skipped` is a pass, named there too.
+
 **Build caches**: when the build or type-check tool caches results (Turborepo, Nx, Gradle, Bazel), use its cache-bypass flag (`--force`, `--skip-nx-cache`, `--rerun-tasks`) when the change touched code other packages import: a cache hit can be green on unchecked code.
 
 All pass → the caller's next phase. **Any fails** → the self-repair loop (max 3 attempts). You change no source file yourself, also not a comment: the project's rules for code are not in your context. For each attempt:
@@ -142,7 +144,7 @@ Read `.claude/commands/_code-review.md` now and follow it: the inputs of the **c
 - Type checker: PASS
 - Linter: PASS
 - Build: PASS [or SKIP: no build command / batch mode]
-- Affected tests: PASS [or SKIP: none found / no runner]
+- Affected tests: PASS [or SKIP: none found / no runner / no test ran]
 - Code review: [APPROVE / WARNINGS: (list) / addressed after review]
 
 **Not tested**: [the task's and the agents' `Not tested:` lines, or "none"]

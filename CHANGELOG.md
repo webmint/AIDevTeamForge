@@ -14,6 +14,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 **Known limits**
 - Fixes after the independent review, and on an open pull request, are not compared with the verdict: they come after it by design, and the closing runs the checks again.
 - Whether a file changed that was not committed at the verify cannot be told. With more than three such files the whole code is not compared, as the report does not name them all. A line says so, and nothing stops.
+- Not every empty test run is found: some runners print nothing, or count an empty file as a passed test; the list is in `docs/machine-checks.md`. The words of go, cargo, dotnet, phpunit, rspec and cypress come from their source or documentation, they were not run. What the commands do with the result has not run live yet.
 - That small builds cost the same in one session as in two rests on one run each.
 - The look for earlier work goes by words: a feature or ticket that names the matter differently is not found. It has not run live yet.
 - A file that you let pass may change once more without a stop, and the script cannot tell whether the words given for it are yours.
@@ -26,6 +27,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 - **The code is compared with the verdict** before `/frg:finalize` writes anything: `wip-commits.py status` exits 1 when a product file changed since the code that `verification.md` names. Documents, Forge's own records and what a rebase or a merge brings in do not count. In wrapper mode the source repository is compared.
 - **A fix can be built in a new session.** Beside the diagnosis `/frg:fix` says so when the session runs on more than the build needs, and recommends neither way. The approved diagnosis then stands whole in the bug's file, and `/frg:fix bugs/<file>` goes on from it without a second diagnosis or a second yes, unless the files it names have changed.
 - **`/frg:decompose` looks for earlier work** before it slices: finished features and open tickets outside the parent, one search for each area. What exists already stands in the tickets as such, checked in the code; an open ticket on the same matter becomes a dependency or a question to you. The reader checks these statements too.
+- **A test command that ran no test is no pass.** `gate.sh` took the exit code alone, and many runners end with 0 when they find no test. It now prints `NOT MEASURED: no test ran` and exits 1. `/frg:implement`, its batch gate and `/frg:verify` name it and go on: no repair attempt, no critical issue. When every test was skipped the run passes, with a line that this proves nothing. `--passWithNoTests` or its like in the command itself stays a pass, with a line.
 - **Your way out**: the line `**After the verify**: <files>: <what changed, and your words>` in `verification.md` lets exactly those files pass, and the summary repeats it. A new verify writes the report without it.
 
 ### Changed
@@ -36,6 +38,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 - Template version: 1.91.0 → 1.92.0
 
 ### Fixed
+- A skipped test no longer counts as proof of a criterion for the ac-verifier; it checks the criterion another way.
 - **An open check stops a ticket of `/frg:decompose` too**: a leaf with `Check: open, <who> decides` could be approved and created in the tracker. `decomposition.py` now refuses both, also for one that was approved before, and what depends on it waits. The reader's check and the showing of the other tickets go on.
 - The crash marker of a `/frg:fix` over several findings holds the source branch that was agreed.
 - When a light plan lacks its ticket, the message says that the user approves it and names the command that records their yes.
@@ -44,6 +47,7 @@ Before the change two live runs of `/frg:finalize` on a sample project showed th
 
 ### For existing projects
 - A feature that was verified before the update and changed since stops at `/frg:finalize`. Verify it again, or say that it goes on without.
+- A project whose test command finds no test now sees `NOT MEASURED: no test ran` instead of a pass. When that is right for the project, put the runner's option for it (`--passWithNoTests` or its like) into the test command of `CLAUDE.md`; inside a package script it does not count.
 
 ## [1.91.0] - 2026-12-31
 

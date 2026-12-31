@@ -119,4 +119,100 @@ sleep 1; kill -TERM "$gate_pid"; wait "$gate_pid" 2>/dev/null; rc=$?
 sleep 0.3; check "a stopped gate leaves no process of its command" '! pgrep -f "sleep 734[12]" >/dev/null'
 check "a stopped gate ends at once and frees its slot" '[ $rc -eq 143 ] && [ -z "$(ls -A "$stale")" ]'
 
+# --- a test command that ran no test ---------------------------------------------------------------
+# The outputs are excerpts. "run": printed by that runner on 2026-12-31 (vitest 5.1.2, jest 30.5.2, mocha 12.0.3, ava 8.6.1, node
+# 24.22.1, playwright 1.66.1, pytest 9.0.3, unittest of Python 3.9 and 3.13, surefire 3.5.6, swift 6.2.1, turbo 2.11.19, pnpm 12.31.0).
+# "quoted": put together from the runner's source or documentation, that runner was not run here.
+export FORGE_GATE_HEAVY=0
+# of <what is expected: none | skipped N | plain> <title> <output>, for the command `npm test`
+of() {
+  printf "$3" > "$WORK/output"
+  out="$("$GATE" of -- bash -c "cat '$WORK/output' # npm test")"; rc=$?
+  recorded="$(tail -n 1 "$FORGE_LOG_DIR/gate-timing.tsv" | cut -f7)"
+  case "$1" in
+    none) check "nothing ran: $2" '[ $rc -eq 1 ] && [ "$recorded" = 1 ] && echo "$out" | grep -q "^of=1 " && echo "$out" | grep -q "^of=NOT MEASURED: no test ran"' ;;
+    plain) check "as the exit code says: $2" '[ $rc -eq 0 ] && [ "$recorded" = 0 ] && ! echo "$out" | grep -q "NOT MEASURED\|nothing is proven"' ;;
+    *) check "all skipped: $2" '[ $rc -eq 0 ] && [ "$recorded" = 0 ] && echo "$out" | grep -qx "all '"${1#* }"' tests skipped: nothing is proven by them" && ! echo "$out" | grep -q "NOT MEASURED"' ;;
+  esac
+}
+# run
+of none "vitest, no file" '\033[1m RUN \033[22m v5.1.2\n\nNo test files found, exiting with code 0\n'
+of none "jest, no file" 'No tests found, exiting with code 0\n'
+of none "mocha, a file without a test or a filter that hits nothing" '\n\n  0 passing (1ms)\n\n'
+of none "node" '\xe2\x84\xb9 tests 0\n\xe2\x84\xb9 suites 0\n\xe2\x84\xb9 pass 0\n\xe2\x84\xb9 fail 0\n\xe2\x84\xb9 skipped 0\n'
+of none "node, tap" 'TAP version 13\n1..0\n# tests 0\n# pass 0\n# skipped 0\n'
+of none "unittest before 3.12" 'Ran 0 tests in 0.000s\n\nOK\n'
+of none "surefire, no file" '[INFO] No tests to run.\n[INFO] BUILD SUCCESS\n'
+of none "surefire, a file without a test" '[INFO] Results:\n[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n'
+of none "swift" "Test Suite 'All tests' passed at 2026-12-31 16:28:32.577.\n\t Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.003) seconds\n\xe2\x9c\x94 Test run with 0 tests in 0 suites passed after 0.001 seconds.\n"
+of none "turbo, every package empty" 'a:test: No test files found, exiting with code 0\nb:test: No test files found, exiting with code 0\n\n Tasks:    2 successful, 2 total\n'
+of none "turbo, no package has the script" ' WARNING  No tasks were executed as part of this run.\n\n Tasks:    0 successful, 0 total\n'
+of none "pnpm, no package matches" 'Scope: 0 of 3 workspace projects\nNo projects matched the filters in "/x"\n'
+of "skipped 1" "vitest, coloured" ' \033[2mTest Files \033[22m \033[33m1 skipped\033[39m\033[90m (1)\033[39m\n\033[2m      Tests \033[22m \033[33m1 skipped\033[39m\033[90m (1)\033[39m\n'
+of "skipped 1" "jest" 'Test Suites: 1 skipped, 0 of 1 total\nTests:       1 skipped, 1 total\nSnapshots:   0 total\n'
+of "skipped 1" "mocha" '  - later\n\n  0 passing (1ms)\n  1 pending\n'
+of "skipped 1" "ava" '  - [skip] later\n  \xe2\x94\x80\n\n  1 test skipped\n'
+of "skipped 1" "node" '\xef\xb9\xa3 later (0.299916ms) # SKIP\n\xe2\x84\xb9 tests 1\n\xe2\x84\xb9 pass 0\n\xe2\x84\xb9 fail 0\n\xe2\x84\xb9 skipped 1\n\xe2\x84\xb9 todo 0\n'
+of "skipped 1" "playwright" 'Running 1 test using 1 worker\n\n  -  1 tests/a.spec.js:2:6 later\n\n  1 skipped\n'
+of "skipped 1" "pytest" 'collected 1 item\n\ntest_a.py s    [100%%]\n\n===== 1 skipped in 0.00s =====\n'
+of "skipped 1" "pytest -q" 's    [100%%]\n1 skipped in 0.00s\n'
+of "skipped 1" "unittest" 'Ran 1 test in 0.000s\n\nOK (skipped=1)\n'
+of "skipped 1" "surefire" '[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.029 s -- in ATest\n[INFO] Results:\n[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1\n'
+of "skipped 1" "swift, XCTest" '\t Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.004 (0.004) seconds\n\t Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.004 (0.006) seconds\n\xe2\x9c\x94 Test run with 0 tests in 0 suites passed after 0.001 seconds.\n'
+of "skipped 1" "swift, Testing" '\t Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds\n\xe2\x9e\x9c Test later() skipped: "later"\n\xe2\x9c\x94 Test run with 1 test in 0 suites passed after 0.001 seconds.\n'
+of "skipped 1" "pnpm, a filter that hits nothing in one package, no file in the other" 'packages/a test:       Tests  1 skipped (1)\npackages/b test: No test files found, exiting with code 0\n'
+of plain "vitest, some skipped" ' Test Files  1 passed | 1 skipped (2)\n      Tests  1 passed | 1 skipped (2)\n'
+of plain "jest, a pass" 'Test Suites: 1 passed, 1 total\nTests:       1 passed, 1 total\nSnapshots:   0 total\n'
+of plain "mocha, some skipped" '  1 passing (1ms)\n  1 pending\n'
+of plain "mocha, ten passed" '  10 passing (1ms)\n'
+of plain "ava, some skipped" '  1 test passed\n  1 test skipped\n'
+of plain "node, some skipped" '\xe2\x84\xb9 tests 2\n\xe2\x84\xb9 pass 1\n\xe2\x84\xb9 skipped 1\n'
+of plain "node, a file without a test counts as a passed one" '\xe2\x9c\x94 a.test.mjs (25ms)\n\xe2\x84\xb9 tests 1\n\xe2\x84\xb9 pass 1\n'
+of plain "playwright, some skipped" '  1 skipped\n  1 passed (353ms)\n'
+of plain "pytest, some skipped" '===== 1 passed, 1 skipped in 0.00s =====\n'
+of plain "unittest, some skipped" 'Ran 2 tests in 0.000s\n\nOK (skipped=1)\n'
+of plain "surefire, one module of two empty" '[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0\n[INFO] No tests to run.\n[INFO] BUILD SUCCESS\n'
+of plain "swift, XCTest only" '\t Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds\n\xe2\x9c\x94 Test run with 0 tests in 0 suites passed after 0.001 seconds.\n'
+of plain "swift, Testing only" '\t Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds\n\xe2\x9c\x94 Test run with 1 test in 0 suites passed after 0.001 seconds.\n'
+of plain "turbo, one package of two empty, coloured" 'a:test: \033[2m      Tests \033[22m \033[1m\033[32m1 passed\033[39m\033[22m\033[90m (1)\033[39m\nb:test: No test files found, exiting with code 0\n'
+of plain "surefire -q, prints nothing" ''
+# quoted
+of none "go, no test files" '?   \texample/a\t[no test files]\n'
+of none "go, a filter that hits nothing" 'testing: warning: no tests to run\nPASS\nok  \texample/a\t0.003s [no tests to run]\n'
+of plain "go, one package without tests" '?   \texample/a\t[no test files]\nok  \texample/b\t0.003s\nok  \texample/c\t(cached)\n'
+of none "cargo" 'running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n'
+of "skipped 2" "cargo" 'running 2 tests\n\ntest result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nrunning 0 tests\n'
+of plain "cargo, an empty block beside a full one" 'running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured\nrunning 3 tests\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured\n'
+of none "dotnet" 'No test is available in a.dll. Make sure that installed test discoverers\n'
+of none "dotnet, a filter that hits nothing" 'No test matches the given testcase filter `x` in a.dll\n'
+of "skipped 2" "dotnet" 'Skipped! - Failed:     0, Passed:     0, Skipped:     2, Total:     2, Duration: 5 ms\n'
+of plain "dotnet, one project of two empty" 'No test is available in a.dll. Make sure\nPassed!  - Failed:     0, Passed:     5, Skipped:     0, Total:     5, Duration: 5 ms\n'
+of none "phpunit" 'No tests executed!\n'
+of "skipped 2" "phpunit" 'OK, but some tests were skipped!\nTests: 2, Assertions: 0, Skipped: 2.\n'
+of plain "phpunit, some skipped" 'OK, but some tests were skipped!\nTests: 3, Assertions: 1, Skipped: 2.\n'
+of none "rspec" 'No examples found.\n\n0 examples, 0 failures\n'
+of "skipped 3" "rspec" '3 examples, 0 failures, 3 pending\n'
+of plain "rspec, some pending" '3 examples, 0 failures, 1 pending\n'
+of plain "cypress, one file of two without a test" '  0 passing (1ms)\n  3 passing (2s)\n'
+# what no pattern knows stays what the exit code says
+of plain "a script that only prints a text" 'all good\n'
+of plain "a counter of its own" '40 ok, 3 skipped\n'
+of plain "a title that holds the words" '\xe2\x9c\x93 says "No tests found, exiting with code 0" (3 ms)\nTests:       4 passed, 4 total\n'
+
+printf 'No tests found, exiting with code 0\n' > "$WORK/output"
+none() { out="$("$GATE" of -- bash -c "cat '$WORK/output' # $1")"; rc=$?; }
+for word in "npm run test:unit" "npx vitest related src/a.ts" "node --test" "python3 -m unittest" "npx mocha" "cd app; npm test; true" "node_modules/.bin/jest src" "./gradlew :app:test"; do
+  none "$word"; check "a test command: $word" '[ $rc -eq 1 ]'
+done
+for word in "npm run build" "npx eslint src/tests/a.ts" "npm run typecheck" "mvn package -DskipTests"; do
+  none "$word"; check "no test command: $word" '[ $rc -eq 0 ] && ! echo "$out" | grep -q "no test ran"'
+done
+for word in "jest --passWithNoTests" "playwright test --pass-with-no-tests" "mvn test -DfailIfNoTests=false"; do
+  none "$word"; check "the command allows an empty run: $word" '[ $rc -eq 0 ] && echo "$out" | grep -q "^no test ran.*allows"'
+done
+printf 'No tests found, exiting with code 1\n' > "$WORK/output"
+out="$("$GATE" of -- bash -c "cat '$WORK/output'; exit 5 # npm test")"; rc=$?
+check "a run that failed keeps its exit code" '[ $rc -eq 5 ] && ! echo "$out" | grep -q "NOT MEASURED"'
+unset FORGE_GATE_HEAVY
+
 echo ""; echo "passed: $PASS  failed: $FAIL"; [ "$FAIL" -eq 0 ]

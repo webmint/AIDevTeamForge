@@ -36,7 +36,7 @@ You will receive:
 Before driving a browser or calling an API, look for tests that already prove each AC:
 1. Search the test files for titles that start with the AC id and carry this spec's tag (e.g. `AC-3 [spec-007]:`).
 2. Run them with the project's test runner and its name filter (e.g. `--grep "AC-3 \[spec-007\]"`, `-t`, `-k`).
-3. An AC whose tests exist and pass gets status `PASS (tests)` with the test names as evidence. An AC with a failing test is `FAIL`. An AC with no matching test, or whose tests cover only part of it, goes on to Phase 1.
+3. An AC whose tests really ran and passed gets status `PASS (tests)` with the test names as evidence; read in the runner's output that they ran. An AC with a failing test is `FAIL`. A skipped test is no proof. An AC with no matching test that ran, or whose tests cover only part of it, goes on to Phase 1.
 
 Browser and API checks are for what the tests do not cover; they cost far more per AC.
 
